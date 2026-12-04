@@ -2,6 +2,7 @@
 // architecture-baseline.json lists the violations that existed when the rules were introduced. A new violation fails;
 // so does a baseline entry that no longer occurs, so that every improvement is recorded. After an intended change,
 // rewrite the baseline with: UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts
+// Test fixtures and helpers live in test-support/; production modules never import them (no baseline for that rule).
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,7 @@ import { describe, expect, it } from 'vitest';
 
 const SRC = dirname(fileURLToPath(import.meta.url));
 const BASELINE_FILE = join(SRC, 'architecture-baseline.json');
+const TEST_SUPPORT = 'test-support';
 
 interface Baseline {
   /** Each import cycle among production modules, as its sorted member list. */
@@ -20,7 +22,7 @@ interface Baseline {
 function productionFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === '__snapshots__' ? [] : productionFiles(path);
+    if (entry.isDirectory()) return entry.name === '__snapshots__' || rel(path) === TEST_SUPPORT ? [] : productionFiles(path);
     if (!entry.name.endsWith('.ts') || entry.name.endsWith('.test.ts') || entry.name.endsWith('.d.ts')) return [];
     return entry.name === 'test-setup.ts' ? [] : [path];
   });
@@ -28,21 +30,32 @@ function productionFiles(dir: string): string[] {
 
 const IMPORT = /(?:^|\n)\s*(?:import|export)\s[^;]*?from\s+['"](\.{1,2}\/[^'"]+)['"]|import\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g;
 
+/** The source-relative path (without extension) of every relative import of a file. */
+function importsOf(file: string): string[] {
+  return [...readFileSync(file, 'utf8').matchAll(IMPORT)]
+    .map((match) => rel(resolve(dirname(file), match[1] ?? match[2])).replace(/\.(js|ts)$/, ''));
+}
+
 function importGraph(): Map<string, Set<string>> {
   const files = productionFiles(SRC);
   const known = new Set(files.map((f) => rel(f)));
   const graph = new Map<string, Set<string>>();
   for (const file of files) {
     const targets = new Set<string>();
-    for (const match of readFileSync(file, 'utf8').matchAll(IMPORT)) {
-      const spec = match[1] ?? match[2];
-      const base = rel(resolve(dirname(file), spec)).replace(/\.(js|ts)$/, '');
+    for (const base of importsOf(file)) {
       const target = [`${base}.ts`, `${base}/index.ts`].find((candidate) => known.has(candidate));
       if (target) targets.add(target);
     }
     graph.set(rel(file), targets);
   }
   return graph;
+}
+
+/** Production imports of test-support modules, as "from -> to". */
+function testSupportImports(): string[] {
+  return productionFiles(SRC).flatMap((file) => importsOf(file)
+    .filter((base) => base === TEST_SUPPORT || base.startsWith(`${TEST_SUPPORT}/`))
+    .map((base) => `${rel(file)} -> ${base}`));
 }
 
 function rel(path: string): string {
@@ -103,5 +116,9 @@ describe('browser client import graph', () => {
 
   it('has no automation-v2 -> daggerheart imports beyond the recorded baseline', () => {
     expect(now.engineToDaggerheart).toEqual(baseline.engineToDaggerheart);
+  });
+
+  it('keeps test-support out of production code', () => {
+    expect(testSupportImports()).toEqual([]);
   });
 });

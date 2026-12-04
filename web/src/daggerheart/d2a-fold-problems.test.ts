@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
 import { rollBonus } from './engine';
-import { withTexts } from '../automation-v2/test-texts';
+import { withTexts } from '../test-support/automation-texts';
 import type { Automation } from '../automation-v2/schema';
 
 function bonusWith(step: Record<string, unknown>) {

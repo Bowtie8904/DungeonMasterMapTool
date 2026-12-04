@@ -5,7 +5,7 @@ import { stanceCatalog } from './creation-declarations';
 import { RulesData, subclassStageOf } from './rules';
 import { CLASS_GUIDES } from './guide';
 import { COMMON_BACKGROUND_FIELDS, normalizeSheet } from './data';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 
 const load = (name: string) => liveCatalog(name).entries;
 const data: RulesData = {
@@ -438,7 +438,7 @@ describe('Demiplane reconstruction', () => {
     expect(c.className).toBe('Brawler');
     expect(c.traits.map(t => t.mod)).toEqual([1, 1, 0, 2, 0, -1]);
     expect(c.knownStances).toEqual(['Quick', 'Favored']);
-    // Task RD5: the Martial Artist stances are a v2 declaration in the live catalog (v1's import of the originals: rd5-v1-oracle.json).
+    // The Martial Artist stances are a v2 declaration in the live catalog (v1's import of the originals: rd5-v1-oracle.json).
     expect(c.features.some(f => f.automation && Object.hasOwn(f.automation, 'rules') && stanceCatalog(f.automation).length)).toBe(true);
     expect(c.mancer?.done).toBe(true);
     source.engines.find(e => e.key === 'Quick')!.args.name = 'Unknown form';
@@ -612,7 +612,7 @@ describe('Demiplane reconstruction', () => {
     expect(recreateDemiplane(source, data, exact).character.inventory.find(e => e.name === '50ft of Rope')?.note).toBe('Host rope entry');
   });
 
-  it('reads the other spellings of an item from its catalog aliases (task RD5), keeping the old rope spelling without them', () => {
+  it('reads the other spellings of an item from its catalog aliases, keeping the old rope spelling without them', () => {
     const source = fixture(1);
     source.engines.push({ name: 'core/selection/equipment/custom/index.eng', key: 'rope', args: { customName: 'fifty FEET of rope' } });
     const rope = items.find((e: { name: string }) => e.name === '50 feet of rope')!;

@@ -1,12 +1,12 @@
-// Task R3 follow-up: live-catalog counterparts of the DOM tests in domain-card-view, sorcerer-view and witch-view that read the
+// follow-up: live-catalog counterparts of the DOM tests in domain-card-view, sorcerer-view and witch-view that read the
 // pre-R3 v1 catalogs (those keep testing the v1 engine). Here the same entries come from the maintained catalogs as served, where
 // R3 rewrote them as v2 `rules`, and the same user-visible behaviour is checked through the v2 sheet: v2 rows fill
 // asynchronously (`settle`), v2 uses and state live in `c.automationState`, and v2 costs reach the host through `onV2Commit`.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import type { Operation } from '../automation-v2/runtime';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
+import { FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
 import { sourceInstances, syncAutomationState } from './automation-state';
 import type { CardPreferences } from './card-preferences';
 import { cardFrom, type CompendiumFile } from './compendium';

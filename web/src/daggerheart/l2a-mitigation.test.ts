@@ -5,7 +5,7 @@
 // reads none of these fields).
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import type { Automation, Category } from '../automation-v2/schema';
 import { syncAutomationState } from './automation-state';
 import { mockCharacter, type CharacterSheet } from './data';
@@ -15,7 +15,7 @@ import { sheetRollEvent } from './sheet-roll-event';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { rollOptionViews } from '../automation-v2/surfaces';
 
-import FIXTURES from './__fixtures__/l2a-mitigation.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/l2a-mitigation.json';
 
 /** A fresh copy of a fixture automation. */
 const copy = (automation: unknown) => structuredClone(automation) as Automation;

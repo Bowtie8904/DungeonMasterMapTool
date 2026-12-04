@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { isHostWatch, watchRuns, withCurrentDefinitions } from './lifecycle';
 import type { Automation } from './schema';
 

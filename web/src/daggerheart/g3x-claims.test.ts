@@ -2,11 +2,11 @@
 // that both a claim and the source's own action apply (Rejuvenation Barrier, Spectral Mist): a claim's effect is keyed per inviting
 // character (`claim:<actor>:<key>`), so its stacking removes only the same caster's claimed effect.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { sheetSources } from '../automation-v2/dispatch';
 import type { Automation, Category, Effect, FormStep, Rule } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { installFakeDom } from '../automation-v2/test-dom';
+import { installFakeDom } from '../test-support/fake-dom';
 import type { ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';

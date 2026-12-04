@@ -3,14 +3,14 @@
 // first and names the part, the Automation tab's source dropdown follows, and nothing is written while the GM changes nothing.
 import { createHash } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../test-support/fake-dom';
 import { basicsTab } from './basics-tab';
 import { entryChecks, validateEntry } from './checks';
 import { EntryEditor } from './entry-editor';
 import type { EditorHttp } from './host-api';
 import { EntryModel } from './model';
 import { featureIdentity, followSource, partLists, sourceOwner } from './parts';
-import { catalogFiles } from './test-catalog';
+import { catalogFiles } from '../test-support/entry-catalog';
 
 type Entry = Record<string, unknown>;
 type Part = Record<string, unknown>;

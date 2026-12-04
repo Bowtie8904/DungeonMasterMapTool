@@ -2,12 +2,12 @@
 // item's row) and stay out of the sheet header; only class, subclass, heritage, equipment and effect resources reach the header
 // (`headerResources`).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { sourcePoolKey } from '../automation-v2/runtime';
 import type { Automation, Category } from '../automation-v2/schema';
 import { headerResources, resourceViews } from '../automation-v2/surfaces';
-import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
+import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
 import { cardFrom, type CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';

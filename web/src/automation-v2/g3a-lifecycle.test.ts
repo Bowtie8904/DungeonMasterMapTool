@@ -1,6 +1,6 @@
 // The effect lifecycle: end conditions, token pools, required effects, resource while conditions and prepared modifiers of
 // catalog entries, run through the browser lifecycle (damage application, state settling) and the roll dialog.
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { applyDamage, availableMitigations, computeDamage } from '../daggerheart/damage';
@@ -12,7 +12,7 @@ import { endEffects, settleEffects } from './lifecycle';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Effect } from './schema';
 import { rollOptionViews } from './surfaces';
-import FIXTURES from './__fixtures__/g3a-lifecycle.json';
+import FIXTURES from '../test-support/fixtures/automation/g3a-lifecycle.json';
 
 type Entry = { id: string; name: string; automation?: Automation; features?: Array<{ name: string; automation: Automation }> };
 const catalog = (file: string): Entry[] => liveCatalog(file).entries;

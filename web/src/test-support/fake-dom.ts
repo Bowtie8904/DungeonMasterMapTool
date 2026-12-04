@@ -1,4 +1,4 @@
-// Minimal DOM for automation v2 UI tests (vitest runs in node). Not imported by production code.
+// Minimal DOM for UI tests (vitest runs in node). Not imported by production code.
 
 import { vi } from 'vitest';
 

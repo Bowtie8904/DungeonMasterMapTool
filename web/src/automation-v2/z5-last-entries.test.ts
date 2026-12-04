@@ -5,7 +5,7 @@
 //   restores a spent use listed in the host-linked copies.
 // The host halves are OnlineSessionServerTest.liveV2ZoneOfProtection... and liveV2InvigorationRestores..., and Z5HostTest.
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { availableMitigations, applyDamage, computeDamage } from '../daggerheart/damage';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
@@ -17,7 +17,7 @@ import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, sourcePoolKey, type RuntimeSource } from './runtime';
 import type { Automation, Effect, SpentUse, Step } from './schema';
 import { actionReport, resourceViews } from './surfaces';
-import { FakeElement, installFakeDom } from './test-dom';
+import { FakeElement, installFakeDom } from '../test-support/fake-dom';
 import { resourceField } from './widgets';
 
 const CASTER = 'pc-1';

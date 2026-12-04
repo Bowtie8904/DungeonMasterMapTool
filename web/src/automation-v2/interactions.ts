@@ -1,8 +1,8 @@
-// Automation v2 interaction providers backed by the generic widgets (backlog task D1). Cancelling a dialog
+// Automation v2 interaction providers backed by the generic widgets. Cancelling a dialog
 // returns CANCELLED, which cancels the whole run without staging anything.
 
 import { noticeDialog } from '../dialogs';
-import { el } from '../login';
+import { el } from '../core/dom';
 import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from './runtime';
 import type { CostPart, V2Commit } from './surfaces';
 import { amountDialog, diceSelectionDialog, reportView, selectionDialog, summonDialog } from './widgets';
@@ -66,7 +66,7 @@ export interface DialogInteractionOptions {
    */
   performDamage?: (request: DamageRequest, rollSource: import('../protocol').RollSource | undefined, sourceLabel: string | undefined, pending: DamagePending) => Promise<boolean>;
   /**
-   * Task J3: lets the player choose the card a `borrowCard` step borrows (the sheet lists the other characters' eligible cards)
+   * Lets the player choose the card a `borrowCard` step borrows (the sheet lists the other characters' eligible cards)
    * and resolves it, or undefined when the player cancels. Without it, such steps show an in-app notice and cancel the run.
    */
   performBorrow?: (request: import('./runtime').BorrowRequest, title: string) => Promise<import('./runtime').BorrowChoice | undefined>;
@@ -86,9 +86,9 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
       request.min, request.max),
     selectDice: async request => await diceSelectionDialog({ title: options.title, ...request }) ?? CANCELLED,
     requestAmount: async request => await amountDialog({ title: options.title, ...request }) ?? CANCELLED,
-    // Task J0: v1's summon dialog, titled by the action.
+    // V1's summon dialog, titled by the action.
     summonEntities: async request => await summonDialog(request) ?? CANCELLED,
-    // Task J3: the sheet's card picker (Copycat's dialog).
+    // The sheet's card picker (Copycat's dialog).
     borrowCard: async request => {
       if (!options.performBorrow) {
         await noticeDialog(BORROW_UNAVAILABLE, options.title);
@@ -96,7 +96,7 @@ export function dialogInteractions(options: DialogInteractionOptions): Interacti
       }
       return await options.performBorrow(request, options.title) ?? CANCELLED;
     },
-    // Task J1: v1's Beastform dialog; a choice the step would refuse keeps it open with v1's message.
+    // V1's Beastform dialog; a choice the step would refuse keeps it open with v1's message.
     transform: async request => await formDialog(request, choice => {
       composeForm(request.forms, choice, { group: '', label: request.label, tier: request.tier, evolution: request.evolution });
     }) ?? CANCELLED,

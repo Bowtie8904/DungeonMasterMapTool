@@ -1,14 +1,15 @@
-// Automation v2 on the live character sheet (backlog task D1). Renders v2 sources beside v1 sources through
+// Automation v2 on the live character sheet. Renders v2 sources beside v1 sources through
 // dispatch, builds `event.roll` from the roll dialog, adds v2 roll options to it, rebuilds a posted roll's
 // `event.roll` for after-roll triggers on its chat card, and performs rules' requested rolls through the sheet's
 // roll dialog. Staged results go to an injected commit callback; the default one shows an in-app notice and
-// applies nothing. Changes to a roll already in chat go to the commit with that roll, for the host to apply (G2a).
+// applies nothing. Changes to a roll already in chat go to the commit with that roll, for the host to apply.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Sheet UI surfaces".
 
+import { walkSteps } from '../automation-v2/step-tree';
 import { actionPreview, keptRolls } from '../chat';
 import { loadAncestryCatalog, loadedAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
 import { confirmDialog, noticeDialog } from '../dialogs';
-import { el } from '../login';
+import { el } from '../core/dom';
 import type { ActionBenefitSourceActor, ChatMessage, RollContribution, RollDetail, RollMessage, RollSource } from '../protocol';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
@@ -20,7 +21,7 @@ import { CANCELLED, collectPassive, cryptoDie, poolDeclarations, resolvePool, ru
   type BorrowChoice, type BorrowRequest, type PartyMember, type RollMeta, type RollRequest as V2RollRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../automation-v2/runtime';
 import { commitRun, costText, DICE_RESOURCE_NOTE, emptyBeforeRollFold, FOLDED_OPERATIONS, foldBeforeRoll, isPostedRollChange, needsCommit, passiveDamagePools, passiveDamageTypeChoice, postedRollChange, resourceAdjustment, rollModifierParts, rollModifierValues,
   outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, ruleChatButtonText, rollOptionViews, rollPreview, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, STATE_FIELD_RULE, stateFieldEdit, type StateFieldView, sourceView,
-  rollRewardBonus, type RollRewardBonus, walkSteps, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
+  rollRewardBonus, type RollRewardBonus, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView,
   type PostedRollRef, type RollVotes, type SurfaceLabels, type V2Commit, type V2CommitRequest, type V2CommitRun, type V2Report } from '../automation-v2/surfaces';
 import { CATEGORIES, type Automation, type Category, type Rule, type SpentUse, type Step } from '../automation-v2/schema';
 import { isInsteadRewardRule, NESTED_OPTION_TABLE, validateCatalog } from '../automation-v2/validate';
@@ -56,9 +57,9 @@ export interface V2SheetOptions {
   commitReports?: boolean;
   /** The party `selectTargets` offers beside the acting character. */
   party?: () => readonly PartyMember[];
-  /** Task K7: snapshots of the party members a workflow can act on (host-linked copies), by actor ID. */
+  /** Snapshots of the party members a workflow can act on (host-linked copies), by actor ID. */
   actors?: () => Record<string, ActorSnapshot>;
-  /** Task Z5: the character's own spent limited uses as its host-linked copy lists them (`restoreUse`). */
+  /** The character's own spent limited uses as its host-linked copy lists them (`restoreUse`). */
   selfUses?: () => readonly SpentUse[];
   /** Interaction providers for a run titled `title`. Defaults to themed in-app dialogs. */
   interactions?: (title: string, rollTitle?: string, rollSource?: RollSource) => Interactions;
@@ -82,7 +83,7 @@ export interface V2SheetOptions {
    */
   performDamage?: (request: DamageRequest, rollSource: RollSource | undefined, sourceLabel: string | undefined, pending: DamagePending) => Promise<boolean>;
   /**
-   * Lets the player choose the card a `borrowCard` step borrows (task J3: Copycat's card picker, from the host's list of the other
+   * Lets the player choose the card a `borrowCard` step borrows (Copycat's card picker, from the host's list of the other
    * characters' eligible cards) and resolves it, or undefined when the player cancels. Without it, such steps show a notice.
    */
   performBorrow?: (request: BorrowRequest, title: string) => Promise<BorrowChoice | undefined>;
@@ -103,22 +104,22 @@ export interface V2SheetOptions {
    */
   repeatRoll?: (m: RollMessage, repeat: RerollSpec) => Promise<boolean>;
   /**
-   * The sheet's Online Play character ID. After-roll claims (G2b) are keyed by it, and a roll in chat by another character is read
+   * The sheet's Online Play character ID. After-roll claims are keyed by it, and a roll in chat by another character is read
    * from its message and host-derived identity for ally and any rules. Without it every roll is read as the sheet's own.
    */
   actorId?: string;
   /**
-   * Resolves with the message of the roll in chat `m` after the host's next update of it (task G2e: the automatic rules that do
+   * Resolves with the message of the roll in chat `m` after the host's next update of it (the automatic rules that do
    * not change a roll wait for the rules that do), or undefined when it does not arrive. Armed before the commit that changes it.
    */
   rollUpdated?: (m: RollMessage) => Promise<RollMessage | undefined>;
   /**
-   * Task K1: opens the core Help an Ally dialog with the help rule `rule` of the source `source` selected, as v1's help action
+   * Opens the core Help an Ally dialog with the help rule `rule` of the source `source` selected, as v1's help action
    * button does. Without it, a help rule's button tells the player that Help an Ally is unavailable here.
    */
   helpAlly?: (choice: { source: string; rule: string }) => void;
   /**
-   * Task RD4: opens the core death-move dialog with `move` chosen, as v1's death-move action button does. Without it, a death-move
+   * Opens the core death-move dialog with `move` chosen, as v1's death-move action button does. Without it, a death-move
    * action's button tells the player that death moves are unavailable here.
    */
   deathMove?: (move: string) => void;
@@ -130,14 +131,14 @@ const sheetRuntimeContext = (c: CharacterSheet, opts: V2SheetOptions, sources: r
 /** Legacy source keys whose roll options the roll owner tags `option:<key>[:roll:<id>]:<id>` on the roll, as v1 does. */
 const OPTION_TAG_KEYS = /^(?:card|effect|item):/;
 
-/** Whether a rule of the source reads the `option:` tag of its option `optionId` (`optionTag("<id>")`, task G2e). */
+/** Whether a rule of the source reads the `option:` tag of its option `optionId` (`optionTag("<id>")`). */
 function readsOptionTag(automation: Automation, optionId: string): boolean {
   return JSON.stringify(automation.rules).includes(`optionTag(${JSON.stringify(JSON.stringify(optionId)).slice(1, -1)})`);
 }
 
 /**
  * The `option:` roll tag the roll owner writes for the v2 before-roll option `optionId` of the source with instance key
- * `sourceKey` (the selector of `optionTag`, task G2e); undefined when the source has no such option or writes no tag for it.
+ * `sourceKey` (the selector of `optionTag`); undefined when the source has no such option or writes no tag for it.
  * As v1, options of cards, items and effects are tagged; an option of another source (a feature) only when a rule of the source
  * reads its tag, so every other roll keeps v1's tags.
  */
@@ -149,14 +150,14 @@ export function v2OptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'key'
   return `option:${key}${rule.presentation?.optionOwnUses ? `:roll:${optionId}` : ''}:${optionId}`;
 }
 
-/** The option tag a v2 option's roll contribution carries: only an option whose tag a rule of its source reads (task G2e). */
+/** The option tag a v2 option's roll contribution carries: only an option whose tag a rule of its source reads. */
 function contributionOptionTag(c: CharacterSheet, source: Pick<RuntimeSource, 'key' | 'automation'>, optionId: string | undefined): string | undefined {
   return optionId && readsOptionTag(source.automation, optionId) ? v2OptionTag(c, source, optionId) : undefined;
 }
 
 function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly RuntimeSource[], interactions?: Interactions,
   actors?: Record<string, ActorSnapshot>): RuntimeContext {
-  // Task K7: the linked party members, beside any actor the caller stages (a claim's inviting character, as its report posted it).
+  // The linked party members, beside any actor the caller stages (a claim's inviting character, as its report posted it).
   const linked = opts.actors?.();
   const all = linked || actors ? { ...linked, ...actors } : undefined;
   const ancestries = loadedAncestryCatalog();
@@ -166,7 +167,7 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
     ...ancestries && { ancestries } }),
     ...opts.actorId && { ownActor: opts.actorId },
     optionTag: (source, optionId) => v2OptionTag(c, source, optionId),
-    // Task J1: an item's fixed form reads the served class catalog (v1 assumeBeastform's catalogBeastforms).
+    // An item's fixed form reads the served class catalog (v1 assumeBeastform's catalogBeastforms).
     catalogForms: async group => catalogFormSteps(await fetchCompendiumCategory('classes'), group),
     rollAvailability: request => {
       const instance = sourceInstances(c).find(source => source.key === request.origin?.source);
@@ -175,7 +176,7 @@ function context(c: CharacterSheet, opts: V2SheetOptions, sources: readonly Runt
       try { requestedRollTrait(c, request.trait); return undefined; }
       catch (error) { return (error as Error).message; }
     },
-    // Task RD4: a death-move action is offered as v1's death-move button is.
+    // A death-move action is offered as v1's death-move button is.
     deathMoveAvailability: () => deathActionBlocker(c) };
 }
 
@@ -216,7 +217,7 @@ export function requestedRollTags(c: CharacterSheet, request: V2RollRequest): st
     ...(trait ? [`trait:${trait}`] : []), ...(request.attack ? ['attack'] : []),
     ...(request.trait === 'spellcast' ? ['spellcast'] : []),
     ...(key && (key.startsWith('card:') || key.startsWith('feat:')) ? [key] : []),
-    // Task Z4: the roll's records (`requestRoll.record`), which after-roll rules read with `rollRecord`.
+    // The roll's records (`requestRoll.record`), which after-roll rules read with `rollRecord`.
     ...Object.entries(request.record ?? {}).map(([name, value]) => `v2record:${name}:${value}`)];
 }
 
@@ -239,20 +240,20 @@ export function chatReport(c: CharacterSheet, report: { title: string; lines: st
   run?: { source: Pick<RuntimeSource, 'key'>; rule?: Pick<Rule, 'followUp' | 'invite' | 'id' | 'label'>; maxClaims?: number }): V2Report {
   const parsed = parseActionReport(formatActionReport({ ...report, character: c.name }));
   const lines = parsed?.lines ?? report.lines;
-  // v1's host reports an action that offers benefits without other lines as "Used <label>." (task G3b2).
+  // v1's host reports an action that offers benefits without other lines as "Used <label>.".
   const used = run?.rule?.invite && !lines.length && run.rule.label ? [sharedText('report.usedLabel', { label: run.rule.label })] : lines;
   return { title: parsed?.title ?? report.title, lines: used, ...rollSource && { rollSource },
-    // The rule's chat follow-up (task G2e), named with the run's source: the host resolves it against that run.
+    // The rule's chat follow-up, named with the run's source: the host resolves it against that run.
     ...run?.rule?.followUp && { followUp: { rule: run.rule.followUp, source: run.source.key } },
-    // The claims the rule invites (task G3b2): the host attaches them to the report as `actionBenefits`.
+    // The claims the rule invites: the host attaches them to the report as `actionBenefits`.
     ...run?.rule?.invite && run.rule.id && { invite: { rule: run.rule.id, source: run.source.key,
-      // Task K9: the run's claim limit (an expression-valued invite.maxClaims).
+      // The run's claim limit (an expression-valued invite.maxClaims).
       ...run.maxClaims !== undefined && { maxClaims: run.maxClaims } } } };
 }
 
 /** Logs a run's report, unless the commit callback already posted it with the commit (`commitReports`). */
 /**
- * Whether a sheet action's run posts no report: its rule has none (`presentation.noReport`), or (task I5) its rule reports only its
+ * Whether a sheet action's run posts no report: its rule has none (`presentation.noReport`), or its rule reports only its
  * own lines (`presentation.explicitReport`) and this run had none, so its chat roll is its record.
  */
 export function silentRun(rule: Rule, report: { lines: string[] }): boolean {
@@ -286,7 +287,7 @@ export async function v2AdjustResource(c: CharacterSheet, opts: V2SheetOptions, 
 }
 
 /**
- * Sets a declared state of the v2 source whose automation is `automation`, like a sheet field (task F4: the trait choice of a
+ * Sets a declared state of the v2 source whose automation is `automation`, like a sheet field (the trait choice of a
  * source-granted weapon): one silent `setState` run through the commit path, as a state field edit commits. Resolves undefined once
  * applied, else the message to show.
  */
@@ -307,7 +308,7 @@ export async function v2SetState(c: CharacterSheet, opts: V2SheetOptions, automa
 }
 
 /**
- * Task G3h: runs the browser-run watch rules (`watchRuns`) whose edge the sheet's change from `before` (the sheet as it was last
+ * Runs the browser-run watch rules (`watchRuns`) whose edge the sheet's change from `before` (the sheet as it was last
  * saved) to its current state crossed, one at a time on the current sheet without interactions, each committed through the G1
  * batch (`opts.commit`) as its own request with its report. A read-only sheet or one without a commit path runs nothing. Problems
  * and runs that fail are logged to the console, as the lifecycle's settling reports its problems.
@@ -378,7 +379,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
     row.hidden = !filled && message.hidden;
   };
   const refresh = () => fill().catch((error: Error) => show(sharedText('v2sheet.unavailable.actions', { problem: error.message })));
-  // A state field edit (task N2) commits a one-step setState rule through the same commit path as an action.
+  // A state field edit commits a one-step setState rule through the same commit path as an action.
   const editState = async (field: StateFieldView, value: number | string | undefined): Promise<string | undefined> => {
     if (opts.readOnly?.()) return undefined;
     const all = sheetSources(c).sources;
@@ -396,13 +397,13 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
   const run = async (rule: Rule): Promise<void> => {
     if (opts.readOnly?.()) return;
     show('');
-    // Task K1: a help rule runs from the core Help an Ally dialog, which picks the ally (v1's help action button opens it too).
+    // A help rule runs from the core Help an Ally dialog, which picks the ally (v1's help action button opens it too).
     if (helpStep(rule)) {
       if (opts.helpAlly) opts.helpAlly({ source: initial.key, rule: rule.id });
       else show(sharedText('v2sheet.helpNotHere'));
       return;
     }
-    // Task RD4: a death-move action opens the core death-move dialog with its move chosen, as v1's death-move button does.
+    // A death-move action opens the core death-move dialog with its move chosen, as v1's death-move button does.
     const death = deathMoveStep(rule);
     if (death) {
       if (opts.deathMove) opts.deathMove(death.move!);
@@ -419,7 +420,7 @@ export function v2SourceRow(c: CharacterSheet, opts: V2SheetOptions, input: { au
 }
 
 /**
- * The v2 damage rule a requested attack carried as its weapon (task G2c, `requestRoll.weapon`). With `weapon` (the roll's
+ * The v2 damage rule a requested attack carried as its weapon (`requestRoll.weapon`). With `weapon` (the roll's
  * `v2weapon:` tag) it is exactly that source instance's rule, if it still has it; without (a roll made before the tag existed) it
  * is the first v2 source named like the weapon whose requested roll names a damage rule.
  */
@@ -427,7 +428,7 @@ export function v2DamageRule(c: CharacterSheet, name: string, weapon?: { source:
   const sources = sheetSources(c).sources;
   const names = (rule: Rule) => rule.steps.some(step => step.type === 'requestRoll' && step.weapon !== undefined);
   if (weapon?.effect !== undefined) {
-    // Task G2e: the rule of the effect the attack's action applied, run on the applied effect (the newest one that source applied,
+    // The rule of the effect the attack's action applied, run on the applied effect (the newest one that source applied,
     // as v1 finds the pending effect by its source's name).
     const applied = sourceInstances(c).filter(instance => instance.kind === 'effect' && instance.effect
       && (instance.effect as { key?: unknown }).key === weapon.effect && (instance.effect as { sourceKey?: unknown }).sourceKey === weapon.source);
@@ -453,11 +454,11 @@ export function v2DamageRule(c: CharacterSheet, name: string, weapon?: { source:
   return undefined;
 }
 
-/** A v2 chat follow-up button of a report (task G2e): its text, why it is disabled, and the run its click starts. */
+/** A v2 chat follow-up button of a report: its text, why it is disabled, and the run its click starts. */
 export interface V2FollowUp { text: string; blocker?: string; rollSource?: RollSource; run(): Promise<string> }
 
 /**
- * The chat follow-up `ruleId` of the source with instance key `sourceKey` (task G2e, v1 `followUpAction`/`chatDamage`): a chat
+ * The chat follow-up `ruleId` of the source with instance key `sourceKey` (v1 `followUpAction`/`chatDamage`): a chat
  * action rule, offered with its blocker as v1's follow-up button is (actionBlocker). Undefined when the source or rule is gone.
  */
 export async function v2FollowUp(c: CharacterSheet, opts: V2SheetOptions, sourceKey: string, ruleId: string): Promise<V2FollowUp | undefined> {
@@ -473,7 +474,7 @@ export async function v2FollowUp(c: CharacterSheet, opts: V2SheetOptions, source
 }
 
 /**
- * Task Z4: the actions of this character's active v2 sources offered on another character's incoming-damage report (trigger
+ * The actions of this character's active v2 sources offered on another character's incoming-damage report (trigger
  * `offer: "allyDamage"`, v1 roll triggers on `incomingDamage`), each titled by its chat button text, disabled by its blocker, and
  * run as from its row (v1 `bus.featureAction`).
  */
@@ -495,7 +496,7 @@ export async function v2AllyDamageReactions(c: CharacterSheet, opts: V2SheetOpti
 }
 
 /**
- * The inviting character of a claim as the report posted it (task G3c): what a claim rule reads as `event.claim.source`. Only its
+ * The inviting character of a claim as the report posted it: what a claim rule reads as `event.claim.source`. Only its
  * identity and core tracks are known; every other stat reads as 0, and the host applies the claim's change to its live sheet.
  */
 function claimSourceSnapshot(source: ActionBenefitSourceActor): ActorSnapshot {
@@ -505,22 +506,22 @@ function claimSourceSnapshot(source: ActionBenefitSourceActor): ActorSnapshot {
     tracks: structuredClone(source.tracks), effects: [] };
 }
 
-/** A chat report that offers benefits (task G3b2): its message identity and its `actionBenefits`. */
+/** A chat report that offers benefits: its message identity and its `actionBenefits`. */
 export interface V2ClaimMessage { id: string | number; ts: number; claims: NonNullable<ChatMessage['actionBenefits']>;
   /** The source of the inviting report, which the claim's own report names in chat. */
   rollSource?: RollSource }
 
-/** A v2 claim button of a chat report (task G3b2): why it is disabled, and the claim its click runs. */
+/** A v2 claim button of a chat report: why it is disabled, and the claim its click runs. */
 export interface V2Claim { blocker?: string;
   /**
    * Runs and commits the claim; `claimed` once the host recorded it, else a message to show (none when the player cancelled).
-   * `open` (task G3x, `trigger.opens`) starts the action the claim opens on the sheet once it holds the claimed effect, and
+   * `open` (`trigger.opens`) starts the action the claim opens on the sheet once it holds the claimed effect, and
    * resolves the message to show, if any.
    */
   run(): Promise<{ claimed: boolean; message?: string; open?: () => Promise<string> }> }
 
 /**
- * The action a claim opens (task G3x, v1 `featureAction`): the sheet's newest instance of the effect `opens.effect` has the
+ * The action a claim opens (v1 `featureAction`): the sheet's newest instance of the effect `opens.effect` has the
  * feature `opens.feature` as a nested source; its action rule runs as if its row's button was pressed. A sheet that does not hold
  * it yet (the host's answer is still on its way) is told to open the effect, as v1 tells it.
  */
@@ -533,7 +534,7 @@ async function openClaimed(c: CharacterSheet, opts: V2SheetOptions, opens: { eff
 }
 
 /**
- * The v2 benefit `optionId` of a chat report, claimed by this sheet's character (task G3b2): the claim rule of the inviting
+ * The v2 benefit `optionId` of a chat report, claimed by this sheet's character: the claim rule of the inviting
  * character's source that the report carries (`actionBenefits.sources`), run for this character. The claimant pays and receives
  * it; the commit carries the claim, which the host checks (eligibility, one claim per player, exclusive and `maxClaims`) and records
  * in the same transaction. Undefined when the option is not a v2 claim the report can run.
@@ -558,7 +559,7 @@ export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: 
   // The host keys the report's sources by the inviting character and its instance key (`claim:<actor>:<key>`), so the claimed
   // source never shares a key with this sheet's own sources, and its effects stack per inviting character, as v1's.
   const withSource = () => [...sheetSources(c).sources, source];
-  // Task G3c: the inviting character's tracks as the report posted them, read by a rule as `event.claim.source`.
+  // The inviting character's tracks as the report posted them, read by a rule as `event.claim.source`.
   const inviter = message.claims.sourceActor;
   const actors = inviter ? { [inviter.id]: claimSourceSnapshot(inviter) } : undefined;
   const event = inviter ? { source: inviter.id } : undefined;
@@ -584,19 +585,19 @@ export async function v2Claim(c: CharacterSheet, opts: V2SheetOptions, message: 
   } };
 }
 
-/** Task RD4: the `deathMove {move}` step of a death-move action (directly in an action rule), if the rule is one. */
+/** The `deathMove {move}` step of a death-move action (directly in an action rule), if the rule is one. */
 export function deathMoveStep(rule: Rule): Extract<Step, { type: 'deathMove' }> | undefined {
   return rule.trigger.type === 'action'
     ? rule.steps.find((step): step is Extract<Step, { type: 'deathMove' }> => step.type === 'deathMove' && step.move !== undefined) : undefined;
 }
 
-/** Task K1: the `helpAlly` step of a help rule (directly in an action rule), if the rule is one. */
+/** The `helpAlly` step of a help rule (directly in an action rule), if the rule is one. */
 export function helpStep(rule: Rule): Extract<Step, { type: 'helpAlly' }> | undefined {
   return rule.trigger.type === 'action' ? rule.steps.find((step): step is Extract<Step, { type: 'helpAlly' }> => step.type === 'helpAlly') : undefined;
 }
 
 /**
- * Task K1: the help rules of the sheet's active v2 sources (action rules with a `helpAlly` step), in sheet order, with their cost and
+ * The help rules of the sheet's active v2 sources (action rules with a `helpAlly` step), in sheet order, with their cost and
  * why they cannot run now, for the core Help an Ally dialog (v1 lists the active sources' help actions the same way).
  */
 export async function v2HelpChoices(c: CharacterSheet, opts: V2SheetOptions): Promise<V2HelpChoice[]> {
@@ -617,7 +618,7 @@ export async function v2HelpChoices(c: CharacterSheet, opts: V2SheetOptions): Pr
 }
 
 /**
- * Task K1: the largest helper die the sheet's active v2 sources declare (`helpDie` of a passive rule whose condition holds), or 0. The
+ * The largest helper die the sheet's active v2 sources declare (`helpDie` of a passive rule whose condition holds), or 0. The
  * host reads the same declarations when it gives the help.
  */
 export async function v2HelpDie(c: CharacterSheet, opts: V2SheetOptions): Promise<number> {
@@ -630,7 +631,7 @@ export async function v2HelpDie(c: CharacterSheet, opts: V2SheetOptions): Promis
 }
 
 /**
- * Task K1: helps the ally `ally` (an Online Play character ID) with the help rule `input`: runs the rule (its costs and uses) and commits
+ * Helps the ally `ally` (an Online Play character ID) with the help rule `input`: runs the rule (its costs and uses) and commits
  * it with the ally named on its `helpAlly` operation. The host gives the ally the help effect and posts the Help an Ally announcement,
  * so the commit carries no report of its own. Resolves undefined once applied, else the message to show.
  */
@@ -651,16 +652,16 @@ export async function v2HelpAlly(c: CharacterSheet, opts: V2SheetOptions, input:
   return outcome.message;
 }
 
-/** Task Z2: a die of a posted rest report (`ChatMessage.restDice`), by its position on the report. */
+/** A die of a posted rest report (`ChatMessage.restDice`), by its position on the report. */
 export interface V2RestDie { index: number; expression: string; value: number }
 
-/** Task Z2: a `rest.reported` rule of the sheet offered on a rest report's die (v1 `restReroll`), with what blocks it now. */
+/** A `rest.reported` rule of the sheet offered on a rest report's die (v1 `restReroll`), with what blocks it now. */
 export interface V2RestReroll { source: string; rule: string; name: string; blocker?: string;
   /** Runs and commits the reroll; resolves "" once applied (or cancelled), else the message to show. */
   run(): Promise<string> }
 
 /**
- * Task Z2: the `rest.reported` rules of the sheet's active v2 sources for a die of the rest report `message` (v1 `restReroll`: every
+ * The `rest.reported` rules of the sheet's active v2 sources for a die of the rest report `message` (v1 `restReroll`: every
  * character holding the source is offered each die of a public short-rest report). A run rolls the die on the sheet and commits it
  * through the batch, its `rerollRestDie` operation naming the report; the host applies the kept value to the report and to the
  * resting character's track (see "Cross-actor rest operations, casts and rerolls (Z2)" in the schema reference).
@@ -709,7 +710,7 @@ export interface V2ActionRun {
   /** The chat roll source of the run's report, when it differs from the source's own. */
   rollSource?: RollSource;
   /**
-   * The attack whose damage this rule rolls (task G2c, `requestRoll.weapon`): its damage dialog opens as that attack's critical,
+   * The attack whose damage this rule rolls (`requestRoll.weapon`): its damage dialog opens as that attack's critical,
    * with its Fear die, as v1's chat Damage button opens a feature's damage.
    */
   damage?: { critical: boolean; attackFear?: number };
@@ -725,11 +726,11 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
     const source = all.find(item => item.key === input.sourceKey);
     const latest = source?.automation.rules.find(item => item.id === input.ruleId);
     if (!source || !latest) return `${input.changed} changed. Try again.`;
-    // Task K1: a help rule needs the ally the Help an Ally dialog picks (`v2HelpAlly`).
+    // A help rule needs the ally the Help an Ally dialog picks (`v2HelpAlly`).
     if (helpStep(latest)) return sharedText('v2sheet.useHelpDialog');
-    // Task RD4: a death-move action is resolved by the core death-move dialog.
+    // A death-move action is resolved by the core death-move dialog.
     if (deathMoveStep(latest)) return sharedText('v2sheet.useDeathDialog');
-    // Task I6: a rule that reads the ancestry catalog (`replaceAncestry`, `ancestries()`) runs with the served catalog loaded.
+    // A rule that reads the ancestry catalog (`replaceAncestry`, `ancestries()`) runs with the served catalog loaded.
     if (readsAncestryCatalog(latest)) {
       try { await loadAncestryCatalog(); } catch (error) { return sharedText('v2sheet.ancestryCatalogFailed', { problem: (error as Error).message }); }
     }
@@ -850,7 +851,7 @@ export async function v2RunAction(c: CharacterSheet, opts: V2SheetOptions, input
         rollPosted = true;
         resolve(true);
       };
-      // The damage of an attack in chat opens as that attack's critical, with its Fear die (G2c, `requestRoll.weapon`).
+      // The damage of an attack in chat opens as that attack's critical, with its Fear die (`requestRoll.weapon`).
       const attack = input.damage ? { critical: input.damage.critical || request.critical === true,
         ...input.damage.attackFear !== undefined && { attackFear: input.damage.attackFear } } : {};
       Promise.resolve(provided.requestDamage!({ ...request, ...attack }, nested)).then(answer => { if (!sent) resolve(answer); },
@@ -910,7 +911,7 @@ export interface V2RollPanel {
   refreshMaximizable(dice: ReadonlyArray<{ index: number; sides: number }>): void;
   /** Extra damage pools of passive v2 `damageRules` for a damage roll; empty for other rolls. */
   damagePools(): ExtraDamagePool[];
-  /** True when an active passive v2 `damageRules typeChoice` offers the physical/magic damage type choice (task F2). */
+  /** True when an active passive v2 `damageRules typeChoice` offers the physical/magic damage type choice. */
   damageTypeChoice(): boolean;
   /** Calls `listener` after the player toggles an option; `advantage` is true when the option votes on advantage. */
   onToggle(listener: (advantage: boolean) => void): void;
@@ -968,11 +969,11 @@ export interface V2RollStage {
   /** Linked damage of the staged options (`outgoingDamage.linkedDamage`), carried by a duality roll as its `linkedDamage:N` tag. */
   linkedDamage?: number;
   /**
-   * Task I4b: the largest `outgoingDamage.rerollBelow` of the staged options, which a weapon damage roll carries as
+   * The largest `outgoingDamage.rerollBelow` of the staged options, which a weapon damage roll carries as
    * `damageRules.rerollBelow` (v1 sends the largest selected value).
    */
   rerollBelow?: number;
-  /** Task TX3c: the shown name of the option whose `rerollBelow` is the largest, which labels the host's reroll note. */
+  /** The shown name of the option whose `rerollBelow` is the largest, which labels the host's reroll note. */
   rerollBelowLabel?: string;
   /** One run per applied rule, before the send. */
   request: V2CommitRequest;
@@ -1084,7 +1085,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     rows.forEach((row, i) => { row.preview = previews[i].preview; row.cost = previews[i].cost; row.trait = previews[i].trait; });
     resourceValues = new Map(resources.flatMap(({ source, resources }) =>
       resources.map(resource => [JSON.stringify([source.key, resource.id]), resource.value] as const)));
-    // Shared pools (task N2) are character-level: their cost parts name the pool key, whatever source pays them.
+    // Shared pools are character-level: their cost parts name the pool key, whatever source pays them.
     for (const source of all) {
       const { shared, bound } = poolDeclarations(source.automation);
       for (const { id, pool } of [...shared, ...bound]) {
@@ -1296,7 +1297,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
     },
     outgoing: () => selected().flatMap(row => {
       const setting = outgoingDamageSettings(row.view.rule, () => ruleAppliedLabel(row.view, sourceLabels(c, row.view.source)));
-      // Task H1: the option's tag, when a rule of its source reads it, marks the weapon damage roll and the dice it scales.
+      // The option's tag, when a rule of its source reads it, marks the weapon damage roll and the dice it scales.
       const tag = contributionOptionTag(c, row.view.source, row.view.rule.presentation?.optionId);
       return setting ? [{ ...setting, source: row.view.source.key, rule: row.view.rule.id,
         ...row.maximize && { maximize: Number(row.maximize.value) }, ...tag && { tag } }] : [];
@@ -1371,7 +1372,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         for (const operation of result.operations)
           if (operation.type === 'outgoingDamage' && typeof operation.rerollBelow === 'number' && operation.rerollBelow > (rerollBelow ?? -1)) {
             rerollBelow = Math.max(rerollBelow ?? 0, operation.rerollBelow);
-            // Task TX3c: the host's reroll note names the option that set the value (its shown name, `texts.name`).
+            // The host's reroll note names the option that set the value (its shown name, `texts.name`).
             rerollBelowLabel = view.name;
           }
         for (const operation of result.operations)
@@ -1385,9 +1386,9 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         if (!afterSend || split)
           runs.push(commitRun(ctx, source, rule, staged, labels, { label: view.text, event: { roll: event.roll }, phase: 'before' }));
         const rollSource = v2RollSource(c, source);
-        // The option's own roll tag on its contribution, which the host keeps on the breakdown entry (task G2e, RollDie.option).
+        // The option's own roll tag on its contribution, which the host keeps on the breakdown entry (RollDie.option).
         const optionTag = contributionOptionTag(c, source, rule.presentation?.optionId);
-        // Task TX3b: a combo or matching-dice option always sends exactly one marked contribution of its own, where the host puts its
+        // A combo or matching-dice option always sends exactly one marked contribution of its own, where the host puts its
         // extra dice (marked, not named): its first roll modifier (whatever its value), or a zero one when it adds no modifier.
         // (`outgoingDamage` is a top-level step of a before-roll rule, as the validators require and the request's comboDie reads.)
         const outgoing = rule.steps.find((step): step is Extract<Step, { type: 'outgoingDamage' }> => step.type === 'outgoingDamage');
@@ -1491,10 +1492,10 @@ export interface SentSheetRoll {
 
 const DIE_TERMS = /([+-]?)(\d*)d(\d+)/gi;
 const DUALITY_POOLS = new Map([['Hope die', 'hope'], ['Fear die', 'fear']]);
-/** The label prefix of Combo Dice entries in rolls posted before the host marked them (`markedEntries`, task TX3b; stored chat). */
+/** The label prefix of Combo Dice entries in rolls posted before the host marked them (`markedEntries`; stored chat). */
 const LEGACY_COMBO_LABEL_PREFIX = 'Combo Strike';
 /**
- * Task TX3b: whether a posted breakdown entry holds Combo Dice: its `comboDice` marker in a roll whose entries the host marked
+ * Whether a posted breakdown entry holds Combo Dice: its `comboDice` marker in a roll whose entries the host marked
  * (`markedEntries`); in an older roll (stored chat history) the label prefix it had.
  */
 const isComboDetail = (m: Pick<RollMessage, 'markedEntries'>, detail: Pick<RollDetail, 'label' | 'comboDice'>): boolean =>
@@ -1518,9 +1519,9 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
     const kept = keptRolls(detail.expression, detail.rolls);
     // Help Ally stores which of its pooled advantage dice it dropped (HelpAllyRules.refreshPool).
     const dropped = (detail as { dropped?: unknown }).dropped;
-    // The option tag the host kept from the contribution (task G2e).
+    // The option tag the host kept from the contribution.
     const option = typeof (detail as { option?: unknown }).option === 'string' ? (detail as { option: string }).option : '';
-    // The pool whose dice the contribution rolled: v1's "Dice resource" note, which v2's rollModifier.diceResource writes too (task I4b).
+    // The pool whose dice the contribution rolled: v1's "Dice resource" note, which v2's rollModifier.diceResource writes too.
     const notes = (detail as { notes?: unknown }).notes;
     const resource = (Array.isArray(notes) ? notes as { label?: unknown; impact?: unknown }[] : [])
       .find(note => note?.label === DICE_RESOURCE_NOTE && typeof note.impact === 'string')?.impact as string | undefined ?? '';
@@ -1538,7 +1539,7 @@ function postedDice(m: RollMessage, kind: string): { dice: RollDie[]; index: num
         index.push(offset + i);
       }
     }
-    // Task H1: dice a feature maximized in an option-tagged entry are kept dice at their maximum. They have no face in `rolls`;
+    // Dice a feature maximized in an option-tagged entry are kept dice at their maximum. They have no face in `rolls`;
     // the host addresses them after the faces, in breakdown order (`RepostedRolls`).
     const maximized = (detail as { maximized?: unknown }).maximized;
     if (option && Array.isArray(maximized)) for (const sides of maximized) {
@@ -1561,7 +1562,7 @@ export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRo
   if (viewer && m.actorId && m.actorId !== viewer) return foreignRoll(m, viewerPlayer);
   const tags = sent?.request.source?.split(',').filter(Boolean) ?? sent?.input.tags ?? m.source?.split(',').filter(Boolean) ?? [];
   const profile = tags.find(tag => tag.startsWith('weaponProfile:'))?.slice('weaponProfile:'.length);
-  // Task L2b: an unavailable companion's attack is no weapon of the roll (v1's criticalMeleeBonus reads the companion only while available).
+  // An unavailable companion's attack is no weapon of the roll (v1's criticalMeleeBonus reads the companion only while available).
   const found = sent?.input.weapon ?? (m.weapon ? [...activeWeapons(c), companionAvailable(c) ? companionWeapon(c) : undefined].find(w => w?.name === m.weapon) : undefined);
   const weapon = found && weaponWithProfile(found, profile);
   const rollSource = sent?.input.rollSource ?? sent?.request.rollSource ?? m.rollSource;
@@ -1569,7 +1570,7 @@ export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRo
 }
 
 /**
- * Another character's roll as this sheet sees it (ally and any after-roll triggers, G2b): `event.roll` comes from the message
+ * Another character's roll as this sheet sees it (ally and any after-roll triggers): `event.roll` comes from the message
  * and the roller's sheet-derived identity the host stored on it (`rollIdentity`), never from this sheet. The roller is the
  * workflow actor `roller`, so `self`-audience rules do not match it.
  */
@@ -1582,7 +1583,7 @@ function foreignRoll(m: RollMessage, viewerPlayer?: string): PostedRoll | undefi
     ...m.rollSource && { damageSource: m.rollSource.name }, ...identity?.spellCard && { spellCard: identity.spellCard } });
   // The roller's weapon is never one of this sheet's sources, so `sourceWeapon` does not match (as on the host).
   const meta: RollMeta = { actor: `roller:${m.actorId}`, ...weapon?.slot && { weapon: { slot: weapon.slot } },
-    // Task K8: audience `otherPlayer` (v1 otherPlayerOnly): the message was posted by another player than the viewing one.
+    // Audience `otherPlayer` (v1 otherPlayerOnly): the message was posted by another player than the viewing one.
     ...viewerPlayer && m.fromId && m.fromId !== viewerPlayer && { otherPlayer: true } };
   return finishedRoll(m, { roll, meta });
 }
@@ -1646,7 +1647,7 @@ interface RepeatPosts { posted: boolean; unsent?: string }
 
 /**
  * A commit that first posts the repeats the request's after-roll runs folded (`dualityDice repeat`, v1 `reroll`), in order, and
- * commits the runs (with their per-roll claims) only after them (task F1b): nothing host-bound comes before a visible roll. A
+ * commits the runs (with their per-roll claims) only after them: nothing host-bound comes before a visible roll. A
  * repeat that could not be sent commits nothing; a commit the host rejects after a repeat was posted leaves the repeat in chat
  * with the "roll was sent" notice (`rollSent`). The repeats' own automatic triggers wait for the commit. `posts` records the outcome.
  */
@@ -1677,7 +1678,7 @@ function commitAfterRepeats(c: CharacterSheet, opts: V2SheetOptions, posted: Pos
 }
 
 /**
- * The rolls an after-roll rule posts itself (task G2c: v1's chat follow-up damage, host-rolled damage and chat rolls). Its damage
+ * The rolls an after-roll rule posts itself (v1's chat follow-up damage, host-rolled damage and chat rolls). Its damage
  * dialog is titled by the rule and enforces the rule's cost and blocker while open, and it sends the roll first: the run then goes
  * on and commits (with its per-roll claims) after the send. Chat rolls are posted when the run completes, right before its commit,
  * so a run cancelled or failing before then posts none. Either is the first thing of the run in chat, so nothing host-bound comes
@@ -1766,7 +1767,7 @@ const remember = (set: Set<string>, key: string) => {
 const claimKey = (posted: PostedRoll, view: Pick<RollRuleView, 'source' | 'rule'>) => `${posted.key}:${view.source.key}:${view.rule.id}`;
 
 /**
- * The per-roll claims a rule takes when it is applied (G2b), as the host records them in the roll's `featureUses`: its own claim
+ * The per-roll claims a rule takes when it is applied, as the host records them in the roll's `featureUses`: its own claim
  * unless the trigger is `repeatable`, and its claim group (of the source, or of the character with `groupScope: "actor"`).
  */
 export function ruleClaims(actor: string, view: Pick<RollRuleView, 'source' | 'rule'>): string[] {
@@ -1805,7 +1806,7 @@ async function triggerViews(c: CharacterSheet, opts: V2SheetOptions, posted: Pos
 }
 
 /**
- * Task F4: the v2 roll reward bonuses of this sheet that apply to its own posted roll (`rollRewardBonus`). The roll reward claim
+ * The v2 roll reward bonuses of this sheet that apply to its own posted roll (`rollRewardBonus`). The roll reward claim
  * adds their amounts and names their rules, so the roll keeps one claim.
  */
 export function v2RollRewardBonus(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): RollRewardBonus {
@@ -1816,13 +1817,13 @@ export function v2RollRewardBonus(c: CharacterSheet, opts: V2SheetOptions, poste
 
 /**
  * Buttons for the optional after-roll triggers of a roll in chat: the sheet's own roll (`self` and `any` rules) or another
- * character's roll (`ally` and `any` rules, G2b). Changes of the posted roll go through the single commit call with the roll they
- * change, for the host to apply and claim; a repeat of the roll is posted before that commit (task F1b). A clicked button takes the
+ * character's roll (`ally` and `any` rules). Changes of the posted roll go through the single commit call with the roll they
+ * change, for the host to apply and claim; a repeat of the roll is posted before that commit. A clicked button takes the
  * rule's claims on that roll on this sheet at once (released when nothing was posted or applied) and is removed once used, unless
  * its trigger is repeatable; a claim the host recorded (also before a reconnect) hides the button.
  */
 export async function v2RollTriggers(c: CharacterSheet, opts: V2SheetOptions, posted: PostedRoll): Promise<V2ChatAction[]> {
-  // Task I8: an alternative roll reward (`rollReward {instead}`) is offered while the roll's one reward claim is open: a Hope (or
+  // An alternative roll reward (`rollReward {instead}`) is offered while the roll's one reward claim is open: a Hope (or
   // non-critical) result of a duality roll that is not a reaction, whose reward nobody claimed yet. A critical is excluded because
   // the host's `claimInstead` refuses it (v1's alternative rewards never applied to a critical either).
   const claimable = posted.message.rewardClaimed === false && posted.roll.hasDuality && !posted.roll.tags.includes('reaction')
@@ -1908,7 +1909,7 @@ export async function v2AutomaticRollTriggers(c: CharacterSheet, opts: V2SheetOp
   remember(automaticRolls, posted.key);
   const problems: string[] = [];
   try {
-    // Task G2e: rules that change the posted roll (an extra Duality die, rerolls, dice edits, an outcome) apply first, and the other
+    // Rules that change the posted roll (an extra Duality die, rerolls, dice edits, an outcome) apply first, and the other
     // rules see the roll as the host changed it, as v1's host applies its roll changes before anything reads the outcome. The wait
     // for the changed roll comes after the roll is in chat.
     const done = new Set<string>();
@@ -1955,12 +1956,12 @@ async function automaticPass(c: CharacterSheet, opts: V2SheetOptions, posted: Po
       if (state) ctx.state = state;
       const result = await runRule(ctx, source, rule.id, event);
       // The first pass keeps only runs that change the posted roll; every other rule waits for the changed roll.
-      // Every change of the posted roll goes in this first batch (one batch per roll reference, G2a).
+      // Every change of the posted roll goes in this first batch (one batch per roll reference).
       if (mode === 'changes' && (result.status !== 'completed' || !result.operations.some(op => isPostedRollChange(op)))) continue;
       done.add(claimKey(posted, view));
       if (result.status === 'cancelled' || result.status === 'skipped') continue;
       if (result.status === 'failed') { problems.push(sharedText('v2sheet.couldNotUse', { label: view.text, problem: result.diagnostics[0]?.message ?? sharedText('v2sheet.unknownError') })); continue; }
-      // A repeatable rule takes no claim, so a run that staged nothing has nothing to commit or report (task G2e: an option's
+      // A repeatable rule takes no claim, so a run that staged nothing has nothing to commit or report (an option's
       // expend check whose die did not show the face).
       if (!result.operations.length && rule.trigger.type === 'roll' && rule.trigger.repeatable) continue;
       const blocker = postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text);

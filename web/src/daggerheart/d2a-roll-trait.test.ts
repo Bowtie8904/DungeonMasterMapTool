@@ -1,15 +1,15 @@
 // `rollTrait` (a trait-swapping option) beside the rest of the roll pipeline on the real attack dialog: passive roll modifiers
 // keyed to the new and the old trait, Experience, advantage, and several trait-swapping options. The keyed modifiers and the
-// second swap are frozen in __fixtures__/d2a-roll-trait.json.
+// second swap are frozen in test-support/fixtures/daggerheart/d2a-roll-trait.json.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
+import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { Automation } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
-import { liveCatalog } from '../catalog-fixtures';
-import FIXTURES from './__fixtures__/d2a-roll-trait.json';
+import { liveCatalog } from '../test-support/catalog-fixtures';
+import FIXTURES from '../test-support/fixtures/daggerheart/d2a-roll-trait.json';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
 

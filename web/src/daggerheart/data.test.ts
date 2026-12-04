@@ -6,9 +6,9 @@ import {
 import { addToSheet } from './compendium';
 import { syncAutomationState } from './automation-state';
 import type { Automation } from '../automation-v2/schema';
-import FIXTURES from './__fixtures__/data.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/data.json';
 
-// The sources and effects carry passive modifier rules frozen in __fixtures__/data.json.
+// The sources and effects carry passive modifier rules frozen in test-support/fixtures/daggerheart/data.json.
 const fixture = (name: keyof typeof FIXTURES): Automation => structuredClone(FIXTURES[name]) as unknown as Automation;
 const effect = (name: keyof typeof FIXTURES) => structuredClone(FIXTURES[name]) as never;
 

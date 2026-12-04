@@ -1,6 +1,6 @@
 // Renders the light markdown used by the compendium texts (**bold**, *italic*, _italic_, "- " lists, line breaks) as DOM nodes.
 
-import { el } from '../login';
+import { el } from '../core/dom';
 
 const INLINE = /\*\*\*(.+?)\*\*\*|\*\*(.+?)\*\*|\*(.+?)\*|(?<![\w])_(.+?)_(?![\w])/g;
 

@@ -1,11 +1,11 @@
 // The incoming-damage dialog reads a damage.before rule's quantity, recovery choice and host-settled fields (companion to
-// damage-view.test.ts). The automation is frozen in __fixtures__/damage-view-l2b.json.
+// damage-view.test.ts). The automation is frozen in test-support/fixtures/daggerheart/damage-view-l2b.json.
 import { afterEach, expect, it, vi } from 'vitest';
 import type { FeatureRequest } from '../api';
 import { mockCharacter } from './data';
 import { openDamageDialog } from './damage-view';
 import { syncAutomationState } from './automation-state';
-import FIXTURES from './__fixtures__/damage-view-l2b.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/damage-view-l2b.json';
 
 class Element {
   className = '';

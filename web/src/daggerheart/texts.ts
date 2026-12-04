@@ -1,4 +1,5 @@
 import { sharedPlural, sharedText } from './text-catalog';
+import { formatText, templatePlaceholders, type TextVars } from '../core/util/text-template';
 
 // Configurable automation texts. Catalog entries may carry an optional `texts` object; every field replaces only the
 // displayed wording at one site. Costs are never part of a template: the app keeps appending them itself.
@@ -25,15 +26,13 @@ export interface ActionTexts {
   /** Label of the applied contribution in the chat roll breakdown. */
   applied?: string;
   /**
-   * Task TX3b: the breakdown label of the doubling entry of a damage roll this option doubles (a before-roll rule whose
+   * The breakdown label of the doubling entry of a damage roll this option doubles (a before-roll rule whose
    * `outgoingDamage` has `multiplier: 2`, which is the rule's explicit doubling flag), e.g. "Smite".
    */
   doubled?: string;
-  /** Task TX3b: the breakdown label of the Combo Dice a combo option (`outgoingDamage combo`) rolls, e.g. "Combo Strike rolls". */
+  /** The breakdown label of the Combo Dice a combo option (`outgoingDamage combo`) rolls, e.g. "Combo Strike rolls". */
   combo?: string;
 }
-
-export type TextVars = Record<string, string | number | undefined>;
 
 export const TEXT_FIELDS: ReadonlyArray<keyof ActionTexts> =
   ['button', 'blocked', 'chatButton', 'roll', 'reportTitle', 'report', 'name', 'option', 'optionNote', 'applied', 'doubled', 'combo'];
@@ -41,23 +40,11 @@ export const TEXT_FIELDS: ReadonlyArray<keyof ActionTexts> =
 export const TEXT_PLACEHOLDERS: readonly string[] = ['actor', 'target', 'source', 'origin', 'label', 'amount', 'dice', 'result',
   'trait', 'traitValue', 'effect', 'item', 'qty', 'uses', 'usesMax', 'effects'];
 
-const TOKEN = /\{\{|\}\}|\{([A-Za-z_][A-Za-z0-9_]*)\}/g;
-
-/** Replaces `{name}` placeholders. `{{` and `}}` are literal braces; unknown or undefined placeholders stay literal. */
-export function formatText(template: string, vars: TextVars = {}): string {
-  return template.replace(TOKEN, (token, name?: string) => {
-    if (token === '{{') return '{';
-    if (token === '}}') return '}';
-    const value = Object.prototype.hasOwnProperty.call(vars, name!) ? vars[name!] : undefined;
-    return value === undefined ? token : String(value);
-  });
-}
-
 export function damageRollLabel(label: string): string {
   return /\bdamage\b/i.test(label) ? label : `${label} damage`;
 }
 
-// Task TX0: count-dependent wording, shared by every generated text (mirrored by TextTemplates.java on the host).
+// Count-dependent wording, shared by every generated text (mirrored by TextTemplates.java on the host).
 
 /** `one` for exactly 1, `many` otherwise. */
 export function plural(n: number, one: string, many: string): string {
@@ -109,13 +96,6 @@ export function periodText(per: string): string {
   return sharedText(`period.${per}`);
 }
 
-/** Names of all placeholders used by a template, in order of appearance. */
-export function templatePlaceholders(template: string): string[] {
-  const names: string[] = [];
-  for (const m of template.matchAll(TOKEN)) if (m[1]) names.push(m[1]);
-  return names;
-}
-
 /** Diagnostics for a texts object: unknown placeholders, wrong types and unknown fields. */
 export function validateTexts(texts: unknown, where: string): string[] {
   if (texts === undefined) return [];
@@ -139,7 +119,7 @@ export function validateTexts(texts: unknown, where: string): string[] {
 export function validateCatalogTexts(file: string, value: unknown, path = ''): string[] {
   if (Array.isArray(value)) return value.flatMap((v, i) => validateCatalogTexts(file, v, `${path}[${i}]`));
   if (!value || typeof value !== 'object') return [];
-  // Task TX3c: a step's own texts (a death move's, the companion's) are not rule texts; the schema and the validators check them.
+  // A step's own texts (a death move's, the companion's) are not rule texts; the schema and the validators check them.
   const step = ['deathMove', 'companion'].includes((value as { type?: unknown }).type as string);
   return Object.entries(value).flatMap(([key, child]) => key === 'texts' && !step
     ? validateTexts(child, `${file} ${path}.texts`.trim())
@@ -148,7 +128,7 @@ export function validateCatalogTexts(file: string, value: unknown, path = ''): s
 
 /**
  * Applies `texts.report` to generated action lines. With `leadingCost` the first generated line is the run's "spent <cost>" line
- * (the caller knows it put it there; task TX2a: no comparison of the shown text) and it stays first; empty results are dropped.
+ * (the caller knows it put it there; no comparison of the shown text) and it stays first; empty results are dropped.
  * Returns the generated lines unchanged without a configured report.
  */
 export function applyReportLines(texts: ActionTexts | undefined, generated: string[], vars: TextVars, leadingCost = false): string[] {

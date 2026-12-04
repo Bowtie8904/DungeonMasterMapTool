@@ -5,7 +5,7 @@ import type { ActorSnapshot } from './evaluate';
 import { CANCELLED, runRule, type DamageRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from './runtime';
 import type { Automation, Rule, Step } from './schema';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const catalog = (steps: Step[], trigger: Rule['trigger'] = { type: 'action' }) => ({ format: 'dmmap-daggerheart', version: 2, category: 'classes',
   entries: [{ id: 'x', name: 'X', automation: withTexts({ rules: [{ id: 'r', label: 'R', trigger, steps }] } as Automation, 'X') }] });

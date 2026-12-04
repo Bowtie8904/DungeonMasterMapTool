@@ -1,6 +1,7 @@
 // Loads and saves a character sheet on the host (one JSON file per actor).
 
 import { featureOrigin } from './feature-origin';
+import { isObject } from '../core/util/json';
 import { acceptSheetVersion, getSheet, InventoryConflict, saveSheet, sheetVersion, useFeature, type CommittedSheetState, type FeatureRequest } from '../api';
 import { CharacterSheet, emptyCharacter, multiclassesOf, normalizeSheet } from './data';
 import { CompendiumFile, fetchCompendiumCategory, fetchCompendiumIndex, syncPairedEquipment } from './compendium';
@@ -203,27 +204,24 @@ const hostAuthoritativeFields = new Set([
 ]);
 
 function sameValue(a: unknown, b: unknown): boolean { return canonical(a) === canonical(b); }
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 function sheetItemKey(value: unknown): string | undefined {
-  if (!record(value)) return undefined;
+  if (!isObject(value)) return undefined;
   if (typeof value.id === 'string') return `id:${value.id}`;
-  if (record(value.catalog) && typeof value.catalog.id === 'string') return `catalog:${value.catalog.id}`;
+  if (isObject(value.catalog) && typeof value.catalog.id === 'string') return `catalog:${value.catalog.id}`;
   if (typeof value.name === 'string') {
     return `name:${value.name}\u0000${typeof value.source === 'string' ? value.source : ''}\u0000${typeof value.type === 'string' ? value.type : ''}\u0000${value.custom === true}`;
   }
   return undefined;
 }
 function keyedArray(value: unknown): value is Record<string, unknown>[] {
-  return Array.isArray(value) && value.every(record) && value.every(item => sheetItemKey(item) !== undefined)
+  return Array.isArray(value) && value.every(isObject) && value.every(item => sheetItemKey(item) !== undefined)
     && new Set(value.map(sheetItemKey)).size === value.length;
 }
 function mergeSheetValue(base: unknown, local: unknown, host: unknown, preferHost: boolean): unknown {
   if (sameValue(local, base)) return host;
   if (sameValue(host, base)) return local;
   if (sameValue(local, host)) return local;
-  if (record(base) && record(local) && record(host)) {
+  if (isObject(base) && isObject(local) && isObject(host)) {
     const merged: Record<string, unknown> = {};
     for (const key of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(host)])) {
       const value = mergeSheetValue(base[key], local[key], host[key], preferHost || hostAuthoritativeFields.has(key));

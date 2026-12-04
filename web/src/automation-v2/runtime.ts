@@ -2,10 +2,11 @@
 // Executes statically validated rules against a staged copy of the workflow state. Nothing is written to
 // the caller's state: a completed run returns the staged state and an operation log for the owner to commit.
 
+import { formatText, templatePlaceholders, type TextVars } from '../core/util/text-template';
 import { randomId } from '../random-id';
 import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, type EntityState,
   type SourceKind, type SourceState, type StateValue } from '../daggerheart/automation-state';
-import { formatText, pluralName, templatePlaceholders, trackNoun, type TextVars } from '../daggerheart/texts';
+import { pluralName, trackNoun } from '../daggerheart/texts';
 import { sharedPlural, sharedText } from '../daggerheart/text-catalog';
 import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, dieRecord, EffectRef, effectTags, EntityRef, isRecord,
   evaluateToJson, evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
@@ -13,10 +14,12 @@ import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, die
   type RollDie, type RuntimeRecord, type RuntimeValue } from './evaluate';
 import { CURRENT_TRACKS, REFRESH_PERIODS, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Dice, type Effect, type FormStep, type NumberValue, type Reset, type ResourceRef, type Rule, type Signature, type SpentUse, type StateType, type Step, type Template, type Track,
   Trigger, Value, ValueType } from './schema';
-import { CLAIM_STEPS, eventScope, isPassiveRollModifier, isClaimSourceTarget, isLiteralTrackChange, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
+import { eventScope, isPassiveRollModifier, isClaimSourceTarget, isLiteralTrackChange, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL,
   TRANSFORM_CONTEXT } from './validate';
 import { composeForm, transformedLine, type TransformChoice, type TransformRequest } from './transform';
 import { ruleText, stepText } from './required-texts';
+import { BEFORE_ROLL_DICE, CLAIM_STEPS, PASSIVE_CONTROL_STEPS, PASSIVE_ONLY_STEPS } from './step-sets';
+import { nestedStepLists, walkSteps } from './step-tree';
 
 /** Largest die count and die size a runtime roll accepts. */
 export const MAX_DICE = 1000;
@@ -458,15 +461,6 @@ interface Declared {
 
 const declaredCache = new WeakMap<Automation, Declared>();
 
-function nestedSteps(step: Step): Step[][] {
-  switch (step.type) {
-    case 'branch': return [step.then, step.else ?? []];
-    case 'forEach': return [step.steps];
-    case 'table': return step.outcomes.map(outcome => outcome.steps ?? []);
-    default: return [];
-  }
-}
-
 /** The `form` or `formWaiver` declarations of an automation (top-level steps of its unconditional passive rules). */
 export function formSteps<T extends 'form' | 'formWaiver'>(automation: Automation, type: T): Extract<Step, { type: T }>[] {
   return automation.rules.filter(rule => rule.trigger.type === 'passive' && rule.condition === undefined)
@@ -478,11 +472,6 @@ function declarationsOf(automation: Automation): Declared {
   const cached = declaredCache.get(automation);
   if (cached) return cached;
   const declared: Declared = { resources: new Map(), bindings: new Map(), counters: new Map(), states: new Map(), entities: new Set(), modes: new Set() };
-  const walk = (steps: Step[]) => steps.forEach(step => {
-    if (step.type === 'createEntity') declared.entities.add(step.kind);
-    if (step.type === 'setMode') declared.modes.add(step.group);
-    nestedSteps(step).forEach(walk);
-  });
   automation.rules.forEach((rule, i) => {
     if (rule.trigger.type === 'passive' && rule.condition === undefined)
       rule.steps.forEach((step, j) => {
@@ -492,7 +481,10 @@ function declarationsOf(automation: Automation): Declared {
         else if (step.type === 'counter') declared.counters.set(step.id, { step, path });
         else if (step.type === 'state') declared.states.set(step.id, { step, path });
       });
-    walk(rule.steps);
+    for (const step of walkSteps(rule.steps)) {
+      if (step.type === 'createEntity') declared.entities.add(step.kind);
+      if (step.type === 'setMode') declared.modes.add(step.group);
+    }
   });
   declaredCache.set(automation, declared);
   return declared;
@@ -556,12 +548,7 @@ export function cryptoDie(sides: number): number {
   }
 }
 
-const PASSIVE_ONLY = new Set<string>(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund', 'damageRules', 'weaponProfile',
-  'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight', 'tokenMovement', 'counterMax',
-  'entityPool', 'helpDie', 'helpExperiences', 'helpEvasion', 'form', 'formWaiver']);
-const PASSIVE_STEPS = new Set<string>([...PASSIVE_ONLY, 'grant', 'let', 'branch', 'forEach', 'call']);
-const BEFORE_ROLL_DICE = new Set<string>(['advantage', 'disadvantage', 'ignoreDisadvantage', 'advantageDie',
-  'disadvantageDie', 'replaceDie', 'extraDie', 'helperDie']);
+const PASSIVE_STEPS: ReadonlySet<string> = new Set([...PASSIVE_ONLY_STEPS, ...PASSIVE_CONTROL_STEPS]);
 
 /** Runtime mirror of the validator's step-context rules, for defense against unvalidated input. */
 function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boolean): string | undefined {
@@ -581,7 +568,7 @@ function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boo
   const passive = trigger.type === 'passive';
   // A rest choice and a downtime action declare how they change the rest with `restConfig`, which a run skips.
   // A death-move action (`move`) is a step of an action rule.
-  if (PASSIVE_ONLY.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger))
+  if (PASSIVE_ONLY_STEPS.has(step.type) && !passive && !(step.type === 'restConfig' && restRule(trigger))
     && !(step.type === 'deathMove' && step.move !== undefined)) return `${step.type} requires a passive rule`;
   if (passive && !PASSIVE_STEPS.has(step.type)) return `${step.type} cannot run in a passive rule`;
   if (step.type === 'grant' && (step.lifetime === 'source') !== passive)
@@ -1678,7 +1665,7 @@ class Execution {
   }
 
   /**
-   * The options a `choose` step offers now and its bounds (`max` limited to the options), or a failure; task I6: also read by the
+   * The options a `choose` step offers now and its bounds (`max` limited to the options), or a failure; also read by the
    * rest dialog for a downtime move's choices (`ruleChoice`).
    */
   choiceOptions(frame: Frame, step: Extract<Step, { type: 'choose' }>, path: string, checkAvailable = true): { options: { id: string; label: string }[]; min: number; max: number } {
@@ -2074,7 +2061,7 @@ class Execution {
         return this.templateResult(template, inner, base);
       }
       default:
-        if (PASSIVE_ONLY.has(step.type)) return undefined;
+        if (PASSIVE_ONLY_STEPS.has(step.type)) return undefined;
         return this.fail(frame, path, 'context', `${step.type} cannot run in a passive rule`);
     }
   }
@@ -2163,7 +2150,7 @@ class Execution {
       if (!Number.isInteger(locked) || locked < 1 || locked > 1000) this.fail(frame, `${path}/lockedHp`, 'value', 'Locked HP is a whole number from 1 to 1000');
       definition.lockedHp = locked;
     }
-    // An effect with bindings carries its text with the placeholders filled from them (validated as scalars); task Z3: its
+    // An effect with bindings carries its text with the placeholders filled from them (validated as scalars); its
     // name and its own rules' labels and descriptions too.
     if (effect.bindings !== undefined) fillBoundTexts(definition, bindings);
     this.emit({ type: 'applyEffect', holder, id, source: frame.source.key, effect: definition as unknown as JsonValue, params: bindings });
@@ -2502,7 +2489,7 @@ class Execution {
   }
 
   /**
-   * `text` with its placeholders replaced by the evaluated `values` (a report's, and task I5's chat-roll consequence and countdown
+   * `text` with its placeholders replaced by the evaluated `values` (a report's, a chat-roll consequence's and a countdown
    * name); `keep` names placeholders left for a later formatter (the host's `{result}`).
    */
   private formatted(frame: Frame, template: string, stepValues: Record<string, Value> | undefined, path: string,
@@ -3027,7 +3014,7 @@ function touchesStats(steps: readonly Step[], stats: ReadonlySet<string>, templa
       seen.add(template.id);
       return touchesStats(template.steps, stats, templates, seen);
     }
-    return nestedSteps(step).some(nested => touchesStats(nested, stats, templates, seen));
+    return nestedStepLists(step).some(nested => touchesStats(nested.steps, stats, templates, seen));
   });
 }
 
@@ -3176,7 +3163,7 @@ export function periodResourceResets(ctx: RuntimeContext, periods: ReadonlySet<R
 
 /**
  * The highest value a declared resource may hold now: the runtime's own capacity rule, so
- * the sheet's resource inputs and manual adjustment (F1) use the computation every change step uses. Undefined is uncapped.
+ * the sheet's resource inputs and manual adjustment use the computation every change step uses. Undefined is uncapped.
  * Throws an `EvaluationError` or runtime failure when a limit cannot be evaluated.
  */
 /**

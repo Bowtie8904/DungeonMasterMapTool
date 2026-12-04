@@ -1,4 +1,4 @@
-// Task CE7: an entry's parts in the Basics tab: the features of a class, subclass, ancestry, community or transformation, the
+// An entry's parts in the Basics tab: the features of a class, subclass, ancestry, community or transformation, the
 // spells of a grimoire and the single feature of an armor or weapon. The GM adds, renames, moves and removes them here.
 //
 // Characters link a learned class or heritage feature by its identity (CatalogFiles.featureId): its `_catalogFeatureId` when it has
@@ -11,7 +11,7 @@
 // note, since no character has it yet. A new feature gets its own `_catalogFeatureId` (`randomId`) right away. Spells and an equipment feature are copied whole onto the sheet: removing one only
 // changes the copies that still match the catalog.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 import { randomId } from '../random-id';
 import { automationSources, getAt, splitPointer, type EntryModel } from './model';
 

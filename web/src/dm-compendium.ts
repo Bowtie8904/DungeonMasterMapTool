@@ -1,5 +1,5 @@
 import { CompendiumPanel } from './compendium';
-import { el } from './login';
+import { el } from './core/dom';
 import { openVariantDialog } from './variant-dialog';
 import type { CatalogObject } from './catalog-fields';
 import { installHostTexts } from './daggerheart/text-catalog';

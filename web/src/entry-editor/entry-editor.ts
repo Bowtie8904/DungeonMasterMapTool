@@ -1,10 +1,11 @@
-// Task CE4: the entry editor's screens in the DM compendium (docs/CATALOG_EDITOR.md "Screens", mockup Main.html): the entry list
+// The entry editor's screens in the DM compendium (docs/CATALOG_EDITOR.md "Screens", mockup Main.html): the entry list
 // (category, search, "+ New entry"), the header (unsaved changes, Discard, Save as new…, Save, expert view), the tabs Basics,
-// Automation, Test it (CE5) and, in expert view, JSON, and the checks. Saving goes through the CE3 endpoints: Save overwrites the
+// Automation, Test it and, in expert view, JSON, and the checks. Saving goes through the CE3 endpoints: Save overwrites the
 // entry from the revision it was opened at (409: someone else changed it, offer to reload), Save as new asks for a new, unique name.
 // The editor only ever sends the working entry as a whole, and only when the checks find no error.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { button, el } from '../core/dom';
+import { isObject } from '../core/util/json';
 import { automationTab, behaviourCount } from './automation-tab';
 import { basicsTab, metaLine } from './basics-tab';
 import { entryChecks, hostChecks, stepChain, validateEntry, type Check } from './checks';
@@ -17,7 +18,7 @@ import { followSource, sourceOwner } from './parts';
 
 /** A feature's or spell's name or text (Basics). */
 const PART_POINTER = /^\/(?:(?:features|spells)\/\d+|feature)\/(?:name|text)$/;
-import { ask, button, el, focusKey, isArrow, row, select } from './ui';
+import { ask, focusKey, isArrow, row, select } from './ui';
 import { isKey } from '../chat';
 import { STEPS } from './descriptors';
 import { summarizeSteps, summaryNames } from './summary';
@@ -35,7 +36,7 @@ function findByData(root: HTMLElement, key: 'focus' | 'pointer', value: string):
 const continued = (text: string) => /^[A-Z][a-z]/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : text;
 
 /**
- * Task CE7: "Dark Whispers: Spend 1 Stress, then ask for a roll with the Spellcast trait.": an entry's name and the first behaviour
+ * "Dark Whispers: Spend 1 Stress, then ask for a roll with the Spellcast trait.": an entry's name and the first behaviour
  * step of a type with the steps around it (at most one before and one after) as one sentence, in its own automation's names.
  */
 export function exampleWords(entry: Record<string, unknown>, type: string): string | undefined {
@@ -110,7 +111,7 @@ export class EntryEditor {
   private readonly status = el('p', { class: 'ee-status', role: 'status' });
   private header?: { badge: HTMLElement; save: HTMLButtonElement; discard: HTMLButtonElement; saveAs: HTMLButtonElement; blocked: HTMLElement };
   private checksBox?: HTMLElement;
-  /** The "Test it" tab: its sample, settings and tries survive redraws (task CE5). */
+  /** The "Test it" tab: its sample, settings and tries survive redraws. */
   private readonly bench: TestBench;
 
   constructor(http: EditorHttp) {
@@ -264,7 +265,7 @@ export class EntryEditor {
     this.hostProblems = [];
     this.runChecks();
     if (change.structural && this.model) {
-      // Task CE7: the chosen automation follows its feature or spell when parts are added, moved or removed.
+      // The chosen automation follows its feature or spell when parts are added, moved or removed.
       this.source = followSource(this.model.entry, this.source, this.sourceHolder?.owner, this.sourceHolder?.entry === this.model.entry);
     }
     if (change.structural) this.drawMain();
@@ -410,7 +411,7 @@ export class EntryEditor {
   goTo(check: Check): void {
     if (check.source) this.source = check.source;
     for (const step of stepChain(check.pointer)) this.expanded.add(step);
-    // Behaviours start collapsed (task CE7): open every behaviour on the way to the check, an effect's own ones included.
+    // Behaviours start collapsed: open every behaviour on the way to the check, an effect's own ones included.
     for (const match of check.pointer.matchAll(/\/rules\/\d+(?=\/|$)/g)) this.expanded.add(check.pointer.slice(0, match.index! + match[0].length));
     this.tab = 'automation';
     this.drawMain();

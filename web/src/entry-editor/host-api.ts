@@ -1,9 +1,9 @@
-// Task CE4: the entry editor's calls to the host (CE3 endpoints, details in docs/DAGGERHEART_DATA.md "Saving entries in the app").
+// The entry editor's calls to the host (CE3 endpoints, details in docs/DAGGERHEART_DATA.md "Saving entries in the app").
 // `GET /api/dm/catalog/{category}/entries/{id}` loads one entry with its file's revision, `PUT` the same URL overwrites it (409 when
 // the file changed since that revision, 400 with the validator's diagnostics), `POST /api/dm/catalog/{category}/entries` saves a
 // separate entry under a new, unique name. The entry list reads the compendium index and categories.
 
-import { isObject } from '../automation-v2/diagnostics';
+import { isObject } from '../core/util/json';
 
 export interface HttpResult { status: number; body: unknown }
 /** One request to the host (the DM compendium adds its bearer token). */

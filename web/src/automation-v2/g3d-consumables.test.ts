@@ -1,5 +1,5 @@
 // Consumables and tokens: Boomberry Jam's portions and Confusing Aura's layer roll run through the v2 runtime and the host's
-// commit (`AutomationBatch.apply`, mirrored in `commit` below). The entries are frozen in __fixtures__/g3d-consumables.json; the
+// commit (`AutomationBatch.apply`, mirrored in `commit` below). The entries are frozen in test-support/fixtures/automation/g3d-consumables.json; the
 // batches they produce are pinned in a fixture `OnlineSessionServerTest` replays against the host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,7 @@ import { sheetContext, sheetSources } from './dispatch';
 import { settleEffects } from './lifecycle';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Effect, Step } from './schema';
-import FIXTURES from './__fixtures__/g3d-consumables.json';
+import FIXTURES from '../test-support/fixtures/automation/g3d-consumables.json';
 
 type Entry = { id: string; name: string; automation: Automation };
 /** The frozen entries, with their texts named by the row that holds them. */

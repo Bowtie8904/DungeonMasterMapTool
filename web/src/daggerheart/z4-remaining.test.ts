@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { buildBatch } from '../automation-v2/batch';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { runRule, type Interactions } from '../automation-v2/runtime';
@@ -25,7 +25,7 @@ import { armorOverflowHope, syncResources } from './engine';
 import { availableMoves, resolveRest } from './rest';
 import { postedRoll, requestedRollTags } from './v2-sheet';
 import type { Automation } from '../automation-v2/schema';
-import FIXTURES from './__fixtures__/z4-remaining.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/z4-remaining.json';
 
 type Holder = { id: string; name: string; feature?: { name: string; text: string }; text?: string; automation?: Automation };
 const entryOf = (text: string, id: string): Holder => structuredClone((JSON.parse(text).entries as Holder[]).find(entry => entry.id === id)!);

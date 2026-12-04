@@ -1,7 +1,7 @@
 // Loyal Friend (live Beastbound Ranger catalog): the companion takes the hit for its owner, marking its own Stress or, once trained
 // in Armored, one of the owner's Armor Slots; an unavailable companion cannot intercept.
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from './automation-state';
 import { applyCompanionTraining, buildCompanion, companionRules } from './companion';
 import { applyDamage, availableMitigations, computeDamage } from './damage';

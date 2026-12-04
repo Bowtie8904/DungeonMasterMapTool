@@ -1,7 +1,7 @@
-// Task TX3b: a combo or matching-dice option always sends exactly one marked contribution of its own (the host puts its extra dice
+// A combo or matching-dice option always sends exactly one marked contribution of its own (the host puts its extra dice
 // there), whether the rule adds no modifier, a zero one or a non-zero one; the outgoingDamage step must be a top-level step.
 import { describe, expect, it, vi } from 'vitest';
-import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { validateCatalog } from '../automation-v2/validate';
 import type { Automation, Step } from '../automation-v2/schema';
@@ -59,7 +59,7 @@ describe('TX3b combo and matching-dice markers', () => {
     expect(request.damageRules?.matchingDice).toBe(true);
   });
 
-  // Task TX3c: the host's breakdown notes are labelled by the sources the browser names, not by entry names in host code.
+  // The host's breakdown notes are labelled by the sources the browser names, not by entry names in host code.
   it('names the maximum-ones note by its damage rules label and the reroll note by the option\'s name', async () => {
     const automation = option([{ type: 'rollModifier', value: 0 }, { type: 'outgoingDamage', rerollBelow: 2 }], {});
     automation.rules.push({ id: 'rules', trigger: { type: 'passive' },

@@ -1,4 +1,4 @@
-// Task CE6: scripted edits on real maintained entries, through the editor model's own calls (the ones the controls make). For each
+// Scripted edits on real maintained entries, through the editor model's own calls (the ones the controls make). For each
 // common step type (`COMMON_STEPS`) and each trigger kind: change a number, change a text, toggle an option, remove the step and
 // move it, on real entries that use it; add it to a fresh behaviour of every kind that accepts it. Every result must pass the real
 // validator, and only what was targeted may change: the whole entry is compared with the original edited by hand
@@ -11,10 +11,10 @@ import { placeOf, stepUnavailable } from './contexts';
 import {
   addRule, addStep, childPointer, EntryModel, getAt, textNamesFor,
 } from './model';
-import { catalogFiles, type CatalogFile } from './test-catalog';
+import { catalogFiles, type CatalogFile } from '../test-support/entry-catalog';
+import { isObject } from '../core/util/json';
 
 type Json = Record<string, unknown>;
-const isObject = (value: unknown): value is Json => value !== null && typeof value === 'object' && !Array.isArray(value);
 const TRIGGER_KINDS = Object.keys(TRIGGERS) as Array<Trigger['type']>;
 
 /** The pointers of the leaves that differ between two JSON values (a changed array length counts as the array). */

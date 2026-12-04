@@ -1,17 +1,17 @@
 /// Party downtime: two host-applied watch rules and a manual grant effect whose `linked {to: party}` effect carries the source's
 // downtime actions, which the rest dialog lists for every member. The host half is K4HostTest on the fixture this test checks
-// (k4-party-downtime.json). The Slayer mastery's automation is a frozen fixture (__fixtures__/k4-party-downtime.json): the host
+// (k4-party-downtime.json). The Slayer mastery's automation is a frozen fixture (test-support/fixtures/automation/k4-party-downtime.json): the host
 // fixture carries it verbatim.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { syncDerived } from '../daggerheart/engine';
 import { resolveRest, restSlots } from '../daggerheart/rest';
 import type { Automation, Effect, Rule } from './schema';
-import FIXTURES from './__fixtures__/k4-party-downtime.json';
+import FIXTURES from '../test-support/fixtures/automation/k4-party-downtime.json';
 
 type Entry = { id: string; name: string; features?: Array<{ name: string; automation?: unknown }> };
 const ENTRY = 'warrior-call-of-the-slayer-mastery';

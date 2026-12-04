@@ -1,13 +1,13 @@
 // Splendor's Stunning Sunlight, with primitives and no handler: a roll trigger that asks for Hope, spends it, rolls both damage
 // results and reports them. `hostResult` restates the expected result of the Online Play host. The batches the runtime builds
 // are pinned in `k3-sunlight-batches.json`, which `AutomationBatchK3Test` replays against the host. The card's automation is a
-// frozen fixture (__fixtures__/k3-splendor.json) because the pinned batches carry it verbatim.
+// frozen fixture (test-support/fixtures/automation/k3-splendor.json) because the pinned batches carry it verbatim.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { prepareBorrowedCard } from '../daggerheart/copycat';
 import { buildBatch } from './batch';
 import { sheetContext, sheetSources } from './dispatch';
@@ -15,7 +15,7 @@ import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import { actionReport, rollTriggerViews, ruleBlocker } from './surfaces';
-import FIXTURES from './__fixtures__/k3-splendor.json';
+import FIXTURES from '../test-support/fixtures/automation/k3-splendor.json';
 
 type Entry = { id: string; name: string; level: number; cardType: string; recall: number; text?: string };
 const cards = liveCatalog<{ entries: Entry[] }>('domain-cards').entries;

@@ -6,7 +6,7 @@ import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { derivedStats, syncDerived, type ActiveEffect } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { loadCatalogSources } from './catalog';
 import { sheetContext, sheetSources } from './dispatch';
 import { endEffects } from './lifecycle';

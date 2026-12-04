@@ -1,9 +1,9 @@
-// Task CE1: the "In plain words" summary reads every maintained behaviour without throwing and without leaking JSON or
+// The "In plain words" summary reads every maintained behaviour without throwing and without leaking JSON or
 // `undefined`, and representative entries read as snapshots.
 import { describe, expect, it } from 'vitest';
 import { STEPS } from './descriptors';
 import { describeTrigger, ruleSentence, summarizeRule, summarizeSteps, summaryLines, summaryNames, type SummaryLine } from './summary';
-import { catalogFiles, rulesOf, type CatalogFile } from './test-catalog';
+import { catalogFiles, rulesOf, type CatalogFile } from '../test-support/entry-catalog';
 
 const LEAKS = [/undefined/, /\[object/, /NaN/, /\{"/, /^\s*$/];
 
@@ -96,7 +96,7 @@ describe('CE1 plain-words summary', () => {
       '  1. Use it once (1 use per long rest).', '  2. Spend 1 “Favor”.', '  3. Set “Element” to ice.', '  4. Remove an effect.']);
   });
 
-  it('reads amounts with their nouns in the right number, and names the character who changes first (task CE7)', () => {
+  it('reads amounts with their nouns in the right number, and names the character who changes first', () => {
     const automation = { rules: [{ id: 'decl', trigger: { type: 'passive' }, steps: [
       { type: 'counter', id: 'uses', max: 2, per: 'rest' }, { type: 'bindPool', id: 'pool', pool: 'favor', access: 'write' }] }] };
     const names = summaryNames(automation);
@@ -136,7 +136,7 @@ describe('CE1 plain-words summary', () => {
     expect(summaryLines(rule)).toEqual(['Before you make an attack roll, you may choose to:', '  1. Spend 1 Hope.', '  2. Add 1d6 to the roll.']);
     expect(ruleSentence(rule)).toBe('Before you make an attack roll, you may choose to: Spend 1 Hope. Add 1d6 to the roll.');
     expect(summarizeRule({ ...rule, condition: { expr: 'results.x' } }).condition).toBe('only if an earlier step\'s result');
-    // Task CE2: a formula with a pattern reads in words, a short custom one is quoted.
+    // A formula with a pattern reads in words, a short custom one is quoted.
     expect(summarizeRule({ ...rule, condition: { expr: 'actor.tier >= 2 && !hasEffect("Wolf Form")' } }).condition)
       .toBe('only if your tier is at least 2 and you do not hold “Wolf Form”');
     expect(summarizeRule({ ...rule, condition: { expr: 'min(1, 2) > 0' } }).condition).toBe('only if the formula “min(1, 2) > 0”');

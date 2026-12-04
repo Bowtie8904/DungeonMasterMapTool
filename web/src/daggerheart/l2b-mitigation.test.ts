@@ -14,7 +14,7 @@ import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, ty
 import { derivedStats, syncResources } from './engine';
 import { sheetSources } from '../automation-v2/dispatch';
 
-import FIXTURES from './__fixtures__/l2b-mitigation.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/l2b-mitigation.json';
 
 /** A mitigation source: its v2 automation and the IDs of the pools it declares (they hold a random amount before the damage). */
 type Source = { automation: unknown; pools: string[] };

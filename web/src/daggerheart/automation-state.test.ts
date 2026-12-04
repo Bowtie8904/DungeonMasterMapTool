@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSheet, saveSheet } from '../api';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import {
   AUTOMATION_STATE_VERSION, AutomationStateError, MAX_STATE_ITEMS, MAX_STATE_SOURCES, assignInstanceIds, automationStateProblem, carryInstanceIds,
   readAutomationState, sourceInstances, syncAutomationState, validateAutomationState, type AutomationState, type SourceState,

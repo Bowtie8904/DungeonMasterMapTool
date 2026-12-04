@@ -4,7 +4,7 @@ import { availableActions, CANCELLED, collectPassive, collectPassiveStats, rollM
   type NestedRuns, type RegisteredHandler, type RuntimeContext, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import type { Automation, Rule, Signature, Step, Template, Trigger } from './schema';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const traits = { Agility: 2, Strength: 1, Finesse: 0, Instinct: 1, Presence: 0, Knowledge: 3 };
 const actor = (id: string, extra: Partial<ActorSnapshot> = {}): ActorSnapshot => ({

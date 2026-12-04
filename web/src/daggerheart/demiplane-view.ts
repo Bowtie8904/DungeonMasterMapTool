@@ -1,6 +1,6 @@
 import { getDemiplaneCharacter } from '../api';
 import { noticeDialog } from '../dialogs';
-import { el } from '../login';
+import { el } from '../core/dom';
 import { fetchCompendiumCategory } from './compendium';
 import { CharacterSheet } from './data';
 import { DemiplaneAncestryChoiceRequired, recreateDemiplane } from './demiplane';

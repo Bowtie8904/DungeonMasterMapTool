@@ -1,11 +1,11 @@
-// Task CE1: every trigger, event, step type and field of the JSON Schema has a descriptor (and every choice of an enumerated field
+// Every trigger, event, step type and field of the JSON Schema has a descriptor (and every choice of an enumerated field
 // a plain label), and no descriptor names something the schema lacks. A schema change that adds a field fails here, naming it,
 // until descriptors.ts describes it, so no format feature silently becomes uneditable in the entry editor.
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import schema from '../../../src/main/resources/daggerheart/automation-v2.schema.json';
 import { EVENTS, NOUNS, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEP_GROUPS, STEPS, TRACK_OPTIONS, TRIGGERS } from './descriptors';
-import { catalogFiles, rulesOf, stepsIn } from './test-catalog';
+import { catalogFiles, rulesOf, stepsIn } from '../test-support/entry-catalog';
 import type { FieldDescriptor, FieldTable, ShapeName } from './types';
 
 type Node = Record<string, unknown>;
@@ -158,7 +158,7 @@ describe('CE1 descriptor coverage of automation-v2.schema.json', () => {
       if (!step.name.trim() || !step.help.trim() || !step.summary.trim()) problems.push(`step "${type}": name, help or summary is empty`);
       if (!STEP_GROUPS[step.group]) problems.push(`step "${type}": unknown group ${step.group}`);
       check(`step "${type}"`, step.fields);
-      // Task CE7: the variants' sentences too; "{amount*noun}" counts a field with a resource field or a `NOUNS` noun.
+      // The variants' sentences too; "{amount*noun}" counts a field with a resource field or a `NOUNS` noun.
       const templates = [step.summary, ...(step.variants ?? []).map(variant => variant.summary)];
       for (const variant of step.variants ?? [])
         for (const key of typeof variant.when === 'string' ? [variant.when] : variant.when)

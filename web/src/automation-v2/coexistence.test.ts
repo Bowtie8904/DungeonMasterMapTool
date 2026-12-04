@@ -3,7 +3,7 @@ import { loadCatalog, loadCatalogSources, loadTemplateLibrary } from './catalog'
 import { CatalogValidationError } from './diagnostics';
 import { validateTemplateLibrary } from './validate';
 import { isAutomation, type Template } from './schema';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 
 const v2Catalog = (entries: unknown[]) => ({
   format: 'dmmap-daggerheart', version: 2, category: 'items', entries,

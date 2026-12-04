@@ -1,10 +1,10 @@
-// Task CE1: a new behaviour shows its required texts (TX2b) and its steps' (TX3b) filled in, prefilled by the generators' own
+// A new behaviour shows its required texts (TX2b) and its steps' (TX3b) filled in, prefilled by the generators' own
 // rules, and a maintained behaviour shows its own texts.
 import { describe, expect, it } from 'vitest';
 import type { Rule, Step } from '../automation-v2/schema';
 import { missingRuleTexts, missingStepTexts, requiredRuleTexts } from '../automation-v2/validate';
 import { newRule, newStep, prefillRequiredTexts, requiredStepTextFields, requiredTextFields } from './player-texts';
-import { catalogFiles, rulesOf } from './test-catalog';
+import { catalogFiles, rulesOf } from '../test-support/entry-catalog';
 
 const names = { source: 'Blazing Shield' };
 

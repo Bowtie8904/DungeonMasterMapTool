@@ -1,11 +1,12 @@
-import { el } from '../login';
+import { signed } from '../core/util/format';
+import { el, openDialog } from '../core/dom';
 import { randomId } from '../random-id';
 import { INVENTORY_ITEM_ICONS } from '../item-artwork';
 import { confirmDialog, noticeDialog } from '../dialogs';
 import { editTokenArtwork } from '../token-artwork';
 import {
   Advantage, Armor, CharacterSheet, DomainCard, Feature, InventoryItem, Spell, Track, TRAIT_ACTIONS, TRAIT_ORDER, TraitName, Weapon,
-  dualityExpression, handsUsed, ignoresWeaponBurden, isSourceWeapon, multiclassesOf, signed, tierOf,
+  dualityExpression, handsUsed, ignoresWeaponBurden, isSourceWeapon, multiclassesOf, tierOf,
 } from './data';
 import { ActiveEffect, RollBonus, StatSource, actionButtonText, activeFeatures, activeWeapons, asksSpellcastRoll, criticalBonus, damageContributions, damageRollFormula, derivedStats, unflooredProficiency, evalValue, EXPERIENCE_ROLL_TAG, experienceModifier, experienceRefundResult, rollBonus, damagePool, maximizeDamageDie, maximizableDamageDice, rollLocal, rollOptionSourceIndex, payExperience, rollCostBlocker, rollTargets, setTrackSlots, signedDice, statBreakdown, syncDerived, withDerivedValues, traitContributions, traitTotal } from './engine';
 import { comboDie } from './brawler';
@@ -91,7 +92,7 @@ export interface RollRequest {
   difficulty?: number;
   contributions?: RollContribution[];
   rollSource?: RollSource;
-  /** A line the host shows on the roll's card under the source's name; `{result}` becomes the total (automation v2, G2c). */
+  /** A line the host shows on the roll's card under the source's name; `{result}` becomes the total (automation v2). */
   consequence?: string;
   /** Chat recipient (a player ID or `dm`); absent posts to everyone. */
   toId?: string;
@@ -551,7 +552,6 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
         .reduce((n, item) => n + ('qty' in item ? item.qty : 1), 0);
     if (available <= 0) return;
     if (available <= 1) { opts.onShare?.(entry, 1); return; }
-    const dialog = el('dialog', { class: 'inventory-picker' });
     const input = el('input', { type: 'number', min: '1', max: String(available), step: '1', value: String(available), required: true, ariaLabel: 'Quantity to offer' });
     const cancel = el('button', { type: 'button' }, 'Cancel');
     const submit = el('button', { type: 'submit', class: 'primary' }, 'Offer transfer');
@@ -564,16 +564,12 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       opts.onShare?.(entry, input.valueAsNumber);
       dialog.close();
     });
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    dialog.append(form);
-    document.body.append(dialog);
-    dialog.showModal();
+    const dialog = openDialog({ class: 'inventory-picker', body: [form] });
     input.focus();
     input.select();
   }
 
   function addCustomItem(): void {
-    const dialog = el('dialog', { class: 'inventory-picker' });
     const name = el('input', { type: 'text', required: true, maxLength: 120, ariaLabel: 'Item name' });
     const note = el('textarea', { rows: 3, maxLength: 2000, ariaLabel: 'Item description' }) as HTMLTextAreaElement;
     const type = el('select', { ariaLabel: 'Item type' }, ...(['loot', 'gear', 'consumable', 'class item'] as const).map(t => el('option', { value: t }, t)));
@@ -598,10 +594,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       opts.onChange?.();
       render();
     });
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    dialog.append(form);
-    document.body.append(dialog);
-    dialog.showModal();
+    const dialog = openDialog({ class: 'inventory-picker', body: [form] });
     name.focus();
   }
 
@@ -660,7 +653,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     const paidBefore = 'Its costs up to the requested roll were already paid; nothing more was spent.';
     const notSent = prefixPaid ? `Not connected. ${paidBefore}` : 'Not connected. Nothing was spent.';
     const legacyKey = sourceInstances(c).find(instance => instance.key === request.origin.source)?.legacyKey;
-    // v1's host tagged the rolls it made for a feature action `featureAction:<key>:<action>`, which roll triggers select (G2c).
+    // v1's host tagged the rolls it made for a feature action `featureAction:<key>:<action>`, which roll triggers select.
     const actionTag = request.action !== undefined && legacyKey ? [`featureAction:${legacyKey}:${request.action}`] : [];
     const consequence = request.consequence !== undefined ? { consequence: request.consequence } : {};
     if (request.spent === undefined && request.damage !== undefined) {
@@ -712,7 +705,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
    * unsent or could not open; nothing is spent or applied before the send.
    */
   v2Options.performDamage = (request, rollSource, sourceLabel, pending) => new Promise<boolean>(resolve => {
-    // The weapon form (G2c, v1 Glancing Blow): the damage dialog of the posted roll's equipped weapon, at half Proficiency.
+    // The weapon form (v1 Glancing Blow): the damage dialog of the posted roll's equipped weapon, at half Proficiency.
     const equipped = request.weapon === undefined ? undefined : request.weapon === companionWeapon(c)?.name ? companionWeapon(c)
       : activeWeapons(c).find(weapon => weapon.name === request.weapon);
     if (request.weapon !== undefined && !equipped) {
@@ -787,7 +780,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   v2Options.holdRollTriggers = holdRollTriggers;
   v2Options.rollTriggersReady = async () => { await Promise.allSettled([...rollHolds]); };
   /**
-   * The feature weapon a v2 source's damage rule makes (G2c, `requestRoll.weapon`), named weapon after the source's
+   * The feature weapon a v2 source's damage rule makes (`requestRoll.weapon`), named weapon after the source's
    * row; undefined when the source or rule is gone.
    */
   const v2FeatureWeapon = (sourceKey: string, ruleId: string, label: string, effect?: { rule?: string; key: string }): Weapon | undefined => {
@@ -810,14 +803,14 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     try { trait = requestedRollTrait(c, request.trait); }
     catch (error) { return Promise.reject(error); }
     const targets = requestedRollTags(c, request);
-    // A requested attack carries the feature weapon of the source's damage rule, as v1's action roll does (G2c).
+    // A requested attack carries the feature weapon of the source's damage rule, as v1's action roll does.
     const sourceName = sourceInstances(c).find(instance => instance.key === request.origin?.source)?.name;
     const weapon = request.weapon !== undefined && request.origin
       ? v2FeatureWeapon(request.origin.source, request.weapon, sourceName ?? requestedBy?.name ?? title,
         request.weaponEffect !== undefined ? { rule: request.origin.rule, key: request.weaponEffect } : undefined) : undefined;
     if (request.weapon !== undefined && !weapon) return Promise.reject(new Error('The damage of this attack is no longer available.'));
-    // The roll names the damage rule by source instance key, so its chat Damage button runs exactly that rule (G2c); a rule of an
-    // effect the action applies is named with the effect's key, and the button runs it on the applied effect (G2e).
+    // The roll names the damage rule by source instance key, so its chat Damage button runs exactly that rule; a rule of an
+    // effect the action applies is named with the effect's key, and the button runs it on the applied effect.
     if (weapon && request.origin && request.weapon !== undefined) targets.push(v2WeaponTag(request.origin.source, request.weapon),
       ...request.weaponEffect !== undefined ? [v2WeaponEffectTag(request.weaponEffect)] : []);
     const v2 = v2Roll({ ...(weapon && { weapon }), ...(requestedBy && { rollSource: requestedBy }) }, tags => tags, nested);
@@ -957,7 +950,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (w) openWeaponDamage(w, critical, ['damage'], undefined, undefined, attackFear, proficiencyBonus, linkedBonus, action, outcome, linkedSource);
     else {
       if (action) return false;
-      // A v2 source's attack carries the feature weapon of one of its damage rules (G2c, `requestRoll.weapon`): the chat Damage
+      // A v2 source's attack carries the feature weapon of one of its damage rules (`requestRoll.weapon`): the chat Damage
       // button runs that rule as the attack's damage, with its critical and Fear die. The roll names the rule by source key; a roll
       // without that tag is resolved by the weapon's name after every v1 source of that name.
       const runV2 = (found: { sourceKey: string; ruleId: string }) => {
@@ -1620,7 +1613,6 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   }
 
   function openCompanionDamage(): void {
-    const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: sharedText('companion.damageDialog.ariaLabel') });
     const amount = el('input', { type: 'number', min: '1', step: '1', value: '1', ariaLabel: sharedText('damageDialog.amountLabel') });
     const type = el('select', { ariaLabel: sharedText('companion.damageDialog.typeLabel') },
       el('option', { value: 'physical' }, sharedText('damageDialog.type.physical')), el('option', { value: 'magic' }, sharedText('damageDialog.type.magic')));
@@ -1640,14 +1632,12 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
       }
       catch (e) { error.textContent = (e as Error).message; }
     });
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    dialog.append(el('h4', {}, sharedText('companion.damageDialog.title')),
-      el('label', {}, sharedText('damageDialog.amountLabel'), amount), type,
-      // Named by the companion declaration's armored option (trained or not), not by code.
-      el('label', { class: 'dh-roll-option' }, armored, el('span', {}, sharedText('companion.damageDialog.armored', { option: armoredOptionName(c) }))),
-      error, el('div', { class: 'acts' }, cancel, apply));
-    document.body.append(dialog);
-    dialog.showModal();
+    const dialog = openDialog({ class: 'dh dh-rolldlg', ariaLabel: sharedText('companion.damageDialog.ariaLabel'), heading: 'h4',
+      title: sharedText('companion.damageDialog.title'), body: [el('label', {}, sharedText('damageDialog.amountLabel'), amount), type,
+        // Named by the companion declaration's armored option (trained or not), not by code.
+        el('label', { class: 'dh-roll-option' }, armored, el('span', {}, sharedText('companion.damageDialog.armored', { option: armoredOptionName(c) }))),
+        error],
+      actions: [cancel, apply] });
   }
 
   function effectsPage(): HTMLElement {
@@ -1996,7 +1986,6 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
   function openAttachDialog(item: InventoryItem): void {
     const def = attachmentDef(item);
     if (!def) return;
-    const dialog = el('dialog', { class: 'dh dh-rolldlg dh-option-rolldlg', ariaLabel: `Attach ${item.name}` });
     const error = el('div', { class: 'error', role: 'alert' });
     const choices = el('div', { class: 'list dh-roll-options' });
     for (const gear of attachTargets(c, def)) {
@@ -2014,12 +2003,9 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     }
     const cancel = el('button', { type: 'button' }, 'Cancel');
     cancel.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    dialog.append(el('h4', {}, `Attach ${item.name}`),
-      el('p', { class: 'muted' }, `Choose ${def.to === 'weapon' ? 'a weapon' : 'armor'} to receive ${def.feature?.name ?? (def.trait ? `${def.trait} attacks` : item.name)}.`),
-      choices, error, cancel);
-    document.body.append(dialog);
-    dialog.showModal();
+    const dialog = openDialog({ class: 'dh dh-rolldlg dh-option-rolldlg', ariaLabel: `Attach ${item.name}`, heading: 'h4', title: `Attach ${item.name}`,
+      body: [el('p', { class: 'muted' }, `Choose ${def.to === 'weapon' ? 'a weapon' : 'armor'} to receive ${def.feature?.name ?? (def.trait ? `${def.trait} attacks` : item.name)}.`),
+        choices, error, cancel] });
   }
 
   /** Attachment chips with Detach buttons, shown on weapon and armor cards. */
@@ -2163,7 +2149,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (d.spellcast && !v2HidesProse(d.automation) && !v2HidesProse(s.automation)
       && asksSpellcastRoll(`${introduction}\n\n${s.text}`)) {
       const sp = el('button', { class: 'small primary', type: 'button' }, 'Spellcast roll');
-      const spent = spellcastCounterBlocker(c, s.automation); // task RD3: a v2 card's Spellcast counter
+      const spent = spellcastCounterBlocker(c, s.automation); // A v2 card's Spellcast counter
       sp.disabled = !loadout || !canCastDomain(c) || !!spent;
       if (spent) sp.title = spent;
       sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${s.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey, cardKey.startsWith('card:Copycat/') ? `${cardKey}/${s.name}` : `card:${s.name}`], undefined, rollSourceFor(c, `${cardKey}/${s.name}`), spellcastDifficulty(s.automation)));
@@ -2187,13 +2173,13 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     if (!spells && d.spellcast && !v2HidesProse(d.automation)
       && asksSpellcastRoll(d.text)) {
       const sp = el('button', { class: 'small primary', type: 'button' }, 'Spellcast roll');
-      const spent = spellcastCounterBlocker(c, d.automation); // task RD3
+      const spent = spellcastCounterBlocker(c, d.automation);
       sp.disabled = !loadout || !canCastDomain(c) || !!spent;
       if (spent) sp.title = spent;
       sp.addEventListener('click', () => rollDuality(`Spellcast (${d.spellcast}) - ${d.name}`.slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey], undefined, rollSourceFor(c, cardKey), spellcastDifficulty(d.automation)));
       acts.append(sp);
     }
-    // A v2 grimoire's own rules (task R3: Tempest's three casts, converted from the card's v1 actions, with the prose Spellcast
+    // A v2 grimoire's own rules (Tempest's three casts, converted from the card's v1 actions, with the prose Spellcast
     // buttons of its spells hidden) render on the card; a v1 grimoire keeps only its spells' controls, as before.
     if (loadout && (!spells || isAutomation(d.automation))) {
       const actions = actionRow(cardKey, d.automation, d.name);
@@ -2510,7 +2496,6 @@ export interface V2Pending { cost(): Record<string, number>; blocker(): string |
 /** Dialog that splits exactly `total` Hope among other characters and submits the allocations. */
 export function openHopeDistribution(host: HTMLElement, title: string, total: number, actors: Array<{ id: string; name: string }>,
   send: (allocations: Array<{ actorId: string; amount: number }>) => Promise<void>): void {
-  const dialog = el('dialog', { class: 'dh dh-rolldlg dh-summon', ariaLabel: title });
   const error = el('div', { class: 'error', role: 'alert' });
   const status = el('p', { class: 'muted', role: 'status' });
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
@@ -2528,7 +2513,6 @@ export function openHopeDistribution(host: HTMLElement, title: string, total: nu
   };
   for (const row of rows) row.input.addEventListener('input', refresh);
   cancel.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => dialog.remove(), { once: true });
   go.addEventListener('click', async () => {
     if (!valid()) return;
     go.disabled = true;
@@ -2536,11 +2520,9 @@ export function openHopeDistribution(host: HTMLElement, title: string, total: nu
     try { await send(values().filter(v => v.amount > 0)); dialog.close(); }
     catch (e) { error.textContent = (e as Error).message; refresh(); }
   });
-  dialog.append(el('h4', {}, title), status, ...rows.map(row => row.node),
-    ...(rows.length ? [] : [el('p', { class: 'muted' }, sharedText('hopeDialog.nobody'))]),
-    error, el('div', { class: 'acts' }, cancel, go));
-  host.ownerDocument.body.append(dialog);
-  dialog.showModal();
+  const dialog = openDialog({ class: 'dh dh-rolldlg dh-summon', ariaLabel: title, owner: host.ownerDocument, heading: 'h4', title,
+    body: [status, ...rows.map(row => row.node), ...(rows.length ? [] : [el('p', { class: 'muted' }, sharedText('hopeDialog.nobody'))]), error],
+    actions: [cancel, go] });
   refresh();
 }
 

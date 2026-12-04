@@ -1,6 +1,6 @@
 /// DM-managed effect instances (`dm-custom-effect`) are typed v2 instances on existing primitives, built by the host. The shared
 // fixture (src/test/resources/daggerheart/automation-v2/dm-custom-effects.json) holds the v2 instance the host builds for each case
-// (DmCustomEffectsV2Test checks the Java side); here the browser behaviour of those instances. __fixtures__/k6-dm-effect.json holds
+// (DmCustomEffectsV2Test checks the Java side); here the browser behaviour of those instances. test-support/fixtures/automation/k6-dm-effect.json holds
 // the Shaken instance for each roll kind a matching roll spends its uses on.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -14,7 +14,7 @@ import { settleEffects } from './lifecycle';
 import { rollEventData } from './roll-event';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Effect } from './schema';
-import FIXTURES from './__fixtures__/k6-dm-effect.json';
+import FIXTURES from '../test-support/fixtures/automation/k6-dm-effect.json';
 
 type DmEffectInstance = Omit<Effect, 'duration'> & { id: string; until: Effect['duration']; dmManaged: true };
 interface FixtureCase { name: string; definition: { name: string }; v2: DmEffectInstance | null }

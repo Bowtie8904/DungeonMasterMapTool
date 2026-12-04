@@ -1,5 +1,5 @@
 // Reusable effect extensions: `counterMax`, effect.expired consequences, a branch on `hasPool` and the watch rule producer
-// (browser half; the host half is HostEffectLifecycleTest). Catalog-derived automation is frozen in __fixtures__/g3h-extensions.json.
+// (browser half; the host half is HostEffectLifecycleTest). Catalog-derived automation is frozen in test-support/fixtures/automation/g3h-extensions.json.
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet, type Feature } from '../daggerheart/data';
@@ -11,8 +11,8 @@ import { syncEffectDependencies } from '../daggerheart/engine';
 import { counterOverride, runRule } from './runtime';
 import type { Automation, Effect, Rule } from './schema';
 import { validateCatalog } from './validate';
-import { withTexts } from './test-texts';
-import FIXTURES from './__fixtures__/g3h-extensions.json';
+import { withTexts } from '../test-support/automation-texts';
+import FIXTURES from '../test-support/fixtures/automation/g3h-extensions.json';
 
 /** A fresh copy of a frozen automation block. */
 const frozen = (name: keyof typeof FIXTURES): Automation => structuredClone(FIXTURES[name]) as unknown as Automation;

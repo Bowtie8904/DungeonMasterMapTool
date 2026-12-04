@@ -28,7 +28,7 @@ import { setDisabledCopycatSources } from './daggerheart/copycat';
 import type { CharacterSheet } from './daggerheart/data';
 import type { DrawMode } from './tools';
 import { MapView, MoveCommit } from './render';
-import { el } from './login';
+import { el, openDialog } from './core/dom';
 import { OnlineAudio } from './audio';
 import { markAudioGesture, settings } from './settings';
 import { tokenResourcesOf, type TokenResources } from './token-resources';
@@ -53,7 +53,7 @@ export class App {
   private conn: Connection;
   private playerId = '';
   private connectedPlayers = new Set<string>();
-  /** Task K7: host-linked copies of the party members' sheets, which v2 workflows act on. */
+  /** Host-linked copies of the party members' sheets, which v2 workflows act on. */
   private linkedActors: LinkedActors = new Map();
   private drawingHistory: DrawingEdit[] = [];
   private pendingDrawings = new Map<string, { inverse: DrawingEdit; undo: boolean; after?: Overlay; record: boolean }>();
@@ -309,7 +309,7 @@ export class App {
   }
 
   start(): void {
-    // Task TX2c: the shared texts are loaded once, before the socket connects, so every chat card, sheet and roll reads them
+    // The shared texts are loaded once, before the socket connects, so every chat card, sheet and roll reads them
     // without a host round trip. Before login the host refuses them (401) and the login screen appears, as for the socket.
     // A failed load (network, host restart, 500) is retried with the connection's backoff; the socket starts once it succeeds.
     void retryTexts(() => installHostTexts(path => hostFetch(path, { credentials: 'same-origin' })), (error, attempt) => {
@@ -1037,7 +1037,6 @@ export class App {
   }
 
   private showCustomConditionDialog(tokenId: string): void {
-    const dialog = el('dialog', { class: 'condition-dialog', ariaLabel: 'Add custom condition' });
     const input = el('input', { type: 'text', maxLength: 80, autocomplete: 'off', required: true });
     const error = el('p', { class: 'condition-dialog-error', role: 'alert' });
     const cancel = el('button', { type: 'button' }, 'Cancel');
@@ -1065,8 +1064,7 @@ export class App {
       el('div', { class: 'condition-icon-options', role: 'group', ariaLabel: 'Condition icon' }, ...iconChoices),
       error,
       el('div', { class: 'condition-dialog-actions' }, cancel, add));
-    dialog.append(form);
-    document.body.append(dialog);
+    const dialog = openDialog({ class: 'condition-dialog', ariaLabel: 'Add custom condition', body: [form] });
     cancel.addEventListener('click', () => dialog.close());
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -1079,8 +1077,6 @@ export class App {
       dialog.close();
       this.sendTokenCondition(tokenId, { type: 'custom', name, iconId: selectedIconId }, true);
     });
-    dialog.addEventListener('close', () => dialog.remove(), { once: true });
-    dialog.showModal();
     input.focus();
   }
 

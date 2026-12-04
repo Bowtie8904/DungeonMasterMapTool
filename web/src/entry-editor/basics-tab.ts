@@ -1,9 +1,10 @@
-// Task CE4: the Basics tab (mockup Main.html): the entry's name, its category's fields, its card text with simple bold / italic /
+// The Basics tab (mockup Main.html): the entry's name, its category's fields, its card text with simple bold / italic /
 // list buttons, its feature or features, "More" (picture, id) and a live preview of the card. Every control writes one field of
-// the entry; values the editor does not offer (an unusual domain, a custom range) are kept and shown as they are. Task CE7: features
+// the entry; values the editor does not offer (an unusual domain, a custom range) are kept and shown as they are. Features
 // and spells are added, moved and removed here too (parts.ts).
 
-import { isObject } from '../automation-v2/diagnostics';
+import { el, button } from '../core/dom';
+import { isObject } from '../core/util/json';
 import { markdownBlock } from '../compendium';
 import { BASICS_FIELDS, CATEGORY_KIND, EDITOR_WORDS, LINK_WORDS, META_WORDS, PART_WORDS, type BasicsField, words } from './editor-words';
 import type { EntryItem } from './host-api';
@@ -11,7 +12,7 @@ import { childPointer, type EntryModel } from './model';
 import {
   addPart, addSingleFeature, hasSingleFeature, movePart, partLists, removable, removePart, removeSingleFeature, renamePart, savedFeature, type PartList,
 } from './parts';
-import { ask, el, focusKey, row, select, button } from './ui';
+import { ask, focusKey, row, select } from './ui';
 
 export interface BasicsEnv {
   model: EntryModel;

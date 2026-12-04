@@ -1,15 +1,15 @@
 // DM-managed effects on the rendered sheet (v2 instances of the shared fixture dm-custom-effects.json): the effects page badges
-// and the roll dialog's DM options. __fixtures__/k6-dm-effect-view.json holds a Blessing instance with two options.
+// and the roll dialog's DM options. test-support/fixtures/daggerheart/k6-dm-effect-view.json holds a Blessing instance with two options.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
+import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { syncAutomationState } from './automation-state';
 import { DM_USES_STATE } from './dm-effects';
 import { emptyCharacter, type Weapon } from './data';
 import type { ActiveEffect } from './engine';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
-import FIXTURES from './__fixtures__/k6-dm-effect-view.json';
+import FIXTURES from '../test-support/fixtures/daggerheart/k6-dm-effect-view.json';
 
 interface FixtureCase { definition: { name: string }; v2: Record<string, unknown> | null }
 const FIXTURE = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/dm-custom-effects.json', import.meta.url), 'utf8')) as { cases: FixtureCase[] };

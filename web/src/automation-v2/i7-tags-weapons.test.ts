@@ -1,6 +1,6 @@
 // Effect tags (`Effect.tags`, `hasEffectTag`) for the Druid channel and its aura, and the weapon expressions (`weaponName`,
 // `weaponRange`) with `{param}` effect text for the Warlock's Menacing Reach. The feature automation is frozen in
-// __fixtures__/i7-tags-weapons.json.
+// test-support/fixtures/automation/i7-tags-weapons.json.
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
@@ -9,7 +9,7 @@ import { sheetContext, sheetSources } from './dispatch';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation, Effect, Rule } from './schema';
 import { ruleBlocker } from './surfaces';
-import FIXTURES from './__fixtures__/i7-tags-weapons.json';
+import FIXTURES from '../test-support/fixtures/automation/i7-tags-weapons.json';
 
 /** A frozen feature automation (Elemental Incarnation, Elemental Aura's action, Favor, Menacing Reach, Probe). */
 const frozen = (name: keyof typeof FIXTURES): Automation => structuredClone(FIXTURES[name]) as unknown as Automation;

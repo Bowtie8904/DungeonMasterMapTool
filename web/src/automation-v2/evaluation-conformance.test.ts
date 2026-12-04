@@ -5,7 +5,7 @@ import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { sheetContext } from './dispatch';
 import { ABSENT, ActorRef, EntityRef, evaluate, evaluateValue, EvaluationError, isRecord, Optional, parse, record,
   ResourceHandle, type ActorSnapshot, type EvalEnv, type RuntimeValue } from './evaluate';
-import { readFixture, subsetViolation, type EvaluationCase, type Outcome } from './evaluation-fixture';
+import { readFixture, subsetViolation, type EvaluationCase, type Outcome } from '../test-support/evaluation-conformance';
 import type { Value } from './schema';
 
 // Shared with the Java host (EvaluationConformanceTest): evaluate.ts must produce each case's `expect`, and the Java

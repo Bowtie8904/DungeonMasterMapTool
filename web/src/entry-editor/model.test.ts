@@ -1,11 +1,11 @@
-// Task CE4: the editor model (pointer edits that keep untouched parts as they were, behaviours and steps with prefilled texts) and
+// The editor model (pointer edits that keep untouched parts as they were, behaviours and steps with prefilled texts) and
 // the checks (validator diagnostics mapped to the behaviour and step, in words, with fixes).
 import { describe, expect, it } from 'vitest';
 import { duplicateProblem, entryChecks, hostChecks, stepChain, validateEntry } from './checks';
 import {
   addRule, addStep, automationSources, duplicateRule, EntryModel, freshIds, getAt, removeAt, renameRule, setAt, textNamesFor, textsNaming,
 } from './model';
-import { catalogFiles } from './test-catalog';
+import { catalogFiles } from '../test-support/entry-catalog';
 
 const card = () => ({
   id: 'test-card', name: 'Test Card', cardType: 'Ability', domain: 'Bone', level: 1, recall: 0, text: 'Spend Hope.',

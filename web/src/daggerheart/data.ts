@@ -385,10 +385,6 @@ export function ignoresWeaponBurden(c: CharacterSheet): boolean {
   return [...c.features, ...c.heritage].some(f => ignoresBurden(f.automation));
 }
 
-export function signed(n: number): string {
-  return n >= 0 ? `+${n}` : `${n}`;
-}
-
 export function shortTrait(t: TraitName): string {
   return t.slice(0, 3);
 }

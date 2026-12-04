@@ -1,7 +1,7 @@
 // Card vaulting (`moveCard`) and chosen effects: the Sorcerer's Channel Raw Power and Transcendence, the Codex swap, Counterspell
 // and the Vitality card on primitives (a `moveCard` step: vault or swap, the source's own card or a chosen one; `choose`, `branch`
 // and `applyEffect`). The Sorcerer's feature rows, the cards' automation and Transcendence's expected effects are frozen in
-// __fixtures__/j4-card-vaulting.json. The batches the v2 runtime builds are pinned in `j4-card-batches.json`, which
+// test-support/fixtures/automation/j4-card-vaulting.json. The batches the v2 runtime builds are pinned in `j4-card-batches.json`, which
 // `AutomationBatchJ4Test` replays on the host. Reuse fixtures ("Stone Pact", "Mirror Gate", "Primal Boon", "Mirror Ward") show
 // differently named sources using the same primitives with other values.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -15,9 +15,9 @@ import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { CANCELLED, runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
-import { withTexts } from './test-texts';
+import { withTexts } from '../test-support/automation-texts';
 import { commitRuns, type V2CommitRequest } from './surfaces';
-import FIXTURES from './__fixtures__/j4-card-vaulting.json';
+import FIXTURES from '../test-support/fixtures/automation/j4-card-vaulting.json';
 
 /** The cards' automation, named as their rows show them. */
 const CARDS = FIXTURES.cards as unknown as Record<string, Automation>;

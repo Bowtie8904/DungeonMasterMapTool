@@ -1,7 +1,8 @@
 import { acceptSheetVersion, getSheet, damageTaken, takeDeathMove, getDeathOptions, dmSheetAuthorization, hostFetch } from './api';
 import { installHostTexts, retryTexts, TextsLoadError } from './daggerheart/text-catalog';
 import { backoffDelay, Connection } from './net';
-import { el, showLogin } from './login';
+import { el } from './core/dom';
+import { showLogin } from './login';
 import { Store } from './store';
 import { CharacterSheet, emptyCharacter, normalizeSheet } from './daggerheart/data';
 import { autosave, rememberLoadedCharacter, saveImportedCharacter, syncLoadedAutomationState, useSheetAction, type SheetSave } from './daggerheart/persist';
@@ -27,7 +28,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
   let character: CharacterSheet | undefined;
   let changed: SheetSave | undefined;
   const connectedPlayers = new Set<string>();
-  // Task K7: host-linked copies of the party members' sheets, which v2 workflows act on.
+  // Host-linked copies of the party members' sheets, which v2 workflows act on.
   const linkedActors: LinkedActors = new Map();
   const loadWarnings: string[] = [];
   let actorName = 'Character';
@@ -245,7 +246,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     },
     () => store.lastSeq,
   );
-  // Task TX2c: the shared texts are loaded once, before the socket connects and the sheet shows (no round trip before a roll).
+  // The shared texts are loaded once, before the socket connects and the sheet shows (no round trip before a roll).
   try {
     await retryTexts(() => installHostTexts(path => hostFetch(path, { credentials: 'same-origin' })),
       error => root.replaceChildren(el('div', { class: 'center' }, el('p', { class: 'muted' }, `${error.message} Retrying...`))), backoffDelay);

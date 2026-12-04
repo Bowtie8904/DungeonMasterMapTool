@@ -1,11 +1,11 @@
 // Named effect groups (`Effect.group`, Druid channels) and the Sorcerer Elementalist's element choice. The effect-group cases of
 // the shared fixture effect-group-parity.json (also asserted by the host, EffectGroupParityTest) run through the v2 runtime with
-// the grouped action frozen in __fixtures__/i3-effect-group-element.json; the element choice covers creation, the saved choice and
+// the grouped action frozen in test-support/fixtures/automation/i3-effect-group-element.json; the element choice covers creation, the saved choice and
 // the sheet field of the maintained entry.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import type { ActiveEffect } from '../daggerheart/engine';
@@ -14,9 +14,9 @@ import { sheetContext, sheetSources } from './dispatch';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation, Effect } from './schema';
 import { stateFieldEdit, stateFieldViews } from './surfaces';
-import { FakeElement, installFakeDom } from './test-dom';
+import { FakeElement, installFakeDom } from '../test-support/fake-dom';
 import { stateField } from './widgets';
-import FIXTURES from './__fixtures__/i3-effect-group-element.json';
+import FIXTURES from '../test-support/fixtures/automation/i3-effect-group-element.json';
 
 const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/effect-group-parity.json', import.meta.url));
 const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as {

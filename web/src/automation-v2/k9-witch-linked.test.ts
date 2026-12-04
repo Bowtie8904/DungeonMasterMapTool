@@ -1,5 +1,5 @@
 // Witch and linked sources on primitives (no handler), read from the maintained catalog (Candescent Robes' rule without its texts
-// from the frozen fixture __fixtures__/k9-witch-linked.json):
+// from the frozen fixture test-support/fixtures/automation/k9-witch-linked.json):
 // - Last Light Engine: a host-applied watch rule with the trigger `given` and a literal `change`;
 // - Vital Ward, Conjured Steeds: `Effect.requiresSourceEffect`, tied by the host to the inviting character's effect instance it
 //   recorded on the invitation;
@@ -8,14 +8,14 @@
 //   `effectState(key, state)` expression.
 // The host halves are K9HostTest and OnlineSessionServerTest.
 import { describe, expect, it } from 'vitest';
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { effectStateOf, sheetContext, sheetSources } from './dispatch';
 import { isHostWatch, watchRuns } from './lifecycle';
 import { runRule, type RuntimeSource } from './runtime';
 import type { Automation, Rule, Step } from './schema';
-import FIXTURES from './__fixtures__/k9-witch-linked.json';
+import FIXTURES from '../test-support/fixtures/automation/k9-witch-linked.json';
 
 type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>;
   automation?: Automation; domain?: string; level?: number; cardType?: string; recall?: number; text?: string };

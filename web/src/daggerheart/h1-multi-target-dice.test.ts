@@ -2,7 +2,7 @@
 // roll, whose option tag marks that roll and the weapon dice it scales, and after-roll rules that post the roll again without one
 // chosen weapon die (`repostRoll`), end an exhausted run and end it on request. The host side (RepostedRolls and the batch) is in
 // RepostedRollsTest and OnlineSessionServerTest.
-import { liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../test-support/catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildBatch } from '../automation-v2/batch';
 import { loadCatalog } from '../automation-v2/catalog';
@@ -11,7 +11,7 @@ import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { runRule, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
 import type { Automation as V2Automation, Effect, Rule, Step } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
-import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
+import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
 import type { RollMessage } from '../protocol';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type Weapon } from './data';

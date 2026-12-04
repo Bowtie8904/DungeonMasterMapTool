@@ -1,4 +1,4 @@
-// Task CE5: the "Test it" tab (docs/CATALOG_EDITOR.md "Test it", mockup Test.html): 1 · the sample character and the test's
+// The "Test it" tab (docs/CATALOG_EDITOR.md "Test it", mockup Test.html): 1 · the sample character and the test's
 // settings, 2 · what the player sees (the entry's sheet rows, the numbers it changes, a roll with its options, the roll's chat
 // buttons, a chat preview) and 3 · the step-by-step list. It always shows the editor's working copy, unsaved changes included,
 // and refuses to run while the checks report an error ("Go to the problem"). The sandbox itself is test-run.ts.
@@ -6,11 +6,13 @@
 // The sheet rows, roll option rows and chat buttons are the sheet's own widgets (automation-v2/widgets.ts) filled by the sheet's own
 // surfaces; the chat preview is the chat's own renderer (`renderLogEntry`).
 
+import { button, el } from '../core/dom';
+import { signed } from '../core/util/format';
 import { renderLogEntry, type LogEntry } from '../chat';
 import { rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
 import type { RollRuleView } from '../automation-v2/surfaces';
 import { derivedStats, traitTotal } from '../daggerheart/engine';
-import { TRAIT_ORDER, signed } from '../daggerheart/data';
+import { TRAIT_ORDER } from '../daggerheart/data';
 import { classEntries } from '../daggerheart/rules';
 import type { PostedRoll } from '../daggerheart/v2-sheet';
 import type { Check } from './checks';
@@ -22,7 +24,7 @@ import {
   runAfterRoll, sampleOf, type OptionPick, type RunResult, type Sandbox, type TestCatalogs, type TestSettings, type TraceEntry,
 } from './test-run';
 import { SAMPLE_CHARACTERS } from './test-samples';
-import { button, el, focusKey, row, select } from './ui';
+import { focusKey, row, select } from './ui';
 
 export interface TestTabContext {
   model: EntryModel;

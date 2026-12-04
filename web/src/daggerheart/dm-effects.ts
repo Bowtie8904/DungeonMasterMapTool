@@ -2,9 +2,10 @@
 // effect, read from the instance's own automation (docs/AUTOMATION_V2_SCHEMA.md, "DM custom effects"). The host creates,
 // protects, expires and spends them; the sheet only displays them.
 
+import { signed } from '../core/util/format';
 import { isAutomation, type Automation, type Step } from '../automation-v2/schema';
 import { readAutomationState } from './automation-state';
-import { signed, type CharacterSheet } from './data';
+import { type CharacterSheet } from './data';
 import { signedDice, type ActiveEffect } from './engine';
 
 export interface DmEffectUses {

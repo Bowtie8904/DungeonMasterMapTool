@@ -1,12 +1,12 @@
 // Test support for the rest tests: a character holding the live catalog copies of catalog entries, rested with given picks and
 // dice, and the comparable state a rest leaves.
 import { expect } from 'vitest';
-import { liveCatalogText } from '../catalog-fixtures';
-import { armorFrom, cardFrom, type CompendiumEntry, type CompendiumFile } from './compendium';
-import { emptyCharacter, type CharacterSheet } from './data';
-import { syncDerived, type RestKind } from './engine';
-import { restSlots, restPassives, type RestOptions } from './rest';
-import { syncAutomationState } from './automation-state';
+import { liveCatalogText } from './catalog-fixtures';
+import { armorFrom, cardFrom, type CompendiumEntry, type CompendiumFile } from '../daggerheart/compendium';
+import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
+import { syncDerived, type RestKind } from '../daggerheart/engine';
+import { restSlots, restPassives, type RestOptions } from '../daggerheart/rest';
+import { syncAutomationState } from '../daggerheart/automation-state';
 import { sheetSources } from '../automation-v2/dispatch';
 
 export const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'weapons'];
