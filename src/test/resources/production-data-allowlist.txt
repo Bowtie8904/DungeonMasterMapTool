@@ -1,7 +1,6 @@
 # Test classes (simple names) not yet moved off the production data (dmmap-daggerheart catalogs or texts.json wording).
 # A listed class still gets the shipped texts (TestTextsExtension). The list only shrinks; see ProductionDataGuardTest and
 # docs/DEVELOPMENT.md, "Test data".
-AncestryReplacementTest
 ArcanaSageRulesTest
 ArmorFeatureRulesTest
 ArmorWatchRulesTest
