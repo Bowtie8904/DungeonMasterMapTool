@@ -2478,11 +2478,11 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
     - Static Initializer <dmmt.online.automation.Expressions.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (Expressions.java:22)\
     - Static Initializer <dmmt.online.RollIdentity.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (RollIdentity.java:23)\
+    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:31)\
     - Static Initializer <dmmt.online.HistoryIndex.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HistoryIndex.java:31)\
     - Static Initializer <dmmt.online.PostedRollEdits.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (PostedRollEdits.java:31)\
     - Static Initializer <dmmt.online.OnlineStateBuilder.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineStateBuilder.java:35)\
     - Static Initializer <dmmt.online.automation.AutomationValidator.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationValidator.java:35)\
-    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:37)\
     - Static Initializer <dmmt.online.OnlineSessionController.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineSessionController.java:37)\
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
@@ -2670,11 +2670,11 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
     - Static Initializer <dmmt.online.automation.Expressions.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (Expressions.java:22)\
     - Static Initializer <dmmt.online.RollIdentity.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (RollIdentity.java:23)\
+    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:31)\
     - Static Initializer <dmmt.online.HistoryIndex.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HistoryIndex.java:31)\
     - Static Initializer <dmmt.online.PostedRollEdits.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (PostedRollEdits.java:31)\
     - Static Initializer <dmmt.online.OnlineStateBuilder.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineStateBuilder.java:35)\
     - Static Initializer <dmmt.online.automation.AutomationValidator.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationValidator.java:35)\
-    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:37)\
     - Static Initializer <dmmt.online.OnlineSessionController.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineSessionController.java:37)\
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
@@ -3071,11 +3071,11 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
     - Static Initializer <dmmt.online.automation.Expressions.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (Expressions.java:22)\
     - Static Initializer <dmmt.online.RollIdentity.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (RollIdentity.java:23)\
+    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:31)\
     - Static Initializer <dmmt.online.HistoryIndex.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HistoryIndex.java:31)\
     - Static Initializer <dmmt.online.PostedRollEdits.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (PostedRollEdits.java:31)\
     - Static Initializer <dmmt.online.OnlineStateBuilder.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineStateBuilder.java:35)\
     - Static Initializer <dmmt.online.automation.AutomationValidator.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationValidator.java:35)\
-    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:37)\
     - Static Initializer <dmmt.online.OnlineSessionController.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineSessionController.java:37)\
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
@@ -3470,11 +3470,11 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
     - Static Initializer <dmmt.online.automation.Expressions.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (Expressions.java:22)\
     - Static Initializer <dmmt.online.RollIdentity.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (RollIdentity.java:23)\
+    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:31)\
     - Static Initializer <dmmt.online.HistoryIndex.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HistoryIndex.java:31)\
     - Static Initializer <dmmt.online.PostedRollEdits.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (PostedRollEdits.java:31)\
     - Static Initializer <dmmt.online.OnlineStateBuilder.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineStateBuilder.java:35)\
     - Static Initializer <dmmt.online.automation.AutomationValidator.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationValidator.java:35)\
-    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:37)\
     - Static Initializer <dmmt.online.OnlineSessionController.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineSessionController.java:37)\
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
@@ -3762,11 +3762,11 @@ Cycle detected: Slice lighting -> \
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
     - Static Initializer <dmmt.online.automation.Expressions.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (Expressions.java:22)\
     - Static Initializer <dmmt.online.RollIdentity.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (RollIdentity.java:23)\
+    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:31)\
     - Static Initializer <dmmt.online.HistoryIndex.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HistoryIndex.java:31)\
     - Static Initializer <dmmt.online.PostedRollEdits.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (PostedRollEdits.java:31)\
     - Static Initializer <dmmt.online.OnlineStateBuilder.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineStateBuilder.java:35)\
     - Static Initializer <dmmt.online.automation.AutomationValidator.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationValidator.java:35)\
-    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:37)\
     - Static Initializer <dmmt.online.OnlineSessionController.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineSessionController.java:37)\
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
@@ -6301,11 +6301,11 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
     - Static Initializer <dmmt.online.automation.Expressions.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (Expressions.java:22)\
     - Static Initializer <dmmt.online.RollIdentity.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (RollIdentity.java:23)\
+    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:31)\
     - Static Initializer <dmmt.online.HistoryIndex.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HistoryIndex.java:31)\
     - Static Initializer <dmmt.online.PostedRollEdits.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (PostedRollEdits.java:31)\
     - Static Initializer <dmmt.online.OnlineStateBuilder.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineStateBuilder.java:35)\
     - Static Initializer <dmmt.online.automation.AutomationValidator.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationValidator.java:35)\
-    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:37)\
     - Static Initializer <dmmt.online.OnlineSessionController.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineSessionController.java:37)\
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
@@ -6354,11 +6354,11 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
     - Static Initializer <dmmt.online.automation.Expressions.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (Expressions.java:22)\
     - Static Initializer <dmmt.online.RollIdentity.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (RollIdentity.java:23)\
+    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:31)\
     - Static Initializer <dmmt.online.HistoryIndex.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HistoryIndex.java:31)\
     - Static Initializer <dmmt.online.PostedRollEdits.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (PostedRollEdits.java:31)\
     - Static Initializer <dmmt.online.OnlineStateBuilder.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineStateBuilder.java:35)\
     - Static Initializer <dmmt.online.automation.AutomationValidator.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationValidator.java:35)\
-    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:37)\
     - Static Initializer <dmmt.online.OnlineSessionController.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineSessionController.java:37)\
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
@@ -6396,11 +6396,11 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
     - Static Initializer <dmmt.online.automation.Expressions.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (Expressions.java:22)\
     - Static Initializer <dmmt.online.RollIdentity.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (RollIdentity.java:23)\
+    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:31)\
     - Static Initializer <dmmt.online.HistoryIndex.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HistoryIndex.java:31)\
     - Static Initializer <dmmt.online.PostedRollEdits.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (PostedRollEdits.java:31)\
     - Static Initializer <dmmt.online.OnlineStateBuilder.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineStateBuilder.java:35)\
     - Static Initializer <dmmt.online.automation.AutomationValidator.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationValidator.java:35)\
-    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:37)\
     - Static Initializer <dmmt.online.OnlineSessionController.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineSessionController.java:37)\
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
@@ -6477,11 +6477,11 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
     - Static Initializer <dmmt.online.automation.Expressions.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (Expressions.java:22)\
     - Static Initializer <dmmt.online.RollIdentity.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (RollIdentity.java:23)\
+    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:31)\
     - Static Initializer <dmmt.online.HistoryIndex.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HistoryIndex.java:31)\
     - Static Initializer <dmmt.online.PostedRollEdits.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (PostedRollEdits.java:31)\
     - Static Initializer <dmmt.online.OnlineStateBuilder.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineStateBuilder.java:35)\
     - Static Initializer <dmmt.online.automation.AutomationValidator.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationValidator.java:35)\
-    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:37)\
     - Static Initializer <dmmt.online.OnlineSessionController.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineSessionController.java:37)\
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
@@ -6539,11 +6539,11 @@ Cycle detected: Slice online -> \
     - Static Initializer <dmmt.online.OnlineAudioSync.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineAudioSync.java:21)\
     - Static Initializer <dmmt.online.automation.Expressions.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (Expressions.java:22)\
     - Static Initializer <dmmt.online.RollIdentity.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (RollIdentity.java:23)\
+    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:31)\
     - Static Initializer <dmmt.online.HistoryIndex.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (HistoryIndex.java:31)\
     - Static Initializer <dmmt.online.PostedRollEdits.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (PostedRollEdits.java:31)\
     - Static Initializer <dmmt.online.OnlineStateBuilder.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineStateBuilder.java:35)\
     - Static Initializer <dmmt.online.automation.AutomationValidator.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationValidator.java:35)\
-    - Static Initializer <dmmt.online.AutomationBatch.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (AutomationBatch.java:37)\
     - Static Initializer <dmmt.online.OnlineSessionController.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (OnlineSessionController.java:37)\
     - Static Initializer <dmmt.online.CampaignHandouts.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (CampaignHandouts.java:41)\
     - Static Initializer <dmmt.online.TextCatalog.<clinit>()> gets field <dmmt.service.JsonMappers.MAPPER> in (TextCatalog.java:42)\
