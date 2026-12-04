@@ -15,9 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Task F4: host reads of the generated weapon's own modifiers and the critical-melee fields, v1 and v2. The v2 sources come from
- * {@code generated-weapon-host.json}, which the browser writes from the converter output of the real catalog entries
- * ({@code web/src/daggerheart/f4-host-fixture.ts}; f4-parity.test.ts fails when the fixture is stale).
+ * Host reads of the generated weapon's own modifiers and the critical-melee fields. The v2 sources come from
+ * {@code generated-weapon-host.json}, the frozen v2 automation of the real catalog entries.
  */
 class GeneratedWeaponHostTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -51,9 +50,9 @@ class GeneratedWeaponHostTest {
         assertTrue(v2.has("rules"));
         // Task M3: v1 criticalMelee is no longer read; the source fails visibly.
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
-                () -> OnlineSessionServer.criticalProficiency(SourceAutomation.of(v1), "classes", "Pummeljoy"));
-        assertEquals(1, OnlineSessionServer.criticalProficiency(SourceAutomation.of(v2), "classes", "Pummeljoy"));
-        assertEquals(0, OnlineSessionServer.criticalProficiency(SourceAutomation.of(MAPPER.readTree("{}")), "classes", "Plain"));
+                () -> FeatureService.criticalProficiency(SourceAutomation.of(v1), "classes", "Pummeljoy"));
+        assertEquals(1, FeatureService.criticalProficiency(SourceAutomation.of(v2), "classes", "Pummeljoy"));
+        assertEquals(0, FeatureService.criticalProficiency(SourceAutomation.of(MAPPER.readTree("{}")), "classes", "Plain"));
     }
 
     @Test

@@ -110,6 +110,10 @@ abstract class SessionService {
         return session.scenes;
     }
 
+    final FeatureService features() {
+        return session.features;
+    }
+
     static void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }
