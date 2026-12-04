@@ -29,9 +29,6 @@ AutomationBatchTest
 AutomationBatchTransformTest
 AutomationBatchWarlockActionsTest
 BoneValorRulesTest
-CatalogCopySwitchTest
-CatalogEntrySaveTest
-CatalogFoldersTest
 CatalogSourcesConformanceTest
 CharacterSheetRulesParityTest
 CharacterSheetRulesTest
@@ -53,7 +50,6 @@ FeatureOriginsTest
 GeneratedWeaponHostTest
 HelpAllyRulesTest
 HelpAllyTest
-HostCatalogTest
 HostEffectLifecycleTest
 HostSheetDataErrorsTest
 HostWeaponRulesTest
@@ -87,14 +83,12 @@ RepostedRollsTest
 RequiredTextDefaultsTest
 RestDieRerollTest
 SavedAutomationStateLimitsTest
-SavedSheetCatalogRefreshTest
 SchemaShapeTest
 SourceAutomationTest
 SpecialCardActionsTest
 SpecialCardBatchesTest
 SplendorActionsTest
 StepChecksTest
-StoredAutomationCopiesTest
 TextListsDriftTest
 VowkeepersPanoplyWatchRulesTest
 WitchItemsAndLinkedPoolsTest
