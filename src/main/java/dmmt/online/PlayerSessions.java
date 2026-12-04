@@ -3,6 +3,7 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.protocol.ServerMessage;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import jakarta.servlet.http.HttpServletRequest;
@@ -150,10 +151,10 @@ final class PlayerSessions extends SessionService {
                 long id = ++pingCounter;
                 client.pingId = id;
                 client.pingSentNanos = System.nanoTime();
-                channels().sendTo(client.ctx, "{\"type\":\"ping\",\"id\":" + id + "}");
+                channels().sendTo(client.ctx, messageJson(new ServerMessage.Ping(id)));
             }
             // Keeps the DM chat page's socket from idling out; it needs no answer.
-            channels().sendToDmChat("{\"type\":\"ping\",\"id\":0}");
+            channels().sendToDmChat(messageJson(new ServerMessage.Ping(0)));
         }
     }
 
@@ -234,13 +235,11 @@ final class PlayerSessions extends SessionService {
     void publishRoster() {
         synchronized (lock) {
             List<OnlineSessionServer.RosterEntry> entries = roster();
-            ObjectNode out = MAPPER.createObjectNode().put("type", "roster");
-            out.put("dmColor", campaign().getDmColor());
-            out.set("players", MAPPER.valueToTree(entries));
+            String roster = messageJson(new ServerMessage.Roster(campaign().getDmColor(), entries));
             publishedRosterPing.clear();
             for (OnlineSessionServer.RosterEntry entry : entries) publishedRosterPing.put(entry.playerId(), entry.pingMs());
-            channels().broadcast(out.toString());
-            channels().sendToDmChat(out.toString());
+            channels().broadcast(roster);
+            channels().sendToDmChat(roster);
         }
     }
 
@@ -272,7 +271,7 @@ final class PlayerSessions extends SessionService {
             loginClaims.remove(playerId);
             for (OnlineClient client : new ArrayList<>(channels().clients.values())) {
                 if (client.dmActorId == null && client.playerId.equals(playerId)) {
-                    channels().sendTo(client.ctx, "{\"type\":\"kicked\",\"reason\":" + MAPPER.valueToTree(reason) + "}");
+                    channels().sendTo(client.ctx, messageJson(new ServerMessage.Kicked(reason)));
                     channels().clients.remove(client.ctx.sessionId());
                     channels().closeAfterFlush(client.ctx, 1008, reason);
                 }

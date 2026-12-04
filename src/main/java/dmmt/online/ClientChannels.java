@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.protocol.ServerMessage;
 import io.javalin.websocket.WsContext;
 
 import java.util.Map;
@@ -43,7 +44,7 @@ final class ClientChannels extends SessionService {
     }
 
     String error(String message) {
-        return MAPPER.createObjectNode().put("type", "error").put("message", message).toString();
+        return messageJson(new ServerMessage.Error(message));
     }
 
     void broadcast(String json) {
