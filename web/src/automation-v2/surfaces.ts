@@ -16,6 +16,7 @@ import { CANCELLED, collectPassive, counterOverride, evaluateExpression, isPassi
   summonUnavailable, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from './schema';
+import { walkSteps } from './step-tree';
 import { isRollRewardRule, requiredRuleTexts } from './validate';
 import { fillRuleTexts, ruleText, sourceActionLabel, stepText } from './required-texts';
 
@@ -162,16 +163,6 @@ export function declarations(automation: Automation): { resources: ResourceStep[
       else if (step.type === 'state') states.push(step);
   }
   return { resources, counters, states };
-}
-
-/** Every step of a list, including nested branch, loop and table steps. */
-export function* walkSteps(steps: readonly Step[]): Generator<Step> {
-  for (const step of steps) {
-    yield step;
-    if (step.type === 'branch') { yield* walkSteps(step.then); if (step.else) yield* walkSteps(step.else); }
-    else if (step.type === 'forEach') yield* walkSteps(step.steps);
-    else if (step.type === 'table') for (const outcome of step.outcomes) if (outcome.steps) yield* walkSteps(outcome.steps);
-  }
 }
 
 /** The step at a runtime diagnostic path (`/rules/<i>/steps/<j>...`), if any. */

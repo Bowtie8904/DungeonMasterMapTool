@@ -1,10 +1,11 @@
-import { templatePlaceholders } from '../core/util/text-template';
-import { isObject, pointer } from '../core/util/json';
 import Ajv2020, { type ErrorObject } from 'ajv/dist/2020.js';
 import sharedSchema from '../../../src/main/resources/daggerheart/automation-v2.schema.json';
+import { isObject, pointer } from '../core/util/json';
+import { templatePlaceholders } from '../core/util/text-template';
 import { validateTexts } from '../daggerheart/texts';
 import { assertJson, CatalogValidationError, reject, type Diagnostic } from './diagnostics';
 import { ExpressionError, expressionType, isAssignable, parseExpression, ROLL_CONTEXT, ROLL_DIE, typeName } from './expression';
+import { nestedStepLists, walkStepPaths, walkSteps } from './step-tree';
 import { REST_EVENTS, BUILT_IN_TOKEN_CONDITIONS, COMPANION_TEXTS, CURRENT_TRACKS, DEATH_MOVE_TEXTS, HELP_DICE, MOVED_CARD, TRAITS, UNSPENDABLE_TRACKS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type CompanionText, type DeathMoveText, type DefinitionKind,
   type Dice, type Effect, type FormStep, type ResourceRef, type Rule, type Signature, type StateType, type Step, type Template, type TemplateLibrary,
   type Trigger, type ValidationOptions, type Value, type ValueType } from './schema';
@@ -12,17 +13,10 @@ import { REST_EVENTS, BUILT_IN_TOKEN_CONDITIONS, COMPANION_TEXTS, CURRENT_TRACKS
 export const NESTED_OPTION_TABLE = 'A roll option folds its steps before its first table step into the roll and rolls the table after the send, '
   + 'so that table must be a top-level step of the rule, not nested in another step';
 
-/** Path of the first table step nested in `step` (its branches or loop body), if any. */
+/** Path of the first table step nested in `step` (its branches, loop body or table outcomes), if any. */
 function nestedTable(step: Step, at: string): string | undefined {
-  const fields: Array<[string, Step[] | undefined]> = step.type === 'branch' ? [['then', step.then], ['else', step.else]]
-    : step.type === 'forEach' ? [['steps', step.steps]] : [];
-  for (const [field, children] of fields)
-    for (const [k, child] of (Array.isArray(children) ? children : []).entries()) {
-      const path = `${at}/${field}/${k}`;
-      if (child.type === 'table') return path;
-      const deeper = nestedTable(child, path);
-      if (deeper) return deeper;
-    }
+  for (const nested of nestedStepLists(step))
+    for (const [child, path] of walkStepPaths(nested.steps, `${at}${nested.path}`)) if (child.type === 'table') return path;
   return undefined;
 }
 
@@ -276,31 +270,6 @@ function storable(type: StateType): ValueType {
   return typeof type === 'object' && 'array' in type ? { array: type.array, maxItems: type.maxItems } : type;
 }
 
-function nested(step: Step): Step[][] {
-  switch (step.type) {
-    case 'branch': return [step.then, step.else ?? []];
-    case 'forEach': return [step.steps];
-    case 'table': return step.outcomes.map(outcome => outcome.steps ?? []);
-    default: return [];
-  }
-}
-
-/** Nested step lists with their JSON Pointer suffix below the step. */
-function nestedPaths(step: Step): [Step[], string][] {
-  switch (step.type) {
-    case 'branch': return [[step.then, '/then'], [step.else ?? [], '/else']];
-    case 'forEach': return [[step.steps, '/steps']];
-    case 'table': return step.outcomes.map((outcome, i) => [outcome.steps ?? [], `/outcomes/${i}/steps`]);
-    default: return [];
-  }
-}
-
-function walk(steps: Step[], visit: (step: Step) => void): void {
-  for (const step of steps) {
-    visit(step);
-    nested(step).forEach(children => walk(children, visit));
-  }
-}
 
 function checkType(type: ValueType, path: string, definitions: boolean, inOptional = false): void {
   if (typeof type === 'string') return;
@@ -385,8 +354,7 @@ export function requiredRuleTexts(rule: Rule): RequiredText[] {
   const trigger = rule.trigger;
   if (trigger.type === 'passive' || isRollRewardRule(rule)) return [];
   if (isPassiveRollModifier(rule)) return ['applied'];
-  const steps: Step[] = [];
-  walk(rule.steps, step => steps.push(step));
+  const steps = [...walkSteps(rule.steps)];
   // A Duality repeat posts the roll again, titled like a requested roll.
   const has = (types: ReadonlySet<string>) => steps.some(step => types.has(step.type)
     || types === ROLL_REQUEST_STEPS && step.type === 'dualityDice' && step.operation === 'repeat');
@@ -692,13 +660,13 @@ class Validator {
         else if (declaration.type === 'counter') declared.counters.add(declaration.id);
         else declared.states.set(declaration.id, declaration.optional ? { optional: storable(declaration.valueType) } : storable(declaration.valueType));
       }
-      walk(rule.steps, step => {
+      for (const step of walkSteps(rule.steps)) {
         if (step.type === 'createEntity') {
           const stats = declared.entities.get(step.kind) ?? new Set<string>();
           Object.keys(step.stats).forEach(stat => stats.add(stat));
           declared.entities.set(step.kind, stats);
         } else if (step.type === 'setMode') declared.modes.add(step.group);
-      });
+      }
     }
     // Task J0: an entity pool counts entities in a local resource the source can change: its own resource, or a pool binding with
     // write access.
@@ -829,12 +797,10 @@ class Validator {
     // Task J0: a summon commits as runs of several sources, which a requested roll's paid prefix cannot split.
     const found: string[] = [];
     let requests = false;
-    const visit = (steps: Step[], at: string) => steps.forEach((step, j) => {
-      if (step.type === 'summonEntities') found.push(`${at}/${j}`);
+    for (const [step, at] of walkStepPaths(rule.steps, `${path}/steps`)) {
+      if (step.type === 'summonEntities') found.push(at);
       if (step.type === 'requestRoll') requests = true;
-      nestedPaths(step).forEach(([children, sub]) => visit(children, `${at}/${j}${sub}`));
-    });
-    visit(rule.steps, `${path}/steps`);
+    }
     if (found.length && requests) reject(found[0], 'context', SUMMON_REQUESTED_ROLL);
     this.steps(rule.steps, `${path}/steps`, context, true);
     // Task K9: an expression-valued claim limit is evaluated when the run completes, so it reads the run's results.
@@ -885,11 +851,8 @@ class Validator {
   private opens(rule: Rule, opens: { effect: string; feature: number; rule: string }, path: string): void {
     const at = `${path}/trigger/opens`;
     let applied: { features?: { automation?: { rules: Rule[] } }[] } | undefined;
-    const visit = (steps: Step[]) => steps.forEach(step => {
+    for (const step of walkSteps(rule.steps))
       if (step.type === 'applyEffect' && applied === undefined && step.effect.key === opens.effect) applied = step.effect;
-      nestedPaths(step).forEach(([children]) => visit(children));
-    });
-    visit(rule.steps);
     if (applied === undefined) reject(`${at}/effect`, 'reference', `The claim applies no effect "${opens.effect}"`);
     const feature = (applied as { features?: { automation?: { rules: Rule[] } }[] }).features?.[opens.feature];
     if (!feature) reject(`${at}/feature`, 'reference', `Effect "${opens.effect}" has no feature ${opens.feature}`);
@@ -1223,7 +1186,7 @@ class Validator {
     if (this.templateContexts.has(key)) return;
     this.templateContexts.add(key);
     const visit = (steps: Step[]) => {
-      for (const step of steps) {
+      for (const step of walkSteps(steps)) {
         this.allowed(step, trigger, path, inventory);
         if (trigger?.type === 'roll' && trigger.phase === 'after' && (step.type === 'rollOutcome' || step.type === 'rollModifier'
             || step.type === 'dualityDice' && step.operation !== 'repeat'))
@@ -1233,7 +1196,6 @@ class Validator {
         if (trigger?.type === 'roll' && trigger.phase === 'after' && step.type === 'editDice' && /\bparams\b/.test(step.roll.expr))
           reject(path, 'context', 'editDice of a roll passed into a template can change the roll in chat, which the host applies only from a rule\'s own steps');
         if (step.type === 'call') this.templateContext(step.template, trigger, path, inventory);
-        nested(step).forEach(visit);
       }
     };
     const template = this.templates.get(id);

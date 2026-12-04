@@ -18,6 +18,7 @@ import { CLAIM_STEPS, eventScope, isPassiveRollModifier, isClaimSourceTarget, is
   TRANSFORM_CONTEXT } from './validate';
 import { composeForm, transformedLine, type TransformChoice, type TransformRequest } from './transform';
 import { ruleText, stepText } from './required-texts';
+import { nestedStepLists, walkSteps } from './step-tree';
 
 /** Largest die count and die size a runtime roll accepts. */
 export const MAX_DICE = 1000;
@@ -459,15 +460,6 @@ interface Declared {
 
 const declaredCache = new WeakMap<Automation, Declared>();
 
-function nestedSteps(step: Step): Step[][] {
-  switch (step.type) {
-    case 'branch': return [step.then, step.else ?? []];
-    case 'forEach': return [step.steps];
-    case 'table': return step.outcomes.map(outcome => outcome.steps ?? []);
-    default: return [];
-  }
-}
-
 /** The `form` or `formWaiver` declarations of an automation (top-level steps of its unconditional passive rules). */
 export function formSteps<T extends 'form' | 'formWaiver'>(automation: Automation, type: T): Extract<Step, { type: T }>[] {
   return automation.rules.filter(rule => rule.trigger.type === 'passive' && rule.condition === undefined)
@@ -479,11 +471,6 @@ function declarationsOf(automation: Automation): Declared {
   const cached = declaredCache.get(automation);
   if (cached) return cached;
   const declared: Declared = { resources: new Map(), bindings: new Map(), counters: new Map(), states: new Map(), entities: new Set(), modes: new Set() };
-  const walk = (steps: Step[]) => steps.forEach(step => {
-    if (step.type === 'createEntity') declared.entities.add(step.kind);
-    if (step.type === 'setMode') declared.modes.add(step.group);
-    nestedSteps(step).forEach(walk);
-  });
   automation.rules.forEach((rule, i) => {
     if (rule.trigger.type === 'passive' && rule.condition === undefined)
       rule.steps.forEach((step, j) => {
@@ -493,7 +480,10 @@ function declarationsOf(automation: Automation): Declared {
         else if (step.type === 'counter') declared.counters.set(step.id, { step, path });
         else if (step.type === 'state') declared.states.set(step.id, { step, path });
       });
-    walk(rule.steps);
+    for (const step of walkSteps(rule.steps)) {
+      if (step.type === 'createEntity') declared.entities.add(step.kind);
+      if (step.type === 'setMode') declared.modes.add(step.group);
+    }
   });
   declaredCache.set(automation, declared);
   return declared;
@@ -3028,7 +3018,7 @@ function touchesStats(steps: readonly Step[], stats: ReadonlySet<string>, templa
       seen.add(template.id);
       return touchesStats(template.steps, stats, templates, seen);
     }
-    return nestedSteps(step).some(nested => touchesStats(nested, stats, templates, seen));
+    return nestedStepLists(step).some(nested => touchesStats(nested.steps, stats, templates, seen));
   });
 }
 
