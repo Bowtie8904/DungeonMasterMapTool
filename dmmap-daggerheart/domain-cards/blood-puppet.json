@@ -20,7 +20,8 @@
     "texts": {
      "button": "Control puppet: Spellcast roll",
      "chatButton": "Blood Puppet: control Spellcast roll",
-     "roll": "Blood Puppet: control Spellcast roll"
+     "roll": "Blood Puppet: control Spellcast roll",
+     "reportTitle": "Blood Puppet: control Spellcast roll"
     }
    },
    {
@@ -40,7 +41,8 @@
     "texts": {
      "button": "Puppet attack: Spellcast roll",
      "chatButton": "Blood Puppet: puppet attack Spellcast roll",
-     "roll": "Blood Puppet: puppet attack Spellcast roll"
+     "roll": "Blood Puppet: puppet attack Spellcast roll",
+     "reportTitle": "Blood Puppet: puppet attack Spellcast roll"
     }
    },
    {
@@ -79,6 +81,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Blood Puppet: spend Hope to control",
+     "reportTitle": "Blood Puppet: spend Hope to control"
     }
    },
    {
@@ -111,6 +117,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Blood Puppet: puppet damage",
+     "roll": "Blood Puppet: puppet damage"
     }
    }
   ],

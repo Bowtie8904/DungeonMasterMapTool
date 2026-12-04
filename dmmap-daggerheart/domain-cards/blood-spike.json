@@ -45,6 +45,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Blood Spike: mark a Stress, roll d10 damage",
+     "roll": "Blood Spike: mark a Stress, roll d10 damage"
     }
    },
    {
@@ -70,6 +74,10 @@
     ],
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\")"
+    },
+    "texts": {
+     "chatButton": "Blood Spike (Fear): mark a Stress",
+     "reportTitle": "Blood Spike (Fear): mark a Stress"
     }
    }
   ]

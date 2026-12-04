@@ -79,6 +79,10 @@
     ],
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Healing Hands: clear 2 HP",
+     "reportTitle": "Healing Hands: clear 2 HP"
     }
    },
    {
@@ -157,6 +161,10 @@
     ],
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Healing Hands: clear 2 Stress",
+     "reportTitle": "Healing Hands: clear 2 Stress"
     }
    },
    {
@@ -235,6 +243,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.critical && event.roll.total < 13) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Healing Hands: clear 1 HP",
+     "reportTitle": "Healing Hands: clear 1 HP"
     }
    },
    {
@@ -313,6 +325,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.critical && event.roll.total < 13) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Healing Hands: clear 1 Stress",
+     "reportTitle": "Healing Hands: clear 1 Stress"
     }
    }
   ],

@@ -65,6 +65,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Chain Lightning damage",
+     "roll": "Chain Lightning damage"
     }
    }
   ],

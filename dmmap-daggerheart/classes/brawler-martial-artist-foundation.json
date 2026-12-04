@@ -263,7 +263,10 @@
                    "expr": "actor.stats.traits.Agility"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -324,7 +327,10 @@
                    "expr": "actor.stats.traits.Strength"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -385,7 +391,10 @@
                    "expr": "actor.stats.traits.Finesse"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -446,7 +455,10 @@
                    "expr": "actor.stats.traits.Instinct"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -507,7 +519,10 @@
                    "expr": "actor.stats.traits.Presence"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -568,7 +583,10 @@
                    "expr": "actor.stats.traits.Knowledge"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -693,7 +711,9 @@
                }
               ],
               "texts": {
-               "option": "Target another creature with this attack"
+               "option": "Target another creature with this attack",
+               "name": "Quick",
+               "applied": "Quick: additional target"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -726,7 +746,9 @@
                }
               ],
               "texts": {
-               "option": "Target another creature with this attack"
+               "option": "Target another creature with this attack",
+               "name": "Quick",
+               "applied": "Quick: additional target"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -791,7 +813,10 @@
                 "type": "rollModifier",
                 "value": 1
                }
-              ]
+              ],
+              "texts": {
+               "applied": "Reliable"
+              }
              }
             ]
            },
@@ -1174,7 +1199,8 @@
                }
               ],
               "texts": {
-               "option": "Spend Focus instead of an Armor Slot"
+               "option": "Spend Focus instead of an Armor Slot",
+               "name": "Stable"
               }
              }
             ]
@@ -1250,7 +1276,8 @@
               "texts": {
                "button": "Defend",
                "chatButton": "Vigilant: defend",
-               "roll": "Vigilant: defend"
+               "roll": "Vigilant: defend",
+               "reportTitle": "Vigilant: defend"
               }
              }
             ]
@@ -1436,7 +1463,9 @@
               ],
               "description": "Before you make the attack roll.",
               "texts": {
-               "option": "+1 Proficiency for this attack"
+               "option": "+1 Proficiency for this attack",
+               "name": "Honed",
+               "applied": "Honed: +1 Proficiency for this attack"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -1509,7 +1538,9 @@
               ],
               "description": "Only with no other creatures within Very Close range of you or your target.",
               "texts": {
-               "option": "Advantage on attack rolls"
+               "option": "Advantage on attack rolls",
+               "name": "Isolating",
+               "applied": "Isolating: no nearby creatures"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -1767,7 +1798,10 @@
                    "expr": "actor.stats.traits.Agility"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -1828,7 +1862,10 @@
                    "expr": "actor.stats.traits.Strength"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -1889,7 +1926,10 @@
                    "expr": "actor.stats.traits.Finesse"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -1950,7 +1990,10 @@
                    "expr": "actor.stats.traits.Instinct"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -2011,7 +2054,10 @@
                    "expr": "actor.stats.traits.Presence"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -2072,7 +2118,10 @@
                    "expr": "actor.stats.traits.Knowledge"
                   }
                  }
-                ]
+                ],
+                "texts": {
+                 "applied": "Favored"
+                }
                }
               ]
              },
@@ -2197,7 +2246,9 @@
                }
               ],
               "texts": {
-               "option": "Target another creature with this attack"
+               "option": "Target another creature with this attack",
+               "name": "Quick",
+               "applied": "Quick: additional target"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -2230,7 +2281,9 @@
                }
               ],
               "texts": {
-               "option": "Target another creature with this attack"
+               "option": "Target another creature with this attack",
+               "name": "Quick",
+               "applied": "Quick: additional target"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -2295,7 +2348,10 @@
                 "type": "rollModifier",
                 "value": 1
                }
-              ]
+              ],
+              "texts": {
+               "applied": "Reliable"
+              }
              }
             ]
            },
@@ -2678,7 +2734,8 @@
                }
               ],
               "texts": {
-               "option": "Spend Focus instead of an Armor Slot"
+               "option": "Spend Focus instead of an Armor Slot",
+               "name": "Stable"
               }
              }
             ]
@@ -2754,7 +2811,8 @@
               "texts": {
                "button": "Defend",
                "chatButton": "Vigilant: defend",
-               "roll": "Vigilant: defend"
+               "roll": "Vigilant: defend",
+               "reportTitle": "Vigilant: defend"
               }
              }
             ]
@@ -2940,7 +2998,9 @@
               ],
               "description": "Before you make the attack roll.",
               "texts": {
-               "option": "+1 Proficiency for this attack"
+               "option": "+1 Proficiency for this attack",
+               "name": "Honed",
+               "applied": "Honed: +1 Proficiency for this attack"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -3013,7 +3073,9 @@
               ],
               "description": "Only with no other creatures within Very Close range of you or your target.",
               "texts": {
-               "option": "Advantage on attack rolls"
+               "option": "Advantage on attack rolls",
+               "name": "Isolating",
+               "applied": "Isolating: no nearby creatures"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -3103,7 +3165,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Invigorating: successful attack"
+       "chatButton": "Invigorating: successful attack",
+       "reportTitle": "Martial Artist - Stance Fighter - Invigorating: successful attack"
       },
       "condition": {
        "expr": "(hasEffect(\"Invigorating\"))"
@@ -3130,7 +3193,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Grappling: Restrain or throw (successful Melee hit)"
+       "chatButton": "Grappling: Restrain or throw (successful Melee hit)",
+       "reportTitle": "Martial Artist - Stance Fighter - Grappling: Restrain or throw (successful Melee hit)"
       },
       "condition": {
        "expr": "(hasEffect(\"Grappling\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
@@ -3157,7 +3221,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Grappling: Restrain or throw (successful Melee hit)"
+       "chatButton": "Grappling: Restrain or throw (successful Melee hit)",
+       "reportTitle": "Martial Artist - Stance Fighter - Grappling: Restrain or throw (successful Melee hit)"
       },
       "condition": {
        "expr": "(hasEffect(\"Grappling\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
@@ -3176,7 +3241,8 @@
       },
       "steps": [],
       "texts": {
-       "chatButton": "Scary: target marks a Stress (on success)"
+       "chatButton": "Scary: target marks a Stress (on success)",
+       "reportTitle": "Martial Artist - Stance Fighter - Scary: target marks a Stress (on success)"
       },
       "condition": {
        "expr": "(hasEffect(\"Scary\"))"
@@ -3203,7 +3269,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Crushing: target marks +1 HP (Severe damage)"
+       "chatButton": "Crushing: target marks +1 HP (Severe damage)",
+       "reportTitle": "Martial Artist - Stance Fighter - Crushing: target marks +1 HP (Severe damage)"
       },
       "condition": {
        "expr": "(hasEffect(\"Crushing\"))"

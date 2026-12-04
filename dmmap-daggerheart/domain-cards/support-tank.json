@@ -42,7 +42,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Support Tank: reroll Hope"
+     "chatButton": "Support Tank: reroll Hope",
+     "reportTitle": "Support Tank: reroll Hope"
     }
    },
    {
@@ -79,7 +80,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Support Tank: reroll Fear"
+     "chatButton": "Support Tank: reroll Fear",
+     "reportTitle": "Support Tank: reroll Fear"
     }
    }
   ]

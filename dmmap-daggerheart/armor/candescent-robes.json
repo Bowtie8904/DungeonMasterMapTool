@@ -35,7 +35,11 @@
       "operation": "clear",
       "amount": 1
      }
-    ]
+    ],
+    "label": "Candescent Robes",
+    "texts": {
+     "reportTitle": "Candescent Robes"
+    }
    }
   ]
  }

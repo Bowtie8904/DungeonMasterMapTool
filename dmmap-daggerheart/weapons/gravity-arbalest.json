@@ -42,7 +42,8 @@
     ],
     "description": "Adversaries within Very Close range of the target make a Reaction Roll (16); those who fail mark a Stress and are pulled into Melee range of the target.",
     "texts": {
-     "chatButton": "Magnetic: pull adversaries near the target"
+     "chatButton": "Magnetic: pull adversaries near the target",
+     "reportTitle": "Gravity Arbalest - Magnetic: pull adversaries near the target"
     }
    }
   ]

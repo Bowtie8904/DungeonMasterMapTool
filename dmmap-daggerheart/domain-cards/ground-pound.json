@@ -32,7 +32,8 @@
     "texts": {
      "button": "Ground Pound",
      "chatButton": "Ground Pound",
-     "roll": "Ground Pound"
+     "roll": "Ground Pound",
+     "reportTitle": "Ground Pound"
     }
    },
    {
@@ -59,7 +60,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Damage (half if Reaction succeeds)"
+     "chatButton": "Damage (half if Reaction succeeds)",
+     "roll": "Damage (half if Reaction succeeds)"
     },
     "presentation": {
      "noReport": true

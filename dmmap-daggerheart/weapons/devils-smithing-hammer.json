@@ -42,7 +42,8 @@
     ],
     "description": "Use after hitting a creature wearing metal armor; it gains a stacking -2 penalty to damage thresholds until the end of the scene.",
     "texts": {
-     "chatButton": "Deforming: deform the target's metal armor"
+     "chatButton": "Deforming: deform the target's metal armor",
+     "reportTitle": "Devil’s Smithing Hammer - Deforming: deform the target's metal armor"
     }
    }
   ]

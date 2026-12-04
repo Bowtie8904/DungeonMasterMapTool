@@ -86,6 +86,10 @@
     ],
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 16)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Salvation Beam: allocate healing",
+     "reportTitle": "Salvation Beam: allocate healing"
     }
    }
   ],

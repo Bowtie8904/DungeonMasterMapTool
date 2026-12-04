@@ -62,7 +62,9 @@
       ],
       "description": "Only after a successful attack with Fear.",
       "texts": {
-       "option": "Extra 1d10 magic damage"
+       "option": "Extra 1d10 magic damage",
+       "name": "Face Your Fear",
+       "applied": "School of War - Face Your Fear"
       },
       "presentation": {
        "mergeRollModifier": true,

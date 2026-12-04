@@ -26,6 +26,10 @@
     "description": "Targets are Silenced. End on recast, Major damage or GM Fear; target tracking is manual.",
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Hush: spend Hope",
+     "reportTitle": "Hush - Successful Hush: spend Hope"
     }
    }
   ]

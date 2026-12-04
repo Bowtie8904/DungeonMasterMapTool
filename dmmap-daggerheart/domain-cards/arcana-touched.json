@@ -39,7 +39,10 @@
       "type": "rollModifier",
       "value": 1
      }
-    ]
+    ],
+    "texts": {
+     "applied": "Arcana-Touched"
+    }
    },
    {
     "id": "trigger-swap",
@@ -64,6 +67,10 @@
     ],
     "condition": {
      "expr": "(loadoutCount(\"Arcana\") >= 4) && (event.roll.hasDuality && event.roll.hope != event.roll.fear)"
+    },
+    "texts": {
+     "chatButton": "Arcana-Touched: swap Hope and Fear",
+     "reportTitle": "Arcana-Touched: swap Hope and Fear"
     }
    }
   ]

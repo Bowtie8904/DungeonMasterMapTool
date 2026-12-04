@@ -42,7 +42,8 @@
     ],
     "description": "Use after a successful attack with this weapon.",
     "texts": {
-     "chatButton": "Grappling: Restrain the target or pull it into Melee range"
+     "chatButton": "Grappling: Restrain the target or pull it into Melee range",
+     "reportTitle": "Swinging Ropeblade - Grappling: Restrain the target or pull it into Melee range"
     }
    }
   ]

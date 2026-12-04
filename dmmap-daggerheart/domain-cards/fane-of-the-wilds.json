@@ -87,7 +87,11 @@
        "expr": "results.amount"
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Fane of the Wilds: spend tokens",
+     "reportTitle": "Fane of the Wilds: spend tokens"
+    }
    },
    {
     "id": "trigger-crit",
@@ -112,6 +116,10 @@
     ],
     "condition": {
      "expr": "(event.roll.hasDuality && event.roll.critical) && (event.roll.spellDomain == \"Sage\")"
+    },
+    "texts": {
+     "chatButton": "Critical Sage spell: gain a token",
+     "reportTitle": "Fane of the Wilds - Critical Sage spell: gain a token"
     }
    }
   ]

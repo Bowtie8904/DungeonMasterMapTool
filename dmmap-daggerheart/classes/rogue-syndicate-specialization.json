@@ -80,7 +80,9 @@
             ],
             "description": "Choose one benefit; using it ends this effect.",
             "texts": {
-             "option": "Deal 2d8 damage"
+             "option": "Deal 2d8 damage",
+             "name": "Contacts Everywhere",
+             "applied": "Contacts Everywhere: 2d8 damage"
             },
             "presentation": {
              "mergeRollModifier": true,
@@ -120,7 +122,8 @@
              }
             ],
             "texts": {
-             "chatButton": "Contacts Everywhere: +3 Hope die"
+             "chatButton": "Contacts Everywhere: +3 Hope die",
+             "reportTitle": "Contacts Everywhere: +3 Hope die"
             },
             "condition": {
              "expr": "(hasEffect(\"Contacts Everywhere\"))"
@@ -159,7 +162,8 @@
              }
             ],
             "texts": {
-             "chatButton": "Contacts Everywhere: +3 Fear die"
+             "chatButton": "Contacts Everywhere: +3 Fear die",
+             "reportTitle": "Contacts Everywhere: +3 Fear die"
             },
             "condition": {
              "expr": "(hasEffect(\"Contacts Everywhere\"))"
@@ -173,7 +177,8 @@
       "texts": {
        "button": "Contacts Everywhere",
        "chatButton": "Contacts Everywhere",
-       "roll": "Contacts Everywhere"
+       "roll": "Contacts Everywhere",
+       "reportTitle": "Syndicate - Contacts Everywhere"
       }
      }
     ]

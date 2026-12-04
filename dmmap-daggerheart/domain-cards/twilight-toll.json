@@ -119,7 +119,8 @@
     "description": "Only damage to the chosen target.",
     "texts": {
      "option": "Spend tokens to add a d12 each to damage",
-     "applied": "{source} - Twilight Toll token"
+     "applied": "{source} - Twilight Toll token",
+     "name": "Twilight Toll"
     },
     "presentation": {
      "mergeRollModifier": true,

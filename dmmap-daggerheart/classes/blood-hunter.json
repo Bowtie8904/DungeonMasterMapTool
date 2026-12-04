@@ -74,7 +74,9 @@
             ],
             "description": "Only against the chosen target.",
             "texts": {
-             "option": "Advantage on action rolls"
+             "option": "Advantage on action rolls",
+             "name": "Blood Maledict",
+             "applied": "Blood Maledict - Blood Maledict advantage"
             },
             "presentation": {
              "mergeRollModifier": true,
@@ -89,7 +91,8 @@
       "texts": {
        "button": "Blood Maledict",
        "chatButton": "Blood Maledict",
-       "roll": "Blood Maledict"
+       "roll": "Blood Maledict",
+       "reportTitle": "Blood Hunter - Blood Maledict"
       }
      }
     ]
@@ -161,7 +164,9 @@
             ],
             "description": "Weapon and damage type are table-managed.",
             "texts": {
-             "option": "Extra damage on enchanted strikes"
+             "option": "Extra damage on enchanted strikes",
+             "name": "Crimson Rite",
+             "applied": "Crimson Rite"
             },
             "presentation": {
              "mergeRollModifier": true,
@@ -176,7 +181,8 @@
       "texts": {
        "button": "Crimson Rite",
        "chatButton": "Crimson Rite",
-       "roll": "Crimson Rite"
+       "roll": "Crimson Rite",
+       "reportTitle": "Blood Hunter - Crimson Rite"
       }
      }
     ]
@@ -206,7 +212,8 @@
       "texts": {
        "button": "Spellcast (12)",
        "chatButton": "Spellcast (12)",
-       "roll": "Spellcast (12)"
+       "roll": "Spellcast (12)",
+       "reportTitle": "Blood Hunter - Grim Psychometry - Spellcast (12)"
       }
      },
      {
@@ -262,7 +269,9 @@
             ],
             "description": "Only about things in the vision.",
             "texts": {
-             "option": "Advantage to recall lore"
+             "option": "Advantage to recall lore",
+             "name": "Grim Psychometry",
+             "applied": "Grim Psychometry - Vision lore advantage"
             },
             "presentation": {
              "mergeRollModifier": true,
@@ -275,7 +284,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Grim Psychometry: mark Stress for a vision"
+       "chatButton": "Grim Psychometry: mark Stress for a vision",
+       "reportTitle": "Blood Hunter - Grim Psychometry: mark Stress for a vision"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 12))"

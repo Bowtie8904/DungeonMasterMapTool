@@ -42,7 +42,8 @@
     ],
     "description": "Use after a successful attack with this weapon.",
     "texts": {
-     "chatButton": "Catalytic: ally gains +3 to next attack"
+     "chatButton": "Catalytic: ally gains +3 to next attack",
+     "reportTitle": "Staff of Augma - Catalytic: ally gains +3 to next attack"
     },
     "invite": {
      "rules": [
@@ -80,7 +81,10 @@
            "defaultOn": true
           },
           "texts": {
-           "optionNote": "ready - already used up"
+           "optionNote": "ready - already used up",
+           "name": "Catalytic",
+           "option": "prepared",
+           "applied": "Catalytic - prepared"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -101,7 +105,11 @@
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Ally within Close range: +3 to your next attack roll",
+     "reportTitle": "Ally within Close range: +3 to your next attack roll"
+    }
    }
   ]
  }

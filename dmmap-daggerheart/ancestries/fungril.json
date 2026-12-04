@@ -26,7 +26,8 @@
       "texts": {
        "button": "Fungril Network",
        "chatButton": "Fungril Network",
-       "roll": "Fungril Network"
+       "roll": "Fungril Network",
+       "reportTitle": "Fungril - Fungril Network"
       }
      }
     ]
@@ -55,7 +56,8 @@
       "texts": {
        "button": "Death Connection",
        "chatButton": "Death Connection",
-       "roll": "Death Connection"
+       "roll": "Death Connection",
+       "reportTitle": "Fungril - Death Connection"
       }
      }
     ]

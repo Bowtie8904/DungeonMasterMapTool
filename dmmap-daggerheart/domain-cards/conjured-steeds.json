@@ -230,7 +230,11 @@
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Ride a conjured steed",
+     "reportTitle": "Ride a conjured steed"
+    }
    }
   ]
  }

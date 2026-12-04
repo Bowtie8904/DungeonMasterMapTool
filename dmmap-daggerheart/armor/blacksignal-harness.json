@@ -38,7 +38,11 @@
        "text": "All enemies have advantage on attacks against you while at least half your Armor Slots are marked."
       }
      }
-    ]
+    ],
+    "label": "Blacksignal Harness",
+    "texts": {
+     "reportTitle": "Blacksignal Harness"
+    }
    },
    {
     "id": "armor-half-exit",
@@ -55,7 +59,11 @@
       "key": "Beacon of Despair",
       "fromSource": true
      }
-    ]
+    ],
+    "label": "Blacksignal Harness",
+    "texts": {
+     "reportTitle": "Blacksignal Harness"
+    }
    }
   ]
  }

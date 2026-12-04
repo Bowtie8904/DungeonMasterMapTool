@@ -53,7 +53,9 @@
           ],
           "description": "After you fail an action roll.",
           "texts": {
-           "option": "Advantage on your next action roll"
+           "option": "Advantage on your next action roll",
+           "name": "Inevitable",
+           "applied": "Inevitable: next action"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -66,7 +68,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Failed action: prepare Inevitable"
+     "chatButton": "Failed action: prepare Inevitable",
+     "reportTitle": "Inevitable - Failed action: prepare Inevitable"
     }
    }
   ]

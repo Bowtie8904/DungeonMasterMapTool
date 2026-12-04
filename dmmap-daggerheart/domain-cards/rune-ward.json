@@ -150,7 +150,11 @@
               ]
              }
             ],
-            "description": "Spend 1 Hope to reduce damage by 1d8. On an 8 destroy the ward after the reduction."
+            "description": "Spend 1 Hope to reduce damage by 1d8. On an 8 destroy the ward after the reduction.",
+            "texts": {
+             "name": "Rune Ward benefits",
+             "option": "Rune Ward"
+            }
            }
           ]
          }

@@ -60,7 +60,8 @@
       "texts": {
        "button": "Patron’s Fury",
        "chatButton": "Patron’s Fury",
-       "roll": "Patron’s Fury"
+       "roll": "Patron’s Fury",
+       "reportTitle": "Pact Of The Wrathful - Patron’s Fury"
       }
      },
      {
@@ -108,7 +109,9 @@
       "description": "Dice scale with tier; lasts until you deal Severe damage or the scene ends.",
       "texts": {
        "option": "Add Patron Dice to damage",
-       "optionNote": "then stays active for the scene"
+       "optionNote": "then stays active for the scene",
+       "name": "Patron’s Fury",
+       "applied": "Pact Of The Wrathful - Patron’s Fury"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -146,7 +149,9 @@
       "description": "Dice scale with tier; lasts until you deal Severe damage or the scene ends.",
       "texts": {
        "option": "Add Patron Dice to damage",
-       "optionNote": "active - no cost"
+       "optionNote": "active - no cost",
+       "name": "Patron’s Fury",
+       "applied": "Pact Of The Wrathful - Patron’s Fury"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -296,7 +301,8 @@
       "texts": {
        "button": "Deadly Vengeance",
        "chatButton": "Deadly Vengeance",
-       "roll": "Deadly Vengeance"
+       "roll": "Deadly Vengeance",
+       "reportTitle": "Pact Of The Wrathful - Deadly Vengeance"
       },
       "presentation": {
        "explicitReport": true
@@ -385,7 +391,8 @@
       ],
       "description": "When you mark Hit Points from an attack; one die per Hit Point marked.",
       "texts": {
-       "option": "Roll Patron Dice; each 4+ makes the attacker mark a Hit Point"
+       "option": "Roll Patron Dice; each 4+ makes the attacker mark a Hit Point",
+       "name": "Deadly Vengeance"
       }
      }
     ]

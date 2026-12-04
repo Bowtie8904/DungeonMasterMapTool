@@ -119,6 +119,11 @@
             "presentation": {
              "mergeRollModifier": true,
              "optionId": "damage"
+            },
+            "texts": {
+             "name": "Deathly Warrior damage",
+             "option": "Extra damage",
+             "applied": "Deathly Warrior damage - Extra damage"
             }
            }
           ]
@@ -133,6 +138,10 @@
       ],
       "condition": {
        "expr": "(resources[\"summoner-circle-4\"] > 0) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\") && (!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.hasDuality && !event.roll.critical)"
+      },
+      "texts": {
+       "chatButton": "Deathly Warrior: succeed with Fear",
+       "reportTitle": "Necromancy - Deathly Warrior: succeed with Fear"
       }
      }
     ]
@@ -190,7 +199,11 @@
         "type": "report",
         "text": "Knightly Bulwark: The Death Knight absorbs one HP and disappears."
        }
-      ]
+      ],
+      "texts": {
+       "name": "Knightly Bulwark",
+       "option": "Knightly Bulwark"
+      }
      }
     ]
    }

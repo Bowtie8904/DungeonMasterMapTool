@@ -37,7 +37,8 @@
     "texts": {
      "button": "Shared Trauma",
      "chatButton": "Shared Trauma",
-     "roll": "Shared Trauma"
+     "roll": "Shared Trauma",
+     "reportTitle": "Shared Trauma"
     }
    }
   ]

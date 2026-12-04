@@ -38,7 +38,12 @@
             "operation": "disadvantageDie",
             "size": 8
            }
-          ]
+          ],
+          "label": "Lightheaded",
+          "texts": {
+           "name": "Lightheaded",
+           "option": "Lightheaded"
+          }
          }
         ]
        }

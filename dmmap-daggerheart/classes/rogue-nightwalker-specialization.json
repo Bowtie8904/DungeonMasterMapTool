@@ -35,7 +35,8 @@
       "texts": {
        "button": "Dark Cloud",
        "chatButton": "Dark Cloud",
-       "roll": "Dark Cloud"
+       "roll": "Dark Cloud",
+       "reportTitle": "Nightwalker - Dark Cloud"
       }
      }
     ],
@@ -71,7 +72,9 @@
       ],
       "description": "Only while Vulnerable.",
       "texts": {
-       "option": "Add your level to damage rolls"
+       "option": "Add your level to damage rolls",
+       "name": "Adrenaline",
+       "applied": "Nightwalker - Adrenaline"
       },
       "presentation": {
        "mergeRollModifier": true,

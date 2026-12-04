@@ -38,7 +38,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Spirit Weapon: target an additional adversary"
+       "chatButton": "Spirit Weapon: target an additional adversary",
+       "reportTitle": "Divine Wielder - Spirit Weapon: target an additional adversary"
       },
       "condition": {
        "expr": "(event.roll.weapon && contains(event.roll.tags, \"attack\")) && (event.roll.ownWeapon && (lower(event.roll.weaponRange) == \"melee\" || lower(event.roll.weaponRange) == \"very close\" || lower(event.roll.weaponRange) == \"close\"))"
@@ -112,7 +113,8 @@
       "texts": {
        "button": "Clear 2 HP",
        "chatButton": "Clear 2 HP",
-       "roll": "Clear 2 HP"
+       "roll": "Clear 2 HP",
+       "reportTitle": "Divine Wielder - Sparing Touch - Clear 2 HP"
       }
      },
      {
@@ -160,7 +162,8 @@
       "texts": {
        "button": "Clear 2 Stress",
        "chatButton": "Clear 2 Stress",
-       "roll": "Clear 2 Stress"
+       "roll": "Clear 2 Stress",
+       "reportTitle": "Divine Wielder - Sparing Touch - Clear 2 Stress"
       }
      }
     ]

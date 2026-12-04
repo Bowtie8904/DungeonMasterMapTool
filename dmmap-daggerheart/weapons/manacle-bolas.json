@@ -42,7 +42,8 @@
     ],
     "description": "Use after hitting a target with this weapon.",
     "texts": {
-     "chatButton": "Restraining: temporarily Restrain the target"
+     "chatButton": "Restraining: temporarily Restrain the target",
+     "reportTitle": "Manacle Bolas - Restraining: temporarily Restrain the target"
     }
    }
   ]

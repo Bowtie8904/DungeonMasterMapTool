@@ -68,7 +68,10 @@
                 "type": "rollModifier",
                 "value": 1
                }
-              ]
+              ],
+              "texts": {
+               "applied": "Eclipse Coin: Heads"
+              }
              }
             ]
            }

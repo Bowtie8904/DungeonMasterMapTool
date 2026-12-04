@@ -112,7 +112,8 @@
           "description": "The disguise drops after the last token.",
           "texts": {
            "option": "Spend a Disguise token on an action roll",
-           "applied": "{source} - Disguise: spend a token"
+           "applied": "{source} - Disguise: spend a token",
+           "name": "Uncanny Disguise"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -146,7 +147,8 @@
           "description": "While disguised.",
           "texts": {
            "option": "Advantage on Presence rolls to avoid scrutiny",
-           "applied": "{source} - Disguise: avoid scrutiny"
+           "applied": "{source} - Disguise: avoid scrutiny",
+           "name": "Uncanny Disguise"
           },
           "presentation": {
            "mergeRollModifier": true,

@@ -75,7 +75,8 @@
     "texts": {
      "button": "Life Ward",
      "chatButton": "Life Ward",
-     "roll": "Life Ward"
+     "roll": "Life Ward",
+     "reportTitle": "Life Ward"
     }
    }
   ],

@@ -72,7 +72,8 @@
       ],
       "description": "Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
       "texts": {
-       "chatButton": "Charge: roll damage"
+       "chatButton": "Charge: roll damage",
+       "roll": "Charge: roll damage"
       },
       "presentation": {
        "noReport": true
@@ -115,7 +116,9 @@
       ],
       "description": "Successful Melee attack; resolve knockback manually.",
       "texts": {
-       "option": "Kick for +2d6 damage and knock back"
+       "option": "Kick for +2d6 damage and knock back",
+       "name": "Kick",
+       "applied": "Centaur - Kick"
       },
       "presentation": {
        "mergeRollModifier": true,

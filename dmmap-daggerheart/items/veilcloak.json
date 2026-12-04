@@ -68,7 +68,9 @@
      }
     ],
     "texts": {
-     "option": "Advantage on Finesse Rolls in darkness"
+     "option": "Advantage on Finesse Rolls in darkness",
+     "name": "Veilcloak",
+     "applied": "Veilcloak"
     },
     "presentation": {
      "mergeRollModifier": true,

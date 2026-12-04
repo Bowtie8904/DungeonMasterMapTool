@@ -65,7 +65,8 @@
              }
             ],
             "texts": {
-             "option": "Reduce the next damage severity by one"
+             "option": "Reduce the next damage severity by one",
+             "name": "Tekaira Armored Beetles"
             }
            },
            {
@@ -162,6 +163,10 @@
       },
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Fire Flies: spend a Hope, roll 2d8+3 damage",
+       "roll": "Fire Flies: spend a Hope, roll 2d8+3 damage"
       }
      }
     ]

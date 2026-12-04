@@ -29,7 +29,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Jump Scare"
+     "chatButton": "Jump Scare",
+     "reportTitle": "Jump Scare"
     },
     "condition": {
      "expr": "(event.roll.magic)"

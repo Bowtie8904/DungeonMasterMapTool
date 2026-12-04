@@ -35,7 +35,10 @@
            "defaultOn": true
           },
           "texts": {
-           "optionNote": "ready - already used up"
+           "optionNote": "ready - already used up",
+           "name": "Next Knowledge Roll +1",
+           "option": "prepared",
+           "applied": "Next Knowledge Roll +1 - prepared"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -91,7 +94,8 @@
     ],
     "texts": {
      "option": "+1 to your next Knowledge Roll",
-     "applied": "{source} - Drink"
+     "applied": "{source} - Drink",
+     "name": "Enlighten Potion"
     },
     "presentation": {
      "mergeRollModifier": true,

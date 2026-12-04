@@ -56,7 +56,8 @@
       "texts": {
        "button": "Overwhelm",
        "chatButton": "Overwhelm",
-       "roll": "Overwhelm"
+       "roll": "Overwhelm",
+       "reportTitle": "Juggernaut - Overwhelm"
       }
      },
      {
@@ -81,7 +82,8 @@
       ],
       "description": "Use only after a successful attack. Throw the target within Close range or force them to mark a Stress.",
       "texts": {
-       "chatButton": "Overwhelm: throw or mark Stress"
+       "chatButton": "Overwhelm: throw or mark Stress",
+       "reportTitle": "Juggernaut - Overwhelm: throw or mark Stress"
       }
      }
     ]

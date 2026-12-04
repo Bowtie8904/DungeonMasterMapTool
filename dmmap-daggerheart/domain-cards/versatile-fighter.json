@@ -90,7 +90,9 @@
      }
     ],
     "texts": {
-     "option": "Use a different trait for your weapon"
+     "option": "Use a different trait for your weapon",
+     "name": "Versatile Fighter",
+     "applied": "Versatile Fighter: choose weapon trait"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -129,7 +131,9 @@
      }
     ],
     "texts": {
-     "option": "Use the maximum result of one damage die"
+     "option": "Use the maximum result of one damage die",
+     "name": "Versatile Fighter",
+     "applied": "Versatile Fighter: maximize a damage die"
     },
     "presentation": {
      "mergeRollModifier": true,

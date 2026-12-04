@@ -51,7 +51,8 @@
       "texts": {
        "button": "Help an Ally: roll d10 advantage",
        "chatButton": "Help an Ally: roll d10 advantage",
-       "roll": "Help an Ally: roll d10 advantage"
+       "roll": "Help an Ally: roll d10 advantage",
+       "reportTitle": "Wordsmith - Epic Poetry - Help an Ally: roll d10 advantage"
       },
       "description": "Narrate the moment as if writing the tale of your ally's heroism in a memoir."
      }

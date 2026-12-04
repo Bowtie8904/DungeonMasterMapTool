@@ -37,7 +37,8 @@
     "texts": {
      "button": "Critical attack",
      "chatButton": "Critical Inspiration: critical attack",
-     "roll": "Critical Inspiration: critical attack"
+     "roll": "Critical Inspiration: critical attack",
+     "reportTitle": "Critical Inspiration: critical attack"
     },
     "invite": {
      "rules": [
@@ -61,7 +62,11 @@
       },
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Within Very Close range: clear 1 Stress",
+     "reportTitle": "Within Very Close range: clear 1 Stress"
+    }
    },
    {
     "id": "action-use-claim-hope",
@@ -78,7 +83,11 @@
       },
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Within Very Close range: gain 1 Hope",
+     "reportTitle": "Within Very Close range: gain 1 Hope"
+    }
    }
   ]
  }

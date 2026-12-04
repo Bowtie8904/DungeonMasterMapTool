@@ -31,7 +31,11 @@
       "type": "deathMove",
       "move": "unbreakable"
      }
-    ]
+    ],
+    "texts": {
+     "button": "At last HP: clear HP",
+     "reportTitle": "Unbreakable - At last HP: clear HP"
+    }
    }
   ]
  }

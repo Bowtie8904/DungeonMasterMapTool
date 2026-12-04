@@ -52,7 +52,9 @@
           ],
           "description": "Only after a successful attack roll.",
           "texts": {
-           "option": "+1 Proficiency for your next successful attack"
+           "option": "+1 Proficiency for your next successful attack",
+           "name": "Demiurge’s Draught",
+           "applied": "Demiurge’s Draught"
           },
           "presentation": {
            "mergeRollModifier": true,

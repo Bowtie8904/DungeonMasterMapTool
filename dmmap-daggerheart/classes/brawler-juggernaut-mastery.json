@@ -55,7 +55,13 @@
         "proficiency": 1,
         "critical": true
        }
-      ]
+      ],
+      "label": "Pummeljoy",
+      "texts": {
+       "name": "Pummeljoy",
+       "option": "Pummeljoy",
+       "applied": "Juggernaut - Pummeljoy"
+      }
      }
     ]
    }
@@ -159,7 +165,8 @@
       ],
       "description": "When you take Severe damage.",
       "texts": {
-       "option": "Gain a Hope or clear a Stress"
+       "option": "Gain a Hope or clear a Stress",
+       "name": "Not Done Yet"
       }
      }
     ]

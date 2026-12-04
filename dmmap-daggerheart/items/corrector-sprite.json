@@ -47,7 +47,9 @@
     ],
     "description": "Once per short rest.",
     "texts": {
-     "option": "Advantage on an attack roll"
+     "option": "Advantage on an attack roll",
+     "name": "Corrector Sprite",
+     "applied": "Corrector Sprite"
     },
     "presentation": {
      "mergeRollModifier": true,

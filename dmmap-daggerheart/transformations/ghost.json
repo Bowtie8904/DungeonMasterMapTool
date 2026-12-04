@@ -30,7 +30,8 @@
       "texts": {
        "button": "Pass through a solid object",
        "chatButton": "Pass through a solid object",
-       "roll": "Pass through a solid object"
+       "roll": "Pass through a solid object",
+       "reportTitle": "Ghost - Ephemeral - Pass through a solid object"
       }
      },
      {
@@ -55,7 +56,8 @@
        }
       ],
       "texts": {
-       "option": "Resist physical damage"
+       "option": "Resist physical damage",
+       "name": "Ephemeral"
       }
      },
      {
@@ -80,7 +82,8 @@
        }
       ],
       "texts": {
-       "option": "Take double magic damage"
+       "option": "Take double magic damage",
+       "name": "Ephemeral"
       }
      }
     ]

@@ -64,7 +64,8 @@
     "texts": {
      "button": "Copycat",
      "chatButton": "Copycat",
-     "roll": "Copycat"
+     "roll": "Copycat",
+     "reportTitle": "Copycat"
     }
    }
   ]

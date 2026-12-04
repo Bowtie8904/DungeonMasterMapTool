@@ -55,6 +55,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Hypnotic Shimmer",
+     "reportTitle": "Hypnotic Shimmer - Successful Hypnotic Shimmer"
     }
    }
   ]

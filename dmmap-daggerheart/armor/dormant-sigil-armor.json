@@ -35,6 +35,9 @@
     ],
     "condition": {
      "expr": "event.rest.start.armor == 0"
+    },
+    "texts": {
+     "button": "Runesleep: clear 1 Stress (no Armor Slots marked)"
     }
    }
   ]

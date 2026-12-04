@@ -54,7 +54,8 @@
       "texts": {
        "button": "Help an Ally: d8",
        "chatButton": "Help an Ally: d8",
-       "roll": "Help an Ally: d8"
+       "roll": "Help an Ally: d8",
+       "reportTitle": "Primal Origin - Enchanted Aid - Help an Ally: d8"
       },
       "description": "Enhance an ally's Spellcast roll with your essence."
      },
@@ -73,7 +74,8 @@
       "texts": {
        "button": "Swap Duality dice",
        "chatButton": "Swap Duality dice",
-       "roll": "Swap Duality dice"
+       "roll": "Swap Duality dice",
+       "reportTitle": "Primal Origin - Enchanted Aid - Swap Duality dice"
       }
      },
      {
@@ -99,7 +101,8 @@
       ],
       "description": "Use only if you helped this ally's Spellcast roll. Independent of the d8 Help roll.",
       "texts": {
-       "chatButton": "Enchanted Aid: swap Duality dice"
+       "chatButton": "Enchanted Aid: swap Duality dice",
+       "reportTitle": "Primal Origin - Enchanted Aid: swap Duality dice"
       },
       "condition": {
        "expr": "(event.roll.hasDuality && event.roll.hope != event.roll.fear)"

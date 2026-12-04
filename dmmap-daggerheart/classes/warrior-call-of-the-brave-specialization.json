@@ -42,7 +42,9 @@
       ],
       "description": "Only while you have 2 or fewer Hit Points unmarked.",
       "texts": {
-       "option": "Hope die becomes a d20"
+       "option": "Hope die becomes a d20",
+       "name": "Rise to the Challenge",
+       "applied": "Call of the Brave - Rise to the Challenge (Hope d20)"
       },
       "presentation": {
        "mergeRollModifier": true,

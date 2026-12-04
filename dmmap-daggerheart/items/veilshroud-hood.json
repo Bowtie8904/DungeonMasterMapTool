@@ -29,7 +29,9 @@
     ],
     "description": "Reaction Rolls only.",
     "texts": {
-     "option": "Advantage against illusions and being magically spied on"
+     "option": "Advantage against illusions and being magically spied on",
+     "name": "Veilshroud Hood",
+     "applied": "Veilshroud Hood"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -59,7 +61,9 @@
     ],
     "description": "While wearing the hood.",
     "texts": {
-     "option": "Disadvantage to perceive normal sights and sounds"
+     "option": "Disadvantage to perceive normal sights and sounds",
+     "name": "Veilshroud Hood",
+     "applied": "Veilshroud Hood: dulled senses"
     },
     "presentation": {
      "mergeRollModifier": true,

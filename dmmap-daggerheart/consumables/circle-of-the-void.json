@@ -55,7 +55,8 @@
           ],
           "description": "Remove this effect when the void ends.",
           "texts": {
-           "option": "Immune to magic damage inside the void"
+           "option": "Immune to magic damage inside the void",
+           "name": "Circle of the Void"
           }
          }
         ]

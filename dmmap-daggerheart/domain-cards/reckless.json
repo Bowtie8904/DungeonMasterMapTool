@@ -37,7 +37,9 @@
      }
     ],
     "texts": {
-     "option": "Advantage on an attack"
+     "option": "Advantage on an attack",
+     "name": "Reckless",
+     "applied": "Reckless"
     },
     "presentation": {
      "mergeRollModifier": true,

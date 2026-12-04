@@ -41,7 +41,9 @@
       ],
       "description": "Spirit Weapon attacks only; includes bonus dice.",
       "texts": {
-       "option": "Double matching damage dice"
+       "option": "Double matching damage dice",
+       "name": "Sacred Resonance",
+       "applied": "Divine Wielder - Sacred Resonance"
       },
       "presentation": {
        "mergeRollModifier": true,

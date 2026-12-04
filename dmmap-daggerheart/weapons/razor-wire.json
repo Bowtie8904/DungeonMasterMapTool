@@ -42,7 +42,8 @@
     ],
     "description": "Use after a successful primary weapon attack against a target within Very Close range.",
     "texts": {
-     "chatButton": "Entangling: target becomes temporarily Vulnerable"
+     "chatButton": "Entangling: target becomes temporarily Vulnerable",
+     "reportTitle": "Razor Wire - Entangling: target becomes temporarily Vulnerable"
     }
    }
   ]

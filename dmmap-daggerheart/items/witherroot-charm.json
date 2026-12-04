@@ -95,7 +95,8 @@
           ],
           "texts": {
            "option": "Disadvantage on Presence Reaction Rolls",
-           "applied": "{source} - Psychic Residue"
+           "applied": "{source} - Psychic Residue",
+           "name": "Psychic Residue"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -109,7 +110,8 @@
     ],
     "description": "Afterwards you have disadvantage on Presence Reaction Rolls until you purge the charm.",
     "texts": {
-     "option": "Ignore all damage from a psychic attack"
+     "option": "Ignore all damage from a psychic attack",
+     "name": "Witherroot Charm"
     }
    }
   ]

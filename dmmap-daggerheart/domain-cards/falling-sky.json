@@ -62,6 +62,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Falling Sky damage",
+     "roll": "Falling Sky damage"
     }
    }
   ]

@@ -94,7 +94,8 @@
               "description": "Within range, whose Difficulty the attack meets; no numerical bonus.",
               "texts": {
                "option": "Next attack may hit one additional target",
-               "applied": "{source} - Parallela: next attack may hit another target"
+               "applied": "{source} - Parallela: next attack may hit another target",
+               "name": "Parallela"
               },
               "presentation": {
                "mergeRollModifier": true,

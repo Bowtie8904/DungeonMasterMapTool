@@ -27,7 +27,9 @@
     ],
     "description": "Only a successful attack with an arrow stored in this quiver.",
     "texts": {
-     "option": "Add your tier to damage"
+     "option": "Add your tier to damage",
+     "name": "Charging Quiver",
+     "applied": "Charging Quiver"
     },
     "presentation": {
      "mergeRollModifier": true,

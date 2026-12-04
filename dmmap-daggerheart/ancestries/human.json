@@ -63,7 +63,9 @@
       ],
       "description": "Only when the failed roll used one of your Experiences.",
       "texts": {
-       "chatButton": "Adaptability: reroll"
+       "chatButton": "Adaptability: reroll",
+       "reportTitle": "Human - Adaptability: reroll",
+       "roll": "Adaptability: reroll"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"

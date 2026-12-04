@@ -41,7 +41,9 @@
        }
       ],
       "texts": {
-       "chatButton": "Nimble Fingers: reroll Hope Die"
+       "chatButton": "Nimble Fingers: reroll Hope Die",
+       "reportTitle": "Gnome - Nimble Fingers: reroll Hope Die",
+       "roll": "Nimble Fingers: reroll Hope Die"
       }
      }
     ]

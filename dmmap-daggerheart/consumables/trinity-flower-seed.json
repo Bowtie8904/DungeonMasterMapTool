@@ -48,7 +48,8 @@
           "description": "Until your next rest.",
           "texts": {
            "name": "Trinity Flower Seed",
-           "option": "Advantage on Insight rolls"
+           "option": "Advantage on Insight rolls",
+           "applied": "Wisdom of the Triple Goddess - Trinity Flower Seed"
           },
           "presentation": {
            "mergeRollModifier": true,

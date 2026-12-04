@@ -111,7 +111,9 @@
     ],
     "description": "Only the first Close attack against this adversary; choose one card benefit.",
     "texts": {
-     "option": "Advantage on your first Close attack"
+     "option": "Advantage on your first Close attack",
+     "name": "Strategic Approach",
+     "applied": "Strategic Approach: first Close attack advantage"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -147,7 +149,9 @@
     ],
     "description": "Only the first Close attack against this adversary, if you did not choose another benefit.",
     "texts": {
-     "option": "Add a d8 to damage"
+     "option": "Add a d8 to damage",
+     "name": "Strategic Approach",
+     "applied": "Strategic Approach: +d8 damage"
     },
     "presentation": {
      "mergeRollModifier": true,

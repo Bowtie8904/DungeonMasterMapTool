@@ -44,7 +44,8 @@
     "texts": {
      "button": "Divination",
      "chatButton": "Divination",
-     "roll": "Divination"
+     "roll": "Divination",
+     "reportTitle": "Divination"
     }
    }
   ]

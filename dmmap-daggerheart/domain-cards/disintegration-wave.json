@@ -44,6 +44,9 @@
     ],
     "presentation": {
      "noReport": true
+    },
+    "texts": {
+     "chatButton": "Disintegration Wave"
     }
    },
    {
@@ -83,6 +86,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Disintegration Wave: mark Stress and kill one eligible target",
+     "reportTitle": "Disintegration Wave: mark Stress and kill one eligible target"
     }
    }
   ],

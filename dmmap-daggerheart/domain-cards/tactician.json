@@ -39,7 +39,9 @@
     ],
     "description": "Only for a Tag Team Roll; the ally adds your applicable Experience manually.",
     "texts": {
-     "option": "Roll a d20 as your Hope Die"
+     "option": "Roll a d20 as your Hope Die",
+     "name": "Tactician",
+     "applied": "Tactician: Tag Team Hope d20"
     },
     "presentation": {
      "mergeRollModifier": true,

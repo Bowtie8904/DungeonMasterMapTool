@@ -35,6 +35,9 @@
     ],
     "condition": {
      "expr": "actor.tracks.armor.marked > 0"
+    },
+    "texts": {
+     "button": "clear 1 more Armor Slot if any is marked"
     }
    }
   ]

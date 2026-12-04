@@ -44,7 +44,9 @@
           ],
           "description": "While sharing the bottle in conversation.",
           "texts": {
-           "option": "+1 to Presence and Knowledge Rolls"
+           "option": "+1 to Presence and Knowledge Rolls",
+           "name": "Wine of Discourse",
+           "applied": "Wine of Discourse"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -71,7 +73,9 @@
           ],
           "description": "While sharing the bottle in conversation.",
           "texts": {
-           "option": "+1 to Presence and Knowledge Rolls"
+           "option": "+1 to Presence and Knowledge Rolls",
+           "name": "Wine of Discourse",
+           "applied": "Wine of Discourse"
           },
           "presentation": {
            "mergeRollModifier": true,

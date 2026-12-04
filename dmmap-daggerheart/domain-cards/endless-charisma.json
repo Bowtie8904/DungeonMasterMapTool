@@ -44,6 +44,10 @@
     "description": "Use after a social action roll; the GM confirms whether it was to persuade, lie, or garner favor.",
     "condition": {
      "expr": "(!contains(event.roll.tags, \"reaction\")) && (!contains(event.roll.tags, \"attack\"))"
+    },
+    "texts": {
+     "chatButton": "Endless Charisma: reroll Hope Die",
+     "reportTitle": "Endless Charisma: reroll Hope Die"
     }
    },
    {
@@ -82,6 +86,10 @@
     "description": "Use after a social action roll; the GM confirms whether it was to persuade, lie, or garner favor.",
     "condition": {
      "expr": "(!contains(event.roll.tags, \"reaction\")) && (!contains(event.roll.tags, \"attack\"))"
+    },
+    "texts": {
+     "chatButton": "Endless Charisma: reroll Fear Die",
+     "reportTitle": "Endless Charisma: reroll Fear Die"
     }
    }
   ]

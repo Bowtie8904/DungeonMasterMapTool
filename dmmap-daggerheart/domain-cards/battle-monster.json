@@ -26,7 +26,8 @@
     "texts": {
      "button": "Battle Monster",
      "chatButton": "Battle Monster",
-     "roll": "Battle Monster"
+     "roll": "Battle Monster",
+     "reportTitle": "Battle Monster"
     }
    }
   ]

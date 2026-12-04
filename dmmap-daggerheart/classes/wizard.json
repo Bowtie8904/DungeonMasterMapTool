@@ -35,7 +35,8 @@
       "texts": {
        "button": "Not This Time",
        "chatButton": "Not This Time",
-       "roll": "Not This Time"
+       "roll": "Not This Time",
+       "reportTitle": "Wizard - Not This Time"
       }
      }
     ]
@@ -91,7 +92,8 @@
       ],
       "description": "A Duality Die matches your chosen number.",
       "texts": {
-       "chatButton": "Strange Patterns: gain a Hope"
+       "chatButton": "Strange Patterns: gain a Hope",
+       "reportTitle": "Wizard - Strange Patterns: gain a Hope"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"
@@ -120,7 +122,8 @@
       ],
       "description": "A Duality Die matches your chosen number.",
       "texts": {
-       "chatButton": "Strange Patterns: clear a Stress"
+       "chatButton": "Strange Patterns: clear a Stress",
+       "reportTitle": "Wizard - Strange Patterns: clear a Stress"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"

@@ -31,7 +31,9 @@
       ],
       "description": "Dangerous cliffs and ledges, harsh environments, survival knowledge.",
       "texts": {
-       "option": "Advantage on survival and traversal"
+       "option": "Advantage on survival and traversal",
+       "name": "Steady",
+       "applied": "Ridgeborne - Steady"
       },
       "presentation": {
        "mergeRollModifier": true,

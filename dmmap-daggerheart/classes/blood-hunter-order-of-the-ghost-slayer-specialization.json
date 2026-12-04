@@ -70,7 +70,9 @@
             ],
             "description": "Only your next attack in this scene.",
             "texts": {
-             "option": "Advantage on your next attack"
+             "option": "Advantage on your next attack",
+             "name": "Veilwalker",
+             "applied": "Veilwalker - Veilwalker advantage"
             },
             "presentation": {
              "mergeRollModifier": true,
@@ -85,7 +87,8 @@
       "texts": {
        "button": "Veilwalker",
        "chatButton": "Veilwalker",
-       "roll": "Veilwalker"
+       "roll": "Veilwalker",
+       "reportTitle": "Order of the Ghost Slayer - Veilwalker"
       }
      }
     ]

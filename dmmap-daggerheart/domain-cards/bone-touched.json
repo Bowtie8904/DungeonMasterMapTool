@@ -63,7 +63,11 @@
       "type": "use",
       "counter": "source"
      }
-    ]
+    ],
+    "texts": {
+     "button": "Bone-Touched",
+     "reportTitle": "Bone-Touched"
+    }
    }
   ]
  }

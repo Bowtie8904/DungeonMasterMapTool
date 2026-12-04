@@ -79,7 +79,9 @@
     ],
     "description": "On your next successful attack.",
     "texts": {
-     "option": "Spend all tokens for +5 damage each"
+     "option": "Spend all tokens for +5 damage each",
+     "name": "Never Upstaged",
+     "applied": "Never Upstaged: spend all tokens"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -140,7 +142,8 @@
     ],
     "description": "Only when you mark 1 or more Hit Points from an attack.",
     "texts": {
-     "option": "Gain a token per Hit Point marked"
+     "option": "Gain a token per Hit Point marked",
+     "name": "Never Upstaged"
     }
    }
   ]

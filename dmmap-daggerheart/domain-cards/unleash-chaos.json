@@ -163,6 +163,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Unleash Chaos damage",
+     "roll": "Unleash Chaos damage"
     }
    }
   ],

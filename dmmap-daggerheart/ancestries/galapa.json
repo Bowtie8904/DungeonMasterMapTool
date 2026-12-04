@@ -76,7 +76,8 @@
       "texts": {
        "button": "Retract",
        "chatButton": "Retract",
-       "roll": "Retract"
+       "roll": "Retract",
+       "reportTitle": "Galapa - Retract"
       }
      },
      {
@@ -103,7 +104,9 @@
       ],
       "description": "You have disadvantage on action rolls while retracted.",
       "texts": {
-       "option": "Retract into your shell"
+       "option": "Retract into your shell",
+       "name": "Retract",
+       "applied": "Galapa - Retract - Retracted"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -144,7 +147,8 @@
       ],
       "description": "Only while retracted.",
       "texts": {
-       "option": "Resist physical damage while in your shell"
+       "option": "Resist physical damage while in your shell",
+       "name": "Retract"
       },
       "condition": {
        "expr": "hasEffect(\"Retracted\")"

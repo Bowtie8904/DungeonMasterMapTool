@@ -26,7 +26,8 @@
       "texts": {
        "button": "Iron Skin",
        "chatButton": "Iron Skin",
-       "roll": "Iron Skin"
+       "roll": "Iron Skin",
+       "reportTitle": "Ursusfolk - Iron Skin"
       }
      },
      {
@@ -59,7 +60,8 @@
        }
       ],
       "texts": {
-       "option": "Mark 1 fewer Hit Point from Major damage"
+       "option": "Mark 1 fewer Hit Point from Major damage",
+       "name": "Iron Skin"
       }
      }
     ]
@@ -93,7 +95,9 @@
       ],
       "description": "Instinct rolls only.",
       "texts": {
-       "option": "Advantage on rolls involving smelling"
+       "option": "Advantage on rolls involving smelling",
+       "name": "Hunter's Nose",
+       "applied": "Ursusfolk - Hunter's Nose"
       },
       "presentation": {
        "mergeRollModifier": true,

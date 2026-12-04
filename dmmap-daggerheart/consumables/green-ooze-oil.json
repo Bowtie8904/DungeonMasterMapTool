@@ -32,7 +32,9 @@
     ],
     "description": "Next successful attack with the coated weapon.",
     "texts": {
-     "option": "+1d8 magic damage and Corrode the target"
+     "option": "+1d8 magic damage and Corrode the target",
+     "name": "Green Ooze Oil",
+     "applied": "Green Ooze Oil"
     },
     "presentation": {
      "mergeRollModifier": true,

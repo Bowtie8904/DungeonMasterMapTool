@@ -57,7 +57,9 @@
       ],
       "description": "One additional target per Hope spent.",
       "texts": {
-       "option": "Target additional creatures in Melee range"
+       "option": "Target additional creatures in Melee range",
+       "name": "Surrounded",
+       "applied": "Juggernaut - Surrounded - Target additional creatures"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -112,7 +114,8 @@
       "texts": {
        "button": "Eye for an Eye",
        "chatButton": "Eye for an Eye",
-       "roll": "Eye for an Eye"
+       "roll": "Eye for an Eye",
+       "reportTitle": "Juggernaut - Eye for an Eye"
       }
      },
      {
@@ -151,7 +154,8 @@
       ],
       "description": "Once per rest; adversary must be within Melee range.",
       "texts": {
-       "option": "Adversary marks the same Hit Points you mark"
+       "option": "Adversary marks the same Hit Points you mark",
+       "name": "Eye for an Eye"
       }
      }
     ]

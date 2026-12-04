@@ -40,6 +40,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Preservation Blast: roll d8+3 damage",
+     "roll": "Preservation Blast: roll d8+3 damage"
     }
    }
   ]

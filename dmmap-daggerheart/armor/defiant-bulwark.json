@@ -31,7 +31,10 @@
       "type": "rollModifier",
       "value": 1
      }
-    ]
+    ],
+    "texts": {
+     "applied": "Defiant Bulwark"
+    }
    },
    {
     "id": "modifiers-1",
@@ -50,7 +53,10 @@
       "type": "rollModifier",
       "value": 1
      }
-    ]
+    ],
+    "texts": {
+     "applied": "Defiant Bulwark"
+    }
    },
    {
     "id": "modifiers-2",
@@ -69,7 +75,10 @@
       "type": "rollModifier",
       "value": 1
      }
-    ]
+    ],
+    "texts": {
+     "applied": "Defiant Bulwark"
+    }
    }
   ]
  }

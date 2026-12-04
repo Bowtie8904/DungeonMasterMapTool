@@ -76,7 +76,11 @@
          }
         }
        }
-      ]
+      ],
+      "label": "Elemental Dominion: Fire",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Dominion: Fire"
+      }
      }
     ]
    }
@@ -139,7 +143,8 @@
             ],
             "description": "Only while Channeling Earth.",
             "texts": {
-             "option": "Roll a d6 per HP; each 6 reduces HP marked by 1"
+             "option": "Roll a d6 per HP; each 6 reduces HP marked by 1",
+             "name": "Elemental Dominion: Earth"
             }
            }
           ]
@@ -149,7 +154,11 @@
          }
         }
        }
-      ]
+      ],
+      "label": "Elemental Dominion: Earth",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Dominion: Earth"
+      }
      }
     ]
    }
@@ -184,7 +193,11 @@
          }
         }
        }
-      ]
+      ],
+      "label": "Elemental Dominion: Water",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Dominion: Water"
+      }
      },
      {
       "id": "action-vulnerable",
@@ -225,7 +238,8 @@
       "texts": {
        "button": "Make attacker Vulnerable",
        "chatButton": "Make attacker Vulnerable",
-       "roll": "Make attacker Vulnerable"
+       "roll": "Make attacker Vulnerable",
+       "reportTitle": "Warden of the Elements - Elemental Dominion: Water - Make attacker Vulnerable"
       }
      }
     ]
@@ -278,7 +292,11 @@
          }
         }
        }
-      ]
+      ],
+      "label": "Elemental Dominion: Air",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Dominion: Air"
+      }
      }
     ]
    }

@@ -22,7 +22,10 @@
         "type": "rollModifier",
         "value": 1
        }
-      ]
+      ],
+      "texts": {
+       "applied": "Gifted"
+      }
      },
      {
       "id": "modifiers-1",
@@ -38,7 +41,10 @@
         "type": "rollModifier",
         "value": 1
        }
-      ]
+      ],
+      "texts": {
+       "applied": "Gifted"
+      }
      },
      {
       "id": "modifiers-2",
@@ -54,7 +60,10 @@
         "type": "rollModifier",
         "value": 1
        }
-      ]
+      ],
+      "texts": {
+       "applied": "Gifted"
+      }
      }
     ]
    }

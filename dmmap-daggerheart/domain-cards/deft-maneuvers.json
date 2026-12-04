@@ -44,7 +44,8 @@
     "texts": {
      "button": "Deft Maneuvers",
      "chatButton": "Deft Maneuvers",
-     "roll": "Deft Maneuvers"
+     "roll": "Deft Maneuvers",
+     "reportTitle": "Deft Maneuvers"
     }
    }
   ]

@@ -40,7 +40,9 @@
       ],
       "description": "Only your first successful attack in the scene.",
       "texts": {
-       "option": "Deal double damage"
+       "option": "Deal double damage",
+       "name": "First Strike",
+       "applied": "Executioners Guild - First Strike (double damage)"
       },
       "presentation": {
        "mergeRollModifier": true,

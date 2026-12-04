@@ -57,6 +57,10 @@
     },
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Siphon Essence: roll d12+4 damage (once per long rest)",
+     "roll": "Siphon Essence: roll d12+4 damage (once per long rest)"
     }
    },
    {
@@ -95,6 +99,10 @@
     },
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Siphon Essence: roll d12+4 damage with +1 Proficiency (Fear)",
+     "roll": "Siphon Essence: roll d12+4 damage with +1 Proficiency (Fear)"
     }
    },
    {
@@ -138,6 +146,10 @@
     ],
     "condition": {
      "expr": "(event.roll.kind == \"damage\" && event.roll.damageSource == \"Siphon Essence\")"
+    },
+    "texts": {
+     "chatButton": "Siphon Essence: heal target's marked HP",
+     "reportTitle": "Siphon Essence: heal target's marked HP"
     }
    }
   ]

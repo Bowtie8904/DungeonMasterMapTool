@@ -90,7 +90,8 @@
             ],
             "description": "When the chosen actor marks an Armor Slot; ends if it prevents all HP marking.",
             "texts": {
-             "option": "Reduce attack severity by one additional threshold"
+             "option": "Reduce attack severity by one additional threshold",
+             "name": "Shield Aura"
             }
            }
           ]
@@ -106,7 +107,8 @@
     "texts": {
      "button": "Shield Aura",
      "chatButton": "Shield Aura",
-     "roll": "Shield Aura"
+     "roll": "Shield Aura",
+     "reportTitle": "Shield Aura"
     }
    }
   ]

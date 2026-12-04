@@ -94,7 +94,8 @@
     "texts": {
      "button": "Night Terror",
      "chatButton": "Night Terror",
-     "roll": "Night Terror"
+     "roll": "Night Terror",
+     "reportTitle": "Night Terror"
     },
     "presentation": {
      "explicitReport": true

@@ -46,7 +46,8 @@
       "texts": {
        "button": "Rousing Speech",
        "chatButton": "Rousing Speech",
-       "roll": "Rousing Speech"
+       "roll": "Rousing Speech",
+       "reportTitle": "Wordsmith - Rousing Speech"
       },
       "invite": {
        "rules": [
@@ -69,7 +70,11 @@
         },
         "amount": 2
        }
-      ]
+      ],
+      "texts": {
+       "chatButton": "Within Far range: clear 2 Stress",
+       "reportTitle": "Within Far range: clear 2 Stress"
+      }
      }
     ]
    }
@@ -109,7 +114,8 @@
       ],
       "description": "Only to impress, persuade, or offend someone.",
       "texts": {
-       "chatButton": "Heart of a Poet"
+       "chatButton": "Heart of a Poet",
+       "reportTitle": "Wordsmith - Heart of a Poet"
       }
      }
     ]

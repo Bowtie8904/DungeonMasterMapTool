@@ -34,7 +34,10 @@
       "type": "rollModifier",
       "value": 1
      }
-    ]
+    ],
+    "texts": {
+     "applied": "Arcane-Frame Wheelchair - Reliable"
+    }
    }
   ]
  },

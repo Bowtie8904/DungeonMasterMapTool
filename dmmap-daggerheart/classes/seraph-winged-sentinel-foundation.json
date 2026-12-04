@@ -35,7 +35,8 @@
       "texts": {
        "button": "Carry willing creature while flying",
        "chatButton": "Carry willing creature while flying",
-       "roll": "Carry willing creature while flying"
+       "roll": "Carry willing creature while flying",
+       "reportTitle": "Winged Sentinel - Wings of Light - Carry willing creature while flying"
       }
      },
      {
@@ -69,7 +70,9 @@
       ],
       "description": "Successful attack while flying.",
       "texts": {
-       "option": "Deal an extra 1d8 damage"
+       "option": "Deal an extra 1d8 damage",
+       "name": "Wings of Light",
+       "applied": "Winged Sentinel - Wings of Light"
       },
       "presentation": {
        "mergeRollModifier": true,

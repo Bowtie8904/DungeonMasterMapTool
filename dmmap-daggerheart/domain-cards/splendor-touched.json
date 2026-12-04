@@ -72,7 +72,11 @@
       "operation": "replaceHp"
      }
     ],
-    "description": "Mark Stress equal to the Hit Points you would mark instead."
+    "description": "Mark Stress equal to the Hit Points you would mark instead.",
+    "texts": {
+     "name": "Splendor-Touched",
+     "option": "Splendor-Touched: mark Stress instead"
+    }
    },
    {
     "id": "mitigation-hope",
@@ -108,7 +112,11 @@
       "operation": "replaceHp"
      }
     ],
-    "description": "Spend Hope equal to the Hit Points you would mark instead."
+    "description": "Spend Hope equal to the Hit Points you would mark instead.",
+    "texts": {
+     "name": "Splendor-Touched",
+     "option": "Splendor-Touched: spend Hope instead"
+    }
    }
   ]
  }

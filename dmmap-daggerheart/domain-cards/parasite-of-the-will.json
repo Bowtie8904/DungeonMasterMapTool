@@ -52,6 +52,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Conjure bloodworm",
+     "reportTitle": "Parasite of the Will - Conjure bloodworm"
     }
    }
   ]

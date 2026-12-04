@@ -51,7 +51,8 @@
     "texts": {
      "button": "Share the Burden",
      "chatButton": "Share the Burden",
-     "roll": "Share the Burden"
+     "roll": "Share the Burden",
+     "reportTitle": "Share the Burden"
     },
     "invite": {
      "rules": [
@@ -139,7 +140,11 @@
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Transfer Stress",
+     "reportTitle": "Transfer Stress"
+    }
    }
   ]
  }

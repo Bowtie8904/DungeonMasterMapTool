@@ -75,7 +75,8 @@
     "description": "Successful attack against a target.",
     "texts": {
      "option": "Spend tokens to add a d6 each to damage",
-     "applied": "{source} - Spellcharge token"
+     "applied": "{source} - Spellcharge token",
+     "name": "Spellcharge"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -133,7 +134,8 @@
     ],
     "description": "Up to your Spellcast trait.",
     "texts": {
-     "option": "Store a token per Hit Point marked from magic damage"
+     "option": "Store a token per Hit Point marked from magic damage",
+     "name": "Spellcharge"
     }
    }
   ]

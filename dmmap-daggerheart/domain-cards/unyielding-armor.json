@@ -41,7 +41,8 @@
     ],
     "description": "Without marking the Armor Slot.",
     "texts": {
-     "option": "Roll d6s equal to your Proficiency; any 6 reduces severity by one threshold"
+     "option": "Roll d6s equal to your Proficiency; any 6 reduces severity by one threshold",
+     "name": "Unyielding Armor"
     }
    }
   ]

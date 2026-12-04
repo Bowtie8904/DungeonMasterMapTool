@@ -24,7 +24,10 @@
        "expr": "actor.tracks.hp.marked * 2"
       }
      }
-    ]
+    ],
+    "texts": {
+     "applied": "Power Through Pain"
+    }
    }
   ]
  }

@@ -49,7 +49,9 @@
     ],
     "description": "Use after failing an Agility Reaction Roll.",
     "texts": {
-     "chatButton": "Trickster's Step: reroll with advantage"
+     "chatButton": "Trickster's Step: reroll with advantage",
+     "reportTitle": "Fairy-Silk Robes - Trickster's Step: reroll with advantage",
+     "roll": "Trickster's Step: reroll with advantage"
     },
     "condition": {
      "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"

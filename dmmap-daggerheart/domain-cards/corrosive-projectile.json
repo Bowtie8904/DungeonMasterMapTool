@@ -39,6 +39,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Corrosive Projectile: roll d6+4 damage",
+     "roll": "Corrosive Projectile: roll d6+4 damage"
     }
    }
   ]

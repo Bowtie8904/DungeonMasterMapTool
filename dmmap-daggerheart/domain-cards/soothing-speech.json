@@ -34,6 +34,9 @@
     ],
     "condition": {
      "expr": "event.rest.ally"
+    },
+    "texts": {
+     "button": "Rest move benefit"
     }
    }
   ]

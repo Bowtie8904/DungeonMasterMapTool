@@ -25,7 +25,10 @@
       "type": "consumeItem",
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "button": "Clear Stress clears 1 more Stress (uses 1)"
+    }
    }
   ]
  }

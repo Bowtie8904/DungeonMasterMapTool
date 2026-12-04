@@ -25,7 +25,8 @@
     "texts": {
      "button": "Wrangle",
      "chatButton": "Wrangle",
-     "roll": "Wrangle"
+     "roll": "Wrangle",
+     "reportTitle": "Wrangle"
     }
    },
    {
@@ -49,7 +50,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Wrangle: move successful targets and willing allies"
+     "chatButton": "Wrangle: move successful targets and willing allies",
+     "reportTitle": "Wrangle: move successful targets and willing allies"
     }
    }
   ]

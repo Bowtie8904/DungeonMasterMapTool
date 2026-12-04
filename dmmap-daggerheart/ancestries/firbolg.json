@@ -72,7 +72,8 @@
       ],
       "description": "Successful Agility Roll moving from Far or Very Far into Melee. Damage all targets within Melee.",
       "texts": {
-       "chatButton": "Charge: roll damage"
+       "chatButton": "Charge: roll damage",
+       "roll": "Charge: roll damage"
       },
       "presentation": {
        "noReport": true
@@ -133,7 +134,8 @@
       "texts": {
        "button": "Unshakable",
        "chatButton": "Unshakable",
-       "roll": "Unshakable"
+       "roll": "Unshakable",
+       "reportTitle": "Firbolg - Unshakable"
       }
      }
     ]

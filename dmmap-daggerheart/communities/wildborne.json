@@ -30,7 +30,9 @@
        }
       ],
       "texts": {
-       "option": "Advantage to move without being heard"
+       "option": "Advantage to move without being heard",
+       "name": "Lightfoot",
+       "applied": "Wildborne - Lightfoot"
       },
       "presentation": {
        "mergeRollModifier": true,

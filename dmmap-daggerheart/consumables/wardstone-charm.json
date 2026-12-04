@@ -81,7 +81,8 @@
           "description": "Only against fear-based effects within the region.",
           "texts": {
            "option": "Advantage on Reaction Rolls against fear-based effects",
-           "applied": "{source} - Region of Calm"
+           "applied": "{source} - Region of Calm",
+           "name": "Region of Calm"
           },
           "presentation": {
            "mergeRollModifier": true,

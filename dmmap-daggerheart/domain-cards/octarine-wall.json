@@ -101,7 +101,11 @@
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
     },
-    "followUp": "trigger-create-chat-damage"
+    "followUp": "trigger-create-chat-damage",
+    "texts": {
+     "chatButton": "Successful Octarine Wall: give the GM Fear",
+     "reportTitle": "Octarine Wall - Successful Octarine Wall: give the GM Fear"
+    }
    },
    {
     "id": "trigger-create-chat-damage",

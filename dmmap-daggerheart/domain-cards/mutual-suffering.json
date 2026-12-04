@@ -45,7 +45,8 @@
     "texts": {
      "button": "Reaction",
      "chatButton": "Mutual Suffering: Reaction",
-     "roll": "Mutual Suffering: Reaction"
+     "roll": "Mutual Suffering: Reaction",
+     "reportTitle": "Mutual Suffering: Reaction"
     }
    },
    {
@@ -81,6 +82,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Mutual Suffering",
+     "reportTitle": "Mutual Suffering - Successful Mutual Suffering"
     }
    }
   ],

@@ -66,7 +66,8 @@
     ],
     "description": "Use after a successful attack with this weapon. On a 4, clear a Stress.",
     "texts": {
-     "chatButton": "Invigorating: roll a d4"
+     "chatButton": "Invigorating: roll a d4",
+     "reportTitle": "Enchanted Lute - Invigorating: roll a d4"
     }
    }
   ]

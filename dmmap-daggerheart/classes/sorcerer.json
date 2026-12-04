@@ -35,7 +35,8 @@
       "texts": {
        "button": "Volatile Magic",
        "chatButton": "Volatile Magic",
-       "roll": "Volatile Magic"
+       "roll": "Volatile Magic",
+       "reportTitle": "Sorcerer - Volatile Magic"
       }
      },
      {
@@ -89,7 +90,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Volatile Magic"
+       "chatButton": "Volatile Magic",
+       "reportTitle": "Sorcerer - Volatile Magic"
       },
       "condition": {
        "expr": "(event.roll.magic)"
@@ -127,7 +129,8 @@
       "texts": {
        "button": "Spellcast (10)",
        "chatButton": "Spellcast (10)",
-       "roll": "Spellcast (10)"
+       "roll": "Spellcast (10)",
+       "reportTitle": "Sorcerer - Minor Illusion - Spellcast (10)"
       }
      }
     ],
@@ -244,7 +247,9 @@
               ],
               "description": "One damaging spell.",
               "texts": {
-               "option": "Add the bonus to a damaging spell"
+               "option": "Add the bonus to a damaging spell",
+               "name": "{source}",
+               "applied": "{source}"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -275,7 +280,8 @@
       "texts": {
        "button": "Channel Raw Power",
        "chatButton": "Channel Raw Power",
-       "roll": "Channel Raw Power"
+       "roll": "Channel Raw Power",
+       "reportTitle": "Sorcerer - Channel Raw Power"
       }
      }
     ]

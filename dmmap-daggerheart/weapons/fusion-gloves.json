@@ -36,7 +36,10 @@
        "expr": "actor.level"
       }
      }
-    ]
+    ],
+    "texts": {
+     "applied": "Fusion Gloves - Bonded"
+    }
    }
   ]
  }

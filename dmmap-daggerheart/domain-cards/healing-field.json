@@ -45,7 +45,8 @@
     "texts": {
      "button": "Clear 1 HP",
      "chatButton": "Healing Field: clear 1 HP",
-     "roll": "Healing Field: clear 1 HP"
+     "roll": "Healing Field: clear 1 HP",
+     "reportTitle": "Healing Field: clear 1 HP"
     },
     "invite": {
      "rules": [
@@ -83,7 +84,8 @@
     "texts": {
      "button": "Clear 2 HP",
      "chatButton": "Healing Field: clear 2 HP",
-     "roll": "Healing Field: clear 2 HP"
+     "roll": "Healing Field: clear 2 HP",
+     "reportTitle": "Healing Field: clear 2 HP"
     },
     "invite": {
      "rules": [
@@ -106,7 +108,11 @@
       },
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Within Close range: clear 1 HP",
+     "reportTitle": "Within Close range: clear 1 HP"
+    }
    },
    {
     "id": "action-upgrade-claim-heal-two",
@@ -123,7 +129,11 @@
       },
       "amount": 2
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Within Close range: clear 2 HP",
+     "reportTitle": "Within Close range: clear 2 HP"
+    }
    }
   ]
  }

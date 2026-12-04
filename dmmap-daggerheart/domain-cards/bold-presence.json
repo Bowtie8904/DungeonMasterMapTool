@@ -68,7 +68,9 @@
      }
     ],
     "texts": {
-     "option": "Add your Strength to a Presence Roll"
+     "option": "Add your Strength to a Presence Roll",
+     "name": "Bold Presence",
+     "applied": "Bold Presence"
     },
     "presentation": {
      "mergeRollModifier": true,

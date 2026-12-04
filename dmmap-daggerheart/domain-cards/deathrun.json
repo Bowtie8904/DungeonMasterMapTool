@@ -79,7 +79,8 @@
           "description": "You can't target the same adversary twice.",
           "texts": {
            "option": "Deal damage to each target in turn, removing a die each time",
-           "applied": "{source} - Deathrun damage"
+           "applied": "{source} - Deathrun damage",
+           "name": "Deathrun"
           },
           "trigger": {
            "type": "roll",
@@ -159,7 +160,10 @@
              }
             ]
            }
-          ]
+          ],
+          "texts": {
+           "chatButton": "End Deathrun"
+          }
          },
          {
           "id": "option-damage-continue",
@@ -209,13 +213,18 @@
              }
             ]
            }
-          ]
+          ],
+          "texts": {
+           "chatButton": "Continue Deathrun",
+           "roll": "Continue Deathrun"
+          }
          },
          {
           "id": "trigger-end",
           "label": "End Deathrun",
           "texts": {
-           "chatButton": "End Deathrun"
+           "chatButton": "End Deathrun",
+           "reportTitle": "Deathrun - End Deathrun"
           },
           "trigger": {
            "type": "roll",
@@ -243,7 +252,8 @@
     "texts": {
      "button": "Deathrun",
      "chatButton": "Deathrun",
-     "roll": "Deathrun"
+     "roll": "Deathrun",
+     "reportTitle": "Deathrun"
     }
    },
    {
@@ -319,7 +329,8 @@
           "description": "You can't target the same adversary twice.",
           "texts": {
            "option": "Deal damage to each target in turn, removing a die each time",
-           "applied": "{source} - Deathrun damage"
+           "applied": "{source} - Deathrun damage",
+           "name": "Deathrun"
           },
           "trigger": {
            "type": "roll",
@@ -399,7 +410,10 @@
              }
             ]
            }
-          ]
+          ],
+          "texts": {
+           "chatButton": "End Deathrun"
+          }
          },
          {
           "id": "option-damage-continue",
@@ -449,13 +463,18 @@
              }
             ]
            }
-          ]
+          ],
+          "texts": {
+           "chatButton": "Continue Deathrun",
+           "roll": "Continue Deathrun"
+          }
          },
          {
           "id": "trigger-end",
           "label": "End Deathrun",
           "texts": {
-           "chatButton": "End Deathrun"
+           "chatButton": "End Deathrun",
+           "reportTitle": "Deathrun - End Deathrun"
           },
           "trigger": {
            "type": "roll",
@@ -482,7 +501,9 @@
     ],
     "texts": {
      "option": "Run through the battlefield and attack every adversary in your path",
-     "optionNote": "then stays active as an effect"
+     "optionNote": "then stays active as an effect",
+     "name": "Deathrun",
+     "applied": "Deathrun"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -512,7 +533,9 @@
     ],
     "texts": {
      "option": "Run through the battlefield and attack every adversary in your path",
-     "optionNote": "active - no cost"
+     "optionNote": "active - no cost",
+     "name": "Deathrun",
+     "applied": "Deathrun"
     },
     "presentation": {
      "mergeRollModifier": true,

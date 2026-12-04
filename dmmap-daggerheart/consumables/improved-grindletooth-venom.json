@@ -32,7 +32,9 @@
     ],
     "description": "Physical weapon only; apply the coating before the attack.",
     "texts": {
-     "option": "Add a d8 to your next damage roll with the coated weapon"
+     "option": "Add a d8 to your next damage roll with the coated weapon",
+     "name": "Improved Grindletooth Venom",
+     "applied": "Improved Grindletooth Venom"
     },
     "presentation": {
      "mergeRollModifier": true,

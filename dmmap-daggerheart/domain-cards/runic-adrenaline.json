@@ -51,6 +51,11 @@
     },
     "condition": {
      "expr": "(actor.tracks.hp.marked >= 1)"
+    },
+    "texts": {
+     "name": "Runic Adrenaline",
+     "option": "Runic Adrenaline: d8 advantage (HP marked)",
+     "applied": "Runic Adrenaline: d8 advantage (HP marked)"
     }
    },
    {
@@ -79,7 +84,11 @@
        "sides": 8
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Runic Adrenaline: mark HP, add d8",
+     "reportTitle": "Runic Adrenaline: mark HP, add d8"
+    }
    },
    {
     "id": "trigger-agility",
@@ -107,7 +116,11 @@
        "sides": 8
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Runic Adrenaline: mark HP, add d8",
+     "reportTitle": "Runic Adrenaline: mark HP, add d8"
+    }
    },
    {
     "id": "trigger-finesse",
@@ -135,7 +148,11 @@
        "sides": 8
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Runic Adrenaline: mark HP, add d8",
+     "reportTitle": "Runic Adrenaline: mark HP, add d8"
+    }
    }
   ]
  }

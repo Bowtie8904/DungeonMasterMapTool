@@ -42,7 +42,9 @@
       ],
       "description": "Attack Roll at Close range or further.",
       "texts": {
-       "chatButton": "Hawkeye: reroll Hope Die"
+       "chatButton": "Hawkeye: reroll Hope Die",
+       "reportTitle": "Birdfolk - Hawkeye: reroll Hope Die",
+       "roll": "Hawkeye: reroll Hope Die"
       }
      }
     ]
@@ -71,7 +73,8 @@
       "texts": {
        "button": "Sprint Flight",
        "chatButton": "Sprint Flight",
-       "roll": "Sprint Flight"
+       "roll": "Sprint Flight",
+       "reportTitle": "Birdfolk - Sprint Flight"
       }
      }
     ]

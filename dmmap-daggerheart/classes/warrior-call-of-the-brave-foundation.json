@@ -39,7 +39,8 @@
       ],
       "description": "Use only if this roll failed. Reaction rolls do not generate Fear.",
       "texts": {
-       "chatButton": "Failed roll with Fear: gain Hope"
+       "chatButton": "Failed roll with Fear: gain Hope",
+       "reportTitle": "Call of the Brave - Courage - Failed roll with Fear: gain Hope"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"reaction\"))"
@@ -99,7 +100,8 @@
       "texts": {
        "button": "Perform ritual",
        "chatButton": "Perform battle ritual",
-       "roll": "Perform battle ritual"
+       "roll": "Perform battle ritual",
+       "reportTitle": "Call of the Brave - Battle Ritual - Perform battle ritual"
       }
      }
     ]

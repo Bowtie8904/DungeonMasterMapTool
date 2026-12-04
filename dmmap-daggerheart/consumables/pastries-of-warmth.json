@@ -63,7 +63,8 @@
           ],
           "description": "Until your next rest.",
           "texts": {
-           "option": "No damage from exposure to cold"
+           "option": "No damage from exposure to cold",
+           "name": "Pastry Warmth"
           }
          }
         ]

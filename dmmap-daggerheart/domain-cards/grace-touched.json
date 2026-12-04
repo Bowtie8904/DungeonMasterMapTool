@@ -18,6 +18,10 @@
     "description": "Replace the HP this damage would force the target to mark with the same number of Stress; apply it at the table.",
     "condition": {
      "expr": "(loadoutCount(\"Grace\") >= 4)"
+    },
+    "texts": {
+     "chatButton": "Grace-Touched: target marks Stress, not HP",
+     "reportTitle": "Grace-Touched: target marks Stress, not HP"
     }
    }
   ]

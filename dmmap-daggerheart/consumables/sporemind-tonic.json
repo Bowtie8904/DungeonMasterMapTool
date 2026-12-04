@@ -48,7 +48,9 @@
           ],
           "description": "If you fail with Fear, mark a Stress; until your next rest.",
           "texts": {
-           "option": "Advantage on Instinct rolls"
+           "option": "Advantage on Instinct rolls",
+           "name": "Sporemind Tonic",
+           "applied": "Sporemind Tonic"
           },
           "presentation": {
            "mergeRollModifier": true,

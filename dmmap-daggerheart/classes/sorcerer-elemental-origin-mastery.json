@@ -463,7 +463,8 @@
       "texts": {
        "button": "Transcendence",
        "chatButton": "Transcendence",
-       "roll": "Transcendence"
+       "roll": "Transcendence",
+       "reportTitle": "Elemental Origin - Transcendence"
       },
       "presentation": {
        "explicitReport": true

@@ -83,7 +83,9 @@
           ],
           "description": "Only while within Close range of the activated prism.",
           "texts": {
-           "option": "+1 to Spellcast Rolls"
+           "option": "+1 to Spellcast Rolls",
+           "name": "Arcane Prism",
+           "applied": "Arcane Prism"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -94,7 +96,11 @@
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Within Close range: +1 Spellcast",
+     "reportTitle": "Within Close range: +1 Spellcast"
+    }
    }
   ]
  }

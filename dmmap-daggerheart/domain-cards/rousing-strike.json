@@ -40,7 +40,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Rousing Strike: after critical attack"
+     "chatButton": "Rousing Strike: after critical attack",
+     "reportTitle": "Rousing Strike: after critical attack"
     },
     "condition": {
      "expr": "(event.roll.hasDuality && event.roll.critical)"
@@ -68,7 +69,11 @@
       },
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Clear 1 HP",
+     "reportTitle": "Clear 1 HP"
+    }
    },
    {
     "id": "trigger-use-claim-stress",
@@ -95,7 +100,11 @@
        "expr": "max(0, results.stepRoll0.total)"
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Clear d4 Stress",
+     "reportTitle": "Clear d4 Stress"
+    }
    }
   ]
  }

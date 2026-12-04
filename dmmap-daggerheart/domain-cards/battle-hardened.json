@@ -51,7 +51,11 @@
       "type": "deathMove",
       "move": "battleHardened"
      }
-    ]
+    ],
+    "texts": {
+     "button": "Instead of death move: clear HP",
+     "reportTitle": "Battle-Hardened - Instead of death move: clear HP"
+    }
    }
   ]
  }

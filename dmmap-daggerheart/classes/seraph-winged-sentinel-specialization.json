@@ -82,7 +82,9 @@
       ],
       "description": "Only while flying.",
       "texts": {
-       "option": "Advantage on Presence rolls"
+       "option": "Advantage on Presence rolls",
+       "name": "Ethereal Visage",
+       "applied": "Winged Sentinel - Ethereal Visage"
       },
       "presentation": {
        "mergeRollModifier": true,

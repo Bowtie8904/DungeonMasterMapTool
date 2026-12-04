@@ -67,7 +67,8 @@
     "texts": {
      "button": "Safe Haven",
      "chatButton": "Safe Haven",
-     "roll": "Safe Haven"
+     "roll": "Safe Haven",
+     "reportTitle": "Safe Haven"
     },
     "invite": {
      "rules": [
@@ -103,7 +104,10 @@
       },
       "amount": 2
      }
-    ]
+    ],
+    "texts": {
+     "button": "Cast Safe Haven (2 Hope, +1 move)"
+    }
    },
    {
     "id": "action-use-claim-enter",
@@ -139,7 +143,11 @@
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Enter Safe Haven",
+     "reportTitle": "Enter Safe Haven"
+    }
    }
   ]
  }

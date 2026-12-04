@@ -64,7 +64,9 @@
        }
       ],
       "texts": {
-       "option": "Shape your element to help an action"
+       "option": "Shape your element to help an action",
+       "name": "Elementalist",
+       "applied": "Elemental Origin - Elementalist - Elemental aid: action"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -96,7 +98,9 @@
        }
       ],
       "texts": {
-       "option": "Shape your element to add damage"
+       "option": "Shape your element to add damage",
+       "name": "Elementalist",
+       "applied": "Elemental Origin - Elementalist - Elemental aid: damage"
       },
       "presentation": {
        "mergeRollModifier": true,

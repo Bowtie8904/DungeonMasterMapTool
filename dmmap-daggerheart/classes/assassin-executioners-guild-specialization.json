@@ -35,7 +35,8 @@
       "texts": {
        "button": "Death Strike",
        "chatButton": "Death Strike",
-       "roll": "Death Strike"
+       "roll": "Death Strike",
+       "reportTitle": "Executioners Guild - Death Strike"
       }
      },
      {
@@ -60,7 +61,8 @@
       ],
       "description": "Use only after dealing Severe damage. The target marks an additional Hit Point.",
       "texts": {
-       "chatButton": "Death Strike"
+       "chatButton": "Death Strike",
+       "reportTitle": "Executioners Guild - Death Strike"
       }
      }
     ]

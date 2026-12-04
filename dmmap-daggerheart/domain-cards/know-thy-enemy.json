@@ -50,7 +50,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Successful Instinct roll: ask for information"
+     "chatButton": "Successful Instinct roll: ask for information",
+     "reportTitle": "Know Thy Enemy - Successful Instinct roll: ask for information"
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
@@ -89,7 +90,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Successful Instinct roll: remove GM Fear"
+     "chatButton": "Successful Instinct roll: remove GM Fear",
+     "reportTitle": "Know Thy Enemy - Successful Instinct roll: remove GM Fear"
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"

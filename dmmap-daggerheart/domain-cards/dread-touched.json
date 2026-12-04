@@ -51,6 +51,11 @@
     },
     "condition": {
      "expr": "(loadoutCount(\"Dread\") >= 4)"
+    },
+    "texts": {
+     "name": "Dread-Touched",
+     "option": "Dread-Touched: GM Fear",
+     "applied": "Dread-Touched: GM Fear"
     }
    },
    {
@@ -76,6 +81,10 @@
     "description": "Use only after a successful Fear roll; the GM handles the prevented Fear.",
     "condition": {
      "expr": "(loadoutCount(\"Dread\") >= 4) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Dread-Touched: prevent GM Fear on success",
+     "reportTitle": "Dread-Touched: prevent GM Fear on success"
     }
    }
   ]

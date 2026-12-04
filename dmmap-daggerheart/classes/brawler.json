@@ -35,7 +35,8 @@
       "texts": {
        "button": "Square Up",
        "chatButton": "Square Up",
-       "roll": "Square Up"
+       "roll": "Square Up",
+       "reportTitle": "Brawler - Square Up"
       }
      }
     ]
@@ -136,7 +137,9 @@
       ],
       "description": "After a successful Melee weapon attack.",
       "texts": {
-       "option": "Start a combo strike after damage"
+       "option": "Start a combo strike after damage",
+       "name": "Combo Strike",
+       "applied": "Brawler - Combo Strike"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -176,7 +179,9 @@
       ],
       "description": "After a successful Melee weapon attack.",
       "texts": {
-       "option": "Start a combo strike by spending Focus"
+       "option": "Start a combo strike by spending Focus",
+       "name": "Combo Strike",
+       "applied": "Brawler - Combo Strike - Flow State: Combo Strike"
       },
       "presentation": {
        "mergeRollModifier": true,

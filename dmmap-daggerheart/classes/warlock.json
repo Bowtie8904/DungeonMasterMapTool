@@ -38,7 +38,8 @@
       "texts": {
        "button": "Patron’s Boon",
        "chatButton": "Patron’s Boon",
-       "roll": "Patron’s Boon"
+       "roll": "Patron’s Boon",
+       "reportTitle": "Warlock - Patron’s Boon"
       }
      },
      {
@@ -75,7 +76,9 @@
        }
       ],
       "texts": {
-       "chatButton": "Patron’s Boon: reroll with advantage"
+       "chatButton": "Patron’s Boon: reroll with advantage",
+       "reportTitle": "Warlock - Patron’s Boon: reroll with advantage",
+       "roll": "Patron’s Boon: reroll with advantage"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
@@ -135,7 +138,9 @@
       ],
       "description": "Only an action related to your patron's sphere of influence.",
       "texts": {
-       "option": "Roll a Patron Die"
+       "option": "Roll a Patron Die",
+       "name": "Patron’s Pact",
+       "applied": "Warlock - Patron’s Pact - Patron Die"
       },
       "presentation": {
        "mergeRollModifier": true,

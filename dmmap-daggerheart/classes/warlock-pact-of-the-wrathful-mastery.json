@@ -49,7 +49,8 @@
       "texts": {
        "button": "Reroll damage dice",
        "chatButton": "Reroll damage dice",
-       "roll": "Reroll damage dice"
+       "roll": "Reroll damage dice",
+       "reportTitle": "Pact Of The Wrathful - Fearsome Attack - Reroll damage dice"
       }
      },
      {
@@ -104,7 +105,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Fearsome Attack"
+       "chatButton": "Fearsome Attack",
+       "reportTitle": "Pact Of The Wrathful - Fearsome Attack"
       }
      }
     ]
@@ -237,7 +239,8 @@
       "texts": {
        "button": "Otherworldly Ire",
        "chatButton": "Otherworldly Ire",
-       "roll": "Otherworldly Ire"
+       "roll": "Otherworldly Ire",
+       "reportTitle": "Pact Of The Wrathful - Otherworldly Ire"
       },
       "presentation": {
        "explicitReport": true

@@ -28,7 +28,9 @@
      }
     ],
     "texts": {
-     "option": "Advantage to climb sheer surfaces"
+     "option": "Advantage to climb sheer surfaces",
+     "name": "Grapnel",
+     "applied": "Grapnel"
     },
     "presentation": {
      "mergeRollModifier": true,

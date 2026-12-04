@@ -23,7 +23,10 @@
       "type": "consumeItem",
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "button": "drink for +1 downtime move (uses 1)"
+    }
    }
   ]
  }

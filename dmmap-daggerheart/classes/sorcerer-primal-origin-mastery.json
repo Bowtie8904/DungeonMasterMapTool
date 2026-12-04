@@ -46,7 +46,8 @@
       "texts": {
        "button": "Arcane Charge",
        "chatButton": "Arcane Charge",
-       "roll": "Arcane Charge"
+       "roll": "Arcane Charge",
+       "reportTitle": "Primal Origin - Arcane Charge"
       }
      },
      {
@@ -71,7 +72,8 @@
       "texts": {
        "button": "Charged by magic damage",
        "chatButton": "Charged by magic damage",
-       "roll": "Charged by magic damage"
+       "roll": "Charged by magic damage",
+       "reportTitle": "Primal Origin - Arcane Charge - Charged by magic damage"
       }
      },
      {
@@ -96,7 +98,9 @@
        }
       ],
       "texts": {
-       "option": "Spend your Charge for a bonus"
+       "option": "Spend your Charge for a bonus",
+       "name": "Arcane Charge",
+       "applied": "Primal Origin - Arcane Charge - Spend Charge"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -146,7 +150,8 @@
        }
       ],
       "texts": {
-       "option": "Become Charged when you take magic damage"
+       "option": "Become Charged when you take magic damage",
+       "name": "Arcane Charge"
       }
      }
     ]

@@ -42,6 +42,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Grisly Harpoon: mark a Stress, roll 3d8 damage",
+     "roll": "Grisly Harpoon: mark a Stress, roll 3d8 damage"
     }
    }
   ]

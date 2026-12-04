@@ -61,7 +61,9 @@
       ],
       "description": "After a successful attack with a secondary weapon equipped.",
       "texts": {
-       "option": "Add a secondary weapon damage die"
+       "option": "Add a secondary weapon damage die",
+       "name": "Weapon Specialist",
+       "applied": "Call of the Slayer - Weapon Specialist - Add a secondary weapon die (successful attack)"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -99,7 +101,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Reroll Slayer Dice showing 1"
+       "chatButton": "Reroll Slayer Dice showing 1",
+       "reportTitle": "Call of the Slayer - Weapon Specialist - Reroll Slayer Dice showing 1"
       },
       "condition": {
        "expr": "(contains(event.roll.tags, \"attack\") || contains(event.roll.tags, \"damage\"))"

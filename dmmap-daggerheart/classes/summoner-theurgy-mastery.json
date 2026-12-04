@@ -62,7 +62,8 @@
         },
         "amount": 3
        }
-      ]
+      ],
+      "label": "Fourth Circle - Divine Manifestation"
      }
     ]
    }
@@ -130,7 +131,9 @@
       ],
       "description": "Rolls the extra Hope die with your normal Hope die and keeps the highest result. The Divine Manifestation disappears when no dice are left.",
       "texts": {
-       "option": "Roll and expend an extra Hope die; keep the higher Hope die"
+       "option": "Roll and expend an extra Hope die; keep the higher Hope die",
+       "name": "Hallowed Hope",
+       "applied": "Theurgy - Hallowed Hope"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -180,7 +183,11 @@
          }
         ]
        }
-      ]
+      ],
+      "texts": {
+       "chatButton": "Hallowed Hope",
+       "reportTitle": "Theurgy - Hallowed Hope"
+      }
      }
     ]
    }

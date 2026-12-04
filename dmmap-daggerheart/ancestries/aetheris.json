@@ -37,7 +37,8 @@
       "texts": {
        "button": "Hallowed Aura",
        "chatButton": "Hallowed Aura",
-       "roll": "Hallowed Aura"
+       "roll": "Hallowed Aura",
+       "reportTitle": "Aetheris - Hallowed Aura"
       }
      },
      {
@@ -63,7 +64,8 @@
       ],
       "description": "An ally within Close range rolled with Fear.",
       "texts": {
-       "chatButton": "Hallowed Aura: change Fear into Hope"
+       "chatButton": "Hallowed Aura: change Fear into Hope",
+       "reportTitle": "Aetheris - Hallowed Aura: change Fear into Hope"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
@@ -119,7 +121,8 @@
       ],
       "description": "Once per scene while flying, instead of marking an Armor Slot.",
       "texts": {
-       "option": "Spend Hope instead of an Armor Slot"
+       "option": "Spend Hope instead of an Armor Slot",
+       "name": "Celestial Wings"
       }
      }
     ]

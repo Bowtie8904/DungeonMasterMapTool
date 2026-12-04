@@ -38,7 +38,9 @@
     ],
     "description": "Only for a lie you tell them.",
     "texts": {
-     "option": "Advantage to deceive or trick someone"
+     "option": "Advantage to deceive or trick someone",
+     "name": "Deft Deceiver",
+     "applied": "Deft Deceiver"
     },
     "presentation": {
      "mergeRollModifier": true,

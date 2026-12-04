@@ -32,7 +32,8 @@
      }
     ],
     "texts": {
-     "option": "Negate the damage; the mirror shatters"
+     "option": "Negate the damage; the mirror shatters",
+     "name": "Mirror of Marigold"
     }
    }
   ]

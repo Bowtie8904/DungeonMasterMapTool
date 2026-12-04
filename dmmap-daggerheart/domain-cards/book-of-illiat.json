@@ -75,6 +75,10 @@
       ],
       "presentation": {
        "noReport": true
+      },
+      "texts": {
+       "button": "Arcane Barrage",
+       "roll": "Arcane Barrage"
       }
      }
     ]

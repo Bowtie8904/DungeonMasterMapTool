@@ -68,7 +68,8 @@
       "texts": {
        "button": "Luckbringer",
        "chatButton": "Luckbringer",
-       "roll": "Luckbringer"
+       "roll": "Luckbringer",
+       "reportTitle": "Halfling - Luckbringer"
       }
      }
     ]
@@ -105,7 +106,9 @@
        }
       ],
       "texts": {
-       "chatButton": "Internal Compass: reroll Hope Die"
+       "chatButton": "Internal Compass: reroll Hope Die",
+       "reportTitle": "Halfling - Internal Compass: reroll Hope Die",
+       "roll": "Internal Compass: reroll Hope Die"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && (event.roll.hope == 1)"

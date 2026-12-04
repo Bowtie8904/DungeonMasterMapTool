@@ -55,7 +55,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Redirect attack to adversary within Very Close range"
+     "chatButton": "Redirect attack to adversary within Very Close range",
+     "reportTitle": "Redirect - Redirect attack to adversary within Very Close range"
     },
     "condition": {
      "expr": "(contains(event.roll.faces, 6))"

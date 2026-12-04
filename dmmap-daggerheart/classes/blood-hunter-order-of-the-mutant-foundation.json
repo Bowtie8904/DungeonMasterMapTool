@@ -306,7 +306,8 @@
               "texts": {
                "button": "End Restrained",
                "chatButton": "End Restrained",
-               "roll": "End Restrained"
+               "roll": "End Restrained",
+               "reportTitle": "Celerity - End Restrained"
               }
              },
              {
@@ -338,7 +339,8 @@
               "texts": {
                "button": "End Vulnerable",
                "chatButton": "End Vulnerable",
-               "roll": "End Vulnerable"
+               "roll": "End Vulnerable",
+               "reportTitle": "Celerity - End Vulnerable"
               }
              }
             ]
@@ -422,7 +424,9 @@
                }
               ],
               "texts": {
-               "option": "Advantage when tracking a creature"
+               "option": "Advantage when tracking a creature",
+               "name": "Hunter's Senses",
+               "applied": "Hunter's Senses - Tracking advantage"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -470,7 +474,8 @@
               "texts": {
                "button": "Spend Hope instead of Stress",
                "chatButton": "Spend Hope instead of Stress",
-               "roll": "Spend Hope instead of Stress"
+               "roll": "Spend Hope instead of Stress",
+               "reportTitle": "Nerves of Steel - Spend Hope instead of Stress"
               }
              }
             ]
@@ -616,7 +621,9 @@
                }
               ],
               "texts": {
-               "option": "Add your Proficiency to the attack roll"
+               "option": "Add your Proficiency to the attack roll",
+               "name": "Fury",
+               "applied": "Fury"
               },
               "presentation": {
                "mergeRollModifier": true,

@@ -43,7 +43,8 @@
     ],
     "description": "You rolled a weapon attack with Fear.",
     "texts": {
-     "chatButton": "Inverted: gain a Hope"
+     "chatButton": "Inverted: gain a Hope",
+     "reportTitle": "Void Needle - Inverted: gain a Hope"
     },
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.weapon && contains(event.roll.tags, \"attack\"))"

@@ -72,7 +72,8 @@
       "texts": {
        "button": "Brew concoctions",
        "chatButton": "Brew toxic concoctions",
-       "roll": "Brew toxic concoctions"
+       "roll": "Brew toxic concoctions",
+       "reportTitle": "Poisoners Guild - Toxic Concoctions - Brew toxic concoctions"
       }
      },
      {
@@ -93,7 +94,8 @@
       "texts": {
        "button": "Afflict with poison",
        "chatButton": "Afflict with poison",
-       "roll": "Afflict with poison"
+       "roll": "Afflict with poison",
+       "reportTitle": "Poisoners Guild - Toxic Concoctions - Afflict with poison"
       }
      },
      {
@@ -125,7 +127,9 @@
       ],
       "description": "Successful weapon attack; don't spend another token for the same poison.",
       "texts": {
-       "option": "Afflict with Leech Weed poison"
+       "option": "Afflict with Leech Weed poison",
+       "name": "Toxic Concoctions",
+       "applied": "Poisoners Guild - Toxic Concoctions - Leech Weed"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -154,7 +158,8 @@
       ],
       "description": "Use after a successful weapon attack to afflict the target with a poison you know. Leech Weed and Fear Leaf damage options spend their own token instead.",
       "texts": {
-       "chatButton": "Afflict with poison"
+       "chatButton": "Afflict with poison",
+       "reportTitle": "Poisoners Guild - Toxic Concoctions - Afflict with poison"
       },
       "condition": {
        "expr": "(event.roll.weapon && contains(event.roll.tags, \"attack\"))"

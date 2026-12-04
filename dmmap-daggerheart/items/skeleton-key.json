@@ -28,7 +28,9 @@
      }
     ],
     "texts": {
-     "option": "Advantage on Finesse Rolls to open a locked door"
+     "option": "Advantage on Finesse Rolls to open a locked door",
+     "name": "Skeleton Key",
+     "applied": "Skeleton Key"
     },
     "presentation": {
      "mergeRollModifier": true,

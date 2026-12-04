@@ -33,6 +33,10 @@
     ],
     "condition": {
      "expr": "(event.roll.hasDuality && event.roll.critical)"
+    },
+    "texts": {
+     "chatButton": "Champion's Edge: clear HP",
+     "reportTitle": "Champion’s Edge - Champion's Edge: clear HP"
     }
    },
    {
@@ -65,6 +69,10 @@
     ],
     "condition": {
      "expr": "(event.roll.hasDuality && event.roll.critical)"
+    },
+    "texts": {
+     "chatButton": "Champion's Edge: clear Armor Slot",
+     "reportTitle": "Champion’s Edge - Champion's Edge: clear Armor Slot"
     }
    },
    {
@@ -103,6 +111,10 @@
     ],
     "condition": {
      "expr": "(event.roll.hasDuality && event.roll.critical)"
+    },
+    "texts": {
+     "chatButton": "Champion's Edge: target marks extra HP",
+     "reportTitle": "Champion’s Edge - Champion's Edge: target marks extra HP"
     }
    }
   ]

@@ -65,7 +65,8 @@
           "description": "While transformed.",
           "texts": {
            "option": "+1d6 damage per Fear in the GM's pool",
-           "applied": "{source} - Avatar of Terror damage"
+           "applied": "{source} - Avatar of Terror damage",
+           "name": "Avatar of Terror"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -116,7 +117,8 @@
     "texts": {
      "button": "Avatar of Terror",
      "chatButton": "Avatar of Terror",
-     "roll": "Avatar of Terror"
+     "roll": "Avatar of Terror",
+     "reportTitle": "Avatar of Terror"
     }
    }
   ]

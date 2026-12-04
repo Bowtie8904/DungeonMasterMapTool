@@ -30,7 +30,8 @@
     "description": "Only to avoid being moved against your will.",
     "texts": {
      "option": "Advantage on a reaction roll to avoid forced movement",
-     "applied": "{source} - Avoid forced movement"
+     "applied": "{source} - Avoid forced movement",
+     "name": "Anchoring Hook"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -53,7 +54,8 @@
     ],
     "description": "While the anchor is deployed.",
     "texts": {
-     "option": "Resist damage from forced movement"
+     "option": "Resist damage from forced movement",
+     "name": "Anchoring Hook"
     }
    }
   ]

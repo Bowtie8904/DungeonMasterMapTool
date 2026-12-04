@@ -125,7 +125,8 @@
                       ],
                       "texts": {
                        "name": "Martial Preparation",
-                       "option": "Spend the Slayer Die on an attack or damage roll"
+                       "option": "Spend the Slayer Die on an attack or damage roll",
+                       "applied": "Martial Preparation: Slayer Die - Slayer Die"
                       },
                       "presentation": {
                        "mergeRollModifier": true,
@@ -162,7 +163,8 @@
                       ],
                       "texts": {
                        "name": "Martial Preparation",
-                       "option": "Spend the Slayer Die on an attack or damage roll"
+                       "option": "Spend the Slayer Die on an attack or damage roll",
+                       "applied": "Martial Preparation: Slayer Die - Slayer Die"
                       },
                       "presentation": {
                        "mergeRollModifier": true,
@@ -191,7 +193,11 @@
          }
         }
        }
-      ]
+      ],
+      "label": "Martial Preparation",
+      "texts": {
+       "reportTitle": "Call of the Slayer - Martial Preparation"
+      }
      },
      {
       "id": "party-downtime-revoke",
@@ -208,7 +214,11 @@
         "key": "Martial Preparation (party)",
         "fromSource": true
        }
-      ]
+      ],
+      "label": "Martial Preparation",
+      "texts": {
+       "reportTitle": "Call of the Slayer - Martial Preparation"
+      }
      }
     ]
    }

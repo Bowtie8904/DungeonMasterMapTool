@@ -41,7 +41,9 @@
        }
       ],
       "texts": {
-       "chatButton": "Feline Instincts: reroll Hope Die"
+       "chatButton": "Feline Instincts: reroll Hope Die",
+       "reportTitle": "Katari - Feline Instincts: reroll Hope Die",
+       "roll": "Feline Instincts: reroll Hope Die"
       }
      }
     ]
@@ -70,7 +72,8 @@
       "texts": {
        "button": "Retracting Claws",
        "chatButton": "Retracting Claws",
-       "roll": "Retracting Claws"
+       "roll": "Retracting Claws",
+       "reportTitle": "Katari - Retracting Claws"
       }
      }
     ]

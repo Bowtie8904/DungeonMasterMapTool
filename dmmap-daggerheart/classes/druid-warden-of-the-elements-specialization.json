@@ -70,7 +70,8 @@
       "texts": {
        "button": "Elemental Aura",
        "chatButton": "Elemental Aura",
-       "roll": "Elemental Aura"
+       "roll": "Elemental Aura",
+       "reportTitle": "Warden of the Elements - Elemental Aura"
       }
      }
     ],
@@ -116,7 +117,11 @@
          }
         }
        }
-      ]
+      ],
+      "label": "Elemental Aura: Fire",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Aura: Fire"
+      }
      }
     ]
    }
@@ -152,7 +157,11 @@
          }
         }
        }
-      ]
+      ],
+      "label": "Elemental Aura: Earth",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Aura: Earth"
+      }
      }
     ]
    }
@@ -188,7 +197,11 @@
          }
         }
        }
-      ]
+      ],
+      "label": "Elemental Aura: Water",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Aura: Water"
+      }
      },
      {
       "id": "action-move",
@@ -229,7 +242,8 @@
       "texts": {
        "button": "Move attacker",
        "chatButton": "Move attacker",
-       "roll": "Move attacker"
+       "roll": "Move attacker",
+       "reportTitle": "Warden of the Elements - Elemental Aura: Water - Move attacker"
       }
      }
     ]
@@ -266,7 +280,11 @@
          }
         }
        }
-      ]
+      ],
+      "label": "Elemental Aura: Air",
+      "texts": {
+       "reportTitle": "Warden of the Elements - Elemental Aura: Air"
+      }
      },
      {
       "id": "action-reduce",
@@ -292,7 +310,8 @@
       "texts": {
        "button": "Roll damage reduction",
        "chatButton": "Roll damage reduction",
-       "roll": "Roll damage reduction"
+       "roll": "Roll damage reduction",
+       "reportTitle": "Warden of the Elements - Elemental Aura: Air - Roll damage reduction"
       }
      }
     ]

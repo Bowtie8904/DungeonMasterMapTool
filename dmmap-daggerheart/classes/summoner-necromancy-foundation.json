@@ -78,7 +78,12 @@
         "attack": true,
         "as": "actionRoll"
        }
-      ]
+      ],
+      "texts": {
+       "button": "Spellcast roll",
+       "reportTitle": "Necromancy - Hunger of the Grave - Spellcast roll",
+       "roll": "Spellcast roll"
+      }
      },
      {
       "id": "trigger-hit",
@@ -119,6 +124,10 @@
       "description": "Confirm success against a target within Far range; deal 5 physical damage per corpse before spending one.",
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Hunger of the Grave: hit",
+       "reportTitle": "Necromancy - Hunger of the Grave: hit"
       }
      }
     ],
@@ -162,7 +171,11 @@
         },
         "amount": 1
        }
-      ]
+      ],
+      "texts": {
+       "button": "Grim Harvest",
+       "reportTitle": "Necromancy - Grim Harvest"
+      }
      }
     ]
    }

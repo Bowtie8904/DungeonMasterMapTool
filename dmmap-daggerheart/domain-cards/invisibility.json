@@ -135,7 +135,9 @@
             ],
             "description": "The effect ends after the last token.",
             "texts": {
-             "option": "Spend an Invisibility token on this action roll"
+             "option": "Spend an Invisibility token on this action roll",
+             "name": "Invisibility",
+             "applied": "Invisibility: spend token"
             },
             "presentation": {
              "mergeRollModifier": true,
@@ -153,7 +155,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Choose Invisibility recipient"
+     "chatButton": "Choose Invisibility recipient",
+     "reportTitle": "Invisibility - Choose Invisibility recipient"
     },
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 10))"

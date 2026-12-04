@@ -60,7 +60,9 @@
       ],
       "description": "Only for a Presence roll in conversation.",
       "texts": {
-       "option": "Hope die becomes a d20"
+       "option": "Hope die becomes a d20",
+       "name": "Reliable Backup",
+       "applied": "Syndicate - Reliable Backup: Hope d20"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -101,7 +103,8 @@
        }
       ],
       "texts": {
-       "option": "Reduce Hit Points marked by 1"
+       "option": "Reduce Hit Points marked by 1",
+       "name": "Reliable Backup"
       },
       "condition": {
        "expr": "hasEffect(\"Contacts Everywhere\")"

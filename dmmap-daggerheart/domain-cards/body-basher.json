@@ -29,7 +29,9 @@
     ],
     "description": "Successful attack with a Melee weapon.",
     "texts": {
-     "option": "Add your Strength to damage"
+     "option": "Add your Strength to damage",
+     "name": "Body Basher",
+     "applied": "Body Basher"
     },
     "presentation": {
      "mergeRollModifier": true,

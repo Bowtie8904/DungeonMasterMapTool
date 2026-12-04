@@ -59,7 +59,9 @@
     ],
     "description": "Successful attack with a weapon.",
     "texts": {
-     "option": "Add your Finesse or Agility to damage"
+     "option": "Add your Finesse or Agility to damage",
+     "name": "Cruel Precision",
+     "applied": "Cruel Precision"
     },
     "presentation": {
      "mergeRollModifier": true,

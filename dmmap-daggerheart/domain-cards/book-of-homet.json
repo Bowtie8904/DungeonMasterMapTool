@@ -48,6 +48,9 @@
       ],
       "presentation": {
        "noReport": true
+      },
+      "texts": {
+       "chatButton": "Pass Through"
       }
      }
     ],
@@ -98,6 +101,9 @@
       ],
       "presentation": {
        "noReport": true
+      },
+      "texts": {
+       "chatButton": "Plane Gate"
       }
      }
     ],

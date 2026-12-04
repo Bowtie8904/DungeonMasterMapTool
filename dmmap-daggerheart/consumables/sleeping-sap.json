@@ -31,7 +31,10 @@
       "type": "consumeItem",
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "button": "drink: clear all Stress on waking (uses 1)"
+    }
    }
   ]
  }

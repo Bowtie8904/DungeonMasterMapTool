@@ -64,7 +64,9 @@
           ],
           "description": "After a successful attack.",
           "texts": {
-           "option": "Next successful attack against the same target deals an extra 2d12"
+           "option": "Next successful attack against the same target deals an extra 2d12",
+           "name": "Breaking Blow",
+           "applied": "Breaking Blow: next attack against the same target"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -80,7 +82,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Breaking Blow"
+     "chatButton": "Breaking Blow",
+     "reportTitle": "Breaking Blow"
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && contains(event.roll.tags, \"attack\"))"
@@ -142,7 +145,9 @@
           ],
           "description": "After a successful attack.",
           "texts": {
-           "option": "Next successful attack against the same target deals an extra 2d12"
+           "option": "Next successful attack against the same target deals an extra 2d12",
+           "name": "Breaking Blow",
+           "applied": "Breaking Blow: next attack against the same target"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -158,7 +163,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Breaking Blow"
+     "chatButton": "Breaking Blow",
+     "reportTitle": "Breaking Blow"
     },
     "condition": {
      "expr": "(event.roll.kind == \"damage\" && event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"

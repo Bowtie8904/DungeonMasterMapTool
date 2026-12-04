@@ -35,7 +35,8 @@
       "texts": {
        "button": "Hold Them Off",
        "chatButton": "Hold Them Off",
-       "roll": "Hold Them Off"
+       "roll": "Hold Them Off",
+       "reportTitle": "Ranger - Hold Them Off"
       }
      },
      {
@@ -64,7 +65,9 @@
       ],
       "description": "After a successful weapon attack; they must be in range of the attack.",
       "texts": {
-       "option": "Reuse the attack roll on two more adversaries"
+       "option": "Reuse the attack roll on two more adversaries",
+       "name": "Hold Them Off",
+       "applied": "Ranger - Hold Them Off"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -109,7 +112,8 @@
       "texts": {
        "button": "Ranger’s Focus",
        "chatButton": "Ranger’s Focus",
-       "roll": "Ranger’s Focus"
+       "roll": "Ranger’s Focus",
+       "reportTitle": "Ranger - Ranger’s Focus"
       }
      },
      {
@@ -150,7 +154,9 @@
       "description": "On a successful attack.",
       "texts": {
        "option": "Make the target your Focus",
-       "optionNote": "then stays active for the scene"
+       "optionNote": "then stays active for the scene",
+       "name": "Ranger’s Focus",
+       "applied": "Ranger - Ranger’s Focus"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -181,7 +187,9 @@
       "description": "On a successful attack.",
       "texts": {
        "option": "Make the target your Focus",
-       "optionNote": "active - no cost"
+       "optionNote": "active - no cost",
+       "name": "Ranger’s Focus",
+       "applied": "Ranger - Ranger’s Focus"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -222,7 +230,9 @@
       ],
       "description": "Reroll a failed attack against your Focus.",
       "texts": {
-       "chatButton": "Ranger’s Focus: reroll (ends the feature)"
+       "chatButton": "Ranger’s Focus: reroll (ends the feature)",
+       "reportTitle": "Ranger - Ranger’s Focus: reroll (ends the feature)",
+       "roll": "Ranger’s Focus: reroll (ends the feature)"
       },
       "condition": {
        "expr": "(hasEffect(\"Ranger’s Focus\")) && (event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"

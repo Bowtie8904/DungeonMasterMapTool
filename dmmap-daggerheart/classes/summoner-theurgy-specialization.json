@@ -97,7 +97,11 @@
          }
         }
        }
-      ]
+      ],
+      "texts": {
+       "button": "Fly with Archangel",
+       "reportTitle": "Theurgy - Heavenly Aid - Fly with Archangel"
+      }
      },
      {
       "id": "action-help",
@@ -118,7 +122,11 @@
         "die": 6
        }
       ],
-      "description": "Command an Archangel to help an ally within Close range; the Archangel disappears."
+      "description": "Command an Archangel to help an ally within Close range; the Archangel disappears.",
+      "texts": {
+       "button": "Help an Ally",
+       "reportTitle": "Theurgy - Heavenly Aid - Help an Ally"
+      }
      }
     ]
    }

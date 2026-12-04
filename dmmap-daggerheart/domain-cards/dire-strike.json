@@ -41,7 +41,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Dire Strike"
+     "chatButton": "Dire Strike",
+     "reportTitle": "Dire Strike"
     },
     "condition": {
      "expr": "(event.roll.kind == \"damage\" && event.roll.weapon && !contains(event.roll.tags, \"spelldamage\"))"

@@ -49,7 +49,9 @@
     ],
     "description": "Use after failing a Strength Reaction Roll.",
     "texts": {
-     "chatButton": "Brace Point: reroll"
+     "chatButton": "Brace Point: reroll",
+     "reportTitle": "Failsafe Brigandine - Brace Point: reroll",
+     "roll": "Brace Point: reroll"
     },
     "condition": {
      "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"
@@ -90,7 +92,9 @@
     ],
     "description": "Use after failing an Agility Reaction Roll.",
     "texts": {
-     "chatButton": "Brace Point: reroll"
+     "chatButton": "Brace Point: reroll",
+     "reportTitle": "Failsafe Brigandine - Brace Point: reroll",
+     "roll": "Brace Point: reroll"
     },
     "condition": {
      "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"
@@ -131,7 +135,9 @@
     ],
     "description": "Use after failing a Finesse Reaction Roll.",
     "texts": {
-     "chatButton": "Brace Point: reroll"
+     "chatButton": "Brace Point: reroll",
+     "reportTitle": "Failsafe Brigandine - Brace Point: reroll",
+     "roll": "Brace Point: reroll"
     },
     "condition": {
      "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (!contains(event.roll.tags, \"action\"))"

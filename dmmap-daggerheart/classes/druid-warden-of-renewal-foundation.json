@@ -62,7 +62,8 @@
       "texts": {
        "button": "Clarity of Nature",
        "chatButton": "Clarity of Nature",
-       "roll": "Clarity of Nature"
+       "roll": "Clarity of Nature",
+       "reportTitle": "Warden of Renewal - Clarity of Nature"
       }
      }
     ]
@@ -132,7 +133,8 @@
       "texts": {
        "button": "Regeneration",
        "chatButton": "Regeneration",
-       "roll": "Regeneration"
+       "roll": "Regeneration",
+       "reportTitle": "Warden of Renewal - Regeneration"
       }
      }
     ]

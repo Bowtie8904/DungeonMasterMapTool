@@ -58,7 +58,11 @@
        }
       }
      }
-    ]
+    ],
+    "label": "Irontree Breastplate Armor",
+    "texts": {
+     "reportTitle": "Irontree Breastplate Armor"
+    }
    },
    {
     "id": "armor-full-held-exit",
@@ -75,7 +79,11 @@
       "key": "Reinforced",
       "fromSource": true
      }
-    ]
+    ],
+    "label": "Irontree Breastplate Armor",
+    "texts": {
+     "reportTitle": "Irontree Breastplate Armor"
+    }
    }
   ]
  }

@@ -29,7 +29,9 @@
     ],
     "description": "Attacks and Reaction Rolls; if you still fail, the GM gains a Fear.",
     "texts": {
-     "option": "Advantage against plant-based creatures and hazards"
+     "option": "Advantage against plant-based creatures and hazards",
+     "name": "Rootslicer Gauntlet",
+     "applied": "Rootslicer Gauntlet"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -59,7 +61,9 @@
     ],
     "description": "Attacks and Reaction Rolls; if you still fail, the GM gains a Fear.",
     "texts": {
-     "option": "Advantage against plant-based creatures and hazards"
+     "option": "Advantage against plant-based creatures and hazards",
+     "name": "Rootslicer Gauntlet",
+     "applied": "Rootslicer Gauntlet"
     },
     "presentation": {
      "mergeRollModifier": true,

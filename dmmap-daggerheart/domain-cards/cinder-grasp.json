@@ -63,6 +63,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Cinder Grasp: roll 1d20+3 damage",
+     "roll": "Cinder Grasp: roll 1d20+3 damage"
     }
    }
   ]

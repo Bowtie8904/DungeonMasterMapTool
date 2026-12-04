@@ -61,7 +61,8 @@
     ],
     "description": "Clear a Stress when you mark 1 or more Hit Points from an attack.",
     "texts": {
-     "option": "Add your Proficiency to your Severe threshold"
+     "option": "Add your Proficiency to your Severe threshold",
+     "name": "Rise Up"
     }
    }
   ]

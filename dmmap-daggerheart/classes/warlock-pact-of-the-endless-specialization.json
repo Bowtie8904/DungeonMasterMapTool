@@ -49,7 +49,8 @@
       "texts": {
        "button": "Harrowing Invocation",
        "chatButton": "Harrowing Invocation",
-       "roll": "Harrowing Invocation"
+       "roll": "Harrowing Invocation",
+       "reportTitle": "Pact Of The Endless - Harrowing Invocation"
       }
      }
     ]
@@ -111,7 +112,8 @@
       "texts": {
        "button": "Halve incoming damage",
        "chatButton": "Halve incoming damage",
-       "roll": "Halve incoming damage"
+       "roll": "Halve incoming damage",
+       "reportTitle": "Pact Of The Endless - Damage Sink - Halve incoming damage"
       }
      },
      {
@@ -141,7 +143,8 @@
       ],
       "description": "Once per rest.",
       "texts": {
-       "option": "Halve incoming damage"
+       "option": "Halve incoming damage",
+       "name": "Damage Sink"
       }
      }
     ]

@@ -31,7 +31,9 @@
       ],
       "description": "Only to negotiate with criminals, detect lies, or find a safe place to hide.",
       "texts": {
-       "option": "Advantage with criminals, lies and hiding"
+       "option": "Advantage with criminals, lies and hiding",
+       "name": "Scoundrel",
+       "applied": "Slyborne - Scoundrel"
       },
       "presentation": {
        "mergeRollModifier": true,

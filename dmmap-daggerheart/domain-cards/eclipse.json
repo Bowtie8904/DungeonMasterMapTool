@@ -56,6 +56,10 @@
     "description": "Plunge the area within Far range into darkness only you and your allies can see through. Attacks against you and allies in the shadow have disadvantage; successful attacks with Hope against adversaries there cause them to mark a Stress. Ends when the GM spends a Fear on their turn or you take Severe damage.",
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 16))"
+    },
+    "texts": {
+     "chatButton": "Eclipse",
+     "reportTitle": "Eclipse"
     }
    }
   ],

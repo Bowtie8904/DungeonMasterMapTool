@@ -68,7 +68,9 @@
     ],
     "description": "On a 4 the energy is expended until you recharge it in salt water.",
     "texts": {
-     "option": "+1d4 to a Spellcast Roll"
+     "option": "+1d4 to a Spellcast Roll",
+     "name": "Superior Alconite Crystal",
+     "applied": "Superior Alconite Crystal"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -132,7 +134,11 @@
        }
       ]
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Superior Alconite Crystal",
+     "reportTitle": "Superior Alconite Crystal"
+    }
    }
   ]
  }

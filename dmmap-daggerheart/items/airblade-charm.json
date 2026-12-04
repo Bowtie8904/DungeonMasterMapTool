@@ -57,7 +57,9 @@
          ],
          "description": "Needs the Melee weapon the charm is attached to.",
          "texts": {
-          "option": "Attack a target within Close range"
+          "option": "Attack a target within Close range",
+          "name": "Airblade Charm",
+          "applied": "Airblade Charm: attack within Close range"
          },
          "presentation": {
           "mergeRollModifier": true,

@@ -78,7 +78,11 @@
       "type": "report",
       "text": "The ally clears 1 Stress."
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Ally clears 1 Stress",
+     "reportTitle": "Ally clears 1 Stress"
+    }
    },
    {
     "id": "action-give-claim-hp",
@@ -100,7 +104,11 @@
       "type": "report",
       "text": "The ally clears 1 Hit Point."
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Ally clears 1 HP",
+     "reportTitle": "Ally clears 1 HP"
+    }
    },
    {
     "id": "action-give-claim-hope",
@@ -122,7 +130,11 @@
       "type": "report",
       "text": "The ally gains 1 Hope."
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Ally gains 1 Hope",
+     "reportTitle": "Ally gains 1 Hope"
+    }
    }
   ]
  }

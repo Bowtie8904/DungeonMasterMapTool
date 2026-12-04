@@ -50,7 +50,8 @@
     ],
     "description": "Use after a successful attack with this weapon; only if the target marks the Stress.",
     "texts": {
-     "chatButton": "Draining: target marks a Stress, you clear a Stress"
+     "chatButton": "Draining: target marks a Stress, you clear a Stress",
+     "reportTitle": "Soul Chain - Draining: target marks a Stress, you clear a Stress"
     }
    }
   ]

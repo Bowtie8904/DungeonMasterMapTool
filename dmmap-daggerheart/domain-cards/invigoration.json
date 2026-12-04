@@ -74,6 +74,10 @@
     ],
     "condition": {
      "expr": "(contains(event.roll.faces, 6))"
+    },
+    "texts": {
+     "chatButton": "Invigoration: restore one feature use",
+     "reportTitle": "Invigoration: restore one feature use"
     }
    }
   ]

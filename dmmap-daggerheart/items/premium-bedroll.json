@@ -48,7 +48,10 @@
       },
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "button": "clear 1 Stress"
+    }
    }
   ]
  }

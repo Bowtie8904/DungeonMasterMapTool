@@ -52,7 +52,8 @@
       ],
       "description": "The GM gained a Fear from this roll.",
       "texts": {
-       "chatButton": "Shadowed Grit: gain a Hope"
+       "chatButton": "Shadowed Grit: gain a Hope",
+       "reportTitle": "Order of the Ghost Slayer - Shadowed Grit: gain a Hope"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!contains(event.roll.tags, \"reaction\"))"

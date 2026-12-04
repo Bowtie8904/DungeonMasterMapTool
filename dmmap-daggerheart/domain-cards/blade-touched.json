@@ -25,7 +25,10 @@
       "type": "rollModifier",
       "value": 2
      }
-    ]
+    ],
+    "texts": {
+     "applied": "Blade-Touched"
+    }
    },
    {
     "id": "conditionalModifiers-1",

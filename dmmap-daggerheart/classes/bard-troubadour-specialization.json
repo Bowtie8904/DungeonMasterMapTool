@@ -33,7 +33,11 @@
         },
         "amount": 1
        }
-      ]
+      ],
+      "texts": {
+       "chatButton": "Maestro: gain 1 Hope",
+       "reportTitle": "Maestro: gain 1 Hope"
+      }
      },
      {
       "id": "claim-feat-Rally-stress",
@@ -51,7 +55,11 @@
         },
         "amount": 1
        }
-      ]
+      ],
+      "texts": {
+       "chatButton": "Maestro: clear 1 Stress",
+       "reportTitle": "Maestro: clear 1 Stress"
+      }
      }
     ]
    }

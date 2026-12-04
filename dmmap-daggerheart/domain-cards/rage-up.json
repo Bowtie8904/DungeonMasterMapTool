@@ -55,7 +55,9 @@
     ],
     "description": "Up to twice per attack.",
     "texts": {
-     "option": "Add twice your Strength to damage"
+     "option": "Add twice your Strength to damage",
+     "name": "Rage Up",
+     "applied": "Rage Up"
     },
     "presentation": {
      "mergeRollModifier": true,

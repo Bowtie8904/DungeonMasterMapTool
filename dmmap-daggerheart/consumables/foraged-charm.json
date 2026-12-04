@@ -110,7 +110,8 @@
            }
           ],
           "texts": {
-           "chatButton": "Use foraged luck charm: reroll a die"
+           "chatButton": "Use foraged luck charm: reroll a die",
+           "reportTitle": "Foraged Luck Charm - Use foraged luck charm: reroll a die"
           }
          }
         ]

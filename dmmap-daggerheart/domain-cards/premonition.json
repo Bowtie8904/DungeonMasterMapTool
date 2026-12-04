@@ -37,7 +37,8 @@
     "texts": {
      "button": "Premonition",
      "chatButton": "Premonition",
-     "roll": "Premonition"
+     "roll": "Premonition",
+     "reportTitle": "Premonition"
     }
    }
   ]

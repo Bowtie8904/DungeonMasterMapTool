@@ -76,7 +76,8 @@
       "texts": {
        "button": "Channel Fire",
        "chatButton": "Channel Fire",
-       "roll": "Channel Fire"
+       "roll": "Channel Fire",
+       "reportTitle": "Warden of the Elements - Elemental Incarnation: Fire - Channel Fire"
       }
      },
      {
@@ -103,7 +104,8 @@
       "texts": {
        "button": "Fire retaliation",
        "chatButton": "Fire retaliation",
-       "roll": "Fire retaliation"
+       "roll": "Fire retaliation",
+       "reportTitle": "Warden of the Elements - Elemental Incarnation: Fire - Fire retaliation"
       }
      }
     ]
@@ -175,7 +177,8 @@
       "texts": {
        "button": "Channel Earth",
        "chatButton": "Channel Earth",
-       "roll": "Channel Earth"
+       "roll": "Channel Earth",
+       "reportTitle": "Warden of the Elements - Elemental Incarnation: Earth - Channel Earth"
       }
      }
     ]
@@ -229,7 +232,8 @@
       "texts": {
        "button": "Channel Water",
        "chatButton": "Channel Water",
-       "roll": "Channel Water"
+       "roll": "Channel Water",
+       "reportTitle": "Warden of the Elements - Elemental Incarnation: Water - Channel Water"
       }
      }
     ]
@@ -299,7 +303,8 @@
             ],
             "texts": {
              "name": "Channeling: Air",
-             "option": "Advantage on Agility while hovering"
+             "option": "Advantage on Agility while hovering",
+             "applied": "Channeling: Air - Hover: Agility advantage"
             },
             "presentation": {
              "mergeRollModifier": true,
@@ -318,7 +323,8 @@
       "texts": {
        "button": "Channel Air",
        "chatButton": "Channel Air",
-       "roll": "Channel Air"
+       "roll": "Channel Air",
+       "reportTitle": "Warden of the Elements - Elemental Incarnation: Air - Channel Air"
       }
      }
     ]

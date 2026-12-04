@@ -22,7 +22,9 @@
     ],
     "description": "-5 penalty to the Spellcast Roll.",
     "texts": {
-     "option": "Repeat on a target that realized what happened"
+     "option": "Repeat on a target that realized what happened",
+     "name": "Words of Discord",
+     "applied": "Words of Discord: repeat target"
     },
     "presentation": {
      "mergeRollModifier": true,

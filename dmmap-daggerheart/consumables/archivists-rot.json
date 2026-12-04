@@ -48,7 +48,9 @@
           ],
           "description": "If you fail such a roll, mark a Stress; lasts for the scene.",
           "texts": {
-           "option": "Advantage on Instinct rolls"
+           "option": "Advantage on Instinct rolls",
+           "name": "Archivist’s Rot",
+           "applied": "Archivist’s Rot"
           },
           "presentation": {
            "mergeRollModifier": true,

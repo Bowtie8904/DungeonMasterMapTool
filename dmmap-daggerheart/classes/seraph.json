@@ -65,7 +65,8 @@
       "texts": {
        "button": "Life Support",
        "chatButton": "Life Support",
-       "roll": "Life Support"
+       "roll": "Life Support",
+       "reportTitle": "Seraph - Life Support"
       }
      }
     ]
@@ -178,7 +179,11 @@
                  "expr": "params.value"
                 }
                }
-              ]
+              ],
+              "texts": {
+               "chatButton": "{label}",
+               "reportTitle": "{source} - {label}"
+              }
              },
              {
               "id": "mitigation-spend",
@@ -200,7 +205,11 @@
                 "type": "removeEffect",
                 "self": true
                }
-              ]
+              ],
+              "texts": {
+               "name": "{source}",
+               "option": "{label}"
+              }
              },
              {
               "id": "action-hope",
@@ -355,7 +364,8 @@
       "texts": {
        "button": "Roll dice",
        "chatButton": "Roll Prayer Dice",
-       "roll": "Roll Prayer Dice"
+       "roll": "Roll Prayer Dice",
+       "reportTitle": "Seraph - Prayer Dice - Roll Prayer Dice"
       },
       "presentation": {
        "explicitReport": true

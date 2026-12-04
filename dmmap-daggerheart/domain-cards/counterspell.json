@@ -21,7 +21,8 @@
     "texts": {
      "button": "Spellcast Reaction",
      "chatButton": "Counterspell: Spellcast Reaction",
-     "roll": "Counterspell: Spellcast Reaction"
+     "roll": "Counterspell: Spellcast Reaction",
+     "reportTitle": "Counterspell: Spellcast Reaction"
     }
    },
    {
@@ -57,6 +58,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Counterspell: stop effect and vault",
+     "reportTitle": "Counterspell - Successful Counterspell: stop effect and vault"
     }
    }
   ],
