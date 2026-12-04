@@ -55,10 +55,10 @@ final class ActorCell extends TreeCell<ActorItem> {
     private final HBox line2 = new HBox(5);
     private final VBox text = new VBox(3, line1, line2);
     private final HBox row = new HBox(8, avatar, text);
-    private final StatPill hp = new StatPill("party-pill-hp", "HP marked");
-    private final StatPill stress = new StatPill("party-pill-stress", "Stress marked");
-    private final Counter armor = new Counter(MaterialDesignS.SHIELD_OUTLINE, "Armor slots left", "party-armor");
-    private final Counter hope = new Counter(MaterialDesignD.DIAMOND_OUTLINE, "Hope", "party-hope");
+    private final PartyStatPill hp = new PartyStatPill("party-pill-hp", "HP marked");
+    private final PartyStatPill stress = new PartyStatPill("party-pill-stress", "Stress marked");
+    private final PartyCounter armor = new PartyCounter(MaterialDesignS.SHIELD_OUTLINE, "Armor slots left", "party-armor");
+    private final PartyCounter hope = new PartyCounter(MaterialDesignD.DIAMOND_OUTLINE, "Hope", "party-hope");
     private final Label note = new Label();
     private final HBox hoverActions;
     private final StackPane root;

@@ -78,7 +78,6 @@ public final class PartyDock extends StackPane {
     static final double STRIP_AVATAR = 36;
     static final double STRIP_RING = 46;
     private static final double PANEL_WIDTH = 318;
-    private static final double PILL_WIDTH = 58;
     private static final Color RING = Color.web("#e8a33d");
     private static final Color RING_IDLE = Color.web("#5b6270");
     private static final Color SURFACE = Color.web("#1d2025");
@@ -899,60 +898,4 @@ public final class PartyDock extends StackPane {
         button.getStyleClass().add("party-header-button");
         return button;
     }
-
-    // ---------------------------------------------------------------- row widgets
-
-    /** Value bar with a centred {@code value/max} label, drawn like the HP and Stress bars on map tokens. */
-    static final class StatPill extends StackPane {
-        final Region fill = new Region();
-        final Label text = new Label();
-        final Tooltip tooltip = Icons.tooltip("");
-        final String name;
-
-        StatPill(String colorClass, String name) {
-            this.name = name;
-            getStyleClass().addAll("party-pill", colorClass);
-            fill.getStyleClass().add("party-pill-fill");
-            text.getStyleClass().add("party-pill-text");
-            setMinSize(PILL_WIDTH, 14);
-            setPrefSize(PILL_WIDTH, 14);
-            setMaxSize(PILL_WIDTH, 14);
-            StackPane.setAlignment(fill, Pos.CENTER_LEFT);
-            getChildren().addAll(fill, text);
-            Tooltip.install(this, tooltip);
-        }
-
-        void set(int value, int max) {
-            double width = max <= 0 ? 0 : PILL_WIDTH * Math.min(1, Math.max(0, (double) value / max));
-            fill.setMinWidth(width);
-            fill.setPrefWidth(width);
-            fill.setMaxWidth(width);
-            text.setText(value + "/" + max);
-            tooltip.setText(name + ": " + value + " of " + max);
-        }
-    }
-
-    /** Small icon with a number, used for armor and hope. */
-    static final class Counter extends HBox {
-        final Label value = new Label();
-        final Tooltip tooltip = Icons.tooltip("");
-        final String name;
-
-        Counter(org.kordamp.ikonli.Ikon ikon, String name, String styleClass) {
-            super(2);
-            this.name = name;
-            getStyleClass().addAll("party-counter", styleClass);
-            setAlignment(Pos.CENTER_LEFT);
-            getChildren().addAll(Icons.icon(ikon, 12, "party-counter-icon"), value);
-            Tooltip.install(this, tooltip);
-        }
-
-        void set(int number) {
-            value.setText(String.valueOf(number));
-            tooltip.setText(name + ": " + number);
-        }
-    }
-
-    // ---------------------------------------------------------------- actor tree cell
-
 }
