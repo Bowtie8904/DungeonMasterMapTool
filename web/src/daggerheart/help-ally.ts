@@ -1,17 +1,16 @@
 import { el, openDialog } from '../core/dom';
 import type { Actor } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
-import type { V2ModifierPart } from './v2-sheet';
-import type { RollRequest } from './view';
+import type { RollRequest } from './sheet/sheet-bus';
 import { sharedText } from './text-catalog';
 
 export interface HelpAllyRequest { die?: AdvantageDie; description?: string }
-/** A v1 help action is no longer offered; the type remains for the host callback's optional (always absent) choice. */
+/** The host callback's optional help choice; the sheet never passes one. */
 export interface HelpAllyChoice { key: string; name: string }
 
 /**
  * A v2 way to Help an Ally, an action rule with a `helpAlly` step of an active source (`v2HelpChoices`). `name` is the
- * source's name and `label` the rule's, as v1 lists a help action; `cost` is its cost text and `blocker` why it cannot run now.
+ * source's name and `label` the rule's; `cost` is its cost text and `blocker` why it cannot run now.
  */
 export interface V2HelpChoice { source: string; rule: string; name: string; label: string; cost: string; die: AdvantageDie;
   spellcastOnly: boolean; blocker?: string }
@@ -41,13 +40,13 @@ const helpEffectName = (c: CharacterSheet, source: string) => c.effects.find(eff
 
 /**
  * Adds the v2 helpers' dice of a roll's selected help options (`BeforeRollFold.helperDice`) to an action roll about to be
- * sent, as v1's host added them to its transactional help roll: each die is its own contribution, labelled with its help effect's
+ * sent: each die is its own contribution, labelled with its help effect's
  * name, rolled when the roll has advantage (beside the roller's own advantage die when the roller asked for it), else listed as
  * consumed without a die. `advantagePool` names those contributions (and the help options' other contributions, `merged`, which a
  * repeat of the roll leaves out) and the help effects, so the host keeps only the highest advantage die and records the help.
  */
 export function addHelperDice(c: CharacterSheet, request: RollRequest, dice: readonly { size: number; source: string }[], advantage: boolean,
-  merged: readonly V2ModifierPart[]): void {
+  merged: readonly { source: { key: string }; contribution: { label: string } }[]): void {
   const labels: string[] = [];
   const sourceKeys: string[] = [];
   for (const die of dice) {

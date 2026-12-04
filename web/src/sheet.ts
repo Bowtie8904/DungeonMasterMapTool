@@ -1,5 +1,5 @@
 import { acceptSheetVersion, getSheet, damageTaken, takeDeathMove, getDeathOptions, dmSheetAuthorization, hostFetch } from './api';
-import { installHostTexts, retryTexts, TextsLoadError } from './daggerheart/text-catalog';
+import { installHostTexts, retryTexts, sharedText, TextsLoadError } from './daggerheart/text-catalog';
 import { backoffDelay, Connection } from './net';
 import { el } from './core/dom';
 import { showLogin } from './login';
@@ -45,7 +45,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
   const refreshRarities = () => {
     if (!character) return;
     void refreshInventoryRarities().finally(() => bus.notify(false))
-      .catch((error: Error) => report(`Could not refresh inventory rarity: ${error.message}`));
+      .catch((error: Error) => report(sharedText('sheet.error.rarity', { problem: error.message })));
   };
   const ensureRarities = () => {
     if (character && needsInventoryRarityCatalogs(character.inventory)) refreshRarities();
@@ -115,7 +115,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
         return result.warning;
       },
       onHelpAlly: async (targetActorId, helpAlly) => {
-        if (!conn.isOpen) throw new Error('Not connected. The ally was not helped.');
+        if (!conn.isOpen) throw new Error(sharedText('sheet.notConnected.helpAlly'));
         await changed!.flush();
         await useSheetAction(changed!, { actorId, key: '', actionId: 'help', targetActorId, helpAlly });
       },
@@ -136,11 +136,11 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       },
       onDeathOptions: async () => {
         await changed!.flush();
-        if (!conn.isOpen) throw new Error('Not connected. Cannot load death-move options.');
+        if (!conn.isOpen) throw new Error(sharedText('sheet.notConnected.deathOptions'));
         return getDeathOptions(actorId);
       },
       onDeathMove: async (move, extras) => {
-        if (!conn.isOpen) throw new Error('Not connected. The death move was not made.');
+        if (!conn.isOpen) throw new Error(sharedText('sheet.notConnected.deathMove'));
         await changed!.flush();
         await takeDeathMove(actorId, move, extras);
       },
@@ -149,14 +149,14 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       onPrepareShare: () => changed!.flush(),
       onShare: (entry, quantity) => {
         const share = async () => {
-          if (!conn.isOpen) throw new Error('Not connected. Your card was not posted.');
+          if (!conn.isOpen) throw new Error(sharedText('sheet.notConnected.card'));
           await changed!.flush();
           await postCard(actorId, entry, undefined, quantity);
         };
         void share().catch((e: Error) => report(e.message));
       },
       onLog: (text, rollSource, restDice, incomingDamage) => {
-        const send = () => { if (!conn.send({ type: 'chat', text, rollSource, restDice, incomingDamage, actorId, whisper: false })) report('Not connected. The report was not posted.'); };
+        const send = () => { if (!conn.send({ type: 'chat', text, rollSource, restDice, incomingDamage, actorId, whisper: false })) report(sharedText('sheet.notConnected.report')); };
         if (restDice) { changed!(); void changed!.flush().then(send).catch((e: Error) => report(e.message)); }
         else send();
       },
