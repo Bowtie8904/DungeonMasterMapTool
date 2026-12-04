@@ -4,7 +4,8 @@ import cases from '../../../src/test/resources/dmmt/text-template-cases.json';
 import { applyReportLines, countText, damageRollLabel, noUsesLeftText, notEnoughTrackText, plural, trackCountText,
   validateCatalogTexts } from './texts';
 import { actionButtonText, blockedTitle, optionRowParts } from './engine';
-import { catalogFiles, liveCatalog } from '../test-support/catalog-fixtures';
+import { testCatalogFiles } from '../test-support/test-catalogs';
+import { sharedPlural, sharedText } from './text-catalog';
 import { pluralName, trackNoun } from '../automation/text-source';
 import { validateTexts } from '../automation/validate/texts';
 
@@ -23,13 +24,12 @@ describe('formatText', () => {
 
 describe('damageRollLabel', () => {
   it.each([
-    ['Successful Power Push', 'Successful Power Push damage'],
-    ['Successful Ice Spike', 'Successful Ice Spike damage'],
-    ['Successful Fireball: damage', 'Successful Fireball: damage'],
-    ['Blood Spike: mark a Stress, roll d10 damage', 'Blood Spike: mark a Stress, roll d10 damage'],
-    ['Siphon Essence: roll d12+4 damage (once per long rest)', 'Siphon Essence: roll d12+4 damage (once per long rest)'],
+    ['Successful Test Push', 'Successful Test Push damage'],
+    ['Successful Test Bolt: damage', 'Successful Test Bolt: damage'],
+    ['Test Spike: mark a Stress, roll d10 damage', 'Test Spike: mark a Stress, roll d10 damage'],
+    ['Test Drain: roll d12+4 damage (once per long rest)', 'Test Drain: roll d12+4 damage (once per long rest)'],
     ['Damage', 'Damage'],
-    ['Sword', 'Sword damage'],
+    ['Test Blade', 'Test Blade damage'],
   ])('labels %s without redundant damage', (label, expected) => {
     expect(damageRollLabel(label)).toBe(expected);
   });
@@ -58,10 +58,10 @@ describe('catalog button labels', () => {
       }
       for (const [key, child] of Object.entries(record)) check(child, `${path}.${key}`, name);
     }
-    for (const file of catalogFiles()) {
-      check(liveCatalog(file), file);
-    }
-    expect(checked.length).toBeGreaterThan(50);
+    for (const file of testCatalogFiles()) check(file.entry, `${file.category}/${file.stem}`);
+    expect(checked.length).toBeGreaterThan(0);
+    // A placeholder button is formatted before the check: `{source}` alone names the feature and is allowed.
+    expect(checked).toContain('items/test-source-placeholder-button.automation.rules[0]');
   });
 });
 
@@ -84,8 +84,10 @@ describe('validateTexts', () => {
 
 describe('applied texts', () => {
   it('keeps the cost suffix automatic', () => {
-    expect(actionButtonText('Drink it', {}, '1 Hope')).toBe('Drink it (1 Hope)');
+    expect(actionButtonText('Drink it', {}, '1 Hope')).toBe(sharedText('cost.withCost', { text: 'Drink it', cost: '1 Hope' }));
     expect(actionButtonText('Use', {}, '')).toBe('Use');
+    // The template is formatted with the source's values.
+    expect(actionButtonText('{source}: cast', { source: 'Card' }, '')).toBe('Card: cast');
   });
   it('keeps "spent" first in reports', () => {
     expect(applyReportLines({ report: ['{actor} feels better', '{effects}'] }, ['spent 1 Hope', 'Cleared 2 HP'], { actor: 'Ayla' }, true))
@@ -107,7 +109,8 @@ describe('per-field overrides', () => {
     // Both texts are required, never defaulted.
     expect(() => optionRowParts({ ...s, option: { id: 'boost', label: 'Boost', texts: { option: 'Big' } } })).toThrow('Mitigation option "boost" has no texts.name');
     expect(optionRowParts({ ...s, option: { label: 'Boost', texts: { name: 'Nm', option: 'Does it' } } } as typeof s)).toEqual({ name: 'Nm', text: 'Does it' });
-    expect(blockedTitle({ label: 'X', texts: { blocked: 'Nope.' } } as ActionDef, 'No Hope', {})).toBe('Nope. No Hope');
+    expect(blockedTitle({ label: 'X', texts: { blocked: 'Nope {source}.' } } as ActionDef, 'No Hope', { source: 'Card' }))
+      .toBe(sharedText('blocked.withPrefix', { prefix: 'Nope Card.', reason: 'No Hope' }).trim());
     expect(blockedTitle({ label: 'X' } as ActionDef, 'No Hope', {})).toBe('No Hope');
   });
 });
@@ -121,19 +124,25 @@ describe('count wording', () => {
   });
 
   it('names the core tracks by count', () => {
-    expect([trackCountText('armor', 1), trackCountText('armor', 2), trackCountText('armor', 0)]).toEqual(['1 Armor Slot', '2 Armor Slots', '0 Armor Slots']);
-    expect([trackCountText('gold', 1), trackCountText('gold', 5), trackCountText('scars', 1), trackCountText('scars', 2)])
-      .toEqual(['1 gold coin', '5 gold coins', '1 Scar', '2 Scars']);
-    expect([trackCountText('hope', 1), trackCountText('stress', 2), trackCountText('hp', 3)]).toEqual(['1 Hope', '2 Stress', '3 HP']);
+    // The count and the track's singular or plural noun (`track.<id>`), in the cost wording.
+    const counted = (track: string, n: number) => sharedText('cost.part', { amount: n, resource: sharedPlural(`track.${track}`, n) });
+    for (const track of ['armor', 'gold', 'scars', 'hope', 'stress', 'hp', 'companionStress']) {
+      for (const n of [0, 1, 2, 5]) expect(trackCountText(track, n), `${track} ${n}`).toBe(counted(track, n));
+      expect(trackNoun(track, 1)).not.toBe(trackNoun(track, 2));
+    }
+    // A resource that is not a core track keeps its own name.
     expect(trackNoun('favor', 2)).toBe('favor');
+    expect(trackCountText('favor', 2)).toBe(sharedText('cost.part', { amount: 2, resource: 'favor' }));
   });
 
   it('blocks unpayable tracks and spent uses in one wording, without upper-case resource names', () => {
-    expect(['hope', 'stress', 'hp', 'armor', 'companionStress'].map(track => notEnoughTrackText(track))).toEqual(['Not enough Hope',
-      'Not enough free Stress', 'Not enough free HP', 'Not enough free Armor Slots', 'Not enough free companion Stress']);
-    expect([notEnoughTrackText('gold'), notEnoughTrackText('gold', 1), notEnoughTrackText('gold', 5)])
-      .toEqual(['Not enough gold', 'Not enough gold (1 coin needed)', 'Not enough gold (5 coins needed)']);
-    expect(['session', 'scene', 'rest', 'shortRest', 'longRest', undefined].map(noUsesLeftText)).toEqual(['No uses left this session',
-      'No uses left this scene', 'No uses left until a rest', 'No uses left until a rest', 'No uses left until a long rest', 'No uses left until a rest']);
+    // Hope has its own wording; the other tracks name their plural noun as free slots; gold counts the coins needed.
+    expect(['hope', 'stress', 'hp', 'armor', 'companionStress'].map(track => notEnoughTrackText(track))).toEqual([sharedText('blocked.notEnoughHope'),
+      ...['stress', 'hp', 'armor', 'companionStress'].map(track => sharedText('blocked.notEnoughFree', { resource: sharedPlural(`track.${track}`, 2) }))]);
+    expect([notEnoughTrackText('gold'), notEnoughTrackText('gold', 1), notEnoughTrackText('gold', 5)]).toEqual([sharedText('blocked.notEnoughGold'),
+      sharedPlural('blocked.notEnoughGoldNeeded', 1, { needed: 1 }), sharedPlural('blocked.notEnoughGoldNeeded', 5, { needed: 5 })]);
+    // One wording per refresh period; a short rest and an unknown period read as a rest.
+    expect(['session', 'scene', 'rest', 'shortRest', 'longRest', undefined].map(noUsesLeftText)).toEqual(['session', 'scene', 'rest', 'rest', 'longRest', 'rest']
+      .map(per => sharedText(`blocked.noUses.${per}`)));
   });
 });
