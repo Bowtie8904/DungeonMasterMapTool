@@ -1,10 +1,10 @@
-import { v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
 import { criticalBonus, damageContributions, damageExpression, damageRollFormula, rollBonus, syncDerived } from './engine';
 
-const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
+const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
 
 function assassin(guild = 'executioners', stage = 'mastery') {
   const c = emptyCharacter('Assassin');
@@ -21,7 +21,6 @@ function assassin(guild = 'executioners', stage = 'mastery') {
   return c;
 }
 
-// The v1 Assassin automation tests (Marked For Death, Death Strike, True Strike, poisons) were retired in task M2.
 describe('Assassin catalog automation', () => {
   it('doubles the final formula and every contribution without rolling extra dice', () => {
     const c = assassin();

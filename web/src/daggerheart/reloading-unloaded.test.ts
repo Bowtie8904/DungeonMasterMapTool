@@ -1,12 +1,11 @@
-// Task M2: the host's Unloaded effect of a reloading weapon is a v2 effect instance (OnlineSessionServer.unloadedEffect). The
-// weapon row offers its Reload action beside Attack and Damage (as v1's Reload button), the attack stays blocked while it is
+// The host's Unloaded effect of a reloading weapon is a v2 effect instance (OnlineSessionServer.unloadedEffect). The
+// weapon row offers its Reload action beside Attack and Damage, the attack stays blocked while it is
 // held, and the Reload batch (1 Stress, the effect removed) is pinned in `unloaded-effect.json`, which
 // `ReloadingUnloadedEffectTest` compares with the host's effect and applies on the host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildRequestBatch } from '../automation-v2/batch';
-import { convertV1EffectInstance } from '../automation-v2/convert-v1';
 import { sheetSources } from '../automation-v2/dispatch';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../automation-v2/test-dom';
@@ -31,20 +30,11 @@ function gunner(): CharacterSheet {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-describe('the Unloaded effect of a reloading weapon (task M2)', () => {
+describe('the Unloaded effect of a reloading weapon', () => {
   it('is a valid v2 instance that blocks the weapon\'s attack', () => {
     const c = gunner();
     expect(sheetSources(c).problems).toEqual([]);
     expect(weaponAttackBlocker(c, c.activeWeapons[0])).toMatch(/Blunderbuss is unloaded/);
-  });
-
-  it('converts from the v1 effect the host wrote before (the one-time migration), keeping the weapon it blocks', () => {
-    const v1 = { id: 'reload-1', name: 'Blunderbuss: Unloaded', kind: 'debuff', until: 'manual', unloadedWeapon: 'Blunderbuss',
-      sourceKey: 'weapon:Blunderbuss', source: 'Blunderbuss', text: fixture.effect.text,
-      actions: [{ id: 'reload', label: 'Reload', endEffect: 'Blunderbuss: Unloaded', cost: { stress: 1 } }] };
-    const converted = convertV1EffectInstance(v1, { sourceKey: key => key === 'weapon:Blunderbuss' ? 'w1' : undefined }) as unknown as Record<string, unknown>;
-    expect(converted).toMatchObject({ id: 'reload-1', key: 'Blunderbuss: Unloaded', unloadedWeapon: 'Blunderbuss', until: 'manual' });
-    expect(JSON.stringify(converted.automation)).toContain('"track":"stress"');
   });
 
   it('offers Reload beside the weapon\'s attack; it marks a Stress and ends the effect', async () => {

@@ -307,7 +307,7 @@ export interface DiceSelectionRequest { title: string; prompt: string;
   dice: readonly { index: number; sides: number; face: number; kept: boolean; source: string }[]; min: number; max: number }
 
 /**
- * Themed dice picker (task I4b, `selectDice`), laid out like v1's roll-modification dialog: each die is a toggle button showing its
+ * Themed dice picker (`selectDice`), laid out like the roll-modification dialog: each die is a toggle button showing its
  * size and face, a discarded die is marked, and picking a die beyond `max` drops the earlier pick when only one may be picked.
  * Resolves the picked die indexes in ascending order, or undefined when cancelled.
  */

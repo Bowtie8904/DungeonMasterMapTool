@@ -1,36 +1,36 @@
-// Task K8: the remaining host-linked workflows. Converted with primitives, no handler: Resurrection (`moveCard {permanent}` after a
-// rolled d6), Reassurance (`audience: "otherPlayer"`), v1's `party` and `allActors` targets (`selectTargets {all: true}`), `anyActor`
-// (`selectTargets from: "anyActor"`, NPC tokens known by identity only) and `exclusiveSource` / a host-run `endOnSourceSevere`
-// (stacking `replaceSourceEverywhere`). v1 resolves them on the Online Play host (`OnlineSessionServer.handleFeature`,
-// `resolveFeatureTargets`, `applyFeatureSteps`, `removeSevereEffectsFromSource`, `resolveSplendorAction`) and in the chat card
-// (`rollbuttons.ts`); `v1*` below restate that code. The batches are pinned in `k8-host-linked-batches.json`, which
-// `AutomationBatchK8Test` replays against the host.
+/// Host-linked workflows on primitives, no handler: Resurrection (`moveCard {permanent}` after a rolled d6), Reassurance
+// (`audience: "otherPlayer"`), `selectTargets {all: true}` over the party or all actors, `selectTargets from: "anyActor"` (NPC
+// tokens known by identity only) and stacking `replaceSourceEverywhere`. `hostTargets` and the other restated expectations below
+// describe the host and chat card behaviour. The batches are pinned in `k8-host-linked-batches.json`, which
+// `AutomationBatchK8Test` replays against the host. The sources whose automation the pinned batches carry and that differ from
+// the maintained catalog are frozen in __fixtures__/k8-host-linked-workflows.json (keyed `<category>:<entry id>[:<feature or spell>]`).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { v1Catalog } from '../catalog-fixtures';
+import { liveCatalog } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import type { Automation as V1Automation } from './v1-types';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
 import { postedRoll } from '../daggerheart/v2-sheet';
 import type { LinkedActor, RollMessage } from '../protocol';
 import { buildBatch } from './batch';
-import { convertV1Automation } from './convert-v1';
 import { sheetContext, sheetSources } from './dispatch';
 import { actorRecord, sheetlessActor, type ActorSnapshot } from './evaluate';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
-import type { Automation, Category } from './schema';
+import type { Automation } from './schema';
 import { actionReport, rollTriggerViews } from './surfaces';
+import FIXTURES from './__fixtures__/k8-host-linked-workflows.json';
 
-type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: V1Automation }>;
-  spells?: Array<{ name: string; text?: string; automation?: V1Automation }>; automation?: V1Automation;
+type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>;
+  spells?: Array<{ name: string; text?: string; automation?: Automation }>; automation?: Automation;
   domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
-const entry = (file: string, id: string): Entry => v1Catalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
-// Task TX3a: the texts named as the row shows them (its name and, for a feature row, its source as origin).
-const convert = (automation: unknown, category: Category, name: string, origin?: string): Automation =>
-  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), undefined, name, { source: name, ...origin && { origin } });
+const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
+/** The frozen automation of a source, when the pinned batches need one that differs from the maintained catalog. */
+const frozen = (key: string): Automation | undefined => {
+  const value = (FIXTURES as Record<string, unknown>)[key];
+  return value === undefined ? undefined : structuredClone(value) as Automation;
+};
 
 /** The host's copy of a party member (`LinkedActors.snapshot`), as the sheet receives it. */
 function linked(c: CharacterSheet, id: string): LinkedActor {
@@ -49,19 +49,18 @@ function bare(name: string, level = 3): CharacterSheet {
   return c;
 }
 
-/** The caster with the entry's source (as v2, converted from its archived v1 automation): a feature, or a domain card (or spell). */
+/** The caster with the entry's source: a feature, or a domain card (or spell). */
 function caster(file: string, id: string, feature?: string, level = 3): CharacterSheet {
   const c = bare('Caster', level);
   const e = entry(file, id);
-  const category = file as Category;
   if (file === 'domain-cards') {
     const spell = feature === undefined ? undefined : e.spells!.find(item => item.name === feature)!;
     c.loadout.push({ name: e.name, domain: e.domain!, level: e.level!, type: e.cardType as 'Spell', recall: e.recall!, text: e.text ?? '',
-      ...spell ? { spells: [{ name: spell.name, text: spell.text ?? '', automation: convert(spell.automation, category, spell.name) as never }] }
-        : { automation: convert(e.automation, category, e.name) as never } } as never);
+      ...spell ? { spells: [{ name: spell.name, text: spell.text ?? '', automation: (frozen(`${file}:${id}:${spell.name}`) ?? spell.automation) as never }] }
+        : { automation: (frozen(`${file}:${id}`) ?? e.automation) as never } } as never);
   } else {
     const f = e.features!.find(item => item.name === feature)!;
-    c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: convert(f.automation, category, f.name, e.name) as never });
+    c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: (frozen(`${file}:${id}:${f.name}`) ?? f.automation) as never });
   }
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -114,31 +113,31 @@ const SPELLCAST = (card: string) => ['action', 'spellcast', `card:${card}`];
 const posted = (tags: string[], total: number, hopeDie: number, fearDie: number) =>
   rollEventData(rollEventContext({ kind: 'action', tags }), { total, duality: { hope: hopeDie, fear: fearDie } });
 
-/** v1's `resolveFeatureTargets` for `party` (connected players' characters) and `allActors` (characters with a saved sheet). */
-function v1Targets(others: Record<string, Other>, mode: 'party' | 'allActors'): string[] {
+/** The host's targets for `party` (connected players' characters) and `allActors` (characters with a saved sheet). */
+function hostTargets(others: Record<string, Other>, mode: 'party' | 'allActors'): string[] {
   return ['self', ...Object.entries(others).filter(([, other]) => mode === 'party' ? !!other.owner && other.connected : !!other.owner && !!other.sheet)
     .map(([id]) => id)];
 }
 
-describe('K8 Resurrection (v1 resolveSplendorAction "resurrection")', () => {
-  /** v1's host: a d6; on 5 or lower the card is vaulted permanently (resurrectionVaulted), else it stays. */
-  const v1 = (die: number) => ({ lines: [`Resurrection d6: ${die}.`, die <= 5 ? 'Resurrection is permanently vaulted.' : 'Resurrection remains available.'],
+describe('Resurrection', () => {
+  /** A d6; on 5 or lower the card is vaulted permanently, else it stays. */
+  const outcome = (die: number) => ({ lines: [`Resurrection d6: ${die}.`, die <= 5 ? 'Resurrection is permanently vaulted.' : 'Resurrection remains available.'],
     vaulted: die <= 5 });
 
   it.each([1, 3, 5, 6])('rolls a d6 of %i and vaults the card permanently on 5 or lower', async die => {
     const c = caster('domain-cards', 'resurrection');
     const { result, ctx, src, rule } = await run(c, {}, 'trigger-resurrect', { faces: [die] }, { roll: posted(SPELLCAST('Resurrection'), 22, 9, 5) });
     const moves = completed(result).operations.filter(op => op.type === 'moveCard');
-    const expected = v1(die);
+    const expected = outcome(die);
     expect(moves.length > 0).toBe(expected.vaulted);
     if (expected.vaulted) expect(moves[0]).toMatchObject({ operation: 'vault', permanent: true });
     const lines = actionReport(ctx, src, rule, completed(result), { actor: c.name }).lines;
     expect(lines[0]).toBe(expected.lines[0]);
-    // The move's own line stands for v1's "Resurrection is permanently vaulted." (a documented wording difference).
+    // The move's own line reports the permanent vault.
     expect(lines.at(-1)).toBe(expected.vaulted ? 'moved Resurrection to the vault permanently' : expected.lines[1]);
   });
 
-  it('is offered only after the card\'s own Spellcast roll that meets difficulty 20 and is no reaction (v1\'s host checks)', async () => {
+  it('is offered only after the card\'s own Spellcast roll that meets difficulty 20 and is no reaction', async () => {
     const c = caster('domain-cards', 'resurrection');
     const sources = sheetSources(c).sources;
     const offered = async (tags: string[], total: number, hopeDie = 9, fearDie = 5) => (await rollTriggerViews(sheetContext(c, { sources }),
@@ -151,24 +150,24 @@ describe('K8 Resurrection (v1 resolveSplendorAction "resurrection")', () => {
   });
 });
 
-describe('K8 Reassurance (v1 otherPlayerOnly: audience otherPlayer)', () => {
+describe('Reassurance (audience otherPlayer)', () => {
   const message = (actorId: string, fromId: string): RollMessage => ({ id: 21, ts: 1000, kind: 'duality', label: 'Agility action',
     expression: '2d12+2', rolls: [3, 9], total: 14, source: 'action', actorId, fromId, from: 'Someone',
     breakdown: [{ label: 'Hope', expression: '1d12', rolls: [3], total: 3 }, { label: 'Fear', expression: '1d12', rolls: [9], total: 9 },
       { label: 'Modifier', expression: '+2', rolls: [], total: 2 }] }) as unknown as RollMessage;
-  /** v1's chat card (`rollbuttons.ts`): an ally rule, not on the character's own roll, not on a roll its own player posted. */
-  const v1Offered = (rolledActor: string, fromId: string) => rolledActor !== 'self' && fromId !== 'player-a';
+  /** An ally rule: not on the character's own roll, not on a roll its own player posted. */
+  const expectedOffered = (rolledActor: string, fromId: string) => rolledActor !== 'self' && fromId !== 'player-a';
 
   it.each([
     ['another player\'s character', 'ally', 'player-b'],
     ['a character of the same player', 'twin', 'player-a'],
     ['the character itself', 'self', 'player-a'],
-  ])('on a roll of %s matches v1', async (_name, rolledActor, fromId) => {
+  ])('on a roll of %s is offered as expected', async (_name, rolledActor, fromId) => {
     const c = caster('domain-cards', 'reassurance');
     const sources = sheetSources(c).sources;
     const roll = postedRoll(c, message(rolledActor, fromId), undefined, 'self', 'player-a')!;
     const views = await rollTriggerViews(sheetContext(c, { sources }), sources, roll.roll, roll.meta, () => ({ actor: c.name }));
-    expect(views.some(view => view.source.name === 'Reassurance')).toBe(v1Offered(rolledActor, fromId));
+    expect(views.some(view => view.source.name === 'Reassurance')).toBe(expectedOffered(rolledActor, fromId));
   });
 
   it('rerolls both Duality dice on the host and spends its use per rest', async () => {
@@ -181,7 +180,7 @@ describe('K8 Reassurance (v1 otherPlayerOnly: audience otherPlayer)', () => {
   });
 });
 
-describe('K8 party and allActors targets (v1 resolveFeatureTargets without a prompt)', () => {
+describe('party and allActors targets (without a prompt)', () => {
   const party = (): Record<string, Other> => {
     const full = bare('Full'); full.hope.on = 6;
     return {
@@ -197,10 +196,10 @@ describe('K8 party and allActors targets (v1 resolveFeatureTargets without a pro
     const offered: string[][] = [];
     const { result } = await run(caster('ancestries', 'halfling', 'Luckbringer'), others, 'action-use', { offered });
     expect(offered).toEqual([]);
-    // v1: gain 1 Hope on each target, capped at its slots.
+    // 1 Hope on each target, capped at its slots.
     for (const id of ['self', ...Object.keys(others).filter(id => others[id].sheet)]) {
       const before = id === 'self' ? 2 : others[id].sheet!.hope.on;
-      expect(hope(result, id), id).toBe(v1Targets(others, 'party').includes(id) ? Math.min(6, before + 1) : before);
+      expect(hope(result, id), id).toBe(hostTargets(others, 'party').includes(id) ? Math.min(6, before + 1) : before);
     }
   });
 
@@ -210,21 +209,21 @@ describe('K8 party and allActors targets (v1 resolveFeatureTargets without a pro
       if (epic) bard.features.push({ name: 'Epic Poetry', text: '', source: 'Bard' });
       const others = party();
       const { result } = await run(bard, others, 'action-use');
-      // v1: the die by the caster's level, upgraded by the caster's feature (applyFeatureSteps' `die`), on every allActors target.
-      const v1Sides = epic ? 10 : level >= 5 ? 8 : 6;
-      expect(sides).toBe(v1Sides);
+      // The die by the caster's level, upgraded by the caster's feature, on every allActors target.
+      const dieSides = epic ? 10 : level >= 5 ? 8 : 6;
+      expect(sides).toBe(dieSides);
       const applied = completed(result).operations.filter(op => op.type === 'applyEffect');
-      expect(applied.map(op => op.holder).sort()).toEqual(v1Targets(others, 'allActors').sort());
-      for (const op of applied) expect(op.params).toMatchObject({ dieCount: 1, dieSides: v1Sides, dieBonus: 0 });
+      expect(applied.map(op => op.holder).sort()).toEqual(hostTargets(others, 'allActors').sort());
+      for (const op of applied) expect(op.params).toMatchObject({ dieCount: 1, dieSides: dieSides, dieBonus: 0 });
     });
 });
 
-describe('K8 anyActor targets and replaceSourceEverywhere (v1 exclusiveSource, endOnSourceSevere)', () => {
+describe('anyActor targets and replaceSourceEverywhere', () => {
   it('offers any active actor, NPC tokens and absent players included, and applies Wall Walk to the NPC by identity', async () => {
     const offered: string[][] = [];
     const others: Record<string, Other> = { ally: { name: 'Ally', sheet: bare('Ally'), owner: 'p1', connected: false }, npc: { name: 'Goblin' } };
     const { result } = await run(caster('domain-cards', 'wall-walk'), others, 'action-use', { targets: ['npc'], offered });
-    // v1's picker lists every active actor of the campaign (anyActor), the caster included.
+    // The picker lists every active actor of the campaign (anyActor), the caster included.
     expect(offered).toEqual([['ally', 'npc', 'self']].map(list => expect.arrayContaining(list)));
     expect(offered[0]).toHaveLength(3);
     const op = completed(result).operations.find(item => item.type === 'applyEffect')!;
@@ -245,13 +244,13 @@ describe('K8 anyActor targets and replaceSourceEverywhere (v1 exclusiveSource, e
     ally.effects = [{ id: 'mine', name: 'Eye of the Storm', key: 'Eye of the Storm', kind: 'buff', until: 'manual', sourceKey: key } as never,
       { id: 'theirs', name: 'Eye of the Storm', key: 'Eye of the Storm', kind: 'buff', until: 'manual', sourceKey: 'feat-other' } as never];
     const { result } = await run(c, { ally: { name: 'Ally', sheet: ally, owner: 'p1', connected: true } }, 'action-use', { targets: ['ally'] });
-    // v1: removeSevereEffectsFromSource (this caster's, everywhere) and the target's same-caster effect, then the new one.
+    // This caster's earlier one is removed (everywhere), then the new one is applied.
     expect(completed(result).operations.filter(op => op.type === 'removeEffect').map(op => op.id)).toEqual(['mine']);
     expect(effectKeys(result, 'ally')).toEqual(['Eye of the Storm', 'Eye of the Storm']);
     expect(hope(result, 'self')).toBe(0);
   });
 
-  it('one run gives the caster\'s exclusive effect to several characters and replaces only the earlier copies (v1 swept once)', async () => {
+  it('one run gives the caster\'s exclusive effect to several characters and replaces only the earlier copies', async () => {
     const c = bare('Caster');
     c.features.push({ name: 'Ward Song', text: '', source: 'Homebrew', automation: { rules: [{ id: 'action-use', label: 'Ward Song',
       trigger: { type: 'action' }, steps: [
@@ -283,7 +282,7 @@ describe('K8 anyActor targets and replaceSourceEverywhere (v1 exclusiveSource, e
 });
 
 // The batches the runtime builds (as the sheet sends them), replayed by `AutomationBatchK8Test` against the host on the start sheets.
-describe('K8 batches for the host (read by AutomationBatchK8Test)', () => {
+describe('Host-linked workflow batches for the host (read by AutomationBatchK8Test)', () => {
   const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k8-host-linked-batches.json', import.meta.url));
   const tracks = (c: CharacterSheet) => structuredClone({ name: c.name, level: c.level, hp: c.hp, stress: c.stress, hope: c.hope,
     armorTrack: c.armorTrack, permanentHp: c.permanentHp, effects: c.effects });
@@ -300,7 +299,7 @@ describe('K8 batches for the host (read by AutomationBatchK8Test)', () => {
       ...expected[id].hope !== undefined && { hope: (state.actors[id] as ActorSnapshot).tracks.hope.current },
       ...expected[id].effects !== undefined && { effects: expected[id].effects },
       ...expected[id].vault !== undefined && { vault: expected[id].vault } }]));
-    // The runtime's own result for the actors it stages agrees with v1's (the host-only sweep is checked by the Java test).
+    // The runtime's own result for the actors it stages agrees with the expectation (the host-only sweep is checked by the Java test).
     for (const [id, value] of Object.entries(expected)) if (value.hope !== undefined) expect(after[ID(id)].hope, `${name}: ${id}`).toBe(value.hope);
     return { name, start: { ACTOR: { ...tracks(c), level: c.level, features: c.features, loadout: c.loadout, vault: c.vault, heritage: c.heritage,
       ...c.automationState && { automationState: c.automationState } },
@@ -308,7 +307,7 @@ describe('K8 batches for the host (read by AutomationBatchK8Test)', () => {
     request, expected: after };
   }
 
-  it('pins the batches of the runtime, matching v1\'s host results', async () => {
+  it('pins the batches of the runtime, matching the host results', async () => {
     const member = (name: string, hopeOn = 2) => { const sheet = bare(name); sheet.hope.on = hopeOn; return sheet; };
     const eye = caster('ancestries', 'skykin', 'Eye of the Storm');
     eye.hope.on = 4;

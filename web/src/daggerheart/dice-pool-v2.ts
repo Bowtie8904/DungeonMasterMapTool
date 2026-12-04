@@ -1,4 +1,4 @@
-// Task Z3: the sheet surface of automation v2 dice pools (`presentation.dicePools`). A pool's dice are
+// The sheet surface of automation v2 dice pools (`presentation.dicePools`). A pool's dice are
 // effects of one key (the die effects a pool roll applies); each shows its saved binding `face`, and the die effect's own sheet
 // action rules are its controls (spend for Hope, remove), run and committed like any v2 action.
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
@@ -33,18 +33,6 @@ export function isPoolDie(effect: CharacterSheet['effects'][number], keys: Reado
   return typeof key === 'string' && keys.has(key);
 }
 
-/**
- * The face of a pool die: the saved binding a v2 pool display of the sheet names for an effect of its key. Undefined for any other
- * effect.
- */
-export function poolDieFace(c: CharacterSheet, effect: CharacterSheet['effects'][number]): number | undefined {
-  const key = (effect as { key?: unknown }).key;
-  if (typeof key !== 'string') return undefined;
-  const pool = sourceInstances(c).flatMap(instance => instance.effect ? [] : presentationOf(instance.automation)).find(item => item.effect === key);
-  const face = pool && (effect as { params?: Record<string, unknown> }).params?.[pool.face];
-  return typeof face === 'number' ? face : undefined;
-}
-
 /** Whether the automation declares a v2 dice-pool display. */
 export function hasDicePools(automation: unknown): boolean {
   return presentationOf(automation).length > 0;
@@ -52,7 +40,7 @@ export function hasDicePools(automation: unknown): boolean {
 
 /**
  * The dice-pool displays of a v2 source automation, read synchronously from the sheet: each pool's held die effects in effect order
- * (v1 adds them highest first), with the face each saved and the die effect's sheet actions, each marked `pending` until
+ *, with the face each saved and the die effect's sheet actions, each marked `pending` until
  * {@link dicePoolViews} has read its blocker. A die whose automation the sheet cannot run shows no controls.
  */
 export function dicePoolLayout(c: CharacterSheet, automation: unknown): PoolView[] {

@@ -65,7 +65,7 @@ export function setTransformation(d: RulesData, c: CharacterSheet, name: string,
 }
 
 /**
- * Whether a source's automation replaces the character's ancestry keeping one feature: (task I6) a v2 `replaceAncestry` step. A transformation with such a feature keeps one ancestry feature from the start (v1 `setTransformation`).
+ * Whether a source's automation replaces the character's ancestry keeping one feature: a v2 `replaceAncestry` step. A transformation with such a feature keeps one ancestry feature from the start.
  */
 export function replacesAncestry(automation: Automation | undefined): boolean {
   const v2 = (automation as { rules?: unknown } | undefined)?.rules;
@@ -202,7 +202,7 @@ export const starterGear = (list: CompendiumEntry[]) => {
   return flagged.length ? flagged : tier1(list);
 };
 
-/** The weapon the class grants while no other weapon is active (v1 `unarmedWeapon` or v2 `generatedWeapon`, task F4). */
+/** The weapon the class grants while no other weapon is active. */
 export function creationUnarmedWeapon(d: RulesData, ch: CreationChoices): { name: string } | undefined {
   for (const feature of findClass(d, ch.className)?.features ?? []) {
     const name = grantedWeaponName(feature.automation);
@@ -259,9 +259,9 @@ function creationItemProblems(d: RulesData, ch: CreationChoices): string[] {
 }
 
 /**
- * The creation element choices a feature's automation offers (task I3): the values of the v2 source's passive enum state
+ * The creation element choices a feature's automation offers: the values of the v2 source's passive enum state
  * `element`, the state the sheet's `element` field maps to (see the schema reference's reserved state slots), which seeds it.
- * v1 `elementChoice` is read by no live path (task M2c).
+ * v1 `elementChoice` is read by no live path.
  */
 export function elementChoices(automation: unknown): string[] {
   if (!automation || typeof automation !== 'object') return [];
@@ -309,7 +309,7 @@ export function creationIgnoresWeaponBurden(d: RulesData, ch: CreationChoices): 
   return findClass(d, ch.className)?.features?.some(f => ignoresBurden(f.automation)) ?? false;
 }
 
-/** A feature row (task TX4: `origin` says where it comes from; `source` is only shown). */
+/** A feature row. */
 function toFeature(source: string, f: { name: string; text: string; type?: string; automation?: Automation }, origin?: FeatureOrigin): Feature {
   const hope = f.type === 'hope';
   const cost = hope ? Number(/spend (\d+) hope/i.exec(f.text)?.[1] ?? 3) : undefined;
@@ -644,7 +644,7 @@ export function applyLevelUp(d: RulesData, c: CharacterSheet, rec: LevelUpRecord
 }
 
 export function creationCompanionRules(d: RulesData, ch: CreationChoices): CompanionRules | undefined {
-  // Task J2: a v1 `companion` or a v2 `companion` declaration of the foundation card's features.
+  // A `companion` declaration of the foundation card's features.
   for (const feature of subclassCard(d, ch.subclass, 'foundation')?.features ?? []) {
     const rules = companionDeclaration(feature.automation);
     if (rules) return rules;

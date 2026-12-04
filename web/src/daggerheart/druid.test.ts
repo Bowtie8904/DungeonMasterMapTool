@@ -1,7 +1,5 @@
-// The v1 Druid automation (transformBeastform, assumeBeastform, channelElement, activateAura and the v1 Beastform, channel and
-// aura effects they applied) was retired with the v1 engine (task M2), and v1's Beastform builder with it (task M2c): the served
-// catalog's Beastform forms compose through the v2 `composeForm`, and the archived v1 catalog data is still checked here.
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+// The served catalog's Beastform forms compose through `composeForm`; the catalog refresh keeps the elemental feature lists.
+import { liveCatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter } from './data';
@@ -9,7 +7,7 @@ import { catalogFormSteps } from './druid';
 import { updateCharacterAutomation } from './persist';
 import { composeForm, type TransformChoice } from '../automation-v2/transform';
 
-const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
+const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
 const forms = catalogFormSteps(JSON.parse(liveCatalogText('classes')) as CompendiumFile, 'beastform');
 const build = (choice: TransformChoice) => composeForm(forms, choice, { group: 'beastform', label: 'Beastform', tier: 4 });
 function druid(level = 8) {
@@ -49,10 +47,5 @@ describe('Druid automation', () => {
     expect(c.features.filter(f => /^Elemental (Incarnation|Aura|Dominion):/.test(f.name))).toHaveLength(12);
     expect(c.features.some(f => f.name === 'Fire')).toBe(false);
     expect(c.usage['feat:Elemental Aura'].used).toBe(1);
-  });
-  it('keeps the archived Unyielding Beastform feature data', () => {
-    const unyielding = catalog.entries.flatMap(e => e.features ?? []).flatMap(f => f.automation?.beastforms ?? [])
-      .find(f => f.name === 'Epic Aquatic Beast')!.features!.find(f => f.name === 'Unyielding')!;
-    expect(unyielding.automation?.mitigation?.[0]).toMatchObject({ passive: true, saveArmor: 1 });
   });
 });

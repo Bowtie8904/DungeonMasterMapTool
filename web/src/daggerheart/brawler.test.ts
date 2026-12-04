@@ -1,13 +1,10 @@
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter } from './data';
 import type { CompendiumFile } from './compendium';
 import { syncDerived } from './engine';
 import { comboDie, martialStances, missingStanceChoices, stanceProblems } from './brawler';
 import { advancementLeft, applyLevelUp, buildCharacter, creationProblems, emptyChoices, levelUpProblems, type RulesData } from './rules';
-
-// The v1 stance/Focus/Combo/mitigation automation (shiftStance, refocus, v1 roll options and triggers, v1 unarmed weapon) was
-// retired (task M2); its v2 replacement is covered by brawler-v2-parity.test.ts. What remains here is catalog and rules data.
 
 const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
 
@@ -74,8 +71,8 @@ describe('Brawler automation', () => {
 
   it('requires two tier-1 creation stances and one eligible new stance per level', () => {
     const data: RulesData = { classes: catalog.entries, ancestries: [{ id: 'human', name: 'Human' }], communities: [{ id: 'town', name: 'Town' }],
-      weapons: JSON.parse(v1CatalogText('weapons')).entries,
-      armor: [], consumables: [], items: JSON.parse(v1CatalogText('items')).entries, transformations: [], cards: [
+      weapons: JSON.parse(liveCatalogText('weapons')).entries,
+      armor: [], consumables: [], items: JSON.parse(liveCatalogText('items')).entries, transformations: [], cards: [
         { id: 'one', name: 'One', level: 1, domain: 'Valor', cardType: 'Ability' },
         { id: 'two', name: 'Two', level: 1, domain: 'Bone', cardType: 'Ability' },
       ] };

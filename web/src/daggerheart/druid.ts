@@ -15,8 +15,8 @@ export interface BeastformChoice {
 }
 
 /**
- * Task J1: the forms of `group` the class catalog declares, for a v2 `transform` with `catalog` (v1 `catalogBeastforms`): the `form`
- * steps of v2 class features. A v1 class feature runs nowhere (task M2) and declares no form (task M2c).
+ * The forms of `group` the class catalog declares, for a v2 `transform` with `catalog`: the `form`
+ * steps of v2 class features. Automation without rules declares no form.
  */
 export function catalogFormSteps(classes: CompendiumFile, group: string): FormStep[] {
   return classes.entries.flatMap(e => (e.features ?? []).flatMap(f => {
@@ -25,12 +25,12 @@ export function catalogFormSteps(classes: CompendiumFile, group: string): FormSt
   }));
 }
 
-/** False while the character holds a transformation form (task J1, a v2 `transformation`). */
+/** False while the character holds a transformation form. */
 export function canCastDomain(c: CharacterSheet): boolean {
   return !c.effects.some(isTransformationEffect);
 }
 
-/** The blocker of a domain spell while transformed: "Cannot cast domain spells in <label>" (v1: "in Beastform"). */
+/** The blocker of a domain spell while transformed: "Cannot cast domain spells in <label>". */
 export function domainCastBlocker(c: CharacterSheet): string | null {
   return canCastDomain(c) ? null : `Cannot cast domain spells in ${transformationLabel(c)}`;
 }

@@ -1,12 +1,10 @@
-// G3b2: chat claims. v1 `chatBenefits` and `actionBenefits` convert to claim rules that the inviting rule names (`Rule.invite`); the
-// inviting run's report carries the invitation, and another character's sheet runs a claim rule of the inviting character's source
-// for itself, with a claim the host checks and records (OnlineSessionServerTest runs both paths through the real host).
+// Chat claims: claim rules that the inviting rule names (`Rule.invite`); the inviting run's report carries the invitation, and another
+// character's sheet runs a claim rule of the inviting character's source for itself, with a claim the host checks and records
+// (OnlineSessionServerTest runs the claim batches through the real host).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildRequestBatch, commitBatch } from '../automation-v2/batch';
-import { loadCatalogSources } from '../automation-v2/catalog';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetSources } from '../automation-v2/dispatch';
 import type { Automation as V2Automation, Category, Rule } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
@@ -18,7 +16,6 @@ import { actionButtonText } from './engine';
 import { rollButtons, type RollButtonHost } from './rollbuttons';
 import { v2Claim, v2RunAction, type V2Claim } from './v2-sheet';
 import { SheetBus } from './view';
-import type { ChatBenefit } from '../automation-v2/v1-types';
 import { liveCatalog } from '../catalog-fixtures';
 
 const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3b2-claims.json', import.meta.url)), 'utf8')) as
@@ -27,7 +24,7 @@ const fixture = JSON.parse(readFileSync(fileURLToPath(new URL('../../../src/test
 
 /**
  * A claim of a maintained entry's benefit (shared with OnlineSessionServerTest): the claim batch the claimant's sheet sends for the
- * converted claim rule (dice show `die`, effect IDs are fixed), which the host test runs beside v1's claim of the same benefit.
+ * entry's claim rule (dice show `die`, effect IDs are fixed), which the host test runs through the real host.
  */
 interface ClaimCase { name: string; file?: string; id?: string; feature?: string; authored?: string; sourceName?: string; category: Category;
   kind: string; instance: string; caster?: string; option: string; claimant: { hope: number; stress: number; hp: number };
@@ -39,82 +36,28 @@ function entry(file: string, id: string): Entry {
   if (!found) throw new Error(`Missing ${file} ${id}`);
   return found;
 }
-function convert(category: Category, value: Entry): Entry {
-  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category, entries: [value] }).entries[0] as unknown as Entry;
-}
 const rule = (automation: unknown, id: string): Rule => (automation as V2Automation).rules.find(item => item.id === id)!;
-
-/** The maintained entries whose only blocker was chat benefits (G3b2); share-the-burden's transfer is G3c's. */
-const ROWS: [string, Category, string][] = [['classes.json', 'classes', 'bard-troubadour-specialization'], ['classes.json', 'classes', 'bard-wordsmith-foundation'],
-  ['consumables.json', 'consumables', 'hopehold-flare'], ['consumables.json', 'consumables', 'bottled-song'], ['consumables.json', 'consumables', 'ciscan-fog-bottle'],
-  ['domain-cards.json', 'domain-cards', 'battle-cry'], ['domain-cards.json', 'domain-cards', 'critical-inspiration'], ['domain-cards.json', 'domain-cards', 'healing-field'],
-  ['domain-cards.json', 'domain-cards', 'lean-on-me'], ['domain-cards.json', 'domain-cards', 'lead-by-example'], ['domain-cards.json', 'domain-cards', 'rousing-strike'],
-  ['domain-cards.json', 'domain-cards', 'weave-the-flesh'], ['items.json', 'items', 'arcane-prism'], ['items.json', 'items', 'heros-helm'],
-  ['weapons.json', 'weapons', 'singing-sword'], ['weapons.json', 'weapons', 'staff-of-augma'], ['domain-cards.json', 'domain-cards', 'bloodbath'],
-  ['domain-cards.json', 'domain-cards', 'sanguine-feast']];
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('G3b2 conversion', () => {
-  it('converts the chat-benefit entries, and the shared fixture is what the converter produces', () => {
-    for (const [file, category, id] of ROWS) {
-      const raw = liveCatalog(file) as Record<string, unknown>;
-      const { legacy } = loadCatalogSources({ ...raw, entries: [entry(file, id)] });
-      expect(legacy.map(item => item.diagnostics[0]?.message), id).toEqual([]);
-      void category;
-    }
+describe('catalog claim rules', () => {
+  it('keeps the shared fixture equal to the catalog entries\' automation', () => {
     for (const item of fixture.converted) {
-      const converted = convert(item.category, entry(item.file, item.id));
-      const automation = item.feature ? converted.features!.find(feature => feature.name === item.feature)!.automation : converted.automation;
+      const found = entry(item.file, item.id);
+      const automation = item.feature ? found.features!.find(feature => feature.name === item.feature)!.automation : found.automation;
       expect(automation, item.id).toEqual(item.automation);
     }
-    // Share the Burden's Stress transfer to the inviting character is G3c's (g3c-transfer.test.ts).
   });
 
-  it('turns each benefit into a claim rule the inviting rule names, with v1\'s claim limits as trigger and invitation fields', () => {
-    const helm = convert('items', entry('items.json', 'heros-helm'));
+  it('turns each benefit into a claim rule the inviting rule names, with the claim limits as trigger and invitation fields', () => {
+    const helm = entry('items.json', 'heros-helm');
     expect(rule(helm.automation, 'trigger-helm').invite).toEqual({ rules: ['trigger-helm-claim-hope'], allowSourceOwner: true });
-    const staff = convert('weapons', entry('weapons.json', 'staff-of-augma'));
+    const staff = entry('weapons.json', 'staff-of-augma');
     const catalytic = rule(staff.automation, 'trigger-catalytic-claim-catalytic');
     expect(catalytic.trigger).toEqual({ type: 'claim', exclusive: true });
-    // v1's host applies a claimed effect with host stacking; its single-use bonus is G3a's prepared option.
+    // The claimed effect applies with host stacking; its single-use bonus is a prepared option.
     expect(catalytic.steps).toEqual([expect.objectContaining({ type: 'applyEffect', effect: expect.objectContaining({ key: 'Catalytic', stacking: 'replaceSource',
       automation: { rules: [expect.objectContaining({ id: 'prepared-0' })] } }) })]);
-    const converted = convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [{ id: 'x', name: 'X',
-      automation: { actions: [{ id: 'use', label: 'Use', chatBenefitLimit: 2, excludeSourceActor: true, chatBenefits: [
-        { id: 'pay', label: 'Pay', cost: { stress: 1 }, sourceOnly: true, texts: { chatButton: 'Pay up' }, report: { text: 'Paid.' },
-          steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }] }] } }] }).entries[0].automation;
-    expect(rule(converted, 'action-use').invite).toEqual({ rules: ['action-use-claim-pay'], maxClaims: 2, excludeSourceActor: true });
-    expect(rule(converted, 'action-use-claim-pay')).toEqual({ id: 'action-use-claim-pay', label: 'Pay', trigger: { type: 'claim', sourceOnly: true },
-      // Task TX3a: the claim report's title, its label as shown before it was required.
-      texts: { chatButton: 'Pay up', reportTitle: 'Pay' }, steps: [{ type: 'spend', resource: { track: 'stress' }, amount: 1 },
-        { type: 'change', operation: 'gain', resource: { track: 'hope' }, amount: 1 }, { type: 'report', text: 'Paid.' }] });
-  });
-
-  it('rejects what v1 offers elsewhere or keeps apart', () => {
-    const reject = (automation: Record<string, unknown>, category: Category = 'domain-cards') => () =>
-      convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category, entries: [{ id: 'x', name: 'X', automation }] });
-    // v1 offers an action roll's benefits on the roll's card; v2 invites from the run's report, which follows the roll.
-    const rolled = reject({ actions: [{ id: 'use', label: 'Use', actionRoll: { trait: 'spellcast' }, chatBenefits: [{ id: 'b', label: 'B', steps: [] }] }] })();
-    expect(rule(rolled.entries[0].automation, 'action-use')).toMatchObject({ invite: { rules: ['action-use-claim-b'] },
-      steps: [expect.objectContaining({ type: 'requestRoll' })] });
-    // A paid claim that clears HP first clears it and refuses the claim when nothing was cleared, before it pays (v1's check).
-    const paid = reject({ actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B', cost: { stress: 1 },
-      steps: [{ op: 'clear', resource: 'hp', amount: 1 }] }] }] })();
-    expect(rule(paid.entries[0].automation, 'action-use-claim-b').steps).toEqual([
-      { type: 'change', operation: 'clear', resource: { track: 'hp' }, amount: 1, as: 'claimedHp' },
-      { type: 'require', when: { expr: 'results.claimedHp > 0' }, unavailable: 'There is no recoverable HP to clear. No Stress was marked.' },
-      { type: 'spend', resource: { track: 'stress' }, amount: 1 }]);
-    // D2-b (G3x): an effect a benefit and the source's own action both apply converts; a claim's effect is per inviting character.
-    const ward = { name: 'Ward', kind: 'buff' };
-    expect(reject({ actions: [{ id: 'use', label: 'Use', steps: [{ op: 'effect', effect: ward }],
-      chatBenefits: [{ id: 'b', label: 'B', steps: [{ op: 'effect', effect: ward }] }] }] })).not.toThrow();
-    expect(reject({ actions: [{ id: 'use', label: 'Use', allowSourceOwner: true }] })).toThrow(/only beside chatBenefits/);
-    expect(reject({ actionBenefits: { 'feat:Rally': [{ id: 'b', label: 'B', steps: [] }] } })).toThrow(/class features/);
-    expect(reject({ actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B', cost: { hp: 1 },
-      steps: [{ op: 'clear', resource: 'hp', amount: 1 }] }] }] })).toThrow(/no HP can be recovered/);
-    expect(reject({ actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B', steps: [{ op: 'gain', resource: 'favor', amount: 1 }] }] }] }))
-      .toThrow(/core tracks/);
   });
 });
 
@@ -136,7 +79,7 @@ function hostReport(source: string, name: string, kind: string, category: Catego
       sources: { [source]: { name, kind, category, automation: { rules } } } } };
 }
 
-describe('G3b2 invitations and claims on the sheet', () => {
+describe('invitations and claims on the sheet', () => {
   it('names the inviting rule on its report, and the batch carries it to the host', async () => {
     installFakeDom();
     const card = fixture.converted.find(item => item.id === 'battle-cry')!;
@@ -147,12 +90,12 @@ describe('G3b2 invitations and claims on the sheet', () => {
     const commit = vi.fn(async (_request: V2CommitRequest) => true);
     expect(await v2RunAction(c, { commit, commitReports: true }, { sourceKey: key, ruleId: 'action-use', changed: 'Battle Cry', rowLabel: 'Battle Cry' })).toBe('');
     const request = commit.mock.calls[0][0];
-    // v1's host reports an action that offers benefits without other lines as "Used <label>.".
+    // An action that offers benefits without other lines reports "Used <label>.".
     expect(request.reports).toEqual([expect.objectContaining({ lines: ['Used Battle Cry.'], invite: { rule: 'action-use', source: key } })]);
     expect(buildRequestBatch(request, { self: 'caster' }).reports).toEqual([expect.objectContaining({ invite: { rule: 'action-use', source: key } })]);
   });
 
-  it('runs the claim rule for the claimant, as v1\'s host applies the benefit, and sends the claim with the commit', async () => {
+  it('runs the claim rule for the claimant and sends the claim with the commit', async () => {
     installFakeDom();
     const card = fixture.converted.find(item => item.id === 'battle-cry')!;
     const message = hostReport('cry-v2', 'Battle Cry', 'card', 'domain-cards', card.automation, ['action-use-claim-battle-cry']);
@@ -165,7 +108,7 @@ describe('G3b2 invitations and claims on the sheet', () => {
     expect(await claim.run()).toEqual({ claimed: true });
     const request = commit.mock.calls[0][0];
     expect(request.claim).toEqual({ message: { id: 41, ts: 410 }, benefit: 'action-use-claim-battle-cry' });
-    // v1: clear 1 Stress and gain 1 Hope on the claimant's sheet, titled by the benefit's label.
+    // Clear 1 Stress and gain 1 Hope on the claimant's sheet, titled by the benefit's label.
     expect(request.runs[0].result.operations).toEqual([
       expect.objectContaining({ type: 'change', operation: 'clear', before: 3, after: 2 }),
       expect.objectContaining({ type: 'change', operation: 'gain', before: 2, after: 3 })]);
@@ -173,19 +116,23 @@ describe('G3b2 invitations and claims on the sheet', () => {
     const batch = buildRequestBatch(request, { self: 'ally' });
     expect(batch).toMatchObject({ actorId: 'ally', source: { key: 'cry-v2', name: 'Battle Cry' }, rule: 'action-use-claim-battle-cry',
       sources: { 'cry-v2': { expected: null, kind: 'card', name: 'Battle Cry' } }, claim: request.claim });
-    // A claim reaches the host even when it changes nothing, so the host can refuse it as v1 does.
+    // A claim reaches the host even when it changes nothing, so the host can refuse it.
     const transport = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
     await commitBatch({ ...batch, operations: [] }, transport);
     expect(transport).toHaveBeenCalledOnce();
   });
 
-  it('disables a paid claim the claimant cannot pay, as v1\'s button does', async () => {
+  it('disables a paid claim the claimant cannot pay', async () => {
     installFakeDom();
-    const v1: ChatBenefit = { id: 'pay', label: 'Pay', cost: { stress: 1 }, steps: [{ op: 'gain', resource: 'hope', amount: 1 }] };
-    const automation = convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [{ id: 'x', name: 'X',
-      automation: { actions: [{ id: 'use', label: 'Use', chatBenefits: [v1] }] } }] }).entries[0].automation as V2Automation;
+    // The card "X": its action "Use" invites the claim "Pay" (mark 1 Stress to gain 1 Hope).
+    const automation = { rules: [
+      { id: 'action-use', label: 'Use', trigger: { type: 'action' }, steps: [], invite: { rules: ['action-use-claim-pay'] },
+        texts: { button: 'Use', reportTitle: 'X - Use' } },
+      { id: 'action-use-claim-pay', label: 'Pay', trigger: { type: 'claim' }, steps: [{ type: 'spend', resource: { track: 'stress' }, amount: 1 },
+        { type: 'change', operation: 'gain', resource: { track: 'hope' }, amount: 1 }], texts: { chatButton: 'Pay', reportTitle: 'Pay' } },
+    ] } as unknown as V2Automation;
     const message = hostReport('x1', 'X', 'card', 'domain-cards', automation, ['action-use-claim-pay']);
-    // v1's button was disabled with every Stress marked and enabled with free Stress (v1 retired, task M2).
+    // The button is disabled with every Stress marked and enabled with free Stress.
     for (const [stress, blocked] of [[6, true], [2, false]] as const) {
       const c = sheet(2, stress);
       expect(syncAutomationState(c)).toBeUndefined();
@@ -196,7 +143,7 @@ describe('G3b2 invitations and claims on the sheet', () => {
 
   it('applies a claimed effect with host stacking from the inviting source', async () => {
     installFakeDom();
-    const staff = convert('weapons', entry('weapons.json', 'staff-of-augma'));
+    const staff = entry('weapons.json', 'staff-of-augma');
     const message = hostReport('staff-1', 'Staff of Augma', 'weapon', 'weapons', staff.automation as unknown as V2Automation, ['trigger-catalytic-claim-catalytic']);
     const c = sheet(2, 3);
     expect(syncAutomationState(c)).toBeUndefined();
@@ -208,7 +155,7 @@ describe('G3b2 invitations and claims on the sheet', () => {
   });
 });
 
-describe('G3b2 chat buttons', () => {
+describe('claim chat buttons', () => {
   function host(claim: V2Claim): { host: RollButtonHost; bus: SheetBus } {
     const bus = new SheetBus();
     bus.v2Claim = vi.fn(async () => claim);
@@ -217,7 +164,7 @@ describe('G3b2 chat buttons', () => {
     playerId: 'ally-player', supportsPartyFeatures: () => true, sessionId: () => 'session' } };
   }
 
-  it('runs a v2 option through the claimant\'s sheet instead of v1\'s claim request', async () => {
+  it('runs a v2 option through the claimant\'s sheet', async () => {
     installFakeDom();
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
@@ -228,7 +175,7 @@ describe('G3b2 chat buttons', () => {
     const box = rollButtons(message, claimHost) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     const option = message.actionBenefits!.options[0];
-    // The button reads as v1's: the benefit's chat text (task TX3a: the label, filled as texts.chatButton).
+    // The button reads the benefit's chat text (its label, filled as texts.chatButton).
     expect(box.buttons().map(button => button.text())).toEqual([actionButtonText(option.texts!.chatButton!, { source: 'Hero', label: option.label, actor: 'Hero' }, '')]);
     await box.buttons()[0].click();
     expect(bus.v2Claim).toHaveBeenCalledWith({ id: 41, ts: 410, claims: message.actionBenefits }, 'action-use-claim-battle-cry');
@@ -238,7 +185,7 @@ describe('G3b2 chat buttons', () => {
     expect(box.buttons()).toHaveLength(0);
   });
 
-  it('shows the inviting source on hover of a v2 claim button, like v1', async () => {
+  it('shows the inviting source on hover of a v2 claim button', async () => {
     installFakeDom();
     const card = fixture.converted.find(item => item.id === 'battle-cry')!;
     const message = { ...hostReport('cry-hover', 'Battle Cry', 'card', 'domain-cards', card.automation, ['action-use-claim-battle-cry']),
@@ -295,10 +242,10 @@ async function claimBatch(item: ClaimCase): Promise<Record<string, unknown>> {
     name = item.sourceName!;
     automation = fixture.authored[item.authored];
   } else {
-    const converted = convert(item.category, entry(item.file!, item.id!));
-    const feature = item.feature ? converted.features!.find(candidate => candidate.name === item.feature)! : undefined;
-    name = feature?.name ?? converted.name;
-    automation = (feature ?? converted).automation as unknown as V2Automation;
+    const found = entry(item.file!, item.id!);
+    const feature = item.feature ? found.features!.find(candidate => candidate.name === item.feature)! : undefined;
+    name = feature?.name ?? found.name;
+    automation = (feature ?? found).automation as unknown as V2Automation;
   }
   // The host keys a report's source by the inviting character and its instance key.
   const key = `claim:${item.caster ?? 'caster'}:${item.instance}`;
@@ -325,8 +272,8 @@ async function claimBatch(item: ClaimCase): Promise<Record<string, unknown>> {
   }
 }
 
-describe('G3b2 claim batches shared with the host test', () => {
-  it('are what the claimant\'s sheet sends for the converted claim rule', async () => {
+describe('claim batches shared with the host test', () => {
+  it('are what the claimant\'s sheet sends for the entry\'s claim rule', async () => {
     expect(fixture.claims.map(item => item.name)).toEqual(expect.arrayContaining(['rousing-strike', 'healing-field', 'bottled-song']));
     for (const item of fixture.claims) expect(await claimBatch(item), item.name).toEqual(item.batch);
   });

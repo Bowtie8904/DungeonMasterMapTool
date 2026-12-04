@@ -1,0 +1,29 @@
+{
+ "mend": {
+  "rules": [
+   {
+    "id": "action-mend",
+    "label": "Mend",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Mend",
+     "reportTitle": "{source} - Mend"
+    }
+   }
+  ]
+ }
+}

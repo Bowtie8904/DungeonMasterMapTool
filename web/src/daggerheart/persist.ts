@@ -26,8 +26,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
     }
   };
   // Class, heritage, transformation and domain card rules are shared content and follow the compendium on every load.
-  // Equipment keeps its own (GM-authored) mechanics; only a missing image is taken from the compendium. Task M2: v1 rest and
-  // damage-mitigation metadata is no longer merged into v1 rows.
+  // Equipment keeps its own (GM-authored) mechanics; only a missing image is taken from the compendium. V1 rest and
   const restMetadata = (category: string, items: Array<{ name: string; image?: string; automation?: import('../automation-v2/schema').Automation }>) => {
     for (const item of items) {
       if ('catalog' in item) continue;
@@ -53,7 +52,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   const classes = new Set([c.className, ...multiclassesOf(c).map((m) => m.className)]);
   const subclasses = new Set([c.subclass, ...multiclassesOf(c).map((m) => m.subclass.replace(/^[^:]+:\s*/, ''))]);
   // Old elemental cards had one "Fire" feature containing all four elements.
-  // Task TX4: rows are matched to their entries by their origins, never by their shown source text.
+  // Rows are matched to their entries by their origins, never by their shown source text.
   c.features = c.features.filter(f => { const origin = featureOrigin(f);
     return !(f.name === 'Fire' && (origin?.kind === 'subclass' ? origin.name : origin?.subclass) === 'Warden of the Elements'); });
   for (const f of [...c.features, ...c.heritage]) {
@@ -280,7 +279,7 @@ export type SheetSave = (() => void) & {
   accept: (state: CommittedSheetState) => boolean;
   action: (request: FeatureRequest, rebase?: (sheet: CharacterSheet) => FeatureRequest) => Promise<void>;
   /**
-   * Task G3h: sets the one listener called after each successful save of a local change with the sheet as it was last saved or
+   * Sets the one listener called after each successful save of a local change with the sheet as it was last saved or
    * accepted from the host (the browser's watch rule producer compares it with the current sheet). Undefined clears it.
    */
   onSaved?: (listener: ((previous: CharacterSheet) => void) | undefined) => void;
@@ -419,7 +418,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     syncState();
     const initial = JSON.stringify(c);
     if (initial === last) return;
-    // Task G3h: the state the saved change starts from, for the browser's watch rules; a merged conflict moves it to the host's
+    // The state the saved change starts from, for the browser's watch rules; a merged conflict moves it to the host's
     // sheet the change was merged onto, so an edge the host already saw is not crossed twice.
     let previous = last || baseline;
     const operation = async () => {
@@ -463,7 +462,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     };
     saving = operation();
     try { await saving; } finally { saving = undefined; }
-    // Task G3h: the browser's watch rules see the saved change (the listener runs them and commits through the host). They run
+    // The browser's watch rules see the saved change (the listener runs them and commits through the host). They run
     // in a later task, after this flush resolved, so nothing awaiting the flush (a roll) waits for them.
     const listener = savedListener;
     const saved = last;

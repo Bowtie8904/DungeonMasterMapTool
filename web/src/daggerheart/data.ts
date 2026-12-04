@@ -85,7 +85,7 @@ export interface InventoryItem {
   pairedWeapon?: string;
   image?: string;
   witchTalisman?: { sourceActorId: string; activationId: string };
-  /** Task Z1: the host-created item of an itemHolder linked grant (\Effect.linked\); it moves only by an inventory transfer. */
+  /** The host-created item of an itemHolder linked grant (\Effect.linked\); it moves only by an inventory transfer. */
   linkedItem?: { sourceActorId: string; grantId: string };
   catalog?: CatalogLink;
   name: string;
@@ -130,7 +130,7 @@ export interface Feature {
   instanceId?: string;
   catalog?: CatalogLink;
   source: string;
-  /** Task TX4: where the row comes from, as data; the shown `source` text is never read to decide anything. */
+  /** Where the row comes from, as data; the shown `source` text is never read to decide anything. */
   origin?: FeatureOrigin;
   name: string;
   text: string;
@@ -333,7 +333,7 @@ export const TRAIT_ORDER: TraitName[] = ['Agility', 'Strength', 'Finesse', 'Inst
 
 /**
  * `Weapon.generated` of the active weapon a source grants while no other weapon is active (v1 `unarmedWeapon`, v2
- * `generatedWeapon`, task F4). The saved value predates F4, when only one feature granted such a weapon; it marks any
+ * `generatedWeapon`). The saved value predates F4, when only one feature granted such a weapon; it marks any
  * source-granted weapon and is kept so saved sheets and older clients read it unchanged.
  */
 export const SOURCE_WEAPON = 'brawler';
@@ -480,7 +480,7 @@ export function normalizeSheet(stored: Partial<CharacterSheet>, name: string): C
   const sheet = { ...base, ...stored } as CharacterSheet;
   if (!stored.mancer) sheet.mancer = { done: true };
   migrateVitality(sheet);
-  // Task TX4 (legacy read, rows stored before it): a class or heritage row without an origin gets the one its source text named.
+  // A class or heritage row without an origin gets the one its source text named.
   fillLegacyOrigins(sheet.features);
   fillLegacyOrigins(sheet.heritage);
   syncDeathState(sheet);

@@ -1,0 +1,1328 @@
+{
+ "action requiresZeroHope": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current == 0"
+      },
+      "unavailable": "Requires zero Hope"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "option requiresZeroHope": {
+  "rules": [
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current == 0"
+      },
+      "unavailable": "Requires zero Hope"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "trigger requiresZeroHope": {
+  "rules": [
+   {
+    "id": "trigger-t",
+    "label": "React",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current == 0"
+      },
+      "unavailable": "Requires zero Hope"
+     }
+    ],
+    "texts": {
+     "chatButton": "React",
+     "reportTitle": "Ward - React"
+    }
+   }
+  ]
+ },
+ "action minimumHope": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current >= 2"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "option minimumHope": {
+  "rules": [
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current >= 2"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "trigger minimumHope": {
+  "rules": [
+   {
+    "id": "trigger-t",
+    "label": "React",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current >= 2"
+      },
+      "unavailable": "Not enough Hope"
+     }
+    ],
+    "texts": {
+     "chatButton": "React",
+     "reportTitle": "Ward - React"
+    }
+   }
+  ]
+ },
+ "action loadoutDomain": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "loadoutCount(\"Blade\") >= 1"
+      },
+      "unavailable": "Requires more matching domain cards in the active loadout"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "option loadoutDomain": {
+  "rules": [
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "condition": {
+     "expr": "(loadoutCount(\"Blade\") >= 1)"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "trigger loadoutDomain": {
+  "rules": [
+   {
+    "id": "trigger-t",
+    "label": "React",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [],
+    "condition": {
+     "expr": "(loadoutCount(\"Blade\") >= 1)"
+    },
+    "texts": {
+     "chatButton": "React",
+     "reportTitle": "Ward - React"
+    }
+   }
+  ]
+ },
+ "action requiresFeature": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(hasSheetFeature(\"Needed\"))"
+    },
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "option requiresFeature": {
+  "rules": [
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "condition": {
+     "expr": "(hasFeature(\"Needed\"))"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "trigger requiresFeature": {
+  "rules": [
+   {
+    "id": "trigger-t",
+    "label": "React",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasFeature(\"Needed\")"
+      },
+      "unavailable": "Required feature is not available"
+     }
+    ],
+    "texts": {
+     "chatButton": "React",
+     "reportTitle": "Ward - React"
+    }
+   }
+  ]
+ },
+ "action excludesFeature": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasFeature(\"Rival\")"
+      },
+      "unavailable": "This option has been replaced by another feature"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "option excludesFeature": {
+  "rules": [
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "condition": {
+     "expr": "(!hasFeature(\"Rival\"))"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "trigger excludesFeature": {
+  "rules": [
+   {
+    "id": "trigger-t",
+    "label": "React",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasFeature(\"Rival\")"
+      },
+      "unavailable": "This option has been replaced by another feature"
+     }
+    ],
+    "texts": {
+     "chatButton": "React",
+     "reportTitle": "Ward - React"
+    }
+   }
+  ]
+ },
+ "action requiresEffect": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Focus\")"
+      },
+      "unavailable": "Required effect is not active"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "option requiresEffect": {
+  "rules": [
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "condition": {
+     "expr": "(hasEffect(\"Focus\"))"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "trigger requiresEffect": {
+  "rules": [
+   {
+    "id": "trigger-t",
+    "label": "React",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [],
+    "condition": {
+     "expr": "(hasEffect(\"Focus\"))"
+    },
+    "texts": {
+     "chatButton": "React",
+     "reportTitle": "Ward - React"
+    }
+   }
+  ]
+ },
+ "action excludesEffect": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasEffect(\"Dazed\")"
+      },
+      "unavailable": "Effect is already active"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "option excludesEffect": {
+  "rules": [
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "condition": {
+     "expr": "(!hasEffect(\"Dazed\"))"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "trigger excludesEffect": {
+  "rules": [
+   {
+    "id": "trigger-t",
+    "label": "React",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasEffect(\"Dazed\")"
+      },
+      "unavailable": "Effect is already active"
+     }
+    ],
+    "texts": {
+     "chatButton": "React",
+     "reportTitle": "Ward - React"
+    }
+   }
+  ]
+ },
+ "action requiresResource": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "charge",
+      "label": "Charge",
+      "initial": 0,
+      "pool": "charge",
+      "max": 3
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "resources[\"charge\"] > 0"
+      },
+      "unavailable": "Requires Charge"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "option requiresResource": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "charge",
+      "label": "Charge",
+      "initial": 0,
+      "pool": "charge",
+      "max": 3
+     }
+    ]
+   },
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "condition": {
+     "expr": "(resources[\"charge\"] > 0)"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "trigger requiresResource": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "charge",
+      "label": "Charge",
+      "initial": 0,
+      "pool": "charge",
+      "max": 3
+     }
+    ]
+   },
+   {
+    "id": "trigger-t",
+    "label": "React",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [],
+    "condition": {
+     "expr": "(resources[\"charge\"] > 0)"
+    },
+    "texts": {
+     "chatButton": "React",
+     "reportTitle": "Ward - React"
+    }
+   }
+  ]
+ },
+ "action resourceEmpty": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "charge",
+      "label": "Charge",
+      "initial": 0,
+      "pool": "charge",
+      "max": 3
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "resources[\"charge\"] == 0"
+      },
+      "unavailable": "Only while Charge is empty"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "option resourceEmpty": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "charge",
+      "label": "Charge",
+      "initial": 0,
+      "pool": "charge",
+      "max": 3
+     }
+    ]
+   },
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "condition": {
+     "expr": "(resources[\"charge\"] == 0)"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "trigger resourceEmpty": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "charge",
+      "label": "Charge",
+      "initial": 0,
+      "pool": "charge",
+      "max": 3
+     }
+    ]
+   },
+   {
+    "id": "trigger-t",
+    "label": "React",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [],
+    "condition": {
+     "expr": "(resources[\"charge\"] == 0)"
+    },
+    "texts": {
+     "chatButton": "React",
+     "reportTitle": "Ward - React"
+    }
+   }
+  ]
+ },
+ "action minimumHope 2, Stress cost 3": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current >= 2"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 3
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "action requiresZeroHope, one use per long rest": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current == 0"
+      },
+      "unavailable": "Requires zero Hope"
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "action requiresFeature Lineage": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use Ward",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(hasSheetFeature(\"Lineage\"))"
+    },
+    "texts": {
+     "button": "Use Ward",
+     "reportTitle": "Ward - Use Ward"
+    }
+   }
+  ]
+ },
+ "option minimumHope 3, Stress cost 9": {
+  "rules": [
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current >= 3"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 9
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "option minimumHope 2, one use per long rest": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current >= 2"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "option requiresZeroHope, Stress cost 9": {
+  "rules": [
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current == 0"
+      },
+      "unavailable": "Requires zero Hope"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 9
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "option minimumHope 2, Stress cost 9": {
+  "rules": [
+   {
+    "id": "option-o",
+    "label": "Boost",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current >= 2"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 9
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "o"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Boost",
+     "applied": "Ward - Boost"
+    }
+   }
+  ]
+ },
+ "trigger minimumHope 2, Stress cost 9": {
+  "rules": [
+   {
+    "id": "trigger-t",
+    "label": "React",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current >= 2"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 9
+     }
+    ],
+    "texts": {
+     "chatButton": "React",
+     "reportTitle": "Ward - React"
+    }
+   }
+  ]
+ },
+ "trigger minimumHope 2, one use per long rest": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "trigger-t",
+    "label": "React",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current >= 2"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "chatButton": "React",
+     "reportTitle": "Ward - React"
+    }
+   }
+  ]
+ }
+}

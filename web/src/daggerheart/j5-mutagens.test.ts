@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet, TRAIT_ORDER, type CharacterSheet } from './data';
 import { derivedStats, syncDerived, traitTotal, type RestKind } from './engine';
@@ -14,13 +14,12 @@ import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import { openRestDialog } from './rest-view';
 import type { Automation, Rule, Step } from '../automation-v2/schema';
 
-// Task J5: Blood Hunter's Mutagens (v1 `ActionDef.mutagens`) as a v2 downtime action with `choose`, `branch`, `applyEffect` and `spend`
-// steps, and `EffectDef.lockedHp` as a generic effect field. The live catalog entry is compared with its v1 original through the rest
-// (the same picks and dice leave the same sheet), including v1's rest order: the previous brew's HP lock is released before the
-// healing, the brew comes after the rest's refresh (its effects survive it, its HP cost is no recovery change) and the move has a
-// slot of its own beside the two moves. v1's rest is retired (task M2): what it left is kept as literals (V1_RESTS, the shared fixture).
+// Blood Hunter's Mutagens as a v2 downtime action with `choose`, `branch`, `applyEffect` and `spend` steps, and `lockedHp` as a
+// generic effect field. The live catalog entry is rested with fixed picks and dice and the sheet compared with the expected results
+// (EXPECTED_RESTS, the shared fixture), including the rest order: the previous brew's HP lock is released before the healing, the
+// brew comes after the rest's refresh (its effects survive it, its HP cost is no recovery change) and the move has a slot of its own
+// beside the two moves.
 
-const v1Catalog = JSON.parse(v1CatalogText('classes')) as CompendiumFile;
 const liveCatalog = JSON.parse(liveCatalogText('classes')) as CompendiumFile;
 const STAGES = ['foundation', 'specialization', 'mastery'];
 
@@ -52,7 +51,7 @@ const brewPick = (brew: Brew): RestPick =>
 const rest = (brew: Brew | undefined, moves: string[] = []): RestPick[] =>
   [{ move: moves[0] ?? '' }, { move: moves[1] ?? '' }, ...brew ? [brewPick(brew)] : []];
 
-/** What a rest leaves, compared with what v1's rest left. */
+/** What a rest leaves, compared with the expected result. */
 function state(c: CharacterSheet) {
   const { evasion, major, severe } = derivedStats(c);
   return { hp: c.hp.on, stress: c.stress.on, hope: c.hope.on, armor: c.armorTrack.on, permanentHp: c.permanentHp, floor: hpHealingFloor(c),
@@ -60,29 +59,29 @@ function state(c: CharacterSheet) {
     effects: c.effects.map(effect => [effect.name, effect.until, effect.lockedHp ?? 0]).sort((a, b) => String(a[0]).localeCompare(String(b[0]))) };
 }
 
-/** Takes the rests on the live sheet with fixed dice and compares the sheet and dice after each with what v1's rest left (`key`). */
+/** Takes the rests on the live sheet with fixed dice and compares the sheet and dice after each with the expected result (`key`). */
 function compare(key: string, kinds: RestKind[], steps: Array<{ brew?: Brew; moves?: string[] }>, setup: (c: CharacterSheet) => void = () => undefined, stages = STAGES) {
   const v2 = live(stages);
   setup(v2);
   syncDerived(v2);
   steps.forEach((step, i) => {
     const r2 = resolveRest(v2, kinds[i], rest(step.brew, step.moves), {}, () => 4);
-    expect({ ...state(v2), dice: r2.dice }, `${key} rest ${i + 1}`).toEqual(V1_RESTS[key][i]);
+    expect({ ...state(v2), dice: r2.dice }, `${key} rest ${i + 1}`).toEqual(EXPECTED_RESTS[key][i]);
   });
   return { v2 };
 }
 
-// ---- what v1's rest left (v1 retired, task M2) ----
-const V1_SLOTS: Record<string, unknown> = {
+// ---- the expected results ----
+const EXPECTED_SLOTS: Record<string, unknown> = {
   short: [['Move 1', ['Tend to Wounds (1d4+Tier HP)', 'Clear Stress (1d4+Tier)', 'Repair Armor (1d4+Tier Armor Slots)', 'Prepare (alone): gain 1 Hope', 'Prepare (with others): gain 2 Hope']], ['Move 2', ['Tend to Wounds (1d4+Tier HP)', 'Clear Stress (1d4+Tier)', 'Repair Armor (1d4+Tier Armor Slots)', 'Prepare (alone): gain 1 Hope', 'Prepare (with others): gain 2 Hope']], ['Additional move (Mutagens: Mutagens)', ['Mutagens: Mutagens']]],
   long: [['Move 1', ['Prepare (alone): gain 1 Hope', 'Prepare (with others): gain 2 Hope', 'Tend to All Wounds (clear all HP)', 'Clear All Stress', 'Repair All Armor', 'Work on a Project']], ['Move 2', ['Prepare (alone): gain 1 Hope', 'Prepare (with others): gain 2 Hope', 'Tend to All Wounds (clear all HP)', 'Clear All Stress', 'Repair All Armor', 'Work on a Project']], ['Additional move (Mutagens: Mutagens)', ['Mutagens: Mutagens']]],
 };
-const V1_CHOICES = {
+const EXPECTED_CHOICES = {
   foundation: { benefits: ['celerity', 'durable', 'hunter-senses'], maxBenefits: 1, traitBonus: 1 },
   full: { benefits: ['celerity', 'durable', 'hunter-senses', 'nerves-of-steel', 'rapidity', 'ironskin', 'aetherblood', 'fury', 'steelflesh'], maxBenefits: 2, traitBonus: 2 },
 };
-/** The sheet (see `state`) and the dice v1's rest left after each rest of a `compare`, by its key. */
-const V1_RESTS: Record<string, unknown[]> = {
+/** The sheet (see `state`) and the dice after each rest of a `compare`, by its key. */
+const EXPECTED_RESTS: Record<string, unknown[]> = {
   'two-short': [
     { hp: 1, stress: 0, hope: 6, armor: 0, permanentHp: 0, floor: 1, recoverable: 0, traits: [2, -2, 0, 0, 0, 0], evasion: 0, major: 4, severe: 5, effects: [['Ironskin', 'rest', 0], ['Mutagens', 'rest', 0], ['Steelflesh', 'rest', 0], ['Volatile Toxins', 'rest', 1]], dice: [] },
     { hp: 0, stress: 0, hope: 6, armor: 0, permanentHp: 0, floor: 0, recoverable: 0, traits: [0, 0, 0, 0, 0, 0], evasion: 0, major: 1, severe: 2, effects: [], dice: [{ line: 0, expression: '1d4+1', value: 4, resource: 'hp', recovery: 0, cleared: 1 }] },
@@ -124,9 +123,9 @@ const V1_RESTS: Record<string, unknown[]> = {
     { hp: 1, stress: 0, hope: 6, armor: 0, permanentHp: 0, floor: 1, recoverable: 0, traits: [2, -2, 0, 0, 0, 0], evasion: 1, major: 1, severe: 2, effects: [['Durable', 'rest', 0], ['Mutagens', 'rest', 0], ['Rapidity', 'rest', 0], ['Volatile Toxins', 'rest', 1]], dice: [] },
   ],
 };
-const V1_RUNNING_EFFECTS = [['Celerity', 'rest'], ['Mutagens', 'rest'], ['Nerves of Steel', 'rest'], ['Volatile Toxins', 'rest']];
+const EXPECTED_RUNNING_EFFECTS = [['Celerity', 'rest'], ['Mutagens', 'rest'], ['Nerves of Steel', 'rest'], ['Volatile Toxins', 'rest']];
 
-describe('J5: the converted Mutagens entry', () => {
+describe('the Mutagens entry', () => {
   it('is a live v2 downtime action with its own slot, asked choices and the HP lock as a field', () => {
     const feature = liveCatalog.entries.find(e => e.id === 'blood-hunter-order-of-the-mutant-foundation')!.features!.find(f => f.name === 'Mutagens')!;
     expect(isV2(feature.automation)).toBe(true);
@@ -144,15 +143,12 @@ describe('J5: the converted Mutagens entry', () => {
     };
     walk(rule.steps);
     expect(toxins).toEqual([expect.objectContaining({ name: 'Volatile Toxins', kind: 'debuff', duration: 'rest', lockedHp: 1 })]);
-    // The v1 original stays converted-from: the archive holds it, the v1 catalog fixture reads it.
-    const original = v1Catalog.entries.find(e => e.id === 'blood-hunter-order-of-the-mutant-foundation')!.features!.find(f => f.name === 'Mutagens')!;
-    expect(isV2(original.automation)).toBe(false);
   });
 
   it('offers the same slots, with the brew in a slot of its own that holds only that move', () => {
     const v2 = live();
     const view = (c: CharacterSheet, kind: RestKind) => restSlots(c, kind).map(slot => [slot.label, slot.moves.map(move => move.label)]);
-    for (const kind of ['short', 'long'] as const) expect(view(v2, kind)).toEqual(V1_SLOTS[kind]);
+    for (const kind of ['short', 'long'] as const) expect(view(v2, kind)).toEqual(EXPECTED_SLOTS[kind]);
     expect(restSlots(v2, 'long')[2].moves.map(move => move.id)).toEqual([V2_MOVE]);
     // The foundation alone: the third slot is there too, and it cannot be used by any other move.
     const foundation = hunter(liveCatalog, ['foundation']);
@@ -160,12 +156,12 @@ describe('J5: the converted Mutagens entry', () => {
     expect(() => resolveRest(foundation, 'short', [{ move: '' }, { move: '' }, { move: 'prepare' }])).toThrow('not available');
   });
 
-  it('asks the same questions as v1 offers: benefits by feature, the maximum and the trait bonus', () => {
+  it('asks the questions: benefits by feature, the maximum and the trait bonus', () => {
     const base = hunter(liveCatalog, ['foundation']);
     const full = hunter(liveCatalog);
     const questions = (c: CharacterSheet) => v2RestQuestions(c, v2RestRule(c, 'feat:Mutagens|action-use')!);
-    // v1's mutagenChoices: the benefits of the foundation, then of every stage, at most 1 and 2 of them, a +2/-2 trait swap.
-    for (const [c, choices] of [[base, V1_CHOICES.foundation], [full, V1_CHOICES.full]] as const) {
+    // The benefits of the foundation, then of every stage, at most 1 and 2 of them, a +2/-2 trait swap.
+    for (const [c, choices] of [[base, EXPECTED_CHOICES.foundation], [full, EXPECTED_CHOICES.full]] as const) {
       const [increase, decrease, benefits] = questions(c);
       expect([increase.options.length, increase.min, increase.max]).toEqual([6, 1, 1]);
       expect([decrease.options.length, decrease.min, decrease.max]).toEqual([6, 1, 1]);
@@ -177,7 +173,7 @@ describe('J5: the converted Mutagens entry', () => {
   });
 });
 
-describe('J5: the rest brews like v1', () => {
+describe('the rest brews', () => {
   it.each(['short', 'long'] as const)('brews two benefits after a %s rest and releases the HP before recovery at the next rest', kind => {
     const { v2 } = compare(`two-${kind}`, [kind, kind], [{ brew: { benefits: ['ironskin', 'steelflesh'] } }, { moves: [kind === 'long' ? 'tend-all' : 'tend'] }]);
     expect(v2.effects).toHaveLength(0);
@@ -185,7 +181,7 @@ describe('J5: the rest brews like v1', () => {
 
   it.each([
     [['celerity']], [['durable']], [['hunter-senses']], [['aetherblood']], [['nerves-of-steel', 'rapidity']], [['ironskin', 'fury']], [['durable', 'aetherblood']],
-  ])('brews %j like v1', benefits => {
+  ])('brews %j', benefits => {
     const { v2 } = compare(benefits.join('+'), ['long'], [{ brew: { benefits, increase: 'Knowledge', decrease: 'Presence' } }]);
     expect(v2.effects.map(effect => effect.name)).toContain('Mutagens');
     expect(traitTotal(v2, 'Knowledge')).toBe(2);
@@ -234,11 +230,11 @@ describe('J5: the rest brews like v1', () => {
     expect(sources.problems).toEqual([]);
     // The trait effect folds its saved params; the benefit effects keep the rules of their catalog definitions.
     expect(sources.sources.filter(source => source.kind === 'effect').map(source => source.name).sort()).toEqual(['Celerity', 'Mutagens', 'Nerves of Steel']);
-    expect(v2.effects.map(effect => [effect.name, effect.until]).sort()).toEqual(V1_RUNNING_EFFECTS);
+    expect(v2.effects.map(effect => [effect.name, effect.until]).sort()).toEqual(EXPECTED_RUNNING_EFFECTS);
   });
 });
 
-describe('J5: the HP lock is a generic effect field', () => {
+describe('the HP lock is a generic effect field', () => {
   it('keeps the lock through hydrate-then-save and a catalog refresh, and the floor it raises', () => {
     const v2 = live();
     resolveRest(v2, 'long', rest({ benefits: ['ironskin', 'steelflesh'] }), {}, () => 4);
@@ -270,12 +266,11 @@ describe('J5: the HP lock is a generic effect field', () => {
   });
 });
 
-// The host reads the sheets of a brewed rest (OnlineSessionServerTest, AutomationBatchJ5Test on the same file): the same host stat totals
-// from the v2 trait effect's saved params as from v1's effect with modifiers, the same healing floor, and the lock holds on a save.
-describe('J5: the sheets of a brewed rest (shared fixture)', () => {
+// The host reads the sheets of a brewed rest (OnlineSessionServerTest, AutomationBatchJ5Test on the same file): the host stat totals
+// from the v2 trait effect's saved params, the healing floor, and the lock holds on a save.
+describe('the sheets of a brewed rest (shared fixture)', () => {
   const FIXTURE = new URL('../../../src/test/resources/daggerheart/automation-v2/j5-mutagens-sheets.json', import.meta.url);
-  // The fixture's v1 sheet and `expected` totals were written by v1's engine (v1 retired, task M2); the live brew builds the same v2 sheet
-  // and derives the same totals.
+  // The live brew builds the fixture's sheet and derives its `expected` totals.
   const build = () => {
     const v2 = live();
     resolveRest(v2, 'long', rest({ benefits: ['ironskin', 'steelflesh'], increase: 'Agility', decrease: 'Strength' }), {}, () => 4);
@@ -294,7 +289,7 @@ describe('J5: the sheets of a brewed rest (shared fixture)', () => {
     expect(totals).toEqual(fixture().expected);
   });
 
-  it('holds a v2 brew\'s totals, equal to v1\'s, with the lock in the healing floor', () => {
+  it('holds a v2 brew\'s totals, with the lock in the healing floor', () => {
     const { v2, expected } = fixture();
     const loaded = normalizeSheet(structuredClone(v2), 'Hunter');
     expect(Object.fromEntries(TRAIT_ORDER.map(trait => [trait, traitTotal(loaded, trait)]))).toEqual(expected.traits);
@@ -303,7 +298,7 @@ describe('J5: the sheets of a brewed rest (shared fixture)', () => {
   });
 });
 
-describe('J5: the rest dialog asks the downtime action\'s choices', () => {
+describe('the rest dialog asks the downtime action\'s choices', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('offers the brew slot with its questions, enables the rest once they are answered and rests with them', async () => {

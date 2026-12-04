@@ -44,7 +44,7 @@ it('includes grouped children once, with all children when the parent is favored
   const c = emptyCharacter('Hero');
   const child: Feature = { name: 'Song', text: 'Sing', source: 'Class' };
   const parent: Feature = { name: 'Performer', text: 'Perform', source: 'Class',
-    automation: { groupGrantedFeatures: true, grantsFeatures: ['Song'] } };
+    automation: { rules: [], presentation: { groupGrantedFeatures: true, grantsFeatures: ['Song'] } } };
   c.features = [parent, child];
   c.quickAccessFavorites = [favoriteKey('feature', child)];
   expect(quickAccessEntries(c).features).toEqual([{ feature: child, children: [] }]);

@@ -1,0 +1,506 @@
+{
+ "classes:witch-hedge-foundation:Enchanted Talisman": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "enchanted-talisman",
+      "label": "Tokens",
+      "initial": 0,
+      "pool": "enchanted-talisman",
+      "reset": {
+       "per": "rest"
+      },
+      "cardOnly": true,
+      "while": {
+       "expr": "hasEffect(\"Enchanted Talisman source\")"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Imbue talisman",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Not enough Hope",
+      "submit": "Imbue talisman"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "enchanted-talisman"
+      },
+      "operation": "set",
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Enchanted Talisman source",
+       "name": "Enchanted Talisman source",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "linked": {
+        "to": "itemHolder",
+        "item": {
+         "name": "Enchanted Talisman",
+         "image": "/item-icons/lorc/gem-pendant.svg",
+         "note": "Imbued with protective essence. The holder can spend tokens to reduce HP marked by one per token. Tokens are tracked on the creator. Expires when the creator rests or its tokens are depleted."
+        },
+        "effect": {
+         "key": "Enchanted Talisman benefits",
+         "name": "Enchanted Talisman benefits",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Protective essence from the talisman's creator. Spend tokens from the creator's Enchanted Talisman pool to reduce HP marked by one per token. Expires when the creator rests or this pool is depleted.",
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "enchanted-talisman",
+              "pool": "enchanted-talisman",
+              "access": "write",
+              "actor": "source",
+              "label": "Talisman tokens"
+             }
+            ]
+           },
+           {
+            "id": "mitigation-protect",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Enchanted Talisman",
+            "steps": [
+             {
+              "type": "requestAmount",
+              "prompt": "How many to spend",
+              "min": 1,
+              "max": 20,
+              "as": "quantity",
+              "inline": true,
+              "costSuffix": " each"
+             },
+             {
+              "type": "spend",
+              "resource": {
+               "resource": "enchanted-talisman"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageGate",
+              "gate": "markingHp"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "markedHp",
+              "amount": -1
+             }
+            ],
+            "description": "Spend this talisman's tokens to reduce HP marked by one per token.",
+            "texts": {
+             "name": "Enchanted Talisman benefits",
+             "option": "Enchanted Talisman"
+            }
+           }
+          ]
+         }
+        }
+       },
+       "while": {
+        "expr": "resources[\"enchanted-talisman\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "enchanted-talisman",
+            "pool": "enchanted-talisman",
+            "access": "read"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "Spent {amount} Hope to create an Enchanted Talisman with {amount} {tokens}.",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       },
+       "tokens": {
+        "expr": "results.amount == 1 ? \"token\" : \"tokens\""
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Imbue talisman",
+     "chatButton": "Imbue talisman",
+     "roll": "Imbue talisman",
+     "reportTitle": "Enchanted Talisman - Imbue talisman"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   }
+  ]
+ },
+ "domain-cards:lifeblood-talisman": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Lifeblood Talisman",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Lifeblood Talisman source",
+       "name": "Lifeblood Talisman source",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "linked": {
+        "to": "itemHolder",
+        "item": {
+         "name": "Lifeblood Talisman",
+         "image": "/item-icons/lorc/gem-pendant.svg",
+         "note": "Enchanted with the caster's life essence. When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Disappears when the caster has no marked HP or casts this spell again."
+        },
+        "effect": {
+         "key": "Lifeblood Talisman benefits",
+         "name": "Lifeblood Talisman benefits",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Ends when the caster has no marked HP or casts Lifeblood Talisman again.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-protect",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Lifeblood Talisman",
+            "steps": [
+             {
+              "type": "spend",
+              "resource": {
+               "track": "hope"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageGate",
+              "gate": "minMarkedHp",
+              "amount": 2
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "markedHp",
+              "amount": -1
+             }
+            ],
+            "texts": {
+             "name": "Lifeblood Talisman benefits",
+             "option": "Lifeblood Talisman"
+            }
+           }
+          ]
+         }
+        }
+       },
+       "while": {
+        "expr": "actor.tracks.hp.marked > 0"
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "Created a Lifeblood Talisman. Give it from Loot to transfer its protection."
+     }
+    ],
+    "texts": {
+     "button": "Lifeblood Talisman",
+     "chatButton": "Lifeblood Talisman",
+     "roll": "Lifeblood Talisman",
+     "reportTitle": "Lifeblood Talisman"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   }
+  ]
+ },
+ "domain-cards:rune-ward": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "rune-ward",
+      "label": "Rune Ward power",
+      "initial": 0,
+      "pool": "rune-ward",
+      "max": 1
+     }
+    ]
+   },
+   {
+    "id": "action-infuse",
+    "label": "Infuse Rune Ward trinket",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "rune-ward"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "rune-ward"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Rune Ward source",
+       "name": "Rune Ward source",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "linked": {
+        "to": "itemHolder",
+        "item": {
+         "name": "Rune Ward",
+         "image": "/item-icons/lorc/rune-stone.svg",
+         "note": "Spend 1 Hope to reduce incoming damage by 1d8. On an 8 the ward is destroyed after reducing damage. The caster can infuse it again after resting."
+        },
+        "effect": {
+         "key": "Rune Ward benefits",
+         "name": "Rune Ward benefits",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "rune-ward",
+              "pool": "rune-ward",
+              "access": "write",
+              "actor": "source",
+              "label": "Rune Ward tokens"
+             }
+            ]
+           },
+           {
+            "id": "mitigation-ward",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Rune Ward",
+            "steps": [
+             {
+              "type": "spend",
+              "resource": {
+               "track": "hope"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageDice",
+              "dice": {
+               "count": 1,
+               "sides": 8
+              },
+              "post": true,
+              "as": "dice"
+             },
+             {
+              "type": "branch",
+              "condition": {
+               "expr": "contains(results.dice.faces, 8)"
+              },
+              "then": [
+               {
+                "type": "change",
+                "resource": {
+                 "resource": "rune-ward"
+                },
+                "operation": "clear",
+                "amount": "all"
+               },
+               {
+                "type": "report",
+                "text": "Rune Ward: maximum Ward Die result; the trinket is destroyed after reducing this damage."
+               }
+              ]
+             }
+            ],
+            "description": "Spend 1 Hope to reduce damage by 1d8. On an 8 destroy the ward after the reduction.",
+            "texts": {
+             "name": "Rune Ward benefits",
+             "option": "Rune Ward"
+            }
+           }
+          ]
+         }
+        }
+       },
+       "while": {
+        "expr": "resources[\"rune-ward\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "rune-ward",
+            "pool": "rune-ward",
+            "access": "read"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Infuse trinket",
+     "chatButton": "Infuse Rune Ward trinket",
+     "roll": "Infuse Rune Ward trinket",
+     "reportTitle": "{source} - Infuse Rune Ward trinket"
+    }
+   }
+  ]
+ }
+}

@@ -1,61 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { automationKind, loadCatalog, loadCatalogSources, loadTemplateLibrary } from './catalog';
+import { loadCatalog, loadCatalogSources, loadTemplateLibrary } from './catalog';
 import { CatalogValidationError } from './diagnostics';
 import { validateTemplateLibrary } from './validate';
-import type { Template } from './schema';
+import { isAutomation, type Template } from './schema';
 import { withTexts } from './test-texts';
 
-const v1Catalog = (entries: unknown[]) => ({
-  format: 'dmmap-daggerheart', version: 1, category: 'items', entries,
+const v2Catalog = (entries: unknown[]) => ({
+  format: 'dmmap-daggerheart', version: 2, category: 'items', entries,
 });
-// Task TX2b: a v2 source carries its required texts.
+// A source with rules carries its required texts.
 const source = (id: string, automation: unknown) => ({ id, name: id,
   automation: (automation as { rules?: unknown }).rules ? withTexts(automation, id) : automation });
+const rejectsWith = (code: string) =>
+  expect.objectContaining({ diagnostics: expect.arrayContaining([expect.objectContaining({ code })]) });
 
-describe('incremental v1/v2 coexistence', () => {
-  it('uses the presence of rules as the per-source discriminator; an empty object stays v1', () => {
-    expect(automationKind({ rules: [] })).toBe('v2');
-    expect(automationKind({})).toBe('v1');
-    expect(automationKind(undefined)).toBe('v1');
+describe('automation sources without rules', () => {
+  it('uses the presence of rules as the discriminator; an empty object or no automation is not a block', () => {
+    expect(isAutomation({ rules: [] })).toBe(true);
+    expect(isAutomation({})).toBe(false);
+    expect(isAutomation(undefined)).toBe(false);
   });
 
-  it('loads converted, v2 and unsupported legacy sources independently under a v1 envelope', () => {
-    const mixed = v1Catalog([
-      source('legacy-empty', {}),
-      source('migrated', { rules: [{ id: 'new', trigger: { type: 'action' }, label: 'New', steps: [] }] }),
-      source('unsupported', { actions: [{ id: 'forage', label: 'Forage', steps: [{ op: 'inventory', itemId: 'rope' }] }] }),
-    ]);
-    const result = loadCatalogSources(mixed);
-    expect(result.catalog.version).toBe(2);
-    expect(result.catalog.entries.map(entry => entry.automation?.rules.length)).toEqual([0, 1, undefined]);
-    expect(result.sources.map(item => item.status)).toEqual(['converted', 'v2', 'legacy']);
-    expect(result.legacy).toHaveLength(1);
-    expect(result.legacy[0]).toMatchObject({
-      entryId: 'unsupported', automation: { actions: [{ id: 'forage', label: 'Forage', steps: [{ op: 'inventory', itemId: 'rope' }] }] }, owners: ['rejected'],
-    });
-    expect(() => loadCatalog(mixed)).toThrow(CatalogValidationError);
-  });
-
-  it('supports migrating sources one at a time without requiring other sources to convert yet', () => {
-    const result = loadCatalogSources(v1Catalog([
+  it('rejects a source without rules as v1-source and does not load it', () => {
+    expect(() => loadCatalog(v2Catalog([source('old', {})]))).toThrow(rejectsWith('v1-source'));
+    expect(() => loadCatalogSources(v2Catalog([
       source('first', { rules: [{ id: 'new', trigger: { type: 'action' }, label: 'New', steps: [] }] }),
       source('second', { actions: [{ id: 'forage', label: 'Forage', steps: [{ op: 'inventory', itemId: 'rope' }] }] }),
-    ]));
-    expect(result.sources.map(item => item.status)).toEqual(['v2', 'legacy']);
-    expect(result.catalog.entries[0].automation?.rules[0].id).toBe('new');
-    expect(result.legacy[0].entryId).toBe('second');
+    ]))).toThrow(rejectsWith('v1-source'));
   });
 
-  it('rejects v1-shaped sources in a v2 envelope and rejects mixed v1 fields beside rules', () => {
-    expect(() => loadCatalog({ ...v1Catalog([source('old', {})]), version: 2 }))
-      .toThrow(expect.objectContaining({ diagnostics: expect.arrayContaining([expect.objectContaining({ code: 'v1-source' })]) }));
-    expect(() => loadCatalog(v1Catalog([source('hybrid', { rules: [], actions: [] })])))
+  it('rejects mixed v1 fields beside rules and a version-1 envelope', () => {
+    expect(() => loadCatalog(v2Catalog([source('hybrid', { rules: [], actions: [] })])))
       .toThrow(CatalogValidationError);
+    expect(() => loadCatalog({ ...v2Catalog([source('migrated', { rules: [] })]), version: 1 })).toThrow(rejectsWith('version'));
   });
 });
 
 describe('malformed catalog structures', () => {
-  const envelope = (version: 1 | 2, entries: unknown) => ({ format: 'dmmap-daggerheart', version, category: 'items', entries });
+  const envelope = (entries: unknown) => v2Catalog(entries as unknown[]);
   const paths = (run: () => unknown): string[] => {
     try { run(); } catch (error) {
       if (error instanceof CatalogValidationError) return error.diagnostics.map(diagnostic => diagnostic.path);
@@ -74,21 +56,19 @@ describe('malformed catalog structures', () => {
     ['a malformed source inside a nested feature', [{ id: 'a', name: 'a', features: [{ name: 'f', spells: {} }] }], '/entries/0/features/0/spells'],
   ];
 
-  for (const version of [1, 2] as const) {
-    for (const [name, entries, path] of cases) {
-      it(`reports ${name} at its JSON Pointer in a version-${version} catalog`, () => {
-        expect(paths(() => loadCatalog(envelope(version, entries)))).toEqual(expect.arrayContaining([expect.stringContaining(path)]));
-        expect(paths(() => loadCatalogSources(envelope(version, entries)))).toEqual(expect.arrayContaining([expect.stringContaining(path)]));
-      });
-    }
-    it(`reports a non-array entries container in a version-${version} catalog`, () => {
-      expect(paths(() => loadCatalog(envelope(version, {})))).toContain('/entries');
-      expect(paths(() => loadCatalogSources(envelope(version, 'entries')))).toContain('/entries');
+  for (const [name, entries, path] of cases) {
+    it(`reports ${name} at its JSON Pointer`, () => {
+      expect(paths(() => loadCatalog(envelope(entries)))).toEqual(expect.arrayContaining([expect.stringContaining(path)]));
+      expect(paths(() => loadCatalogSources(envelope(entries)))).toEqual(expect.arrayContaining([expect.stringContaining(path)]));
     });
   }
+  it('reports a non-array entries container', () => {
+    expect(paths(() => loadCatalog(envelope({})))).toContain('/entries');
+    expect(paths(() => loadCatalogSources(envelope('entries')))).toContain('/entries');
+  });
 
-  it('still converts well-formed sources beside a malformed sibling before reporting it', () => {
-    expect(paths(() => loadCatalogSources(v1Catalog([source('ok', {}), null])))).toEqual(expect.arrayContaining([expect.stringContaining('/entries/1')]));
+  it('still lists well-formed sources beside a malformed sibling before reporting it', () => {
+    expect(paths(() => loadCatalogSources(v2Catalog([source('ok', { rules: [] }), null])))).toEqual(expect.arrayContaining([expect.stringContaining('/entries/1')]));
   });
 });
 

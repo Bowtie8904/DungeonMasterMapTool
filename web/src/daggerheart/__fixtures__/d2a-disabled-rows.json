@@ -1,0 +1,677 @@
+{
+ "selectAmount (default minimum 1) on Hope": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(actor.tracks.hope.current) >= 1"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "selectAmount minimum 2 on Stress": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(actor.tracks.stress.max - actor.tracks.stress.marked) >= 2"
+      },
+      "unavailable": "Not enough free Stress"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "selectAmount on a source resource": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "tokens",
+      "label": "Tokens",
+      "initial": 0,
+      "pool": "tokens",
+      "max": 4
+     }
+    ]
+   },
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(resources[\"tokens\"]) >= 1"
+      },
+      "unavailable": "Not enough Tokens"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "selectAmount minimum 0 is a no-op": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "resourceRoll on Hope": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(actor.tracks.hope.current) >= 1"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "resourceRoll on Stress": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(actor.tracks.stress.max - actor.tracks.stress.marked) >= 1"
+      },
+      "unavailable": "Not enough free Stress"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "resourceRoll beside selectAmount uses the selectAmount resource and minimum": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(actor.tracks.hope.current) >= 2"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "a Spellcast actionRoll": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.hasSpellcast"
+      },
+      "unavailable": "No Spellcast trait is available"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "a non-Spellcast actionRoll is a no-op": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "a sendRoll of Spellcast dice": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.base.spellcast >= 1"
+      },
+      "unavailable": "Requires a positive Spellcast trait to roll dice"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "a plain sendRoll is a no-op": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "rest timing": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": false,
+      "unavailable": "Choose this move in the rest dialog"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "downtime timing": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": false,
+      "unavailable": "Choose this move in the rest dialog"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "action timing is a no-op": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "the amount blocker outranks an unpayable cost": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(actor.tracks.hope.current) >= 1"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 2
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "a blocked default option": {
+  "rules": [
+   {
+    "id": "option-blocked",
+    "label": "Blocked",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(actor.tracks.hope.current) >= 1"
+      },
+      "unavailable": "Not enough Hope"
+     },
+     {
+      "type": "rollModifier",
+      "value": 1
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blocked"
+    },
+    "texts": {
+     "name": "Ward",
+     "option": "Blocked",
+     "applied": "Class - Ward - Blocked"
+    }
+   }
+  ]
+ },
+ "roll trigger with rest timing": {
+  "rules": [
+   {
+    "id": "trigger-late",
+    "label": "Late",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": false,
+      "unavailable": "Choose this move in the rest dialog"
+     }
+    ],
+    "texts": {
+     "chatButton": "Late",
+     "reportTitle": "Class - Ward - Late"
+    }
+   }
+  ]
+ },
+ "roll trigger with downtime timing": {
+  "rules": [
+   {
+    "id": "trigger-late",
+    "label": "Late",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": false,
+      "unavailable": "Choose this move in the rest dialog"
+     }
+    ],
+    "texts": {
+     "chatButton": "Late",
+     "reportTitle": "Class - Ward - Late"
+    }
+   }
+  ]
+ },
+ "roll trigger with action timing": {
+  "rules": [
+   {
+    "id": "trigger-now",
+    "label": "Now",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [],
+    "texts": {
+     "chatButton": "Now",
+     "reportTitle": "Class - Ward - Now"
+    }
+   }
+  ]
+ }
+}

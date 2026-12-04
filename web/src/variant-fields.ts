@@ -118,7 +118,7 @@ export function variantFields(entry: CatalogObject): VariantField[] {
       if (!isCatalogObject(value)) return;
       const formula = v2DiceFormula(value);
       if (formula !== undefined) {
-        // A v2 dice object (`{count, sides, bonus?}`) is one dice formula, as the v1 `"1d4"` string it was converted from.
+        // A dice object (`{count, sides, bonus?}`) is one dice formula, like the text `"1d4"`.
         const section = sectionOf(chain);
         const base = KEY_LABELS[String(path[path.length - 1])] ?? 'Dice';
         const count = (seen.get(`${section}|${base}`) ?? 0) + 1;

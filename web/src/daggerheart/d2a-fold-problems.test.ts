@@ -1,11 +1,11 @@
-// Carried from O2: the fold of v2 passive roll modifiers into roll bonuses reports invalid dice and non-numeric values
+// The fold of v2 passive roll modifiers into roll bonuses reports invalid dice and non-numeric values
 // as problems, never as a silent zero.
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
 import { rollBonus } from './engine';
 import { withTexts } from '../automation-v2/test-texts';
-import type { Automation } from '../automation-v2/v1-types';
+import type { Automation } from '../automation-v2/schema';
 
 function bonusWith(step: Record<string, unknown>) {
   const c = emptyCharacter('Hero');
@@ -17,7 +17,7 @@ function bonusWith(step: Record<string, unknown>) {
   return rollBonus(c, ['damage']);
 }
 
-describe('v2 passive roll modifier fold problems (O2 carried item)', () => {
+describe('v2 passive roll modifier fold problems', () => {
   it('counts a valid flat value and valid dice with no problem', () => {
     const bonus = bonusWith({ type: 'rollModifier', value: 2, dice: { count: 1, sides: 6 } });
     expect(bonus.problems).toBeUndefined();

@@ -1,18 +1,16 @@
-// Card tokens stay on their card. v1 showed a domain card's or an inventory item's resources on that card (the card's token
-// field, the item's row) and left them out of the sheet header (`cardResourceIds`); only class, subclass, heritage, equipment and
-// effect resources reached the header. The v2 header follows the same placement (`headerResources`).
+// Card tokens stay on their card. A domain card's or an inventory item's resources show on that card (the card's token field, the
+// item's row) and stay out of the sheet header; only class, subclass, heritage, equipment and effect resources reach the header
+// (`headerResources`).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { liveCatalogText } from '../catalog-fixtures';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { sourcePoolKey } from '../automation-v2/runtime';
-import type { Category } from '../automation-v2/schema';
+import type { Automation, Category } from '../automation-v2/schema';
 import { headerResources, resourceViews } from '../automation-v2/surfaces';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import { syncAutomationState } from './automation-state';
 import { cardFrom, type CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';
-import type { Automation } from '../automation-v2/v1-types';
 import { favoriteKey } from './quick-access';
 import { renderSheetView, SheetBus } from './view';
 
@@ -96,7 +94,7 @@ describe('card token placement (live v2 catalogs)', () => {
   });
 });
 
-describe('a joined Zone of Protection (v1 witch-linked resources stayed out of the header)', () => {
+describe('a joined Zone of Protection (linked resources stay out of the header)', () => {
   it('keeps the caster\'s Protection value on the holder\'s effect, out of the header', async () => {
     const zone = (liveFeature('domain-cards', 'Zone of Protection') as unknown as { rules: Array<{ id: string; steps: Array<{ type: string; effect?: Record<string, unknown> }> }> })
       .rules.find(rule => rule.id === 'trigger-activate-claim-join')!.steps.find(step => step.type === 'applyEffect')!.effect!;
@@ -114,10 +112,10 @@ describe('a joined Zone of Protection (v1 witch-linked resources stayed out of t
   });
 });
 
-describe('v2 header placement by source kind (matches where v1 put it; v1 retired, task M2)', () => {
-  const V1: Automation = { resources: [{ id: 'charge', label: 'Charge', initial: 1, max: 3 }] };
-  const converted = (category: Category): Automation => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'src', name: 'Src', automation: structuredClone(V1) }] }).entries[0].automation as unknown as Automation;
+describe('v2 header placement by source kind', () => {
+  /** A source declaring one Charge resource (the same block for every category). */
+  const charge = (): Automation => ({ rules: [{ id: 'resources', trigger: { type: 'passive' },
+    steps: [{ type: 'resource', id: 'charge', label: 'Charge', initial: 1, pool: 'charge', max: 3 }] }] }) as unknown as Automation;
   const kinds: Array<{ kind: string; category: Category; header: boolean; add: (c: CharacterSheet, automation: Automation) => void }> = [
     { kind: 'class feature', category: 'classes', header: true, add: (c, automation) => { c.features.push({ source: 'Class', name: 'Src', text: '', automation }); } },
     { kind: 'subclass feature', category: 'classes', header: true, add: (c, automation) => { c.features.push({ source: 'Subclass', name: 'Src', text: '', automation }); } },
@@ -129,19 +127,19 @@ describe('v2 header placement by source kind (matches where v1 put it; v1 retire
     { kind: 'consumable', category: 'consumables', header: false, add: (c, automation) => { c.inventory.push({ name: 'Src', type: 'consumable', qty: 1, automation }); } },
   ];
 
-  it.each(kinds)('a $kind resource is in the header exactly when v1 put it there', async ({ category, header, add }) => {
+  it.each(kinds)('a $kind resource is in the header exactly when its kind puts it there', async ({ header, add }) => {
     installFakeDom();
     const c = hero();
-    add(c, converted(category));
+    add(c, charge());
     c.resources = { charge: 1 };
     const ui = await rendered(c);
     expect(ui.header().includes('Charge')).toBe(header);
   });
 
-  it('shows a domain card resource on that card, as v1 did', async () => {
+  it('shows a domain card resource on that card', async () => {
     installFakeDom();
     const c = hero();
-    kinds.find(item => item.kind === 'domain card')!.add(c, converted('domain-cards'));
+    kinds.find(item => item.kind === 'domain card')!.add(c, charge());
     c.resources = { charge: 2 };
     const ui = await rendered(c);
     await ui.root.buttons('Domain Cards')[0].click();

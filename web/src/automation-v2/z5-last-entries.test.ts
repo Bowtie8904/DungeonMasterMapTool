@@ -1,36 +1,30 @@
-// Task Z5: the last two maintained entries, compared with v1 on live v2 sheets.
-// - Zone of Protection (v1 `splendorAction: "zone"`, the host-made `protectionZone` effect): the cast sets the caster's pool of
-//   remaining steps, the claimed zone binds it (`bindPool {actor: "source"}`, Z1) and its damage.before rule reduces by the
-//   Protection value (`7 - steps`) and spends one step, as v1 reduced by its shared value and raised it; the zone ends with the
-//   last step as v1's ended above 6.
-// - Invigoration (v1 `splendorAction: "invigoration"` and its host-owned Hope dice): a plain chat roll of the Hope spent, read by
-//   the card's own trigger (`containsDie`), and a `restoreUse` step that restores a spent use listed in the host-linked copies.
+/// Zone of Protection and Invigoration on live v2 sheets.
+// - Zone of Protection: the cast sets the caster's pool of remaining steps, the claimed zone binds it (`bindPool {actor: "source"}`)
+//   and its damage.before rule reduces by the Protection value (`7 - steps`) and spends one step; the zone ends with the last step.
+// - Invigoration: a plain chat roll of the Hope spent, read by the card's own trigger (`containsDie`), and a `restoreUse` step that
+//   restores a spent use listed in the host-linked copies.
 // The host halves are OnlineSessionServerTest.liveV2ZoneOfProtection... and liveV2InvigorationRestores..., and Z5HostTest.
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { availableMitigations, applyDamage, computeDamage } from '../daggerheart/damage';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { syncEffectDependencies } from '../daggerheart/engine';
 import { rollContext, V2_PLAIN_ROLL_TAG } from '../daggerheart/rollbuttons';
 import { buildBatch } from './batch';
-import { loadCatalogSources } from './catalog';
-import { convertV1Automation } from './convert-v1';
 import { linkedActorSnapshot, sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, sourcePoolKey, type RuntimeSource } from './runtime';
 import type { Automation, Effect, SpentUse, Step } from './schema';
 import { actionReport, resourceViews } from './surfaces';
 import { FakeElement, installFakeDom } from './test-dom';
-import { resourceField } from './widgets';
-import type { Automation as V1Automation } from './v1-types';
+import { resourceField } from './widgets';
 
 const CASTER = 'pc-1';
 const ALLY = 'pc-2';
-type Entry = { id: string; name: string; automation?: V1Automation; domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
-const v1Entry = (id: string): Entry => (JSON.parse(v1CatalogText('domain-cards')) as { entries: Entry[] }).entries.find(item => item.id === id)!;
+type Entry = { id: string; name: string; automation?: Automation; domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
 const liveEntry = (id: string): Entry => (JSON.parse(liveCatalogText('domain-cards')) as { entries: Entry[] }).entries.find(item => item.id === id)!;
-const convert = (entry: Entry): Automation => convertV1Automation(structuredClone(entry.automation), 'domain-cards', '/automation', new Map(), entry.name, entry.name);
+const automationOf = (id: string): Automation => structuredClone(liveEntry(id).automation)!;
 
 function bare(name: string): CharacterSheet {
   const c = mockCharacter();
@@ -43,9 +37,9 @@ function bare(name: string): CharacterSheet {
 
 function cardHolder(id: string): CharacterSheet {
   const c = bare('Caster');
-  const e = v1Entry(id);
+  const e = liveEntry(id);
   c.loadout.push({ name: e.name, domain: e.domain!, level: e.level!, type: e.cardType as 'Spell', recall: e.recall!, text: e.text ?? '',
-    automation: convert(e) as never });
+    automation: automationOf(id) as never });
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
@@ -84,40 +78,14 @@ const walk = (steps: readonly Step[], out: Effect[] = []): Effect[] => {
   return out;
 };
 
-describe('Z5 conversion', () => {
-  it('converts both entries, and the live catalog holds them as v2', () => {
-    for (const id of ['invigoration', 'zone-of-protection']) {
-      const raw = JSON.parse(v1CatalogText('domain-cards'));
-      expect(loadCatalogSources({ ...raw, entries: [raw.entries.find((item: { id: string }) => item.id === id)] }).legacy, id).toEqual([]);
-      // The rewrite leaves out an action trigger's defaults (Z1's compactAutomation).
-      expect((liveEntry(id).automation as unknown as Automation).rules.map(rule => rule.id), id).toEqual(convert(v1Entry(id)).rules.map(rule => rule.id));
-    }
-  });
-
-  it('rolls an untyped host-owned resource roll plainly only when a trigger of the card reads its faces', () => {
-    const action = { id: 'roll', label: 'Roll', hostOwned: true, resourceRoll: { resource: 'hope', sides: 6 } };
-    const reader = { id: 'read', label: 'Read', on: 'featureAction:card:Card:roll', containsDie: 6, when: 'always', hostOwned: true,
-      splendorAction: 'invigoration', usesSource: false };
-    const named = (automation: unknown) => () => convertV1Automation(automation, 'domain-cards', '/automation', new Map(), 'Card', 'Card');
-    expect(named({ actions: [action] })).toThrow(/plain roll/);
-    // A trigger reading another card's roll is no reader of this one.
-    expect(named({ actions: [action], conditionalRollTriggers: [{ ...reader, on: 'featureAction:card:Other:roll' }] })).toThrow(/plain roll/);
-    expect(named({ actions: [{ ...action, resourceRoll: { ...action.resourceRoll, type: 'magic' } }], conditionalRollTriggers: [reader] })).toThrow(/plain roll/);
-    expect(named({ actions: [{ ...action, resourceRoll: { ...action.resourceRoll, sides: 8 } }], conditionalRollTriggers: [reader] })).toThrow(/as d6/);
-    const rule = named({ actions: [action], conditionalRollTriggers: [reader] })().rules.find(item => item.id === 'action-roll')!;
-    expect(rule.steps.find(step => step.type === 'requestChatRoll')).toEqual({ type: 'requestChatRoll', label: 'Roll', count: { expr: 'results.amount' },
-      sides: 6, consequence: 'Selected {amount} Hope.', values: { amount: { expr: 'results.amount' } }, action: 'roll' });
-  });
-});
-
-describe('Z5 Zone of Protection (v1 splendorAction zone, protectionZone)', () => {
-  const live = convert(v1Entry('zone-of-protection'));
+describe('Zone of Protection', () => {
+  const live = automationOf('zone-of-protection');
   const claim = live.rules.find(rule => rule.id === 'trigger-activate-claim-join')!;
   const zone = walk(claim.steps)[0];
   const castEvent = (total: number) => ({ roll: rollEventData(rollEventContext({ kind: 'action', tags: ['action', 'spellcast', 'card:Zone of Protection'] }),
     { total, duality: { hope: 9, fear: 7 }, difficulty: 16 }) });
 
-  it('casts on a Spellcast success: one use per long rest, six steps, the marker of the cast and v1\'s line and invitation', async () => {
+  it('casts on a Spellcast success: one use per long rest, six steps, the marker of the cast, its line and invitation', async () => {
     const c = cardHolder('zone-of-protection');
     const src = sourceOf(c, 'Zone of Protection');
     const cast = live.rules.find(rule => rule.id === 'trigger-activate')!;
@@ -134,7 +102,7 @@ describe('Z5 Zone of Protection (v1 splendorAction zone, protectionZone)', () =>
     expect(request.operations.map(op => op.type)).toEqual(['use', 'change', 'applyEffect', 'report']);
   });
 
-  it('the claimed zone reduces each damage by the shared value and spends a step, like v1\'s zone, and ends after six uses', () => {
+  it('the claimed zone reduces each damage by the shared value and spends a step, and ends after six uses', () => {
     expect(zone).toMatchObject({ key: 'Zone of Protection', requiresSourceEffect: 'Zone of Protection source', while: { expr: 'resources["protection"] > 0' } });
     for (const amount of [3, 7, 12, 19]) {
       const v2 = bare('Ally');
@@ -150,18 +118,17 @@ describe('Z5 Zone of Protection (v1 splendorAction zone, protectionZone)', () =>
         expect(option, `${value}`).toBeDefined();
         const result = computeDamage(v2, options, { damage: amount, type: 'physical', armor: false, selected: new Set([option.id]) }, () => 1);
         const two = { result, summary: applyDamage(v2, result, 'physical', () => 1) };
-        // As v1's host-made zone (SplendorActions.zoneEffect, retired in task M2): the damage reduced by the shared value, then
-        // marked as unmitigated damage of that size would be.
+        // The damage reduced by the shared value, then marked as unmitigated damage of that size would be.
         const plain = computeDamage(bare('Plain'), [], { damage: Math.max(0, amount - value), type: 'physical', armor: false, selected: new Set() }, () => 1);
         expect(two.result.damage, `${amount}/${value}`).toBe(Math.max(0, amount - value));
         expect(two.result.final, `${amount}/${value}`).toBe(plain.final);
         expect(two.result.hp, `${amount}/${value}`).toBe(plain.hp);
         expect(v2.hp.on).toBe(plain.hp);
-        // v1's host line, and the shared value raised by one (v2: one step fewer).
+        // The zone's line, and the shared value raised by one (one step fewer).
         expect(two.summary).toContain(`Zone of Protection: reduced damage by ${value}; increased the shared Protection value.`);
         expect(v2.resources![sourcePoolKey(CASTER, 'protection')]).toBe(6 - value);
       }
-      // The sixth use spent the last step: the zone ends, as v1 ended it above 6.
+      // The sixth use spent the last step: the zone ends.
       syncEffectDependencies(v2);
       expect(v2.effects).toEqual([]);
     }
@@ -227,20 +194,20 @@ describe('Z5 Zone of Protection (v1 splendorAction zone, protectionZone)', () =>
   });
 });
 
-describe('Z5 Invigoration (v1 splendorAction invigoration, host-owned Hope dice)', () => {
-  const live = convert(v1Entry('invigoration'));
+describe('Invigoration', () => {
+  const live = automationOf('invigoration');
   const uses = (used: number): SpentUse[] => [{ key: 'v2:card-9/source', name: 'Second Wind', used, max: 1, per: 'rest' }];
   const allySnapshot = (spent: SpentUse[]) => ({ ...linkedActorSnapshot({ id: ALLY, name: 'Ally', level: 3, hp: { on: 0, slots: 6 }, stress: { on: 0, slots: 6 },
     hope: { on: 2, slots: 6 }, armorTrack: { on: 0, slots: 3 }, permanentHp: 0, lockedHp: 0, effects: [], spentUses: spent }) });
   const hopeRoll = (faces: number[]) => ({ roll: rollEventData(rollEventContext({ kind: 'plain', tags: ['featureAction:card:Invigoration:restore'] }),
     { total: faces.reduce((a, b) => a + b, 0), faces }) });
 
-  it('spends the chosen Hope and posts that many d6 as a plain roll with v1\'s lines, tagged for the card\'s trigger', async () => {
+  it('spends the chosen Hope and posts that many d6 as a plain roll with its lines, tagged for the card\'s trigger', async () => {
     const c = cardHolder('invigoration');
     const src = sourceOf(c, 'Invigoration');
     const { result, posted } = await run(c, src, 'action-restore', undefined, { amount: 3 });
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-    // v1: the host paid the selected Hope and rolled "<amount>d6" (not damage); its card read "Selected 3 hope. If any die ..." (v2 names it "Hope", task TX0b).
+    // The selected Hope is paid and "<amount>d6" rolled (not damage).
     expect(result.state.actors.self.tracks.hope.current).toBe(1);
     expect(posted).toEqual([expect.objectContaining({ count: 3, sides: 6, consequence: 'Selected 3 Hope. If any die shows 6, restore one spent limited feature use.',
       action: 'restore' })]);
@@ -250,7 +217,7 @@ describe('Z5 Invigoration (v1 splendorAction invigoration, host-owned Hope dice)
     expect(trigger.condition).toEqual({ expr: '(contains(event.roll.faces, 6))' });
   });
 
-  it('restores one spent use of another character from its host-linked listing, as v1\'s restore did', async () => {
+  it('restores one spent use of another character from its host-linked listing', async () => {
     const c = cardHolder('invigoration');
     const src = sourceOf(c, 'Invigoration');
     let offered: { id: string; label: string }[] = [];
@@ -270,14 +237,14 @@ describe('Z5 Invigoration (v1 splendorAction invigoration, host-owned Hope dice)
     expect(request.operations).toEqual([{ type: 'restoreUse', source: src.key, holder: ALLY, key: 'v2:card-9/source', used: 1, name: 'Second Wind', actorName: 'Ally' }]);
   });
 
-  it('its v2 plain roll is no v1 Invigoration roll context, while v1\'s host roll of the same tag still is', () => {
+  it('its plain roll is no Invigoration roll context, while a roll of the same tag without the plain-roll tag is', () => {
     const roll = (source: string) => ({ id: 1, ts: 1, from: 'P', fromId: 'p', actorId: 'pc-1', expression: '0+2d6', rolls: [6, 2], total: 8,
       kind: 'dice', source }) as never;
     expect(rollContext(roll('featureAction:card:Invigoration:restore'))).toMatchObject({ kind: 'damage', dice: [6, 2] });
     expect(rollContext(roll(`featureAction:card:Invigoration:restore,${V2_PLAIN_ROLL_TAG}`))).toBeNull();
   });
 
-  it('fails with v1\'s message when no character has a spent use', async () => {
+  it('fails with its message when no character has a spent use', async () => {
     const c = cardHolder('invigoration');
     const src = sourceOf(c, 'Invigoration');
     const { result } = await run(c, src, 'trigger-restore-use', hopeRoll([6]), { choose: options => [options[0].id] }, { [ALLY]: allySnapshot(uses(0)) });

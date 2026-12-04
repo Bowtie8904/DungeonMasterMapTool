@@ -1,6 +1,5 @@
-// D2-c3: the `requestDamage` step (ActionDef.damage): conversion, validation diagnostics and runtime.
+// The `requestDamage` step: validation diagnostics and runtime.
 import { describe, expect, it } from 'vitest';
-import { convertV1Automation } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import type { ActorSnapshot } from './evaluate';
 import { CANCELLED, runRule, type DamageRequest, type RuntimeContext, type RuntimeSource, type WorkflowState } from './runtime';
@@ -21,22 +20,7 @@ function reason(fn: () => unknown): string {
 
 const damage = (extra: Partial<Extract<Step, { type: 'requestDamage' }>> = {}): Step => ({ type: 'requestDamage', dice: { count: 1, sides: 8, bonus: 6 }, ...extra });
 
-describe('D2-c3 requestDamage conversion', () => {
-  it('converts the damage of an action into one step placed before its spends and uses', () => {
-    const automation = convertV1Automation({ actions: [{ id: 'hit', label: 'Hit', cost: { hope: 1 }, uses: { max: 1, per: 'longRest' },
-      damage: { dice: 'd8+6', count: 'spellcast', type: 'magic', fixed: true, extraDice: 2 } }] }, 'classes', '/automation');
-    expect(automation.rules.find(rule => rule.id === 'action-hit')!.steps.map(step => step.type)).toEqual(['requestDamage', 'spend', 'use']);
-    expect(automation.rules.find(rule => rule.id === 'action-hit')!.steps[0]).toEqual({ type: 'requestDamage', dice: { count: 1, sides: 8, bonus: 6 },
-      damageType: 'magic', fixed: true, extraDice: 2, spellcastCount: true });
-  });
-
-  it('keeps every v1 default: no type, not fixed, no extra dice', () => {
-    const automation = convertV1Automation({ actions: [{ id: 'hit', label: 'Hit', damage: { dice: '2d6', extraDice: 0 } }] }, 'classes', '/automation');
-    expect(automation.rules[0].steps).toEqual([{ type: 'requestDamage', dice: { count: 2, sides: 6 } }]);
-  });
-});
-
-describe('D2-c3 requestDamage validation diagnostics', () => {
+describe('requestDamage validation diagnostics', () => {
   const LITERAL = 'requestDamage dice must be literal whole numbers: 0-1000 dice, 2-1000 sides and a bonus within 1000';
   it.each([
     [{ ...damage(), dice: { count: 1001, sides: 6 } }, 'schema', 'steps/0/dice/count', 'must be <= 1000'],
@@ -89,7 +73,7 @@ const source = (step: Step): RuntimeSource => {
   return { key: 'src-1', kind: 'feature', id: 'src', name: 'Source', category: 'classes', automation, inventory: false };
 };
 
-describe('D2-c3 requestDamage runtime', () => {
+describe('requestDamage runtime', () => {
   it('asks the roll owner once, before later spends, and records an operation without a result', async () => {
     const requests: DamageRequest[] = [];
     const result = await runRule(context(requests), source(damage({ damageType: 'magic', spellcastCount: true })), 'act');

@@ -36,7 +36,7 @@ export function groupFeatures<T extends GroupableFeature>(features: T[]): Array<
 }
 
 export function characterFeatureGroups<T extends GroupableFeature & { hope?: boolean }>(features: T[], heritage: T[]): Array<{ feature: T; children: T[] }> {
-  // Task TX4: ordered by the rows' origins, never by their shown source text.
+  // Ordered by the rows' origins, never by their shown source text.
   const rank = (f: T) => {
     const kind = featureOrigin(f)?.kind;
     if (f.hope || kind === 'hope') return 0;

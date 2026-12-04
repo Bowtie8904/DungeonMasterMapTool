@@ -355,14 +355,6 @@
        "name": "Flexible",
        "text": "+1 to Evasion."
       },
-      "automation": {
-       "modifiers": [
-        {
-         "stat": "evasion",
-         "value": 1
-        }
-       ]
-      },
       "instanceId": "armor-4"
      }
     ],
@@ -700,14 +692,6 @@
       "feature": {
        "name": "Flexible",
        "text": "+1 to Evasion."
-      },
-      "automation": {
-       "modifiers": [
-        {
-         "stat": "evasion",
-         "value": 1
-        }
-       ]
       },
       "instanceId": "armor-4"
      }
@@ -1206,14 +1190,6 @@
       "feature": {
        "name": "Flexible",
        "text": "+1 to Evasion."
-      },
-      "automation": {
-       "modifiers": [
-        {
-         "stat": "evasion",
-         "value": 1
-        }
-       ]
       },
       "instanceId": "armor-4"
      }
@@ -1715,14 +1691,6 @@
        "name": "Flexible",
        "text": "+1 to Evasion."
       },
-      "automation": {
-       "modifiers": [
-        {
-         "stat": "evasion",
-         "value": 1
-        }
-       ]
-      },
       "instanceId": "armor-3"
      }
     ],
@@ -1923,14 +1891,6 @@
       "feature": {
        "name": "Flexible",
        "text": "+1 to Evasion."
-      },
-      "automation": {
-       "modifiers": [
-        {
-         "stat": "evasion",
-         "value": 1
-        }
-       ]
       },
       "instanceId": "armor-4"
      }
@@ -2263,14 +2223,6 @@
       "feature": {
        "name": "Flexible",
        "text": "+1 to Evasion."
-      },
-      "automation": {
-       "modifiers": [
-        {
-         "stat": "evasion",
-         "value": 1
-        }
-       ]
       }
      }
     ],
@@ -2562,14 +2514,6 @@
       "feature": {
        "name": "Flexible",
        "text": "+1 to Evasion."
-      },
-      "automation": {
-       "modifiers": [
-        {
-         "stat": "evasion",
-         "value": 1
-        }
-       ]
       },
       "instanceId": "armor-4"
      }
@@ -2979,14 +2923,6 @@
       "feature": {
        "name": "Flexible",
        "text": "+1 to Evasion."
-      },
-      "automation": {
-       "modifiers": [
-        {
-         "stat": "evasion",
-         "value": 1
-        }
-       ]
       },
       "instanceId": "armor-3"
      }

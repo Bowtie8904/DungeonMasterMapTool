@@ -1,16 +1,15 @@
-// Test support for the rest parity tests (tasks RD1, RD2): a character holding the v1 originals of catalog entries and the same
-// character holding their live copies, rested with the same picks and dice and compared by their dialog, report lines and sheet.
+// Test support for the rest tests: a character holding the live catalog copies of catalog entries, rested with given picks and
+// dice, and the comparable state a rest leaves.
 import { expect } from 'vitest';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { armorFrom, cardFrom, type CompendiumEntry, type CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { syncDerived, type RestKind } from './engine';
-import { restSlots, restPassives, resolveRest, type RestOptions } from './rest';
+import { restSlots, restPassives, type RestOptions } from './rest';
 import { syncAutomationState } from './automation-state';
 import { sheetSources } from '../automation-v2/dispatch';
 
 export const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'weapons'];
-export const v1Files = CATEGORIES.map(category => JSON.parse(v1CatalogText(category)) as CompendiumFile);
 export const liveFiles = CATEGORIES.map(category => JSON.parse(liveCatalogText(category)) as CompendiumFile);
 export const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
 
@@ -38,31 +37,26 @@ export function place(c: CharacterSheet, pick: Pick, entry: CompendiumEntry): vo
   }
 }
 
-/** The same character twice: holding the v1 originals, and holding the live catalog copies. */
-export function sheets(picks: Pick[], setup: (c: CharacterSheet) => void = () => undefined): { v1: CharacterSheet; v2: CharacterSheet } {
-  const make = (files: CompendiumFile[]) => {
-    const c = emptyCharacter('Rester');
-    c.mancer = { done: true };
-    c.level = 5;
-    c.traits = c.traits.map(trait => ({ ...trait, mod: trait.name === 'Instinct' ? 2 : 1, spellcast: trait.name === 'Instinct' }));
-    c.hp.slots = 6; c.stress.slots = 6; c.hope.slots = 6; c.armorTrack.slots = 4;
-    for (const pick of picks) place(c, pick, lookup(files, pick));
-    setup(c);
-    syncAutomationState(c);
-    syncDerived(c);
-    return c;
-  };
-  const v1 = make(v1Files);
-  const v2 = make(liveFiles);
-  return { v1, v2 };
+/** A character holding the live catalog copies of the picks. */
+export function sheet(picks: Pick[], setup: (c: CharacterSheet) => void = () => undefined): CharacterSheet {
+  const c = emptyCharacter('Rester');
+  c.mancer = { done: true };
+  c.level = 5;
+  c.traits = c.traits.map(trait => ({ ...trait, mod: trait.name === 'Instinct' ? 2 : 1, spellcast: trait.name === 'Instinct' }));
+  c.hp.slots = 6; c.stress.slots = 6; c.hope.slots = 6; c.armorTrack.slots = 4;
+  for (const pick of picks) place(c, pick, lookup(liveFiles, pick));
+  setup(c);
+  syncAutomationState(c);
+  syncDerived(c);
+  return c;
 }
 
 /** Rolls a fixed cycle of faces, whatever the dice expression. */
 export const dice = (...faces: number[]) => { let i = 0; return () => faces[i++ % faces.length]; };
 
 /**
- * The limited uses a sheet holds, by v1 usage key: v1's `usage` and the v2 counters of its automation state (each mapped onto the
- * source's legacy key, as the state migration maps them), so a v1 use and the v2 counter it became compare as one.
+ * The limited uses a sheet holds, by usage key: the sheet's `usage` and the v2 counters of its automation state (each mapped onto
+ * the source's usage key, `<source key>:<counter>`), so both read as one list.
  */
 export function uses(c: CharacterSheet): Record<string, number> {
   const out: Record<string, number> = {};
@@ -117,25 +111,4 @@ export function optionsFor(c: CharacterSheet, kind: RestKind, switches: Record<s
     out[found!.id] = on;
   }
   return { passives: out };
-}
-
-export function compare(picks: Pick[], kind: RestKind, moves: string[], options: { switches?: Record<string, boolean>; faces?: number[];
-  /** Per slot: the move is aimed at an ally. */ allies?: boolean[]; setup?: (c: CharacterSheet) => void; lines?: (line: string) => string } = {}) {
-  const { v1, v2 } = sheets(picks, options.setup);
-  for (const pick of picks) expect(isV2(lookup(liveFiles, pick).automation), pick.id).toBe(true);
-  // The dialog offers the same moves, switches and slots.
-  const view = (c: CharacterSheet) => ({ slots: restSlots(c, kind).map(slot => [slot.label, slot.moves.map(move => move.label)]),
-    passives: restPassives(c, kind).map(item => [item.label, item.defaultOn]) });
-  expect(view(v2)).toEqual(view(v1));
-  const faces = options.faces ?? [3, 5, 2];
-  const o1 = optionsFor(v1, kind, options.switches ?? {});
-  const o2 = optionsFor(v2, kind, options.switches ?? {});
-  expect(restSlots(v2, kind, o2).map(slot => slot.label)).toEqual(restSlots(v1, kind, o1).map(slot => slot.label));
-  const r1 = resolveRest(v1, kind, picksFor(v1, kind, moves, o1, options.allies), o1, dice(...faces));
-  const r2 = resolveRest(v2, kind, picksFor(v2, kind, moves, o2, options.allies), o2, dice(...faces));
-  const normalize = options.lines ?? (line => line);
-  expect(r2.lines.map(normalize)).toEqual(r1.lines.map(normalize));
-  expect(r2.dice).toEqual(r1.dice);
-  expect(state(v2)).toEqual(state(v1));
-  return { v1, v2, r1, r2 };
 }

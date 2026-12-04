@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { emptyCharacter, LevelUpRecord, multiclassesOf, normalizeSheet, TRAIT_ORDER } from './data';
 import { plain } from './rich';
 import { derivedStats, statBreakdown } from './engine';
@@ -13,19 +13,14 @@ import {
   creationCompanionRules, elementChoices, subclassCard,
 } from './rules';
 
-// The v1 catalogs (their v1 automation no longer runs since task M2), and the live v2 ones for anything automated.
-const load = (f: string) => JSON.parse(v1CatalogText(f)).entries;
+// The live catalogs.
 const loadLive = (f: string) => JSON.parse(liveCatalogText(f)).entries;
-const data: RulesData = {
-  classes: load('classes.json'), ancestries: load('ancestries.json'), communities: load('communities.json'), weapons: load('weapons.json'),
-  armor: load('armor.json'), consumables: load('consumables.json'), cards: load('domain-cards.json'), transformations: load('transformations.json'),
-  items: load('items.json'),
-};
 const live: RulesData = {
   classes: loadLive('classes.json'), ancestries: loadLive('ancestries.json'), communities: loadLive('communities.json'),
   weapons: loadLive('weapons.json'), armor: loadLive('armor.json'), consumables: loadLive('consumables.json'),
   cards: loadLive('domain-cards.json'), transformations: loadLive('transformations.json'), items: loadLive('items.json'),
 };
+const data = live;
 
 function choicesFor(className: string, d: RulesData = data) {
   const g = guideFor(className);
@@ -151,34 +146,32 @@ describe('character mancer rules', () => {
     }
   });
 
-  it('uses the supplied equipment statistics and feature automation', () => {
+  it('uses the supplied equipment statistics and features', () => {
     const weapon = (name: string) => data.weapons.find(e => e.name === name)!;
     expect(weapon('Katana')).toMatchObject({
       starter: true, weapon: { trait: 'Agility', range: 'Melee', damage: { dice: '1d10', bonus: 3, type: 'physical' }, burden: 'Two-Handed' },
-      feature: { name: 'Quick' }, automation: { rollOptions: [{ cost: { stress: 1 } }] },
+      feature: { name: 'Quick' },
     });
     expect(weapon('Scimitar')).toMatchObject({
       starter: true, weapon: { trait: 'Presence', range: 'Melee', damage: { dice: '1d8', bonus: 1, type: 'physical' }, burden: 'One-Handed' },
     });
     expect(weapon('Fighting Cloak')).toMatchObject({
       starter: true, weapon: { slot: 'secondary', trait: 'Presence', range: 'Melee', damage: { dice: '1d4', type: 'physical' }, burden: 'One-Handed' },
-      feature: { name: 'Padded' }, automation: { modifiers: [{ stat: 'thresholds', value: 2 }] },
+      feature: { name: 'Padded' },
     });
     expect(weapon('Casting Dagger')).toMatchObject({
       starter: true, weapon: { trait: 'Instinct', range: 'Close', damage: { dice: '1d6', type: 'magic' }, burden: 'One-Handed' },
-      feature: { name: 'Versatile' }, automation: { alternateProfiles: [{ trait: 'Instinct', range: 'Melee', damage: '1d8' }] },
+      feature: { name: 'Versatile' },
     });
     expect(weapon('Rune Shield')).toMatchObject({
       starter: true, weapon: { slot: 'secondary', trait: 'Knowledge', range: 'Melee', damage: { dice: '1d4', type: 'magic' }, burden: 'One-Handed' },
-      feature: { name: 'Protective' }, automation: { modifiers: [{ stat: 'armorScore', value: 1 }] },
+      feature: { name: 'Protective' },
     });
     expect(data.armor.find(e => e.name === 'Brigandine Armor')).toMatchObject({
       starter: true, armor: { major: 6, severe: 12, score: 3 }, feature: { name: 'Lined' },
-      automation: { mitigation: [{ cost: { stress: 1 }, negate: true }] },
     });
     expect(data.armor.find(e => e.name === 'Mage Robes')).toMatchObject({
       starter: true, armor: { major: 4, severe: 10, score: 2 }, feature: { name: 'Enchanted' },
-      automation: { modifiers: [{ stat: 'thresholds', value: '@spellcast' }] },
     });
   });
 
@@ -198,17 +191,19 @@ describe('character mancer rules', () => {
     const items = structuredClone(data.items);
     const torch = items.find(e => e.name === 'Torch')!;
     torch.text = 'Host-customized torch';
-    torch.automation = { uses: { max: 2, per: 'session' } };
+    torch.automation = { rules: [{ id: 'limits', trigger: { type: 'passive' }, steps: [{ type: 'counter', id: 'source', max: 2, per: 'session' }] }] };
+    /** The torch's use limit (its source counter). */
+    const limit = (automation: unknown) => (automation as { rules: Array<{ steps: Array<{ max: number }> }> }).rules[0].steps[0];
     const ch = { ...choicesFor('Bard'), classItem: 'My handmade keepsake' };
     const first = buildCharacter({ ...data, items }, ch);
     const second = buildCharacter({ ...data, items }, ch);
     const granted = first.inventory.find(i => i.name === 'Torch')!;
     expect(granted.note).toBe(torch.text);
     expect(granted.automation).toEqual(torch.automation);
-    granted.automation!.uses!.max = 9;
-    expect(torch.automation.uses!.max).toBe(2);
-    expect(second.inventory.find(i => i.name === 'Torch')!.automation!.uses!.max).toBe(2);
-    // Built rows carry their automation-state instance IDs (synced before the derived values since R3).
+    limit(granted.automation).max = 9;
+    expect(limit(torch.automation).max).toBe(2);
+    expect(limit(second.inventory.find(i => i.name === 'Torch')!.automation).max).toBe(2);
+    // Built rows carry their automation-state instance IDs (synced before the derived values).
     expect(first.inventory.find(i => i.name === ch.classItem)).toEqual({ name: ch.classItem, type: 'class item', qty: 1, instanceId: expect.any(String) });
     expect(() => buildCharacter({ ...data, items: items.filter(e => e.name !== 'Torch') }, ch)).toThrow('Ask the DM to restore it');
     expect(creationProblems({ ...data, items: items.filter(e => e.name !== 'Torch') }, ch).join(' ')).toContain('Ask the DM to restore it');

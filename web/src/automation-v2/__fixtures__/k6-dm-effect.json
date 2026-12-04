@@ -1,0 +1,492 @@
+{
+ "shakenByConsumeOn": {
+  "action": {
+   "key": "Shaken",
+   "name": "Shaken",
+   "kind": "debuff",
+   "stacking": "stack",
+   "text": "Your voice wavers.",
+   "automation": {
+    "rules": [
+     {
+      "id": "dm-uses",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "dmUses",
+        "valueType": "number",
+        "initial": 3,
+        "max": 3
+       }
+      ]
+     },
+     {
+      "id": "dm-use-on-roll",
+      "description": "Expires after action rolls",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "state.dmUses > 0 && event.roll.hasDuality && contains(event.roll.tags, \"action\")"
+      },
+      "presentation": {
+       "noReport": true
+      },
+      "steps": [
+       {
+        "type": "setState",
+        "state": "dmUses",
+        "value": {
+         "expr": "state.dmUses - 1"
+        }
+       }
+      ],
+      "label": "Shaken",
+      "texts": {
+       "chatButton": "Shaken"
+      }
+     }
+    ]
+   },
+   "while": {
+    "expr": "state.dmUses > 0"
+   },
+   "id": "dm-fixture",
+   "until": "session",
+   "dmManaged": true
+  },
+  "reaction": {
+   "key": "Shaken",
+   "name": "Shaken",
+   "kind": "debuff",
+   "stacking": "stack",
+   "text": "Your voice wavers.",
+   "automation": {
+    "rules": [
+     {
+      "id": "dm-uses",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "dmUses",
+        "valueType": "number",
+        "initial": 3,
+        "max": 3
+       }
+      ]
+     },
+     {
+      "id": "dm-use-on-roll",
+      "description": "Expires after reaction rolls",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "state.dmUses > 0 && event.roll.hasDuality && contains(event.roll.tags, \"reaction\")"
+      },
+      "presentation": {
+       "noReport": true
+      },
+      "steps": [
+       {
+        "type": "setState",
+        "state": "dmUses",
+        "value": {
+         "expr": "state.dmUses - 1"
+        }
+       }
+      ],
+      "label": "Shaken",
+      "texts": {
+       "chatButton": "Shaken"
+      }
+     }
+    ]
+   },
+   "while": {
+    "expr": "state.dmUses > 0"
+   },
+   "id": "dm-fixture",
+   "until": "session",
+   "dmManaged": true
+  },
+  "attack": {
+   "key": "Shaken",
+   "name": "Shaken",
+   "kind": "debuff",
+   "stacking": "stack",
+   "text": "Your voice wavers.",
+   "automation": {
+    "rules": [
+     {
+      "id": "dm-uses",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "dmUses",
+        "valueType": "number",
+        "initial": 3,
+        "max": 3
+       }
+      ]
+     },
+     {
+      "id": "dm-use-on-roll",
+      "description": "Expires after attack rolls",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "state.dmUses > 0 && event.roll.hasDuality && contains(event.roll.tags, \"attack\")"
+      },
+      "presentation": {
+       "noReport": true
+      },
+      "steps": [
+       {
+        "type": "setState",
+        "state": "dmUses",
+        "value": {
+         "expr": "state.dmUses - 1"
+        }
+       }
+      ],
+      "label": "Shaken",
+      "texts": {
+       "chatButton": "Shaken"
+      }
+     }
+    ]
+   },
+   "while": {
+    "expr": "state.dmUses > 0"
+   },
+   "id": "dm-fixture",
+   "until": "session",
+   "dmManaged": true
+  },
+  "spellcast": {
+   "key": "Shaken",
+   "name": "Shaken",
+   "kind": "debuff",
+   "stacking": "stack",
+   "text": "Your voice wavers.",
+   "automation": {
+    "rules": [
+     {
+      "id": "dm-uses",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "dmUses",
+        "valueType": "number",
+        "initial": 3,
+        "max": 3
+       }
+      ]
+     },
+     {
+      "id": "dm-use-on-roll",
+      "description": "Expires after spellcast rolls",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "state.dmUses > 0 && event.roll.hasDuality && contains(event.roll.tags, \"spellcast\")"
+      },
+      "presentation": {
+       "noReport": true
+      },
+      "steps": [
+       {
+        "type": "setState",
+        "state": "dmUses",
+        "value": {
+         "expr": "state.dmUses - 1"
+        }
+       }
+      ],
+      "label": "Shaken",
+      "texts": {
+       "chatButton": "Shaken"
+      }
+     }
+    ]
+   },
+   "while": {
+    "expr": "state.dmUses > 0"
+   },
+   "id": "dm-fixture",
+   "until": "session",
+   "dmManaged": true
+  },
+  "trait:Presence": {
+   "key": "Shaken",
+   "name": "Shaken",
+   "kind": "debuff",
+   "stacking": "stack",
+   "text": "Your voice wavers.",
+   "automation": {
+    "rules": [
+     {
+      "id": "dm-uses",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "dmUses",
+        "valueType": "number",
+        "initial": 3,
+        "max": 3
+       }
+      ]
+     },
+     {
+      "id": "dm-use-on-roll",
+      "description": "Expires after Presence rolls",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "state.dmUses > 0 && event.roll.hasDuality && contains(event.roll.tags, \"trait:Presence\")"
+      },
+      "presentation": {
+       "noReport": true
+      },
+      "steps": [
+       {
+        "type": "setState",
+        "state": "dmUses",
+        "value": {
+         "expr": "state.dmUses - 1"
+        }
+       }
+      ],
+      "label": "Shaken",
+      "texts": {
+       "chatButton": "Shaken"
+      }
+     }
+    ]
+   },
+   "while": {
+    "expr": "state.dmUses > 0"
+   },
+   "id": "dm-fixture",
+   "until": "session",
+   "dmManaged": true
+  },
+  "damage": {
+   "key": "Shaken",
+   "name": "Shaken",
+   "kind": "debuff",
+   "stacking": "stack",
+   "text": "Your voice wavers.",
+   "automation": {
+    "rules": [
+     {
+      "id": "dm-uses",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "dmUses",
+        "valueType": "number",
+        "initial": 3,
+        "max": 3
+       }
+      ]
+     },
+     {
+      "id": "dm-use-on-roll",
+      "description": "Expires after damage rolls",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "state.dmUses > 0 && !event.roll.hasDuality && contains(event.roll.tags, \"damage\")"
+      },
+      "presentation": {
+       "noReport": true
+      },
+      "steps": [
+       {
+        "type": "setState",
+        "state": "dmUses",
+        "value": {
+         "expr": "state.dmUses - 1"
+        }
+       }
+      ],
+      "label": "Shaken",
+      "texts": {
+       "chatButton": "Shaken"
+      }
+     }
+    ]
+   },
+   "while": {
+    "expr": "state.dmUses > 0"
+   },
+   "id": "dm-fixture",
+   "until": "session",
+   "dmManaged": true
+  },
+  "magicdamage": {
+   "key": "Shaken",
+   "name": "Shaken",
+   "kind": "debuff",
+   "stacking": "stack",
+   "text": "Your voice wavers.",
+   "automation": {
+    "rules": [
+     {
+      "id": "dm-uses",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "dmUses",
+        "valueType": "number",
+        "initial": 3,
+        "max": 3
+       }
+      ]
+     },
+     {
+      "id": "dm-use-on-roll",
+      "description": "Expires after magicdamage rolls",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "state.dmUses > 0 && !event.roll.hasDuality && contains(event.roll.tags, \"damage\") && contains(event.roll.tags, \"magicdamage\")"
+      },
+      "presentation": {
+       "noReport": true
+      },
+      "steps": [
+       {
+        "type": "setState",
+        "state": "dmUses",
+        "value": {
+         "expr": "state.dmUses - 1"
+        }
+       }
+      ],
+      "label": "Shaken",
+      "texts": {
+       "chatButton": "Shaken"
+      }
+     }
+    ]
+   },
+   "while": {
+    "expr": "state.dmUses > 0"
+   },
+   "id": "dm-fixture",
+   "until": "session",
+   "dmManaged": true
+  },
+  "spelldamage": {
+   "key": "Shaken",
+   "name": "Shaken",
+   "kind": "debuff",
+   "stacking": "stack",
+   "text": "Your voice wavers.",
+   "automation": {
+    "rules": [
+     {
+      "id": "dm-uses",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "dmUses",
+        "valueType": "number",
+        "initial": 3,
+        "max": 3
+       }
+      ]
+     },
+     {
+      "id": "dm-use-on-roll",
+      "description": "Expires after spelldamage rolls",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "automatic"
+      },
+      "condition": {
+       "expr": "state.dmUses > 0 && !event.roll.hasDuality && contains(event.roll.tags, \"damage\") && contains(event.roll.tags, \"spelldamage\")"
+      },
+      "presentation": {
+       "noReport": true
+      },
+      "steps": [
+       {
+        "type": "setState",
+        "state": "dmUses",
+        "value": {
+         "expr": "state.dmUses - 1"
+        }
+       }
+      ],
+      "label": "Shaken",
+      "texts": {
+       "chatButton": "Shaken"
+      }
+     }
+    ]
+   },
+   "while": {
+    "expr": "state.dmUses > 0"
+   },
+   "id": "dm-fixture",
+   "until": "session",
+   "dmManaged": true
+  }
+ }
+}

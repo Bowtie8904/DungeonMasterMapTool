@@ -1,161 +1,30 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { convertV1Automation } from '../automation-v2/convert-v1';
-import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetSources } from '../automation-v2/dispatch';
 import type { Automation as V2Automation, Effect, Rule } from '../automation-v2/schema';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
 import { readAutomationState, resetAutomationCounters, resetPeriods, syncAutomationState, type CounterState } from './automation-state';
-import { armorFrom, cardFrom, type CompendiumEntry, type CompendiumFile } from './compendium';
-import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
-import { applyRest, syncDerived } from './engine';
-import type { Automation } from '../automation-v2/v1-types';
+import { normalizeSheet, emptyCharacter, type CharacterSheet } from './data';
+import { applyRest, syncDerived } from './engine';
+import FIXTURES from './__fixtures__/rest-resets.json';
 
-// v2 use counters and v2 resource resets follow v1's rules: a rest refreshes rest, shortRest and scene limits (a long rest also
-// longRest ones) and resets resources by `resetOn`/`longRestLoss`; the host's scene end refreshes scene limits and its new
-// session scene and session ones. The sheet spends every limit of v1 originals (archived catalogs), then holds their live v2
-// catalog copies with the spent uses mapped onto v2 counters. Task M2 retired the browser's v1 engine: the expectations are what
-// v1 gave, written as period rules and literals. Scene ends and new sessions run on the host: their expected results are a
-// shared fixture that the host's real `resetPeriod` is checked against
+// v2 use counters and v2 resource resets: a rest refreshes rest, shortRest and scene limits (a long rest also longRest ones) and
+// resets resources by their declared reset and loss; the host's scene end refreshes scene limits and its new session scene and
+// session ones. The sheet holds live v2 catalog sources with every limit spent and the pools holding values: the `v2` sheet of
+// the shared period-reset fixture. Scene ends and new sessions run on the host: their expected results are in that fixture,
+// which the host's real `resetPeriod` is checked against
 // (OnlineSessionServerTest.sceneEndAndNewSessionMatchTheSharedPeriodResetFixture, HostPeriodResetsTest).
 
-const CATEGORIES = ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'transformations', 'weapons'];
-const v1Files = CATEGORIES.map(category => JSON.parse(v1CatalogText(category)) as CompendiumFile);
-const liveFiles = CATEGORIES.map(category => JSON.parse(liveCatalogText(category)) as CompendiumFile);
-const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
-
-type Slot = 'heritage' | 'feature' | 'card' | 'armor' | 'carriedArmor' | 'item';
-interface Pick { slot: Slot; category: string; id: string; feature?: string }
-
-/** The catalog entry, or the named feature (with automation) found anywhere inside it. */
-function lookup(files: CompendiumFile[], pick: Pick): CompendiumEntry {
-  const entry = files.find(file => file.category === pick.category)!.entries.find(item => item.id === pick.id)!;
-  expect(entry, pick.id).toBeTruthy();
-  if (!pick.feature) return structuredClone(entry);
-  const find = (value: unknown): CompendiumEntry | undefined => {
-    if (Array.isArray(value)) { for (const item of value) { const hit = find(item); if (hit) return hit; } return undefined; }
-    if (!value || typeof value !== 'object') return undefined;
-    const record = value as Record<string, unknown>;
-    if (record.name === pick.feature && record.automation) return record as unknown as CompendiumEntry;
-    for (const [key, item] of Object.entries(record)) if (key !== 'automation') { const hit = find(item); if (hit) return hit; }
-    return undefined;
-  };
-  const feature = find(entry);
-  expect(feature, pick.feature).toBeTruthy();
-  return structuredClone(feature!);
-}
-
-const PICKS: Pick[] = [
-  // The named live-play reports.
-  { slot: 'heritage', category: 'ancestries', id: 'aetheris', feature: 'Hallowed Aura' },
-  { slot: 'heritage', category: 'ancestries', id: 'aetheris', feature: 'Celestial Wings' },
-  { slot: 'card', category: 'domain-cards', id: 'book-of-grynn' }, // Arcane Deflection is one of its spells
-  { slot: 'card', category: 'domain-cards', id: 'fortified-armor' },
-  { slot: 'carriedArmor', category: 'armor', id: 'full-fortified-armor' },
-  // Live v2 counters of every period.
-  { slot: 'heritage', category: 'ancestries', id: 'faerie', feature: 'Luckbender' }, // session
-  { slot: 'heritage', category: 'ancestries', id: 'goblin', feature: 'Danger Sense' }, // rest
-  { slot: 'armor', category: 'armor', id: 'heartsteel-armor' }, // scene
-  { slot: 'item', category: 'consumables', id: 'potion-of-spiraling-vision' }, // scene (an action's own limit)
-  { slot: 'feature', category: 'classes', id: 'warrior-call-of-the-brave-foundation', feature: 'Battle Ritual' }, // longRest
-  { slot: 'item', category: 'items', id: 'corrector-sprite' }, // shortRest (a roll option's own limit)
-  // Live v2 shared pools with a reset or a long-rest loss.
-  { slot: 'card', category: 'domain-cards', id: 'twilight-toll' }, // rest
-  { slot: 'feature', category: 'classes', id: 'assassin-poisoners-guild-foundation', feature: 'Toxic Concoctions' }, // longRest
-  { slot: 'feature', category: 'transformations', id: 'vampire', feature: 'Feed' }, // loss 1
-  // Task RD3: session resources (cleared at a new session; the Slayer's also converted into Hope) and long-rest resets to a value.
-  { slot: 'heritage', category: 'communities', id: 'seaborne', feature: 'Know the Tide' }, // session
-  { slot: 'feature', category: 'classes', id: 'warrior-call-of-the-slayer-foundation', feature: 'Slayer' }, // session + sessionHope
-  { slot: 'card', category: 'domain-cards', id: 'strategic-approach' }, // longRest, resetValue and minimumReset
-  { slot: 'card', category: 'domain-cards', id: 'inspirational-words' }, // longRest, resetValue
-];
 const POOLS = { twilight: 3, poison: 4, feedTokens: 5, tide: 3, 'slayer-dice': 4, strategic: 0, inspiration: 0 };
 
-function place(c: CharacterSheet, pick: Pick, entry: CompendiumEntry): void {
-  switch (pick.slot) {
-    case 'heritage': c.heritage.push({ source: `Ancestry - ${pick.id}`, name: entry.name, text: '', automation: entry.automation }); break;
-    case 'feature': c.features.push({ source: `Class feature - ${pick.id}`, name: entry.name, text: '', automation: entry.automation }); break;
-    case 'card': c.loadout.push(cardFrom(entry, c)); break;
-    case 'armor': c.activeArmor = armorFrom(entry); break;
-    case 'carriedArmor': c.carriedArmor.push(armorFrom(entry)); break;
-    case 'item': c.inventory.push({ name: entry.name, note: '', type: pick.category === 'consumables' ? 'consumable' : 'gear', qty: 2,
-      capped: pick.category === 'consumables', automation: entry.automation }); break;
-  }
-}
-
-/** Every row of the sheet with the pick it came from, in placement order. */
-function rows(c: CharacterSheet): Array<{ pick: Pick; row: { name: string; automation?: unknown; spells?: unknown } }> {
-  const lists: Record<Slot, Array<{ name: string; automation?: unknown; spells?: unknown }>> = {
-    heritage: c.heritage, feature: c.features, card: c.loadout, armor: c.activeArmor ? [c.activeArmor] : [],
-    carriedArmor: c.carriedArmor, item: c.inventory };
-  const used = new Map<Slot, number>();
-  return PICKS.map(pick => {
-    const index = used.get(pick.slot) ?? 0;
-    used.set(pick.slot, index + 1);
-    return { pick, row: lists[pick.slot][index] };
-  });
-}
-
-/** Marks one use of every v1 limit of the sheet's v1 rows, under v1's usage keys. */
-function spendV1(c: CharacterSheet): void {
-  const spend = (key: string, uses: unknown) => {
-    if (uses && typeof uses === 'object') c.usage[key] = { used: 1, per: (uses as { per: never }).per };
-  };
-  const automation = (key: string, auto: Automation | undefined) => {
-    if (!auto) return;
-    spend(key, auto.uses);
-    for (const field of ['actions', 'conditionalActions', 'rollTriggers', 'conditionalRollTriggers'] as const)
-      for (const action of (auto as Record<string, Array<{ id: string; uses?: unknown }> | undefined>)[field] ?? [])
-        spend(`${key}:action:${action.id}`, action.uses);
-    for (const field of ['rollOptions', 'conditionalRollOptions'] as const)
-      for (const option of (auto as Record<string, Array<{ id: string; uses?: unknown }> | undefined>)[field] ?? [])
-        spend(`${key}:roll:${option.id}`, option.uses);
-    for (const field of ['mitigation', 'conditionalMitigation'] as const)
-      for (const option of (auto as Record<string, Array<{ id: string; uses?: unknown }> | undefined>)[field] ?? [])
-        spend(`${key}:mitigation:${option.id}`, option.uses);
-  };
-  for (const { pick, row } of rows(c)) {
-    const prefix = pick.slot === 'heritage' || pick.slot === 'feature' ? 'feat' : pick.slot === 'card' ? 'card'
-      : pick.slot === 'item' ? 'item' : 'armor';
-    automation(`${prefix}:${row.name}`, row.automation as Automation);
-    for (const spell of (row.spells as Array<{ name: string; automation?: Automation }> | undefined) ?? [])
-      automation(`${prefix}:${row.name}/${spell.name}`, spell.automation);
-  }
-}
-
-/** A character holding the v1 originals with every limit spent and the pools holding values. */
-function v1Sheet(): CharacterSheet {
-  const c = emptyCharacter('Rester');
-  c.mancer = { done: true };
-  c.level = 5;
-  c.hope.on = 3;
-  c.proficiency.on = 4; // the Slayer Dice pool holds up to the Proficiency
-  for (const pick of PICKS) place(c, pick, lookup(v1Files, pick));
-  for (const { row } of rows(c)) expect(isV2(row.automation), row.name).toBe(false);
-  spendV1(c);
-  c.resources = { ...c.resources, ...POOLS };
-  syncAutomationState(c);
-  syncDerived(c);
-  return c;
-}
-
-/** The same sheet with every row's automation replaced by its live catalog copy, its state synced (task B's legacy mapping). */
-function migrate(saved: CharacterSheet): CharacterSheet {
-  const c = normalizeSheet(JSON.parse(JSON.stringify(saved)), saved.name);
-  for (const { pick, row } of rows(c)) {
-    const live = lookup(liveFiles, pick);
-    row.automation = live.automation;
-    if (live.spells) row.spells = structuredClone(live.spells);
-  }
-  expect(syncAutomationState(c)).toBeUndefined();
-  return c;
-}
+/** Every row of the sheet that holds automation. */
+const rows = (c: CharacterSheet): Array<{ name: string; automation?: unknown }> =>
+  [...c.heritage, ...c.features, ...c.loadout, ...c.activeArmor ? [c.activeArmor] : [], ...c.carriedArmor, ...c.inventory];
 
 /** v2 counters of the sheet: source name, counter ID and the use count of every spent one. */
 function spentCounters(c: CharacterSheet): string[] {
   const state = readAutomationState(c);
-  return Object.values(state?.sources ?? {}).filter(record => !record.legacy)
+  return Object.values(state?.sources ?? {})
     .flatMap(record => Object.entries(record.counters ?? {}).filter(([, counter]) => counter.used > 0)
       .map(([id, counter]) => `${record.source.name}#${id}:${counter.used}/${counter.per}`)).sort();
 }
@@ -170,10 +39,10 @@ function apply(c: CharacterSheet, event: Rest): void {
   syncDerived(c);
 }
 
-/** The counters of the sheet's non-legacy (v2) records, by record key; the host also refreshes legacy mirrors. */
+/** The counters of the sheet's records, by record key. */
 function v2Counters(c: CharacterSheet): Record<string, Record<string, CounterState>> {
   return Object.fromEntries(Object.entries(readAutomationState(c)?.sources ?? {})
-    .filter(([, record]) => !record.legacy && record.counters).map(([key, record]) => [key, record.counters!]));
+    .filter(([, record]) => record.counters).map(([key, record]) => [key, record.counters!]));
 }
 
 type HostEvent = 'scene' | 'session';
@@ -182,21 +51,23 @@ interface PeriodFixture {
   v2: CharacterSheet;
   /** What the host's `resetPeriod` leaves on the sheet: `usage` and the v2 counters. */
   after: Record<HostEvent, { usage: CharacterSheet['usage']; counters: Record<string, Record<string, CounterState>>;
-    /** The pools of POOLS and the Hope the host leaves (task RD3: session resources and sessionHope). */
+    /** The pools of POOLS and the Hope the host leaves (session resources and the session Hope rule). */
     pools: Record<string, number>; hope: number }>;
 }
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/period-resets.json', import.meta.url));
 
-/** The spent counters of `c` whose period is not refreshed by `periods` (v1's rule for its usage). */
+/** The spent counters of `c` whose period is not refreshed by `periods`. */
 const kept = (c: CharacterSheet, periods: string[]) => spentCounters(c).filter(entry => !periods.some(per => entry.endsWith(`/${per}`)));
 const REFRESHED: Record<Rest | HostEvent, string[]> = {
   shortRest: ['rest', 'shortRest', 'scene'], longRest: ['rest', 'shortRest', 'longRest', 'scene'], scene: ['scene'], session: ['scene', 'session'],
 };
-/** The pools after a long rest (task RD3: Strategic Approach resets to max(1, Knowledge total), Inspirational Words to Presence). */
+/** The pools after a long rest (Strategic Approach resets to max(1, Knowledge total), Inspirational Words to Presence). */
 const LONG_REST_POOLS = { ...POOLS, twilight: 0, poison: 0, feedTokens: 4, strategic: 1, inspiration: expect.any(Number) };
 
-describe('v2 limits and resources reset like v1 usage and resources', () => {
-  const v2 = migrate(v1Sheet());
+describe('v2 limits and resources reset by their periods', () => {
+  const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as PeriodFixture;
+  const v2 = normalizeSheet(structuredClone(fixture.v2), fixture.v2.name);
+  expect(syncAutomationState(v2)).toBeUndefined();
 
   it('holds live v2 sources with spent counters of every period and pools with values', () => {
     expect(sheetSources(v2).problems).toEqual([]);
@@ -204,13 +75,13 @@ describe('v2 limits and resources reset like v1 usage and resources', () => {
     for (const per of ['rest', 'shortRest', 'longRest', 'scene', 'session'])
       expect(spent.some(entry => entry.endsWith(`/${per}`)), `${per} in ${spent.join(', ')}`).toBe(true);
     expect(pools(v2)).toEqual(POOLS);
-    // The four reported sources keep their limits as v1 sources in the live catalogs (they do not fully convert yet).
+    // The four reported sources keep their automation.
     for (const name of ['Hallowed Aura', 'Celestial Wings', 'Fortified Armor', 'Full Fortified Armor'])
-      expect(rows(v2).find(({ row }) => row.name === name)!.row.automation, name).toBeTruthy();
+      expect(rows(v2).find(row => row.name === name)!.automation, name).toBeTruthy();
   });
 
   for (const sequence of [['shortRest'], ['longRest'], ['shortRest', 'longRest']] as Rest[][])
-    it(`refreshes exactly the limits v1 refreshes after ${sequence.join(', ')}`, () => {
+    it(`refreshes exactly the limits of the refreshed periods after ${sequence.join(', ')}`, () => {
       const newV2 = structuredClone(v2);
       for (const event of sequence) {
         const before = structuredClone(newV2);
@@ -223,7 +94,7 @@ describe('v2 limits and resources reset like v1 usage and resources', () => {
       expect(spentCounters(newV2).length).toBeLessThan(spentCounters(v2).length);
     });
 
-  it('resets each pool by its declared period and loss, as v1 resets the v1 resources', () => {
+  it('resets each pool by its declared period and loss', () => {
     const short = structuredClone(v2);
     apply(short, 'shortRest');
     expect(pools(short)).toEqual({ ...POOLS, twilight: 0 });
@@ -233,7 +104,7 @@ describe('v2 limits and resources reset like v1 usage and resources', () => {
   });
 
   it('recovers a sheet saved by a rest taken before this fix: the next rest refreshes its spent counters', () => {
-    // The broken state: v1 usage was cleared by a rest, but the v2 counters stayed spent.
+    // The broken state: the saved usage was cleared by a rest, but the v2 counters stayed spent.
     const broken = structuredClone(v2);
     for (const key of Object.keys(broken.usage)) if (broken.usage[key].per !== 'session') delete broken.usage[key];
     const saved = normalizeSheet(JSON.parse(JSON.stringify(broken)), broken.name);
@@ -259,7 +130,7 @@ describe('v2 limits and resources reset like v1 usage and resources', () => {
       const periods = resetPeriods(event);
       const c = structuredClone(v2);
       resetAutomationCounters(c, periods);
-      // As v1's host: a new session clears every session resource (the Slayer Dice first become Hope, capped by the Hope slots).
+      // The host's new session clears every session resource (the Slayer Dice first become Hope, capped by the Hope slots).
       const session = event === 'session';
       return [event, { usage: Object.fromEntries(Object.entries(v2.usage).filter(([, use]) => !periods.has(use.per))), counters: v2Counters(c),
         pools: session ? { ...POOLS, tide: 0, 'slayer-dice': 0 } : { ...POOLS },
@@ -271,14 +142,12 @@ describe('v2 limits and resources reset like v1 usage and resources', () => {
   }
 
   describe('at the host\'s scene end and new session (shared fixture)', () => {
-    const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as PeriodFixture;
-
-    it('is the fixture of the sheet built here', () => {
+    it('is the fixture\'s sheet, unchanged by loading it', () => {
       expect(fixture.v2).toEqual(JSON.parse(JSON.stringify(v2)));
     });
 
     for (const event of ['scene', 'session'] as const)
-      it(`refreshes after ${event} exactly what v1 refreshes, then rests alike`, () => {
+      it(`refreshes after ${event} exactly the refreshed periods, then rests alike`, () => {
         const expected = fixture.after[event];
         // The browser's counter rule gives what the host leaves (the host test checks the host against `expected`).
         const newV2 = structuredClone(v2);
@@ -296,9 +165,9 @@ describe('v2 limits and resources reset like v1 usage and resources', () => {
   });
 });
 
-describe('v2 resource loss and reset give what v1 applyRest gave', () => {
-  const v1Surge = (lookup(v1Files, { slot: 'card', category: 'domain-cards', id: 'wild-surge' }).automation) as Automation;
-  const convert = (automation: unknown) => convertV1Automation(structuredClone(automation), 'domain-cards', '/automation') as unknown as V2Automation;
+describe('v2 resource loss and reset on a rest', () => {
+  /** A fresh copy of a fixture automation. */
+  const copy = (automation: unknown) => structuredClone(automation) as unknown as V2Automation;
 
   /** A sheet holding the card with its Wild Surge effect active and the pool at `value`. */
   function surging(automation: V2Automation, value: number): CharacterSheet {
@@ -317,20 +186,16 @@ describe('v2 resource loss and reset give what v1 applyRest gave', () => {
   /** A sheet holding a feature with the automation and the `charge` pool at `value`. */
   function charger(automation: V2Automation, value: number): CharacterSheet {
     const c = emptyCharacter('Charger');
-    c.features.push({ source: 'Test', name: 'Charger', text: '', automation: automation as unknown as Automation });
+    c.features.push({ source: 'Test', name: 'Charger', text: '', automation });
     c.resources = { charge: value };
     expect(syncAutomationState(c)).toBeUndefined();
     return c;
   }
 
   it('takes a long-rest loss before the rest ends effects, so an effect.expired consequence on the same pool comes after it', () => {
-    // v1: longRestLoss on the pool, and no reset; the effect's rest consequence sets the pool to 3. Correct order: 5 - 1 = 4,
-    // then the consequence sets 3. Applying the loss after the consequence would leave 2.
-    const v1Auto = structuredClone(v1Surge);
-    const resource = v1Auto.resources!.find(item => item.id === 'wild-surge')!;
-    delete resource.resetOn;
-    resource.longRestLoss = 1;
-    const v2Auto = convert(v1Auto);
+    // Wild Surge with a long-rest loss of 1 on the pool, and no reset; the effect's rest consequence sets the pool to 3. Correct
+    // order: 5 - 1 = 4, then the consequence sets 3. Applying the loss after the consequence would leave 2.
+    const v2Auto = copy(FIXTURES.wildSurgeWithLoss);
     const pool = v2Auto.rules.flatMap(rule => rule.steps).find(step => step.type === 'resource' && step.id === 'wild-surge') as Extract<Rule['steps'][number], { type: 'resource' }>;
     expect([pool.loss, pool.reset]).toEqual([1, undefined]);
     const effect = (v2Auto.rules.find(rule => rule.id === 'action-use')!.steps.find(item => item.type === 'applyEffect') as { effect: Effect }).effect;
@@ -342,60 +207,48 @@ describe('v2 resource loss and reset give what v1 applyRest gave', () => {
     syncDerived(c);
     expect(lines).toEqual(['Wild Surge ends at rest: mark an additional Stress.']);
     expect([c.effects.length, c.stress.on, c.resources!['wild-surge']]).toEqual([0, 2, 3]);
-    // With v1's own consequence (set to 0), v2 gives what v1 gave: 5 - 1 = 4, then the consequence sets 0.
-    const newV2 = surging(convert(v1Auto), 5);
+    // With the card's own consequence (set to 0): 5 - 1 = 4, then the consequence sets 0.
+    const newV2 = surging(copy(FIXTURES.wildSurgeWithLoss), 5);
     applyRest(newV2, 'long');
     expect([newV2.stress.on, newV2.resources!['wild-surge']]).toEqual([2, 0]);
   });
 
-  it('resets to the initial value floored at 0 and leaves the clamp to the following resource sync, as v1', () => {
-    // [initial, max, value, rest, the value v1 left].
-    for (const [initial, max, value, kind, v1Result] of [[5, 3, 1, 'short', 3], [0, 7, 6, 'long', 0], [2, undefined, 9, 'short', 2], [4, 4, 0, 'long', 4]] as const) {
-      const v1Auto: Automation = { resources: [{ id: 'charge', label: 'Charge', initial, ...max !== undefined && { max }, resetOn: 'rest', longRestLoss: 2 }] };
-      const c = charger(convert(v1Auto), value);
+  it('resets to the initial value floored at 0 and leaves the clamp to the following resource sync', () => {
+    // [initial, max, value, rest, the expected value]; the `charge` pool resets at every rest and loses 2 at a long rest.
+    for (const [initial, max, value, kind, expected] of [[5, 3, 1, 'short', 3], [0, 7, 6, 'long', 0], [2, undefined, 9, 'short', 2], [4, 4, 0, 'long', 4]] as const) {
+      const c = charger(copy(FIXTURES.restReset[`${initial}/${max ?? '-'}` as keyof typeof FIXTURES.restReset]), value);
       applyRest(c, kind);
       syncDerived(c);
-      expect(c.resources!.charge, `${initial}/${max}/${value}/${kind}`).toBe(v1Result);
+      expect(c.resources!.charge, `${initial}/${max}/${value}/${kind}`).toBe(expected);
     }
   });
 
-  it('resets to max(minimumReset, resetValue or the initial value) like v1 (task RD3), clamped by the following sync', () => {
-    // [initial, max, resetValue, minimumReset, value, rest, the value v1 left]: a fixed value, a trait total, a floor above and
+  it('resets to max(minimum, reset value or the initial value), clamped by the following sync', () => {
+    // [initial, max, reset value, minimum, value, rest, the reset's period, the expected value]: a fixed value, a trait total, a floor above and
     // below the value, and a value kept by a short rest when the reset is for a long rest.
     const cases: Array<[number, number | undefined, number | string | undefined, number | undefined, number, 'short' | 'long', 'rest' | 'longRest', number]> = [
       [0, undefined, 3, undefined, 9, 'long', 'longRest', 3], [0, undefined, '@total_knowledge', 1, 0, 'long', 'longRest', 1],
       [0, undefined, '@total_presence', undefined, 4, 'long', 'longRest', 0], [2, 8, undefined, 5, 1, 'short', 'rest', 5],
       [2, 3, 6, undefined, 1, 'long', 'longRest', 3], [0, undefined, 4, 1, 7, 'short', 'longRest', 7], [3, undefined, undefined, 1, 9, 'long', 'rest', 3],
     ];
-    for (const [initial, max, resetValue, minimumReset, value, kind, resetOn, v1Result] of cases) {
-      const v1Auto: Automation = { resources: [{ id: 'charge', label: 'Charge', initial, ...max !== undefined && { max }, resetOn,
-        ...resetValue !== undefined && { resetValue }, ...minimumReset !== undefined && { minimumReset } }] };
-      const c = charger(convert(v1Auto), value);
+    cases.forEach(([initial, max, resetValue, minimumReset, value, kind, resetOn, expected], i) => {
+      const c = charger(copy(FIXTURES.valueReset[i]), value);
       applyRest(c, kind);
       syncDerived(c);
-      expect(c.resources!.charge, JSON.stringify([initial, max, resetValue, minimumReset, value, kind, resetOn])).toBe(v1Result);
-    }
+      expect(c.resources!.charge, JSON.stringify([initial, max, resetValue, minimumReset, value, kind, resetOn])).toBe(expected);
+    });
   });
 
-  it('rejects resetValue and minimumReset without resetOn, and a session resource that also resets at a rest (v1 reads them separately)', () => {
-    for (const resource of [{ resetValue: 2 }, { minimumReset: 1 }, { sessionReset: 1 }, { sessionHope: true }, { session: true, resetOn: 'rest' }]) {
-      let error: unknown;
-      try { convert({ resources: [{ id: 'charge', label: 'Charge', initial: 0, ...resource }] }); } catch (e) { error = e; }
-      expect(error, JSON.stringify(resource)).toBeInstanceOf(CatalogValidationError);
-    }
-  });
-
-  it('converts a session resource to a session reset and sessionHope to a session.started rule', () => {
-    const converted = convert({ resources: [{ id: 'dice', label: 'Dice', initial: 0, max: '@proficiency', session: true, sessionHope: true },
-      { id: 'chaos', label: 'Chaos', initial: 0, session: true, sessionReset: '@spellcast' }] });
+  it('keeps a session resource (a session reset, its Hope by a session.started rule) through a rest', () => {
+    const converted = copy(FIXTURES.sessionResources);
     const steps = converted.rules.flatMap(rule => rule.steps).filter(step => step.type === 'resource') as Array<Extract<Rule['steps'][number], { type: 'resource' }>>;
     expect(steps.map(step => step.reset)).toEqual([{ per: 'session', to: 0 }, { per: 'session', to: { expr: 'max(0, actor.base.spellcast)' } }]);
     const rule = converted.rules.find(item => item.id === 'session-hope-dice')!;
     expect(rule.trigger).toEqual({ type: 'event', event: 'session.started' });
     expect(rule.steps).toEqual([{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: { expr: 'resources["dice"]' } }]);
-    // A rest never resets a session resource (v1 has no rest reset for it).
+    // A rest never resets a session resource.
     const c = emptyCharacter('Rester');
-    c.features.push({ source: 'Test', name: 'Dice', text: '', automation: converted as unknown as Automation });
+    c.features.push({ source: 'Test', name: 'Dice', text: '', automation: converted });
     c.proficiency.on = 4;
     c.resources = { dice: 3, chaos: 2 };
     expect(syncAutomationState(c)).toBeUndefined();

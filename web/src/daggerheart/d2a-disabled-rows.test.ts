@@ -1,26 +1,26 @@
-// D2-a: roll option and trigger rows that v1 showed disabled with an actionBlocker message (selectAmount minimum,
-// resourceRoll, Spellcast actionRoll and sendRoll dice, rest/downtime timing). v2 converts each to a leading `require`
-// step that the roll panel shows as a disabled row with the same message; the rest of the row stays as it was.
-// The v1 half of these parity checks was retired with the v1 engine (task M2).
+// Roll option and trigger rows that a leading `require` step blocks (an amount minimum, a resource roll, a Spellcast roll or
+// Spellcast dice, rest/downtime timing): the roll panel shows each as a disabled row with the step's message; the rest of the row
+// stays as it was. The automation of each scenario is frozen in __fixtures__/d2a-disabled-rows.json, keyed by its name.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { rollTriggerViews, type V2CommitRequest } from '../automation-v2/surfaces';
 import { rollTriggerButton } from '../automation-v2/widgets';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
-import type { Category, Rule } from '../automation-v2/schema';
+import type { Automation, Rule } from '../automation-v2/schema';
 import type { RollMessage } from '../protocol';
-import { convertedFor } from '../automation-v2/test-texts';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
-import type { Automation } from '../automation-v2/v1-types';
 import { postedRoll } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
+import FIXTURES from './__fixtures__/d2a-disabled-rows.json';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
 
-// Task TX3a: the texts are named as the sheet row "Ward" (a class feature, so its origin "Class") shows them.
-function converted(automation: Automation, category: Category = 'classes'): Automation {
-  return convertedFor<Automation>(automation, category, { source: 'Ward', origin: 'Class' });
+/** The frozen automation of a scenario; its texts are named as the sheet row "Ward" (a class feature, origin "Class") shows them. */
+function fixture(name: string): Automation {
+  const automation = (FIXTURES as Record<string, unknown>)[name];
+  if (!automation) throw new Error(`Missing fixture ${name}`);
+  return structuredClone(automation) as Automation;
 }
 
 function render(c: Sheet) {
@@ -33,61 +33,55 @@ function render(c: Sheet) {
 
 interface Scenario {
   name: string;
-  automation: Automation;
   /** Sheet states to play: the first is expected to block, the last to allow, unless `always` is set. */
   states: Array<{ label: string; apply: (c: Sheet) => void; blocked: string | null }>;
 }
 
-const OPTION = { id: 'blocked', label: 'Blocked', roll: 'action' as const, value: 1 };
-const withOption = (fields: Record<string, unknown>, extra: Partial<Automation> = {}): Automation =>
-  ({ ...extra, rollOptions: [{ ...OPTION, ...fields }] } as unknown as Automation);
 const spellcastTrait = (c: Sheet, mod: number | undefined) => {
   const trait = c.traits.find(item => item.name === 'Knowledge')!;
   if (mod === undefined) trait.spellcast = false; else { trait.spellcast = true; trait.mod = mod; }
 };
 
 const SCENARIOS: Scenario[] = [
-  { name: 'selectAmount (default minimum 1) on Hope', automation: withOption({ selectAmount: { resource: 'hope', label: 'Hope to spend' } }),
+  { name: 'selectAmount (default minimum 1) on Hope',
     states: [{ label: 'no Hope', apply: c => { c.hope.on = 0; }, blocked: 'Not enough Hope' },
       { label: 'some Hope', apply: c => { c.hope.on = 3; }, blocked: null }] },
-  { name: 'selectAmount minimum 2 on Stress', automation: withOption({ selectAmount: { resource: 'stress', label: 'Stress', min: 2 } }),
+  { name: 'selectAmount minimum 2 on Stress',
     states: [{ label: 'one free', apply: c => { c.stress.slots = 6; c.stress.on = 5; }, blocked: 'Not enough free Stress' },
       { label: 'two free', apply: c => { c.stress.slots = 6; c.stress.on = 4; }, blocked: null }] },
-  { name: 'selectAmount on a source resource', automation: withOption({ selectAmount: { resource: 'tokens', label: 'Tokens' } },
-    { resources: [{ id: 'tokens', label: 'Tokens', initial: 0, max: 4 }] }),
+  { name: 'selectAmount on a source resource',
   states: [{ label: 'empty', apply: c => { c.resources = { tokens: 0 }; }, blocked: 'Not enough Tokens' },
     { label: 'stocked', apply: c => { c.resources = { tokens: 2 }; }, blocked: null }] },
-  { name: 'selectAmount minimum 0 is a no-op', automation: withOption({ selectAmount: { resource: 'hope', label: 'Hope', min: 0 } }),
+  { name: 'selectAmount minimum 0 is a no-op',
     states: [{ label: 'no Hope', apply: c => { c.hope.on = 0; }, blocked: null }] },
-  { name: 'resourceRoll on Hope', automation: withOption({ resourceRoll: { resource: 'hope', sides: 6 } }),
+  { name: 'resourceRoll on Hope',
     states: [{ label: 'no Hope', apply: c => { c.hope.on = 0; }, blocked: 'Not enough Hope' },
       { label: 'some Hope', apply: c => { c.hope.on = 2; }, blocked: null }] },
-  { name: 'resourceRoll on Stress', automation: withOption({ resourceRoll: { resource: 'stress', sides: 8, type: 'magic' } }),
+  { name: 'resourceRoll on Stress',
     states: [{ label: 'full Stress', apply: c => { c.stress.slots = 6; c.stress.on = 6; }, blocked: 'Not enough free Stress' },
       { label: 'free Stress', apply: c => { c.stress.slots = 6; c.stress.on = 3; }, blocked: null }] },
-  { name: 'resourceRoll beside selectAmount uses the selectAmount resource and minimum', automation:
-    withOption({ resourceRoll: { resource: 'stress', sides: 6 }, selectAmount: { resource: 'hope', label: 'Hope', min: 2 } }),
+  { name: 'resourceRoll beside selectAmount uses the selectAmount resource and minimum',
   states: [{ label: 'one Hope', apply: c => { c.hope.on = 1; c.stress.on = 6; c.stress.slots = 6; }, blocked: 'Not enough Hope' },
     { label: 'Hope but full Stress', apply: c => { c.hope.on = 2; c.stress.on = 6; c.stress.slots = 6; }, blocked: null }] },
-  { name: 'a Spellcast actionRoll', automation: withOption({ actionRoll: { trait: 'spellcast' } }),
+  { name: 'a Spellcast actionRoll',
     states: [{ label: 'no Spellcast trait', apply: c => spellcastTrait(c, undefined), blocked: 'No Spellcast trait is available' },
       { label: 'a Spellcast trait worth 0', apply: c => spellcastTrait(c, 0), blocked: null },
       { label: 'a Spellcast trait worth 2', apply: c => spellcastTrait(c, 2), blocked: null }] },
-  { name: 'a non-Spellcast actionRoll is a no-op', automation: withOption({ actionRoll: { trait: 'Instinct', attack: true } }),
+  { name: 'a non-Spellcast actionRoll is a no-op',
     states: [{ label: 'no Spellcast trait', apply: c => spellcastTrait(c, undefined), blocked: null }] },
-  { name: 'a sendRoll of Spellcast dice', automation: withOption({ sendRoll: { dice: '@spellcastd6', label: 'Zap' } }),
+  { name: 'a sendRoll of Spellcast dice',
     states: [{ label: 'no Spellcast trait', apply: c => spellcastTrait(c, undefined), blocked: 'Requires a positive Spellcast trait to roll dice' },
       { label: 'a Spellcast trait worth 0', apply: c => spellcastTrait(c, 0), blocked: 'Requires a positive Spellcast trait to roll dice' },
       { label: 'a Spellcast trait worth 2', apply: c => spellcastTrait(c, 2), blocked: null }] },
-  { name: 'a plain sendRoll is a no-op', automation: withOption({ sendRoll: { dice: '2d6', label: 'Zap' } }),
+  { name: 'a plain sendRoll is a no-op',
     states: [{ label: 'no Spellcast trait', apply: c => spellcastTrait(c, undefined), blocked: null }] },
-  { name: 'rest timing', automation: withOption({ timing: 'rest' }),
+  { name: 'rest timing',
     states: [{ label: 'any sheet', apply: () => undefined, blocked: 'Choose this move in the rest dialog' }] },
-  { name: 'downtime timing', automation: withOption({ timing: 'downtime' }),
+  { name: 'downtime timing',
     states: [{ label: 'any sheet', apply: () => undefined, blocked: 'Choose this move in the rest dialog' }] },
-  { name: 'action timing is a no-op', automation: withOption({ timing: 'action' }),
+  { name: 'action timing is a no-op',
     states: [{ label: 'any sheet', apply: () => undefined, blocked: null }] },
-  { name: 'the amount blocker outranks an unpayable cost', automation: withOption({ selectAmount: { resource: 'hope', label: 'Hope' }, cost: { stress: 2 } }),
+  { name: 'the amount blocker outranks an unpayable cost',
     states: [{ label: 'no Hope and full Stress', apply: c => { c.hope.on = 0; c.stress.slots = 6; c.stress.on = 6; }, blocked: 'Not enough Hope' },
       { label: 'Hope but full Stress', apply: c => { c.hope.on = 2; c.stress.slots = 6; c.stress.on = 6; }, blocked: 'Not enough free Stress' }] },
 ];
@@ -96,7 +90,7 @@ function sheet(automation: Automation, apply: (c: Sheet) => void): Sheet {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   c.hope.on = 4; c.stress.on = 2; c.stress.slots = 6;
-  c.features = [{ source: 'Class', name: 'Ward', text: '', automation: converted(automation) }];
+  c.features = [{ source: 'Class', name: 'Ward', text: '', automation }];
   apply(c);
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -104,13 +98,13 @@ function sheet(automation: Automation, apply: (c: Sheet) => void): Sheet {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-describe('D2-a disabled roll option rows', () => {
+describe('disabled roll option rows', () => {
   it.each(SCENARIOS.flatMap(scenario => scenario.states.map(state => [scenario.name, state.label, scenario, state] as const)))(
     '%s: %s', async (_name, _label, scenario, state) => {
       {
         const version = 2;
         const { body } = installFakeDom();
-        const c = sheet(scenario.automation, state.apply);
+        const c = sheet(fixture(scenario.name), state.apply);
         const ui = render(c);
         await settle();
         await ui.root.querySelector('div.trait')!.click();
@@ -139,7 +133,7 @@ describe('D2-a disabled roll option rows', () => {
   it('keeps a blocked row out of the roll even when it is the only default', async () => {
     {
       const { body } = installFakeDom();
-      const c = sheet(withOption({ selectAmount: { resource: 'hope', label: 'Hope' }, defaultOn: true }), sheetCharacter => { sheetCharacter.hope.on = 0; });
+      const c = sheet(fixture('a blocked default option'), sheetCharacter => { sheetCharacter.hope.on = 0; });
       const ui = render(c);
       await settle();
       await ui.root.querySelector('div.trait')!.click();
@@ -151,25 +145,9 @@ describe('D2-a disabled roll option rows', () => {
     }
   });
 
-  it('rejects the fields it does not model instead of dropping them', () => {
-    const reject = (fields: Record<string, unknown>) => expect(() => converted(withOption(fields))).toThrow();
-    // Gold is the coins core track (task N2): v1's blocker reads the whole coins, so the gold form converts.
-    expect(() => converted(withOption({ selectAmount: { resource: 'gold', label: 'Gold' } }))).not.toThrow();
-    reject({ selectAmount: { resource: 'hope' } });
-    reject({ resourceRoll: { resource: 'hope', sides: 1 } });
-    reject({ resourceRoll: { resource: 'mana', sides: 6 } });
-    reject({ actionRoll: { trait: 'nope' } });
-    reject({ sendRoll: { dice: '2d6' } });
-    // Nothing sends an option's sendRoll, so any dice text is accepted.
-    expect(() => converted(withOption({ sendRoll: { dice: '2d6+1', label: 'X' } }))).not.toThrow();
-    expect(() => converted(withOption({ sendRoll: { dice: 'not dice', label: 'X' } }))).not.toThrow();
-    reject({ timing: 'later' });
-  });
-
   it('shows a disabled button and the rest-dialog message for a rest or downtime roll trigger', async () => {
     for (const timing of ['rest', 'downtime'] as const) {
-      const trigger = { id: 'late', label: 'Late', on: 'attack' as const, timing };
-      const auto: Automation = { rollTriggers: [trigger] };
+      const auto = fixture(`roll trigger with ${timing} timing`);
       installFakeDom();
       const v2 = sheet(auto, () => undefined);
       const message: RollMessage = { id: 1, ts: 1, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Attack', expression: '1d12+1d12',
@@ -180,14 +158,14 @@ describe('D2-a disabled roll option rows', () => {
       const button = rollTriggerButton(view, async () => undefined) as unknown as FakeElement;
       expect(button.disabled).toBe(true);
       expect(button.title).toContain('Choose this move in the rest dialog');
-      const plain = (automation: Automation) => (converted(automation) as unknown as { rules: Rule[] }).rules[0];
+      const plain = (automation: Automation) => (automation as unknown as { rules: Rule[] }).rules[0];
       expect(plain(auto).steps[0]).toEqual({ type: 'require', when: false, unavailable: 'Choose this move in the rest dialog' });
     }
   });
 
-  it('converts an action-timing roll trigger to a plain trigger with no blocker', async () => {
+  it('shows an action-timing roll trigger as a plain trigger with no blocker', async () => {
     installFakeDom();
-    const auto: Automation = { rollTriggers: [{ id: 'now', label: 'Now', on: 'attack', timing: 'action' }] };
+    const auto = fixture('roll trigger with action timing');
     const c = sheet(auto, () => undefined);
     const message: RollMessage = { id: 1, ts: 1, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Attack', expression: '1d12+1d12',
       rolls: [7, 5], total: 12, source: 'attack,action', ref: 'r1' };

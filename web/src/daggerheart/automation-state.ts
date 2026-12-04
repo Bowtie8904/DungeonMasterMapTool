@@ -1,6 +1,6 @@
 // Generic source-namespaced automation state (automation v2 backlog task B).
 // A v2 source's record receives the slots it declares once from the sheet's own fields (`usage`, `resources`, the known
-// stances, the unarmed trait...) on normalize/save; v1 sources run nowhere (task M2) and get no record.
+// stances, the unarmed trait...) on normalize/save; automation without rules runs nowhere and gets no record.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Persisted automation state".
 
 import { isAutomation, type Reset, type Step } from '../automation-v2/schema';
@@ -56,7 +56,7 @@ const RESETS: ReadonlySet<string> = new Set(['rest', 'shortRest', 'longRest', 's
 const KINDS: ReadonlySet<string> = new Set(['feature', 'heritage', 'card', 'spell', 'borrowed', 'weapon', 'armor',
   'item', 'training', 'effect', 'effectFeature']);
 const RECORD_KEYS = ['source', 'resources', 'counters', 'state', 'entities', 'modes'] as const;
-/** Saved `usage` key suffixes; the v2 counter IDs they map to follow the v1 converter (see `counterIds`). */
+/** Saved `usage` key suffixes and the counter IDs they map to (see `counterIds`). */
 const LEGACY_COUNTER = /^(.*):(action|roll|mitigation):([^:]*)$/;
 /** Copycat's borrowed-card keys and resource/pool IDs use this fixed prefix (copycat.ts). */
 const BORROWED_PREFIX = 'Copycat';
@@ -226,7 +226,7 @@ function stateInstanceIds(value: unknown): string[] {
 
 /**
  * Whether a top-level row holding a v2 source (its own automation or a spell's) has no valid `instanceId` yet: the
- * v2 dispatch skips such a source until `assignInstanceIds` runs (task R3: a row just added from the compendium).
+ * v2 dispatch skips such a source until `assignInstanceIds` runs.
  */
 export function hasUnassignedV2Row(c: CharacterSheet): boolean {
   const sheet = c as unknown as Record<RowField, unknown>;
@@ -357,7 +357,7 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
     for (const row of fields.flatMap(field => rows(field)))
       push({ key: row.instanceId as string, kind, name: nameOf(row), legacyKey: `${tag}:${nameOf(row)}`, automation: row.automation });
 
-  // Task J2: the first feature row declaring a companion (v1 `companion` or a v2 `companion` step); its trained options' sources.
+  // The first feature row declaring a companion; its trained options' sources.
   const owner = rows('features').find(f => isRecord(f.automation) && companionDeclaration(f.automation));
   const declared = owner && companionDeclaration(owner.automation) as unknown;
   const rules = isRecord(declared) ? declared : undefined;
@@ -388,7 +388,7 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
 
 /**
  * Declared slots. `pools` maps each shared resource's local ID to its pool ID: shared pools live in the sheet's
- * character-level `resources` map (task N1), so they are not slots of the source record.
+ * character-level `resources` map, so they are not slots of the source record.
  */
 interface Declared { resources: Set<string>; pools: Map<string, string>; counters: Set<string>; state: Set<string>; modes: Set<string> }
 
@@ -563,7 +563,7 @@ function seededRecord(instance: SourceInstance, slots: Slots, base: SourceState 
 export type ResetEvent = 'shortRest' | 'longRest' | 'scene' | 'session';
 
 /**
- * The reset periods `event` refreshes, as v1 refreshes `usage`: a rest refreshes `rest`, `shortRest` and `scene` limits and a
+ * The reset periods `event` refreshes, as the sheet refreshes `usage`: a rest refreshes `rest`, `shortRest` and `scene` limits and a
  * long rest also `longRest` ones (`applyRest`); a scene end refreshes `scene` limits and a new session `scene` and `session`
  * ones (the host's `resetPeriod`).
  */
@@ -578,7 +578,7 @@ export function resetPeriods(event: ResetEvent): ReadonlySet<Reset> {
 
 /**
  * Refreshes every saved v2 counter whose reset period is in `periods`, driven by the `per` each counter records: the counter
- * is removed, as v1 removes its `usage` entry, so the source reads it as unused. A v1 mirror record of an older save is left
+ * is removed, as its `usage` entry is, so the source reads it as unused. A record without counters is left
  * to the following `syncAutomationState`, which drops it. Invalid or newer saved state is left unchanged. Returns the number
  * of counters refreshed.
  */
@@ -602,7 +602,7 @@ export function resetAutomationCounters(c: Pick<CharacterSheet, 'automationState
 export interface MigrationProblem { source: string; name: string; message: string }
 
 /**
- * v2 sources whose value in the sheet's `resources` map is present but neither a finite number nor `null` (task N1):
+ * v2 sources whose value in the sheet's `resources` map is present but neither a finite number nor `null` :
  * a shared pool, which lives in that map, or a local resource whose record does not hold the value yet and would be
  * seeded from it. The value is kept unchanged; callers report these and do not run the source until the saved value is
  * repaired, rather than run it from its initial value. Call after `syncAutomationState`.
@@ -637,7 +637,7 @@ function describeSaved(value: unknown): string {
 }
 
 /**
- * Task J1: whether an effect-feature instance is a feature of a transformation form whose family declares a feature of its name: the
+ * Whether an effect-feature instance is a feature of a transformation form whose family declares a feature of its name: the
  * form effect carries `transformation` and `group`, and a `form` of that group a v2 source of the sheet declares has the feature.
  */
 function formFeatureOf(c: CharacterSheet, instances: readonly SourceInstance[], instance: SourceInstance): boolean {
@@ -650,7 +650,7 @@ function formFeatureOf(c: CharacterSheet, instances: readonly SourceInstance[], 
       && list(step.features).some(feature => isRecord(feature) && feature.name === instance.name))));
 }
 
-/** Task J1: a carried record keeps only the resources, counters, state and modes the receiving feature declares. */
+/** A carried record keeps only the resources, counters, state and modes the receiving feature declares. */
 function declaredOnly(record: SourceState, declared: Declared): SourceState {
   const pick = <T>(map: Record<string, T> | undefined, ids: Set<string>) => {
     const kept = Object.fromEntries(Object.entries(map ?? {}).filter(([id]) => ids.has(id)));

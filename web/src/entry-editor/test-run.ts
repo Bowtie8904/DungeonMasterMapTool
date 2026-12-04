@@ -1,4 +1,4 @@
-// Task CE5: the "Test it" sandbox (docs/CATALOG_EDITOR.md, "Test it"). The working copy of the entry, unsaved edits included, is
+// The "Test it" sandbox (docs/CATALOG_EDITOR.md, "Test it"). The working copy of the entry, unsaved edits included, is
 // loaded the way the app loads a served catalog (`loadCompendiumFile`), put on a sample character built from the real catalogs
 // (`applyTestingBuild`, then placed where the entry belongs: a card in the loadout, a weapon or armor equipped, an item in the
 // inventory, or the class, subclass, ancestry, community or transformation the character is built with) and run through the real

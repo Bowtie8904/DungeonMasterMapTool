@@ -1,89 +1,27 @@
-// Task K4 (the party downtime remainder): v1 `Automation.partyDowntime` -> two host-applied watch rules and a manual grant effect whose
-// `linked {to: party}` effect carries the source's downtime actions, which the rest dialog lists for every member (RD1). v1 gave the
-// other party sheets an effect with a copy of the actions (WarriorAutomation.synchronizeDowntime), so the recipient's rest is
-// compared with it. The host half is K4HostTest on the fixture this test pins (k4-party-downtime.json).
-import { readFileSync, writeFileSync } from 'node:fs';
+/// Party downtime: two host-applied watch rules and a manual grant effect whose `linked {to: party}` effect carries the source's
+// downtime actions, which the rest dialog lists for every member. The host half is K4HostTest on the fixture this test checks
+// (k4-party-downtime.json). The Slayer mastery's automation is a frozen fixture (__fixtures__/k4-party-downtime.json): the host
+// fixture carries it verbatim.
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
-import type { Automation as V1Automation } from './v1-types';
 import { syncDerived } from '../daggerheart/engine';
 import { resolveRest, restSlots } from '../daggerheart/rest';
-import { loadCatalogSources } from './catalog';
-import { convertV1Automation } from './convert-v1';
-import { CatalogValidationError } from './diagnostics';
-import { holdBackRuleReason } from './hold-back';
-import { isHostWatch } from './lifecycle';
 import type { Automation, Effect, Rule } from './schema';
-import { INVENTORY } from './inventory';
+import FIXTURES from './__fixtures__/k4-party-downtime.json';
 
-type Entry = { id: string; name: string; features?: Array<{ name: string; automation?: V1Automation }> };
+type Entry = { id: string; name: string; features?: Array<{ name: string; automation?: unknown }> };
 const ENTRY = 'warrior-call-of-the-slayer-mastery';
-const v1Entry = (JSON.parse(v1CatalogText('classes')).entries as Entry[]).find(item => item.id === ENTRY)!;
-const feature = v1Entry.features![0];
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k4-party-downtime.json', import.meta.url));
 
-const convert = (automation: unknown, category: Parameters<typeof convertV1Automation>[1] = 'classes', name: string | undefined = feature.name) =>
-  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), undefined, name) as unknown as Automation;
-const converted = (): Automation => convert(feature.automation);
+const converted = (): Automation => structuredClone(FIXTURES['Martial Preparation']) as unknown as Automation;
 const rule = (automation: Automation, id: string): Rule => automation.rules.find(item => item.id === id)!;
 const grantOf = (automation: Automation): Effect => (rule(automation, 'party-downtime-grant').steps[0] as { effect: Effect }).effect;
 
-describe('K4 partyDowntime -> a linked grant of the source\'s downtime actions', () => {
-  it('keeps two host-applied watch rules in the source and moves the actions into the linked effect', () => {
-    const automation = converted();
-    expect(automation.rules.map(item => item.id)).toEqual(['party-downtime-grant', 'party-downtime-revoke']);
-    expect(rule(automation, 'party-downtime-grant').trigger).toEqual({ type: 'watch', condition: { expr: 'true' }, edge: 'enter' });
-    expect(rule(automation, 'party-downtime-grant').condition).toEqual({ expr: '!hasEffect("Martial Preparation (party)")' });
-    expect(rule(automation, 'party-downtime-revoke').trigger).toEqual({ type: 'watch', condition: { expr: 'true' }, edge: 'exit' });
-    expect(rule(automation, 'party-downtime-revoke').steps).toEqual([{ type: 'removeEffect', key: 'Martial Preparation (party)', fromSource: true }]);
-    expect(automation.rules.every(isHostWatch)).toBe(true);
-    const grant = grantOf(automation);
-    expect(grant).toMatchObject({ key: 'Martial Preparation (party)', kind: 'buff', duration: 'manual', stacking: 'replaceKey', linked: { to: 'party' } });
-    const linked = grant.linked!.effect;
-    expect(linked).toMatchObject({ key: 'Martial Preparation', name: 'Martial Preparation', kind: 'buff', duration: 'manual', stacking: 'replaceKey' });
-    // The action is a downtime action of the effect (the source keeps none of its own, so its owner's own copy offers the move once).
-    const actions = linked.automation!.rules.filter(item => item.trigger.type === 'action');
-    expect(actions).toHaveLength(1);
-    expect(actions[0].trigger).toEqual({ type: 'action', timing: 'downtime', visibility: 'sheet' });
-    expect(actions[0].label).toBe('Train together: gain a d6 Slayer Die');
-  });
-
-  it('rejects what v1\'s host would not share', () => {
-    const invalid = (automation: unknown, path: string, category?: Parameters<typeof convertV1Automation>[1], name?: string | null) => {
-      try {
-        convert(automation, category, name === null ? '' : name);
-      } catch (error) {
-        expect(error).toBeInstanceOf(CatalogValidationError);
-        expect((error as CatalogValidationError).diagnostics).toContainEqual(expect.objectContaining({ path, code: 'v1-ambiguous' }));
-        return;
-      }
-      throw new Error(`Expected a rejection at ${path}`);
-    };
-    const action = { id: 'train', label: 'Train', timing: 'downtime', steps: [{ op: 'gain', resource: 'hope', amount: 1 }] };
-    invalid({ partyDowntime: true, actions: [action] }, '/automation/partyDowntime', 'items');
-    invalid({ partyDowntime: true, actions: [action] }, '/automation/partyDowntime', 'classes', null);
-    invalid({ partyDowntime: false, actions: [action] }, '/automation/partyDowntime');
-    invalid({ partyDowntime: true }, '/automation/actions');
-    invalid({ partyDowntime: true, actions: [{ ...action, timing: 'action' }] }, '/automation/actions');
-    invalid({ partyDowntime: true, actions: [action], conditionalActions: [action] }, '/automation/conditionalActions');
-  });
-
-  it('is rejected on a v1 effect as the copy v1\'s host writes, never authored', () => {
-    try {
-      convert({ actions: [{ id: 'a', label: 'A', steps: [{ op: 'effect', effect: { name: 'Copy', kind: 'buff', partyDowntimeGrant: true } }] }] });
-    } catch (error) {
-      expect((error as CatalogValidationError).diagnostics).toContainEqual(expect.objectContaining({
-        path: '/automation/actions/0/steps/0/effect/partyDowntimeGrant', code: 'v1-unsupported' }));
-      return;
-    }
-    throw new Error('Expected a rejection');
-  });
-});
-
-/** The effect the host's `LinkedGrants` stores on a party sheet for the grant (K2), as the recipient's own copy. */
+/** The effect the host's `LinkedGrants` stores on a party sheet for the grant, as the recipient's own copy. */
 function linkedCopy(): Record<string, unknown> {
   const { duration, ...linked } = grantOf(converted()).linked!.effect;
   return { ...structuredClone(linked), id: 'linked-warrior:grant-1', until: duration, source: 'Martial Preparation', sourceActorId: 'warrior',
@@ -101,9 +39,8 @@ function recipient(effect: Record<string, unknown>): CharacterSheet {
   return c;
 }
 
-describe('K4 a party member\'s rest', () => {
-  it('lists the shared move as v1 did and gives the same Slayer Die', () => {
-    // v1's host copy of the grant (WarriorAutomation.synchronizeDowntime) is retired (task M2); its rest is asserted as literals.
+describe('A party member\'s rest', () => {
+  it('lists the shared move and gives the Slayer Die', () => {
     const v2 = recipient(linkedCopy());
     const labels = (c: CharacterSheet) => restSlots(c, 'long').map(slot => [slot.label, slot.moves.map(move => move.label)]);
     const label = 'Martial Preparation: Train together: gain a d6 Slayer Die';
@@ -113,7 +50,7 @@ describe('K4 a party member\'s rest', () => {
     for (const kind of ['short', 'long'] as const) expect(restSlots(v2, kind)[0].moves.map(move => move.label)).toContain(label);
     const pick = (c: CharacterSheet) => [{ move: restSlots(c, 'long')[0].moves.find(move => move.label === label)!.id }, { move: '' }];
     const r2 = resolveRest(v2, 'long', pick(v2), {}, () => 3);
-    // A member without Slayer Dice gets the Slayer Die effect (v1's fallbackEffect); the copy is the rest's, so it stays until used.
+    // A member without Slayer Dice gets the Slayer Die effect (the fallback effect); the copy is the rest's, so it stays until used.
     const effects = (c: CharacterSheet) => c.effects.filter(effect => effect.name === 'Martial Preparation: Slayer Die')
       .map(effect => [effect.name, effect.kind, effect.until, effect.text]);
     expect(effects(v2)).toEqual([['Martial Preparation: Slayer Die', 'buff', 'manual', 'Spend this d6 Slayer Die on one attack or damage roll.']]);
@@ -132,35 +69,25 @@ describe('K4 a party member\'s rest', () => {
   });
 });
 
-describe('K4 the Slayer mastery entry', () => {
-  it('converts and is live: no hold-back rule keeps the mastery v1 once the Slayer foundation converts (RD3)', () => {
-    const raw = JSON.parse(v1CatalogText('classes')) as Record<string, unknown>;
-    expect(loadCatalogSources({ ...raw, entries: [v1Entry] }).legacy).toEqual([]);
-    expect(holdBackRuleReason(v1Entry)).toBeUndefined();
-    expect(holdBackRuleReason({ name: feature.name, automation: feature.automation })).toBeUndefined();
+describe('The Slayer mastery entry', () => {
+  it('is v2 in the maintained catalog, as is the foundation it shares the Slayer Dice pool with', () => {
     const live = (JSON.parse(liveCatalogText('classes')).entries as Entry[]).find(item => item.id === ENTRY)!;
     expect(Object.hasOwn(live.features![0].automation as object, 'rules')).toBe(true);
-    // The foundation it shares the Slayer Dice pool with is v2 too, so the fallback's pool step has a v2 definer on a live sheet.
+    // The foundation is v2 too, so the fallback's pool step has a v2 definer on a live sheet.
     const foundation = (JSON.parse(liveCatalogText('classes')).entries as Entry[]).find(item => item.id === 'warrior-call-of-the-slayer-foundation')!;
     expect(Object.hasOwn(foundation.features![0].automation as object, 'rules')).toBe(true);
   });
 
-  it('marks the two rows converted by task K', () => {
-    for (const field of ['Automation.partyDowntime', 'EffectDef.partyDowntimeGrant']) {
-      expect(INVENTORY[field].converts, field).toBe(true);
-      expect(INVENTORY[field].convertedBy, field).toBe('K');
-    }
-  });
-
-  it('pins the converted source and the grant\'s copy the host tests read (k4-party-downtime.json)', () => {
+  it('matches the source, grant and copy the host tests read (k4-party-downtime.json)', () => {
     const automation = converted();
+    const pinned = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Record<string, unknown>;
     const out = {
       description: 'Written by web/src/automation-v2/k4-party-downtime.test.ts: the converter output of the Slayer mastery\'s Martial Preparation '
         + '(a feature whose automation holds the watch rules of its party downtime grant), the grant effect the host applies from them, and the '
         + 'copy K2\'s LinkedGrants stores on a party sheet, as the browser\'s rest reads it. Asserted by K4HostTest.',
-      automation, grant: grantOf(automation), copy: linkedCopy(), v1: feature.automation,
+      automation, grant: grantOf(automation), copy: linkedCopy(),
     };
-    if (process.env.K4_FIXTURE_OUT) writeFileSync(FIXTURE, `${JSON.stringify(out, null, 1)}\n`);
-    expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(out)));
+    // `v1` is the host test's own input for its v1 path; this test does not produce it.
+    expect(pinned).toEqual(JSON.parse(JSON.stringify({ ...out, v1: pinned.v1 })));
   });
 });

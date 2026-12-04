@@ -1,0 +1,385 @@
+{
+ "Elemental Incarnation: Fire": {
+  "rules": [
+   {
+    "id": "action-channel",
+    "label": "Channel Fire",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Channeling: Fire",
+       "name": "Channeling: Fire",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "group": "channel",
+       "text": "An adversary within Melee range that damages you takes 1d10 magic damage.",
+       "ends": [
+        {
+         "event": "damage.after",
+         "when": {
+          "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+         }
+        }
+       ],
+       "tags": [
+        "channel",
+        "channel:Fire"
+       ]
+      }
+     }
+    ],
+    "texts": {
+     "button": "Channel Fire",
+     "chatButton": "Channel Fire",
+     "roll": "Channel Fire",
+     "reportTitle": "{source} - Channel Fire"
+    }
+   },
+   {
+    "id": "action-retaliate",
+    "label": "Fire retaliation",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Channeling: Fire\")"
+      },
+      "unavailable": "Required effect is not active"
+     },
+     {
+      "type": "requestChatRoll",
+      "label": "Elemental Incarnation: Fire - magic damage",
+      "count": 1,
+      "sides": 10
+     }
+    ],
+    "texts": {
+     "button": "Fire retaliation",
+     "chatButton": "Fire retaliation",
+     "roll": "Fire retaliation",
+     "reportTitle": "{source} - Fire retaliation"
+    }
+   }
+  ]
+ },
+ "Elemental Incarnation: Earth": {
+  "rules": [
+   {
+    "id": "action-channel",
+    "label": "Channel Earth",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Channeling: Earth",
+       "name": "Channeling: Earth",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "group": "channel",
+       "ends": [
+        {
+         "event": "damage.after",
+         "when": {
+          "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+         }
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "thresholds",
+            "value": {
+             "expr": "actor.base.proficiency"
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "tags": [
+        "channel",
+        "channel:Earth"
+       ]
+      }
+     }
+    ],
+    "texts": {
+     "button": "Channel Earth",
+     "chatButton": "Channel Earth",
+     "roll": "Channel Earth",
+     "reportTitle": "{source} - Channel Earth"
+    }
+   }
+  ]
+ },
+ "Elemental Aura": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Elemental Aura",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffectTag(\"channel\")"
+      },
+      "unavailable": "Channel an element first"
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Elemental Aura",
+       "name": "Elemental Aura",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "group": "aura",
+       "tags": [
+        "aura"
+       ],
+       "while": {
+        "expr": "hasEffectTag(\"channel\")"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Elemental Aura",
+     "chatButton": "Elemental Aura",
+     "roll": "Elemental Aura",
+     "reportTitle": "{source} - Elemental Aura"
+    }
+   }
+  ]
+ },
+ "Favor": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "favor",
+      "label": "Favor",
+      "initial": 3,
+      "pool": "favor"
+     }
+    ]
+   }
+  ],
+  "presentation": {
+   "resourceLayout": "card"
+  }
+ },
+ "Menacing Reach": {
+  "rules": [
+   {
+    "id": "pool-bindings",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "bindPool",
+      "id": "favor",
+      "pool": "favor",
+      "access": "write"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Increase weapon range",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "present(weaponName(\"primary\"))"
+      },
+      "unavailable": "Equip a primary weapon first"
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "(lower(coalesce(weaponRange(\"primary\"), \"\")) == \"melee\" ? \"Very Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very close\" ? \"Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"close\" ? \"Far\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"far\" || lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very far\" ? \"Very Far\" : \"\")))) != \"\""
+      },
+      "unavailable": "The primary weapon has no supported range."
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasEffect(\"Menacing Reach\")"
+      },
+      "unavailable": "Menacing Reach is already active"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "favor"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Menacing Reach",
+       "name": "Menacing Reach",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "{weapon} reach: {range} (normally {normal}). Ends after a successful attack with this weapon.",
+       "bindings": {
+        "weapon": {
+         "expr": "coalesce(weaponName(\"primary\"), \"\")"
+        },
+        "range": {
+         "expr": "lower(coalesce(weaponRange(\"primary\"), \"\")) == \"melee\" ? \"Very Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very close\" ? \"Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"close\" ? \"Far\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"far\" || lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very far\" ? \"Very Far\" : \"\")))"
+        },
+        "normal": {
+         "expr": "coalesce(weaponRange(\"primary\"), \"\")"
+        }
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "{weapon} reach: {range} (normally {normal}). Ends after a successful attack with this weapon.",
+      "values": {
+       "weapon": {
+        "expr": "coalesce(weaponName(\"primary\"), \"\")"
+       },
+       "range": {
+        "expr": "lower(coalesce(weaponRange(\"primary\"), \"\")) == \"melee\" ? \"Very Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very close\" ? \"Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"close\" ? \"Far\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"far\" || lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very far\" ? \"Very Far\" : \"\")))"
+       },
+       "normal": {
+        "expr": "coalesce(weaponRange(\"primary\"), \"\")"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Increase weapon range",
+     "chatButton": "Increase weapon range",
+     "roll": "Increase weapon range",
+     "reportTitle": "{source} - Increase weapon range"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   },
+   {
+    "id": "trigger-end",
+    "label": "Menacing Reach: end after successful attack",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "primaryWeapon"
+    },
+    "steps": [
+     {
+      "type": "removeEffect",
+      "key": "Menacing Reach"
+     }
+    ],
+    "texts": {
+     "chatButton": "Menacing Reach: end after successful attack",
+     "reportTitle": "{source} - Menacing Reach: end after successful attack"
+    },
+    "condition": {
+     "expr": "(hasEffect(\"Menacing Reach\"))"
+    }
+   }
+  ]
+ },
+ "Probe": {
+  "rules": [
+   {
+    "id": "action-probe",
+    "label": "Probe",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [],
+    "texts": {
+     "button": "Probe",
+     "reportTitle": "{source} - Probe"
+    }
+   }
+  ]
+ }
+}

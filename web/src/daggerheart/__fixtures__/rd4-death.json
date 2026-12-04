@@ -1,0 +1,41 @@
+{
+ "invincibleAutomation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "proficiency",
+      "value": {
+       "expr": "actor.base.proficiency"
+      }
+     }
+    ]
+   },
+   {
+    "id": "mitigation-invincible",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Invincible",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     }
+    ],
+    "description": "Until the end of the scene; then make a death move.",
+    "texts": {
+     "option": "Immune to all damage",
+     "name": "Invincible"
+    }
+   }
+  ]
+ }
+}

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Automation } from '../automation-v2/v1-types';
+import type { Automation } from '../automation-v2/schema';
 import { mockCharacter } from './data';
 import {
   availableMoves, moveBlocker, resolveRest, restPassives, restSlots, restSummary, shortRestBlocker,
 } from './rest';
 import { parseRestReport } from './rest-summary';
-import { convertV1Automation } from '../automation-v2/convert-v1';
 import { liveCatalog } from '../catalog-fixtures';
+import FIXTURES from './__fixtures__/rest.json';
 
 const fixed = (n: number) => () => n;
 function rules(category: string, name: string): Automation {
@@ -16,20 +16,14 @@ function rules(category: string, name: string): Automation {
   if (!source?.automation) throw new Error(`Missing automation: ${category}/${name}`);
   return structuredClone(source.automation);
 }
-/** A hand-written (v1-authored) source as its v2 conversion; v1 automation on a sheet is retired (task M2). */
-const v2 = (automation: unknown, category: Parameters<typeof convertV1Automation>[1] = 'classes') =>
-  convertV1Automation(automation, category, '/automation', new Map()) as unknown as Automation;
+/** A hand-written v2 source (a fresh copy). */
+const fixture = (name: keyof typeof FIXTURES) => structuredClone(FIXTURES[name]) as unknown as Automation;
 const feature = (name: string, category = 'ancestries') => ({ source: 'test', name, text: '', automation: rules(category, name) });
 
 describe('daggerheart rests', () => {
   it('uses metadata for renamed/homebrew sources, never names or prose', () => {
     const c = mockCharacter();
-    c.heritage.push({ source: 'test', name: 'Unlisted ancestry', text: '', automation: v2({
-      rest: { longMovesInShort: true, extraMoves: 1, passives: [{
-        id: 'heal', label: 'Custom recovery', defaultOn: true, steps: [{ op: 'clear', resource: 'hp', amount: 2 }],
-      }] },
-      actions: [{ id: 'meditate', label: 'Custom ritual', timing: 'downtime', steps: [{ op: 'gain', resource: 'hope', amount: 2 }] }],
-    }, 'ancestries') });
+    c.heritage.push({ source: 'test', name: 'Unlisted ancestry', text: '', automation: fixture('unlistedAncestry') });
     c.hp.on = 5; c.hope.on = 0;
     expect(restSlots(c, 'short')).toHaveLength(3);
     const ritual = availableMoves(c, 'short').find((m) => m.id === 'act:feat:Unlisted ancestry|action-meditate');
@@ -80,7 +74,7 @@ describe('daggerheart rests', () => {
     expect(c.hp.on).toBe(3);
   });
 
-  // The live v2 entries (task RD2; the v1 originals' form is retired, task M2).
+  // The live v2 entries.
   it('applies configured move modifiers and only consumes a benefit when its move is chosen (v2)', () => {
     const c = mockCharacter();
     c.hp.on = 4; c.stress.on = 4;
@@ -114,7 +108,7 @@ describe('daggerheart rests', () => {
     expect(c.inventory.find((i) => i.name === 'Potion of Stability')!.qty).toBe(0);
   });
 
-  // Task Z2: the live card is v2 (a rest.started choice whose restConfig cast names its action); it refuses an uncast rest.
+  // The live card is v2 (a rest.started choice whose restConfig cast names its action); it refuses an uncast rest.
   it('requires host casting before a Safe Haven downtime checkbox can be resolved (v2)', () => {
     const c = mockCharacter();
     c.hope.on = 2;
@@ -128,13 +122,7 @@ describe('daggerheart rests', () => {
   it('enforces configured rest kinds and rolls back a failure after an earlier move', () => {
     const c = mockCharacter();
     c.hope.on = 3;
-    c.features.push({ source: 'test', name: 'Homebrew', text: '', automation: v2({
-      actions: [
-        { id: 'first', label: 'First', timing: 'downtime', cost: { hope: 2 } },
-        { id: 'second', label: 'Second', timing: 'downtime', cost: { hope: 2 } },
-        { id: 'long', label: 'Long only', timing: 'downtime', downtime: { rest: 'long' } },
-      ],
-    }) });
+    c.features.push({ source: 'test', name: 'Homebrew', text: '', automation: fixture('homebrew') });
     expect(availableMoves(c, 'short').some((m) => m.id.endsWith('|action-long'))).toBe(false);
     expect(availableMoves(c, 'long').some((m) => m.id.endsWith('|action-long'))).toBe(true);
     const before = structuredClone(c);
@@ -241,9 +229,7 @@ describe('daggerheart rests', () => {
     const capped = resolveRest(c, 'short', [{ move: 'tend' }], {}, () => 4);
     expect(capped.dice?.[0]).toMatchObject({ resource: 'hp', cleared: 1, recovery: 0 });
     c.hp.on = 5;
-    c.features.push({ source: 'Custom', name: 'Recovery ritual', text: '', automation: v2({
-      actions: [{ id: 'heal', label: 'Recover', timing: 'downtime', steps: [{ op: 'clear', resource: 'hp', amount: '1d4' }] }],
-    }) });
+    c.features.push({ source: 'Custom', name: 'Recovery ritual', text: '', automation: fixture('recoveryRitual') });
     const custom = resolveRest(c, 'short', [{ move: 'act:feat:Recovery ritual|action-heal' }], {}, () => 2);
     expect(custom.dice?.[0]).toMatchObject({ expression: '1d4', value: 2, resource: 'hp', cleared: 2, recovery: 3 });
     expect(c.hp.on).toBe(3);
@@ -278,10 +264,7 @@ describe('daggerheart rests', () => {
     const c = mockCharacter();
     c.features.push({
       source: 'Class', name: 'Favor', text: '',
-      automation: v2({
-        resources: [{ id: 'favor', label: 'Favor', initial: 3 }],
-        actions: [{ id: 'tribute', label: 'Downtime tribute', timing: 'downtime', steps: [{ op: 'gain', resource: 'favor', amount: 2 }] }],
-      }),
+      automation: fixture('favor'),
     });
     const move = availableMoves(c, 'short').find((m) => m.id.startsWith('act:feat:Favor'));
     expect(move).toBeTruthy();

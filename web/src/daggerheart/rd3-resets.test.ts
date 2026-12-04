@@ -1,30 +1,27 @@
-// RD3: resets and rest-coupled state. v1's automaticRestUse spells (Disintegration Wave, Sensory Projection, the Book of Homet's
-// Pass Through, Teleport and Runic Lock of the Book of Vagras) spend their rest use by themselves on the card's own Spellcast roll;
-// the converted entries run the same rule and block the prose Spellcast button while no use is left. The reset fields
-// (session, sessionReset, resetValue, minimumReset, sessionHope) are compared with v1 in rest-resets.test.ts and, at the host's new
-// session, in OnlineSessionServerTest (the shared period-reset fixture).
+// Resets and rest-coupled state. Spells with an automatic rest use (Disintegration Wave, Sensory Projection, the Book of Homet's
+// Pass Through, Teleport and Runic Lock of the Book of Vagras) spend their rest use by themselves on the card's own Spellcast roll
+// (a `rest-use` rule) and block the prose Spellcast button while no use is left. The period resets are covered in
+// rest-resets.test.ts and, at the host's new session, in OnlineSessionServerTest (the shared period-reset fixture).
 import { describe, expect, it } from 'vitest';
-import { v1CatalogText } from '../catalog-fixtures';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
+import { liveCatalog } from '../catalog-fixtures';
 import { sheetContext, sheetSources, spellcastCounterSpent } from '../automation-v2/dispatch';
 import { runRule, type Interactions } from '../automation-v2/runtime';
-import type { Automation as V2Automation, Category, Rule } from '../automation-v2/schema';
+import type { Automation as V2Automation, Rule } from '../automation-v2/schema';
 import type { RollMessage } from '../protocol';
 import { applyPeriodResourceResets } from '../automation-v2/dispatch';
 import { applyRest, syncDerived } from './engine';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { postedRoll } from './v2-sheet';
-import { CANCELLED } from '../automation-v2/runtime';
-import type { Automation as V1Automation } from '../automation-v2/v1-types';
+import { CANCELLED } from '../automation-v2/runtime';
+
 
 type Entry = { id: string; name: string; domain?: string; text?: string; automation?: unknown; spells?: Array<{ name: string; automation?: unknown }> };
 function entry(id: string): Entry {
-  const found = (JSON.parse(v1CatalogText('domain-cards.json')).entries as Entry[]).find(item => item.id === id);
+  const found = (liveCatalog<{ entries: Entry[] }>('domain-cards').entries).find(item => item.id === id);
   if (!found) throw new Error(`Missing ${id}`);
   return found;
 }
-const convert = (id: string): Entry => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards' as Category, entries: [entry(id)] }).entries[0] as unknown as Entry;
 const rule = (automation: unknown, id: string): Rule => (automation as V2Automation).rules.find(item => item.id === id)!;
 
 let nextId = 1;
@@ -45,9 +42,9 @@ function sheetWith(card: Entry): CharacterSheet {
   return c;
 }
 
-/** v1's host (useFeatureLimit under automaticRestUse): a Spellcast roll of the card, not a reaction, spends the use on a success
- * (Hope and Fear dice match or the total reaches the difficulty), or on every attempt with automaticRestUseOnAttempt. */
-const v1Spends = (m: RollMessage, difficulty: number, onAttempt: boolean) => {
+/** A Spellcast roll of the card, not a reaction, spends the use on a success (Hope and Fear dice match or the total reaches the
+ * difficulty), or on every attempt for a spell that spends it on the attempt. */
+const expectedSpend = (m: RollMessage, difficulty: number, onAttempt: boolean) => {
   const tags = m.source!.split(',');
   const [hope, fear] = m.rolls as number[];
   return m.kind === 'duality' && tags.includes('spellcast') && !tags.includes('reaction') && (onAttempt || hope === fear || m.total >= difficulty);
@@ -70,10 +67,10 @@ async function runRestUse(automation: unknown, name: string, m: RollMessage): Pr
   return { c, spent: used !== undefined };
 }
 
-describe('RD3 automaticRestUse (v1 Spellcast rest limits)', () => {
+describe('automatic rest use of Spellcast spells', () => {
   for (const [id, name, difficulty, onAttempt] of [['disintegration-wave', 'Disintegration Wave', 18, false], ['sensory-projection', 'Sensory Projection', 15, true]] as const)
-    it(`${name}: the converted rule spends the use on exactly the rolls v1's host spent it for`, async () => {
-      const card = convert(id);
+    it(`${name}: the rule spends the use on exactly the successful (or attempted) Spellcast rolls of the card`, async () => {
+      const card = entry(id);
       const automation = card.automation as V2Automation;
       expect(rule(automation, 'rest-use').trigger).toEqual({ type: 'roll', phase: 'after', on: `source:card:${name}`, activation: 'automatic', audience: 'self', scope: 'any' });
       expect(automation.presentation).toMatchObject({ spellcastDifficulty: difficulty, spellcastCounter: 'source' });
@@ -82,12 +79,12 @@ describe('RD3 automaticRestUse (v1 Spellcast rest limits)', () => {
         message([8, 5], difficulty, tag)];
       for (const m of rolls) {
         const { spent } = await runRestUse(automation, name, m);
-        expect(spent, JSON.stringify(m.rolls) + m.source).toBe(v1Spends(m, difficulty, onAttempt));
+        expect(spent, JSON.stringify(m.rolls) + m.source).toBe(expectedSpend(m, difficulty, onAttempt));
       }
     });
 
   it('blocks the prose Spellcast button while the counter has no use left, and a rest refreshes it', async () => {
-    const card = convert('disintegration-wave');
+    const card = entry('disintegration-wave');
     const c = sheetWith(card);
     expect(spellcastCounterSpent(c, card.automation as object)).toBe(false);
     const { c: spent } = await runRestUse(card.automation, 'Disintegration Wave', message([9, 4], 25, 'card:Disintegration Wave,spellcast,action,trait:Instinct'));
@@ -99,24 +96,20 @@ describe('RD3 automaticRestUse (v1 Spellcast rest limits)', () => {
     expect(spellcastCounterSpent(spent, spent.loadout[0].automation as object)).toBe(false);
   });
 
-  it('converts a grimoire spell by the spell\'s own roll tag, and rejects what v1 refuses at the host', () => {
-    const book = convert('book-of-homet');
+  it('triggers a grimoire spell by the spell\'s own roll tag', () => {
+    const book = entry('book-of-homet');
     const spell = book.spells!.find(item => item.name === 'Pass Through')!;
     expect(rule(spell.automation, 'rest-use').trigger).toMatchObject({ on: 'source:card:Pass Through' });
-    const convertAutomation = (automation: unknown) => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [{ id: 'x', name: 'X', domain: 'Arcana', automation }] });
-    expect(() => convertAutomation({ automaticRestUse: true, uses: { max: 1, per: 'rest' } })).toThrow(/spellcastDifficulty/);
-    expect(() => convertAutomation({ automaticRestUse: true, spellcastDifficulty: 12 })).toThrow(/use limit/);
-    expect(() => convertAutomation({ automaticRestUseOnAttempt: true, spellcastDifficulty: 12, uses: { max: 1, per: 'rest' } })).toThrow(/automaticRestUseOnAttempt/);
   });
 });
 
-describe('RD3 group room at a period reset', () => {
+describe('group room at a period reset', () => {
   it('leaves A and B of one group at 2 each when both reset to 2 from A = 5, B = 0 (the host test has the same input)', () => {
     const resource = (id: string) => ({ type: 'resource', id, label: id.toUpperCase(), initial: 0, max: 5, pool: `g${id}`, group: 'G', groupMax: 5,
       reset: { per: 'session', to: 2 } });
     const c = emptyCharacter('Grouper');
     c.features.push({ source: 'Test', name: 'Pair', text: '', automation: { rules: [{ id: 'resources', trigger: { type: 'passive' },
-      steps: [resource('a'), resource('b')] }] } as unknown as V1Automation });
+      steps: [resource('a'), resource('b')] }] } as unknown as V2Automation });
     c.resources = { ga: 5, gb: 0 };
     expect(syncAutomationState(c)).toBeUndefined();
     applyPeriodResourceResets(c, new Set(['session']), false);
@@ -125,9 +118,9 @@ describe('RD3 group room at a period reset', () => {
   });
 });
 
-describe('RD3 the blocked Spellcast button of a grimoire spell', () => {
+describe('the blocked Spellcast button of a grimoire spell', () => {
   it('finds the spell\'s own counter in a card of the loadout, and only the spell that spent its use is blocked', () => {
-    const book = convert('book-of-homet');
+    const book = entry('book-of-homet');
     const c = sheetWith(book);
     const spells = c.loadout[0].spells!;
     const pass = spells.find(item => item.name === 'Pass Through')!;

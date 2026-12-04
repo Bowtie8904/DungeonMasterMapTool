@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { conformanceCases } from './conformance-fixture';
 
 // Drift guard for the Java host port (dmmt.online.automation): every diagnostic code and message that the TypeScript
 // loader path can emit (validate.ts, expression.ts, the texts validator, catalog.ts and assertJson) must be exercised by
 // a shared conformance case, so a new or changed check fails here until a case covering it is added to
 // validation-conformance.json (and so reaches the Java conformance test too).
 const source = (name: string) => readFileSync(new URL(name, import.meta.url), 'utf8');
-const fixture = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/validation-conformance.json',
-  import.meta.url), 'utf8')) as { cases: Array<{ expect: { diagnostics?: Array<{ code: string; message?: string }> } }> };
-const diagnostics = fixture.cases.flatMap(item => item.expect.diagnostics ?? []);
+const diagnostics = conformanceCases<{ expect: { diagnostics?: Array<{ code: string; message?: string }> } }>()
+  .flatMap(item => item.expect.diagnostics ?? []);
 
 /** Messages (fixed fragments joined by " … ") that no JSON catalog text can reach, with the reason. */
 const UNREACHABLE: Record<string, string> = {
@@ -134,9 +134,9 @@ const covered = (fragments: string[]) => diagnostics.some(diagnostic => {
 });
 
 describe('conformance fixtures cover every validator diagnostic', () => {
-  // requireEnvelope belongs to convertV1Catalog, not to loadCatalogSources, which the shared cases exercise.
+  // requireEnvelope (when present) is not called by loadCatalogSources, which the shared cases exercise.
   const validate = source('./validate.ts').split('export function requireEnvelope')[0];
-  // reject(path, code, message) in the validator, the mixed loader and assertJson.
+  // reject(path, code, message) in the validator, the catalog loader and assertJson.
   const rejects = [validate, source('./catalog.ts'), source('./diagnostics.ts').split('export function assertJson')[1]]
     .flatMap(text => calls(text, /(?<![.\w])reject\(/g))
     .filter(args => args.length === 3);

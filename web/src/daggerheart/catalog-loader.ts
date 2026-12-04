@@ -14,7 +14,7 @@ import type { CompendiumFile } from './compendium';
  * - `v2`: a v2 block, validated, runs in the v2 runtime;
  * - `v1`: automation without `rules`, kept verbatim; it runs nowhere and is reported in `problems`;
  * - `invalid`: a v2 block that fails validation; it stays in the file, where the sheet's v2 dispatch reports it on that
- *   source and refuses to run it (see `problems`).
+ * source and refuses to run it (see `problems`).
  */
 export interface SourceRoute extends SourceReport {
   status: 'v2' | 'v1' | 'invalid';

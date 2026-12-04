@@ -4,7 +4,7 @@
 // - validate (the whole category with the strict loader, each entry with the check the editor runs before it saves, and the
 //   browser's live loader with no problem; the host side is ShippedCatalogFilesTest.java);
 // - be v2 only: a version-2 envelope whose every explicit automation source is a v2 `rules` block (no v1 automation left);
-// - be in the host's write format (CE3's PUT, modelled by entry-editor/test-host-format.ts and pinned against the host's own
+// - be in the host's write format (the catalog PUT, modelled by entry-editor/test-host-format.ts and pinned against the host's own
 //   writer by ShippedCatalogFilesTest.java), so the editor's save never produces a diff beyond the edited entry.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -42,9 +42,8 @@ describe('the shipped catalog files (the source of truth)', () => {
       const v1 = catalog.entries.flatMap((entry, i) => sourcesOf(entry, `/entries/${i}`))
         .filter(([, automation]) => !isObject(automation) || !Object.hasOwn(automation, 'rules')).map(([path]) => path);
       expect(v1, `${category}: v1 automation sources`).toEqual([]);
-      // A version-2 envelope rejects any v1 source; the strict loader throws on any invalid v2 source.
-      const { legacy } = loadCatalogSources(catalog);
-      expect(legacy, category).toEqual([]);
+      // The strict loader throws on a source without rules and on any invalid v2 source.
+      expect(() => loadCatalogSources(catalog), category).not.toThrow();
       const loaded = loadCompendiumFile(structuredClone(catalog) as never, category);
       expect(loaded.problems, category).toEqual([]);
       expect(loaded.sources.every(source => source.status === 'v2' && source.route === 'v2'), category).toBe(true);

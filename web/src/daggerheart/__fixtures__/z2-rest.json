@@ -1,0 +1,43 @@
+{
+ "refreshBenefit": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "rest-r",
+    "label": "Refresh",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "refreshUses",
+      "through": "long"
+     }
+    ],
+    "texts": {
+     "button": "Refresh"
+    }
+   }
+  ]
+ }
+}

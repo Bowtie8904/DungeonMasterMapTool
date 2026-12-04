@@ -1,4 +1,4 @@
-// Task L1: incoming-damage mitigation of automation v2 sources. A v2 source's `damage.before` rules are its mitigation
+// Incoming-damage mitigation of automation v2 sources. A v2 source's `damage.before` rules are its mitigation
 // options. Damage resolution stays code-owned (damage.ts): it reads each rule's steps as declarations in v1's stages, so
 // a converted option resolves through exactly the arithmetic of its v1 original. Contract: "Incoming damage and
 // mitigation (L1)" in docs/AUTOMATION_V2_SCHEMA.md.
@@ -21,7 +21,7 @@ const CORE_COSTS = ['hp', 'stress', 'hope', 'armor'] as const;
 
 /** The damage a mitigation is evaluated against: the `event.damage` scope of a `damage.before` rule. */
 export interface DamageEvent { amount: number; severity: number; markedHp: number; type: 'physical' | 'magic';
-  /** Task L3: the HP the damage would mark without the option; 0 until the damage is resolved (see `AppliedDamage`). */
+  /** The HP the damage would mark without the option; 0 until the damage is resolved (see `AppliedDamage`). */
   markedHpWithout: number }
 
 /** A v2 mitigation option: the source and its `damage.before` rule, or why the source's rules cannot be read. */
@@ -92,7 +92,7 @@ type Adjust = Extract<Step, { type: 'adjustDamage' }>;
 
 /**
  * The option in v1's shape for the code-owned arithmetic of `computeDamage`: the stage gates (`damageGate`) and the
- * adjustments (`adjustDamage`) evaluated against `damage`. Costs are left out (see `v2Costs`). Task L2b: the dialog controls
+ * adjustments (`adjustDamage`) evaluated against `damage`. Costs are left out (see `v2Costs`). The dialog controls
  * (`requestAmount` is v1's `quantity`, `choose` its `recoveryChoice`), the dice flags (`hidden`, `post`), the Fear the host grants
  * (`changeFear`) and the item to consume are read here too; `quantity` is the amount the player chose for a rule that asks for one.
  * Throws an `Error` naming the problem when a value cannot be evaluated or the rule declares an adjustment twice.
@@ -113,11 +113,11 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, 
     seen.add(what);
   };
   rule.steps.forEach((step, index) => {
-    // Task J2: the companion takes the hit (v1 `companionIntercept`, `companionArmored`); its blockers are the rule's requires.
+    // The companion takes the hit; its blockers are the rule's requires.
     if (step.type === 'companionIntercept') {
       once('companionIntercept');
       option.companionIntercept = true;
-      // Task TX3c: the confirmation the damage dialog asks, the step's own text.
+      // The confirmation the damage dialog asks, the step's own text.
       option.interceptConfirm = stepText(step, 'confirm');
       if (step.armored) option.companionArmored = true;
       return;
@@ -125,7 +125,7 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, 
     const unreadable = consequenceProblem(step);
     if (unreadable) throw new Error(`${option.label}: ${unreadable}`);
     if (step.type === 'requestAmount') {
-      // Task L2b: v1 `quantity`. The player picks 1 to `max` uses; costs, reductions and dice scale with the amount.
+      // V1 `quantity`. The player picks 1 to `max` uses; costs, reductions and dice scale with the amount.
       once('requestAmount');
       if (step.min !== 1 || typeof step.max !== 'number')
         throw new Error(`${option.label}: the damage dialog asks for a quantity from 1 to a fixed maximum`);
@@ -137,7 +137,7 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, 
       return;
     }
     if (step.type === 'choose') {
-      // Task L2b: v1 `recoveryChoice`. The dialog offers the options and passes the selection (`DamageInput.recovery`) on.
+      // V1 `recoveryChoice`. The dialog offers the options and passes the selection (`DamageInput.recovery`) on.
       once('choose');
       if (!step.options?.length || step.min !== 1 || step.max !== 1 || !step.inline)
         throw new Error(`${option.label}: the damage dialog offers an inline choice of explicit options with exactly one selection`);
@@ -161,7 +161,7 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, 
       return;
     }
     if (step.type === 'changeFear') {
-      // The host grants the Fear with the damage (v1 `giveFear`); the browser only declares it.
+      // The host grants the Fear with the damage; the browser only declares it.
       once('changeFear');
       const fear = number(scope, v2, step.amount, index, 'amount', damage, results);
       if (step.operation !== 'gain' || !Number.isInteger(fear) || fear < 1)
@@ -171,8 +171,8 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, 
     }
     if (step.type === 'damageDice') {
       once('damageDice');
-      // Task L2a: v1 `roll`. The resolution rolls the dice at its stage (computeDamage `hits`); the count is read there with the
-      // HP that stage counts as `event.damage.markedHp` (v1 `count: "hp"`).
+      // V1 `roll`. The resolution rolls the dice at its stage (computeDamage `hits`); the count is read there with the
+      // HP that stage counts as `event.damage.markedHp`.
       const count = (markedHp: number) => number(scope, v2, step.dice.count, index, 'dice/count', { ...damage, markedHp }, results);
       count(damage.markedHp);
       const roll: CountedRoll = { sides: number(scope, v2, step.dice.sides, index, 'dice/sides', damage, results), countAt: count,
@@ -195,7 +195,7 @@ export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, 
         case 'finalSevere': option.finalSevere = true; break;
         case 'noArmorSlot': option.insteadOfArmor = true; break;
         case 'marksHp': option.marksHp = true; break;
-        // Task L2c: the option keeps its effect (v1 `preserveEffect`, `preserveAfterIncomingDamage`).
+        // The option keeps its effect.
         case 'preserveOnHp': option.preserveOnHp = true; break;
         case 'preserveOnDamage': option.preserveOnDamage = true; break;
       }
@@ -235,9 +235,9 @@ const DECLARATIONS = new Set<Step['type']>(['use', 'require', 'spend', 'damageGa
   'choose', 'changeFear', 'consumeItem', 'companionIntercept']);
 
 /**
- * Task L2a: why the damage resolution cannot read a step of a `damage.before` rule, or undefined. Besides the declarations, it
+ * Why the damage resolution cannot read a step of a `damage.before` rule, or undefined. Besides the declarations, it
  * applies these consequences after the damage, in step order: `applyEffect` and `removeEffect` on the damaged character, `change`
- * (Hope gained, Stress cleared, or a pool the source declares gained or cleared), `roll`, `report`, `branch` and (task L2b) a
+ * (Hope gained, Stress cleared, or a pool the source declares gained or cleared), `roll`, `report`, `branch` and a
  * `forEach` that only collects values. Any other step, or one of these with a target, is listed as the option's problem instead of
  * being skipped.
  */
@@ -270,7 +270,7 @@ export function hasV2Consequences(v2: V2Mitigation): boolean {
 }
 
 /**
- * Task L2b: whether the option changes something the host settles from the option's fields when it resolves the damage (v1
+ * Whether the option changes something the host settles from the option's fields when it resolves the damage (v1
  * `clearStress`: the host recomputes Stress and Hope), so the dialog commits through the host (see `MitigationRules.legacyOption`).
  */
 export function v2ClearsStress(v2: V2Mitigation): boolean {
@@ -284,17 +284,17 @@ export interface AppliedDamage { amount: number; severity: number; markedHp: num
   /** The amount the player chose for the option's `requestAmount` (1 without one) and the dialog's recovery selection. */
   quantity?: number;
   recovery?: string;
-  /** Task L2c: in a `damage.after` rule, the Armor Slots the damage and its costs marked. */
+  /** In a `damage.after` rule, the Armor Slots the damage and its costs marked. */
   armorMarked?: number;
   /**
-   * Task L3: in a `damage.before` rule, the HP the damage would mark (after replacements) without this option, with the other
+   * In a `damage.before` rule, the HP the damage would mark (after replacements) without this option, with the other
    * applied options and the same dice; 0 for a negated damage, and when the rule does not read it.
    */
   markedHpWithout?: number }
 
 /**
- * Task L2a: applies the consequence steps of an applied v2 mitigation to the sheet after the damage, in step order, and returns the
- * report lines (v1 applied `effect`, `storeRoll`, `storeDamage`, `endEffect` and `followUp` at the same point of `applyDamage`).
+ * Applies the consequence steps of an applied v2 mitigation to the sheet after the damage, in step order, and returns the
+ * report lines.
  * `event.damage` is the resolved damage: `amount` the damage entered, `severity` the final severity (0 when negated), `markedHp` the
  * HP the damage marks (after replacements, as the `damage.after` event reads it; task L2b, v1's `hp`) and `type`. A `damageDice`
  * step's `as` is the dice the resolution counted; a `roll` step rolls with the dialog's dice; `requestAmount` and `choose` bind the
@@ -320,7 +320,7 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
   const event = { damage: { amount: damage.amount, severity: damage.severity, markedHp: damage.markedHp, type: damage.type,
     ...damage.armorMarked !== undefined && { armorMarked: damage.armorMarked },
     ...damageBefore(rule) && { markedHpWithout: damage.markedHpWithout ?? 0 } } };
-  // Task L2c: the Overflowing lines of Armor clears, after the rule's own lines (v1 reported them after the clear's line).
+  // The Overflowing lines of Armor clears, after the rule's own lines.
   const overflow: (string | null)[] = [];
   const problem = (result: { ok: false; diagnostic: { message: string } }) => new Error(`${label}: ${result.diagnostic.message}`);
   const num = (value: NumberValue, path: string): number => numberAt(current(), { source, rule }, value, path, event.damage, results);
@@ -345,10 +345,10 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
           const result = ruleBindings(current().ctx, source, rule, values, `${at}/effect/bindings`, event, results);
           if (!result.ok) throw problem(result);
           params = result.value;
-          // Task I7 and Z3: its text, name and own rule labels and descriptions are filled from the bindings.
+          // Its text, name and own rule labels and descriptions are filled from the bindings.
           fillBoundTexts(definition, params);
         }
-        // Task J5: locked HP is evaluated as the effect is applied.
+        // Locked HP is evaluated as the effect is applied.
         if (definition.lockedHp !== undefined) {
           const locked = num(definition.lockedHp, `${at}/effect/lockedHp`);
           if (!Number.isInteger(locked) || locked < 1 || locked > 1000) throw new Error(`${source.name}: locked HP is a whole number from 1 to 1000`);
@@ -370,7 +370,7 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
         return;
       }
       case 'removeEffect':
-        // Task Z3: an effect's own option ends that effect instance itself (an option a held effect offers).
+        // An effect's own option ends that effect instance itself (an option a held effect offers).
         if (step.self) {
           if (!source.key.startsWith('effect:')) throw new Error(`${source.name}: only an effect's own option can end the effect itself`);
           c.effects = c.effects.filter(effect => isProtected(effect) || `effect:${effect.id}` !== source.key);
@@ -393,7 +393,7 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
             actual = Math.min(requested as number, Math.max(0, c.hope.slots - c.hope.on));
             c.hope.on += actual;
           } else if (step.resource.track === 'armor') {
-            // Task L2c: v1's Armor clear (Valor-Touched): at most the marked slots; the equipped armor's Overflowing (v1
+            // V1's Armor clear (Valor-Touched): at most the marked slots; the equipped armor's Overflowing (v1
             // `overflowHope`) gains Hope when the clear asks for more, as every v1 Armor clear does.
             actual = requested === 'all' ? c.armorTrack.on : Math.min(requested, c.armorTrack.on);
             c.armorTrack.on -= actual;
@@ -406,7 +406,7 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
           // v1 `storeDamage`/`gainTokens`/`destroyResourceOnMax` changed a character pool the source declares (a bound or
           // source-local resource is not read); a maximum clamps a gain as v1 clamped a gained token.
           const id = (step.resource as { resource: string }).resource;
-          // Task Z1: a mirror of the applying character's pool can only be cleared (v1 `destroyResourceOnMax` of a talisman's
+          // A mirror of the applying character's pool can only be cleared (v1 `destroyResourceOnMax` of a talisman's
           // tokens); the host applies the drop to that character's pool.
           const sourceBound = poolDeclarations(source.automation).bound.find(binding => binding.id === id && binding.actor === 'source'
             && binding.access === 'write');
@@ -482,7 +482,7 @@ export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage:
 }
 
 /**
- * Task L2c: applies the `damage.after` rules of a v2 loadout card after the damage (v1 `conditionalDamageRewards`, applied by
+ * Applies the `damage.after` rules of a v2 loadout card after the damage (v1 `conditionalDamageRewards`, applied by
  * `applyDamage` in card order after the costs): each automatic rule whose condition holds against the resolved damage
  * (`event.damage {amount, severity, markedHp, type, armorMarked}`, as the effect lifecycle's damage.after) applies its steps as
  * mitigation consequences do (`applyV2Consequences`). A rule that cannot be applied (a value or condition that cannot be evaluated,
@@ -561,7 +561,7 @@ export function v2Uses(scope: V2Scope, v2: V2Mitigation): { key: string; counter
 }
 
 /**
- * Why the option cannot be chosen before the damage is computed (v1 `mitigationBlocker`), reading its steps in order: an
+ * Why the option cannot be chosen before the damage is computed, reading its steps in order: an
  * exhausted `use`, a false `require` (its `unavailable` message) and a `spend` of a pool no active source defines. Its
  * `require` steps see the damage type and amount entered, with `severity` and `markedHp` 0.
  */
@@ -578,11 +578,11 @@ export function v2Blocker(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent,
         if (!result.ok) return result.diagnostic.message;
         if (!result.value) return formatText(step.unavailable, { source: v2.source!.name });
       } else if (step.type === 'consumeItem') {
-        // Task L2b: v1 blocks the option without an item with quantity ("None left").
+        // V1 blocks the option without an item with quantity ("None left").
         if (!item || item.qty <= 0) return sharedText('blocked.noneLeft');
       } else if (step.type === 'spend') {
         const key = resourceKey(scope, v2.source!, step.resource);
-        // Task Z1: a mirror of the applying character's pool is the host's; it may hold nothing yet.
+        // A mirror of the applying character's pool is the host's; it may hold nothing yet.
         if (!(CORE_COSTS as readonly string[]).includes(key) && !isSourcePoolKey(key) && !scope.ctx.queries?.hasPool?.(key))
           return `Resource unavailable: ${key}`;
       }
@@ -595,7 +595,7 @@ export function v2Blocker(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent,
 
 /** The label of a character pool an active v2 source shares (`resource {pool}`), for cost lines and blockers. */
 export function v2PoolLabel(scope: V2Scope, pool: string): string | undefined {
-  // Task Z1: the holder's mirror of the applying character's pool is named by its binding.
+  // The holder's mirror of the applying character's pool is named by its binding.
   if (isSourcePoolKey(pool)) return sourcePoolLabel(scope.sources.filter(source => !source.inactive), pool);
   for (const source of scope.sources) {
     if (source.inactive) continue;

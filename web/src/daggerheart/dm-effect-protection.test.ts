@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { storedV1EffectAutomation } from '../automation-v2/catalog';
-import { convertV1EffectInstance } from '../automation-v2/convert-v1';
+import { unsupportedEffectAutomation } from '../automation-v2/catalog';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter } from './data';
 import { applyRest, syncDerived } from './engine';
 import { availableMitigations, computeDamage } from './damage';
+import FIXTURES from './__fixtures__/dm-effect-protection.json';
 
-// The v1 cases (addEffect replacement, v1 endEffect actions, v1 roll options and v1 negative-dice modifiers on a managed effect)
-// were retired with the v1 engine (task M2). Managed effects with modifiers or mitigation are stored as their converted v2 instances.
+// Managed effects with modifiers or mitigation are stored as v2 instances (frozen in __fixtures__/dm-effect-protection.json).
+const instance = (name: keyof typeof FIXTURES): never => structuredClone(FIXTURES[name]) as never;
+
 describe('DM-managed effect protection', () => {
   it('still expires a managed effect at the applicable rest', () => {
     const character = emptyCharacter('Hero');
@@ -20,8 +21,7 @@ describe('DM-managed effect protection', () => {
 
   it('applies passive managed resistance only to the matching damage type', () => {
     const character = emptyCharacter('Hero');
-    character.effects.push(convertV1EffectInstance({ id: 'dm-1', name: 'Ward', kind: 'buff', dmManaged: true,
-      mitigation: [{ id: 'part-0', label: 'Ward', passive: true, halve: true, when: { type: 'magic' } }] }) as never);
+    character.effects.push(instance('ward'));
     expect(syncAutomationState(character)).toBeUndefined();
     const options = availableMitigations(character);
     const input = { damage: 11, armor: false, selected: new Set<string>() };
@@ -33,8 +33,7 @@ describe('DM-managed effect protection', () => {
     const character = emptyCharacter('Hero');
     character.hp = { total: 12, slots: 6, on: 6 };
     character.stress = { total: 12, slots: 6, on: 2 };
-    character.effects.push(convertV1EffectInstance({ id: 'dm-1', name: 'Vigor', kind: 'buff', until: 'rest', dmManaged: true,
-      modifiers: [{ stat: 'hpSlots', value: 2 }, { stat: 'stressSlots', value: -3 }] }) as never);
+    character.effects.push(instance('vigor'));
     expect(syncAutomationState(character)).toBeUndefined();
     syncDerived(character);
     syncDerived(character);
@@ -43,25 +42,13 @@ describe('DM-managed effect protection', () => {
     expect([character.hp.slots, character.hp.on, character.stress.slots, character.capacityApplied]).toEqual([6, 6, 6, undefined]);
   });
 
-  // Task M5: the host's DmCustomEffects.reconcileCapacity agrees (storedV1EffectModifiersDoNotChangeCapacity).
-  it('does not fold a stored v1 effect\'s hpSlots/stressSlots modifiers into capacity', () => {
-    const character = emptyCharacter('Hero');
-    character.hp = { total: 12, slots: 6, on: 6 };
-    character.stress = { total: 12, slots: 6, on: 2 };
-    character.effects.push({ id: 'dm-1', name: 'Vigor', kind: 'buff', until: 'rest', dmManaged: true,
-      modifiers: [{ stat: 'hpSlots', value: 2 }, { stat: 'stressSlots', value: -3 }] } as never);
-    syncDerived(character);
-    expect([character.hp.slots, character.stress.slots, character.capacityApplied]).toEqual([6, 6, undefined]);
-  });
-
-  // Task M5: the effects page shows the v1 notice for any stored v1 effect automation, not only `actions`.
-  it('recognizes every stored v1 effect automation, and no v2 instance or plain effect', () => {
-    expect(storedV1EffectAutomation({ id: 'a', name: 'A', kind: 'buff', modifiers: [{ stat: 'evasion', value: 1 }] })).toBe(true);
-    expect(storedV1EffectAutomation({ id: 'a', name: 'A', kind: 'buff', rollOptions: [{ id: 'o', label: 'O' }] })).toBe(true);
-    expect(storedV1EffectAutomation({ id: 'a', name: 'A', kind: 'buff', actions: [{ id: 'x', label: 'X' }] })).toBe(true);
-    expect(storedV1EffectAutomation({ id: 'a', name: 'A', kind: 'buff', modifiers: [] })).toBe(false);
-    expect(storedV1EffectAutomation({ id: 'a', name: 'Prone', kind: 'debuff', until: 'manual', text: 'Lying down' })).toBe(false);
-    expect(storedV1EffectAutomation(convertV1EffectInstance({ id: 'dm-1', name: 'Vigor', kind: 'buff', dmManaged: true,
-      modifiers: [{ stat: 'hpSlots', value: 2 }] }))).toBe(false);
+  // The effects page shows UNSUPPORTED_AUTOMATION for any stored effect with automation in a version-1 field, not only `actions`.
+  it('recognizes every stored effect with unsupported automation, and no v2 instance or plain effect', () => {
+    expect(unsupportedEffectAutomation({ id: 'a', name: 'A', kind: 'buff', modifiers: [{ stat: 'evasion', value: 1 }] })).toBe(true);
+    expect(unsupportedEffectAutomation({ id: 'a', name: 'A', kind: 'buff', rollOptions: [{ id: 'o', label: 'O' }] })).toBe(true);
+    expect(unsupportedEffectAutomation({ id: 'a', name: 'A', kind: 'buff', actions: [{ id: 'x', label: 'X' }] })).toBe(true);
+    expect(unsupportedEffectAutomation({ id: 'a', name: 'A', kind: 'buff', modifiers: [] })).toBe(false);
+    expect(unsupportedEffectAutomation({ id: 'a', name: 'Prone', kind: 'debuff', until: 'manual', text: 'Lying down' })).toBe(false);
+    expect(unsupportedEffectAutomation(instance('vigorHpSlots'))).toBe(false);
   });
 });

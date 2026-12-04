@@ -1,14 +1,11 @@
-// H1: multi-target dice (Deathrun). v1's Deathrun (`EffectDef.deathrun`, `RollOption.deathrun`, `RollTrigger.deathrunResult`, the
-// host-written `deathrunRoll`/`deathrunRemaining`) converts to v2 primitives: an `outgoingDamage {proficiency: 1,
-// minimumProficiency: 0}` option for the run's first weapon damage roll, whose option tag marks that roll and the weapon dice it
-// scales, and after-roll rules that post the roll again without one chosen weapon die (`repostRoll`), end an exhausted run and
-// end it on request. v1-format Deathrun sources no longer run (v1 retired, task M2). The host side (RepostedRolls, the batch and its randomized v1 parity) is in RepostedRollsTest and
-// OnlineSessionServerTest.
-import { v1CatalogText } from '../catalog-fixtures';
+// Multi-target dice (Deathrun): an `outgoingDamage {proficiency: 1, minimumProficiency: 0}` option for the run's first weapon damage
+// roll, whose option tag marks that roll and the weapon dice it scales, and after-roll rules that post the roll again without one
+// chosen weapon die (`repostRoll`), end an exhausted run and end it on request. The host side (RepostedRolls and the batch) is in
+// RepostedRollsTest and OnlineSessionServerTest.
+import { liveCatalog } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildBatch } from '../automation-v2/batch';
 import { loadCatalog } from '../automation-v2/catalog';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { CatalogValidationError } from '../automation-v2/diagnostics';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { runRule, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
@@ -21,25 +18,12 @@ import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
 import { derivedStats, unflooredProficiency } from './engine';
 import { postedRoll } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
-import type { Automation } from '../automation-v2/v1-types';
 
-type Entry = { id: string; name: string; automation: Automation };
-const v1Deathrun = (): Entry => (JSON.parse(v1CatalogText('domain-cards')).entries as Entry[]).find(entry => entry.id === 'deathrun')!;
+type Entry = { id: string; name: string; automation: V2Automation };
+/** The automation of the catalog card Deathrun as it is served; a fresh copy on every call. */
+const deathrun = (): V2Automation => liveCatalog<{ entries: Entry[] }>('domain-cards').entries.find(entry => entry.id === 'deathrun')!.automation;
 
-function convert(automation: unknown, name = 'Deathrun'): V2Automation {
-  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards',
-    entries: [{ id: 'card', name, automation }] }).entries[0].automation as V2Automation;
-}
-
-function rejection(automation: unknown): string {
-  try { convert(automation); } catch (error) {
-    if (error instanceof CatalogValidationError) return `${error.diagnostics[0].path.replace('/entries/0/automation', '')}: ${error.diagnostics[0].message}`;
-    throw error;
-  }
-  return 'converted';
-}
-
-/** The run effect a converted rule applies. */
+/** The run effect a rule of the card applies. */
 function runEffect(automation: V2Automation, rule = 'action-use'): Effect {
   const step = automation.rules.find(item => item.id === rule)!.steps.find((item): item is Extract<Step, { type: 'applyEffect' }> => item.type === 'applyEffect');
   return step!.effect;
@@ -50,9 +34,9 @@ const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trai
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-describe('H1 conversion of v1 Deathrun', () => {
-  it('converts the maintained card: the first-roll option, the continuation, the exhausted end and the moved End trigger', () => {
-    const automation = convert(v1Deathrun().automation);
+describe('the Deathrun card', () => {
+  it('holds the first-roll option, the continuation, the exhausted end and the End trigger on its run effect', () => {
+    const automation = deathrun();
     expect(automation.rules.map(rule => rule.id)).toEqual(['action-use', 'option-run', 'option-run-active']);
     for (const rule of ['action-use', 'option-run']) {
       const effect = runEffect(automation, rule);
@@ -73,48 +57,16 @@ describe('H1 conversion of v1 Deathrun', () => {
         unavailable: 'That die was already removed or {source} has no more targets.', as: 'left' });
       const end = rules.find(item => item.id === 'trigger-end')!;
       expect(end.label).toBe('End Deathrun');
-      // Task TX3a: with its report title as the chat showed it.
+      // With its report title as the chat shows it.
       expect(end.texts).toEqual({ chatButton: 'End Deathrun', reportTitle: 'Deathrun - End Deathrun' });
       expect(end.trigger).toEqual({ type: 'roll', phase: 'after', on: 'damage', activation: 'optional', audience: 'self', section: 'feature' });
       expect(end.steps).toEqual([{ type: 'removeEffect', key: 'Deathrun' }]);
     }
-    // The converted card validates as a whole (both validators share these shapes, see the conformance fixtures).
+    // The card validates as a whole (both validators share these shapes, see the conformance fixtures).
     expect(() => loadCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'domain-cards',
       entries: [{ id: 'deathrun', name: 'Deathrun', automation }] })).not.toThrow();
   });
 
-  it('reuses the conversion for a differently named run with its own option and trigger', () => {
-    const effect = { name: 'Chain Lightning', kind: 'buff', counter: { value: 0, max: 10 }, deathrun: true,
-      rollOptions: [{ id: 'arc', label: 'Arc damage', roll: 'damage', weapon: 'any', deathrun: true }] };
-    const automation = convert({ actions: [{ id: 'cast', label: 'Chain Lightning', steps: [{ op: 'effect', effect }], cost: { stress: 1 } }],
-      rollTriggers: [{ id: 'stop', label: 'Stop the chain', on: 'damage', deathrunResult: true, endEffect: 'Chain Lightning' }] }, 'Chain Lightning');
-    const rules = runEffect(automation, 'action-cast').automation!.rules;
-    expect(rules.map(rule => rule.id)).toEqual(['effect-counter', 'option-arc', 'option-arc-exhausted', 'option-arc-continue', 'trigger-stop']);
-    expect(rules.find(rule => rule.id === 'option-arc')!.trigger).toEqual({ type: 'roll', phase: 'before', on: 'damage',
-      activation: 'optional', audience: 'self', scope: 'any' });
-    expect(rules.find(rule => rule.id === 'option-arc-continue')!.label).toBe('Continue Chain Lightning');
-    expect(rules.find(rule => rule.id === 'trigger-stop')!.steps).toEqual([{ type: 'removeEffect', key: 'Chain Lightning' }]);
-  });
-
-  it('rejects the forms v1 reads differently and the host-written pool of a run in progress', () => {
-    const effect = (extra: Record<string, unknown> = {}, option: Record<string, unknown> = {}) => {
-      const definition: Record<string, unknown> = { name: 'Run', kind: 'buff', counter: { value: 0, max: 9 }, deathrun: true,
-        rollOptions: [{ id: 'damage', label: 'Run damage', roll: 'damage', weapon: 'any', deathrun: true, ...option }], ...extra };
-      for (const key of Object.keys(definition)) if (definition[key] === undefined) delete definition[key];
-      return { actions: [{ id: 'use', label: 'Run', steps: [{ op: 'effect', effect: definition }] }] };
-    };
-    expect(rejection(effect())).toBe('converted');
-    expect(rejection(effect({ deathrunRoll: { expression: '2d8', total: 9, rolls: [4, 5] } })))
-      .toMatch(/^\/actions\/0\/steps\/0\/effect\/deathrunRoll: deathrunRoll is the pool of a run in progress/);
-    expect(rejection(effect({ deathrunRemaining: [0] }))).toMatch(/deathrunRemaining is the pool of a run in progress/);
-    expect(rejection(effect({ counter: undefined }))).toBe('/actions/0/steps/0/effect/deathrun: v1 counts the damage rolls of a Deathrun on the effect counter; give the effect a counter');
-    expect(rejection(effect({}, { value: 2 }))).toMatch(/^\/actions\/0\/steps\/0\/effect\/rollOptions\/0\/value: /);
-    expect(rejection(effect({}, { weapon: 'primary' }))).toMatch(/set weapon to "any"$/);
-    expect(rejection(effect({ rollOptions: [] }))).toMatch(/exactly one damage roll option with deathrun$/);
-    expect(rejection({ ...effect(), rollTriggers: [{ id: 'end', label: 'End', on: 'damage', deathrunResult: true, endEffect: 'Other' }] }))
-      .toBe('/rollTriggers/0/deathrunResult: No Deathrun effect of this automation is named by endEffect; v1 offers the trigger only on that run\'s damage rolls');
-    expect(rejection({ rollOptions: [{ id: 'x', label: 'X', roll: 'damage', deathrun: true }] })).toMatch(/Unsupported v1 field "deathrun"/);
-  });
 });
 
 /** A Deathrun damage result in chat: the first roll of the run (3 weapon dice tagged with the run's option) plus 2. */
@@ -125,8 +77,8 @@ function result(extra: Partial<RollMessage> = {}): RollMessage {
       { label: 'Sword damage bonus', expression: '2', rolls: [], total: 2 }], ...extra } as RollMessage;
 }
 
-describe('H1 runtime: the continuation posts the roll again without the chosen die', () => {
-  const effect = () => runEffect(convert(v1Deathrun().automation));
+describe('runtime: the continuation posts the roll again without the chosen die', () => {
+  const effect = () => runEffect(deathrun());
   async function run(rule: string, m: RollMessage, counter = 1, pick: string[] = ['1']) {
     const c = emptyCharacter('Hero');
     c.activeWeapons.push({ ...SWORD });
@@ -154,7 +106,7 @@ describe('H1 runtime: the continuation posts the roll again without the chosen d
     ]);
   });
 
-  it('ends the run with the result that leaves one weapon die, as v1 ends an exhausted run', async () => {
+  it('ends the run with the result that leaves one weapon die, as an exhausted run ends', async () => {
     const two = result({ rolls: [6, 7], total: 15, expression: '2d8+2',
       breakdown: [{ label: 'Sword damage (Proficiency 3)', expression: '2d8', rolls: [6, 7], total: 13, option: TAG },
         { label: 'Sword damage bonus', expression: '2', rolls: [], total: 2 }] } as Partial<RollMessage>);
@@ -193,26 +145,26 @@ describe('H1 runtime: the continuation posts the roll again without the chosen d
   });
 });
 
-/** A sheet holding the converted run effect, as the host batch stores an applied v2 effect. */
+/** A sheet holding the card's run effect, as the host batch stores an applied v2 effect. */
 function runner(proficiency: number, modifier = 0): CharacterSheet {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   c.proficiency.on = proficiency;
   if (modifier) c.features = [{ source: 'Class', name: 'Burden', text: '', automation: { rules: [{ id: 'modifiers-0', trigger: { type: 'passive' },
-    steps: [{ type: 'modify', stat: 'proficiency', value: modifier }] }] } as unknown as Automation }];
+    steps: [{ type: 'modify', stat: 'proficiency', value: modifier }] }] } as unknown as V2Automation }];
   c.activeWeapons.push({ ...SWORD });
-  const effect = runEffect(convert(v1Deathrun().automation));
+  const effect = runEffect(deathrun());
   c.effects.push({ id: 'run', key: effect.key, name: effect.name, kind: effect.kind, until: 'manual', source: 'Deathrun',
     automation: effect.automation } as never);
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
 
-describe('H1 sheet parity with v1: the first roll of a run', () => {
-  /** v1's removed `deathrunProficiency(c, 0)` for a run without a first roll: the unfloored Proficiency plus one. */
-  const v1FirstRollDice = (c: CharacterSheet) => unflooredProficiency(c) + 1;
+describe('the first roll of a run on the sheet', () => {
+  /** The weapon dice of a run's first roll: the unfloored Proficiency plus one. */
+  const firstRollDice = (c: CharacterSheet) => unflooredProficiency(c) + 1;
 
-  it.each([[2, 0], [1, -1], [3, 1]])('rolls v1\'s Proficiency + 1 weapon dice (base %i, modifier %i) and tags them for the run', async (base, modifier) => {
+  it.each([[2, 0], [1, -1], [3, 1]])('rolls Proficiency + 1 weapon dice (base %i, modifier %i) and tags them for the run', async (base, modifier) => {
     const { body } = installFakeDom();
     const c = runner(base, modifier);
     const rolls: RollRequest[] = [];
@@ -223,13 +175,13 @@ describe('H1 sheet parity with v1: the first roll of a run', () => {
     expect(bus.damage?.('Sword')).toBe(true);
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
-    // v1's row: the source's name and the option's own text.
+    // The row: the source's name and the option's own text.
     const row = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().startsWith('Deathrun - Deal damage to each target in turn'))!;
     expect(row.querySelector('input[type="checkbox"]')!.checked).toBe(true);
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
     expect(rolls).toHaveLength(1);
-    const dice = v1FirstRollDice(c);
+    const dice = firstRollDice(c);
     expect(rolls[0].expression).toBe(`${dice}d8`);
     if (modifier < 0) expect(derivedStats(c).proficiency + 1).not.toBe(dice);
     expect(rolls[0].source?.split(',')).toEqual(['damage', 'option:effect:run:damage']);
@@ -238,11 +190,15 @@ describe('H1 sheet parity with v1: the first roll of a run', () => {
     expect(operations).toEqual([expect.objectContaining({ type: 'setState', state: 'counter', value: 1 })]);
   });
 
-  it('keeps a maximized weapon die as a die of the run, as v1 did (Versatile Fighter)', async () => {
+  it('keeps a maximized weapon die as a die of the run (Versatile Fighter)', async () => {
     const { body } = installFakeDom();
     const c = runner(2);
-    c.features = [{ source: 'Class', name: 'Versatile', text: '', automation: convert({ rollOptions: [
-      { id: 'max', label: 'Versatile Fighter', roll: 'damage', maximizeDie: true }] }, 'Versatile') as unknown as Automation }];
+    // A damage roll option "Versatile Fighter" that maximizes one die.
+    c.features = [{ source: 'Class', name: 'Versatile', text: '', automation: { rules: [{ id: 'option-max', label: 'Versatile Fighter',
+      trigger: { type: 'roll', phase: 'before', on: 'damage', activation: 'optional', audience: 'self', scope: 'any' },
+      steps: [{ type: 'rollModifier', value: 0 }, { type: 'outgoingDamage', maximizeDie: true }],
+      presentation: { mergeRollModifier: true, optionId: 'max' },
+      texts: { name: 'Versatile', option: 'Versatile Fighter', applied: 'Versatile - Versatile Fighter' } }] } as unknown as V2Automation }];
     expect(syncAutomationState(c)).toBeUndefined();
     const rolls: RollRequest[] = [];
     const bus = new SheetBus();
@@ -257,7 +213,7 @@ describe('H1 sheet parity with v1: the first roll of a run', () => {
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
     expect(rolls[0].contributions?.[0]).toMatchObject({ expression: '2d8+8', option: TAG, maximized: [8] });
-    // The roll in chat as the host keeps it: the maximized die is the run's third weapon die (v1: three targets for Proficiency 2).
+    // The roll in chat as the host keeps it: the maximized die is the run's third weapon die (three targets for Proficiency 2).
     const m = result({ expression: '2d8+8', rolls: [6, 2], total: 16,
       breakdown: [{ label: 'Sword damage', expression: '2d8+8', rolls: [6, 2], total: 16, option: TAG, maximized: [8] }] } as Partial<RollMessage>);
     const posted = postedRoll(c, m)!;
@@ -265,7 +221,7 @@ describe('H1 sheet parity with v1: the first roll of a run', () => {
     expect(posted.ref.dice).toEqual([0, 1, 2]);
   });
 
-  it('refuses the run on a half-Proficiency damage roll (Glancing Blow), as v1\'s host did', async () => {
+  it('refuses the run on a half-Proficiency damage roll (Glancing Blow)', async () => {
     const { body } = installFakeDom();
     const c = runner(2);
     const bus = new SheetBus();
@@ -297,7 +253,7 @@ describe('H1 sheet parity with v1: the first roll of a run', () => {
 });
 
 /** The reuse fixture: a differently named v2 card with other parameters (two dice per target, its own label). */
-describe('H1 reuse of repostRoll by another feature', () => {
+describe('reuse of repostRoll by another feature', () => {
   const chain: V2Automation = { rules: [{ id: 'arc', label: 'Arc to the next target',
     texts: { chatButton: 'Arc to the next target', roll: 'Arc to the next target' },
     trigger: { type: 'roll', phase: 'after', on: 'damage', activation: 'optional' }, presentation: { noReport: true },

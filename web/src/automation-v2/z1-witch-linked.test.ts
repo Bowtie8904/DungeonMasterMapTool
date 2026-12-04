@@ -1,40 +1,42 @@
-// Task Z1: Witch items and linked pools. v1's host gives the Enchanted Talisman, Lifeblood Talisman and Rune Ward grants' effects to
-// the holder of a transferable item it creates (`WitchEffects.synchronize`), Forest Sprites' effect to every party sheet, and lets
-// every recipient spend the caster's token pool through a mirror (`talisman-tokens:<caster>:<activation>`); Invisibility's
-// recipient spends the caster's pool in its roll (`InvisibilityEffects.spendSelected`). v2 expresses them with an itemHolder link
-// (`Effect.linked {to: "itemHolder", item}`) and a binding of the applying character's pool (`bindPool {actor: "source"}`), whose
-// mirror (`source:<caster>:<pool>`) the host keeps and settles (`LinkedGrants`). The batches are pinned in z1-witch-linked.json,
-// which `Z1HostTest` replays against the host beside v1's `WitchEffects`/`InvisibilityEffects`.
+/// Witch items and linked pools: the Enchanted Talisman, Lifeblood Talisman and Rune Ward grants reach the holder of a transferable
+// item the host creates (`Effect.linked {to: "itemHolder", item}`), Forest Sprites' effect every party sheet, and every recipient
+// spends the caster's token pool through a binding of the applying character's pool (`bindPool {actor: "source"}`), whose mirror
+// (`source:<caster>:<pool>`) the host keeps and settles (`LinkedGrants`); Invisibility's recipient spends the caster's pool in its
+// roll. The batches are pinned in z1-witch-linked.json, which `Z1HostTest` replays against the host. The sources whose automation
+// the pinned batches carry and that differ from the maintained catalog are frozen in __fixtures__/z1-witch-linked.json (keyed
+// `<category>:<entry id>[:<feature>]`).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { v1Catalog, v1CatalogText, liveCatalog } from '../catalog-fixtures';
+import { liveCatalog } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { availableMitigations, applyDamage, computeDamage, type DamageInput } from '../daggerheart/damage';
 import { mockCharacter, normalizeSheet, type CharacterSheet } from '../daggerheart/data';
 import { updateCharacterAutomation } from '../daggerheart/persist';
-import { convertStoredCopies } from '../daggerheart/stored-copies';
 import { syncEffectDependencies } from '../daggerheart/engine';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { buildBatch } from './batch';
-import { loadCatalogSources } from './catalog';
-import { convertV1Automation } from './convert-v1';
 import { sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { isSourcePoolKey, runRule, sourcePoolKey, sourcePoolLabel, type RuntimeSource } from './runtime';
-import type { Automation, Category, Effect, Step } from './schema';
-import { FOLDED_OPERATIONS, rollOptionViews, ruleBlocker } from './surfaces';
-import type { Automation as V1Automation } from './v1-types';
+import type { Automation, Effect, Step } from './schema';
+import { FOLDED_OPERATIONS, rollOptionViews, ruleBlocker } from './surfaces';
+import FIXTURES from './__fixtures__/z1-witch-linked.json';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/z1-witch-linked.json', import.meta.url));
 const CASTER = 'pc-1';
 const ALLY = 'pc-2';
 
-type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: V1Automation }>; automation?: V1Automation;
+type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>; automation?: Automation;
   domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
-const entry = (file: string, id: string): Entry => v1Catalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
-const convert = (automation: unknown, category: Category, name: string): Automation =>
-  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), name, name);
+const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
+/** The automation of an entry (or of its feature): the frozen copy when there is one, else the maintained catalog's. */
+const automationOf = (file: string, id: string, feature?: string): Automation => {
+  const frozen = (FIXTURES as Record<string, unknown>)[feature === undefined ? `${file}:${id}` : `${file}:${id}:${feature}`];
+  if (frozen !== undefined) return structuredClone(frozen) as Automation;
+  const e = entry(file, id);
+  return structuredClone(feature === undefined ? e.automation : e.features!.find(item => item.name === feature)!.automation)!;
+};
 
 function bare(name: string): CharacterSheet {
   const c = mockCharacter();
@@ -45,12 +47,12 @@ function bare(name: string): CharacterSheet {
   return c;
 }
 
-/** A character with the Hedge foundation's Enchanted Talisman, or a domain card, as v2 (converted from its archived v1 original). */
+/** A character with the Hedge foundation's Enchanted Talisman, or a domain card. */
 function talismanWitch(): CharacterSheet {
   const c = bare('Witch');
   const e = entry('classes', 'witch-hedge-foundation');
   const f = e.features!.find(item => item.name === 'Enchanted Talisman')!;
-  c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: convert(f.automation, 'classes', f.name) as never });
+  c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: automationOf('classes', e.id, f.name) as never });
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
@@ -59,7 +61,7 @@ function cardHolder(id: string): CharacterSheet {
   const c = bare('Caster');
   const e = entry('domain-cards', id);
   c.loadout.push({ name: e.name, domain: e.domain!, level: e.level!, type: e.cardType as 'Spell', recall: e.recall!, text: e.text ?? '',
-    automation: convert(e.automation, 'domain-cards', e.name) as never });
+    automation: automationOf('domain-cards', id) as never });
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
@@ -88,7 +90,7 @@ async function run(c: CharacterSheet, src: RuntimeSource, rule: string, answers:
   return { ctx, before, result, sources };
 }
 
-/** The applyEffect steps of a converted automation, depth first. */
+/** The applyEffect steps of an automation, depth first. */
 function applied(automation: Automation): Effect[] {
   const out: Effect[] = [];
   const walk = (steps: readonly Step[]) => steps.forEach(step => {
@@ -100,7 +102,7 @@ function applied(automation: Automation): Effect[] {
   return out;
 }
 
-/** A recipient's copy of a grant, as LinkedGrants stores it (the G1 instance fields plus linkedFrom). */
+/** A recipient's copy of a grant, as LinkedGrants stores it (the instance fields plus linkedFrom). */
 function linkedCopy(grant: Effect, holder: string, grantId: string, sourceKey: string, source: string): CharacterSheet['effects'][number] {
   const { duration, ...definition } = structuredClone(grant.linked!.effect);
   return { ...definition, id: `linked-${holder}:${grantId}`, until: duration, source, sourceActorId: holder, sourceKey, params: {},
@@ -129,50 +131,46 @@ function damage(c: CharacterSheet, label: string, input: Omit<DamageInput, 'sele
   return { result, summary, option };
 }
 
-// v1's linked effects (`WitchEffects.linked`, mirror `talisman-tokens:<caster>:<activation>`) and their mitigation and roll options
-// are retired in the browser (task M2): the values they gave are asserted as literals below.
 const SCENARIOS: Record<string, unknown>[] = [];
 
-describe('Z1 conversion', () => {
-  it('converts the five entries, and the live catalog holds them as v2', () => {
+describe('Witch item and linked sources', () => {
+  it('the live catalog holds the five entries as v2', () => {
     const live = (file: string) => liveCatalog(file);
     for (const [file, id] of [['classes', 'witch-hedge-foundation'], ['domain-cards', 'lifeblood-talisman'], ['domain-cards', 'forest-sprites'],
       ['domain-cards', 'rune-ward'], ['domain-cards', 'invisibility']] as const) {
-      const raw = JSON.parse(v1CatalogText(file));
-      expect(loadCatalogSources({ ...raw, entries: [raw.entries.find((item: { id: string }) => item.id === id)] }).legacy, id).toEqual([]);
       const served = live(file).entries.find((item: { id: string }) => item.id === id);
       expect(JSON.stringify(served)).toContain('"rules"');
     }
   });
 
   it('gives the item-held kinds their item and the mirrored kinds a binding of the applying character\'s pool', () => {
-    const talisman = applied(convert(entry('classes', 'witch-hedge-foundation').features![1].automation, 'classes', 'Enchanted Talisman'))[0];
+    const talisman = applied(automationOf('classes', 'witch-hedge-foundation', 'Enchanted Talisman'))[0];
     expect(talisman).toMatchObject({ key: 'Enchanted Talisman source', duration: 'rest', stacking: 'replaceKey', while: { expr: 'resources["enchanted-talisman"] > 0' },
       linked: { to: 'itemHolder', item: { name: 'Enchanted Talisman', image: '/item-icons/lorc/gem-pendant.svg' } } });
     const binding = (effect: Effect) => effect.automation!.rules[0].steps[0];
     expect(binding(talisman.linked!.effect)).toEqual({ type: 'bindPool', id: 'enchanted-talisman', pool: 'enchanted-talisman', access: 'write',
       actor: 'source', label: 'Talisman tokens' });
-    const lifeblood = applied(convert(entry('domain-cards', 'lifeblood-talisman').automation, 'domain-cards', 'Lifeblood Talisman'))[0];
+    const lifeblood = applied(automationOf('domain-cards', 'lifeblood-talisman'))[0];
     expect(lifeblood).toMatchObject({ key: 'Lifeblood Talisman source', duration: 'manual', while: { expr: 'actor.tracks.hp.marked > 0' },
       linked: { to: 'itemHolder', item: { name: 'Lifeblood Talisman' } } });
-    const rune = applied(convert(entry('domain-cards', 'rune-ward').automation, 'domain-cards', 'Rune Ward'))[0];
+    const rune = applied(automationOf('domain-cards', 'rune-ward'))[0];
     expect(rune).toMatchObject({ while: { expr: 'resources["rune-ward"] > 0' }, linked: { to: 'itemHolder', item: { name: 'Rune Ward' } } });
-    const sprites = applied(convert(entry('domain-cards', 'forest-sprites').automation, 'domain-cards', 'Forest Sprites'))[0];
+    const sprites = applied(automationOf('domain-cards', 'forest-sprites'))[0];
     expect(sprites).toMatchObject({ while: { expr: 'resources["sprites"] > 0' }, linked: { to: 'party' } });
     expect(sprites.linked!.item).toBeUndefined();
-    const invisibility = applied(convert(entry('domain-cards', 'invisibility').automation, 'domain-cards', 'Invisibility'))[0];
+    const invisibility = applied(automationOf('domain-cards', 'invisibility'))[0];
     expect(invisibility).toMatchObject({ key: 'Invisibility', stacking: 'replaceSourceEverywhere', while: { expr: 'resources["invisibility"] > 0' } });
     expect(binding(invisibility)).toMatchObject({ pool: 'invisibility', actor: 'source', access: 'write' });
   });
 });
 
-describe('Z1 Enchanted Talisman and Lifeblood Talisman (v1 witchAction)', () => {
-  it('imbues the talisman: Hope from 1 to the Hope held, the token pool and the grant, as v1\'s host action', async () => {
+describe('Enchanted Talisman and Lifeblood Talisman', () => {
+  it('imbues the talisman: Hope from 1 to the Hope held, the token pool and the grant', async () => {
     const c = talismanWitch();
     const src = sourceOf(c, source => source.name === 'Enchanted Talisman');
     const { result, before, sources } = await run(c, src, 'action-use', { amounts: [3] });
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
-    // v1: applyFeatureCost(hope 3), resources["enchanted-talisman"] = 3, the grant marker, once per rest, one report line.
+    // 3 Hope paid, resources["enchanted-talisman"] = 3, the grant marker, once per rest, one report line.
     expect(result.state.actors.self.tracks.hope.current).toBe(1);
     expect(result.state.pools?.['enchanted-talisman']).toBe(3);
     expect(result.state.sources[src.key].counters?.source).toMatchObject({ used: 1, per: 'rest' });
@@ -180,7 +178,7 @@ describe('Z1 Enchanted Talisman and Lifeblood Talisman (v1 witchAction)', () => 
     expect(result.reports).toContain('Spent 3 Hope to create an Enchanted Talisman with 3 tokens.');
     const request = buildBatch(before, result, { actor: 'self', actors: { self: CASTER }, source: src, sources, rule: 'action-use' });
     SCENARIOS.push({ name: 'imbue the Enchanted Talisman', actor: CASTER, start: { [CASTER]: c }, request });
-    // v1's blocker below 1 Hope.
+    // Blocked below 1 Hope.
     const broke = talismanWitch();
     broke.hope.on = 0;
     const brokeSource = sourceOf(broke, source => source.name === 'Enchanted Talisman');
@@ -198,7 +196,7 @@ describe('Z1 Enchanted Talisman and Lifeblood Talisman (v1 witchAction)', () => 
     expect(result.reports).toContain('Created a Lifeblood Talisman. Give it from Loot to transfer its protection.');
     const first = buildBatch(before, result, { actor: 'self', actors: { self: CASTER }, source: src, sources, rule: 'action-use' });
     SCENARIOS.push({ name: 'cast Lifeblood Talisman', actor: CASTER, start: { [CASTER]: structuredClone(c) }, request: first });
-    // A second cast marks another HP and replaces the grant (v1 removed the earlier marker by name), so its item goes too.
+    // A second cast marks another HP and replaces the grant, so its item goes too.
     const op = first.operations.find(item => item.type === 'applyEffect') as unknown as { id: string; effect: Effect; params: object };
     const { duration, ...definition } = structuredClone(op.effect);
     c.hp.on = 1;
@@ -211,8 +209,8 @@ describe('Z1 Enchanted Talisman and Lifeblood Talisman (v1 witchAction)', () => 
     SCENARIOS.push({ name: 'recast Lifeblood Talisman', actor: CASTER, request: second });
   });
 
-  it('the talisman\'s holder spends the creator\'s tokens through the mirror, as v1\'s holder spends talisman-tokens', () => {
-    const grant = applied(convert(entry('classes', 'witch-hedge-foundation').features![1].automation, 'classes', 'Enchanted Talisman'))[0];
+  it('the talisman\'s holder spends the creator\'s tokens through the mirror', () => {
+    const grant = applied(automationOf('classes', 'witch-hedge-foundation', 'Enchanted Talisman'))[0];
     const c = holdingCopy(linkedCopy(grant, 'witch', 'act', 'feat-1', 'Enchanted Talisman'), 'enchanted-talisman', 3);
     const out = damage(c, 'Enchanted Talisman', { damage: 14, type: 'physical', armor: false, quantities: { q: 2 } });
     expect(out.result.error).toBeNull();
@@ -220,13 +218,13 @@ describe('Z1 Enchanted Talisman and Lifeblood Talisman (v1 witchAction)', () => 
     expect(c.resources![sourcePoolKey('witch', 'enchanted-talisman')]).toBe(1);
     // The cost is named by the binding's label (the holder has no definition of the creator's pool).
     expect(sourcePoolLabel(sheetSources(c).sources, sourcePoolKey('witch', 'enchanted-talisman'))).toBe('Talisman tokens');
-    // Without the creator's tokens the option is not affordable, as v1's.
+    // Without the creator's tokens the option is not affordable.
     const empty = holdingCopy(linkedCopy(grant, 'witch', 'act', 'feat-1', 'Enchanted Talisman'), 'enchanted-talisman', 0);
     expect(damage(empty, 'Enchanted Talisman', { damage: 14, type: 'physical', armor: false, quantities: { q: 1 } }).result.error).toBeTruthy();
   });
 
-  it('the Lifeblood Talisman\'s holder spends a Hope to mark one fewer HP when marking 2 or more, as v1', () => {
-    const grant = applied(convert(entry('domain-cards', 'lifeblood-talisman').automation, 'domain-cards', 'Lifeblood Talisman'))[0];
+  it('the Lifeblood Talisman\'s holder spends a Hope to mark one fewer HP when marking 2 or more', () => {
+    const grant = applied(automationOf('domain-cards', 'lifeblood-talisman'))[0];
     for (const [amount, hp] of [[5, 1], [14, 3]] as const) {
       const c = holdingCopy(linkedCopy(grant, 'witch', 'act', 'card-1', 'Lifeblood Talisman'), undefined, 0);
       const out = damage(c, 'Lifeblood Talisman', { damage: amount, type: 'physical', armor: false });
@@ -235,7 +233,7 @@ describe('Z1 Enchanted Talisman and Lifeblood Talisman (v1 witchAction)', () => 
   });
 });
 
-describe('Z1 the linked item on load', () => {
+describe('The linked item on load', () => {
   it('loading, normalizing and refreshing a sheet leaves the host-owned item row (marker, name, quantity) as stored', () => {
     const live = (file: string) => liveCatalog(file);
     const files = ['classes', 'domain-cards', 'items', 'consumables', 'weapons', 'armor', 'ancestries', 'communities', 'transformations'].map(live);
@@ -246,7 +244,6 @@ describe('Z1 the linked item on load', () => {
       const stored = JSON.parse(JSON.stringify({ ...bare('Holder'), inventory: [row] }));
       const c = normalizeSheet(stored, 'Holder');
       updateCharacterAutomation(c, files);
-      convertStoredCopies(c, files);
       expect(syncAutomationState(c)).toBeUndefined();
       const saved = JSON.parse(JSON.stringify(c)) as CharacterSheet;
       const item = saved.inventory.find(entry => entry.linkedItem)!;
@@ -257,9 +254,9 @@ describe('Z1 the linked item on load', () => {
   });
 });
 
-describe('Z1 Rune Ward and Forest Sprites (v1 witchGrant runeWard, sprites)', () => {
-  it('the ward\'s holder rolls the Ward Die for a Hope, and an 8 destroys the creator\'s ward, as v1', () => {
-    const grant = applied(convert(entry('domain-cards', 'rune-ward').automation, 'domain-cards', 'Rune Ward'))[0];
+describe('Rune Ward and Forest Sprites', () => {
+  it('the ward\'s holder rolls the Ward Die for a Hope, and an 8 destroys the creator\'s ward', () => {
+    const grant = applied(automationOf('domain-cards', 'rune-ward'))[0];
     for (const face of [3, 8]) {
       const c = holdingCopy(linkedCopy(grant, 'witch', 'act', 'card-1', 'Rune Ward'), 'rune-ward', 1);
       const out = damage(c, 'Rune Ward', { damage: 14, type: 'physical', armor: false }, [face]);
@@ -268,15 +265,15 @@ describe('Z1 Rune Ward and Forest Sprites (v1 witchGrant runeWard, sprites)', ()
     }
   });
 
-  it('a recipient of the sprites spends one of the caster\'s sprites on an attack bonus or an extra Armor Slot, as v1', async () => {
-    const grant = applied(convert(entry('domain-cards', 'forest-sprites').automation, 'domain-cards', 'Forest Sprites'))[0];
+  it('a recipient of the sprites spends one of the caster\'s sprites on an attack bonus or an extra Armor Slot', async () => {
+    const grant = applied(automationOf('domain-cards', 'forest-sprites'))[0];
     const copy = linkedCopy(grant, CASTER, 'sprites-grant', 'card-1', 'Forest Sprites');
     const holder = holdingCopy(copy, 'sprites', 2);
     // Armor: the extra slot costs a sprite.
     const armorSheet = structuredClone(holder);
     const armor = damage(armorSheet, 'Forest Sprite: additional Armor Slot', { damage: 8, type: 'physical', armor: true });
     expect([armor.result.armorUsed, armor.result.hp]).toEqual([2, 1]);
-    // The attack bonus: offered on attack rolls only, +3 (v1's Forest Sprite nearby), one sprite through the holder's roll batch.
+    // The attack bonus: offered on attack rolls only, +3 (Forest Sprite nearby), one sprite through the holder's roll batch.
     holder.resources = { [sourcePoolKey(CASTER, 'sprites')]: 2 };
     const ctx = sheetContext(holder, { sources: sheetSources(holder).sources });
     const event = sheetRollEvent(holder, { tags: ['attack', 'action', 'trait:Agility'] });
@@ -298,11 +295,11 @@ describe('Z1 Rune Ward and Forest Sprites (v1 witchGrant runeWard, sprites)', ()
   });
 });
 
-describe('Z1 Invisibility (v1 linkedTokenResource)', () => {
+describe('Invisibility', () => {
   const castEvent = () => ({ roll: rollEventData(rollEventContext({ kind: 'action', tags: ['action', 'spellcast', 'card:Invisibility'] }),
     { total: 14, duality: { hope: 8, fear: 6 } }) });
 
-  it('casts on a chosen character: the caster\'s tokens are its Spellcast total and the effect binds them, as v1\'s host', async () => {
+  it('casts on a chosen character: the caster\'s tokens are its Spellcast total and the effect binds them', async () => {
     const c = cardHolder('invisibility');
     const ally = bare('Ally');
     const src = sourceOf(c, source => source.name === 'Invisibility');
@@ -311,7 +308,7 @@ describe('Z1 Invisibility (v1 linkedTokenResource)', () => {
       { [ALLY]: { ...allySnapshot, id: ALLY, name: 'Ally' } });
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
     const spellcast = Math.max(0, sheetContext(c, { sources }).state.actors.self.stats.spellcast);
-    // v1: Stress 1, prepareCast(resources.invisibility = Spellcast total), the effect on the target.
+    // Stress 1, resources.invisibility = the Spellcast total, the effect on the target.
     expect(result.state.actors.self.tracks.stress.marked).toBe(1);
     expect(result.state.pools?.invisibility).toBe(spellcast);
     expect(result.state.actors[ALLY].effects.map(effect => effect.key)).toEqual(['Invisibility']);
@@ -321,7 +318,7 @@ describe('Z1 Invisibility (v1 linkedTokenResource)', () => {
   });
 
   it('the recipient spends one of the caster\'s tokens on an action roll, never a reaction, and the effect ends with the last', async () => {
-    const effect = applied(convert(entry('domain-cards', 'invisibility').automation, 'domain-cards', 'Invisibility'))[0];
+    const effect = applied(automationOf('domain-cards', 'invisibility'))[0];
     const { duration, ...definition } = structuredClone(effect);
     const holder = bare('Ally');
     holder.effects.push({ ...definition, id: 'invisible', until: duration, source: 'Invisibility', sourceActorId: CASTER, sourceKey: 'card-1', params: {} } as never);
@@ -345,7 +342,7 @@ describe('Z1 Invisibility (v1 linkedTokenResource)', () => {
     const caster = cardHolder('invisibility');
     caster.resources = { invisibility: 1 };
     SCENARIOS.push({ name: 'spend the last Invisibility token', actor: ALLY, start: { [CASTER]: caster, [ALLY]: structuredClone(holder) }, request });
-    // The effect lasts while the mirrored pool holds a token (v1 removed it once the caster's pool was empty).
+    // The effect lasts while the mirrored pool holds a token.
     syncEffectDependencies(holder);
     expect(holder.effects.map(item => item.name)).toEqual(['Invisibility']);
     holder.resources = { [sourcePoolKey(CASTER, 'invisibility')]: 0 };

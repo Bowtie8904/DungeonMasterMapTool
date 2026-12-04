@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet, type DomainCard } from './data';
-import type { Automation } from '../automation-v2/v1-types';
+import type { Automation } from '../automation-v2/schema';
 import { renderSheetView, SheetBus, type RollRequest, type SheetViewOptions } from './view';
 import { postedRoll, type SentSheetRoll } from './v2-sheet';
 import { COMMIT_UNAVAILABLE } from '../automation-v2/interactions';
@@ -16,20 +16,19 @@ import type { RollMessage, RollSource } from '../protocol';
 import { renderLogEntry } from '../chat';
 import { withTexts } from '../automation-v2/test-texts';
 
-// One configured feature from the reviewed conversion fixture, rendered by the generic v2 surfaces and by the
-// v1 sheet code, must look and behave the same. The v2 path has no feature-specific view code.
+// One configured feature from the reviewed v2 fixture, rendered by the generic v2 surfaces. The v2 path has no feature-specific
+// view code.
 
-type Version = 'v1' | 'v2';
 const fixture = (name: string) => JSON.parse(readFileSync(
   new URL(`../../../src/test/resources/daggerheart/automation-v2/${name}.json`, import.meta.url), 'utf8')) as {
   entries: { id: string; features: { name: string; text: string; automation: unknown }[] }[] };
-const resolve = (version: Version) => fixture(`${version}-core`).entries.find(entry => entry.id === 'trail-guide')!
+const resolve = () => fixture('v2-core').entries.find(entry => entry.id === 'trail-guide')!
   .features.find(feature => feature.name === 'Resolve')!;
 
-function sheet(version: Version): CharacterSheet {
+function sheet(): CharacterSheet {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
-  const feature = resolve(version);
+  const feature = resolve();
   c.features = [{ source: 'Class', name: feature.name, text: feature.text, automation: feature.automation as Automation }];
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -59,7 +58,7 @@ function shape(node: FakeElement | string): unknown {
 function applyingCommit(c: CharacterSheet) {
   return vi.fn(async (request: V2CommitRequest) => {
     c.automationState = { version: AUTOMATION_STATE_VERSION, sources: structuredClone(request.runs.at(-1)!.result.state.sources) };
-    // Shared pools (converted v1 resources, task N2) live in the sheet's resources map, as the host batch writes them.
+    // Shared pools live in the sheet's resources map, as the host batch writes them.
     Object.assign(c.resources ??= {}, request.runs.at(-1)!.result.state.pools);
     return true;
   });
@@ -97,9 +96,9 @@ describe('configured v2 feature on the live sheet', () => {
     expect(root.querySelectorAll('button').some(button => button.text() === 'Spellcast roll')).toBe(false);
   });
 
-  it('renders the converted Resolve row like its v1 row, without a feature-specific view', async () => {
+  it('renders the Resolve row without a feature-specific view', async () => {
     installFakeDom();
-    const v2 = render(sheet('v2'));
+    const v2 = render(sheet());
     await settle();
     const row = resolveRow(v2.root);
     expect(row.buttons().map(button => button.text())).toEqual(['Mend (1 Hope)', 'Release resolve (1 Resolve)']);
@@ -108,9 +107,9 @@ describe('configured v2 feature on the live sheet', () => {
     expect([input.value, input.readOnly, input.title]).toEqual(['3', true, resourceReadOnly()]);
   });
 
-  it('uses Release with the v1 report, roll source, cost and limit once the injected commit applies it', async () => {
+  it('uses Release with its report, roll source, cost and limit once the injected commit applies it', async () => {
     installFakeDom();
-    const c = sheet('v2');
+    const c = sheet();
     const commit = applyingCommit(c);
     const v2 = render(c, { onV2Commit: commit });
     await settle();
@@ -131,7 +130,7 @@ describe('configured v2 feature on the live sheet', () => {
 
   it('shows the staged result in an in-app notice and changes nothing while applying is unavailable', async () => {
     const { body } = installFakeDom();
-    const c = sheet('v2');
+    const c = sheet();
     const { root, logs } = render(c);
     await settle();
     const before = structuredClone(c);
@@ -150,7 +149,7 @@ describe('configured v2 feature on the live sheet', () => {
 
   it('disables v2 controls on read-only sheets and never runs them', async () => {
     installFakeDom();
-    const c = sheet('v2');
+    const c = sheet();
     const commit = vi.fn(async () => true);
     const { root } = render(c, { readOnly: () => true, onV2Commit: commit });
     await settle();
@@ -175,13 +174,13 @@ describe('configured v2 roll option in the roll dialog', () => {
     return { dialog, row };
   }
 
-  it('offers Guide Die like v1 and folds its staged modifier, cost and limit into the sent roll', async () => {
+  it('offers Guide Die and folds its staged modifier, cost and limit into the sent roll', async () => {
     const { body } = installFakeDom();
-    const c = sheet('v2');
+    const c = sheet();
     const commit = applyingCommit(c);
     const v2 = render(c, { onV2Commit: commit });
     const { dialog, row } = await openAgility(v2.root, body);
-    // v1's row (v1 roll options retired, task M2), asserted as a literal.
+    // The option row, asserted as a literal.
     expect(shape(row)).toEqual({ tag: 'div', class: 'dh-roll-option-row', children: [{ tag: 'label', class: 'dh-roll-option', children: [
       { tag: 'input', class: '', type: 'checkbox', value: '', checked: false, disabled: false, text: '' },
       { tag: 'span', class: '', children: [{ tag: 'b', class: '', text: 'Resolve' }, ' - Guide Die (+1) +1d6 (1 Resolve)',
@@ -196,9 +195,8 @@ describe('configured v2 roll option in the roll dialog', () => {
 
     expect(v2.rolls).toHaveLength(1);
     const v2Part = v2.rolls[0].contributions!.find(part => part.label.includes('Guide Die'))!;
-    // Task TX3a: the label is the fixture's texts.applied, written with the class as origin as a class feature row shows it (this
+    // The label is the fixture's texts.applied, written with the class as origin as a class feature row shows it (this
     // fake row's source "Class" names no class).
-    // v1's contribution and label.
     expect(v2Part).toEqual({ label: 'Trail Guide - Resolve - Guide Die', expression: '1+1d6', rollSource: { name: 'Resolve',
       text: 'An original fixture for resource, cost, limit and roll contracts.', source: 'Class' } });
     expect(v2.rolls[0].expression.endsWith('+1+1d6')).toBe(true);
@@ -213,14 +211,14 @@ describe('configured v2 roll option in the roll dialog', () => {
     expect(run.result.operations.some(operation => operation.type === 'rollModifier')).toBe(false);
     expect(run.folded.some(operation => operation.type === 'rollModifier')).toBe(true);
     expect(run.event).toMatchObject({ roll: { kind: 'action', tags: expect.arrayContaining(['trait:Agility', 'action']) } });
-    expect(run.result.state.pools?.resolve).toBe(2); // v1's Resolve after paying the option
+    expect(run.result.state.pools?.resolve).toBe(2); // Resolve after paying the option
     expect(run.result.state.sources[key].counters?.['option-guide-die']).toMatchObject({ used: 1 });
     expect(body.querySelector('div.dh-rolldlg-backdrop')).toBeNull();
   });
 
-  it('sends the roll first and says why its v2 costs were not applied while applying v2 results is unavailable (F1b)', async () => {
+  it('sends the roll first and says why its v2 costs were not applied while applying v2 results is unavailable', async () => {
     const { body } = installFakeDom();
-    const c = sheet('v2');
+    const c = sheet();
     const v2 = render(c);
     const before = structuredClone(c.automationState);
     const { dialog, row } = await openAgility(v2.root, body);
@@ -239,7 +237,7 @@ describe('configured v2 roll option in the roll dialog', () => {
   it('sends rolls without selected v2 options unchanged', async () => {
     const { body } = installFakeDom();
     const commit = vi.fn(async () => true);
-    const v2 = render(sheet('v2'), { onV2Commit: commit });
+    const v2 = render(sheet(), { onV2Commit: commit });
     const { dialog } = await openAgility(v2.root, body);
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
@@ -361,7 +359,6 @@ describe('v2 roll options: staging, folding and committing', () => {
     { operation: 'advantageDie', vote: 'advantage', label: 'Advantage', sign: '+' },
     { operation: 'disadvantageDie', vote: 'disadvantage', label: 'Disadvantage', sign: '-' },
   ] as const)('$label die overrides', ({ operation, vote, label, sign }) => {
-    // The v1 die overrides that combined with v2 sizes were retired (task M2).
     it.each([[4, 4]] as const)('uses explicit sizes (v2 %s => d%s), not the d6 fallback', async (size, expected) => {
       const { body } = installFakeDom();
       const c = customSheet([beforeAction('die', 'Small die', [
@@ -384,9 +381,9 @@ describe('v2 roll options: staging, folding and committing', () => {
     });
   });
 
-  it.each(['declined', 'failed'])('sends the roll before committing, and a %s commit leaves the roll in chat without a retry (F1b)', async status => {
+  it.each(['declined', 'failed'])('sends the roll before committing, and a %s commit leaves the roll in chat without a retry', async status => {
     const { body } = installFakeDom();
-    const c = sheet('v2');
+    const c = sheet();
     const rolls: RollRequest[] = [];
     const commit = vi.fn(async () => {
       expect(rolls).toHaveLength(1);
@@ -412,7 +409,7 @@ describe('v2 roll options: staging, folding and committing', () => {
 
   it.each(['disconnected', 'rejected'])('commits nothing when sending is %s, and commits once after the send of a retry', async status => {
     const { body } = installFakeDom();
-    const c = sheet('v2');
+    const c = sheet();
     const commit = applyingCommit(c);
     const rolls: RollRequest[] = [];
     let attempts = 0;
@@ -437,7 +434,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     expect(rolls[0].expression.endsWith('+1+1d6')).toBe(true);
   });
 
-  it('sends the roll while its option commit never resolves, with nothing host-bound before the dice (F1b)', async () => {
+  it('sends the roll while its option commit never resolves, with nothing host-bound before the dice', async () => {
     const { body } = installFakeDom();
     const c = customSheet([chargePool, beforeAction('steady', 'Steady', [spendCharge, { type: 'rollModifier', value: 2 }])]);
     const commit = vi.fn(() => new Promise<boolean>(() => undefined));
@@ -621,7 +618,7 @@ describe('v2 requested rolls', () => {
   };
   const charge = (c: CharacterSheet) => c.automationState!.sources[c.features[0].instanceId!]?.resources?.charge;
 
-  it('posts the requested roll first, then commits the staged prefix and the rest with the report, in order (F1b)', async () => {
+  it('posts the requested roll first, then commits the staged prefix and the rest with the report, in order', async () => {
     const { dialog, rolls, bus, commit, logs, c } = await start();
     const order = ordered(commit, rolls);
     expect(dialog.text()).toContain('Scout the ridge');
@@ -660,7 +657,7 @@ describe('v2 requested rolls', () => {
     expect(c.automationState).toEqual(before);
   });
 
-  it('keeps the paid prefix and the posted roll, like v1, when the connection closes before the roll arrives', async () => {
+  it('keeps the paid prefix and the posted roll when the connection closes before the roll arrives', async () => {
     const { dialog, rolls, bus, commit, c } = await start();
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
@@ -727,7 +724,7 @@ describe('v2 requested rolls', () => {
     expect(c.automationState).toEqual(before);
   });
 
-  it('sends the requested roll while its prefix commit never resolves (F1b)', async () => {
+  it('sends the requested roll while its prefix commit never resolves', async () => {
     const { dialog, rolls, commit } = await start();
     commit.mockImplementation(() => new Promise<boolean>(() => undefined));
     await dialog.buttons('Roll to chat')[0].click();
@@ -964,7 +961,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect(await bus.v2RollActions!(postedMessage())).toHaveLength(1);
   });
 
-  it('hands a change of the posted roll to the commit with the roll it changes, for the host to apply (G2a)', async () => {
+  it('hands a change of the posted roll to the commit with the roll it changes, for the host to apply', async () => {
     const { bus, commit } = await setup([after('boost', 'Boost', [spendCharge, { type: 'rollModifier', value: 2 }])]);
     const message = postedMessage();
     const [action] = await bus.v2RollActions!(message);
@@ -977,7 +974,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect(run.roll).toEqual({ id: message.id, ts: message.ts, rolls: [8, 4], total: 14, dice: [0, 1] });
   });
 
-  it('posts a repeat of the roll before its run commits, as v1 sends a trigger reroll (F1b)', async () => {
+  it('posts a repeat of the roll before its run commits', async () => {
     const { bus, commit, rolls } = await setup([after('again', 'Again', [spendCharge, { type: 'dualityDice', operation: 'repeat', die: 'duality' }])]);
     const apply = commit.getMockImplementation()!;
     commit.mockImplementation(async request => { expect([rolls.length, request.rollSent]).toEqual([1, true]); return apply(request); });
@@ -990,7 +987,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect(rolls.map(roll => [roll.label, roll.expression, roll.source])).toEqual([['Agility - Again', '1d12+1d12+2', 'trait:Agility,action,reroll']]);
   });
 
-  it('posts the repeat while the run\'s commit never resolves, and a second click posts nothing (F1b)', async () => {
+  it('posts the repeat while the run\'s commit never resolves, and a second click posts nothing', async () => {
     const { bus, commit, rolls } = await setup([after('again', 'Again', [spendCharge, { type: 'dualityDice', operation: 'repeat', die: 'duality' }])],
       () => new Promise<boolean>(() => undefined));
     const message = postedMessage();
@@ -1013,7 +1010,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect(commit).toHaveBeenCalledOnce();
   });
 
-  it('keeps the posted repeat and says its costs were not applied when the host rejects the claim (F1b)', async () => {
+  it('keeps the posted repeat and says its costs were not applied when the host rejects the claim', async () => {
     const transport = vi.fn(async () => new Response(JSON.stringify({ error: 'This feature was already used on this roll.' }), { status: 409 }));
     const notify = vi.fn();
     const host = hostCommit({ actors: () => ({ self: 'hero' }), notify, transport });
@@ -1122,7 +1119,7 @@ describe('v2 after-roll triggers on chat cards', () => {
   });
 });
 
-describe('F1: the sheet commit path', () => {
+describe('the sheet commit path', () => {
   const host = (replies: Array<() => Response>) => {
     const transport = vi.fn(async (_url: string, _init?: RequestInit) => replies.shift()!());
     const notify = vi.fn();
@@ -1132,7 +1129,7 @@ describe('F1: the sheet commit path', () => {
   const ok = () => new Response(JSON.stringify({ ok: true }), { status: 200 });
   const stale = () => new Response(JSON.stringify({ error: 'The automation source "Drills" changed while this workflow was running. Reopen the action and try again.' }), { status: 409 });
 
-  it('commits several selected roll options as one host batch after the send; a stale batch leaves the roll with a notice (F1b)', async () => {
+  it('commits several selected roll options as one host batch after the send; a stale batch leaves the roll with a notice', async () => {
     const { body } = installFakeDom();
     const c = customSheet([chargePool, beforeAction('first', 'First', [{ type: 'rollModifier', value: 1 }, spendCharge]),
       beforeAction('second', 'Second', [{ type: 'rollModifier', value: 2 }, spendCharge])]);
@@ -1176,7 +1173,7 @@ describe('F1: the sheet commit path', () => {
     }
   });
 
-  it('sets a v2 resource by hand through the commit path, clamped like the v1 input to its maximum and group room, with no report', async () => {
+  it('sets a v2 resource by hand through the commit path, clamped to its maximum and group room, with no report', async () => {
     const { body: _body } = installFakeDom();
     const pools: Rule = { id: 'pools', trigger: { type: 'passive' }, steps: [
       { type: 'resource', id: 'first', label: 'First', initial: 2, max: 4, group: 'Charges', groupMax: 4 },
@@ -1187,7 +1184,7 @@ describe('F1: the sheet commit path', () => {
     await settle();
     const input = v2.root.querySelector('.v2-header-resources')!.querySelectorAll('input')[0];
     expect(input.readOnly).toBe(false);
-    // Like v1: the room First's own groupMax (4) leaves beside Second (1); Second declares no groupMax, so only its maximum counts.
+    // The room First's own groupMax (4) leaves beside Second (1); Second declares no groupMax, so only its maximum counts.
     expect(v2.root.querySelector('.v2-header-resources')!.querySelectorAll('input').map(item => item.max)).toEqual(['3', '3']);
     input.value = '9';
     await input.dispatch('change');
@@ -1205,7 +1202,7 @@ describe('F1: the sheet commit path', () => {
     await settle();
     expect(commit.mock.calls[1][0].runs[0].result.operations).toEqual([expect.objectContaining({ operation: 'set', before: 1, after: 3 })]);
 
-    // A local resource's group is its own source's local resources (the runtime's capacity rule, task N2): another
+    // A local resource's group is its own source's local resources (the runtime's capacity rule): another
     // source's local resource of the same group name is not a member.
     const shared = customSheet([pools], sheet => {
       sheet.heritage = [{ source: 'Ancestry', name: 'Kin', text: '', automation: { rules: [{ id: 'kin', trigger: { type: 'passive' },
@@ -1228,7 +1225,7 @@ describe('F1: the sheet commit path', () => {
 
   it('joins the damage dialog\'s v2 options to its damage action and commits both as one batch after the roll is sent', async () => {
     const { body } = installFakeDom();
-    // Hope costs: the damage dialog checks the action's own cost through the v1 option blocker, which sees core tracks.
+    // Hope costs: the damage dialog checks the action's own cost through the option blocker, which sees core tracks.
     const spendHope: Step = { type: 'spend', resource: { track: 'hope' }, amount: 1 };
     const strike: Rule = { id: 'strike', label: 'Strike', trigger: { type: 'action' }, presentation: { noReport: true },
       steps: [spendHope, { type: 'requestDamage', dice: { count: 1, sides: 8 } }] };
@@ -1257,7 +1254,7 @@ describe('F1: the sheet commit path', () => {
     expect(rolls[0].expression).toMatch(/\+2$/);
   });
 
-  it('joins a table option of a damage action\'s dialog to the action, which commits it after the send in one batch (F1b)', async () => {
+  it('joins a table option of a damage action\'s dialog to the action, which commits it after the send in one batch', async () => {
     const { body } = installFakeDom();
     const strike: Rule = { id: 'strike', label: 'Strike', trigger: { type: 'action' }, presentation: { noReport: true },
       steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 1 }, { type: 'requestDamage', dice: { count: 1, sides: 8 } }] };
@@ -1279,7 +1276,7 @@ describe('F1: the sheet commit path', () => {
     await dialog.buttons('Roll to chat')[0].click();
     await settle();
     expect(order).toEqual(['roll', 'strike after 1 roll(s)']);
-    // The option's cost and its table (run after the send, as v1 rolls it) both joined the action, which commits once.
+    // The option's cost and its table (run after the send) both joined the action, which commits once.
     const operations = commit.mock.calls[0][0].runs[0].result.operations;
     expect(operations.filter(op => op.type === 'spend').map(op => [op.before, op.after])).toEqual([[4, 3], [3, 2]]);
     expect(operations.map(op => op.type)).toEqual(expect.arrayContaining(['table', 'change']));
@@ -1287,7 +1284,7 @@ describe('F1: the sheet commit path', () => {
   });
 });
 
-describe('F1b review: send-first edges', () => {
+describe('send-first edges', () => {
   const scoutRule = (steps: Step[]): Rule => ({ id: 'scout', label: 'Scout', trigger: { type: 'action' }, steps });
   const afterRule = (id: string, label: string, steps: Step[]): Rule =>
     ({ id, label, trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }, steps } as Rule);
@@ -1389,7 +1386,7 @@ describe('F1b review: send-first edges', () => {
   });
 });
 
-describe('F1: gated requested rolls, trigger order and group room', () => {
+describe('gated requested rolls, trigger order and group room', () => {
   it('rejects requestRoll outside action rules, so roll options and after-roll triggers never post an unpaid roll', () => {
     for (const trigger of [{ type: 'roll', phase: 'before', on: 'action', activation: 'optional' },
       { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }]) {
@@ -1430,7 +1427,7 @@ describe('F1: gated requested rolls, trigger order and group room', () => {
     expect(c.automationState!.sources[c.features[0].instanceId!].resources).toEqual({ charge: 0 });
   });
 
-  it('holds the roll\'s automatic triggers until the requesting run\'s slow commits settle, though the roll is already sent (F1b)', async () => {
+  it('holds the roll\'s automatic triggers until the requesting run\'s slow commits settle, though the roll is already sent', async () => {
     const { body } = installFakeDom();
     const scout: Rule = { id: 'scout', label: 'Scout', trigger: { type: 'action' }, steps: [spendCharge,
       { type: 'requestRoll', trait: 'Agility', as: 'r' }, spendCharge] };
@@ -1468,7 +1465,6 @@ describe('F1: gated requested rolls, trigger order and group room', () => {
     expect(c.automationState!.sources[c.features[0].instanceId!].resources).toEqual({ charge: 0 });
   });
 
-  // v1 resources of the group were retired (task M2) and no longer count.
   it('uses the runtime\'s group room for a shared pool: a pool shared twice counted once', async () => {
     installFakeDom();
     const pools: Rule = { id: 'pools', trigger: { type: 'passive' }, steps: [
@@ -1487,7 +1483,7 @@ describe('F1: gated requested rolls, trigger order and group room', () => {
   });
 });
 
-describe('F1 with G2a and N1: posted-roll changes and shared pools through the host batch', () => {
+describe('posted-roll changes and shared pools through the host batch', () => {
   const ok = () => new Response(JSON.stringify({ ok: true }), { status: 200 });
   const stale = () => new Response(JSON.stringify({ error: 'The roll changed in chat. Reopen the action and try again.' }), { status: 409 });
   const afterRule = (id: string, label: string, steps: Step[], activation = 'optional'): Rule =>
@@ -1592,7 +1588,7 @@ describe('F1 with G2a and N1: posted-roll changes and shared pools through the h
   });
 });
 
-describe('v2 chat action buttons show their source on hover, like v1', () => {
+describe('v2 chat action buttons show their source on hover', () => {
   it('previews the source feature on an after-roll v2 trigger button', async () => {
     installFakeDom();
     const afterAction: Rule = { id: 'wind', label: 'Second Wind', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' },

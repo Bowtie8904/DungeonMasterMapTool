@@ -49,7 +49,7 @@ export function startDmCompendium(root: HTMLElement): void {
     },
   });
   body.append(panel.element);
-  // Task CE4: the entry editor, in the same window: "Edit entries" switches to it, "Back to the compendium" returns.
+  // The entry editor, in the same window: "Edit entries" switches to it, "Back to the compendium" returns.
   let editor: EntryEditor | undefined;
   const toggle = el('button', { type: 'button', class: 'ee-open', title: EDITOR_WORDS.openHelp }, EDITOR_WORDS.open);
   const toolbar = el('div', { class: 'ee-toolbar' }, toggle);
@@ -78,7 +78,7 @@ export function startDmCompendium(root: HTMLElement): void {
     if (refreshing) return;
     refreshing = true;
     try {
-      // Task TX2c: the shared texts (generated rule texts of converted copies, previews) are loaded once, before anything else.
+      // The shared texts (generated rule texts of converted copies, previews) are loaded once, before anything else.
       await installHostTexts(path => request(path));
       const hadActors = actors.length > 0;
       actors = await (await request('/api/dm/compendium/actors')).json() as typeof actors;

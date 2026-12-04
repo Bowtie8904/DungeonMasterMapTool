@@ -1,0 +1,59 @@
+{
+ "squareUp": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Square Up",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     }
+    ],
+    "texts": {
+     "button": "Square Up",
+     "chatButton": "Square Up",
+     "roll": "Square Up",
+     "reportTitle": "{source} - Square Up"
+    }
+   }
+  ]
+ },
+ "quietWard": {
+  "rules": [
+   {
+    "id": "action-cast",
+    "label": "Cast",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "cast",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Cast",
+     "reportTitle": "{source} - Cast",
+     "roll": "Cast"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

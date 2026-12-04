@@ -1,7 +1,6 @@
-// Task N2: v1 resource conversion to shared pools and bindings, group caps and re-clamping, the gold core track and the
-// roll-option selector identity. Contract: docs/AUTOMATION_V2_SCHEMA.md, "Shared and cross-source pools".
+// Shared pools: group caps and re-clamping, the clamping order of pools, and the gold core track. Contract:
+// docs/AUTOMATION_V2_SCHEMA.md, "Shared and cross-source pools".
 import { describe, expect, it } from 'vitest';
-import { convertV1Automation } from './convert-v1';
 import type { ActorSnapshot } from './evaluate';
 import { runRule, sharedPoolInitials, type RuntimeContext, type RuntimeResult, type RuntimeSource } from './runtime';
 import type { Automation, Rule, Step } from './schema';
@@ -18,7 +17,7 @@ const hero = (gold = 25): ActorSnapshot => ({
 });
 
 function source(name: string, automation: Automation, key: string, extra: Partial<RuntimeSource> = {}): RuntimeSource {
-  // Task TX2b: the rules carry their required texts, as the source shows them.
+  // The rules carry their required texts, as the source shows them.
   withTexts(automation, name);
   validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'classes', entries: [{ id: key, name, automation }] });
   return { key, kind: 'feature', id: key, name, category: 'classes', automation, ...extra };
@@ -42,46 +41,6 @@ function completed(result: RuntimeResult) {
   return result;
 }
 
-describe('v1 resources convert to character pools and bindings', () => {
-  it('shares declared resources and binds referenced ones, write for spends and changes, read otherwise', () => {
-    const automation = convertV1Automation({
-      resources: [{ id: 'focus', label: 'Focus', initial: 0, max: 6 }],
-      actions: [{ id: 'a', label: 'A', cost: { favor: 1 }, requiresResource: 'circle', steps: [{ op: 'gain', resource: 'ward', amount: 1 }] }],
-      modifiers: [{ stat: 'evasion', value: '@ghosts' }],
-    }, 'classes', '/x');
-    expect(automation.rules[0]).toEqual({ id: 'pool-bindings', trigger: { type: 'passive' }, steps: [
-      { type: 'bindPool', id: 'ghosts', pool: 'ghosts', access: 'read' },
-      { type: 'bindPool', id: 'circle', pool: 'circle', access: 'read' },
-      { type: 'bindPool', id: 'favor', pool: 'favor', access: 'write' },
-      { type: 'bindPool', id: 'ward', pool: 'ward', access: 'write' },
-    ] });
-    expect(automation.rules[1].steps[0]).toMatchObject({ type: 'resource', id: 'focus', pool: 'focus' });
-    validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'classes', entries: [{ id: 'x', name: 'X', automation }] });
-  });
-
-  it('maps scars and permanent HP steps to the core tracks and gold costs to the gold track', () => {
-    const automation = convertV1Automation({ actions: [
-      { id: 'scar', label: 'Scar', steps: [{ op: 'gain', resource: 'scars', amount: 1 }, { op: 'clear', resource: 'scars', amount: 1 }] },
-      { id: 'lose', label: 'Lose', steps: [{ op: 'mark', resource: 'permanentHp', amount: 1 }] },
-      { id: 'pay', label: 'Pay', cost: { gold: 10 } },
-    ] }, 'items', '/x');
-    const steps = automation.rules.flatMap(rule => rule.steps);
-    expect(steps).toEqual([
-      { type: 'change', operation: 'mark', resource: { track: 'scars' }, amount: 1 },
-      { type: 'change', operation: 'clear', resource: { track: 'scars' }, amount: 1 },
-      { type: 'change', operation: 'mark', resource: { track: 'permanentHp' }, amount: 1 },
-      { type: 'spend', resource: { track: 'gold' }, amount: 10 },
-    ]);
-  });
-
-  it('keeps an option selector tag exactly, own-use form included', () => {
-    for (const on of ['option:card:Signature Move:signature', 'option:card:Copycat/Move:roll:o:o', 'option:item:Charm:lucky']) {
-      const automation = convertV1Automation({ rollTriggers: [{ id: 't', label: 'T', on }] }, 'domain-cards', '/x');
-      expect(automation.rules[0].trigger).toMatchObject({ on: `source:${on}` });
-    }
-  });
-});
-
 describe('group caps and re-clamping', () => {
   const circles = source('Circles', { rules: [passive(
     { type: 'resource', id: 'red', label: 'Red', initial: 0, max: 5, group: 'Circles', groupMax: { expr: 'actor.level' }, pool: 'red' },
@@ -89,7 +48,7 @@ describe('group caps and re-clamping', () => {
     action('blue', { type: 'change', resource: { resource: 'blue' }, operation: 'gain', amount: 3 }),
     action('setBlue', { type: 'change', resource: { resource: 'blue' }, operation: 'set', amount: 2 })] }, 'feat-1', { poolOrder: 0 });
 
-  it('caps a gain at the room the group has left (v1 resourceGroupRoom)', async () => {
+  it('caps a gain at the room the group has left', async () => {
     const result = completed(await runRule(context([circles], { red: 2 }), circles, 'blue'));
     expect(result.state.pools).toEqual({ red: 2, blue: 1 });
     expect(result.operations[0]).toMatchObject({ requested: 3, amount: 1, before: 0, after: 1 });
@@ -105,7 +64,7 @@ describe('group caps and re-clamping', () => {
     expect(result.state.sources['feat-2'].resources).toEqual({ b: 1 });
   });
 
-  it('re-clamps stored pool values to their maximum and group room in v1 resource order, and stores absent initial values', () => {
+  it('re-clamps stored pool values to their maximum and group room in declaration order, and stores absent initial values', () => {
     const extra = source('Extra', { rules: [passive({ type: 'resource', id: 'green', label: 'Green', initial: 1, max: { expr: 'actor.tier - 1' }, pool: 'green' })] },
       'feat-3', { poolOrder: 1 });
     // Level 3: red 2 and blue 4 (above its group room of 1) become 2 and 1; green has no stored value and starts at 1.
@@ -116,18 +75,18 @@ describe('group caps and re-clamping', () => {
   });
 });
 
-describe('v1 resource order for group clamping', () => {
+describe('declaration order for group clamping', () => {
   const declare = (key: string, order: number, id: string, max: number) => source(key, { rules: [passive(
     { type: 'resource', id, label: id, initial: 0, max, group: 'G', groupMax: 3, pool: id })] }, key, { poolOrder: order });
 
   it('clamps an ID at the position it was first declared, with its last definition\'s values (A(X), B(Y), C(X))', () => {
-    // v1 resourceDefinitions: X keeps A's position (first) but takes C's maximum 2; Y comes second.
+    // X keeps A's position (first) but takes C's maximum 2; Y comes second.
     const a = declare('a', 0, 'x', 5), b = declare('b', 1, 'y', 5), c = declare('c', 2, 'x', 2);
     expect(sharedPoolInitials(context([a, b, c], { x: 3, y: 3 }))).toEqual(new Map([['x', 2], ['y', 1]]));
     // Ranked by the defining (last) source instead, Y would be clamped first and keep 3.
   });
 
-  it('a gain on a pool above its capacity sets min(capacity, before + n), as v1 does', async () => {
+  it('a gain on a pool above its capacity sets min(capacity, before + n)', async () => {
     const grow = source('Grow', { rules: [passive({ type: 'resource', id: 'x', label: 'X', initial: 0, max: 5, group: 'G', groupMax: 3, pool: 'x' },
       { type: 'resource', id: 'y', label: 'Y', initial: 0, max: 5, group: 'G', groupMax: 3, pool: 'y' }),
     action('gain', { type: 'change', resource: { resource: 'y' }, operation: 'gain', amount: 1 })] }, 'g', { poolOrder: 0 });

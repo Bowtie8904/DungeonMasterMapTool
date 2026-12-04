@@ -1,32 +1,36 @@
-// Task K7: host-linked actor data. The sheet stages another character from its host-linked copy (`linkedActors`, the host's
-// `LinkedActors.snapshot`), so a converted v1 target action (`ActionDef.target: "actor"`), `transferHope`, `distributeHope` and the
-// Splendor healing kinds run as v2 rules and commit one batch that changes the other character's live sheet. v1 resolves them on
-// the Online Play host (`OnlineSessionServer.handleFeature`, `resolveSplendorAction`, `applyFeatureSteps`); `v1Host*` below restate
-// that code. The batches are pinned in `k7-host-linked-batches.json`, which `AutomationBatchK7Test` replays against the host.
+/// Host-linked actor data. The sheet stages another character from its host-linked copy (`linkedActors`, the host's
+// `LinkedActors.snapshot`), so a target action, a Hope transfer or distribution and the Splendor healing kinds run as v2 rules and
+// commit one batch that changes the other character's live sheet. `hostClear` below restates the host's track clear. The batches
+// are pinned in `k7-host-linked-batches.json`, which `AutomationBatchK7Test` replays against the host. The sources whose
+// automation the pinned batches carry and that differ from the maintained catalog are frozen in __fixtures__/k7-host-linked-actors.json
+// (keyed `<category>:<entry id>[:<feature>]`); the others are read from the maintained catalog.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { v1Catalog } from '../catalog-fixtures';
+import { liveCatalog } from '../catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import type { Automation as V1Automation } from './v1-types';
 import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
 import type { LinkedActor } from '../protocol';
 import { buildBatch } from './batch';
-import { convertV1Automation } from './convert-v1';
 import { linkedActorSnapshot, sheetContext, sheetSources } from './dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
 import { runRule, type RuntimeSource } from './runtime';
-import type { Automation, Category } from './schema';
+import type { Automation } from './schema';
 import type { ActorSnapshot } from './evaluate';
 import { actionReport } from './surfaces';
+import FIXTURES from './__fixtures__/k7-host-linked-actors.json';
 
-type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: V1Automation }>; automation?: V1Automation;
+type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>; automation?: Automation;
   domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
-const entry = (file: string, id: string): Entry => v1Catalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
-// Task TX3a: the texts named as the row shows them (its name and, for a feature row, its source as origin).
-const convert = (automation: unknown, category: Category, name: string, origin?: string): Automation =>
-  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), undefined, name, { source: name, ...origin && { origin } });
+const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
+/** The automation of an entry (or of its feature): the frozen copy when there is one, else the maintained catalog's. */
+const automationOf = (file: string, id: string, feature?: string): Automation | undefined => {
+  const frozen = (FIXTURES as Record<string, unknown>)[feature === undefined ? `${file}:${id}` : `${file}:${id}:${feature}`];
+  if (frozen !== undefined) return structuredClone(frozen) as Automation;
+  const e = entry(file, id);
+  return feature === undefined ? e.automation : e.features!.find(item => item.name === feature)!.automation;
+};
 
 /** The host's copy of a party member (`LinkedActors.snapshot`), as the sheet receives it. */
 function linked(c: CharacterSheet, id: string): LinkedActor {
@@ -46,20 +50,19 @@ function bare(name: string): CharacterSheet {
   return c;
 }
 
-/** The caster with the entry's source (as v2, converted from its archived v1 automation). */
+/** The caster with the entry's source. */
 function caster(file: string, id: string, feature?: string): CharacterSheet {
   const c = bare('Caster');
   const e = entry(file, id);
-  const category = file as Category;
   if (feature !== undefined) {
     const f = e.features!.find(item => item.name === feature)!;
-    c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: convert(f.automation, category, f.name, e.name) as never });
+    c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: automationOf(file, id, feature) as never });
   } else if (file === 'domain-cards') {
     c.loadout.push({ name: e.name, domain: e.domain!, level: e.level!, type: e.cardType as 'Spell', recall: e.recall!, text: e.text ?? '',
-      automation: convert(e.automation, category, e.name) as never });
+      automation: automationOf(file, id) as never });
   } else {
     c.inventory.push({ name: e.name, type: file === 'consumables' ? 'consumable' : 'gear', qty: 2, capped: file === 'consumables',
-      automation: convert(e.automation, category, e.name) as never });
+      automation: automationOf(file, id) as never });
   }
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -71,13 +74,15 @@ const SOURCE = (c: CharacterSheet, name?: string): RuntimeSource => {
   return sources.find(item => !item.inactive && (name === undefined ? item.automation.rules.some(rule => rule.trigger.type !== 'passive') : item.name === name))!;
 };
 
-/** A Summoner of the subclass with the live (v2) class and subclass entries, holding `circles` Entities by circle. */
+/** A Summoner of the subclass with the class and subclass entries, holding `circles` Entities by circle. */
 function summoner(subclass: 'necromancy' | 'theurgy', circles: Record<string, number>, stages = subclass === 'necromancy' ? ['foundation'] : ['foundation', 'specialization']): CharacterSheet {
   const c = bare('Caster');
   c.level = 8; c.className = 'Summoner'; c.subclass = subclass === 'necromancy' ? 'Necromancy' : 'Theurgy';
-  for (const e of v1Catalog<{ entries: Entry[] }>('classes').entries.filter(item => item.id === 'summoner' || stages.some(stage => item.id === `summoner-${subclass}-${stage}`)))
-    for (const f of e.features ?? [])
-      c.features.push({ name: f.name, text: f.text ?? '', source: e.name, ...f.automation && { automation: convert(f.automation, 'classes', f.name, e.name) as never } });
+  for (const e of liveCatalog<{ entries: Entry[] }>('classes').entries.filter(item => item.id === 'summoner' || stages.some(stage => item.id === `summoner-${subclass}-${stage}`)))
+    for (const f of e.features ?? []) {
+      const automation = f.automation && automationOf('classes', e.id, f.name);
+      c.features.push({ name: f.name, text: f.text ?? '', source: e.name, ...automation && { automation: automation as never } });
+    }
   c.resources = { ...circles };
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -113,8 +118,8 @@ const SPELLCAST = (card: string) => ['action', 'spellcast', `card:${card}`];
 const posted = (tags: string[], total: number, hope: number, fear: number, kind = 'action') =>
   rollEventData(rollEventContext({ kind: kind as 'action', tags }), { total, duality: { hope, fear } });
 
-/** v1's host clear of a track (`applyFeatureSteps`, `SplendorActions.heal`): HP stops at the healing floor. */
-function v1Clear(c: CharacterSheet, track: 'hp' | 'stress', amount: number): number {
+/** The host's clear of a track: HP stops at the healing floor. */
+function hostClear(c: CharacterSheet, track: 'hp' | 'stress', amount: number): number {
   const floor = track === 'hp' ? Math.min(c.hp.slots, (c.permanentHp ?? 0) + c.effects.reduce((sum, effect) => sum + Math.max(0, effect.lockedHp ?? 0), 0)) : 0;
   return Math.max(floor, c[track].on - Math.max(0, amount));
 }
@@ -125,7 +130,7 @@ const track = (result: Awaited<ReturnType<typeof run>>['result'], actor: string,
   return name === 'hope' ? tracks.hope.current : tracks[name].marked;
 };
 
-describe('K7 host-linked actor snapshots', () => {
+describe('Host-linked actor snapshots', () => {
   it('turns the host-linked copy into an actor snapshot with its tracks, HP floor and effect keys, and only for party members', () => {
     const ally = bare('Ally');
     ally.hp.on = 3; ally.permanentHp = 1; ally.effects = [{ id: 'e1', name: 'Shield', kind: 'buff', until: 'rest', lockedHp: 1 } as never];
@@ -139,7 +144,7 @@ describe('K7 host-linked actor snapshots', () => {
     const options = v2HostSheetOptions('self', () => undefined,
       () => [{ id: 'ally', name: 'Ally', ownerId: 'p' }, { id: 'npc', name: 'Npc' }, { id: 'off', name: 'Off', ownerId: 'q', disabled: true }] as never,
       player => player === 'p', copies);
-    // Task K8: an active actor without a copy (an NPC token) is known by identity only, for selectTargets from anyActor.
+    // An active actor without a copy (an NPC token) is known by identity only, for selectTargets from anyActor.
     expect(Object.keys(options.v2Actors!()).sort()).toEqual(['ally', 'npc']);
     expect(options.v2Actors!().npc).toMatchObject({ id: 'npc', name: 'Npc', sheetless: true });
     expect(options.v2Actors!().ally.sheetless).toBeUndefined();
@@ -147,7 +152,7 @@ describe('K7 host-linked actor snapshots', () => {
   });
 });
 
-describe('K7 target actions match v1\'s host (applyFeatureSteps on the target)', () => {
+describe('Target actions change the target\'s track', () => {
   const cases: Array<{ name: string; file: string; id: string; feature?: string; rule: string; allyHp?: number; allyStress?: number;
     answers: Answers; track: 'hp' | 'stress'; amount: number; cost?: { stress?: number; hope?: number } }> = [
     { name: 'Lifespring (Tidekin)', file: 'ancestries', id: 'tidekin', feature: 'Lifespring', rule: 'action-use', allyHp: 2, answers: { targets: ['ally'] },
@@ -175,13 +180,13 @@ describe('K7 target actions match v1\'s host (applyFeatureSteps on the target)',
     expect(result.status).toBe('completed');
     const target = item.answers.targets![0];
     const patient = target === 'self' ? c : ally;
-    // v1's host: the target's track cleared by the step's amount (dice rolled on the host), the cost paid by the caster.
-    const expected = v1Clear(patient, item.track, item.amount);
+    // The target's track cleared by the step's amount, the cost paid by the caster.
+    const expected = hostClear(patient, item.track, item.amount);
     expect(track(result, target, item.track)).toBe(expected);
     if (target !== 'self') expect(result.status === 'completed' && result.state.actors.self.tracks.hp.marked).toBe(c.hp.on);
     if (item.cost?.stress) expect(track(result, 'self', 'stress')).toBe(c.stress.on + item.cost.stress + (target === 'self' && item.track === 'stress' ? 0 : 0));
     if (item.cost?.hope) expect(track(result, 'self', 'hope')).toBe(c.hope.on - item.cost.hope);
-    // v1 prefixes a target's lines with its name.
+    // A target's lines start with its name.
     if (target !== 'self' && result.status === 'completed')
       expect(actionReport(ctx, src, rule, result, { actor: c.name }).lines.some(line => line.startsWith('Ally: cleared'))).toBe(true);
   });
@@ -199,13 +204,13 @@ describe('K7 target actions match v1\'s host (applyFeatureSteps on the target)',
     const src = SOURCE(c);
     const result = await runRule(ctx, src, 'trigger-use', { roll: posted(['damage'], 7, 0, 0, 'damage') });
     expect(result.status).toBe('completed');
-    // v1's host refuses a disconnected player's character (`resolveFeatureTargets` actor) and, with excludeSourceActor, the caster.
+    // A disconnected player's character is not offered, nor (with excludeSourceActor) the caster.
     expect(offered).toEqual([['ally']]);
     expect(track(result, 'ally', 'hp')).toBe(1);
     expect(track(result, 'self', 'hope')).toBe(c.hope.on - 2);
   });
 
-  it('Close-Knit transfers the chosen Hope within the target\'s Hope room (v1 transferHope)', async () => {
+  it('Close-Knit transfers the chosen Hope within the target\'s Hope room', async () => {
     const c = caster('communities', 'hearthborne', 'Close-Knit');
     c.hope.on = 5;
     const ally = bare('Ally'); ally.hope.on = 3;
@@ -216,13 +221,13 @@ describe('K7 target actions match v1\'s host (applyFeatureSteps on the target)',
     const ctx = { ...sheetContext(c, { sources, actors: options.v2Actors!(), party: options.v2Party!() }),
       interactions: { selectTargets: () => ['ally'], requestAmount: (request: { min: number; max: number }) => { bounds = request; return 2; } } };
     const result = await runRule(ctx, SOURCE(c), 'action-use');
-    // v1: the host refuses more than the ally's Hope room (6 - 3) and pays the Hope from the caster.
+    // No more than the ally's Hope room (6 - 3); the caster pays the Hope.
     expect(bounds).toMatchObject({ min: 1, max: 3 });
     expect(track(result, 'ally', 'hope')).toBe(5);
     expect(track(result, 'self', 'hope')).toBe(3);
   });
 
-  it('Aid of the Spirits distributes 1 to 2 Hope among other characters (v1 distributeHope)', async () => {
+  it('Aid of the Spirits distributes 1 to 2 Hope among other characters', async () => {
     const c = caster('classes', 'summoner', 'Aid of the Spirits');
     c.stress.on = 2; c.hope.on = 4;
     const a = bare('A'); a.hope.on = 1;
@@ -231,29 +236,29 @@ describe('K7 target actions match v1\'s host (applyFeatureSteps on the target)',
     expect(track(one.result, 'a', 'hope')).toBe(3);
     expect(track(one.result, 'self', 'hope')).toBe(1);
     expect(track(one.result, 'self', 'stress')).toBe(1);
-    // v1 refuses a share a character cannot receive ("X cannot receive that much Hope.").
+    // A share a character cannot receive is refused ("X cannot receive that much Hope.").
     const full = await run(c, { a, b }, 'action-use', { targets: ['b'], amounts: [1] });
     expect(full.result).toMatchObject({ status: 'failed', diagnostics: [{ message: expect.stringContaining('cannot receive that much Hope') }] });
-    // Two recipients get one each: v1's 1-to-N total.
+    // Two recipients get one each: a 1-to-N total.
     const two = await run(c, { a, b: bare('B2') }, 'action-use', { targets: ['a', 'b'], amounts: [1, 1] });
     expect([track(two.result, 'a', 'hope'), track(two.result, 'b', 'hope')]).toEqual([2, 5]);
   });
 });
 
-describe('K7 Splendor healing kinds match v1\'s host (resolveSplendorAction)', () => {
+describe('Splendor healing kinds', () => {
   it('Healing Hands heals the patient by the roll, marks it until its long rest and refuses it again', async () => {
     const c = caster('domain-cards', 'healing-hands');
     for (const [total, hope, fear, cleared] of [[14, 9, 5, 2], [9, 3, 3, 2], [10, 7, 3, 1]] as const) {
       const ally = bare('Ally'); ally.hp.on = 4;
       const rule = total >= 13 || hope === fear ? 'trigger-hp' : 'trigger-failed-hp';
       const { result } = await run(c, { ally }, rule, { targets: ['ally'] }, { roll: posted(SPELLCAST('Healing Hands'), total, hope, fear) });
-      // v1: 2 on a critical or a total of 13 or more, else 1; 1 Stress; the patient's lock effect.
-      expect(track(result, 'ally', 'hp')).toBe(v1Clear(ally, 'hp', cleared));
+      // 2 on a critical or a total of 13 or more, else 1; 1 Stress; the patient's lock effect.
+      expect(track(result, 'ally', 'hp')).toBe(hostClear(ally, 'hp', cleared));
       expect(track(result, 'self', 'stress')).toBe(c.stress.on + 1);
       expect(result.status === 'completed' && result.state.actors.ally.effects.map(effect => effect.key)).toEqual(['Healing Hands recovery']);
     }
     const locked = bare('Ally'); locked.hp.on = 4;
-    locked.effects = [{ id: 'v1-lock', name: 'Healing Hands recovery', kind: 'debuff', until: 'longRest', healingHands: true } as never];
+    locked.effects = [{ id: 'lock', name: 'Healing Hands recovery', kind: 'debuff', until: 'longRest' } as never];
     const again = await run(c, { ally: locked }, 'trigger-hp', { targets: ['ally'] }, { roll: posted(SPELLCAST('Healing Hands'), 15, 9, 4) });
     expect(again.result).toMatchObject({ status: 'failed', diagnostics: [{ message: expect.stringContaining('cannot heal this target again until their long rest') }] });
   });
@@ -266,7 +271,7 @@ describe('K7 Splendor healing kinds match v1\'s host (resolveSplendorAction)', (
     expect(track(self.result, 'self', 'stress')).toBe(1);
     const hopeful = await run(c, { ally }, 'trigger-use', { choice: ['stress'], targets: ['ally'] }, { roll: posted(['action', 'attack'], 15, 8, 3) });
     expect(track(hopeful.result, 'ally', 'stress')).toBe(2);
-    // With Fear v1 heals only the caster.
+    // With Fear it heals only the caster.
     const fearful = await run(c, { ally }, 'trigger-use', { choice: ['hp'], targets: ['ally'] }, { roll: posted(['action', 'attack'], 15, 3, 8) });
     expect([track(fearful.result, 'self', 'hp'), track(fearful.result, 'ally', 'stress')]).toEqual([1, 5]);
   });
@@ -282,9 +287,8 @@ describe('K7 Splendor healing kinds match v1\'s host (resolveSplendorAction)', (
   });
 });
 
-// The v2 counterparts of v1 host tests K7 pinned to the v1 catalog (OnlineSessionServerTest.V1_ENGINE_TESTS): shared uses and
-// configured report texts of live v2 sources.
-describe('K7 shared uses and configured report texts on live v2 sources', () => {
+// Shared uses and configured report texts.
+describe('Shared uses and configured report texts', () => {
   /** Runs `rule` and keeps the run's saved source state on the sheet, as the committed batch does. */
   async function used(c: CharacterSheet, rule: string, answers: Answers) {
     const ally = bare('Ally'); ally.hp.on = 3; ally.stress.on = 3;
@@ -297,14 +301,14 @@ describe('K7 shared uses and configured report texts on live v2 sources', () => 
     return outcome.result;
   }
 
-  it('Sparing Touch\'s two actions share one use per long rest (v1 devoutSparingTouchHasTwoSharedUses...)', async () => {
+  it('Sparing Touch\'s two actions share one use per long rest', async () => {
     const c = caster('classes', 'seraph-divine-wielder-foundation', 'Sparing Touch');
     c.hp.on = 3;
     expect((await used(c, 'action-hp', { targets: ['self'] })).status).toBe('completed');
     expect(await used(c, 'action-stress', { targets: ['ally'] })).toMatchObject({ status: 'failed', diagnostics: [{ code: 'exhausted' }] });
   });
 
-  it('Mending Touch shares the upgrade\'s use but not the base healing (v1 mendingTouchSharesUpgradeLimitButNotBaseHealing)', async () => {
+  it('Mending Touch shares the upgrade\'s use but not the base healing', async () => {
     const c = caster('domain-cards', 'mending-touch');
     c.hope.on = 6;
     expect((await used(c, 'action-greater-hp', { targets: ['ally'] })).status).toBe('completed');
@@ -315,13 +319,12 @@ describe('K7 shared uses and configured report texts on live v2 sources', () => 
     expect(track(base, 'self', 'hope')).toBe(4);
   });
 
-  /** Close-Knit with the v1 `texts` of the pinned v1 host tests (closeKnitReport). */
-  async function closeKnit(texts?: Record<string, unknown>) {
+  /** Close-Knit, with or without configured report texts (title `{actor} shares warmth`, lines `{actor} gave {label}`, `{effects}`, `{{kept}}`). */
+  async function closeKnit(configured = false) {
     const c = bare('Giver');
     const f = entry('communities', 'hearthborne').features!.find(item => item.name === 'Close-Knit')!;
-    const automation = structuredClone(f.automation!) as V1Automation & { actions: Array<Record<string, unknown>> };
-    if (texts) automation.actions[0].texts = texts;
-    c.heritage.push({ name: f.name, text: f.text ?? '', source: 'Hearthborne', automation: convert(automation, 'communities', f.name, 'Hearthborne') as never });
+    const automation = configured ? structuredClone(FIXTURES['communities:hearthborne:Close-Knit (configured texts)']) : automationOf('communities', 'hearthborne', 'Close-Knit');
+    c.heritage.push({ name: f.name, text: f.text ?? '', source: 'Hearthborne', automation: automation as never });
     expect(syncAutomationState(c)).toBeUndefined();
     c.hope.on = 4;
     const ally = bare('Ally'); ally.hope.on = 1;
@@ -330,28 +333,28 @@ describe('K7 shared uses and configured report texts on live v2 sources', () => 
     return actionReport(ctx, src, rule, result, { actor: 'Giver', origin: 'Hearthborne' });
   }
 
-  it('keeps the default title and lines without configured texts (v1 closeKnitReportKeepsDefaultTextWithoutConfiguredTexts)', async () => {
+  it('keeps the default title and lines without configured texts', async () => {
     expect(await closeKnit()).toEqual({ title: 'Hearthborne - Close-Knit', lines: ['spent 3 Hope', 'Ally: gained 3 Hope'] });
   });
 
-  it('replaces the title and lines with configured texts (v1 configuredReportTextsReplaceTitleAndLinesOfHostActions)', async () => {
-    const report = await closeKnit({ reportTitle: '{actor} shares warmth', report: ['{actor} gave {label}', '{effects}', '{{kept}}'] });
+  it('replaces the title and lines with configured texts', async () => {
+    const report = await closeKnit(true);
     expect(report.title).toBe('Giver shares warmth');
     // The v2 report keeps its leading cost line ("spent 3 Hope") before the configured lines.
     expect(report.lines.slice(0, 2)).toEqual(['spent 3 Hope', 'Giver gave Close-Knit']);
-    // v1 printed an unknown placeholder ({missing}) literally; the converter rejects it, so only the escaped braces are kept.
+    // The escaped braces are kept as literal braces.
     expect(report.lines.at(-1)).toBe('{kept}');
     expect(report.lines.length).toBeGreaterThan(2);
   });
 
-  it('Deathly Warrior turns an attack with Hope into Fear, gives Fear and adds the Death Knight 2d12 (v1 summonerDeathKnight...)', async () => {
+  it('Deathly Warrior turns an attack with Hope into Fear, gives Fear and adds the Death Knight 2d12', async () => {
     const c = summoner('necromancy', { 'summoner-circle-4': 1 }, ['foundation', 'specialization', 'mastery']);
     const { result } = await run(c, {}, 'trigger-charge', {}, { roll: posted(['action', 'attack'], 15, 9, 4) }, 'Deathly Warrior');
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
     expect(result.operations.map(op => op.type)).toEqual(expect.arrayContaining(['rollOutcome', 'changeFear', 'applyEffect']));
     expect(result.operations.find(op => op.type === 'rollOutcome')).toMatchObject({ outcome: 'fear' });
     expect(result.state.actors.self.effects.map(effect => effect.key)).toContain('Deathly Warrior damage');
-    // v1 requires a Death Knight (the Fourth Circle).
+    // It requires a Death Knight (the Fourth Circle).
     const none = await run(summoner('necromancy', { 'summoner-circle-4': 0 }, ['foundation', 'specialization', 'mastery']), {}, 'trigger-charge', {},
       { roll: posted(['action', 'attack'], 15, 9, 4) }, 'Deathly Warrior');
     expect(none.result.status).not.toBe('completed');
@@ -359,7 +362,7 @@ describe('K7 shared uses and configured report texts on live v2 sources', () => 
 });
 
 // The batches the runtime builds (as the sheet sends them), replayed by `AutomationBatchK7Test` against the host on the start sheets.
-describe('K7 batches for the host (read by AutomationBatchK7Test)', () => {
+describe('Host-linked batches for the host (read by AutomationBatchK7Test)', () => {
   const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k7-host-linked-batches.json', import.meta.url));
   const tracks = (c: CharacterSheet) => structuredClone({ name: c.name, level: c.level, hp: c.hp, stress: c.stress, hope: c.hope,
     armorTrack: c.armorTrack, permanentHp: c.permanentHp, effects: c.effects });
@@ -369,7 +372,7 @@ describe('K7 batches for the host (read by AutomationBatchK7Test)', () => {
     const run_ = await run(c, allies, rule, answers, roll && { roll: posted(roll.tags, roll.total, roll.hope, roll.fear) }, source);
     if (run_.result.status !== 'completed') throw new Error(JSON.stringify(run_.result));
     const ids = Object.fromEntries(Object.keys(allies).map(id => [id, id.toUpperCase()]));
-    // As K3's fixture, without the roll reference: the host test applies the batch on its own (the posted roll is checked elsewhere).
+    // Without the roll reference: the host test applies the batch on its own (the posted roll is checked elsewhere).
     const request = buildBatch(run_.before, run_.result, { actor: 'self', actors: { self: 'ACTOR', ...ids }, source: run_.src, sources: run_.sources, rule });
     const state = run_.result.state;
     const pairs: Array<[string, ActorSnapshot | undefined]> = [['ACTOR', state.actors.self], ...Object.keys(allies).map((id): [string, ActorSnapshot | undefined] => [ids[id], state.actors[id]])];
@@ -383,7 +386,7 @@ describe('K7 batches for the host (read by AutomationBatchK7Test)', () => {
     ...Object.fromEntries(Object.entries(allies).map(([id, ally]) => [ids[id], tracks(ally)])) }, request, expected: after };
   }
 
-  it('pins the batches of the runtime, matching v1\'s host results', async () => {
+  it('pins the batches of the runtime, matching the host results', async () => {
     const wounded = (c: CharacterSheet) => { c.hp.on = 3; c.stress.on = 4; return c; };
     const ally = () => { const a = bare('Ally'); a.hp.on = 3; a.stress.on = 3; a.hope.on = 2; return a; };
     const closeKnit = caster('communities', 'hearthborne', 'Close-Knit');
@@ -397,7 +400,7 @@ describe('K7 batches for the host (read by AutomationBatchK7Test)', () => {
         { targets: ['ally', 'other'], amounts: [1, 1] }),
       await scenario('Healing Hands heals and marks the patient', hands, { ally: ally() }, 'trigger-hp', { targets: ['ally'] },
         { tags: SPELLCAST('Healing Hands'), total: 14, hope: 9, fear: 5 }),
-      // The other entries whose v1 host tests (OnlineSessionServerTest, now pinned to the v1 catalog) drive v1's feature endpoint.
+      // More host-linked entries.
       await scenario('Sparing Touch clears two of the caster\'s own HP', wounded(caster('classes', 'seraph-divine-wielder-foundation', 'Sparing Touch')),
         { ally: ally() }, 'action-hp', { targets: ['self'] }),
       await scenario('Mending Touch clears one Stress of an ally', caster('domain-cards', 'mending-touch'), { ally: ally() }, 'action-stress', { targets: ['ally'] }),

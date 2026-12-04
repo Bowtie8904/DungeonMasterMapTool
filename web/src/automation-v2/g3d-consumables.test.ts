@@ -1,42 +1,24 @@
-// Task G3d: consumables and tokens (all `ActionDef`): `portions`, `layerRoll` and `selectedAmount` convert; `castTokens` and
-// `spentTokenDamage` stay blocked (see the last describe). Boomberry Jam's portions run the converted rules through the v2 runtime
-// and the host's commit (`AutomationBatch.apply`, mirrored in `commit` below) against the states v1's browser path gave (that
-// path is retired, task M2); layerRoll's v1 behaviour is the host's (`OnlineSessionServer`, covered by
-// `OnlineSessionServerTest`), restated here. The converted entries are pinned in a fixture the Java host tests read too.
+// Consumables and tokens: Boomberry Jam's portions and Confusing Aura's layer roll run through the v2 runtime and the host's
+// commit (`AutomationBatch.apply`, mirrored in `commit` below). The entries are frozen in __fixtures__/g3d-consumables.json; the
+// batches they produce are pinned in a fixture `OnlineSessionServerTest` replays against the host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet, type InventoryItem } from '../daggerheart/data';
 import { syncResources, type ActiveEffect } from '../daggerheart/engine';
-import { v1CatalogText } from '../catalog-fixtures';
 import { buildBatch } from './batch';
-import { convertV1Automation } from './convert-v1';
-import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { settleEffects } from './lifecycle';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
-import type { Automation, Category, Effect, Step } from './schema';
-import type { Automation as V1Automation } from './v1-types';
+import type { Automation, Effect, Step } from './schema';
+import FIXTURES from './__fixtures__/g3d-consumables.json';
 
-type Entry = { id: string; name: string; automation?: V1Automation };
-const catalog = (file: string): Entry[] =>
-  JSON.parse(v1CatalogText(file)).entries;
-const entry = (file: string, id: string): Entry => structuredClone(catalog(file).find(item => item.id === id)!);
-const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3d-conversions.json', import.meta.url));
-
-// Task TX3a: `name` names the converted texts as the row that holds it shows them.
-const convert = (automation: unknown, category: Category = 'consumables', name?: string): Automation =>
-  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), undefined, name, name === undefined ? undefined : { source: name });
+type Entry = { id: string; name: string; automation: Automation };
+/** The frozen entries, with their texts named by the row that holds them. */
+const ENTRIES = FIXTURES as unknown as Record<'boomberryJam' | 'confusingAura', Entry>;
+const automation = (entry: Entry): Automation => structuredClone(entry.automation);
 const rule = (automation: Automation, id: string) => automation.rules.find(item => item.id === id)!;
-
-function reason(fn: () => unknown): string {
-  try { fn(); } catch (error) {
-    if (error instanceof CatalogValidationError) return error.diagnostics.map(item => `${item.code} ${item.path}: ${item.message}`).join('\n');
-    throw error;
-  }
-  return '';
-}
 
 function sheet(): CharacterSheet {
   const c = mockCharacter();
@@ -56,7 +38,7 @@ function commit(c: CharacterSheet, operations: readonly Operation[], pools: Reco
   c.resources = { ...c.resources, ...pools };
   for (const op of operations) if (op.type === 'consumeItem') {
     const item = c.inventory.find(row => row.instanceId === op.source)!;
-    // An emptied stack leaves the sheet, as in v1 and in the host's batch.
+    // An emptied stack leaves the sheet, as in the host's batch.
     item.qty -= Number(op.amount);
     if (item.qty <= 0) c.inventory = c.inventory.filter(row => row !== item);
   }
@@ -71,61 +53,11 @@ async function run(c: CharacterSheet, name: string, rule: string, rollDie?: () =
   return result;
 }
 
-describe('G3d portions conversion', () => {
-  const jam = (extra: Record<string, unknown> = {}) => ({
-    resources: [{ id: 'bites', label: 'Bites', initial: 3, max: 3 }, { id: 'sips', label: 'Sips', initial: '@level', max: 6 }],
-    actions: [
-      { id: 'eat', label: 'Eat', portions: 'bites', cost: { bites: 1 } },
-      { id: 'sip', label: 'Sip', portions: 'sips', cost: { sips: 2 } },
-      { id: 'keep', label: 'Keep', portions: 'bites', keepItem: true },
-      { id: 'throw', label: 'Throw' },
-    ],
-    ...extra,
-  });
-
-  it('keeps the unit while portions remain, and uses it up with a refill of every portion pool when the pool is empty', () => {
-    const converted = convert(jam());
-    const refill: Step[] = [
-      { type: 'change', resource: { resource: 'bites' }, operation: 'set', amount: 3 },
-      { type: 'change', resource: { resource: 'sips' }, operation: 'set', amount: { expr: 'min(max(0, actor.level), 6)' } },
-      { type: 'consumeItem', amount: 1 }];
-    expect(rule(converted, 'action-eat').steps).toEqual([
-      { type: 'spend', resource: { resource: 'bites' }, amount: 1 },
-      { type: 'branch', condition: { expr: 'resources["bites"] <= 0' }, then: refill }]);
-    expect(rule(converted, 'action-sip').steps.at(-1)).toEqual({ type: 'branch', condition: { expr: 'resources["sips"] <= 0' }, then: refill });
-    // An action without portions uses the unit up at once (and refills); keepItem never does, whatever its pool.
-    expect(rule(converted, 'action-throw').steps).toEqual(refill);
-    expect(rule(converted, 'action-keep').steps).toEqual([]);
-  });
-
-  it('refills only the pools of the actions, not of conditional actions, as v1 does', () => {
-    const converted = convert({ resources: [{ id: 'a', label: 'A', initial: 2 }, { id: 'b', label: 'B', initial: 4 }],
-      actions: [{ id: 'eat', label: 'Eat', portions: 'a' }],
-      conditionalActions: [{ id: 'other', label: 'Other', portions: 'b', requiresResource: 'a' }] });
-    expect(rule(converted, 'action-eat').steps).toEqual([{ type: 'branch', condition: { expr: 'resources["a"] <= 0' },
-      then: [{ type: 'change', resource: { resource: 'a' }, operation: 'set', amount: 2 }, { type: 'consumeItem', amount: 1 }] }]);
-    expect(rule(converted, 'action-other').steps.at(-1)).toEqual({ type: 'branch', condition: { expr: 'resources["b"] <= 0' },
-      then: [{ type: 'change', resource: { resource: 'a' }, operation: 'set', amount: 2 }, { type: 'consumeItem', amount: 1 }] });
-  });
-
-  it('rejects the forms v1 does not read or cannot be reproduced', () => {
-    expect(reason(() => convert(jam(), 'items'))).toContain('v1-ambiguous /automation/actions/0/portions');
-    expect(reason(() => convert({ actions: [{ id: 'eat', label: 'Eat', portions: 'ghost' }] }))).toContain('v1-reference /automation/actions/0/portions');
-    expect(reason(() => convert({ resources: [{ id: 'a', label: 'A', initial: 1 }],
-      conditionalActions: [{ id: 'eat', label: 'Eat', portions: 'ghost' }] }))).toContain('v1-reference');
-    // Only a sheet action reads portions.
-    const option = { resources: [{ id: 'a', label: 'A', initial: 1 }], rollOptions: [{ id: 'o', label: 'O', roll: 'action', portions: 'a' }] };
-    expect(reason(() => convert(option))).toContain('Unsupported v1 field "portions"');
-    const trigger = { resources: [{ id: 'a', label: 'A', initial: 1 }], rollTriggers: [{ id: 't', label: 'T', on: 'action', portions: 'a' }] };
-    expect(reason(() => convert(trigger))).toContain('Unsupported v1 field "portions"');
-  });
-});
-
-describe('G3d portions parity with v1 (Boomberry Jam)', () => {
-  const jam = entry('consumables', 'boomberry-jam');
+describe('portions (Boomberry Jam)', () => {
+  const jam = ENTRIES.boomberryJam;
 
   function carry(c: CharacterSheet, qty: number): InventoryItem {
-    const row: InventoryItem = { name: jam.name, type: 'consumable', qty, automation: convert(jam.automation, 'consumables', jam.name) as unknown as V1Automation };
+    const row: InventoryItem = { name: jam.name, type: 'consumable', qty, automation: automation(jam) };
     c.inventory.push(row);
     syncResources(c);
     expect(syncAutomationState(c)).toBeUndefined();
@@ -135,7 +67,7 @@ describe('G3d portions parity with v1 (Boomberry Jam)', () => {
   // A v2 pool nobody wrote yet holds the initial value its resource declares.
   const state = (c: CharacterSheet) => ({ qty: c.inventory[0]?.qty ?? 0, pool: c.resources!.jam_portions ?? 5 });
 
-  it.each([[2], [1]])('eats every portion and throws the jar like v1 with %i jars', async qty => {
+  it.each([[2], [1]])('eats every portion and throws the jar with %i jars', async qty => {
     const c2 = sheet();
     carry(c2, qty);
     const out: unknown[] = [state(c2)];
@@ -144,7 +76,7 @@ describe('G3d portions parity with v1 (Boomberry Jam)', () => {
       await run(c2, jam.name, `action-${id}`);
       out.push({ id, ...state(c2) });
     }
-    // v1's sheet button (runActionDetailed + useConsumableUnit, retired in task M2) gave these states.
+    // Each eat spends a portion; the last one uses the jar up and refills the pool for the next jar.
     const eats = [4, 3, 2, 1].map(pool => ({ id: 'eat', qty, pool }));
     expect(out).toEqual([{ qty, pool: 5 }, ...eats, { id: 'eat', qty: qty - 1, pool: 5 }, ...qty > 1 ? [{ id: 'throw', qty: 0, pool: 5 }] : []]);
   });
@@ -160,41 +92,24 @@ describe('G3d portions parity with v1 (Boomberry Jam)', () => {
   });
 });
 
-describe('G3d selectedAmount', () => {
-  const spend = (extra: Record<string, unknown>) => ({ resources: [{ id: 'tokens', label: 'Tokens', initial: 3 }],
-    actions: [{ id: 'burn', label: 'Burn', selectAmount: { resource: 'tokens', label: 'Tokens to burn' }, ...extra }] });
-
-  it('is replaced by the chosen amount in v1, so it converts exactly like the action without it', () => {
-    expect(convert(spend({ selectedAmount: 7 }), 'domain-cards')).toEqual(convert(spend({}), 'domain-cards'));
-  });
-
-  it('is rejected without a chosen amount, or when a text previews it', () => {
-    expect(reason(() => convert({ actions: [{ id: 'burn', label: 'Burn', selectedAmount: 2 }] }, 'domain-cards')))
-      .toContain('v1-ambiguous /automation/actions/0/selectedAmount');
-    expect(reason(() => convert(spend({ selectedAmount: 2, texts: { button: 'Burn {amount}' } }), 'domain-cards')))
-      .toContain('v1-ambiguous /automation/actions/0/texts');
-    expect(reason(() => convert(spend({ selectedAmount: 'many' }), 'domain-cards'))).toContain('/automation/actions/0/selectedAmount');
-  });
-});
-
-describe('G3d layerRoll (Confusing Aura)', () => {
-  const aura = entry('domain-cards', 'confusing-aura');
-  const converted = convert(aura.automation, 'domain-cards', aura.name);
-  const actionRule = rule(converted, 'action-defend');
+describe('layer roll (Confusing Aura)', () => {
+  const aura = ENTRIES.confusingAura;
+  const auraAutomation = automation(aura);
+  const actionRule = rule(auraAutomation, 'action-defend');
 
   function carry(layers: number): CharacterSheet {
     const c = sheet();
-    c.features.push({ source: 'Class', name: aura.name, text: '', automation: converted as unknown as V1Automation });
+    c.features.push({ source: 'Class', name: aura.name, text: '', automation: auraAutomation });
     c.resources = { 'aura-layers': layers };
     // The effect the activation trigger applies, as the host stores an applied effect.
-    const applied = rule(converted, 'trigger-activate').steps.find(step => step.type === 'applyEffect') as Extract<Step, { type: 'applyEffect' }>;
+    const applied = rule(auraAutomation, 'trigger-activate').steps.find(step => step.type === 'applyEffect') as Extract<Step, { type: 'applyEffect' }>;
     const { duration, ...definition } = applied.effect as Effect;
     c.effects.push({ ...definition, id: 'aura-1', until: duration, source: aura.name, sourceKey: 'aura', sourceActorId: 'self', params: {} } as unknown as ActiveEffect);
     expect(syncAutomationState(c)).toBeUndefined();
     return c;
   }
 
-  it('rolls the layers with a roll step, clears one layer or all of them and reports like the host of v1', () => {
+  it('rolls the layers with a roll step, clears one layer or all of them and reports', () => {
     expect(actionRule.steps.map(step => step.type)).toEqual(['require', 'require', 'roll', 'forEach', 'branch']);
     expect(actionRule.steps[2]).toEqual({ type: 'roll', dice: { count: { expr: 'resources["aura-layers"]' }, sides: 6 },
       label: 'Roll Confusing Aura layers', as: 'layerRoll' });
@@ -215,7 +130,7 @@ describe('G3d layerRoll (Confusing Aura)', () => {
     expect(result.reports).toEqual([line]);
     const roll = result.operations.find(op => op.type === 'roll')!;
     expect((roll.roll as { roll: { dice: Array<{ face: number }> } }).roll.dice.map(die => die.face)).toEqual(faces);
-    // The converted effect carries the layers as its while-condition: it ends when the last layer is gone.
+    // The effect carries the layers as its while-condition: it ends when the last layer is gone.
     const ended = settleEffects(c);
     expect(ended.problems).toEqual([]);
     expect(c.effects.map(effect => effect.name)).toEqual(pool > 0 ? ['Confusing Aura'] : []);
@@ -238,54 +153,16 @@ describe('G3d layerRoll (Confusing Aura)', () => {
     expect(blocked.status).toBe('failed');
     expect(JSON.stringify(blocked)).toContain('Required effect is not active');
   });
-
-  it('is rejected beside the forms v1 shares the roll card with, and without a host-owned action', () => {
-    const action = (extra: Record<string, unknown>) => ({ resources: [{ id: 'layers', label: 'Layers', initial: 0 }],
-      actions: [{ id: 'roll', label: 'Roll', hostOwned: true, layerRoll: 'layers', ...extra }] });
-    expect(() => convert(action({}), 'domain-cards')).not.toThrow();
-    expect(reason(() => convert(action({ hostOwned: undefined }), 'domain-cards'))).toContain('v1-ambiguous /automation/actions/0/layerRoll');
-    expect(reason(() => convert(action({ actionRoll: { trait: 'agility' } }), 'domain-cards'))).toContain('/automation/actions/0/layerRoll');
-    for (const field of ['damage', 'steps', 'report'])
-      expect(reason(() => convert(action({ [field]: field === 'steps' ? [] : field === 'damage' ? { dice: '1d6', fixed: true } : { text: 'x' } }), 'domain-cards')))
-        .toContain(`v1-ambiguous /automation/actions/0/${field}`);
-    expect(reason(() => convert(action({ cost: { layers: 1 } }), 'domain-cards'))).toContain('/automation/actions/0/cost/layers');
-    expect(reason(() => convert({ actions: [{ id: 'roll', label: 'Roll', hostOwned: true, layerRoll: 'ghost' }] }, 'domain-cards')))
-      .toContain('/automation/actions/0/layerRoll');
-  });
-});
-
-describe('G3d castTokens and spentTokenDamage (converted since task Z4: requestRoll.record, z4-remaining.test.ts)', () => {
-  it('converts Unleash Chaos, and rejects the forms v1 never records or reads', () => {
-    const unleash = entry('domain-cards', 'unleash-chaos');
-    expect(JSON.stringify(convert(unleash.automation, 'domain-cards'))).toContain('"record":{"tokens"');
-    // v1's host records the tokens only on a hostRollAction's action roll, and rolls them only for a host-owned trigger.
-    expect(reason(() => convert({ actions: [{ id: 'cast', label: 'Cast', castTokens: { resource: 'chaos', sides: 10 } }] }, 'domain-cards')))
-      .toContain('only on a hostRollAction');
-    expect(reason(() => convert({ conditionalRollTriggers: [{ id: 'damage', label: 'D', on: 'card:Unleash Chaos', spentTokenDamage: { sides: 10 } }] }, 'domain-cards')))
-      .toContain('only for a host-owned trigger');
-  });
-});
-
-describe('G3d conversion fixtures (read by the host tests)', () => {
-  const converted = () => ({
-    'boomberry-jam': convert(entry('consumables', 'boomberry-jam').automation, 'consumables', entry('consumables', 'boomberry-jam').name),
-    'confusing-aura': convert(entry('domain-cards', 'confusing-aura').automation, 'domain-cards', entry('domain-cards', 'confusing-aura').name),
-  });
-
-  it('pins the converted maintained entries', () => {
-    if (process.env.UPDATE_G3D_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(converted(), null, 2)}\n`);
-    expect(JSON.parse(readFileSync(FIXTURE, 'utf8'))).toEqual(JSON.parse(JSON.stringify(converted())));
-  });
 });
 
 // ---- the real host path -------------------------------------------------------------------------------------------------------------
-// The batches the v2 runtime produces for the converted entries (built by `buildBatch`, as the sheet sends them) are written to a
+// The batches the v2 runtime produces for the entries (built by `buildBatch`, as the sheet sends them) are written to a
 // fixture that `OnlineSessionServerTest` replays against the host, so a batch the host rejects, or a sheet it stores differently from
 // the runtime's staged state, fails there. `ACTOR` stands for the Online Play character ID.
-describe('G3d batches for the host (read by OnlineSessionServerTest)', () => {
+describe('batches for the host (read by OnlineSessionServerTest)', () => {
   const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3d-batches.json', import.meta.url));
-  const jam = entry('consumables', 'boomberry-jam');
-  const aura = entry('domain-cards', 'confusing-aura');
+  const jam = ENTRIES.boomberryJam;
+  const aura = ENTRIES.confusingAura;
 
   async function scenario(name: string, c: CharacterSheet, sourceName: string, rule: string, rollDie?: () => number) {
     const sources = sheetSources(c).sources;
@@ -309,7 +186,7 @@ describe('G3d batches for the host (read by OnlineSessionServerTest)', () => {
 
   function jamSheet(qty: number, pool: number): CharacterSheet {
     const c = sheet();
-    c.inventory.push({ name: jam.name, type: 'consumable', qty, automation: convert(jam.automation, 'consumables', jam.name) as unknown as V1Automation });
+    c.inventory.push({ name: jam.name, type: 'consumable', qty, automation: automation(jam) });
     syncResources(c);
     c.resources = { jam_portions: pool };
     expect(syncAutomationState(c)).toBeUndefined();
@@ -318,10 +195,10 @@ describe('G3d batches for the host (read by OnlineSessionServerTest)', () => {
 
   function auraSheet(layers: number): CharacterSheet {
     const c = sheet();
-    const converted = convert(aura.automation, 'domain-cards', aura.name);
-    c.features.push({ source: 'Class', name: aura.name, text: '', automation: converted as unknown as V1Automation });
+    const auraAutomation = automation(aura);
+    c.features.push({ source: 'Class', name: aura.name, text: '', automation: auraAutomation });
     c.resources = { 'aura-layers': layers };
-    const applied = rule(converted, 'trigger-activate').steps.find(step => step.type === 'applyEffect') as Extract<Step, { type: 'applyEffect' }>;
+    const applied = rule(auraAutomation, 'trigger-activate').steps.find(step => step.type === 'applyEffect') as Extract<Step, { type: 'applyEffect' }>;
     const { duration, ...definition } = applied.effect as Effect;
     c.effects.push({ ...definition, id: 'aura-1', until: duration, source: aura.name, sourceKey: 'aura', sourceActorId: 'ACTOR', params: {} } as unknown as ActiveEffect);
     expect(syncAutomationState(c)).toBeUndefined();

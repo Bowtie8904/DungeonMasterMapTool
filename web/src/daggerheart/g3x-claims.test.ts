@@ -1,13 +1,9 @@
-// G3x: the remaining claim rows. `ChatBenefit.featureAction` becomes `trigger.opens` (Cannonball), and an effect that both a claim and
-// the source's own action apply (carried item D2-b: Rejuvenation Barrier, Spectral Mist) converts, because a claim's effect is keyed per
-// inviting character (`claim:<actor>:<key>`), which is how v1's host keeps it apart (its claim stacking removes only the same caster's
-// claimed effect, source key "").
+// Claim rows of the catalog: a claim that opens a feature action of the effect it applies (`trigger.opens`, Cannonball), and an effect
+// that both a claim and the source's own action apply (Rejuvenation Barrier, Spectral Mist): a claim's effect is keyed per inviting
+// character (`claim:<actor>:<key>`), so its stacking removes only the same caster's claimed effect.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { v1Catalog } from '../catalog-fixtures';
-import { loadCatalogSources } from '../automation-v2/catalog';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
+import { liveCatalog } from '../catalog-fixtures';
 import { sheetSources } from '../automation-v2/dispatch';
-import { CatalogValidationError } from '../automation-v2/diagnostics';
 import type { Automation, Category, Effect, FormStep, Rule } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { installFakeDom } from '../automation-v2/test-dom';
@@ -17,9 +13,7 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import { v2Claim } from './v2-sheet';
 
 type Entry = { id: string; name: string; automation?: Record<string, unknown>; features?: { name: string; automation?: Record<string, unknown> }[] };
-const entry = (file: string, id: string): Entry => v1Catalog<{ entries: Entry[] }>(file.replace('.json', '')).entries.find(item => item.id === id)!;
-const convert = (category: Category, value: Entry): Entry =>
-  convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category, entries: [value] }).entries[0] as unknown as Entry;
+const entry = (file: string, id: string): Entry => liveCatalog<{ entries: Entry[] }>(file.replace('.json', '')).entries.find(item => item.id === id)!;
 const ruleOf = (automation: unknown, id: string): Rule => (automation as Automation).rules.find(item => item.id === id)!;
 const effectOf = (rule: Rule): Effect => {
   const found: Effect[] = [];
@@ -31,7 +25,7 @@ const effectOf = (rule: Rule): Effect => {
 afterEach(() => vi.unstubAllGlobals());
 
 function cannonball(): Automation {
-  const druid = convert('classes', entry('classes.json', 'druid'));
+  const druid = entry('classes.json', 'druid');
   const beastform = druid.features!.find(feature => feature.name === 'Beastform')!.automation as unknown as Automation;
   const forms = beastform.rules.find(rule => rule.id === 'beastforms')!.steps as FormStep[];
   return forms.find(form => form.name === 'Armored Sentry')!.features!.find(feature => feature.name === 'Cannonball')!.automation!;
@@ -53,10 +47,8 @@ function report(source: string, name: string, kind: string, category: Category, 
       sources: { [source]: { name, kind, category, automation: { rules } } } } };
 }
 
-describe('G3x: Cannonball (featureAction) and the Druid class', () => {
-  it('converts the whole Druid class entry, and each throw claim opens the attack of the feature its effect grants', () => {
-    const raw = { format: 'dmmap-daggerheart', version: 1, category: 'classes', entries: [entry('classes.json', 'druid')] };
-    expect(loadCatalogSources(raw as never).legacy).toEqual([]);
+describe('Cannonball (a claim that opens a feature action) and the Druid class', () => {
+  it('opens, for each throw claim, the attack of the feature its effect grants', () => {
     const automation = cannonball();
     for (const id of ['agility', 'strength']) {
       const claim = ruleOf(automation, `action-launch-claim-${id}`);
@@ -67,20 +59,7 @@ describe('G3x: Cannonball (featureAction) and the Druid class', () => {
     expect(ruleOf(automation, 'action-launch').invite).toMatchObject({ allowSourceOwner: true });
   });
 
-  it('rejects a featureAction that names a feature or action the benefit\'s effect does not grant', () => {
-    const feature = { source: 'X', name: 'Throw', text: '', automation: { actions: [{ id: 'attack', label: 'Throw', actionRoll: { trait: 'Agility', attack: true } }] } };
-    const benefit = (featureAction: unknown) => () => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards', entries: [{ id: 'x', name: 'X',
-      automation: { actions: [{ id: 'use', label: 'Use', chatBenefits: [{ id: 'b', label: 'B', featureAction,
-        steps: [{ op: 'effect', effect: { name: 'Thrown', kind: 'buff', until: 'scene', features: [feature] } }] }] }] } }] });
-    expect(benefit({ name: 'Throw', id: 'attack' })).not.toThrow();
-    expect(benefit({ name: 'Other', id: 'attack' })).toThrow(/does not grant/);
-    expect(benefit({ name: 'Throw', id: 'missing' })).toThrow(/no sheet action/);
-    try { benefit({ name: 'Other', id: 'attack' })(); } catch (error) {
-      expect((error as CatalogValidationError).diagnostics[0].code).toBe('v1-reference');
-    }
-  });
-
-  it('opens the attack on the claimant\'s sheet once the claim was applied, as v1\'s bus.featureAction opens it', async () => {
+  it('opens the attack on the claimant\'s sheet once the claim was applied', async () => {
     installFakeDom();
     const automation = cannonball();
     const message = report('claim:caster:feat-1', 'Cannonball', 'feature', 'classes', automation, ['action-launch-claim-strength']);
@@ -106,7 +85,7 @@ describe('G3x: Cannonball (featureAction) and the Druid class', () => {
     expect(outcome.claimed).toBe(true);
     expect(rolls).toEqual([]);
     expect(await outcome.open!()).toBe('');
-    // v1's feature attack is the Strength attack roll of the "Cannonball Throw" feature.
+    // The feature attack is the Strength attack roll of the "Cannonball Throw" feature.
     expect(rolls).toEqual([{ trait: 'Strength', attack: true, title: expect.stringContaining('Cannonball') }]);
     expect(sheetSources(c).sources.some(source => source.kind === 'effectFeature' && source.name === 'Cannonball Throw')).toBe(true);
   });
@@ -123,11 +102,11 @@ describe('G3x: Cannonball (featureAction) and the Druid class', () => {
   });
 });
 
-describe('G3x: effects both a claim and the source\'s own action apply (D2-b)', () => {
-  const mist = () => convert('domain-cards', entry('domain-cards.json', 'spectral-mist')).automation as unknown as Automation;
-  const barrier = () => convert('domain-cards', entry('domain-cards.json', 'rejuvenation-barrier')).automation as unknown as Automation;
+describe('effects both a claim and the source\'s own action apply', () => {
+  const mist = () => entry('domain-cards.json', 'spectral-mist').automation as unknown as Automation;
+  const barrier = () => entry('domain-cards.json', 'rejuvenation-barrier').automation as unknown as Automation;
 
-  it('converts both entries, with v1\'s three stackings: a claim per caster, a host-run action per source, a browser trigger by name', () => {
+  it('uses three stackings: a claim per caster, a host-run action per source, a browser trigger by name', () => {
     expect(effectOf(ruleOf(mist(), 'action-use-claim-mist')).stacking).toBe('replaceSource');
     expect(effectOf(ruleOf(mist(), 'action-use')).stacking).toBe('replaceSource');
     expect(effectOf(ruleOf(barrier(), 'trigger-use-claim-barrier')).stacking).toBe('replaceSource');
@@ -150,7 +129,7 @@ describe('G3x: effects both a claim and the source\'s own action apply (D2-b)', 
       .map(op => [op.type, op.type === 'removeEffect' ? op.id : (op.effect as { key: string }).key]);
   }
 
-  it('keeps the claimant\'s own cast of the effect, and replaces only the same caster\'s earlier claim (v1: name, source actor and empty key)', async () => {
+  it('keeps the claimant\'s own cast of the effect, and replaces only the same caster\'s earlier claim', async () => {
     const effect = 'Spectral Mist';
     // The claimant's own cast (a host-run action: its own source key) stays beside the claim.
     expect(await claimOps(mist(), 'action-use-claim-mist', 'claim:caster:card-1', [{ name: effect, sourceKey: 'card-1', sourceActorId: 'ally' }]))
@@ -162,9 +141,8 @@ describe('G3x: effects both a claim and the source\'s own action apply (D2-b)', 
       .toEqual([['applyEffect', effect]]);
   });
 
-  it('keeps v1\'s browser rule for the barrier\'s own cast: it replaces the effect by name, a claimed one included', async () => {
-    // v1 `addEffect` replaced any same-named effect that is not DM-managed, a claimed one included (v1 retired, task M2);
-    // v2: the trigger's `replaceKey` stacking removes the claimed one too.
+  it('replaces the effect by name for the barrier\'s own cast, a claimed one included', async () => {
+    // The trigger's `replaceKey` stacking replaces any same-named effect that is not DM-managed, a claimed one included.
     const own = effectOf(ruleOf(barrier(), 'trigger-use'));
     expect(own.stacking).toBe('replaceKey');
     // A claim of the same barrier replaces only that caster's claim, leaving the claimant's own cast.

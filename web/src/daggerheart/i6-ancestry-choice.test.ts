@@ -1,15 +1,14 @@
-// Task I6: v1 `ancestryChoice` (Shapeshifter's Change Shape and Only Skin Deep) converts to `choose` steps over the ancestry catalog
-// collections (`ancestries()`, `ancestryFeatures()`) and the core-owned `replaceAncestry` step, as a sheet action and a downtime move.
-// The tests run v1's real code (view.ts's sheet path is rules.ts `replaceAncestry`, which v1's rest also ran) and the v2 runtime and
-// rest on the same characters and compare the choices offered, the report lines and the sheet each leaves. v1's rest moves and
-// sheet buttons are retired (task M2); what they offered is kept as literals. The host batches are pinned in `i6-ancestry-batches.json` with the sheet v1's `replaceAncestry` leaves, which
-// `AncestryReplacementTest` replays on the host. A reuse fixture ("Mask of Many Faces") reuses the primitives with other values.
+// The Shapeshifter's Change Shape and Only Skin Deep: `choose` steps over the ancestry catalog collections (`ancestries()`,
+// `ancestryFeatures()`) and the core-owned `replaceAncestry` step, as a sheet action and a downtime move. The tests run the v2 runtime
+// and rest and compare the choices offered, the report lines and the sheet each leaves with the rules' own `replaceAncestry` on the
+// same character; the sheet buttons and rest moves offered are kept as literals. The host batches are pinned in
+// `i6-ancestry-batches.json` with the sheet `replaceAncestry` leaves, which `AncestryReplacementTest` replays on the host. A reuse
+// fixture ("Mask of Many Faces") reuses the primitives with other values.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+import { liveCatalogText } from '../catalog-fixtures';
 import { buildRequestBatch } from '../automation-v2/batch';
-import { loadCatalogSources } from '../automation-v2/catalog';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { CANCELLED, runRule, type ChoiceRequest } from '../automation-v2/runtime';
 import type { Automation } from '../automation-v2/schema';
@@ -31,10 +30,9 @@ const rulesData = (text: (name: string) => string): RulesData => {
   return { classes: of('classes'), ancestries: of('ancestries'), communities: of('communities'), weapons: of('weapons'), armor: of('armor'),
     consumables: of('consumables'), cards: of('domain-cards'), transformations: of('transformations'), items: of('items') };
 };
-const v1 = rulesData(v1CatalogText);
 const live = rulesData(liveCatalogText);
 
-/** A Shapeshifter of `ancestry` keeping `feature`, from the v1 originals or the live (v2) catalogs. */
+/** A Shapeshifter of `ancestry` keeping `feature`, from the live (v2) catalogs. */
 function shifter(data: RulesData, ancestry: string, feature: string): CharacterSheet {
   const c = emptyCharacter('Shifter');
   c.className = 'Warrior';
@@ -74,13 +72,13 @@ async function runSheet(c: CharacterSheet, feature: string, rule: string, answer
   return { result, requests, lines: runs[0].report.lines, batch };
 }
 
-/** v1's sheet button: the dialog's choice, `replaceAncestry` and the line view.ts logs. */
-function v1Sheet(c: CharacterSheet, ancestry: string, feature: string, data: RulesData = v1): string {
+/** The expected result of the sheet action: `replaceAncestry` of the choice, and its report line. */
+function expectedSheet(c: CharacterSheet, ancestry: string, feature: string, data: RulesData = live): string {
   replaceAncestry(data.ancestries, c, ancestry, feature);
   return `Used a downtime move: ${c.ancestry} - ${c.ancestryFeature}`;
 }
 
-/** The host's part of a committed batch, as the browser mirror of v1 performs it (AncestryReplacement mirrors this on the host). */
+/** The host's part of a committed batch, performed with `replaceAncestry` (AncestryReplacement mirrors this on the host). */
 function applyBatch(c: CharacterSheet, batch: { operations: Array<Record<string, unknown>> }): void {
   for (const op of batch.operations.filter(item => item.type === 'replaceAncestry'))
     replaceAncestry(live.ancestries, c, op.ancestry as string, op.feature as string);
@@ -88,11 +86,8 @@ function applyBatch(c: CharacterSheet, batch: { operations: Array<Record<string,
   expect(syncAutomationState(c)).toBeUndefined();
 }
 
-describe('I6 conversion', () => {
-  it('converts the Shapeshifter entry: a sheet action and a downtime move per choice, recognised as keeping one feature', () => {
-    const raw = JSON.parse(v1CatalogText('transformations')) as CompendiumFile;
-    const entry = raw.entries.find(item => item.id === 'shapeshifter')!;
-    expect(loadCatalogSources({ ...raw, entries: [entry] }).legacy).toEqual([]);
+describe('the Shapeshifter entry', () => {
+  it('holds a sheet action and a downtime move per choice, recognised as keeping one feature', () => {
     const shapeshifter = live.transformations.find(item => item.name === 'Shapeshifter')!;
     for (const feature of shapeshifter.features!) {
       const rules = (feature.automation as unknown as Automation).rules;
@@ -102,36 +97,21 @@ describe('I6 conversion', () => {
       expect(rules.every(rule => readsAncestryCatalog(rule) && rule.presentation?.explicitReport)).toBe(true);
       expect(replacesAncestry(feature.automation)).toBe(true);
     }
-    // setTransformation keeps one ancestry feature from the start, as for the v1 original.
+    // setTransformation keeps one ancestry feature from the start.
     expect(() => shifter(live, 'Giant', '')).toThrow('Choose the ancestry feature to retain.');
   });
-
-  it('lists the features a character may keep as v1 ancestryFeatureChoices', () => {
+  it('lists the features a character may keep as ancestryFeatureChoices', () => {
     const names = live.ancestries.map(entry => entry.name);
     for (const ancestry of [...names, 'Elf / Giant', 'Human / Simiah', 'Unknown', 'Elf / Unknown'])
-      expect(ancestryFeatureNames(live.ancestries, ancestry), ancestry).toEqual(ancestryFeatureChoices(v1.ancestries, ancestry).map(f => f.name));
+      expect(ancestryFeatureNames(live.ancestries, ancestry), ancestry).toEqual(ancestryFeatureChoices(live.ancestries, ancestry).map(f => f.name));
   });
 
-  it('keeps every other action field out: v1\'s sheet ignores it while its rest runs it', async () => {
-    const { convertV1Automation } = await import('../automation-v2/convert-v1');
-    expect(() => convertV1Automation({ actions: [{ id: 'a', label: 'A', ancestryChoice: 'ancestry', cost: { hope: 1 } }] }, 'transformations', '/a'))
-      .toThrow(/ignores cost/);
-    expect(() => convertV1Automation({ actions: [{ id: 'a', label: 'A', ancestryChoice: 'other' }] }, 'transformations', '/a')).toThrow();
-    // Without downtime timing v1 offers only the sheet button.
-    const sheetOnly = convertV1Automation({ actions: [{ id: 'a', label: 'A', ancestryChoice: 'feature' }] }, 'transformations', '/a');
-    expect(sheetOnly.rules.map(rule => rule.id)).toEqual(['action-a']);
-    // v1's rest ignores the ancestry choice of a rest benefit: rejected as inert.
-    expect(() => convertV1Automation({ rest: { passives: [{ id: 'b', label: 'B', ancestryChoice: 'ancestry' }] } }, 'transformations', '/a'))
-      .toThrow(/ancestry choice of a rest benefit/);
-  });
 });
 
-describe('I6 creation grants', () => {
-  it('reverses and applies a v2 creation declaration (RD5 creationGrant) as v1 creation', () => {
+describe('creation grants', () => {
+  it('reverses and applies a v2 creation declaration (creationGrant)', () => {
     const v2 = { rules: [{ id: 'creation', trigger: { type: 'passive' }, steps: [{ type: 'creation', hp: 1, evasion: 2 }] }] } as never;
     expect(creationGrant(v2)).toEqual({ hp: 1, evasion: 2 });
-    // v1's `creation` field is read by no live path (task M2c).
-    expect(creationGrant({ creation: { stress: 1 } })).toBeUndefined();
     const entries = [{ name: 'Stonekin', features: [{ name: 'Bulk', text: '', automation: v2 }, { name: 'Plain', text: '' }] }] as unknown as CompendiumEntry[];
     const c = emptyCharacter('Stone');
     c.ancestry = 'Stonekin'; c.hp.slots = 6; c.evasion = 10;
@@ -142,30 +122,29 @@ describe('I6 creation grants', () => {
   });
 });
 
-/** v1's sheet buttons of Change Shape and Only Skin Deep, and v1's short rest moves (v1 retired, task M2). */
-const V1_BUTTONS = ['Change ancestry and choose a feature', 'Choose a different ancestry feature'];
-const V1_SHORT_REST_MOVES = ['Tend to Wounds (1d4+Tier HP)', 'Clear Stress (1d4+Tier)', 'Repair Armor (1d4+Tier Armor Slots)',
+/** The sheet buttons of Change Shape and Only Skin Deep, and the short rest moves. */
+const EXPECTED_BUTTONS = ['Change ancestry and choose a feature', 'Choose a different ancestry feature'];
+const EXPECTED_SHORT_REST_MOVES = ['Tend to Wounds (1d4+Tier HP)', 'Clear Stress (1d4+Tier)', 'Repair Armor (1d4+Tier Armor Slots)',
   'Prepare (alone): gain 1 Hope', 'Prepare (with others): gain 2 Hope', 'Change Shape: Change ancestry and choose a feature',
   'Only Skin Deep: Choose a different ancestry feature'];
 
-describe('I6 sheet action parity', () => {
+describe('the sheet actions', () => {
   it.each([
     ['Human', 'High Stamina', 'Giant', 'Endurance'],
     ['Giant', 'Endurance', 'Simiah', 'Nimble'],
     ['Simiah', 'Nimble', 'Elf', 'Celestial Trance'],
     ['Elf / Giant', 'Quick Reactions', 'Human', 'Adaptability'],
-  ] as const)('Change Shape from %s (%s) to %s (%s) offers, reports and leaves what v1 does', async (from, kept, ancestry, feature) => {
-    // v1's creation readers are retired (task M2c): the reference sheet runs v1's `replaceAncestry` over the live ancestries, whose
-    // creation declarations RD5 checks equal to v1's (rd5-creation.test.ts).
+  ] as const)('Change Shape from %s (%s) to %s (%s) offers, reports and leaves what replaceAncestry does', async (from, kept, ancestry, feature) => {
+    // The reference sheet runs `replaceAncestry` over the live ancestries.
     const one = shifter(live, from, kept);
     const two = shifter(live, from, kept);
-    const line = v1Sheet(one, ancestry, feature, live);
+    const line = expectedSheet(one, ancestry, feature, live);
     const run = await runSheet(two, 'Change Shape', 'action-change-ancestry', [[ancestry], [feature]]);
     expect(run.result.status).toBe('completed');
-    // v1's dialog: every served ancestry, then the features of the chosen one.
+    // Every served ancestry, then the features of the chosen one.
     expect(run.requests.map(request => request.prompt)).toEqual(['Ancestry', 'Retained ancestry feature']);
-    expect(run.requests[0].options.map(option => option.id)).toEqual(v1.ancestries.map(entry => entry.name));
-    expect(run.requests[1].options.map(option => option.id)).toEqual(ancestryFeatureChoices(v1.ancestries, ancestry).map(f => f.name));
+    expect(run.requests[0].options.map(option => option.id)).toEqual(live.ancestries.map(entry => entry.name));
+    expect(run.requests[1].options.map(option => option.id)).toEqual(ancestryFeatureChoices(live.ancestries, ancestry).map(f => f.name));
     expect(run.lines).toEqual([line]);
     expect(run.batch!.operations).toEqual([{ type: 'replaceAncestry', source: run.batch!.source.key, ancestry, feature,
       from: { ancestry: from, feature: kept } }, { type: 'report', source: run.batch!.source.key, text: line }]);
@@ -174,21 +153,21 @@ describe('I6 sheet action parity', () => {
   });
 
   it('Only Skin Deep offers the other features of the current ancestry and keeps the chosen one', async () => {
-    // v1's reference sheet no longer reads Shell's v1 threshold modifier; v1 raised both thresholds by 1, as v2 does.
+    // Shell raises both thresholds by 1.
     for (const [ancestry, kept, feature, thresholds] of [['Galapa', 'Retract', 'Shell', { major: 2, severe: 3 }],
       ['Elf / Giant', 'Quick Reactions', 'Reach', {}]] as const) {
-      const one = shifter(v1, ancestry, kept);
+      const one = shifter(live, ancestry, kept);
       const two = shifter(live, ancestry, kept);
       const run = await runSheet(two, 'Only Skin Deep', 'action-change-feature', [[feature]]);
       expect(run.requests.map(request => request.options.map(option => option.id)))
-        .toEqual([ancestryFeatureChoices(v1.ancestries, ancestry).map(f => f.name).filter(name => name !== kept)]);
-      expect(run.lines).toEqual([v1Sheet(one, ancestry, feature)]);
+        .toEqual([ancestryFeatureChoices(live.ancestries, ancestry).map(f => f.name).filter(name => name !== kept)]);
+      expect(run.lines).toEqual([expectedSheet(one, ancestry, feature)]);
       applyBatch(two, run.batch!);
       expect(outcome(two)).toEqual({ ...outcome(one), stats: { ...outcome(one).stats, ...thresholds } });
     }
   });
 
-  it('ends the effects of a feature the character no longer keeps, as v1', async () => {
+  it('ends the effects of a feature the character no longer keeps', async () => {
     const two = shifter(live, 'Galapa', 'Retract');
     two.effects.push({ id: 'retract', key: 'Retracted', name: 'Retracted', kind: 'buff', stacking: 'replaceKey', until: 'rest', source: 'Retract' } as never);
     const run = await runSheet(two, 'Change Shape', 'action-change-ancestry', [['Elf'], ['Quick Reactions']]);
@@ -210,17 +189,17 @@ describe('I6 sheet action parity', () => {
     expect(JSON.stringify(noCatalog)).toContain('The ancestry catalog is not available here');
   });
 
-  it('offers the sheet button whatever the rest timing, as v1', () => {
+  it('offers the sheet button whatever the rest timing', () => {
     const two = shifter(live, 'Human', 'High Stamina');
     const v2Buttons = sheetSources(two).sources.filter(source => source.name === 'Change Shape' || source.name === 'Only Skin Deep')
       .flatMap(source => source.automation.rules.filter(rule => rule.trigger.type === 'action' && (rule.trigger.timing ?? 'action') === 'action').map(rule => rule.label));
-    expect(v2Buttons).toEqual(V1_BUTTONS);
+    expect(v2Buttons).toEqual(EXPECTED_BUTTONS);
   });
 });
 
-describe('I6 rest parity', () => {
+describe('the rest moves', () => {
   /**
-   * The rest dialog's questions for a move (J5's `v2RestQuestions`), answered one after the other from `picks`: each question is read
+   * The rest dialog's questions for a move (`v2RestQuestions`), answered one after the other from `picks`: each question is read
    * with the answers before it, so the features asked follow the chosen ancestry.
    */
   function choices(c: CharacterSheet, id: string, picks: string[][]): RestAnswers {
@@ -235,16 +214,16 @@ describe('I6 rest parity', () => {
     return answers;
   }
 
-  it('Change Shape then Only Skin Deep in one rest leaves what v1\'s rest leaves', () => {
-    const one = shifter(v1, 'Human', 'High Stamina');
+  it('Change Shape then Only Skin Deep in one rest leaves what replaceAncestry leaves', () => {
+    const one = shifter(live, 'Human', 'High Stamina');
     const two = shifter(live, 'Human', 'High Stamina');
     const v2Moves = availableMoves(two, 'short');
-    expect(v2Moves.map(move => move.label)).toEqual(V1_SHORT_REST_MOVES);
+    expect(v2Moves.map(move => move.label)).toEqual(EXPECTED_SHORT_REST_MOVES);
     const change = v2Moves.find(move => move.label.startsWith('Change Shape'))!;
     const skin = v2Moves.find(move => move.label.startsWith('Only Skin Deep'))!;
-    // v1's rest ran replaceAncestry for each pick ("Change Shape: Giant - Endurance", then Only Skin Deep's Reach).
-    replaceAncestry(v1.ancestries, one, 'Giant', 'Endurance');
-    replaceAncestry(v1.ancestries, one, 'Giant', 'Reach');
+    // The expected sheet: replaceAncestry for each pick ("Change Shape: Giant - Endurance", then Only Skin Deep's Reach).
+    replaceAncestry(live.ancestries, one, 'Giant', 'Endurance');
+    replaceAncestry(live.ancestries, one, 'Giant', 'Reach');
     // The dialog asks Only Skin Deep's choice on the sheet Change Shape leaves (Giant's features but Endurance).
     const first = choices(two, change.id, [['Giant'], ['Endurance']]);
     const after = structuredClone(two);
@@ -265,11 +244,11 @@ describe('I6 rest parity', () => {
     expect(restChangesAncestry(two, structuredClone(two))).toBe(false);
   });
 
-  it('refuses a move without its choices and a choice the move does not offer, leaving the sheet as v1 does', () => {
+  it('refuses a move without its choices and a choice the move does not offer, leaving the sheet unchanged', () => {
     const two = shifter(live, 'Human', 'High Stamina');
     const before = structuredClone(two);
     const skin = availableMoves(two, 'short').find(move => move.label.startsWith('Only Skin Deep'))!;
-    // J5's rest refuses an unanswered or unavailable choice with its own message.
+    // The rest refuses an unanswered or unavailable choice with its own message.
     expect(() => resolveRest(two, 'short', [{ move: skin.id }], { ancestries: live.ancestries }))
       .toThrow('Retained ancestry feature: choose 1 distinct available option');
     expect(() => resolveRest(two, 'short', [{ move: skin.id, choices: { feature: ['High Stamina'] } }], { ancestries: live.ancestries }))
@@ -280,8 +259,8 @@ describe('I6 rest parity', () => {
   });
 });
 
-describe('I6 host batches', () => {
-  it('pins the batches and the sheets v1 leaves for the host', async () => {
+describe('host batches', () => {
+  it('pins the batches and the sheets replaceAncestry leaves for the host', async () => {
     const scenarios: unknown[] = [];
     for (const [name, from, kept, rule, answers, testing] of [
       ['Change Shape: Human to Giant (HP and Stress grants)', 'Human', 'High Stamina', 'action-change-ancestry', [['Giant'], ['Endurance']], false],
@@ -294,7 +273,7 @@ describe('I6 host batches', () => {
       c.effects.push({ id: 'held', name: 'Held', kind: 'buff', until: 'rest', source: kept, modifiers: [] } as never);
       const start = structuredClone(c);
       const run = await runSheet(c, rule === 'action-change-ancestry' ? 'Change Shape' : 'Only Skin Deep', rule, answers.map(answer => [...answer]));
-      // v1's replaceAncestry alone: the host then gives a new v2 row its instance ID (AncestryReplacementTest checks it).
+      // replaceAncestry alone: the host then gives a new v2 row its instance ID (AncestryReplacementTest checks it).
       const expected = structuredClone(start);
       for (const op of run.batch!.operations.filter(item => item.type === 'replaceAncestry'))
         replaceAncestry(live.ancestries, expected, op.ancestry as string, op.feature as string);
@@ -309,7 +288,7 @@ describe('I6 host batches', () => {
 
 // ---- reuse: a differently named source with other values ----
 
-describe('I6 reuse', () => {
+describe('reuse', () => {
   it('"Mask of Many Faces" (an item) wears the first feature of any other served ancestry', async () => {
     const mask: Automation = { rules: [{ id: 'wear', label: 'Wear another face', trigger: { type: 'action' }, steps: [
       { type: 'choose', prompt: 'Face', as: 'face', min: 1, max: 1, optionsFrom: { collection: { expr: 'ancestries()' }, item: 'name',
@@ -327,7 +306,7 @@ describe('I6 reuse', () => {
     expect(run.requests[0].options.map(option => option.id)).not.toContain('Human');
     expect(run.lines).toEqual(['changed ancestry to Faerie - Luckbender']);
     const expected = structuredClone(c);
-    replaceAncestry(v1.ancestries, expected, 'Faerie', 'Luckbender');
+    replaceAncestry(live.ancestries, expected, 'Faerie', 'Luckbender');
     applyBatch(c, run.batch!);
     expect(c.heritage.map(row => row.name)).toEqual(expected.heritage.map(row => row.name));
     expect(c.ancestryFeature).toBe('Luckbender');

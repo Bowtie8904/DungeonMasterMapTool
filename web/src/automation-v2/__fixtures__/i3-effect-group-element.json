@@ -1,0 +1,32 @@
+{
+ "channelAction": {
+  "rules": [
+   {
+    "id": "action-channel",
+    "label": "Channel Fire",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Channeling: Fire",
+       "name": "Channeling: Fire",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "group": "channel"
+      }
+     }
+    ],
+    "texts": {
+     "button": "Channel Fire",
+     "reportTitle": "{source} - Channel Fire"
+    }
+   }
+  ]
+ }
+}
