@@ -229,6 +229,50 @@ final class EditingHosts {
         };
     }
 
+    static GroupSelection.Host groupSelection(DungeonMasterMapToolApplication app) {
+        return new GroupSelection.Host() {
+            @Override
+            public boolean canvasInteractionInProgress() {
+                return app.canvas.interactionInProgress();
+            }
+
+            @Override
+            public boolean playerLaserActive() {
+                return app.playerWindow.laserActive;
+            }
+
+            @Override
+            public void finishPlayerViewportDrag() {
+                app.playerViewport.finishPlayerViewportDrag();
+            }
+
+            @Override
+            public void updateWorkspaceLighting() {
+                app.updateWorkspaceLighting();
+            }
+
+            @Override
+            public boolean remoteReplica() {
+                return app.remoteWorkspace.remoteWorkspaceReplica != null;
+            }
+
+            @Override
+            public void inputHappened() {
+                app.lastInputNanos = System.nanoTime();
+            }
+
+            @Override
+            public void renderDm() {
+                app.renderDm();
+            }
+
+            @Override
+            public void renderPlayer() {
+                app.playerWindow.renderPlayer();
+            }
+        };
+    }
+
     static TextEditing.Host text(DungeonMasterMapToolApplication app) {
         return new TextEditing.Host() {
             @Override

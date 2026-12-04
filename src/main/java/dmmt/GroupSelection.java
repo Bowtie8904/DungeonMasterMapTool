@@ -1,5 +1,8 @@
 package dmmt;
 
+import dmmt.render.CanvasMapRenderer;
+import dmmt.app.editor.EditorHistory;
+import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorMath;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
@@ -26,7 +29,18 @@ import javafx.scene.input.KeyEvent;
  * <p>Runs on the JavaFX application thread; edits are recorded through the editor history.
  */
 final class GroupSelection {
-    private final DungeonMasterMapToolApplication app;
+    private final EditorState state;
+    private final EditorHistory history;
+    private final CanvasMapRenderer renderer;
+    private final DmMapView view;
+    private final MapPointer pointer;
+    private final StatusReporter reporter;
+    private final TokenEditing tokenEditing;
+    private final LightEditing lightEditing;
+    private final TextEditing textEditing;
+    private final OverlayEditing overlayEditing;
+    private final ImageLayerEditing imageLayers;
+    private final Host host;
     boolean draggingGroup;
     double groupLastX;
     double groupLastY;
@@ -42,8 +56,44 @@ final class GroupSelection {
     double marqueeCurrentY;
     double groupPressX;
     double groupPressY;
-    GroupSelection(DungeonMasterMapToolApplication app) {
-        this.app = app;
+    /** What the group selection needs from the rest of the editor. */
+    interface Host {
+        /** A mouse gesture on the map canvas is under way. */
+        boolean canvasInteractionInProgress();
+
+        /** The laser pointer is drawing on the player view. */
+        boolean playerLaserActive();
+
+        void finishPlayerViewportDrag();
+
+        /** Recomputes lighting and line of sight after lights or tokens moved. */
+        void updateWorkspaceLighting();
+
+        /** This editor is a DM Link client working on the host's map. */
+        boolean remoteReplica();
+
+        /** Marks user input now, so the frame loop keeps the full frame rate. */
+        void inputHappened();
+
+        void renderDm();
+
+        void renderPlayer();
+    }
+
+    GroupSelection(EditingContext context, TokenEditing tokenEditing, LightEditing lightEditing,
+                   TextEditing textEditing, OverlayEditing overlayEditing, ImageLayerEditing imageLayers, Host host) {
+        this.state = context.state();
+        this.history = context.history();
+        this.renderer = context.renderer();
+        this.view = context.view();
+        this.pointer = context.pointer();
+        this.reporter = context.reporter();
+        this.tokenEditing = tokenEditing;
+        this.lightEditing = lightEditing;
+        this.textEditing = textEditing;
+        this.overlayEditing = overlayEditing;
+        this.imageLayers = imageLayers;
+        this.host = host;
     }
 
     static String groupKey(String kind, String id) {
@@ -52,7 +102,7 @@ final class GroupSelection {
 
     void clearGroup() {
         finishNudge();
-        app.state.getGroupKeys().clear();
+        state.getGroupKeys().clear();
         draggingGroup = false;
         marqueeActive = false;
         groupStartPositions = null;
@@ -61,67 +111,67 @@ final class GroupSelection {
 
     void clearSingleSelection() {
         finishNudge();
-        app.state.setSelectedTokenId(null);
-        app.state.setSelectedLight(null);
-        app.state.setSelectedTextId(null);
-        app.state.setSelectedOverlayId(null);
-        app.state.setSelectedLayer(null);
+        state.setSelectedTokenId(null);
+        state.setSelectedLight(null);
+        state.setSelectedTextId(null);
+        state.setSelectedOverlayId(null);
+        state.setSelectedLayer(null);
     }
 
     /** Drops group members that no longer exist (deleted, undone, or image layers that got locked). */
     void pruneGroup() {
-        app.state.getGroupKeys().removeIf(key -> groupBounds(key) == null);
+        state.getGroupKeys().removeIf(key -> groupBounds(key) == null);
     }
 
     void seedGroupFromSingleSelection() {
-        if (app.tokenEditing.findToken(app.state.getSelectedTokenId()) != null) app.state.getGroupKeys().add(groupKey("token", app.state.getSelectedTokenId()));
-        if (app.state.getSelectedLight() != null && app.lightEditing.findLightById(app.state.getSelectedLight().getId()) != null) {
-            app.state.getGroupKeys().add(groupKey("light", app.state.getSelectedLight().getId()));
+        if (tokenEditing.findToken(state.getSelectedTokenId()) != null) state.getGroupKeys().add(groupKey("token", state.getSelectedTokenId()));
+        if (state.getSelectedLight() != null && lightEditing.findLightById(state.getSelectedLight().getId()) != null) {
+            state.getGroupKeys().add(groupKey("light", state.getSelectedLight().getId()));
         }
-        if (app.textEditing.findTextBox(app.state.getSelectedTextId()) != null) {
-            app.state.getGroupKeys().add(groupKey("text", app.state.getSelectedTextId()));
+        if (textEditing.findTextBox(state.getSelectedTextId()) != null) {
+            state.getGroupKeys().add(groupKey("text", state.getSelectedTextId()));
         }
-        if (app.overlayEditing.findOverlay(app.state.getSelectedOverlayId()) != null) {
-            app.state.getGroupKeys().add(groupKey("overlay", app.state.getSelectedOverlayId()));
+        if (overlayEditing.findOverlay(state.getSelectedOverlayId()) != null) {
+            state.getGroupKeys().add(groupKey("overlay", state.getSelectedOverlayId()));
         }
-        if (app.state.getSelectedLayer() != null && !app.imageLayers.isImageLayerLocked() && app.imageLayers.findLayerById(app.state.getSelectedLayer().getId()) != null) {
-            app.state.getGroupKeys().add(groupKey("layer", app.state.getSelectedLayer().getId()));
+        if (state.getSelectedLayer() != null && !imageLayers.isImageLayerLocked() && imageLayers.findLayerById(state.getSelectedLayer().getId()) != null) {
+            state.getGroupKeys().add(groupKey("layer", state.getSelectedLayer().getId()));
         }
     }
 
     /** Topmost selectable item under the point, in the same priority order as single selection. */
     String pickGroupKey(double worldX, double worldY, double zoom) {
-        DmProject.TokenInstance token = app.tokenEditing.pickToken(worldX, worldY);
+        DmProject.TokenInstance token = tokenEditing.pickToken(worldX, worldY);
         if (token != null) return groupKey("token", token.getId());
-        DmProject.LightSource light = app.lightEditing.pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, zoom));
+        DmProject.LightSource light = lightEditing.pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / Math.max(0.01, zoom));
         if (light != null) {
             return groupKey("light", light.getId());
         }
-        DmProject.TextBox box = app.textEditing.pickTextBox(worldX, worldY);
+        DmProject.TextBox box = textEditing.pickTextBox(worldX, worldY);
         if (box != null) {
             return groupKey("text", box.getId());
         }
-        DmProject.OverlayShape overlay = app.overlayEditing.pickOverlay(worldX, worldY, zoom);
+        DmProject.OverlayShape overlay = overlayEditing.pickOverlay(worldX, worldY, zoom);
         if (overlay != null) {
             return groupKey("overlay", overlay.getId());
         }
-        DmProject.ImageLayer layer = app.imageLayers.isImageLayerLocked() ? null : app.imageLayers.pickTopmostLayer(worldX, worldY);
+        DmProject.ImageLayer layer = imageLayers.isImageLayerLocked() ? null : imageLayers.pickTopmostLayer(worldX, worldY);
         return layer == null ? null : groupKey("layer", layer.getId());
     }
 
     boolean onSingleSelectionHandle(double worldX, double worldY, double zoom) {
-        if (app.tokenEditing.onTokenHandle(app.tokenEditing.findToken(app.state.getSelectedTokenId()), worldX, worldY, zoom)
-                || app.tokenEditing.onTokenRotationHandle(app.tokenEditing.findToken(app.state.getSelectedTokenId()), worldX, worldY, zoom)) return true;
-        DmProject.TextBox text = app.state.getProject().isTextLayerVisible() ? app.textEditing.findTextBox(app.state.getSelectedTextId()) : null;
-        if (text != null && app.textEditing.pickTextHandle(text, worldX, worldY, zoom) >= 0) {
+        if (tokenEditing.onTokenHandle(tokenEditing.findToken(state.getSelectedTokenId()), worldX, worldY, zoom)
+                || tokenEditing.onTokenRotationHandle(tokenEditing.findToken(state.getSelectedTokenId()), worldX, worldY, zoom)) return true;
+        DmProject.TextBox text = state.getProject().isTextLayerVisible() ? textEditing.findTextBox(state.getSelectedTextId()) : null;
+        if (text != null && textEditing.pickTextHandle(text, worldX, worldY, zoom) >= 0) {
             return true;
         }
-        if (app.overlayEditing.isOnOverlayHandle(app.overlayEditing.findOverlay(app.state.getSelectedOverlayId()), worldX, worldY, zoom)) {
+        if (overlayEditing.isOnOverlayHandle(overlayEditing.findOverlay(state.getSelectedOverlayId()), worldX, worldY, zoom)) {
             return true;
         }
-        return app.state.getSelectedLayer() != null && !app.imageLayers.isImageLayerLocked()
-                && EditorMath.distance(worldX, worldY, app.state.getSelectedLayer().getX() + app.state.getSelectedLayer().getWidth(),
-                app.state.getSelectedLayer().getY() + app.state.getSelectedLayer().getHeight()) < Tuning.LAYER_HANDLE_RADIUS.get() / Math.max(0.01, zoom);
+        return state.getSelectedLayer() != null && !imageLayers.isImageLayerLocked()
+                && EditorMath.distance(worldX, worldY, state.getSelectedLayer().getX() + state.getSelectedLayer().getWidth(),
+                state.getSelectedLayer().getY() + state.getSelectedLayer().getHeight()) < Tuning.LAYER_HANDLE_RADIUS.get() / Math.max(0.01, zoom);
     }
 
     /** Handles Select-tool presses for group selection; returns true when the press was consumed. */
@@ -132,25 +182,25 @@ final class GroupSelection {
             if (hit == null) {
                 return true;
             }
-            if (app.state.getGroupKeys().isEmpty()) {
+            if (state.getGroupKeys().isEmpty()) {
                 seedGroupFromSingleSelection();
             }
-            if (!app.state.getGroupKeys().remove(hit)) {
-                app.state.getGroupKeys().add(hit);
+            if (!state.getGroupKeys().remove(hit)) {
+                state.getGroupKeys().add(hit);
             }
             clearSingleSelection();
-            app.status(app.state.getGroupKeys().size() + " selected. Drag to move, Del to delete, Ctrl+click to add or remove.");
+            reporter.status(state.getGroupKeys().size() + " selected. Drag to move, Del to delete, Ctrl+click to add or remove.");
             return true;
         }
-        if (!app.state.getGroupKeys().isEmpty()) {
-            if (hit != null && app.state.getGroupKeys().contains(hit)) {
+        if (!state.getGroupKeys().isEmpty()) {
+            if (hit != null && state.getGroupKeys().contains(hit)) {
                 draggingGroup = true;
                 groupLastX = worldX;
                 groupLastY = worldY;
                 groupPressX = worldX;
                 groupPressY = worldY;
                 groupStartPositions = captureGroupPositions();
-                groupFogBefore = app.tokenEditing.movesFogLight(app.state.getGroupKeys()) ? app.editorHistory.snapshotFog() : null;
+                groupFogBefore = tokenEditing.movesFogLight(state.getGroupKeys()) ? history.snapshotFog() : null;
                 return true;
             }
             clearGroup();
@@ -174,30 +224,30 @@ final class GroupSelection {
     double[] groupPosition(String key) {
         String id = keyId(key);
         if (key.startsWith("token:")) {
-            DmProject.TokenInstance token = app.tokenEditing.findToken(id);
+            DmProject.TokenInstance token = tokenEditing.findToken(id);
             return token == null ? null : new double[]{token.getX(), token.getY()};
         }
         if (key.startsWith("light:")) {
-            DmProject.LightSource light = app.lightEditing.findLightById(id);
+            DmProject.LightSource light = lightEditing.findLightById(id);
             return light == null ? null : new double[]{light.getX(), light.getY()};
         }
         if (key.startsWith("text:")) {
-            DmProject.TextBox box = app.textEditing.findTextBox(id);
+            DmProject.TextBox box = textEditing.findTextBox(id);
             return box == null ? null : box.isRoomLabel()
                     ? new double[]{box.getX(), box.getY(), box.isRoomLabelAnchored() ? 1 : 0,
                     box.getRoomLabelCenterX(), box.getRoomLabelCenterY()}
                     : new double[]{box.getX(), box.getY()};
         }
         if (key.startsWith("overlay:")) {
-            DmProject.OverlayShape shape = app.overlayEditing.findOverlay(id);
+            DmProject.OverlayShape shape = overlayEditing.findOverlay(id);
             return shape == null ? null : new double[]{shape.getX(), shape.getY()};
         }
-        DmProject.ImageLayer layer = app.imageLayers.findLayerById(id);
+        DmProject.ImageLayer layer = imageLayers.findLayerById(id);
         return layer == null ? null : new double[]{layer.getX(), layer.getY()};
     }
 
     Map<String, double[]> captureGroupPositions() {
-        return capturePositions(app.state.getGroupKeys());
+        return capturePositions(state.getGroupKeys());
     }
 
     Map<String, double[]> capturePositions(Set<String> keys) {
@@ -212,7 +262,7 @@ final class GroupSelection {
     }
 
     void moveGroupBy(double dx, double dy) {
-        for (String key : app.state.getGroupKeys()) {
+        for (String key : state.getGroupKeys()) {
             double[] p = groupPosition(key);
             if (p != null) {
                 moveGroupItemTo(key, p[0] + dx, p[1] + dy);
@@ -223,16 +273,16 @@ final class GroupSelection {
     void moveGroupItemTo(String key, double x, double y) {
         String id = keyId(key);
         if (key.startsWith("token:")) {
-            DmProject.TokenInstance token = app.tokenEditing.findToken(id);
+            DmProject.TokenInstance token = tokenEditing.findToken(id);
             if (token != null) { token.setX(x); token.setY(y); }
         } else if (key.startsWith("light:")) {
-            DmProject.LightSource light = app.lightEditing.findLightById(id);
+            DmProject.LightSource light = lightEditing.findLightById(id);
             if (light != null) {
                 light.setX(x);
                 light.setY(y);
             }
         } else if (key.startsWith("text:")) {
-            DmProject.TextBox box = app.textEditing.findTextBox(id);
+            DmProject.TextBox box = textEditing.findTextBox(id);
             if (box != null) {
                 if (!EditorMath.same(box.getX(), x) || !EditorMath.same(box.getY(), y)) {
                     box.setRoomLabelAnchored(false);
@@ -241,12 +291,12 @@ final class GroupSelection {
                 box.setY(y);
             }
         } else if (key.startsWith("overlay:")) {
-            DmProject.OverlayShape shape = app.overlayEditing.findOverlay(id);
+            DmProject.OverlayShape shape = overlayEditing.findOverlay(id);
             if (shape != null) {
-                app.overlayEditing.translateOverlay(shape, x - shape.getX(), y - shape.getY());
+                overlayEditing.translateOverlay(shape, x - shape.getX(), y - shape.getY());
             }
         } else {
-            DmProject.ImageLayer layer = app.imageLayers.findLayerById(id);
+            DmProject.ImageLayer layer = imageLayers.findLayerById(id);
             if (layer != null) {
                 layer.setX(x);
                 layer.setY(y);
@@ -273,7 +323,7 @@ final class GroupSelection {
             return now != null && !Arrays.equals(e.getValue(), now);
         });
         if (!changed) {
-            FogMask.Snapshot fogAfter = fogBefore == null ? null : app.editorHistory.snapshotFog();
+            FogMask.Snapshot fogAfter = fogBefore == null ? null : history.snapshotFog();
             if (fogAfter == null || fogBefore.sameBits(fogAfter)) {
                 return;
             }
@@ -281,16 +331,16 @@ final class GroupSelection {
         Runnable redo = () -> after.forEach(this::restoreGroupPosition);
         Runnable undo = () -> before.forEach(this::restoreGroupPosition);
         if (fogBefore != null) {
-            app.editorHistory.recordWithFog("Move selection", fogBefore, redo, undo);
+            history.recordWithFog("Move selection", fogBefore, redo, undo);
         } else {
-            app.editorHistory.record("Move selection", redo, undo);
+            history.record("Move selection", redo, undo);
         }
     }
 
     void restoreGroupPosition(String key, double[] position) {
         moveGroupItemTo(key, position[0], position[1]);
         if (key.startsWith("text:") && position.length >= 5) {
-            DmProject.TextBox box = app.textEditing.findTextBox(keyId(key));
+            DmProject.TextBox box = textEditing.findTextBox(keyId(key));
             if (box != null) {
                 box.setRoomLabelAnchored(position[2] != 0);
                 box.setRoomLabelCenterX(position[3]);
@@ -300,20 +350,20 @@ final class GroupSelection {
     }
 
     Set<String> selectedMovementKeys() {
-        Set<String> keys = new LinkedHashSet<>(app.state.getGroupKeys());
+        Set<String> keys = new LinkedHashSet<>(state.getGroupKeys());
         if (keys.isEmpty()) {
-            if (app.state.getSelectedTokenId() != null) keys.add(groupKey("token", app.state.getSelectedTokenId()));
-            if (app.state.getSelectedLight() != null) {
-                keys.add(groupKey("light", app.state.getSelectedLight().getId()));
+            if (state.getSelectedTokenId() != null) keys.add(groupKey("token", state.getSelectedTokenId()));
+            if (state.getSelectedLight() != null) {
+                keys.add(groupKey("light", state.getSelectedLight().getId()));
             }
-            if (app.state.getSelectedTextId() != null) {
-                keys.add(groupKey("text", app.state.getSelectedTextId()));
+            if (state.getSelectedTextId() != null) {
+                keys.add(groupKey("text", state.getSelectedTextId()));
             }
-            if (app.state.getSelectedOverlayId() != null) {
-                keys.add(groupKey("overlay", app.state.getSelectedOverlayId()));
+            if (state.getSelectedOverlayId() != null) {
+                keys.add(groupKey("overlay", state.getSelectedOverlayId()));
             }
-            if (app.state.getSelectedLayer() != null) {
-                keys.add(groupKey("layer", app.state.getSelectedLayer().getId()));
+            if (state.getSelectedLayer() != null) {
+                keys.add(groupKey("layer", state.getSelectedLayer().getId()));
             }
         }
         keys.removeIf(key -> groupBounds(key) == null);
@@ -325,13 +375,13 @@ final class GroupSelection {
         if (code != KeyCode.UP && code != KeyCode.DOWN && code != KeyCode.LEFT && code != KeyCode.RIGHT) {
             return;
         }
-        if (app.mapView.dmCanvas.getScene() == null || app.mapView.dmCanvas.getScene().getFocusOwner() != app.mapView.dmCanvas
-                || (app.mapView.dmCanvas.getScene().getWindow() != null && !app.mapView.dmCanvas.getScene().getWindow().isFocused())
+        if (view.dmCanvas.getScene() == null || view.dmCanvas.getScene().getFocusOwner() != view.dmCanvas
+                || (view.dmCanvas.getScene().getWindow() != null && !view.dmCanvas.getScene().getWindow().isFocused())
                 || event.isControlDown() || event.isAltDown() || event.isMetaDown()
-                || app.textEditing.editingTextId != null
-                || (app.textEditing.textEditor != null && app.textEditing.textEditor.isShowing())
-                || app.canvas.interactionInProgress() || draggingGroup || marqueeActive || app.pointer.canvasMouseDown
-                || app.pointer.pingArmed || app.playerWindow.laserActive || app.pointer.laserToolActive) {
+                || textEditing.editingTextId != null
+                || (textEditing.textEditor != null && textEditing.textEditor.isShowing())
+                || host.canvasInteractionInProgress() || draggingGroup || marqueeActive || pointer.canvasMouseDown
+                || pointer.pingArmed || host.playerLaserActive() || pointer.laserToolActive) {
             return;
         }
         Set<String> keys = selectedMovementKeys();
@@ -343,10 +393,10 @@ final class GroupSelection {
         }
         if (nudgeStartPositions == null) {
             nudgeStartPositions = capturePositions(keys);
-            nudgeFogBefore = app.tokenEditing.movesFogLight(keys) ? app.editorHistory.snapshotFog() : null;
+            nudgeFogBefore = tokenEditing.movesFogLight(keys) ? history.snapshotFog() : null;
         }
         nudgeArrowKeys.add(code);
-        double step = app.state.getProject().getMap().getGrid().getPixelsPerCell() * (event.isShiftDown() ? 1.0 : 0.1);
+        double step = state.getProject().getMap().getGrid().getPixelsPerCell() * (event.isShiftDown() ? 1.0 : 0.1);
         double dx = code == KeyCode.LEFT ? -step : code == KeyCode.RIGHT ? step : 0;
         double dy = code == KeyCode.UP ? -step : code == KeyCode.DOWN ? step : 0;
         for (String key : keys) {
@@ -354,13 +404,13 @@ final class GroupSelection {
             moveGroupItemTo(key, position[0] + dx, position[1] + dy);
         }
         // Rotation transforms the model itself; world axes already match the displayed DM axes.
-        app.updateWorkspaceLighting();
-        if (app.remoteWorkspace.remoteWorkspaceReplica == null) {
-            app.editorHistory.bumpVersion();
+        host.updateWorkspaceLighting();
+        if (!host.remoteReplica()) {
+            history.bumpVersion();
         }
-        app.lastInputNanos = System.nanoTime();
-        app.renderDm();
-        app.playerWindow.renderPlayer();
+        host.inputHappened();
+        host.renderDm();
+        host.renderPlayer();
         event.consume();
     }
 
@@ -376,36 +426,36 @@ final class GroupSelection {
     }
 
     void deleteGroup() {
-        app.textEditing.commitTextEdit();
-        List<String> keys = new ArrayList<>(app.state.getGroupKeys());
+        textEditing.commitTextEdit();
+        List<String> keys = new ArrayList<>(state.getGroupKeys());
         Map<String, Object> backups = new LinkedHashMap<>();
         for (String key : keys) {
             String id = keyId(key);
             if (key.startsWith("token:")) {
-                backups.put(key, TokenEditing.cloneToken(app.tokenEditing.findToken(id)));
+                backups.put(key, TokenEditing.cloneToken(tokenEditing.findToken(id)));
             } else if (key.startsWith("light:")) {
-                backups.put(key, LightEditing.cloneLight(app.lightEditing.findLightById(id)));
+                backups.put(key, LightEditing.cloneLight(lightEditing.findLightById(id)));
             } else if (key.startsWith("text:")) {
-                backups.put(key, app.textEditing.cloneText(app.textEditing.findTextBox(id)));
+                backups.put(key, textEditing.cloneText(textEditing.findTextBox(id)));
             } else if (key.startsWith("overlay:")) {
-                backups.put(key, app.overlayEditing.cloneOverlay(app.overlayEditing.findOverlay(id)));
+                backups.put(key, overlayEditing.cloneOverlay(overlayEditing.findOverlay(id)));
             } else {
-                backups.put(key, ImageLayerEditing.cloneLayer(app.imageLayers.findLayerById(id)));
+                backups.put(key, ImageLayerEditing.cloneLayer(imageLayers.findLayerById(id)));
             }
         }
         Runnable redo = () -> {
             for (String key : keys) {
                 String id = keyId(key);
                 if (key.startsWith("token:")) {
-                    app.tokenEditing.applyTokenState(id, null);
+                    tokenEditing.applyTokenState(id, null);
                 } else if (key.startsWith("light:")) {
-                    app.state.getProject().getLighting().getLights().removeIf(l -> id.equals(l.getId()));
+                    state.getProject().getLighting().getLights().removeIf(l -> id.equals(l.getId()));
                 } else if (key.startsWith("text:")) {
-                    app.textEditing.applyTextState(id, null);
+                    textEditing.applyTextState(id, null);
                 } else if (key.startsWith("overlay:")) {
-                    app.overlayEditing.applyOverlayState(id, null);
+                    overlayEditing.applyOverlayState(id, null);
                 } else {
-                    app.state.getProject().getImageLayers().removeIf(l -> id.equals(l.getId()));
+                    state.getProject().getImageLayers().removeIf(l -> id.equals(l.getId()));
                 }
             }
             clearGroup();
@@ -416,68 +466,68 @@ final class GroupSelection {
                 String key = entry.getKey();
                 String id = keyId(key);
                 if (key.startsWith("token:")) {
-                    app.tokenEditing.applyTokenState(id, (DmProject.TokenInstance) entry.getValue());
+                    tokenEditing.applyTokenState(id, (DmProject.TokenInstance) entry.getValue());
                 } else if (key.startsWith("light:")) {
-                    if (app.lightEditing.findLightById(id) == null) {
-                        app.state.getProject().getLighting().getLights().add(LightEditing.cloneLight((DmProject.LightSource) entry.getValue()));
+                    if (lightEditing.findLightById(id) == null) {
+                        state.getProject().getLighting().getLights().add(LightEditing.cloneLight((DmProject.LightSource) entry.getValue()));
                     }
                 } else if (key.startsWith("text:")) {
-                    app.textEditing.applyTextState(id, (DmProject.TextBox) entry.getValue());
+                    textEditing.applyTextState(id, (DmProject.TextBox) entry.getValue());
                 } else if (key.startsWith("overlay:")) {
-                    app.overlayEditing.applyOverlayState(id, (DmProject.OverlayShape) entry.getValue());
-                } else if (app.imageLayers.findLayerById(id) == null) {
-                    app.state.getProject().getImageLayers().add(ImageLayerEditing.cloneLayer((DmProject.ImageLayer) entry.getValue()));
+                    overlayEditing.applyOverlayState(id, (DmProject.OverlayShape) entry.getValue());
+                } else if (imageLayers.findLayerById(id) == null) {
+                    state.getProject().getImageLayers().add(ImageLayerEditing.cloneLayer((DmProject.ImageLayer) entry.getValue()));
                 }
             }
-            app.state.getGroupKeys().clear();
-            app.state.getGroupKeys().addAll(keys);
+            state.getGroupKeys().clear();
+            state.getGroupKeys().addAll(keys);
         };
         int count = keys.size();
-        app.editorHistory.executeWithFog("Delete selection", redo, undo);
-        app.status("Deleted " + count + " selected items.");
+        history.executeWithFog("Delete selection", redo, undo);
+        reporter.status("Deleted " + count + " selected items.");
     }
 
     /** World bounds {minX, minY, maxX, maxY} of a group member, or null when it no longer exists / is not selectable. */
     double[] groupBounds(String key) {
         String id = keyId(key);
         if (key.startsWith("token:")) {
-            DmProject.TokenInstance token = app.tokenEditing.findToken(id);
+            DmProject.TokenInstance token = tokenEditing.findToken(id);
             if (token == null) return null;
-            double r = TokenGeometry.halfExtent(app.state.getProject(), token);
+            double r = TokenGeometry.halfExtent(state.getProject(), token);
             return new double[]{token.getX() - r, token.getY() - r, token.getX() + r, token.getY() + r};
         }
         if (key.startsWith("light:")) {
-            DmProject.LightSource light = app.lightEditing.findLightById(id);
+            DmProject.LightSource light = lightEditing.findLightById(id);
             return light == null ? null : new double[]{light.getX(), light.getY(), light.getX(), light.getY()};
         }
         if (key.startsWith("text:")) {
-            DmProject.TextBox box = app.state.getProject().isTextLayerVisible() ? app.textEditing.findTextBox(id) : null;
+            DmProject.TextBox box = state.getProject().isTextLayerVisible() ? textEditing.findTextBox(id) : null;
             return box == null ? null
                     : new double[]{box.getX(), box.getY(), box.getX() + box.getWidth(), box.getY() + box.getHeight()};
         }
         if (key.startsWith("overlay:")) {
-            DmProject.OverlayShape shape = app.overlayEditing.findOverlay(id);
+            DmProject.OverlayShape shape = overlayEditing.findOverlay(id);
             if (shape == null) {
                 return null;
             }
             HistoryFeedback.Target bounds = HistoryFeedback.overlayBounds(shape);
             return bounds == null ? null : new double[]{bounds.x1(), bounds.y1(), bounds.x2(), bounds.y2()};
         }
-        DmProject.ImageLayer layer = app.imageLayers.isImageLayerLocked() ? null : app.imageLayers.findLayerById(id);
+        DmProject.ImageLayer layer = imageLayers.isImageLayerLocked() ? null : imageLayers.findLayerById(id);
         return layer == null ? null
                 : new double[]{layer.getX(), layer.getY(), layer.getX() + layer.getWidth(), layer.getY() + layer.getHeight()};
     }
 
     void selectInMarquee() {
-        double zoom = Math.max(0.01, app.state.getProject().getViews().getDmCamera().getZoom());
+        double zoom = Math.max(0.01, state.getProject().getViews().getDmCamera().getZoom());
         if (Math.abs(marqueeCurrentX - marqueeStartX) < Tuning.MARQUEE_MIN_DRAG.get() / zoom
                 && Math.abs(marqueeCurrentY - marqueeStartY) < Tuning.MARQUEE_MIN_DRAG.get() / zoom) {
             return;
         }
-        app.state.getGroupKeys().clear();
-        app.state.getGroupKeys().addAll(keysInMarquee());
-        if (!app.state.getGroupKeys().isEmpty()) {
-            app.status(app.state.getGroupKeys().size() + " selected. Drag to move, Del to delete, Ctrl+click to add or remove.");
+        state.getGroupKeys().clear();
+        state.getGroupKeys().addAll(keysInMarquee());
+        if (!state.getGroupKeys().isEmpty()) {
+            reporter.status(state.getGroupKeys().size() + " selected. Drag to move, Del to delete, Ctrl+click to add or remove.");
         }
     }
 
@@ -487,11 +537,11 @@ final class GroupSelection {
         double minY = Math.min(marqueeStartY, marqueeCurrentY);
         double maxY = Math.max(marqueeStartY, marqueeCurrentY);
         List<String> candidates = new ArrayList<>();
-        app.state.getProject().getTokens().forEach(t -> candidates.add(groupKey("token", t.getId())));
-        app.state.getProject().getLighting().getLights().forEach(l -> candidates.add(groupKey("light", l.getId())));
-        app.state.getProject().getTextBoxes().forEach(t -> candidates.add(groupKey("text", t.getId())));
-        app.state.getProject().getOverlays().forEach(o -> candidates.add(groupKey("overlay", o.getId())));
-        app.state.getProject().getImageLayers().forEach(l -> candidates.add(groupKey("layer", l.getId())));
+        state.getProject().getTokens().forEach(t -> candidates.add(groupKey("token", t.getId())));
+        state.getProject().getLighting().getLights().forEach(l -> candidates.add(groupKey("light", l.getId())));
+        state.getProject().getTextBoxes().forEach(t -> candidates.add(groupKey("text", t.getId())));
+        state.getProject().getOverlays().forEach(o -> candidates.add(groupKey("overlay", o.getId())));
+        state.getProject().getImageLayers().forEach(l -> candidates.add(groupKey("layer", l.getId())));
         List<String> result = new ArrayList<>();
         for (String key : candidates) {
             double[] b = groupBounds(key);
@@ -515,8 +565,8 @@ final class GroupSelection {
             return;
         }
         double zoom = camera.getZoom();
-        double x = app.renderer.worldToScreenX(b[0], w, camera);
-        double y = app.renderer.worldToScreenY(b[1], h, camera);
+        double x = renderer.worldToScreenX(b[0], w, camera);
+        double y = renderer.worldToScreenY(b[1], h, camera);
         if (key.startsWith("light:")) {
             gc.strokeOval(x - 14, y - 14, 28, 28);
         } else {
@@ -525,15 +575,15 @@ final class GroupSelection {
     }
 
     void drawGroupSelection(GraphicsContext gc) {
-        DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
-        double w = app.mapView.dmFogCanvas.getWidth();
-        double h = app.mapView.dmFogCanvas.getHeight();
+        DmProject.CameraState camera = state.getProject().getViews().getDmCamera();
+        double w = view.dmFogCanvas.getWidth();
+        double h = view.dmFogCanvas.getHeight();
         double zoom = camera.getZoom();
         gc.setLineDashes(8, 6);
-        if (!app.state.getGroupKeys().isEmpty()) {
+        if (!state.getGroupKeys().isEmpty()) {
             gc.setStroke(Color.YELLOW);
             gc.setLineWidth(1.5);
-            for (String key : app.state.getGroupKeys()) {
+            for (String key : state.getGroupKeys()) {
                 strokeGroupItem(gc, key, camera, w, h);
             }
         }
@@ -541,8 +591,8 @@ final class GroupSelection {
             List<String> inside = keysInMarquee();
             boolean any = !inside.isEmpty();
             Color accent = any ? Color.LIMEGREEN : Color.CYAN;
-            double x = app.renderer.worldToScreenX(Math.min(marqueeStartX, marqueeCurrentX), w, camera);
-            double y = app.renderer.worldToScreenY(Math.min(marqueeStartY, marqueeCurrentY), h, camera);
+            double x = renderer.worldToScreenX(Math.min(marqueeStartX, marqueeCurrentX), w, camera);
+            double y = renderer.worldToScreenY(Math.min(marqueeStartY, marqueeCurrentY), h, camera);
             double rw = Math.abs(marqueeCurrentX - marqueeStartX) * zoom;
             double rh = Math.abs(marqueeCurrentY - marqueeStartY) * zoom;
             gc.setFill(Color.color(accent.getRed(), accent.getGreen(), accent.getBlue(), any ? 0.22 : 0.12));
@@ -565,9 +615,9 @@ final class GroupSelection {
 
     void installNudgeFocusListener(Scene scene) {
         scene.focusOwnerProperty().addListener((obs, oldOwner, owner) -> {
-            if (owner != app.mapView.dmCanvas) {
+            if (owner != view.dmCanvas) {
                 finishNudge();
-                app.playerViewport.finishPlayerViewportDrag();
+                host.finishPlayerViewportDrag();
             }
         });
     }
@@ -577,11 +627,11 @@ final class GroupSelection {
      * offsets; otherwise everything follows the pointer.
      */
     void dragGroup(double worldX, double worldY, boolean free) {
-        if (app.state.getGroupKeys().stream().anyMatch(k -> k.startsWith("token:"))) {
+        if (state.getGroupKeys().stream().anyMatch(k -> k.startsWith("token:"))) {
             double[] anchor = groupStartPositions.entrySet().stream()
                     .filter(entry -> entry.getKey().startsWith("token:")).findFirst().orElseThrow().getValue();
-            double dx = app.tokenEditing.snapToken(anchor[0] + worldX - groupPressX, free) - anchor[0];
-            double dy = app.tokenEditing.snapToken(anchor[1] + worldY - groupPressY, free) - anchor[1];
+            double dx = tokenEditing.snapToken(anchor[0] + worldX - groupPressX, free) - anchor[0];
+            double dy = tokenEditing.snapToken(anchor[1] + worldY - groupPressY, free) - anchor[1];
             groupStartPositions.forEach((key, position) -> moveGroupItemTo(key, position[0] + dx, position[1] + dy));
         } else {
             moveGroupBy(worldX - groupLastX, worldY - groupLastY);

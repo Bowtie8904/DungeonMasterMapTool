@@ -621,6 +621,7 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final AutoSave autoSave = new AutoSave(this, mapSession);
     final ImageLayerImport imageImport = new ImageLayerImport(this);
     final MultiLevelController multiLevel = new MultiLevelController(this);
+    final ImageLayerEditing imageLayers = new ImageLayerEditing(editing, EditingHosts.imageLayers(this));
     final WallPortalEditing wallEditing = new WallPortalEditing(editing, EditingHosts.walls(this));
     final OverlayEditing overlayEditing = new OverlayEditing(editing, brushSize, overlayControls, controlsSync);
     final TextEditing textEditing = new TextEditing(editing, preferences, textControls, controlsSync,
@@ -630,7 +631,8 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
             EditingHosts.characterLights(this));
     final TokenEditing tokenEditing = new TokenEditing(editing, lightEditing, textEditing,
             EditingHosts.tokens(this));
-    final GroupSelection groupSelection = new GroupSelection(this);
+    final GroupSelection groupSelection = new GroupSelection(editing, tokenEditing, lightEditing, textEditing,
+            overlayEditing, imageLayers, EditingHosts.groupSelection(this));
     final SelectionClipboard clipboard = new SelectionClipboard(editing, groupSelection, tokenEditing, lightEditing,
             textEditing, overlayEditing);
     final RemoteSessionCoordinator remoteSession = new RemoteSessionCoordinator(this);
@@ -644,7 +646,6 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final AtmosphereControls atmosphere = new AtmosphereControls(this);
     final ControlsPanel controls = new ControlsPanel(this);
     final LibraryActions library = new LibraryActions(this);
-    final ImageLayerEditing imageLayers = new ImageLayerEditing(editing, EditingHosts.imageLayers(this));
     final OnlineMeasuring measuring = new OnlineMeasuring(this);
     final MapDropTarget mapDrops = new MapDropTarget(this);
     final MapToolIndicators indicators = new MapToolIndicators(state, new MapToolIndicators.Host() {
