@@ -130,6 +130,40 @@ class MapTagServiceTest {
     // ---- Known tags and scanning ----
 
     @Test
+    void mapSavesSucceedWhileAnotherThreadReadsTheTags() throws Exception {
+        DmProject project = DmProject.builder().build();
+        project.getMap().setTags(List.of("Tavern"));
+        Path file = root.resolve("Inn").resolve("Inn.dmmap");
+        projectService.save(file, project);
+        var stop = new java.util.concurrent.atomic.AtomicBoolean();
+        var readFailure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+        var reads = new java.util.concurrent.atomic.AtomicInteger();
+        Thread reader = new Thread(() -> {
+            while (!stop.get()) {
+                try {
+                    assertEquals(List.of("TAVERN"), tags.readTags(file));
+                    reads.incrementAndGet();
+                } catch (Throwable failure) {
+                    readFailure.set(failure);
+                    return;
+                }
+            }
+        }, "tag-reader");
+        reader.start();
+        try {
+            for (int i = 0; i < 300; i++) {
+                project.getWeather().setIntensity(i % 2 == 0 ? 0.25 : 0.75);
+                projectService.save(file, project);
+            }
+        } finally {
+            stop.set(true);
+            reader.join(10_000);
+        }
+        assertNull(readFailure.get(), () -> "A concurrent tag read failed: " + readFailure.get());
+        assertTrue(reads.get() > 0);
+    }
+
+    @Test
     void knownTagsAreTheDeduplicatedUnionOfTheLibraryIncludingLevels() throws IOException {
         map("Inn", "Tavern", "town");
         Files.createDirectories(root.resolve("Folder"));

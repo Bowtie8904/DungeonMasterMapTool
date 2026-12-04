@@ -154,9 +154,10 @@ public class ProjectService
 
     /**
      * Reads a map file fully into memory under {@link #MAP_FILES}; parsing happens afterwards, so a read on a background
-     * thread (the adjacent-level prefetch, previews) never holds the file while a save replaces it.
+     * thread (the adjacent-level prefetch, previews, the library's tag scan) never holds the file while a save replaces
+     * it.
      */
-    private static byte[] readMapFile(Path mapFile) throws IOException
+    static byte[] readMapFile(Path mapFile) throws IOException
     {
         synchronized (MAP_FILES)
         {

@@ -177,9 +177,13 @@ public class MapTagService {
         }
     }
 
-    /** Streams just {@code map.tags} of a {@code .dmmap} file without parsing fog, images or anything else. */
+    /**
+     * Streams just {@code map.tags} of a {@code .dmmap} file without parsing fog, images or anything else. The file is
+     * read into memory first ({@link ProjectService#readMapFile}), so a long scan never holds it open while a save
+     * replaces it.
+     */
     private List<String> readMapTags(Path mapFile) throws IOException {
-        try (JsonParser parser = mapper.getFactory().createParser(mapFile.toFile())) {
+        try (JsonParser parser = mapper.getFactory().createParser(ProjectService.readMapFile(mapFile))) {
             if (parser.nextToken() != JsonToken.START_OBJECT) {
                 throw new IOException("\"" + mapFile.getFileName() + "\" is not a map file.");
             }
@@ -246,7 +250,7 @@ public class MapTagService {
             for (Path file : files) {
                 Path normalized = file.toAbsolutePath().normalize();
                 if (!originals.containsKey(normalized)) {
-                    originals.put(normalized, Files.readAllBytes(normalized));
+                    originals.put(normalized, ProjectService.readMapFile(normalized));
                 }
             }
         }
