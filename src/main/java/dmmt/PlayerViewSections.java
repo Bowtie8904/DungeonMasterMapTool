@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.remote.RemotePlayerSession;
 import dmmt.render.WeatherType;
 import dmmt.service.Tuning;
@@ -92,7 +93,7 @@ final class PlayerViewSections {
         panel.playerGridToggle.setSelected(app.showPlayerGrid);
         panel.playerGridToggle.setOnAction(e -> {
             app.showPlayerGrid = panel.playerGridToggle.isSelected();
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_PLAYER_SHOW_GRID, app.showPlayerGrid);
+            app.prefs.set(AppPreferences.PLAYER_SHOW_GRID, app.showPlayerGrid);
             app.status(app.showPlayerGrid ? "Player grid shown." : "Player grid hidden.");
         });
         HBox playerRow = panel.row(panel.playerWindowToggle, panel.freezePlayerButton, scaleTest, handoutButton);
@@ -148,17 +149,17 @@ final class PlayerViewSections {
         Icons.tooltip(panel.screenInchesSpinner, "Diagonal of the player screen in inches (used for the 1-inch grid)");
         panel.screenInchesSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
             if (!panel.controlsSync.active && newValue != null) {
-                app.preferences.putDouble(DungeonMasterMapToolApplication.PREF_SCREEN_DIAGONAL_PREFIX + app.playerWindow.selectedScreenIndex(), newValue);
+                app.prefs.set(AppPreferences.screenDiagonalInches(app.playerWindow.selectedScreenIndex()), newValue);
                 LOG.info("Player screen diagonal set to {} in", newValue);
             }
         });
         panel.tileInchesSpinner = panel.createDoubleSpinner(Math.min(Tuning.PLAYER_TILE_INCHES_MIN.get(), Tuning.PLAYER_TILE_INCHES_MAX.get()),
                 Math.max(Tuning.PLAYER_TILE_INCHES_MIN.get(), Tuning.PLAYER_TILE_INCHES_MAX.get()),
-                app.preferences.getDouble(DungeonMasterMapToolApplication.PREF_TILE_INCHES, 1.0), 0.05, 84);
+                app.prefs.get(AppPreferences.TILE_INCHES), 0.05, 84);
         Icons.tooltip(panel.tileInchesSpinner, "Size of one map tile on the player screen in inches");
         panel.tileInchesSpinner.valueProperty().addListener((obs, oldValue, newValue) -> {
             if (!panel.controlsSync.active && newValue != null) {
-                app.preferences.putDouble(DungeonMasterMapToolApplication.PREF_TILE_INCHES, newValue);
+                app.prefs.set(AppPreferences.TILE_INCHES, newValue);
                 LOG.info("Player tile size set to {} in", newValue);
             }
         });

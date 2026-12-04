@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.api.DmControlApi;
 import dmmt.app.BackgroundRunner;
 import dmmt.app.editor.EditorHistory;
@@ -96,30 +97,13 @@ import javafx.scene.input.InputEvent;
  */
 public class DungeonMasterMapToolApplication extends Application implements StatusReporter {
     static final Log LOG = Log.of(DungeonMasterMapToolApplication.class);
-    static final String PREF_PLAYER_SCREEN_INDEX = "player.screenIndex";
-    static final String PREF_SCREEN_DIAGONAL_PREFIX = "player.screenDiagonalInches.";
-    static final String PREF_TILE_INCHES = "player.tileInches";
-    static final String PREF_PLAYER_SHOW_GRID = "player.showGrid";
-    static final String PREF_FPS_TARGET = "render.targetFps";
-    static final String PREF_FPS_ANIMATION = "render.animationFps";
-    static final String PREF_FPS_IDLE = "render.idleFps";
-    static final String PREF_PARTY_PINNED = "ui.party.pinned";
-    static final String PREF_PARTY_SHOW_DISABLED = "ui.party.showDisabled";
-    static final String PREF_LIBRARY_LAST_TAB = "ui.library.lastTab";
-    static final String PREF_ONLINE_LAST_CAMPAIGN = "online.lastCampaign";
-    static final String PREF_ONLINE_RESTORE_LAST_CAMPAIGN = "online.restoreLastCampaign";
-    static final String PREF_LIGHT_FLICKER = "ui.lightFlicker";
-    static final String PREF_EFFECT_ANIMATIONS = "ui.effectAnimations";
-    static final String PREF_FOG_CELLS_PER_GRID = "fog.cellsPerGrid";
-    static final String PREF_FOG_SOFTNESS = "fog.softness";
-    static final String PREF_FOG_FADE = "fog.fadeAnimation";
-    static final String PREF_AUTOSAVE_ENABLED = "autosave.enabled";
-    static final String PREF_AUTOSAVE_MINUTES = "autosave.minutes";
     private static final String APP_ICON_RESOURCE = "/dmmt/icon.png";
     static List<Image> appIcons;
 
     /** Loaded first: it applies the tuning values that the field initializers below already read. */
     final AppSettings preferences = AppSettings.load();
+    /** The values remembered between runs, stored in {@link #preferences}. */
+    final AppPreferences prefs = new AppPreferences(preferences);
     final ProjectService projectService = new ProjectService();
     /** The open map, its files, the active tool and the selection; package-private for tests. */
     final EditorState state = new EditorState();
@@ -176,7 +160,7 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final CompendiumWindow compendiumWindow = new CompendiumWindow();
 
     final DoubleProperty brushSize = new SimpleDoubleProperty(Tuning.BRUSH_DEFAULT.get());
-    boolean showPlayerGrid = preferences.getBoolean(PREF_PLAYER_SHOW_GRID, false);
+    boolean showPlayerGrid = prefs.get(AppPreferences.PLAYER_SHOW_GRID);
     boolean showScaleTestSquare;
     HandoutWindow handoutWindow;
     HandoutWindow retainedLocalHandoutWindow;
@@ -274,10 +258,10 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
 
     /** Fog resolution, softness and fade, the player text rotation and the frame rates from the settings. */
     private void applyRenderPreferences() {
-        FogService.setCellsPerGrid(preferences.getInt(PREF_FOG_CELLS_PER_GRID, FogService.DEFAULT_CELLS_PER_GRID));
-        CanvasMapRenderer.setFogSoftness(preferences.getDouble(PREF_FOG_SOFTNESS, CanvasMapRenderer.DEFAULT_FOG_SOFTNESS));
-        CanvasMapRenderer.setFogFadeEnabled(preferences.getBoolean(PREF_FOG_FADE, true));
-        CanvasMapRenderer.setTextQuarterTurns(Math.floorDiv(preferences.getInt(TextEditing.PREF_TEXT_ROTATION, 0), 90));
+        FogService.setCellsPerGrid(prefs.get(AppPreferences.FOG_CELLS_PER_GRID));
+        CanvasMapRenderer.setFogSoftness(prefs.get(AppPreferences.FOG_SOFTNESS));
+        CanvasMapRenderer.setFogFadeEnabled(prefs.get(AppPreferences.FOG_FADE));
+        CanvasMapRenderer.setTextQuarterTurns(Math.floorDiv(prefs.get(AppPreferences.TEXT_ROTATION), 90));
         frameLoop.loadFrameRates();
     }
 
@@ -617,7 +601,7 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final ImageLayerEditing imageLayers = new ImageLayerEditing(editing, EditingHosts.imageLayers(this));
     final WallPortalEditing wallEditing = new WallPortalEditing(editing, EditingHosts.walls(this));
     final OverlayEditing overlayEditing = new OverlayEditing(editing, brushSize, overlayControls, controlsSync);
-    final TextEditing textEditing = new TextEditing(editing, preferences, textControls, controlsSync,
+    final TextEditing textEditing = new TextEditing(editing, prefs, textControls, controlsSync,
             EditingHosts.text(this));
     final LightEditing lightEditing = new LightEditing(editing, lightingEngine, EditingHosts.lights(this));
     final CharacterLights characterLights = new CharacterLights(editing, lightEditing,

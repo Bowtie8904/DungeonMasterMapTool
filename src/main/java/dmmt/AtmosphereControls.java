@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
 import dmmt.render.CanvasMapRenderer;
@@ -245,7 +246,7 @@ final class AtmosphereControls {
             int cells = (int) Math.round(slider.getValue());
             if (cells != FogService.getCellsPerGrid()) {
                 FogService.setCellsPerGrid(cells);
-                app.preferences.putInt(DungeonMasterMapToolApplication.PREF_FOG_CELLS_PER_GRID, FogService.getCellsPerGrid());
+                app.prefs.set(AppPreferences.FOG_CELLS_PER_GRID, FogService.getCellsPerGrid());
                 app.status("Fog sharpness: " + FogService.getCellsPerGrid() + " cells per tile.");
             }
         };
@@ -274,7 +275,7 @@ final class AtmosphereControls {
         fade.setSelected(CanvasMapRenderer.isFogFadeEnabled());
         fade.setOnAction(e -> {
             CanvasMapRenderer.setFogFadeEnabled(fade.isSelected());
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_FOG_FADE, fade.isSelected());
+            app.prefs.set(AppPreferences.FOG_FADE, fade.isSelected());
             app.lastInputNanos = System.nanoTime();
         });
         Slider slider = new Slider(0, CanvasMapRenderer.maxFogSoftness(), CanvasMapRenderer.getFogSoftness());
@@ -288,7 +289,7 @@ final class AtmosphereControls {
             double softness = Math.round(newValue.doubleValue() * 20) / 20.0;
             value.setText(Math.round(softness * 100) + "%");
             CanvasMapRenderer.setFogSoftness(softness);
-            app.preferences.putDouble(DungeonMasterMapToolApplication.PREF_FOG_SOFTNESS, softness);
+            app.prefs.set(AppPreferences.FOG_SOFTNESS, softness);
             app.lastInputNanos = System.nanoTime();
         });
         FontIcon icon = Icons.icon(MaterialDesignB.BLUR_LINEAR);

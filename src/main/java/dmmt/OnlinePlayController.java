@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.model.DmProject;
 import dmmt.service.Tuning;
 import dmmt.ui.Icons;
@@ -164,15 +165,15 @@ final class OnlinePlayController {
             app.statusFailure("Could not refresh character lights: " + ex.getMessage(), ex);
         }
         app.onlinePanel = new OnlinePlayPanel(app.onlineController, new PanelActions());
-        if (app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_ONLINE_RESTORE_LAST_CAMPAIGN, true)) {
-            app.onlinePanel.restoreCampaign(app.preferences.get(DungeonMasterMapToolApplication.PREF_ONLINE_LAST_CAMPAIGN, ""));
+        if (app.prefs.get(AppPreferences.ONLINE_RESTORE_LAST_CAMPAIGN)) {
+            app.onlinePanel.restoreCampaign(app.prefs.get(AppPreferences.ONLINE_LAST_CAMPAIGN));
         }
         app.onlinePanel.setCampaignMemory(id -> {
-            app.preferences.put(DungeonMasterMapToolApplication.PREF_ONLINE_LAST_CAMPAIGN, id);
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_ONLINE_RESTORE_LAST_CAMPAIGN, true);
+            app.prefs.set(AppPreferences.ONLINE_LAST_CAMPAIGN, id);
+            app.prefs.set(AppPreferences.ONLINE_RESTORE_LAST_CAMPAIGN, true);
         });
         app.onlinePanel.setCampaignCloseHandler(() ->
-                app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_ONLINE_RESTORE_LAST_CAMPAIGN, false));
+                app.prefs.set(AppPreferences.ONLINE_RESTORE_LAST_CAMPAIGN, false));
         app.onlineScroll = app.onlinePanel;
         // The chat page gets messages and card stock over its own socket (docs/dm-chat/protocol.md).
     }

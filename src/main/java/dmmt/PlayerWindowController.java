@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.app.editor.EditorMath;
 import dmmt.log.Log;
 import dmmt.lighting.LightingEngine;
@@ -432,19 +433,19 @@ final class PlayerWindowController {
 
     int selectedScreenIndex() {
         if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
-            return remotePlayerOutput() == null ? app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0)
+            return remotePlayerOutput() == null ? app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX)
                     : remotePlayerOutput().screenIndex();
         }
         int index = app.playerScreenSelector == null ? -1 : app.playerScreenSelector.getSelectionModel().getSelectedIndex();
-        return index >= 0 ? index : app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0);
+        return index >= 0 ? index : app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX);
     }
 
     /** Stored diagonal for the selected screen, or an estimate from the OS-reported DPI. */
     double loadScreenDiagonal() {
         if (app.remoteWorkspace.remoteWorkspaceReplica != null) {
             var output = remotePlayerOutput();
-            int index = output == null ? app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0) : output.screenIndex();
-            double stored = app.preferences.getDouble(DungeonMasterMapToolApplication.PREF_SCREEN_DIAGONAL_PREFIX + index, 0);
+            int index = output == null ? app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX) : output.screenIndex();
+            double stored = app.prefs.get(AppPreferences.screenDiagonalInches(index));
             if (stored >= diagonalMin()) return stored;
             if (output == null) return Tuning.PLAYER_DIAGONAL_FALLBACK.get();
             var screen = output.monitors().get(index);
@@ -454,7 +455,7 @@ final class PlayerWindowController {
         }
         List<Screen> screens = Screen.getScreens();
         int index = Math.max(0, Math.min(selectedScreenIndex(), screens.size() - 1));
-        double stored = app.preferences.getDouble(DungeonMasterMapToolApplication.PREF_SCREEN_DIAGONAL_PREFIX + index, 0);
+        double stored = app.prefs.get(AppPreferences.screenDiagonalInches(index));
         if (stored >= diagonalMin()) {
             return stored;
         }
@@ -554,7 +555,7 @@ final class PlayerWindowController {
             app.playerScreenSelector.getItems().add(label);
         }
 
-        int preferredIndex = app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0);
+        int preferredIndex = app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX);
         int safeIndex = Math.max(0, Math.min(preferredIndex, Math.max(0, screens.size() - 1)));
         if (!app.playerScreenSelector.getItems().isEmpty()) {
             app.playerScreenSelector.getSelectionModel().select(safeIndex);
@@ -569,10 +570,10 @@ final class PlayerWindowController {
         if (selected >= 0) {
             if (app.remoteWorkspace.remoteWorkspaceReplica != null) controlRemotePlayer(RemotePlayerSession.Action.SCREEN, false, selected);
             else {
-                if (app.remotePlayerHost != null && app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0) != selected) {
+                if (app.remotePlayerHost != null && app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX) != selected) {
                     app.remotePlayerHost.outputChanged();
                 }
-                app.preferences.putInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, selected);
+                app.prefs.set(AppPreferences.PLAYER_SCREEN_INDEX, selected);
             }
         }
     }
@@ -582,7 +583,7 @@ final class PlayerWindowController {
         if (screens.isEmpty()) {
             return Screen.getPrimary();
         }
-        int preferred = app.preferences.getInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, 0);
+        int preferred = app.prefs.get(AppPreferences.PLAYER_SCREEN_INDEX);
         if (app.playerScreenSelector != null) {
             int selected = app.playerScreenSelector.getSelectionModel().getSelectedIndex();
             if (selected >= 0) {
@@ -686,7 +687,7 @@ final class PlayerWindowController {
     }
 
     void applyPlayerGridSetting() {
-        app.showPlayerGrid = app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_PLAYER_SHOW_GRID, false);
+        app.showPlayerGrid = app.prefs.get(AppPreferences.PLAYER_SHOW_GRID);
         if (app.controls.playerGridToggle != null) {
             app.controls.playerGridToggle.setSelected(app.showPlayerGrid);
         }

@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.app.editor.EditorMath;
 import dmmt.log.Log;
 import dmmt.app.editor.EditorTool;
@@ -362,16 +363,16 @@ final class ControlsPanel {
     }
 
     VBox frameRateGrid() {
-        HBox targetRow = calibrationRow("Target FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_TARGET, app.frameLoop.targetFps, Math.min(10, Tuning.MAX_FPS.get()), Tuning.MAX_FPS.get(),
+        HBox targetRow = calibrationRow("Target FPS", fpsSpinner(AppPreferences.TARGET_FPS, app.frameLoop.targetFps, Math.min(10, Tuning.MAX_FPS.get()), Tuning.MAX_FPS.get(),
                 "Frame rate while you interact with the map (mouse, keyboard, laser). Applies to DM and player view.",
                 value -> app.frameLoop.targetFps = value));
-        HBox animationRow = calibrationRow("Animation FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_ANIMATION, app.frameLoop.animationFps, 1, Tuning.MAX_FPS.get(),
+        HBox animationRow = calibrationRow("Animation FPS", fpsSpinner(AppPreferences.ANIMATION_FPS, app.frameLoop.animationFps, 1, Tuning.MAX_FPS.get(),
                 "Frame rate of effect textures and light flicker. Flicker never updates faster than this, even while you interact (never above the target FPS).",
                 value -> {
                     app.frameLoop.animationFps = value;
                     CanvasMapRenderer.setAnimationFps(value);
                 }));
-        HBox idleRow = calibrationRow("Idle FPS", fpsSpinner(DungeonMasterMapToolApplication.PREF_FPS_IDLE, app.frameLoop.idleFps, 1, Math.min(60, Tuning.MAX_FPS.get()),
+        HBox idleRow = calibrationRow("Idle FPS", fpsSpinner(AppPreferences.IDLE_FPS, app.frameLoop.idleFps, 1, Math.min(60, Tuning.MAX_FPS.get()),
                 "Frame rate when nothing moves and there was no input for a moment. Lower saves CPU.",
                 value -> app.frameLoop.idleFps = value));
         VBox grid = new VBox(4, targetRow, animationRow, idleRow);
@@ -382,7 +383,7 @@ final class ControlsPanel {
         return grid;
     }
 
-    Spinner<Integer> fpsSpinner(String key, int initial, int min, int max, String tooltip,
+    Spinner<Integer> fpsSpinner(AppPreferences.Pref<Integer> pref, int initial, int min, int max, String tooltip,
                                         IntConsumer apply) {
         Spinner<Integer> spinner = new Spinner<>();
         spinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(min, max,
@@ -403,7 +404,7 @@ final class ControlsPanel {
         spinner.valueProperty().addListener((obs, oldValue, newValue) -> {
             if (newValue != null) {
                 apply.accept(newValue);
-                app.preferences.putInt(key, newValue);
+                app.prefs.set(pref, newValue);
             }
         });
         return spinner;

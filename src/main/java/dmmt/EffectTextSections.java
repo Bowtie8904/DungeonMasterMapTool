@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
@@ -224,12 +225,12 @@ final class EffectTextSections {
         });
         panel.effectAnimationsToggle = Icons.toggle(MaterialDesignP.PLAY_CIRCLE_OUTLINE,
                 "Animate effect textures and weather on all maps (light flicker has its own toggle in the Lighting section; turn off to improve performance)");
-        panel.effectAnimationsToggle.setSelected(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_EFFECT_ANIMATIONS, true));
+        panel.effectAnimationsToggle.setSelected(app.prefs.get(AppPreferences.EFFECT_ANIMATIONS));
         CanvasMapRenderer.setEffectAnimationsEnabled(panel.effectAnimationsToggle.isSelected());
         panel.effectAnimationsToggle.setOnAction(e -> {
             boolean on = panel.effectAnimationsToggle.isSelected();
             CanvasMapRenderer.setEffectAnimationsEnabled(on);
-            app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_EFFECT_ANIMATIONS, on);
+            app.prefs.set(AppPreferences.EFFECT_ANIMATIONS, on);
             app.status(on ? "Effect animations on." : "Effect animations off.");
             app.renderDm();
             app.playerWindow.renderPlayer();

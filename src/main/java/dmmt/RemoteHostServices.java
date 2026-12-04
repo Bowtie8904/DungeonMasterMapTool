@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.online.Campaign;
 import dmmt.remote.RemoteActorLights;
@@ -60,7 +61,7 @@ final class RemoteHostServices {
                             if (app.controls.scaleTestToggle != null) app.controls.scaleTestToggle.setSelected(app.showScaleTestSquare);
                         }
                         case SCREEN -> {
-                            app.preferences.putInt(DungeonMasterMapToolApplication.PREF_PLAYER_SCREEN_INDEX, request.screenIndex());
+                            app.prefs.set(AppPreferences.PLAYER_SCREEN_INDEX, request.screenIndex());
                             app.playerWindow.refreshPlayerScreenSelector();
                         }
                     }

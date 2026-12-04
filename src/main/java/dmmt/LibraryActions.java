@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.model.DmProject;
 import dmmt.model.MultiLevelManifest;
 import dmmt.remote.RemoteHostingController;
@@ -62,7 +63,6 @@ import javafx.stage.Window;
  */
 final class LibraryActions {
     private final DungeonMasterMapToolApplication app;
-    static final String PREF_LAST_IMPORT_DIRECTORY = "import.lastDirectory";
     VBox librarySidebar;
     ToggleButton tokenBrowserToggle;
     ToggleButton mapBrowserToggle;
@@ -118,14 +118,14 @@ final class LibraryActions {
                 return;
             }
             if (selected == mapBrowserToggle || selected == tokenBrowserToggle) {
-                app.preferences.put(DungeonMasterMapToolApplication.PREF_LIBRARY_LAST_TAB, selected == tokenBrowserToggle ? "tokens" : "maps");
+                app.prefs.set(AppPreferences.LIBRARY_LAST_TAB, selected == tokenBrowserToggle ? "tokens" : "maps");
             }
             if (selected == app.controls.onlineToggle) app.onlinePanel.show();
             librarySidebar.getChildren().set(1, selected == tokenBrowserToggle ? app.tokenBrowser
                     : selected == app.controls.sessionToggle ? app.sessionScroll
                     : selected == app.controls.onlineToggle ? app.onlineScroll : app.mapBrowser);
         });
-        libraryTabs.selectToggle("tokens".equalsIgnoreCase(app.preferences.get(DungeonMasterMapToolApplication.PREF_LIBRARY_LAST_TAB, "maps"))
+        libraryTabs.selectToggle("tokens".equalsIgnoreCase(app.prefs.get(AppPreferences.LIBRARY_LAST_TAB))
                 ? tokenBrowserToggle : mapBrowserToggle);
         registerSidebarControls();
         app.leftColumn = new VBox(librarySidebar);
@@ -176,12 +176,12 @@ final class LibraryActions {
         if (app.fearOverlay != null) app.fearOverlay.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
         app.tokenBrowser.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
         PartyDock partyDock = app.onlinePanel.partyDock();
-        partyDock.pinnedProperty().set(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_PARTY_PINNED, false));
-        partyDock.showDisabledProperty().set(app.preferences.getBoolean(DungeonMasterMapToolApplication.PREF_PARTY_SHOW_DISABLED, false));
+        partyDock.pinnedProperty().set(app.prefs.get(AppPreferences.PARTY_PINNED));
+        partyDock.showDisabledProperty().set(app.prefs.get(AppPreferences.PARTY_SHOW_DISABLED));
         partyDock.pinnedProperty().addListener((obs, oldValue, value) ->
-                app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_PARTY_PINNED, value));
+                app.prefs.set(AppPreferences.PARTY_PINNED, value));
         partyDock.showDisabledProperty().addListener((obs, oldValue, value) ->
-                app.preferences.putBoolean(DungeonMasterMapToolApplication.PREF_PARTY_SHOW_DISABLED, value));
+                app.prefs.set(AppPreferences.PARTY_SHOW_DISABLED, value));
         app.controls.placePartyDock(partyDock);
     }
 
@@ -587,7 +587,7 @@ final class LibraryActions {
     }
 
     Optional<File> lastImportDirectory() {
-        String lastImportDirectory = app.preferences.get(PREF_LAST_IMPORT_DIRECTORY, null);
+        String lastImportDirectory = app.prefs.get(AppPreferences.LAST_IMPORT_DIRECTORY);
         if (lastImportDirectory == null || lastImportDirectory.isBlank()) {
             return Optional.empty();
         }
@@ -599,7 +599,7 @@ final class LibraryActions {
         if (directory == null) {
             return;
         }
-        app.preferences.put(PREF_LAST_IMPORT_DIRECTORY, directory.toAbsolutePath().normalize().toString());
+        app.prefs.set(AppPreferences.LAST_IMPORT_DIRECTORY, directory.toAbsolutePath().normalize().toString());
     }
 
     boolean isImageFile(File file) {

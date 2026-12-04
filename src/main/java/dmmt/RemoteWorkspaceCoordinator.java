@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorTool;
 import dmmt.lighting.LightingEngine;
@@ -360,7 +361,7 @@ final class RemoteWorkspaceCoordinator {
         try {
             if (app.controls.screenInchesSpinner != null) app.controls.screenInchesSpinner.getValueFactory().setValue(app.playerWindow.loadScreenDiagonal());
             if (app.controls.tileInchesSpinner != null) app.controls.tileInchesSpinner.getValueFactory().setValue(
-                    app.preferences.getDouble(DungeonMasterMapToolApplication.PREF_TILE_INCHES, 1.0));
+                    app.prefs.get(AppPreferences.TILE_INCHES));
         } finally {
             app.controlsSync.active = wasSyncing;
         }

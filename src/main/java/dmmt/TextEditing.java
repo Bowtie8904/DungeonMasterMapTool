@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorHistory;
@@ -17,7 +18,6 @@ import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.paint.Color;
-import dmmt.service.AppSettings;
 import java.util.BitSet;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,15 +38,10 @@ final class TextEditing {
     private final MapPointer pointer;
     private final MapContextMenu contextMenu;
     private final StatusReporter reporter;
-    private final AppSettings preferences;
+    private final AppPreferences preferences;
     private final TextControls textControls;
     private final ControlsSync controlsSync;
     private final Host host;
-    static final String PREF_TEXT_FONT_SIZE = "text.fontSize";
-    static final String PREF_TEXT_COLOR = "text.textColor";
-    static final String PREF_TEXT_BACKGROUND = "text.backgroundColor";
-    static final String PREF_TEXT_BORDER = "text.borderColor";
-    static final String PREF_TEXT_ROTATION = "text.rotation";
     static final int TEXT_HANDLE_COUNT = 8;
     TextBoxEditor textEditor;
     String editingTextId;
@@ -80,7 +75,7 @@ final class TextEditing {
         void updateCanvasCursor();
     }
 
-    TextEditing(EditingContext context, AppSettings preferences, TextControls textControls, ControlsSync controlsSync,
+    TextEditing(EditingContext context, AppPreferences preferences, TextControls textControls, ControlsSync controlsSync,
                 Host host) {
         this.state = context.state();
         this.history = context.history();
@@ -296,7 +291,7 @@ final class TextEditing {
     void rotateTexts(int steps) {
         int turns = TextBoxGeometry.normalize(CanvasMapRenderer.getTextQuarterTurns() + steps);
         CanvasMapRenderer.setTextQuarterTurns(turns);
-        preferences.putInt(PREF_TEXT_ROTATION, turns * 90);
+        preferences.set(AppPreferences.TEXT_ROTATION, turns * 90);
         reporter.status("Text boxes rotated to " + turns * 90 + "° on the player view.");
     }
 
@@ -641,10 +636,10 @@ final class TextEditing {
         }
         DmProject.TextSettings settings = currentTextSettings();
         state.getProject().setLastTextSettings(settings);
-        preferences.putInt(PREF_TEXT_FONT_SIZE, settings.getFontSize());
-        preferences.put(PREF_TEXT_COLOR, settings.getTextColor());
-        preferences.put(PREF_TEXT_BACKGROUND, settings.getBackgroundColor());
-        preferences.put(PREF_TEXT_BORDER, settings.getBorderColor());
+        preferences.set(AppPreferences.TEXT_FONT_SIZE, settings.getFontSize());
+        preferences.set(AppPreferences.TEXT_COLOR, settings.getTextColor());
+        preferences.set(AppPreferences.TEXT_BACKGROUND, settings.getBackgroundColor());
+        preferences.set(AppPreferences.TEXT_BORDER, settings.getBorderColor());
     }
 
     /** The map's own last used settings, or the globally last used ones when the map has none yet. */
@@ -652,10 +647,10 @@ final class TextEditing {
         DmProject.TextSettings settings = state.getProject().getLastTextSettings();
         if (settings == null) {
             settings = DmProject.TextSettings.builder()
-                    .fontSize(preferences.getInt(PREF_TEXT_FONT_SIZE, DmProject.DEFAULT_TEXT_SIZE))
-                    .textColor(preferences.get(PREF_TEXT_COLOR, DmProject.DEFAULT_TEXT_COLOR))
-                    .backgroundColor(preferences.get(PREF_TEXT_BACKGROUND, DmProject.DEFAULT_TEXT_BACKGROUND))
-                    .borderColor(preferences.get(PREF_TEXT_BORDER, DmProject.TRANSPARENT))
+                    .fontSize(preferences.get(AppPreferences.TEXT_FONT_SIZE))
+                    .textColor(preferences.get(AppPreferences.TEXT_COLOR))
+                    .backgroundColor(preferences.get(AppPreferences.TEXT_BACKGROUND))
+                    .borderColor(preferences.get(AppPreferences.TEXT_BORDER))
                     .build();
         }
         controlsSync.active = true;

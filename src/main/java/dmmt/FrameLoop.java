@@ -1,5 +1,6 @@
 package dmmt;
 
+import dmmt.app.AppPreferences;
 import dmmt.model.DmProject;
 import dmmt.render.CanvasMapRenderer;
 import dmmt.render.FrameProfiler;
@@ -22,13 +23,10 @@ import javafx.scene.input.MouseEvent;
  * <p>Runs on the JavaFX application thread; the frame rates are read by the player renderer as well.
  */
 final class FrameLoop {
-    private static final int DEFAULT_FPS_TARGET = 60;
-    private static final int DEFAULT_FPS_ANIMATION = 30;
-    private static final int DEFAULT_FPS_IDLE = 10;
     private final DungeonMasterMapToolApplication app;
-    volatile int targetFps = DEFAULT_FPS_TARGET;
-    volatile int animationFps = DEFAULT_FPS_ANIMATION;
-    volatile int idleFps = DEFAULT_FPS_IDLE;
+    volatile int targetFps = AppPreferences.TARGET_FPS.fallback();
+    volatile int animationFps = AppPreferences.ANIMATION_FPS.fallback();
+    volatile int idleFps = AppPreferences.IDLE_FPS.fallback();
     private long lastFrameNanos;
 
     FrameLoop(DungeonMasterMapToolApplication app) {
@@ -37,10 +35,10 @@ final class FrameLoop {
 
     /** Reads the frame rates from the settings. */
     void loadFrameRates() {
-        targetFps = clampFps(app.preferences.getInt(DungeonMasterMapToolApplication.PREF_FPS_TARGET, DEFAULT_FPS_TARGET));
-        animationFps = clampFps(app.preferences.getInt(DungeonMasterMapToolApplication.PREF_FPS_ANIMATION, DEFAULT_FPS_ANIMATION));
+        targetFps = clampFps(app.prefs.get(AppPreferences.TARGET_FPS));
+        animationFps = clampFps(app.prefs.get(AppPreferences.ANIMATION_FPS));
         CanvasMapRenderer.setAnimationFps(animationFps);
-        idleFps = clampFps(app.preferences.getInt(DungeonMasterMapToolApplication.PREF_FPS_IDLE, DEFAULT_FPS_IDLE));
+        idleFps = clampFps(app.prefs.get(AppPreferences.IDLE_FPS));
     }
 
     /** Starts rendering both views on every pulse that the frame rate allows. */
