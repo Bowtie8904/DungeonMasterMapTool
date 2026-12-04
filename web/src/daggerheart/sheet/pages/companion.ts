@@ -42,7 +42,7 @@ export function companionPage(ctx: SheetCtx): HTMLElement {
     if (actions) feature.append(actions);
     return feature;
   });
-  return el('div', { class: 'cols companion-ctx.state.page' },
+  return el('div', { class: 'cols companion-page' },
     el('div', {},
       card(sharedText('companion.page.card.companion'), null, el('div', { class: 'fields' },
         edit(sharedText('companion.page.field.name'), pet.name, value => { pet.name = value; }),
