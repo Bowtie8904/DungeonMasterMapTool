@@ -92,7 +92,9 @@ import javafx.scene.input.InputEvent;
  * <p>The open map, its files, the active tool and the selection live in {@link EditorState}; undo and redo in
  * {@link EditorHistory}. Each area of the editor is a collaborator declared at the end of this class (player window,
  * map session, editing of walls, overlays, text, tokens and lights, group selection, canvas input, controls, library,
- * remote workspace and online play). Collaborators reach shared parts through this class's package-private members.
+ * remote workspace and online play). The editing and map session classes get their dependencies through their
+ * constructors ({@link EditingContext}, {@link SessionContext}, peers and a {@code Host} from {@link EditingHosts} or
+ * {@link ControllerHosts}); the others still reach shared parts through this class's package-private members.
  * Everything here runs on the JavaFX application thread unless a method says otherwise.
  */
 public class DungeonMasterMapToolApplication extends Application implements StatusReporter {
