@@ -199,3 +199,31 @@ describe('chat-only follow-up actions', () => {
     expect((await v2FollowUp(c, { readOnly: () => true }, key, 'action-delve'))!.blocker).toBe('This sheet is read-only.');
   });
 });
+
+describe('linked damage of an attack option', () => {
+  // The option that adds linked damage (Rage Up) names its source in the roll's tags, so the chat Damage button finds it by data.
+  it('tags the attack with the linked damage and the sheet key of the option that added it', async () => {
+    const { body } = installFakeDom();
+    const rage = entry('domain-cards', 'rage-up');
+    const c = hero(c => {
+      c.traits = c.traits.map(trait => trait.name === 'Strength' ? { ...trait, mod: 2 } : trait);
+      c.activeWeapons.push({ name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '1d8', hands: 1, tier: 1 });
+      c.loadout = [{ name: rage.name, level: rage.level!, domain: rage.domain!, type: 'Ability', recall: rage.recall!, text: rage.text,
+        automation: rage.automation } as DomainCard];
+    });
+    const ui = render(c);
+    await settle();
+    await ui.root.buttons('Equipment')[0].click();
+    await settle();
+    void ui.root.buttons().find(button => button.text().startsWith('Attack '))!.click();
+    await settle();
+    const dialog = backdrop(body)!;
+    for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) await row.querySelector('input[type="checkbox"]')!.toggle(true);
+    await settle();
+    await dialog.buttons('Roll to chat')[0].click();
+    await settle();
+    const tags = ui.rolls.at(-1)!.source!.split(',');
+    expect(tags).toContain('linkedDamage:4');
+    expect(tags).toContain('linkedDamageSource:card:Rage Up');
+  });
+});

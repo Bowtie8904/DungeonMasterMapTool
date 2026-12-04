@@ -101,6 +101,11 @@ export interface V2RollStage {
   /** Linked damage of the staged options (`outgoingDamage.linkedDamage`), carried by a duality roll as its `linkedDamage:N` tag. */
   linkedDamage?: number;
   /**
+   * The sheet key (`card:<name>`, a borrowed `card:Copycat/<name>`) of the first staged option that added linked damage, carried as
+   * the roll's `linkedDamageSource:<key>` tag so the damage roll names that source.
+   */
+  linkedDamageSource?: string;
+  /**
    * The largest `outgoingDamage.rerollBelow` of the staged options, which a weapon damage roll carries as
    * `damageRules.rerollBelow`.
    */
@@ -463,6 +468,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
       const experiences: V2ExperienceReplacement[] = [];
       const options: V2SelectedOption[] = [];
       let linkedDamage: number | undefined;
+      let linkedDamageSource: string | undefined;
       let rerollBelow: number | undefined;
       let rerollBelowLabel: string | undefined;
       const selectionProblem = blocker();
@@ -499,8 +505,10 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         const problem = foldBeforeRoll(fold, result.operations, view.text, duality);
         if (problem) return problem;
         for (const operation of result.operations)
-          if (operation.type === 'outgoingDamage' && typeof operation.linkedDamage === 'number')
+          if (operation.type === 'outgoingDamage' && typeof operation.linkedDamage === 'number') {
             linkedDamage = (linkedDamage ?? 0) + operation.linkedDamage;
+            linkedDamageSource ??= sourceInstances(c).find(instance => instance.key === source.key)?.legacyKey;
+          }
         for (const operation of result.operations)
           if (operation.type === 'outgoingDamage' && typeof operation.rerollBelow === 'number' && operation.rerollBelow > (rerollBelow ?? -1)) {
             rerollBelow = Math.max(rerollBelow ?? 0, operation.rerollBelow);
@@ -548,7 +556,7 @@ export function v2RollPanel(c: CharacterSheet, opts: V2SheetOptions, input: Shee
         ? [{ source: view.source.key, rule: view.rule.id, resource: step.resource, multiplier: step.multiplier }] : []));
       if (JSON.stringify(experiences) !== JSON.stringify(expected)) return OPTION_CHANGED;
       // Options post no report of their own: the roll's breakdown is their record.
-      return { fold, parts, modifier, experiences, options, ...linkedDamage !== undefined && { linkedDamage },
+      return { fold, parts, modifier, experiences, options, ...linkedDamage !== undefined && { linkedDamage }, ...linkedDamageSource !== undefined && { linkedDamageSource },
         ...rerollBelow !== undefined && { rerollBelow, ...rerollBelowLabel !== undefined && { rerollBelowLabel } }, postSend, rollSnapshot,
         request: { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs, reports: [] } };
     },
