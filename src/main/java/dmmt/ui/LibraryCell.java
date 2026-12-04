@@ -236,7 +236,7 @@ final class LibraryCell extends TreeCell<Entry>
         else
         {
             pseudoClassStateChanged(OPEN_MAP, browser.isOpenMap(entry));
-            Image image = browser.thumbnailFor(entry.mapFile());
+            Image image = browser.thumbnails.thumbnailFor(entry.mapFile());
             thumbnailView.setImage(image);
             placeholder.setVisible(image == null);
             boolean multiLevel = entry.isMultiLevel();
@@ -244,7 +244,7 @@ final class LibraryCell extends TreeCell<Entry>
             String kind = "";
             if (multiLevel)
             {
-                int levels = browser.levelCount(entry.mapFile());
+                int levels = browser.thumbnails.levelCount(entry.mapFile());
                 kind = "\nMultilevel map" + (levels > 0 ? " · " + levels + (levels == 1 ? " level" : " levels") : "");
             }
             setTooltip(previewTooltip(entry.name() + (browser.isOpenMap(entry) ? " (open)" : "") + kind

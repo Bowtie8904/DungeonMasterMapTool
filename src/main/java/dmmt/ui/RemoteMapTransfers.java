@@ -314,7 +314,7 @@ final class RemoteMapTransfers {
             {
                 throw new java.util.concurrent.CompletionException(failure);
             }
-        }, browser.thumbnailLoader).whenComplete((sources, scanFailure) -> Platform.runLater(() -> {
+        }, browser.thumbnails.loader).whenComplete((sources, scanFailure) -> Platform.runLater(() -> {
             if (generation != source.catalogGeneration)
                 return;
             if (scanFailure != null)
@@ -360,7 +360,7 @@ final class RemoteMapTransfers {
             {
                 throw new java.util.concurrent.CompletionException(failure);
             }
-        }, browser.thumbnailLoader).whenComplete((ignored, failure) -> {
+        }, browser.thumbnails.loader).whenComplete((ignored, failure) -> {
             if (failure != null)
                 source.reportRemoteFailure("Could not export maps.", failure);
         });

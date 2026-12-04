@@ -6,7 +6,6 @@ import dmmt.service.MapLibraryService.Entry;
 import dmmt.service.MapTreeFilter;
 import dmmt.service.MultiLevelService;
 import dmmt.service.RecentMaps;
-import dmmt.service.ThumbnailService;
 import javafx.css.PseudoClass;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
@@ -38,17 +37,12 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignL;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -320,13 +314,6 @@ public class MapBrowser extends VBox
         MapLibraryService.Result run() throws IOException;
     }
 
-    /**
-     * A loaded thumbnail (or {@code null} image if the map has none), the file stamp it was loaded for and, for multilevel maps, the number of levels.
-     */
-    record Thumbnail(Image image, long stamp, int levels)
-    {
-    }
-
     static final double THUMB_WIDTH = 48;
     static final double THUMB_HEIGHT = 32;
     private static final double RECENT_CELL_HEIGHT = 26;
@@ -375,13 +362,7 @@ public class MapBrowser extends VBox
     private final Label currentMapName = new Label();
     final TextField searchField = new TextField();
     final Label noResults = new Label("No maps or folders found");
-    final Map<Path, Thumbnail> thumbnails = new HashMap<>();
-    final Set<Path> loadingThumbnails = new HashSet<>();
-    final ExecutorService thumbnailLoader = Executors.newSingleThreadExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "map-thumbnails");
-        thread.setDaemon(true);
-        return thread;
-    });
+    final LibraryThumbnails thumbnails = new LibraryThumbnails(this);
     HBox actions;
     private final RecentMaps recentMaps;
     boolean resetTreeViewport;
@@ -671,10 +652,7 @@ public class MapBrowser extends VBox
      */
     public void invalidateThumbnails()
     {
-        if (remote.remoteCatalog != null)
-            return;
-        thumbnails.entrySet().removeIf(entry -> stamp(entry.getKey()) != entry.getValue().stamp());
-        tree.refresh();
+        thumbnails.invalidate();
     }
 
     /**
@@ -789,104 +767,6 @@ public class MapBrowser extends VBox
         return item;
     }
 
-    // ---- Thumbnails ----
-
-    /**
-     * Modification stamp of what the thumbnail is derived from (thumbnail file if present, else the map file).
-     */
-    static long stamp(Path mapFile)
-    {
-        try
-        {
-            Path file = ThumbnailService.thumbnailFile(mapFile);
-            if (MultiLevelService.isMultiLevelFile(mapFile))
-            {
-                // Level names/order live in the manifest, the picture in the thumbnail: either may change.
-                long manifest = Files.getLastModifiedTime(mapFile).toMillis();
-                return Files.isRegularFile(file) ? Math.max(manifest, Files.getLastModifiedTime(file).toMillis()) : manifest;
-            }
-            if (ThumbnailService.isPackage(mapFile) && Files.isRegularFile(file))
-            {
-                return Files.getLastModifiedTime(file).toMillis();
-            }
-            return Files.getLastModifiedTime(mapFile).toMillis();
-        }
-        catch (IOException exception)
-        {
-            return -1;
-        }
-    }
-
-    /**
-     * Number of levels of a multilevel map (once its thumbnail was loaded), else 0.
-     */
-    int levelCount(Path mapFile)
-    {
-        Thumbnail cached = thumbnails.get(mapFile.toAbsolutePath().normalize());
-        return cached == null ? 0 : cached.levels();
-    }
-
-    /**
-     * The cached thumbnail, or {@code null} while it is loading (a background load is started) or missing.
-     */
-    Image thumbnailFor(Path mapFile)
-    {
-        if (remote.remoteConnection != null)
-            return remote.remoteThumbnail(mapFile);
-        if (remote.remoteCatalog != null)
-            return null;
-        Path key = mapFile.toAbsolutePath().normalize();
-        Thumbnail cached = thumbnails.get(key);
-        if (cached != null)
-        {
-            return cached.image();
-        }
-        if (loadingThumbnails.add(key))
-        {
-            long generation = remote.catalogGeneration;
-            thumbnailLoader.execute(() -> {
-                if (generation != remote.catalogGeneration)
-                    return;
-                Image image = null;
-                int levels = 0;
-                try
-                {
-                    byte[] png = library.loadOrCreateThumbnail(key);
-                    if (png != null)
-                    {
-                        image = new Image(new ByteArrayInputStream(png));
-                    }
-                }
-                catch (IOException | RuntimeException ignored)
-                {
-                    // No thumbnail: the placeholder stays.
-                }
-                if (MultiLevelService.isMultiLevelFile(key))
-                {
-                    try
-                    {
-                        levels = library.multiLevels().loadManifest(key).getLevels().size();
-                    }
-                    catch (IOException | RuntimeException ignored)
-                    {
-                        // the tooltip just has no level count
-                    }
-                }
-                Image loaded = image;
-                int levelCount = levels;
-                long stamp = stamp(key);
-                Platform.runLater(() -> {
-                    if (generation != remote.catalogGeneration)
-                        return;
-                    loadingThumbnails.remove(key);
-                    thumbnails.put(key, new Thumbnail(loaded, stamp, levelCount));
-                    tree.refresh();
-                    recentList.refresh();
-                });
-            });
-        }
-        return null;
-    }
 
     /**
      * Tooltip with the map name and a larger preview of its thumbnail (when loaded).
@@ -1157,7 +1037,7 @@ public class MapBrowser extends VBox
             Path current = currentMapFile();
             boolean open = current != null && current.toAbsolutePath().normalize().equals(path);
             setTooltip(previewTooltip(name + (open ? " (open)" : "") + "\nDouble-click to open",
-                                      thumbnailFor(path)));
+                                      thumbnails.thumbnailFor(path)));
             pseudoClassStateChanged(OPEN_MAP, open);
         }
     }

@@ -321,13 +321,13 @@ final class RemoteLibrarySource implements LibrarySource {
     Image remoteThumbnail(Path mapFile)
     {
         Path key = mapFile.toAbsolutePath().normalize();
-        Thumbnail cached = browser.thumbnails.get(key);
+        LibraryThumbnails.Thumbnail cached = browser.thumbnails.cache.get(key);
         if (cached != null)
             return cached.image();
         if (remoteListing == null || !remoteIds.containsKey(key)
                 || System.nanoTime() < remotePreviewRetryAfter.getOrDefault(key, 0L)
                 || remotePreviewRequests.size() >= 3
-                || !browser.loadingThumbnails.add(key))
+                || !browser.thumbnails.loading.add(key))
             return null;
         long generation = catalogGeneration;
         var node = remoteNodes.get(key);
@@ -366,11 +366,11 @@ final class RemoteLibrarySource implements LibrarySource {
             {
                 throw new java.util.concurrent.CompletionException(failure);
             }
-        }, browser.thumbnailLoader).whenComplete((image, failure) -> Platform.runLater(() -> {
+        }, browser.thumbnails.loader).whenComplete((image, failure) -> Platform.runLater(() -> {
             if (generation != catalogGeneration || remotePreviewRequests.get(key) != request)
                 return;
             remotePreviewRequests.remove(key);
-            browser.loadingThumbnails.remove(key);
+            browser.thumbnails.loading.remove(key);
             if (remoteListing != null && context.equals(remoteListing.context())
                     && java.util.Objects.equals(node, remoteNodes.get(key)))
             {
@@ -389,7 +389,7 @@ final class RemoteLibrarySource implements LibrarySource {
                     return;
                 }
                 remotePreviewRetryAfter.remove(key);
-                browser.thumbnails.put(key, new Thumbnail(image, node == null ? -1 : node.stamp(), node == null ? 0 : node.levels()));
+                browser.thumbnails.cache.put(key, new LibraryThumbnails.Thumbnail(image, node == null ? -1 : node.stamp(), node == null ? 0 : node.levels()));
                 browser.tree.refresh();
                 browser.recentList.refresh();
             }
@@ -408,7 +408,7 @@ final class RemoteLibrarySource implements LibrarySource {
     LocalBrowser retainedBrowser;
 
     record LocalBrowser(Entry root, String search, Set<Path> expanded, java.util.List<Path> selected,
-                        Map<Path, Thumbnail> thumbnails)
+                        Map<Path, LibraryThumbnails.Thumbnail> thumbnails)
     {
     }
 
@@ -422,13 +422,13 @@ final class RemoteLibrarySource implements LibrarySource {
         var selected = browser.tree.getSelectionModel().getSelectedItems().stream()
                            .filter(item -> item != null && item.getValue() != null).map(item -> item.getValue().path()).toList();
         retainedBrowser = new LocalBrowser(browser.scannedRoot, browser.searchField.getText(), Set.copyOf(browser.expandedFolders),
-                                           selected, Map.copyOf(browser.thumbnails));
+                                           selected, Map.copyOf(browser.thumbnails.cache));
         remoteCatalog = java.util.Objects.requireNonNull(query);
         catalogGeneration++;
         browser.closeLibraryMenu();
         browser.expandedFolders.clear();
-        browser.thumbnails.clear();
-        browser.loadingThumbnails.clear();
+        browser.thumbnails.cache.clear();
+        browser.thumbnails.loading.clear();
         remotePreviewRequests.clear();
         remotePreviewRetryAfter.clear();
         remotePollingFailures.clear();
@@ -484,9 +484,9 @@ final class RemoteLibrarySource implements LibrarySource {
         browser.scannedRoot = local.root();
         browser.expandedFolders.clear();
         browser.expandedFolders.addAll(local.expanded());
-        browser.thumbnails.clear();
-        browser.thumbnails.putAll(local.thumbnails());
-        browser.loadingThumbnails.clear();
+        browser.thumbnails.cache.clear();
+        browser.thumbnails.cache.putAll(local.thumbnails());
+        browser.thumbnails.loading.clear();
         browser.catalogStatus.setText("");
         browser.searchField.setText(local.search());
         browser.rebuildTree();
@@ -573,11 +573,11 @@ final class RemoteLibrarySource implements LibrarySource {
         remoteNodes.clear();
         var entries = projectCatalog(listing, paths);
         boolean contextChanged = displayedCatalog != null && !listing.context().equals(displayedCatalog.context());
-        browser.thumbnails.entrySet().removeIf(item -> contextChanged || !java.util.Objects.equals(oldNodes.get(item.getKey()), remoteNodes.get(item.getKey())));
+        browser.thumbnails.cache.entrySet().removeIf(item -> contextChanged || !java.util.Objects.equals(oldNodes.get(item.getKey()), remoteNodes.get(item.getKey())));
         remotePreviewRequests.keySet().removeIf(key -> {
             if (!contextChanged && java.util.Objects.equals(oldNodes.get(key), remoteNodes.get(key)))
                 return false;
-            browser.loadingThumbnails.remove(key);
+            browser.thumbnails.loading.remove(key);
             return true;
         });
         remotePreviewRetryAfter.keySet().removeIf(key -> contextChanged || !java.util.Objects.equals(oldNodes.get(key), remoteNodes.get(key)));

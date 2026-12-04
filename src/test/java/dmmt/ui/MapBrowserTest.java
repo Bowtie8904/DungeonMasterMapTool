@@ -295,7 +295,7 @@ class MapBrowserTest {
             assertEquals(List.of(failure), failures);
             for (int i = 0; i < 20; i++) requestRemoteThumbnail(fixture.get());
             assertEquals(1, connection.previewRequests);
-            assertFalse(browserMap(fixture.get().browser, "thumbnails").containsKey(fixture.get().entry(0).mapFile()));
+            assertFalse(fixture.get().browser.thumbnails.cache.containsKey(fixture.get().entry(0).mapFile()));
             connection.preview = () -> CompletableFuture.completedFuture(com.fasterxml.jackson.databind.node.NullNode.getInstance());
             fixture.get().browser.refresh();
         });
@@ -303,7 +303,7 @@ class MapBrowserTest {
             requestRemoteThumbnail(fixture.get());
             assertEquals(2, connection.previewRequests);
         });
-        awaitFx(() -> browserMap(fixture.get().browser, "thumbnails").containsKey(fixture.get().entry(0).mapFile()));
+        awaitFx(() -> fixture.get().browser.thumbnails.cache.containsKey(fixture.get().entry(0).mapFile()));
         Fx.run(() -> {
             requestRemoteThumbnail(fixture.get());
             assertEquals(2, connection.previewRequests, "A successful absent preview may be cached.");
@@ -376,12 +376,12 @@ class MapBrowserTest {
         });
         Fx.run(() -> {
             assertTrue(failures.isEmpty(), "Obsolete preview failures must not reach the active browser.");
-            assertFalse(browserMap(fixture.get().browser, "thumbnails").containsKey(fixture.get().entry(0).mapFile()));
+            assertFalse(fixture.get().browser.thumbnails.cache.containsKey(fixture.get().entry(0).mapFile()));
             requestRemoteThumbnail(fixture.get());
             assertEquals(2, connection.previewRequests, "A stale callback must not clear the replacement's loading guard.");
             current.complete(com.fasterxml.jackson.databind.node.NullNode.getInstance());
         });
-        awaitFx(() -> browserMap(fixture.get().browser, "thumbnails").containsKey(fixture.get().entry(0).mapFile()));
+        awaitFx(() -> fixture.get().browser.thumbnails.cache.containsKey(fixture.get().entry(0).mapFile()));
         Fx.run(() -> fixture.get().browser.endRemote());
     }
 
@@ -427,7 +427,7 @@ class MapBrowserTest {
             f.browser.beginRemote(connection);
         });
         Fx.run(() -> requestRemoteThumbnail(fixture.get()));
-        awaitFx(() -> browserMap(fixture.get().browser, "thumbnails").containsKey(fixture.get().entry(0).mapFile()));
+        awaitFx(() -> fixture.get().browser.thumbnails.cache.containsKey(fixture.get().entry(0).mapFile()));
         Fx.run(() -> {
             assertEquals(2, requestRemoteThumbnail(fixture.get()).getWidth());
             root.set(fixture.get().tree.getRoot());
@@ -452,21 +452,11 @@ class MapBrowserTest {
             assertNull(requestRemoteThumbnail(fixture.get()));
             assertEquals(2, connection.previewRequests);
         });
-        awaitFx(() -> browserMap(fixture.get().browser, "thumbnails").containsKey(fixture.get().entry(0).mapFile()));
+        awaitFx(() -> fixture.get().browser.thumbnails.cache.containsKey(fixture.get().entry(0).mapFile()));
         Fx.run(() -> {
             assertEquals(3, requestRemoteThumbnail(fixture.get()).getHeight());
             fixture.get().browser.endRemote();
         });
-    }
-
-    private static Map<?, ?> browserMap(MapBrowser browser, String name) {
-        try {
-            Field field = MapBrowser.class.getDeclaredField(name);
-            field.setAccessible(true);
-            return (Map<?, ?>) field.get(browser);
-        } catch (ReflectiveOperationException failure) {
-            throw new AssertionError(failure);
-        }
     }
 
     private static javafx.scene.image.Image requestRemoteThumbnail(Fixture fixture) {
