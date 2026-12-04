@@ -340,6 +340,8 @@ export class EntryEditor {
   goTo(check: Check): void {
     if (check.source) this.source = check.source;
     for (const step of stepChain(check.pointer)) this.expanded.add(step);
+    // Behaviours start collapsed (task CE7): open every behaviour on the way to the check, an effect's own ones included.
+    for (const match of check.pointer.matchAll(/\/rules\/\d+(?=\/|$)/g)) this.expanded.add(check.pointer.slice(0, match.index! + match[0].length));
     this.tab = 'automation';
     this.drawMain();
     const target = check.step ?? check.rule;

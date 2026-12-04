@@ -13,6 +13,8 @@ function stepPointers(value: unknown, at: string, found: Set<string>): Set<strin
   else if (value && typeof value === 'object') {
     const object = value as Record<string, unknown>;
     if (typeof object.type === 'string' && /\/(steps|then|else)\/\d+$/.test(at)) found.add(at);
+    // Behaviours start collapsed (task CE7); open them all too.
+    if (/\/rules\/\d+$/.test(at)) found.add(at);
     for (const [key, child] of Object.entries(object)) stepPointers(child, `${at}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`, found);
   }
   return found;

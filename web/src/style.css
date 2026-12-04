@@ -568,6 +568,8 @@ button.share-icon:disabled { opacity: .25; }
 .ee-add-behaviour { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
 .ee-add-behaviour h4 { width: 100%; margin: 0; }
 .ee-plain-box { border-top: 1px solid var(--border); margin-top: 8px; }
+.ee-rule.collapsed .ee-plain-box { border-top: none; margin-top: 4px; padding-left: 34px; }
+.ee-rule-toggle { min-width: 28px; }
 .ee-plain-line { white-space: pre-wrap; font-size: 12.5px; }
 .ee-condition-rows { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .ee-picker { width: min(980px, calc(100vw - 32px)); }

@@ -92,6 +92,8 @@ export const EDITOR_WORDS = {
   renameYes: 'Update the texts',
   renameNo: 'Keep them',
   plainWords: 'In plain words',
+  showBehaviour: 'Show the settings',
+  hideBehaviour: 'Hide the settings',
   plainWordsHelp: 'Written automatically from the behaviour, so you can check it matches the card text.',
   // Steps
   stepNumber: 'Step {n}',

@@ -256,12 +256,34 @@ function ruleCard(env: AutomationEnv, automationPointer: string, index: number, 
       button(EDITOR_WORDS.renameNo, () => offer.replaceChildren()));
     before = next;
   });
-  const header = el('header', { class: 'ee-rule-head' }, kind, name,
+  // Task CE7 (user, 2026-12-04): behaviours start collapsed, showing their plain-words summary; the toggle opens the settings.
+  const open = env.expanded.has(pointer);
+  const toggle = focusKey(button(open ? '▾' : '▸', () => {
+    if (open) env.expanded.delete(pointer); else env.expanded.add(pointer);
+    env.refresh();
+  }, { class: 'icon ee-rule-toggle', ariaLabel: `${open ? EDITOR_WORDS.hideBehaviour : EDITOR_WORDS.showBehaviour}: ${label}` }), `${pointer}#toggle`);
+  toggle.setAttribute('aria-expanded', String(open));
+  if (!open) card.classList.add('collapsed');
+  const header = el('header', { class: 'ee-rule-head' }, toggle, kind, name,
     focusKey(button('↑', () => model.move(listPointer, index, index - 1), { class: 'icon', ariaLabel: `${EDITOR_WORDS.moveUp}: ${label}`, disabled: index === 0 }), `${pointer}#up`),
     focusKey(button('↓', () => model.move(listPointer, index, index + 1), { class: 'icon', ariaLabel: `${EDITOR_WORDS.moveDown}: ${label}`, disabled: index === count - 1 }), `${pointer}#down`),
     duplicateButton(model, pointer, label),
     button(EDITOR_WORDS.delete, () => model.remove(pointer), { class: 'danger', ariaLabel: `${EDITOR_WORDS.delete}: ${label}` }));
   card.append(header, offer);
+
+  // In plain words, kept up to date as the GM types.
+  const plain = el('div', { class: 'ee-plain' });
+  const drawPlain = () => {
+    const names: SummaryNames = summaryNames(model.get(automationPointer));
+    const lines = summaryLines(model.get(pointer), { names });
+    plain.replaceChildren(...lines.map(line => el('div', { class: 'ee-plain-line' }, line)));
+  };
+  drawPlain();
+  env.live.push(drawPlain);
+  if (!open) {
+    card.append(el('section', { class: 'ee-rule-part ee-plain-box' }, plain));
+    return card;
+  }
 
   const section = (title: string, ...content: HTMLElement[]) => el('section', { class: 'ee-rule-part' }, el('h4', {}, title), ...content);
   const trigger = rule.trigger as Record<string, unknown>;
@@ -274,15 +296,6 @@ function ruleCard(env: AutomationEnv, automationPointer: string, index: number, 
     row(SHAPES.rule.fields.description.name, textControl(ctx, `${pointer}/description`, SHAPES.rule.fields.description.name, true), SHAPES.rule.fields.description.help),
     ...fieldRows(ctx, pointer, Object.fromEntries(Object.entries(RULE_MORE).filter(([key]) => key !== 'description')), rule)));
 
-  // In plain words, kept up to date as the GM types.
-  const plain = el('div', { class: 'ee-plain' });
-  const drawPlain = () => {
-    const names: SummaryNames = summaryNames(model.get(automationPointer));
-    const lines = summaryLines(model.get(pointer), { names });
-    plain.replaceChildren(...lines.map(line => el('div', { class: 'ee-plain-line' }, line)));
-  };
-  drawPlain();
-  env.live.push(drawPlain);
   card.append(el('section', { class: 'ee-rule-part ee-plain-box' }, el('h4', {}, EDITOR_WORDS.plainWords), plain,
     el('small', { class: 'ee-help' }, EDITOR_WORDS.plainWordsHelp)));
   return card;
@@ -302,7 +315,9 @@ function automationView(env: AutomationEnv, automationPointer: string, nested: b
   menu.append(el('h4', {}, EDITOR_WORDS.addBehaviour));
   for (const kind of kinds) {
     menu.append(button(kind.name, () => {
-      addRule(model, automationPointer, kind.type, nestedTextNames(model, automationPointer));
+      // A new behaviour opens, so the GM can set it up at once.
+      env.expanded.add(addRule(model, automationPointer, kind.type, nestedTextNames(model, automationPointer)));
+      env.refresh();
     }, { class: 'ee-kind', title: kind.example, ariaLabel: `${EDITOR_WORDS.addBehaviourTitle}: ${kind.name}. ${kind.example}` }));
   }
   box.append(menu);

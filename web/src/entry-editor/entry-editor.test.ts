@@ -46,6 +46,11 @@ function host(answers: Partial<Record<string, (body: unknown, self: Host) => Htt
 
 const byFocus = (root: FakeElement, key: string) => root.all().find(node => node.dataset.focus === key)!;
 async function type(node: FakeElement, value: string): Promise<void> { node.value = value; await node.dispatch('input'); }
+/** Opens every behaviour card (they start collapsed, showing their plain-words summary). */
+async function openBehaviours(root: FakeElement): Promise<void> {
+  for (let toggle = root.buttons().find(b => b.ariaLabel?.startsWith('Show the settings')); toggle; toggle = root.buttons().find(b => b.ariaLabel?.startsWith('Show the settings')))
+    await toggle.click();
+}
 
 describe('entry editor screens', () => {
   let dom: FakeDom;
@@ -184,9 +189,27 @@ describe('entry editor screens', () => {
     expect(editor.current?.entry.level).toBe(2);
   });
 
+  it('starts each behaviour collapsed with its plain-words summary, and opens it with the toggle', async () => {
+    const { root } = await opened();
+    await root.buttons().find(button => button.dataset.tab === 'automation')!.click();
+    const card = () => root.querySelector('article.ee-rule')!;
+    expect(card().classList.contains('collapsed')).toBe(true);
+    expect(card().querySelectorAll('.ee-plain-line').length).toBeGreaterThan(0);
+    expect(card().text()).not.toContain('WHEN');
+    expect(root.buttons().some(button => button.ariaLabel === 'Edit: Step 1, Spend')).toBe(false);
+    const toggle = root.buttons().find(button => button.ariaLabel?.startsWith('Show the settings'))!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await toggle.click();
+    expect(card().classList.contains('collapsed')).toBe(false);
+    expect(card().text()).toContain('WHEN');
+    expect(root.buttons().some(button => button.ariaLabel === 'Edit: Step 1, Spend')).toBe(true);
+    await root.buttons().find(button => button.ariaLabel?.startsWith('Hide the settings'))!.click();
+    expect(card().classList.contains('collapsed')).toBe(true);
+  });
+
   it('edits a number source and a condition with plain controls', async () => {
     const { editor, root } = await opened();
-    await root.buttons().find(button => button.dataset.tab === 'automation')!.click();
+    await root.buttons().find(button => button.dataset.tab === 'automation')!.click(); await openBehaviours(root);
     await root.buttons().find(button => button.ariaLabel === 'Edit: Step 1, Spend')!.click();
     const source = byFocus(root, '/automation/rules/0/steps/0/amount#source');
     source.value = 'based';
@@ -217,7 +240,7 @@ describe('entry editor screens', () => {
     await editor.start();
     const root = editor.element as unknown as FakeElement;
     await editor.openEntry('domain-cards', 'test-card');
-    await root.buttons().find(button => button.dataset.tab === 'automation')!.click();
+    await root.buttons().find(button => button.dataset.tab === 'automation')!.click(); await openBehaviours(root);
     await root.buttons().find(button => button.ariaLabel === 'Edit: Step 1, Spend')!.click();
     expect(root.text()).toContain('Custom formula');
     expect(root.text()).not.toContain('floor(');
@@ -226,7 +249,7 @@ describe('entry editor screens', () => {
 
   it('adds a behaviour and a step through the picker', async () => {
     const { editor, root } = await opened();
-    await root.buttons().find(button => button.dataset.tab === 'automation')!.click();
+    await root.buttons().find(button => button.dataset.tab === 'automation')!.click(); await openBehaviours(root);
     await root.buttons('A bonus that is always on')[0].click();
     const rules = editor.current!.get('/automation/rules') as unknown[];
     expect(rules).toHaveLength(2);
@@ -325,7 +348,7 @@ describe('entry editor screens: review fixes', () => {
   it('keeps a step open when it moves, and a condition value keeps its field while typing', async () => {
     const { editor, root } = await opened();
     editor.current!.insert('/automation/rules/0/steps', { type: 'report', text: 'Done.' });
-    await root.buttons().find(button => button.dataset.tab === 'automation')!.click();
+    await root.buttons().find(button => button.dataset.tab === 'automation')!.click(); await openBehaviours(root);
     await root.buttons().find(button => button.ariaLabel === 'Edit: Step 1, Spend')!.click();
     await root.buttons().find(button => button.ariaLabel === 'Move down: Step 1, Spend')!.click();
     const moved = root.all().find(node => node.dataset.pointer === '/automation/rules/0/steps/1')!;
@@ -346,7 +369,7 @@ describe('entry editor screens: review fixes', () => {
     const { editor, root } = await opened({
       'GET /api/dm/catalog/domain-cards/entries/test-card': () => ({ status: 200, body: { id: 'test-card', revision: 'r', entry: { ...cruel.entry, id: 'test-card' } } }),
     });
-    await root.buttons().find(button => button.dataset.tab === 'automation')!.click();
+    await root.buttons().find(button => button.dataset.tab === 'automation')!.click(); await openBehaviours(root);
     expect(root.text()).toContain('Add your Finesse if “Finesse” is picked, otherwise your Agility to the roll.');
     await root.buttons().find(button => button.ariaLabel === 'Edit: Step 2, Add to the roll')!.click();
     expect(byFocus(root, '/automation/rules/0/steps/1/value#source').value).toBe('based');
@@ -363,7 +386,7 @@ describe('entry editor screens: review fixes', () => {
     const { root } = await opened({
       'GET /api/dm/catalog/ancestries/entries/centaur': () => ({ status: 200, body: { id: 'centaur', revision: 'r', entry: centaur.entry } }),
     });
-    await root.buttons().find(button => button.dataset.tab === 'automation')!.click();
+    await root.buttons().find(button => button.dataset.tab === 'automation')!.click(); await openBehaviours(root);
     await byFocus(root, '/automation/rules/0/steps#add').click();
     const dialog = openDialog(dom.body as unknown as FakeElement)!;
     await dialog.querySelectorAll('button.ee-picker-card').find(node => node.dataset.step === 'rollModifier')!.click();
