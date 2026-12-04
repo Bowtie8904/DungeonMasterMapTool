@@ -591,55 +591,9 @@ public final class ImagePyramidStore
             String key = asset.toString();
             try {
                 WorkScheduler.shared().run(WorkScheduler.Kind.IMAGE, () -> {
-                checkCancelled(cancelled);
-                String before = assetStamp(asset);
-                MapImage image = result.images.get(key);
-                if (image == null)
-                {
-                    if (speculative) {
-                        int[] dimensions = ImagePyramidBuilder.requireDimensions(asset);
-                        int level = ImagePyramidBuilder.overviewLevel(dimensions[0], dimensions[1]);
-                        long bytes = 4L * ImagePyramidBuilder.levelSize(dimensions[0], level)
-                                * ImagePyramidBuilder.levelSize(dimensions[1], level);
-                        if (bytes + result.retainedBytes > byteLimit) {
-                            return null;
-                        }
-                    }
-                    image = load(asset, speculative);
-                    result.images.put(key, image);
-                    result.versions.put(key, before);
-                    result.retainedBytes += (long) image.base.getWidth() * (long) image.base.getHeight() * 4;
-                }
-                if (image.meta != null)
-                {
-                    Set<InitialTile> requests = new LinkedHashSet<>();
-                    requests.addAll(initialTiles(image.meta, layer, project.getViews().getDmCamera(), dm, tileLimit));
-                    requests.addAll(initialTiles(image.meta, layer, project.getViews().getPlayerCamera(), player, tileLimit));
-                    for (InitialTile request : requests)
-                    {
-                        checkCancelled(cancelled);
-                        long tileBytes = 4L * image.meta.tileSize() * image.meta.tileSize();
-                        if (result.tiles.size() >= tileLimit || result.retainedBytes + tileBytes > byteLimit)
-                        {
-                            break;
-                        }
-                        TileKey tileKey = new TileKey(image, request.level(), request.x(), request.y());
-                        if (!result.tileKeys.add(tileKey)) {
-                            continue;
-                        }
-                        Image tile = readTile(tileKey);
-                        if (tile != null)
-                        {
-                            result.tiles.add(new LoadedTile(tileKey, tile));
-                            result.retainedBytes += (long) tile.getWidth() * (long) tile.getHeight() * 4;
-                        }
-                    }
-                }
-                if (!before.equals(assetStamp(asset)))
-                {
-                    throw new IOException("Map image changed during preparation: " + asset);
-                }
-                return null;
+                    prepareImage(result, project, layer, asset, key, dm, player, speculative, cancelled, tileLimit,
+                            byteLimit);
+                    return null;
                 });
             } catch (OutOfMemoryError ex) {
                 throw new IOException("Not enough memory to prepare map image: " + asset, ex);
@@ -647,6 +601,72 @@ public final class ImagePyramidStore
         }
         checkCancelled(cancelled);
         return result;
+    }
+
+    /**
+     * Loads one layer's image into {@code result} (a speculative one only while it fits {@code byteLimit}) with the tiles
+     * both cameras show first; fails when the image file changes meanwhile.
+     */
+    private void prepareImage(PreparedImages result, DmProject project, DmProject.ImageLayer layer, Path asset, String key,
+                              Viewport dm, Viewport player, boolean speculative, BooleanSupplier cancelled, int tileLimit,
+                              long byteLimit) throws IOException
+    {
+        checkCancelled(cancelled);
+        String before = assetStamp(asset);
+        MapImage image = result.images.get(key);
+        if (image == null)
+        {
+            if (speculative) {
+                int[] dimensions = ImagePyramidBuilder.requireDimensions(asset);
+                int level = ImagePyramidBuilder.overviewLevel(dimensions[0], dimensions[1]);
+                long bytes = 4L * ImagePyramidBuilder.levelSize(dimensions[0], level)
+                        * ImagePyramidBuilder.levelSize(dimensions[1], level);
+                if (bytes + result.retainedBytes > byteLimit) {
+                    return;
+                }
+            }
+            image = load(asset, speculative);
+            result.images.put(key, image);
+            result.versions.put(key, before);
+            result.retainedBytes += (long) image.base.getWidth() * (long) image.base.getHeight() * 4;
+        }
+        if (image.meta != null)
+        {
+            prepareInitialTiles(result, project, layer, image, dm, player, cancelled, tileLimit, byteLimit);
+        }
+        if (!before.equals(assetStamp(asset)))
+        {
+            throw new IOException("Map image changed during preparation: " + asset);
+        }
+    }
+
+    /** Reads the tiles of {@code image} that the DM and player cameras show first, within the tile and byte limits. */
+    private void prepareInitialTiles(PreparedImages result, DmProject project, DmProject.ImageLayer layer, MapImage image,
+                                     Viewport dm, Viewport player, BooleanSupplier cancelled, int tileLimit,
+                                     long byteLimit) throws IOException
+    {
+        Set<InitialTile> requests = new LinkedHashSet<>();
+        requests.addAll(initialTiles(image.meta, layer, project.getViews().getDmCamera(), dm, tileLimit));
+        requests.addAll(initialTiles(image.meta, layer, project.getViews().getPlayerCamera(), player, tileLimit));
+        for (InitialTile request : requests)
+        {
+            checkCancelled(cancelled);
+            long tileBytes = 4L * image.meta.tileSize() * image.meta.tileSize();
+            if (result.tiles.size() >= tileLimit || result.retainedBytes + tileBytes > byteLimit)
+            {
+                break;
+            }
+            TileKey tileKey = new TileKey(image, request.level(), request.x(), request.y());
+            if (!result.tileKeys.add(tileKey)) {
+                continue;
+            }
+            Image tile = readTile(tileKey);
+            if (tile != null)
+            {
+                result.tiles.add(new LoadedTile(tileKey, tile));
+                result.retainedBytes += (long) tile.getWidth() * (long) tile.getHeight() * 4;
+            }
+        }
     }
 
     /**

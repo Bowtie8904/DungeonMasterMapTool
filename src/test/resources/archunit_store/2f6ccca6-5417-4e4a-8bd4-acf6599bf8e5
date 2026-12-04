@@ -2328,7 +2328,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.clipProject> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.project> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
     - Method <dmmt.render.BasePass.baseSignature(dmmt.model.DmProject, java.nio.file.Path, double, double, dmmt.model.DmProject$CameraState, dmmt.render.CanvasMapRenderer$GridMode)> has parameter of type <dmmt.model.DmProject$CameraState> in (BasePass.java:0)\
-    (987 further dependencies have been omitted...)\
+    (993 further dependencies have been omitted...)\
   3. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -4122,7 +4122,7 @@ Cycle detected: Slice lighting -> \
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.clipProject> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.project> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
     - Method <dmmt.render.BasePass.baseSignature(dmmt.model.DmProject, java.nio.file.Path, double, double, dmmt.model.DmProject$CameraState, dmmt.render.CanvasMapRenderer$GridMode)> has parameter of type <dmmt.model.DmProject$CameraState> in (BasePass.java:0)\
-    (987 further dependencies have been omitted...)\
+    (993 further dependencies have been omitted...)\
   4. Dependencies of Slice model\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> has parameter of type <dmmt.lighting.PolygonRaster$SpanConsumer> in (FogMask.java:0)\
     - Method <dmmt.model.FogMask.polygonSpans([D, [D, dmmt.lighting.PolygonRaster$SpanConsumer)> calls method <dmmt.lighting.PolygonRaster.fill([D, [D, int, int, dmmt.lighting.PolygonRaster$SpanConsumer)> in (FogMask.java:196)\
@@ -5391,7 +5391,7 @@ Cycle detected: Slice model -> \
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.clipProject> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
     - Field <dmmt.render.WeatherPass$WeatherLayerCache.project> has type <dmmt.model.DmProject> in (WeatherPass.java:0)\
     - Method <dmmt.render.BasePass.baseSignature(dmmt.model.DmProject, java.nio.file.Path, double, double, dmmt.model.DmProject$CameraState, dmmt.render.CanvasMapRenderer$GridMode)> has parameter of type <dmmt.model.DmProject$CameraState> in (BasePass.java:0)\
-    (987 further dependencies have been omitted...)
+    (993 further dependencies have been omitted...)
 Cycle detected: Slice model -> \
                 Slice service -> \
                 Slice render -> \
