@@ -1,5 +1,7 @@
 package dmmt.ui;
 
+import dmmt.online.text.TextCatalog;
+
 import dmmt.testkit.Fx;
 import dmmt.online.AssetRegistry;
 import dmmt.online.Campaign;

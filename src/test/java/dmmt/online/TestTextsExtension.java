@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
+
 import org.junit.jupiter.api.extension.BeforeAllCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 

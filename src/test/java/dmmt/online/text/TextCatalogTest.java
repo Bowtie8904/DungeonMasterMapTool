@@ -1,5 +1,7 @@
 package dmmt.online.text;
 
+import dmmt.online.TestCatalogs;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
