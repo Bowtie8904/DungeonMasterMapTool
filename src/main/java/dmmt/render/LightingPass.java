@@ -2,10 +2,10 @@ package dmmt.render;
 
 import dmmt.lighting.IndoorLighting;
 import dmmt.lighting.LightFlicker;
-import dmmt.lighting.PolygonRaster;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.lighting.VisibilityService;
 import dmmt.model.DmProject;
+import dmmt.model.PolygonRaster;
 import dmmt.service.Tuning;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;

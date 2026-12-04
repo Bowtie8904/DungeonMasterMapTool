@@ -163,7 +163,7 @@ final class AtmosphereControls {
      * Updates live while dragging; the change is recorded as one undo step on release.
      */
     HBox ambientBrightnessSlider() {
-        Slider slider = new Slider(TimeOfDayPreset.MIN_BRIGHTNESS, TimeOfDayPreset.MAX_BRIGHTNESS, 0);
+        Slider slider = new Slider(DmProject.LightingState.MIN_BRIGHTNESS, DmProject.LightingState.MAX_BRIGHTNESS, 0);
         slider.setMajorTickUnit(0.05);
         slider.setMinorTickCount(0);
         slider.setSnapToTicks(true);
