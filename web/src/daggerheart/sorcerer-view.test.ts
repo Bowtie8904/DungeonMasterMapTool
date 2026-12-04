@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { liveCatalogText } from '../test-support/catalog-fixtures';
+import { testCatalog, testEntry } from '../test-support/test-catalogs';
 import { emptyCharacter, type CharacterSheet } from './data';
-import type { CompendiumFile } from './compendium';
+import type { CompendiumEntry, CompendiumFile } from './compendium';
 import { openRollDialog, renderSheetView, type RollRequest } from './view';
 import { openHelpAlly } from './help-ally';
 import { rollBonus } from './engine';
 import { groupFeatures } from './feature-groups';
 import { updateCharacterAutomation } from './persist';
+import { sharedText } from './text-catalog';
 
 class Element {
   className = '';
@@ -87,33 +88,41 @@ describe('Automatic Duality dice', () => {
 
   it('removes both die selectors while retaining the roll mode and standard d6 dice', () => {
     const { dialog, requests, button } = open(emptyCharacter('Hero'));
-    expect(dialog.querySelectorAll('select').map(item => item.ariaLabel)).not.toContain('Advantage die');
-    expect(dialog.querySelectorAll('select').map(item => item.ariaLabel)).not.toContain('Disadvantage die');
-    expect(dialog.querySelectorAll('label').some(item => item.text().startsWith('Own advantage die'))).toBe(false);
-    button('Advantage (+d6)').click();
-    button('Roll to chat').click();
-    button('Disadvantage (-d6)').click();
-    button('Roll to chat').click();
-    button('Normal').click();
-    button('Roll to chat').click();
+    // No die-size selector: the own advantage row (shown only with Help) is a checkbox, and no select offers a die.
+    const own = dialog.querySelectorAll('label').find(item => item.text() === sharedText('rollDialog.ownAdvantage'))!;
+    expect(own.hidden).toBe(true);
+    expect(own.querySelectorAll('select')).toEqual([]);
+    expect(dialog.querySelectorAll('select').flatMap(item => item.querySelectorAll('option')).some(option => /^d\d+$/.test(option.value))).toBe(false);
+    const go = sharedText('rollDialog.go');
+    button(sharedText('rollDialog.advantage', { die: 6 })).click();
+    button(go).click();
+    button(sharedText('rollDialog.disadvantage', { die: 6 })).click();
+    button(go).click();
+    button(sharedText('rollDialog.normal')).click();
+    button(go).click();
     expect(requests.map(request => request.expression)).toEqual(['2d12+1d6+3', '2d12-1d6+3', '2d12+3']);
-    expect(requests[0].contributions).toContainEqual({ label: 'Advantage', expression: '1d6' });
-    expect(requests[1].contributions).toContainEqual({ label: 'Disadvantage', expression: '-1d6' });
+    expect(requests[0].contributions).toContainEqual({ label: sharedText('roll.breakdown.advantage'), expression: '1d6' });
+    expect(requests[1].contributions).toContainEqual({ label: sharedText('roll.breakdown.disadvantage'), expression: '-1d6' });
   });
 
 });
 
+// "Test Grouped Feature Class": "Test Feature Family" grants three features and groups them under itself (the first has a long-rest
+// use); "Test Ungrouped Grant" grants a feature without grouping it.
 describe('Grouped class features', () => {
-  const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
+  const catalog: CompendiumFile = testCatalog('classes');
+  const CLASS = testEntry<CompendiumEntry>('classes', 'test-grouped-feature-class');
+  const feature = (name: string) => CLASS.features!.find(f => f.name === name)!;
+  const PARENT = 'Test Feature Family';
+  const children = () => (feature(PARENT).automation as { presentation: { grantsFeatures: string[] } }).presentation.grantsFeatures;
+  const classFeatures = () => CLASS.features!.map(f => ({ ...structuredClone(f), text: f.text ?? '', source: `Class feature - ${CLASS.name}`,
+    origin: { kind: 'class' as const, name: CLASS.name } }));
 
-  it('groups only the four opted-in feature families, retaining Focus as its own feature', () => {
-    const groups = catalog.entries.flatMap(entry => groupFeatures(entry.features ?? []))
-      .filter(group => group.children.length);
-    expect(groups.map(group => [group.feature.name, group.children.length])).toEqual([
-      ['Gifted Performer', 3], ['Elemental Dominion', 4], ['Elemental Aura', 4], ['Elemental Incarnation', 4],
-    ]);
-    const martial = catalog.entries.find(e => e.id === 'brawler-martial-artist-foundation')!;
-    expect(groupFeatures(martial.features!).map(group => group.feature.name)).toEqual(['Stance Fighter', 'Focus']);
+  it('groups only features that opt in, keeping an ungrouped grant as its own feature', () => {
+    const groups = groupFeatures(CLASS.features!);
+    expect(groups.filter(group => group.children.length).map(group => [group.feature.name, group.children.map(child => child.name)]))
+      .toEqual([[PARENT, children()]]);
+    expect(groups.map(group => group.feature.name)).toEqual(CLASS.features!.map(f => f.name).filter(name => !children().includes(name)));
   });
 
   it('does not hide missing, duplicate, or unrelated features', () => {
@@ -131,34 +140,35 @@ describe('Grouped class features', () => {
     expect(groupFeatures([parent, secondParent, child]).every(group => group.children.length === 0)).toBe(true);
   });
 
-  it('refreshes missing parent metadata and retains spent song uses', () => {
-    const c = emptyCharacter('Bard');
-    c.className = 'Bard';
-    c.subclass = 'Troubadour';
-    c.features = catalog.entries.find(e => e.id === 'bard-troubadour-foundation')!.features!
-      .map(f => ({ ...structuredClone(f), source: 'Subclass foundation - Troubadour' }));
-    delete c.features[0].automation!.presentation!.groupGrantedFeatures;
-    c.usage['feat:Relaxing Song'] = { used: 1, per: 'longRest' };
+  it('refreshes missing parent metadata and granted features without duplicates, retaining spent uses', () => {
+    const c = emptyCharacter('Grouped');
+    c.className = CLASS.name;
+    c.features = classFeatures().filter(f => f.name !== children()[1]);
+    delete (c.features.find(f => f.name === PARENT)!.automation as { presentation: { groupGrantedFeatures?: true } }).presentation.groupGrantedFeatures;
+    const used = `feat:${children()[0]}`;
+    c.usage[used] = { used: 1, per: 'longRest' };
     updateCharacterAutomation(c, [catalog]);
-    const group = groupFeatures(c.features).find(g => g.feature.name === 'Gifted Performer')!;
-    expect(group.children).toHaveLength(3);
-    expect(c.usage['feat:Relaxing Song'].used).toBe(1);
+    updateCharacterAutomation(c, [catalog]);
+    const group = groupFeatures(c.features).find(g => g.feature.name === PARENT)!;
+    expect(group.children.map(child => child.name).sort()).toEqual([...children()].sort());
+    expect(c.features.filter(f => children().includes(f.name))).toHaveLength(children().length);
+    expect(c.usage[used].used).toBe(1);
   });
 
-  it('keeps individual song chat links on their own sections', () => {
+  it('keeps individual granted features\' chat links on their own sections', () => {
     setup();
-    const c = emptyCharacter('Bard');
-    c.className = 'Bard';
+    const c = emptyCharacter('Grouped');
+    c.className = CLASS.name;
     c.mancer = { done: true };
-    c.features = catalog.entries.find(e => e.id === 'bard-troubadour-foundation')!.features!
-      .map(f => ({ ...structuredClone(f), source: 'Subclass foundation - Troubadour' }));
+    c.features = classFeatures();
     const onShare = vi.fn();
     const root = renderSheetView({ character: c, onRoll: () => false, onShare }) as unknown as Element;
     const sections = root.querySelectorAll('div').filter(e => e.className === 'feature-section');
-    const song = sections.find(section => section.text().includes('Epic Song'))!;
-    const share = song.querySelectorAll('button').find(button => button.attributes['aria-label'] === 'Post Epic Song to chat')!;
+    const name = children()[2];
+    const section = sections.find(item => item.text().includes(name))!;
+    const share = section.querySelectorAll('button').find(button => button.attributes['aria-label'] === `Post ${name} to chat`)!;
     share.click();
-    expect(onShare).toHaveBeenCalledWith({ category: 'feature', item: c.features.find(f => f.name === 'Epic Song') });
+    expect(onShare).toHaveBeenCalledWith({ category: 'feature', item: c.features.find(f => f.name === name) });
   });
 });
 
@@ -169,14 +179,15 @@ describe('Help an Ally dialogs', () => {
       const send = vi.fn(async () => {});
       openHelpAlly(body as unknown as HTMLElement, c, () => [{ id: 'ally', name: 'Ally', ownerId: 'player' }], send);
       const dialog = body.querySelectorAll('dialog')[0];
-      const target = dialog.querySelectorAll('select').find(e => e.ariaLabel === 'Ally to help')!;
-      expect(dialog.querySelectorAll('select').map(e => e.ariaLabel)).toEqual(['Ally to help', 'Help feature']);
-      expect(dialog.querySelectorAll('select').find(e => e.ariaLabel === 'Help feature')!.className).toBe('dh-help-feature');
+      const [allyAria, featureAria] = [sharedText('help.dialog.allyAria'), sharedText('help.dialog.featureAria')];
+      const target = dialog.querySelectorAll('select').find(e => e.ariaLabel === allyAria)!;
+      expect(dialog.querySelectorAll('select').map(e => e.ariaLabel)).toEqual([allyAria, featureAria]);
+      expect(dialog.querySelectorAll('select').find(e => e.ariaLabel === featureAria)!.className).toBe('dh-help-feature');
       expect(dialog.querySelectorAll('textarea')).toHaveLength(0);
-      expect(dialog.text()).toContain('d6 advantage die');
+      expect(dialog.text()).toContain(sharedText('help.guidance.action', { die: 6 }));
       target.value = 'ally';
       const hope = c.hope.on;
-      dialog.querySelectorAll('button').find(e => e.text() === 'Help ally')!.click();
+      dialog.querySelectorAll('button').find(e => e.text() === sharedText('help.dialog.go'))!.click();
       await settle();
       expect(send).toHaveBeenCalledWith('ally', {});
       expect(c.hope.on).toBe(hope);
@@ -189,8 +200,8 @@ describe('Help an Ally dialogs', () => {
       c.mancer = { done: true };
       const root = renderSheetView({ character: c, onRoll: () => false }) as unknown as Element;
       const actions = root.querySelectorAll('div').filter(e => e.className === 'header-actions');
-      expect(actions[0].text()).toContain('Short restLong rest');
-      expect(actions[1].text()).toBe('Help an Ally');
+      expect(actions[0].text()).toContain(sharedText('sheet.header.shortRest') + sharedText('sheet.header.longRest'));
+      expect(actions[1].text()).toBe(sharedText('sheet.header.helpAlly'));
       expect(actions[1].querySelectorAll('button')[0].disabled).toBe(true);
     });
 });
