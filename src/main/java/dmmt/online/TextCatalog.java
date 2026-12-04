@@ -994,8 +994,8 @@ public final class TextCatalog {
     }
 
     /**
-     * User decision 2026-12-04 (task TX2c): a catalog folder without {@code texts.json} (the working folder or a custom folder
-     * chosen in Settings) gets a copy of the shipped file, logged; a file that exists is never replaced, even when it is invalid.
+     * A catalog folder without {@code texts.json} (the working folder or a custom folder chosen in Settings) gets a copy of the
+     * shipped file, which is logged; a file that exists is never replaced, even when it is invalid.
      * Returns true when it copied the file.
      */
     public static boolean ensureFile(Path folder) {
