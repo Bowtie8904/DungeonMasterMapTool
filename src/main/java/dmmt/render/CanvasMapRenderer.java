@@ -16,11 +16,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Draws a map view (DM or player) onto its stack of canvases. The base canvas holds the map images and the grid; the
- * layers above it are drawn by passes: {@link LightingPass} (light map, ambient darkness, bright cores), {@link FogPass},
- * {@link WeatherPass}, {@link OverlayPass} (effect shapes), {@link TokenDecorations} (tokens and their HUD),
- * {@link TextPass} (text boxes) and {@link MarkupPass} (walls, doors, pings, laser, light tokens, viewport frame). Each
- * layer is cached and only redrawn when what it shows changed.
+ * Draws a map view (DM or player) onto its stack of canvases. The base canvas holds the map images and the grid
+ * ({@link BasePass}); the layers above it are drawn by passes: {@link LightingPass} (light map, ambient darkness),
+ * {@link BrightCorePass}, {@link FogPass}, {@link WeatherPass}, {@link OverlayPass} (effect shapes),
+ * {@link TokenDecorations} (tokens and their HUD), {@link TextPass} (text boxes) and {@link MarkupPass} (walls, doors,
+ * pings, laser, light tokens, viewport frame). Each layer is cached and only redrawn when what it shows changed.
  * <p>
  * The renderer reads the user's render preferences from its {@link RenderSettings}; the static setters below change the
  * shared settings that the application's renderers use.
@@ -37,6 +37,7 @@ public class CanvasMapRenderer {
     public static final double DEFAULT_FOG_SOFTNESS = 0.3;
 
     final LightingPass lightingPass = new LightingPass(this);
+    final BrightCorePass brightCorePass = new BrightCorePass(this);
     final FogPass fogPass = new FogPass(this);
     final WeatherPass weatherPass = new WeatherPass(this);
     final OverlayPass overlayPass = new OverlayPass(this);
@@ -188,7 +189,7 @@ public class CanvasMapRenderer {
     }
 
     long brightCoreRedrawCount(boolean playerMode) {
-        return (playerMode ? lightingPass.playerBrightCoreCache : lightingPass.dmBrightCoreCache).redraws;
+        return (playerMode ? brightCorePass.playerBrightCoreCache : brightCorePass.dmBrightCoreCache).redraws;
     }
 
     long ambientRedrawCount(boolean playerMode) {
@@ -220,7 +221,7 @@ public class CanvasMapRenderer {
     }
 
     public void invalidatePlayerLayerCaches() {
-        lightingPass.playerBrightCoreCache.valid = false;
+        brightCorePass.playerBrightCoreCache.valid = false;
         lightingPass.playerAmbientCache.valid = false;
         fogPass.playerFogCache.valid = false;
         weatherPass.playerWeatherCache.valid = false;
@@ -568,11 +569,11 @@ public class CanvasMapRenderer {
 
     /**
      * Draws each enabled light's bright-core highlight, for a canvas layer whose blend mode is {@code ADD}, stacked
-     * directly above the base map canvas (see {@link LightingPass#renderBrightCore}).
+     * directly above the base map canvas (see {@link BrightCorePass#renderBrightCore}).
      */
     public void renderBrightCore(GraphicsContext gc, DmProject project, double width, double height,
                                  DmProject.CameraState camera, boolean playerMode) {
-        lightingPass.renderBrightCore(gc, project, width, height, camera, playerMode);
+        brightCorePass.renderBrightCore(gc, project, width, height, camera, playerMode);
     }
 
     /** Retains the opaque fog image until the mask, fade, view, or displayed project changes. */
