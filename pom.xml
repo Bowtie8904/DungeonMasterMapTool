@@ -25,6 +25,8 @@
         <javalin.version>6.7.0</javalin.version>
         <!-- -Dskip.web skips building the browser client (faster Java-only builds; web/dist must then exist already). -->
         <skip.web>false</skip.web>
+        <!-- Number of test JVMs (see maven-surefire-plugin below). -->
+        <test.forks>4</test.forks>
     </properties>
 
     <dependencies>
@@ -162,11 +164,11 @@
                         </goals>
                         <configuration>
                             <skip>${skip.web}</skip>
-                            <executable>npm</executable>
+                            <!-- Runs npm run build only when web sources changed since the last build. -->
+                            <executable>node</executable>
                             <workingDirectory>${project.basedir}/web</workingDirectory>
                             <arguments>
-                                <argument>run</argument>
-                                <argument>build</argument>
+                                <argument>scripts/build-if-stale.mjs</argument>
                             </arguments>
                         </configuration>
                     </execution>
@@ -193,6 +195,10 @@
                 <version>3.5.2</version>
                 <configuration>
                     <useModulePath>false</useModulePath>
+                    <!-- Test classes are spread over several JVMs; each JVM still runs one test at a time
+                         (junit-platform.properties). Use -Dtest.forks=1 for a single JVM. -->
+                    <forkCount>${test.forks}</forkCount>
+                    <reuseForks>true</reuseForks>
                 </configuration>
             </plugin>
             <plugin>

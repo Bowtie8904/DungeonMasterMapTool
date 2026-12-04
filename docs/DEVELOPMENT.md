@@ -59,6 +59,23 @@ Data locations:
 - **Settings:** `dmmt-settings.ini` next to the jar (see [Settings reference](SETTINGS.md)); override with `-Ddmmt.settings=<path>`.
 - **Image tile cache:** `%LOCALAPPDATA%\DungeonMasterMapTool\image-cache` (fallback `~/.dmmt/image-cache`); entries unused for 60 days are pruned.
 
+## Build performance
+
+- **Browser build:** Maven runs `web/scripts/build-if-stale.mjs`, which runs `npm run build` only when a content hash of
+  `web/src`, `web/public`, the web config files, `package-lock.json` and the automation schema differs from the last
+  successful build (stored in `web/node_modules/.cache/dmmt-web-build.sha256`). Unchanged sources cost well under a
+  second instead of about 30 s. Delete `web/dist` to force a rebuild; `-Dskip.web` skips the step entirely.
+- **Test JVMs:** `mvn test` spreads test classes over 4 JVMs (`test.forks` in `pom.xml`; `-Dtest.forks=1` for one).
+  Each JVM runs one test at a time, so tests must not share files, ports or system properties across JVMs: use
+  `@TempDir`, port 0 and the settings isolation described above. The longest class (`OnlineSessionServerTest`) bounds
+  the wall time.
+- **javac generic inference:** a generic varargs call with hundreds of generic arguments, such as
+  `Map.ofEntries(Map.entry(...), ...)` with ~750 entries, makes javac's inference superlinear (minutes for one file).
+  Give such calls an explicit type witness (`Map.<String, Spec>ofEntries(...)`) or build the map from data.
+- **IntelliJ:** build with IntelliJ itself (Settings > Build Tools > Maven > Runner: *Delegate IDE build/run actions
+  to Maven* off). IntelliJ does not run the browser build; run `npm --prefix web run build` (or any Maven build) after
+  web changes so `web/dist` is current. Mark `.claude` (agent worktrees with full copies of the sources) as excluded.
+
 ## Technology stack
 
 | Area | Technology |
