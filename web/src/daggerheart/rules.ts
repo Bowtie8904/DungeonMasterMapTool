@@ -239,14 +239,14 @@ export function emptyChoices(): CreationChoices {
   };
 }
 
-const STARTING_ITEMS = ['Torch', '50 feet of rope', 'Basic supplies'];
+/** The starting kit every new character gets: the Items entries flagged `startingKit: true`. */
+export const startingKitItems = (d: RulesData): CompendiumEntry[] => d.items.filter(e => e.startingKit === true);
 
 const foldItemName = (name: string) => name.trim().toLowerCase().replace(/[‘’]/g, "'");
 const sameItemName = (a: string, b: string) => foldItemName(a) === foldItemName(b);
 
 function creationItemProblems(d: RulesData, ch: CreationChoices): string[] {
-  const problems = STARTING_ITEMS.filter(name => d.items.filter(e => e.name === name).length !== 1)
-    .map(name => `Starting item "${name}" must have exactly one entry in the Items compendium. Ask the DM to restore it.`);
+  const problems = startingKitItems(d).length ? [] : ['The Items compendium has no starting-kit items (startingKit: true). Ask the DM to restore them.'];
   const name = ch.classItem.trim();
   if (name && d.items.filter(e => sameItemName(e.name, name)).length > 1)
     problems.push(`Class item "${name}" matches multiple Items compendium entries. Ask the DM to resolve the duplicate names.`);
@@ -396,9 +396,7 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
   if (armor?.armor) c.activeArmor = armorFrom(armor);
 
   c.gold = 10;
-  for (const name of STARTING_ITEMS) {
-    addToSheet(c, 'items', structuredClone(d.items.find(e => e.name === name)!));
-  }
+  for (const item of startingKitItems(d)) addToSheet(c, 'items', structuredClone(item));
   const potion = d.consumables.find((e) => e.name === (ch.potion === 'stamina' ? 'Minor Stamina Potion' : 'Minor Health Potion'));
   if (potion) addToSheet(c, 'consumables', potion);
   if (ch.classItem.trim()) {

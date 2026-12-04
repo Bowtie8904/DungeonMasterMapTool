@@ -391,6 +391,8 @@ export const BASICS_FIELDS: Readonly<Record<string, readonly BasicsField[]>> = {
   ],
   items: [
     { path: ['rarity'], label: 'Rarity', kind: 'select', options: RARITIES },
+    { path: ['startingKit'], label: 'Part of the starting kit', kind: 'toggle',
+      help: 'Every new character from the Character Mancer gets one.' },
     { path: ['pairedWeapon'], label: 'Linked weapon', kind: 'link', link: 'weapons',
       help: 'Each one the character owns also gives them this weapon to equip.' },
   ],
