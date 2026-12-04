@@ -301,7 +301,7 @@ class OnlineServerChatTest extends OnlineServerTestBase {
         WebSocket aliceTab = connect(aliceCookie, senderTab);
         WebSocket bobSocket = connect(playerCookie(bob), recipient);
         WebSocket caraSocket = connect(playerCookie(cara), outsider);
-        assertTrue(sender.next("hello").path("playerWhispers").asBoolean());
+        sender.next("hello");
         sender.next("snapshot");
         senderTab.next("snapshot");
         recipient.next("snapshot");

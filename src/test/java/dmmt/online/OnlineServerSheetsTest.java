@@ -584,7 +584,7 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
         WebSocket socket = http.newWebSocketBuilder().buildAsync(
                 URI.create("ws://127.0.0.1:" + port + "/ws?sheet-sync=1&dm-sheet=" + token), dm).join();
         try {
-            assertTrue(dm.next("hello").path("sheetSync").asBoolean());
+            dm.next("hello");
             assertTrue(server.roster().isEmpty(), "Opening an offline owner's sheet must not connect that player");
             JsonNode initial = MAPPER.readTree(dmSheetHttp("target", token, null, null).body());
             ObjectNode edited = initial.path("sheet").deepCopy();

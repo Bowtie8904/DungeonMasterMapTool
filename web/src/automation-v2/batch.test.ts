@@ -79,7 +79,7 @@ describe('automation batch contract', () => {
     expect(transport).toHaveBeenCalledTimes(1);
   });
 
-  it('surfaces stale-state conflicts and directs clients to update old hosts', async () => {
+  it('surfaces stale-state conflicts', async () => {
     const batch = buildBatch(before, completed([{ type: 'report', source: source.key, text: 'Ready' }]), {
       actor: 'self', actors: { self: 'a1' }, source, rule: 'rally',
     });
@@ -88,8 +88,6 @@ describe('automation batch contract', () => {
     }), { status: 409 }))).rejects.toMatchObject({
       status: 409, message: 'The source changed.', version: 'v2', latestSheet: { name: 'Hero' },
     });
-    await expect(commitBatch(batch, async () => new Response('', { status: 404 })))
-      .rejects.toThrow('Ask the DM to update the host.');
   });
 });
 

@@ -77,10 +77,9 @@ describe('Automatic Duality dice', () => {
   function open(c: CharacterSheet, targets = ['action', 'trait:Agility']) {
     const body = setup();
     const requests: RollRequest[] = [];
-    openRollDialog(body as unknown as HTMLElement, c, 'Agility', [{ label: 'Agility', expression: '3' }],
-      rollBonus(c, targets, undefined, false), request => { requests.push(request); return false; }, () => {}, targets,
-      undefined, undefined, undefined, false, undefined, undefined, undefined, 0,
-      undefined, undefined, undefined, undefined, false, undefined, undefined, () => true);
+    openRollDialog({ host: body as unknown as HTMLElement, character: c, label: 'Agility', trait: [{ label: 'Agility', expression: '3' }],
+      bonus: rollBonus(c, targets, undefined, false), onRoll: request => { requests.push(request); return false; }, onSent: () => {},
+      targets });
     const dialog = body.querySelector('.dh-rolldlg')!;
     const button = (text: string) => dialog.querySelectorAll('button').find(item => item.text() === text)!;
     return { dialog, requests, button };
@@ -184,7 +183,7 @@ describe('Help an Ally dialogs', () => {
       expect(dialog.removed).toBe(true);
     });
 
-    it('places standard Help directly below rest controls and disables it on older hosts', () => {
+    it('places standard Help directly below rest controls and disables it without a help callback', () => {
       setup();
       const c = emptyCharacter('Hero');
       c.mancer = { done: true };

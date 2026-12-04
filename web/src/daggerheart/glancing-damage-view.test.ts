@@ -43,9 +43,8 @@ function setup(submit: (request: RollRequest) => Promise<boolean>) {
   vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag), addEventListener: () => {}, removeEventListener: () => {} });
   const host = { ownerDocument: { body } } as unknown as HTMLElement;
   const sent = vi.fn();
-  openRollDialog(host, c, 'Blade damage', [], rollBonus(c, ['damage'], weapon, false), submit, sent,
-    ['damage'], weapon, () => true, undefined, false,
-    () => true, undefined, () => true, 0, () => true, () => true, undefined, () => true, true);
+  openRollDialog({ host, character: c, label: 'Blade damage', trait: [], bonus: rollBonus(c, ['damage'], weapon, false), onRoll: submit,
+    onSent: sent, targets: ['damage'], weapon, halfProficiency: true });
   return { c, body, sent, go: body.all(e => e.tag === 'button' && e.text === 'Roll to chat')[0] };
 }
 

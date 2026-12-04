@@ -29,8 +29,8 @@ try {
   const selectAll = () => dialog().querySelectorAll('fieldset input[type=checkbox]').forEach((input) => { input.checked=true; input.dispatchEvent(new Event('change')); });
   let sent;
   let accept = false;
-  const open = (w = weapon, supports = true) => openRollDialog(host,c,'Runtime damage',[],rollBonus(c,w?['damage']:['action']),
-    (request) => {sent=request;return accept;},()=>{},w?['damage']:['action'],w,()=>supports);
+  const open = (w = weapon) => openRollDialog({host,character:c,label:'Runtime damage',trait:[],bonus:rollBonus(c,w?['damage']:['action']),
+    onRoll:(request) => {sent=request;return accept;},onSent:()=>{},targets:w?['damage']:['action'],weapon:w ?? undefined});
   open();
   selectAll();
   assert(c.hope.on===2 && c.stress.on===0,'Selection spent resources');
@@ -48,9 +48,6 @@ try {
   assert(sent.contributions.some((s)=>s.label.includes('Quiver')),'Missing named bonus');
   open();
   assert(dialog().querySelectorAll('fieldset input[type=checkbox]')[1].disabled,'Independent use limit not enforced');
-  button('Cancel').click();
-  open(weapon,false);
-  assert(button('Roll to chat').disabled,'Old host accepted kept dice');
   button('Cancel').click();
   c.experiences.push({name:'Experienced',mod:2});
   c.inventory[0].automation.rollOptions.push({id:'help',label:'Help',roll:'action',value:1,cost:{hope:1}});

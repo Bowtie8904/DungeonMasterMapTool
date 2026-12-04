@@ -84,9 +84,7 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
         String cookie = cookie();
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
-        JsonNode hello = inbox.next("hello");
-        assertTrue(hello.path("chatCards").asBoolean());
-        assertTrue(hello.path("transferOffers").asBoolean());
+        inbox.next("hello");
         inbox.next("snapshot");
         inbox.next("roster");
         try {
@@ -296,9 +294,7 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
         try {
-            JsonNode hello = inbox.next("hello");
-            assertTrue(hello.path("goldTransfers").asBoolean());
-            assertTrue(hello.path("grabQuantity").asBoolean());
+            inbox.next("hello");
             ObjectNode request = MAPPER.createObjectNode().put("actorId", "source").put("category", "gold");
             request.putObject("item").put("name", "Gold");
             assertEquals(400, cardHttp(cookie, "", request).statusCode(), "Gold links are never posted without a quantity");
@@ -354,7 +350,7 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
         try {
-            assertTrue(inbox.next("hello").path("compendiumChat").asBoolean());
+            inbox.next("hello");
             inbox.next("snapshot");
             inbox.next("roster");
             ObjectNode request = MAPPER.createObjectNode();

@@ -72,8 +72,7 @@ describe('v2 card actions render once', () => {
 
   it('gives a Spellcast domain card one Spellcast control: its action, without the prose button', async () => {
     installFakeDom();
-    const root = renderSheetView({ character: spellSheet(), onRoll: () => true,
-      supportsDomainCardAutomation: () => true }) as unknown as FakeElement;
+    const root = renderSheetView({ character: spellSheet(), onRoll: () => true }) as unknown as FakeElement;
     await settle();
     await root.querySelectorAll('button').find(button => button.text() === 'Domain Cards')!.click();
     await settle();

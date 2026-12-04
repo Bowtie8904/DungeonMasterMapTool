@@ -22,13 +22,6 @@ export function acceptSheetVersion(actorId: string, version?: string, sheet?: Pa
 }
 export function sheetVersion(actorId: string): string | undefined { return sheetVersions.get(actorId); }
 
-let sheetActionResponses = false;
-let sheetPatches = false;
-let sheetActionRebase = false;
-export function configureSheetActionResponses(enabled: boolean): void { sheetActionResponses = enabled; }
-export function configureSheetPatches(enabled: boolean): void { sheetPatches = enabled; }
-export function configureSheetActionRebase(enabled: boolean): void { sheetActionRebase = enabled; }
-
 export class ApiError extends Error {
   constructor(message: string, public status: number, public retryAfterSeconds?: number) {
     super(message);
@@ -82,8 +75,6 @@ export async function getDemiplaneCharacter(actorId: string, url: string): Promi
     method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url }),
   });
-  if (res.status === 404 || res.status === 405)
-    throw new ApiError('This host does not support Demiplane import. Ask the DM to update the host.', res.status);
   if (!res.ok) throw await readError(res);
   return res.json();
 }
@@ -96,7 +87,6 @@ export async function domainCardPreference(view?: DomainCardView): Promise<Domai
     credentials: 'same-origin',
     ...(view ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domainCardView: view }) } : {}),
   });
-  if (res.status === 404) throw new ApiError('Update the host to save domain card view preferences.', 404);
   if (!res.ok) throw await readError(res);
   const data = await res.json() as DomainCardPreference;
   if (typeof data.userId !== 'string' || !['card', 'list'].includes(data.domainCardView))
@@ -133,7 +123,6 @@ export async function tokenArtwork(actorId: string, settings?: TokenArtworkSetti
     credentials: 'same-origin',
     ...(settings ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) } : {}),
   });
-  if (res.status === 404 || res.status === 405) throw new ApiError('Update the host to customize character tokens.', res.status);
   if (!res.ok) throw await readError(res);
   const data = await res.json() as TokenArtworkSettings & { artwork?: string };
   if (settings ? typeof data.artwork !== 'string' || !data.artwork
@@ -168,7 +157,7 @@ export async function saveSheet(actorId: string, sheet: CharacterSheet, serializ
   const version = sheetVersions.get(actorId);
   const baseline = sheetRepresentations.get(actorId);
   const snapshot = JSON.parse(serialized) as CharacterSheet;
-  const patch = sheetPatches && version && baseline?.version === version;
+  const patch = version && baseline?.version === version;
   const fields: Record<string, unknown> = {};
   const removed: string[] = [];
   if (patch) {
@@ -232,12 +221,12 @@ export async function useFeature(request: FeatureRequest): Promise<FeatureRespon
   const body: FeatureRequest = { ...request };
   delete body.expectedSheetVersion;
   const version = request.expectedSheetVersion ?? sheetVersion(request.actorId);
-  if (sheetActionRebase && version && (request.incomingDamage || request.rest))
+  if (version && (request.incomingDamage || request.rest))
     body.expectedSheetVersion = version;
   const res = await hostFetch('/api/feature', {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(sheetActionResponses ? { 'X-DMMT-Sheet-Response': '1' } : {}) },
+    headers: { 'Content-Type': 'application/json', 'X-DMMT-Sheet-Response': '1' },
     body: JSON.stringify(body),
   });
   if (res.status === 409) {
