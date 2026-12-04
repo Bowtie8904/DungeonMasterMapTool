@@ -52,6 +52,38 @@ class ArchitectureTest {
     }
 
     @Test
+    void modelDoesNotDependOnTheUpperLayers() {
+        noClasses().that().resideInAPackage("dmmt.model..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "dmmt.render..", "dmmt.ui..", "dmmt.online..", "dmmt.remote..", "dmmt.api..", "dmmt.audio..")
+                .as("dmmt.model depends on none of render, ui, online, remote, api and audio")
+                .check(classes);
+    }
+
+    @Test
+    void onlineDoesNotDependOnTheUi() {
+        noClasses().that().resideInAPackage("dmmt.online..")
+                .should().dependOnClassesThat().resideInAPackage("dmmt.ui..")
+                .as("dmmt.online does not depend on dmmt.ui")
+                .check(classes);
+    }
+
+    @Test
+    void logIsALeaf() {
+        noClasses().that().resideInAPackage("dmmt.log..")
+                .should().dependOnClassesThat().resideOutsideOfPackages("dmmt.log..", "java..")
+                .as("dmmt.log depends only on the JDK")
+                .check(classes);
+    }
+
+    @Test
+    void onlineSubpackagesHaveNoCycles() {
+        slices().matching("dmmt.online.(*)..").should().beFreeOfCycles()
+                .as("the packages under dmmt.online are free of cycles")
+                .check(classes);
+    }
+
+    @Test
     void coreLayersDoNotUseJavaFx() {
         noClasses().that().resideInAnyPackage("dmmt.model..", "dmmt.service..", "dmmt.lighting..", "dmmt.log..",
                         "dmmt.online.automation..")
