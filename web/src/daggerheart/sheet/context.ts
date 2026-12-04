@@ -1,5 +1,6 @@
 // SheetCtx: everything the parts of one rendered character sheet share. renderSheetView (view.ts) creates it once per
 // sheet; the page, header and control builders take it as their first argument instead of a long parameter list.
+import { awaitsRetainedAncestryFeature } from '../ancestry-swap';
 import type { DomainCardView } from '../../api';
 import type { CardPreferenceState } from '../card-preferences';
 import type { CharacterSheet, DomainCard } from '../data';
@@ -62,9 +63,9 @@ export function initialViewState(): SheetViewState {
   };
 }
 
-/** Character creation is finished, and a Shapeshifter chose the ancestry feature it retains. */
+/** Character creation is finished, and a transformation that swaps the ancestry chose the ancestry feature it retains. */
 export function sheetReady(c: CharacterSheet): boolean {
-  return c.mancer?.done !== false && !(c.transformation === 'Shapeshifter' && !c.ancestryFeature);
+  return c.mancer?.done !== false && !awaitsRetainedAncestryFeature(c);
 }
 
 /** The pronouns of the background page, else the ones chosen at creation. */

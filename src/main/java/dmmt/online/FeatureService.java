@@ -619,7 +619,6 @@ final class FeatureService extends SessionService {
     }
 
     private boolean activeCardKey(ObjectNode sheet, String key) {
-        if (key.equals("card:Resurrection") && sheet.path("resurrectionVaulted").asBoolean()) return false;
         for (JsonNode card : sheet.path("loadout"))
             if (!card.path("permanentlyVaulted").asBoolean()
                     && (key.equals("card:" + card.path("name").asText()) || key.startsWith("card:" + card.path("name").asText() + "/"))) return true;

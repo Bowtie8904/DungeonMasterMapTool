@@ -1,5 +1,6 @@
 // Loads and saves a character sheet on the host (one JSON file per actor).
 
+import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
 import { featureOrigin } from './feature-origin';
 import { isObject } from '../core/util/json';
 import { acceptSheetVersion, getSheet, InventoryConflict, saveSheet, sheetVersion, useFeature, type CommittedSheetState, type FeatureRequest } from '../api';
@@ -41,7 +42,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   restMetadata('consumables', c.inventory.filter((i) => !i.custom && i.type === 'consumable'));
   equipment('domain-cards', [...c.loadout, ...c.vault]);
   for (const card of [...c.loadout, ...c.vault]) {
-    if (card.name !== 'Copycat' || !card.borrowedCard) continue;
+    if (!card.borrowedCard) continue;
     const entry = entries('domain-cards').find(entry => entry.name === card.borrowedCard!.card.name);
     if (entry) card.borrowedCard.card = prepareBorrowedCard({ ...card.borrowedCard.card, automation: entry.automation, spells: entry.spells });
   }
@@ -52,10 +53,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   }
   const classes = new Set([c.className, ...multiclassesOf(c).map((m) => m.className)]);
   const subclasses = new Set([c.subclass, ...multiclassesOf(c).map((m) => m.subclass.replace(/^[^:]+:\s*/, ''))]);
-  // Old elemental cards had one "Fire" feature containing all four elements.
   // Rows are matched to their entries by their origins, never by their shown source text.
-  c.features = c.features.filter(f => { const origin = featureOrigin(f);
-    return !(f.name === 'Fire' && (origin?.kind === 'subclass' ? origin.name : origin?.subclass) === 'Warden of the Elements'); });
   for (const f of [...c.features, ...c.heritage]) {
     if (f.catalog) continue;
     const origin = featureOrigin(f);
@@ -70,12 +68,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
     const feature = candidates.flatMap((e) => e.features ?? []).find((a) => a.name === f.name);
     if (feature) {
       f.automation = feature.automation;
-      if (f.name === 'Battle-Bonded' && !feature.automation) {
-        c.effects = c.effects.filter(e => e.name !== 'Battle-Bonded (one attack)');
-      }
-      const witchChart = ['Commune', 'Lunar Phases'].includes(feature.name)
-        && candidates.some(e => (e.id === 'witch' || e.parent === 'Witch') && e.features?.includes(feature));
-      if (stanceCatalog(feature.automation).length || grantedFeatures(feature.automation).names.length || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
+      if (stanceCatalog(feature.automation).length || grantedFeatures(feature.automation).names.length || companionDeclaration(feature.automation)) f.text = feature.text;
       for (const name of grantedFeatures(feature.automation).names) {
         const granted = candidates.flatMap(e => e.features ?? []).find(item => item.name === name);
         if (!granted) continue;
@@ -158,7 +151,7 @@ export async function loadCharacter(actorId: string, actorName: string, onWarnin
     else {
       const data = await loadRulesData();
       const build = c.testingBuild ?? defaultTestingBuild(data);
-      if (build.transformation !== 'Shapeshifter' || build.ancestryFeature) applyTestingBuild(data, c, build);
+      if (!transformationKeepsOneAncestryFeature(data.transformations, build.transformation) || build.ancestryFeature) applyTestingBuild(data, c, build);
     }
   } else if (res.sheet) {
     try { await refreshCharacterAutomation(c); }

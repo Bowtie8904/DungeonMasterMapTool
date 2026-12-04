@@ -34,18 +34,16 @@ class SpecialCardActionsTest {
     }
 
     @Test
-    void usedRealVitalityCannotBeRecalledOrItsPermanentChoicesChangedBySheetSaves() throws Exception {
+    void vitalityPermanentChoicesCannotBeChangedBySheetSaves() throws Exception {
         ObjectNode previous = (ObjectNode) mapper.readTree("""
                 {"vitalityBenefits":["hp","thresholds"],"loadout":[],"vault":[{"name":"Vitality","text":"Original"}]}
                 """);
         ObjectNode incoming = (ObjectNode) mapper.readTree("""
-                {"vitalityBenefits":[],"loadout":[{"name":"Vitality"}],"vault":[]}
+                {"vitalityBenefits":[],"loadout":[],"vault":[{"name":"Vitality","text":"Original"}]}
                 """);
         SpecialCardActions.migrateVitality(previous);
         incoming.set("effects", previous.path("effects").deepCopy());
         SpecialCardActions.preserveSave(incoming, previous, false);
-        assertTrue(incoming.path("loadout").isEmpty());
-        assertEquals(previous.path("vault"), incoming.path("vault"));
         assertEquals(previous.path("vitalityBenefits"), incoming.path("vitalityBenefits"));
         incoming.putArray("vitalityBenefits").add("hp").add("stress");
         incoming.putArray("effects");

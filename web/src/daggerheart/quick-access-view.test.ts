@@ -118,7 +118,12 @@ it('does not open damage mitigation for read-only or unfinished characters', () 
   for (const test of [
     setup(true),
     setup(false, c => { c.mancer = { done: false }; }),
-    setup(false, c => { c.transformation = 'Shapeshifter'; c.ancestryFeature = undefined; }),
+    setup(false, c => {
+      // A transformation that swaps the ancestry (a replaceAncestry step) waits for the retained ancestry feature.
+      c.transformation = 'Shapeshifter'; c.ancestryFeature = undefined;
+      c.heritage.push({ source: 'Transformation - Shapeshifter', origin: { kind: 'transformation', name: 'Shapeshifter' }, name: 'Change Shape', text: '',
+        automation: { rules: [{ id: 'swap', trigger: { type: 'action' }, steps: [{ type: 'replaceAncestry' }] }] } as never });
+    }),
   ]) expect(test.bus.takeDamage?.()).toBe(false);
   expect(openDamageDialog).not.toHaveBeenCalled();
 });

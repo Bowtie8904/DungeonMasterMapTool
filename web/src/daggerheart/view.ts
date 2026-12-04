@@ -1,6 +1,7 @@
 // The Daggerheart character sheet: renderSheetView builds a sheet for a character and keeps it current. The parts of the
 // sheet live in ./sheet (see docs/ARCHITECTURE.md, "Browser client"); this module creates the sheet's SheetCtx, connects
 // it to the host's options and bus, and rebuilds the page on every render.
+import { awaitsRetainedAncestryFeature } from './ancestry-swap';
 import { el } from '../core/dom';
 import { rollLocal, syncDerived, withDerivedValues } from './engine';
 import { syncPairedEquipment } from './compendium';
@@ -173,7 +174,7 @@ function renderPage(ctx: SheetCtx, ready: boolean, readOnly: boolean, save: bool
   opts.onEditControl?.(editControl);
   root.classList.toggle('edit-mode', ctx.canEdit());
   // One derived-value memo scope for the page build: building only reads the sheet (handlers run later).
-  root.replaceChildren(...withDerivedValues(c, () => [...(opts.onEditControl ? [] : [el('div', { class: 'sheet-title' }, el('h2', {}, sharedText('sheet.title')), editControl)]), header(ctx), ...(c.mancer?.done === false ? [startBanner(ctx)] : c.transformation === 'Shapeshifter' && !c.ancestryFeature ? [ancestryBanner(ctx)] : [
+  root.replaceChildren(...withDerivedValues(c, () => [...(opts.onEditControl ? [] : [el('div', { class: 'sheet-title' }, el('h2', {}, sharedText('sheet.title')), editControl)]), header(ctx), ...(c.mancer?.done === false ? [startBanner(ctx)] : awaitsRetainedAncestryFeature(c) ? [ancestryBanner(ctx)] : [
     el('div', { class: 'sheet-layout' },
       el('aside', { class: 'sheet-sidebar', ariaLabel: sharedText('sheet.traitsAria') }, traits(ctx)),
       el('div', { class: 'sheet-main' }, tabs(ctx), pages(ctx))),
@@ -181,7 +182,7 @@ function renderPage(ctx: SheetCtx, ready: boolean, readOnly: boolean, save: bool
   ctx.layout.observeCards('.cards, .cards > .dcard, .cards > .feat');
   ctx.layout.cards();
   root.querySelectorAll<HTMLTextAreaElement>('.bg-textarea').forEach(sizeBackgroundArea);
-  opts.onMiniStrip?.(c.mancer?.done === false || (c.transformation === 'Shapeshifter' && !c.ancestryFeature) ? null : miniStrip(ctx));
+  opts.onMiniStrip?.(c.mancer?.done === false || (awaitsRetainedAncestryFeature(c)) ? null : miniStrip(ctx));
   if (opts.quickAccessVisible?.()) opts.onQuickAccess?.(ready ? quickAccess(ctx) : null);
   if (readOnly) {
     applyReadOnlyControls(ctx);

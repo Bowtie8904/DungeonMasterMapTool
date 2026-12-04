@@ -369,6 +369,7 @@ export interface TestingBuild {
   multiclasses: Array<{ className: string; subclass: string; stage: TestingStage; domain: string }>;
 }
 
+/** The character tier of a level: 1 at level 1, 2 at levels 2-4, 3 at levels 5-7, 4 from level 8 (the host: `Rules.tier`). */
 export function tierOf(level: number): number {
   if (level <= 1) return 1;
   if (level <= 4) return 2;

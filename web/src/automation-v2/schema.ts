@@ -432,7 +432,13 @@ export type Step =
       /** Presentation only: the number the sheet shows for the resource instead of its stored value (a read-only field); costs, rules and stored state keep the raw value. */
       display?: NumberValue;
       /** The resource holds 0 while this is false ; the lifecycle stores the 0 when it settles. */
-      while?: BooleanValue }
+      while?: BooleanValue;
+      /**
+       * A shared pool kept on a domain card: the host empties it when the card is no longer in its holder's loadout (vaulted, or
+       * gone while another character's effect binds the pool) and a borrowed copy's pool once the card is no longer borrowed;
+       * every effect bound to the emptied pool ends.
+       */
+      emptiesOffLoadout?: true }
   /**
    * Binds the character pool `pool` (shared by exactly one other active source) under the local resource ID `id`. Task Z1:
    * `actor: "source"` binds, in a held effect instance that names its applier (`sourceActorId`), the pool of that character:

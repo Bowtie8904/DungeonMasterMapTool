@@ -480,7 +480,8 @@
         },
         "loss": { "$ref": "#/$defs/nonnegative" }, "group": { "$ref": "#/$defs/label" },
         "groupMax": { "$ref": "#/$defs/nonnegative" }, "cardOnly": { "type": "boolean" }, "pool": { "$ref": "#/$defs/id" },
-        "while": { "$ref": "#/$defs/boolean" }, "display": { "$ref": "#/$defs/nonnegative" }
+        "while": { "$ref": "#/$defs/boolean" }, "display": { "$ref": "#/$defs/nonnegative" },
+        "emptiesOffLoadout": { "const": true }
       }
     },
     "bindPoolStep": {

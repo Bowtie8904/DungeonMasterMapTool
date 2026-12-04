@@ -1141,6 +1141,8 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       pool: advanced(field('Shared pool', 'id', 'Shares the resource with other entries under this name.', { ref: 'pool' })),
       while: advanced(field('Only while', 'condition', 'The shared pool is 0 while this is not true.')),
       display: advanced(field('Shown value', 'number', 'The number the sheet shows instead of the value.')),
+      emptiesOffLoadout: advanced(field('Empties off the loadout', 'toggle',
+        'The shared pool empties when the card leaves the loadout, and effects bound to it end.')),
     },
     defaults: { id: 'points', label: 'Points', initial: 0 },
     summary: 'A resource “{label}” starting at {initial}[ (at most {max})].',

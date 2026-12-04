@@ -633,6 +633,24 @@ Class, subclass, domain, ancestry, weapon, armor and item mechanics are all expr
 described above. The behavior of each area (resources and pools, stances, companions, summons, forms, mitigation,
 posted-roll changes, host-linked workflows and so on) is documented in the [schema reference](AUTOMATION_V2_SCHEMA.md). The maintained catalogs remain the source of truth for individual entries.
 
+### Rules that come from data, not names
+
+The host and the browser never recognise an entry by its name. A special behaviour follows from the entry's data, so a renamed or
+new entry with the same data behaves the same:
+
+- **Card borrowing.** A domain card whose automation has a `borrowCard` step (an action rule's step) is a borrowing card, as
+  Copycat is. Only such a card keeps a borrowed card, and it is never offered as a card to borrow. The step's `maxLevel` caps the
+  cards offered.
+- **Tokens kept on a card** (`emptiesOffLoadout: true` on a `resource` step that shares a `pool`). The host empties the pool when
+  no card in the character's loadout declares it any more: the card was vaulted, or removed while another character's effect
+  still binds the pool. A borrowed copy's pool empties once the card is no longer borrowed. Every effect bound to the emptied
+  pool ends. Invisibility uses it for its tokens.
+- **Transformations that swap the ancestry.** A transformation with a feature that has a `replaceAncestry` step (Shapeshifter's
+  Change Shape) keeps one ancestry feature the player chooses. Creation, the testing build, the Mancer and the sheet ask for that
+  feature because of the step.
+- **Linked damage.** An attack option whose `outgoingDamage` adds `linkedDamage` (Rage Up) names its source on the roll
+  (`linkedDamageSource:<sheet key>`), and the damage roll shows that source.
+
 ## Saved automation state
 
 Saved sheets carry an opaque per-sheet `instanceId` on top-level feature, heritage, card, weapon, armor and

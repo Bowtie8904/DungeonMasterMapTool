@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.Rules;
 import dmmt.online.automation.SourceAutomation;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -341,7 +342,7 @@ final class FeatureSteps extends SessionService {
             }
             if ("@tier".equals(text)) {
                 int level = Math.max(1, sheet.path("level").asInt(1));
-                return level == 1 ? 1 : level <= 4 ? 2 : level <= 7 ? 3 : 4;
+                return Rules.tier(level);
             }
             try { return Integer.parseInt(text); }
             catch (NumberFormatException notANumber) { /* refused below */ }

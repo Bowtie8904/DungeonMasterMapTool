@@ -118,7 +118,7 @@ public record HostActor(String id, String name, double level, double tier, boole
         Map<String, Double> traits = new LinkedHashMap<>();
         for (String trait : TRAITS) traits.put(trait, baseTrait(sheet, trait));
         double level = number(sheet, "level");
-        return new HostActor(id, SheetQueries.text(sheet.get("name"), "name"), level, tierOf(level), hasSpellcast,
+        return new HostActor(id, SheetQueries.text(sheet.get("name"), "name"), level, Rules.tier(level), hasSpellcast,
                 number(sheet.path("proficiency"), "proficiency.on", "on"), spellcast == null ? 0 : baseTrait(sheet, spellcast),
                 traits, stats, track(sheet, "hp"), track(sheet, "stress"), track(sheet, "armorTrack"),
                 number(sheet.path("hope"), "hope.on", "on"), number(sheet.path("hope"), "hope.slots", "slots"),
@@ -151,14 +151,6 @@ public record HostActor(String id, String name, double level, double tier, boole
         if (CompanionDeclarations.rules(sheet) == null || !Js.truthy(sheet.get("companion")) || !Js.truthy(stress))
             throw new EvaluationException("reference", "The companionStress track of actor \"" + id + "\" is not available");
         return new Track(number(stress, "companion.stress.on", "on"), number(stress, "companion.stress.slots", "slots"));
-    }
-
-    /** {@code tierOf} in data.ts. */
-    public static double tierOf(double level) {
-        if (level <= 1) return 1;
-        if (level <= 4) return 2;
-        if (level <= 7) return 3;
-        return 4;
     }
 
     /** The first trait row with this name's {@code mod}, or 0 when there is none ({@code ?? 0}). */

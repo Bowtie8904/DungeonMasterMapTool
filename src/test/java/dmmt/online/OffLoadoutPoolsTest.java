@@ -17,9 +17,24 @@ import static org.junit.jupiter.api.Assertions.*;
  * effect binds the caster's pool, and the host ends the spell as v1's pass did when the caster no longer holds the card in the
  * loadout or its tokens are gone.
  */
-class InvisibilityEffectsTest {
+class OffLoadoutPoolsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/z1-witch-linked.json");
+    private static final Path DOMAIN_CARDS = Path.of("dmmap-daggerheart/domain-cards");
+    private static final String COPIED_POOL = "Copycat/Invisibility/invisibility";
+
+    /** The shipped domain card of that name (the maintained Invisibility declares its pool with emptiesOffLoadout), or null. */
+    private static JsonNode shippedCard(String name) {
+        try (var files = java.nio.file.Files.list(DOMAIN_CARDS)) {
+            for (Path file : files.toList()) {
+                JsonNode card = MAPPER.readTree(file.toFile());
+                if (name.equals(card.path("name").asText())) return card;
+            }
+            return null;
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
 
     private static LinkedGrants.SourcePools pools() {
         return (sheet, sourceKey, pool) -> CharacterSheetRules.lifecycleFold(sheet, 0, Set.of()).sourcePool(sourceKey, pool);
@@ -40,7 +55,7 @@ class InvisibilityEffectsTest {
     }
 
     private static void synchronize(Map<String, ObjectNode> sheets) {
-        InvisibilityEffects.synchronize(sheets, pools());
+        OffLoadoutPools.synchronize(sheets, pools(), OffLoadoutPoolsTest::shippedCard);
         LinkedGrants.mirrorSourcePools(sheets, pools());
     }
 
@@ -80,16 +95,39 @@ class InvisibilityEffectsTest {
         assertTrue(sheets.get("pc-2").path("effects").isEmpty());
         Map<String, ObjectNode> withoutCaster = party(0);
         withoutCaster.remove("pc-1");
-        InvisibilityEffects.synchronize(withoutCaster, pools());
+        OffLoadoutPools.synchronize(withoutCaster, pools(), OffLoadoutPoolsTest::shippedCard);
         assertEquals(1, withoutCaster.get("pc-2").path("effects").size());
     }
 
     @Test
     void aCopiedPoolIsZeroedOnceCopycatNoLongerBorrowsTheCard() throws Exception {
         Map<String, ObjectNode> sheets = party(3);
-        sheets.get("pc-1").withObject("/resources").put(InvisibilityEffects.COPIED_RESOURCE, 2);
+        sheets.get("pc-1").withObject("/resources").put(COPIED_POOL, 2);
         synchronize(sheets);
-        assertEquals(0, sheets.get("pc-1").path("resources").path(InvisibilityEffects.COPIED_RESOURCE).asInt());
+        assertEquals(0, sheets.get("pc-1").path("resources").path(COPIED_POOL).asInt());
         assertEquals(3, sheets.get("pc-1").path("resources").path("invisibility").asInt());
+    }
+
+    /** The behaviour follows the resource's emptiesOffLoadout, not the card's name. */
+    @Test
+    void onlyAPoolDeclaredToEmptyOffTheLoadoutIsEmptied() throws Exception {
+        Map<String, ObjectNode> plain = party(3);
+        ObjectNode caster = plain.get("pc-1");
+        ObjectNode card = (ObjectNode) caster.withArray("loadout").remove(0);
+        ObjectNode declaration = (ObjectNode) card.path("automation").path("rules").get(0).path("steps").get(0);
+        assertEquals("resource", declaration.path("type").asText());
+        assertTrue(declaration.path("emptiesOffLoadout").asBoolean());
+        declaration.remove("emptiesOffLoadout");
+        caster.withArray("vault").add(card);
+        OffLoadoutPools.synchronize(plain, pools(), name -> null);
+        assertEquals(3, caster.path("resources").path("invisibility").asInt());
+
+        Map<String, ObjectNode> renamed = party(3);
+        caster = renamed.get("pc-1");
+        card = (ObjectNode) caster.withArray("loadout").remove(0);
+        card.put("name", "Vanish");
+        caster.withArray("vault").add(card);
+        OffLoadoutPools.synchronize(renamed, pools(), name -> null);
+        assertEquals(0, caster.path("resources").path("invisibility").asInt());
     }
 }

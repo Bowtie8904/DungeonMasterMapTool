@@ -385,7 +385,8 @@ export function openRollDialog(options: RollDialogOptions): void {
             ? [`proficiency:${v2Outgoing().reduce((n, s) => n + (s.proficiency ?? 0), 0)}`] : []),
           ...(v2Outgoing().some(s => s.damageDie)
             ? [`damageDie:${Math.max(...v2Outgoing().map(s => s.damageDie ?? 0))}`] : []),
-          ...(staged?.linkedDamage !== undefined ? [`linkedDamage:${staged.linkedDamage}`] : [])].join(','),
+          ...(staged?.linkedDamage !== undefined ? [`linkedDamage:${staged.linkedDamage}`] : []),
+          ...(staged?.linkedDamageSource !== undefined ? [`linkedDamageSource:${staged.linkedDamageSource}`] : [])].join(','),
         expression: dualityExpression(total, rolledAdvantage, hopeDie, fearDie, advantageDie, disadvantageDie)
           + b.dice.map(signedDice).join(''),
         kind: 'duality',

@@ -196,7 +196,7 @@ describe('cross-player roll buttons', () => {
     expect(next.queryAll('button')[0].disabled).toBe(false);
   });
 
-  it('carries the original Rage Up snapshot to damage and resolves legacy attacks from the card', async () => {
+  it('carries the linked-damage source snapshot to damage and resolves it from the card without one', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
     const c = character('Fighter', undefined);
     c.loadout = [{ name: 'Rage Up', domain: 'Blade', level: 6, type: 'Ability', recall: 1, text: 'Current rules' }];
@@ -205,10 +205,10 @@ describe('cross-player roll buttons', () => {
     const supported = { ...host, playerId: original.fromId,
       sheet: async () => ({ character: c, bus: { damage } as unknown as SheetBus, save: Object.assign(() => undefined, { flush: async () => undefined }) }) };
     const source = { name: 'Rage Up', text: 'Original rules', source: 'Copycat - Blade - Level 6 Ability' };
-    const attack = { ...original, source: 'action,attack,option:card:Copycat/Rage Up:rage1,linkedDamage:12', weapon: 'Dagger',
+    const attack = { ...original, source: 'action,attack,option:card:Copycat/Rage Up:rage1,linkedDamage:12,linkedDamageSource:card:Copycat/Rage Up', weapon: 'Dagger',
       breakdown: [{ label: 'Rage Up', expression: '0', total: 0, rolls: [], rollSource: source }] };
     const snapshot = rollButtons(attack, supported) as unknown as FakeElement;
-    const legacy = rollButtons({ ...attack, source: 'action,attack,linkedDamage:6', breakdown: undefined }, supported) as unknown as FakeElement;
+    const legacy = rollButtons({ ...attack, source: 'action,attack,linkedDamage:6,linkedDamageSource:card:Rage Up', breakdown: undefined }, supported) as unknown as FakeElement;
     const ordinary = rollButtons({ ...attack, source: 'action,attack', breakdown: undefined }, supported) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     await snapshot.queryAll('button').find(button => button.text === 'Damage')!.click();

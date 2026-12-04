@@ -27,6 +27,9 @@ export function checkDeclaration(v: Checker, step: Extract<Step, { type: 'resour
       if (step.pool === undefined) reject(`${at}/while`, 'resource', 'A resource with a while condition must share a pool');
       v.value(step.while, `${at}/while`, context, 'boolean');
     }
+    // The host empties the character pool, the only place such a resource is stored.
+    if (step.emptiesOffLoadout !== undefined && step.pool === undefined)
+      reject(`${at}/emptiesOffLoadout`, 'resource', 'A resource that empties off the loadout must share a pool');
   } else if (step.type === 'counter') v.value(step.max, `${at}/max`, context, 'number');
   else if (step.type === 'state') {
     const initial = { ...context, scope: { ...context.scope, state: { object: {} } } };

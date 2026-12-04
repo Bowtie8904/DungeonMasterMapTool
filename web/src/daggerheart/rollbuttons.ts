@@ -463,8 +463,11 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
         const outcome = critical ? 'critical' : ctx?.outcome ?? (ctx && ctx.hope > ctx.fear ? 'hope' : 'fear');
         const extra = attack ? [attack] as const : [] as const;
         const tags = m.source?.split(',') ?? [];
-        const linkedKey = tags.includes('option:card:Copycat/Rage Up:rage1') ? 'card:Copycat/Rage Up' : 'card:Rage Up';
-        const linkedSource = linkedBonus ? m.breakdown?.find(detail => detail.rollSource?.name === 'Rage Up')?.rollSource
+        // The option that added the linked damage names its source (`linkedDamageSource:<sheet key>`): the roll's own snapshot of
+        // it, else the sheet's current one.
+        const linkedKey = tags.find(tag => tag.startsWith('linkedDamageSource:'))?.slice('linkedDamageSource:'.length);
+        const linkedName = linkedKey?.slice(linkedKey.indexOf(':') + 1).split('/').at(-1);
+        const linkedSource = linkedBonus && linkedKey ? m.breakdown?.find(detail => detail.rollSource?.name === linkedName)?.rollSource
           ?? rollSourceFor(rolledActor.sheet.character, linkedKey) : undefined;
         const opened = linkedBonus && linkedSource
           ? rolledActor.sheet.bus.damage?.(m.weapon!, critical, fear, proficiency, linkedBonus, undefined, outcome, attack, linkedSource)

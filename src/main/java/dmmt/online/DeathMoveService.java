@@ -80,8 +80,8 @@ final class DeathMoveService extends SessionService {
         HostCatalog.Snapshot catalogs = directory == null ? null : sheets().catalogs();
         if (catalogs != null) catalogs.requireReadable();
         List<DeathMoves.Source> sources = deathSources(sheet, catalogs == null ? null : catalogs::automation, problems);
-        JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
-        if (copycat != null && copycat.path("borrowedCard").isObject()) {
+        JsonNode copycat = CopycatCards.activeBorrowing(sheet);
+        if (copycat != null) {
             String name = copycat.path("borrowedCard").path("card").path("name").asText();
             String key = "card:Copycat/" + name;
             // A borrowed v2 card's death move too (its saved state is the Copycat row's `<instance>/borrowed` record).

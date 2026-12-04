@@ -120,7 +120,7 @@ final class RollIdentity {
         for (JsonNode card : sheet.path("loadout")) {
             cards.add(card);
             // A borrowed card counts only while its source actor is enabled (`copiedCardAvailable`).
-            if ("Copycat".equals(card.path("name").asText()) && card.path("borrowedCard").path("card").isObject()
+            if (card.path("borrowedCard").path("card").isObject()
                     && !disabledActors.contains(card.path("borrowedCard").path("sourceActorId").asText()))
                 cards.add(card.path("borrowedCard").path("card"));
         }

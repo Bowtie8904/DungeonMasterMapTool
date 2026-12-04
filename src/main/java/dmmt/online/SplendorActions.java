@@ -18,17 +18,15 @@ final class SplendorActions {
                 && roll.path("rolls").path(0).equals(roll.path("rolls").path(1));
     }
 
+    /**
+     * Keeps a card that a locked card move ({@code moveCard {permanent, locked}}, as Resurrection's) put in the vault
+     * ({@code vaultLocked}) there against a save. Other permanently vaulted cards are not guarded here. A saved
+     * {@code resurrectionVaulted} (a field no current code writes) is dropped.
+     */
     static void preserveSave(ObjectNode saved, ObjectNode previous) {
-        // v1's Resurrection marks the sheet (resurrectionVaulted) and keeps its permanently vaulted cards; a v2 locked card move
-        // (moveCard {permanent, locked}, task K8's converted Resurrection) marks only the card (vaultLocked), which stays vaulted alike.
-        // Other permanently vaulted cards (a v2 Vitality) are not guarded here, as v1 did not guard them here.
-        boolean flagged = previous.path("resurrectionVaulted").asBoolean();
-        if (flagged) saved.put("resurrectionVaulted", true);
-        else saved.remove("resurrectionVaulted");
+        saved.remove("resurrectionVaulted");
         for (JsonNode card : previous.path("vault")) {
-            boolean locked = card.path("vaultLocked").asBoolean();
-            if (!locked && !(flagged && (card.path("permanentlyVaulted").asBoolean() || "Resurrection".equals(card.path("name").asText()))))
-                continue;
+            if (!card.path("vaultLocked").asBoolean()) continue;
             String name = card.path("name").asText();
             ObjectNode permanent = card.deepCopy();
             permanent.put("permanentlyVaulted", true);
@@ -37,7 +35,7 @@ final class SplendorActions {
             for (JsonNode row : saved.path("loadout")) inLoadout |= name.equals(row.path("name").asText());
             for (JsonNode row : saved.path("vault"))
                 kept |= name.equals(row.path("name").asText()) && row.path("permanentlyVaulted").asBoolean() && row.path("vaultLocked").asBoolean();
-            if (!flagged && kept && !inLoadout) continue;
+            if (kept && !inLoadout) continue;
             ArrayNode loadout = saved.withArray("loadout"), vault = saved.withArray("vault");
             for (int i = loadout.size() - 1; i >= 0; i--)
                 if (name.equals(loadout.path(i).path("name").asText())) loadout.remove(i);
@@ -45,23 +43,6 @@ final class SplendorActions {
                 if (name.equals(vault.path(i).path("name").asText())) vault.remove(i);
             vault.add(permanent);
         }
-    }
-
-    static void vaultResurrection(ObjectNode sheet) {
-        vaultResurrection(sheet, "card:Resurrection");
-    }
-
-    static void vaultResurrection(ObjectNode sheet, String key) {
-        ArrayNode cards = sheet.withArray("loadout");
-        String source = key.startsWith("card:Copycat/") ? "Copycat" : "Resurrection";
-        for (int i = cards.size() - 1; i >= 0; i--)
-            if (source.equals(cards.path(i).path("name").asText())) {
-                ObjectNode card = (ObjectNode) cards.remove(i);
-                card.put("permanentlyVaulted", true);
-                sheet.withArray("vault").add(card);
-            }
-        sheet.put("resurrectionVaulted", true);
-        sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
     }
 
     /** Task K7: the key prefix of a v2 counter Invigoration lists and restores ({@code v2:<source instance key>/<counter>}). */

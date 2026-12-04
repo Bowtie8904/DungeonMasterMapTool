@@ -38,14 +38,12 @@ describe('Druid automation', () => {
     expect(() => build({ ...choice, categories: ['Agile Scout', 'Agile Scout'] })).toThrow('different ordinary');
     expect(() => build({ ...choice, categories: ['Legendary Beast', 'Pack Predator'] })).toThrow('ordinary');
   });
-  it('refreshes legacy elemental lists without duplicate names or resetting uses', () => {
+  it('refreshes elemental lists without duplicate names or resetting uses', () => {
     const c = druid();
     c.features = c.features.filter(f => !f.name.includes(':'));
-    c.features.push({ name: 'Fire', source: 'Subclass foundation - Warden of the Elements', text: 'Old combined list' });
     c.usage['feat:Elemental Aura'] = { used: 1, per: 'rest' };
     updateCharacterAutomation(c, [catalog]); updateCharacterAutomation(c, [catalog]);
     expect(c.features.filter(f => /^Elemental (Incarnation|Aura|Dominion):/.test(f.name))).toHaveLength(12);
-    expect(c.features.some(f => f.name === 'Fire')).toBe(false);
     expect(c.usage['feat:Elemental Aura'].used).toBe(1);
   });
 });

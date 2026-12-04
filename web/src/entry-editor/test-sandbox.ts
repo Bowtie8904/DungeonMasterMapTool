@@ -8,7 +8,7 @@ import { loadCompendiumFile } from '../daggerheart/catalog-loader';
 import {
   armorFrom, addToSheet, cardFrom, weaponFrom, type CompendiumEntry, type CompendiumFile,
 } from '../daggerheart/compendium';
-import { emptyCharacter, type CharacterSheet, type Weapon } from '../daggerheart/data';
+import { emptyCharacter, tierOf, type CharacterSheet, type Weapon } from '../daggerheart/data';
 import { sourceInstances as sheetInstances, syncAutomationState } from '../daggerheart/automation-state';
 import { syncDerived } from '../daggerheart/engine';
 import { applyTestingBuild } from '../daggerheart/testing';
@@ -217,7 +217,7 @@ function buildSheet(catalogs: TestCatalogs, category: string, entry: CompendiumE
   delete c.testingBuild;
   c.loadout = [];
   c.vault = [];
-  const tier = level <= 1 ? 1 : level <= 4 ? 2 : level <= 7 ? 3 : 4;
+  const tier = tierOf(level);
   const weapon = byName(data.weapons, settings.weapon || sample.weapon,
     item => item.weapon?.slot === 'primary' && (item.tier ?? 1) <= tier);
   if (weapon?.weapon) c.activeWeapons = [{ ...weaponFrom(weapon), catalog: link('weapons', weapon.id) }];

@@ -14,13 +14,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class CopycatCardsTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    /** A card that borrows: its automation has a borrowCard step in an action rule. */
+    private static final String BORROWING_AUTOMATION = """
+            {"rules":[{"id":"use","trigger":{"type":"action"},"steps":[{"type":"borrowCard","prompt":"Choose","maxLevel":8,"as":"copied"}]}]}""";
+
     private ObjectNode borrower() throws Exception {
         return (ObjectNode) JSON.readTree("""
-                {"traits":[{"name":"Presence","mod":2,"spellcast":true}],"loadout":[{"name":"Copycat",
+                {"traits":[{"name":"Presence","mod":2,"spellcast":true}],"loadout":[{"name":"Copycat","automation":%s,
                 "borrowedCard":{"sourceActorId":"source","card":{"name":"Test Card","automation":{"modifiers":[{"stat":"traits","value":1}]}}}}],
                 "vault":[],"effects":[],"resources":{"Copycat/Test Card/tokens":3},"usage":{"card:Copycat":{"used":1,"per":"longRest"},
                 "card:Copycat/Test Card":{"used":1,"per":"longRest"}}}
-                """);
+                """.formatted(BORROWING_AUTOMATION));
     }
 
     @Test
@@ -97,10 +101,23 @@ class CopycatCardsTest {
                 .putObject("card").put("name", "Forged Card");
         CopycatCards.preserveSave(saved, previous);
         assertEquals(previous.path("loadout"), saved.path("loadout"));
-        saved.putArray("loadout").addObject().put("name", "Copycat");
+        saved.putArray("loadout").addObject().put("name", "Copycat").set("automation", JSON.readTree(BORROWING_AUTOMATION));
         CopycatCards.preserveSave(saved, previous);
         assertEquals(previous.path("loadout"), saved.path("loadout"));
         assertEquals(1, saved.path("loadout").size());
+    }
+
+    /** Only a card whose automation has a borrowCard step keeps a borrowed card; its name does not matter. */
+    @Test
+    void onlyACardWithABorrowCardStepKeepsABorrowedCard() throws Exception {
+        ObjectNode previous = borrower();
+        ((ObjectNode) previous.path("loadout").get(0)).put("name", "Mimic");
+        ObjectNode saved = previous.deepCopy();
+        CopycatCards.preserveSave(saved, previous);
+        assertTrue(saved.path("loadout").get(0).path("borrowedCard").isObject());
+        ((ObjectNode) saved.path("loadout").get(0)).remove("automation");
+        CopycatCards.preserveSave(saved, previous);
+        assertFalse(saved.path("loadout").get(0).has("borrowedCard"));
     }
 
     /** A v2 effect's group is an ID, so its namespace is an ID too (v1's "Copycat/<card>/<group>" would fail validation). */

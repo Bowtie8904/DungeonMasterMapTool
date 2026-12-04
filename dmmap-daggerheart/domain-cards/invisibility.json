@@ -19,7 +19,8 @@
       "id": "invisibility",
       "label": "Invisibility tokens",
       "initial": 0,
-      "pool": "invisibility"
+      "pool": "invisibility",
+      "emptiesOffLoadout": true
      }
     ]
    },
