@@ -176,6 +176,12 @@ public final class OnlineSessionServer {
     private final AssetRegistry assets;
     private final Host host;
     private final LoginRateLimiter limiter;
+    /** Task TX2c: this server's catalog folder as the source of the host's shared texts while it hosts (TextCatalog.current). */
+    private final java.util.function.Supplier<java.nio.file.Path> textsFolder = this::catalogFolder;
+
+    private java.nio.file.Path catalogFolder() {
+        return host.compendiumDirectory();
+    }
     private final SecureRandom secureRandom = new SecureRandom();
     private final String dmCompendiumToken = java.util.UUID.randomUUID() + "-" + java.util.UUID.randomUUID();
     private String sessionId = java.util.UUID.randomUUID().toString();
@@ -354,11 +360,16 @@ public final class OnlineSessionServer {
         if (app != null) {
             return;
         }
-        // Task TX2a: the shared texts file of the catalog folder must be present and valid before hosting starts; a missing or
-        // invalid file is reported here (TextCatalog.InvalidTexts names the file), never replaced by wording in code. Without a
-        // catalog folder (none configured or created) hosting runs without catalogs, as before.
+        // Task TX2a/TX2c: the shared texts file of the catalog folder must be valid before hosting starts; an invalid file is
+        // reported here (TextCatalog.InvalidTexts names the file), never replaced by wording in code. A folder without one gets a
+        // copy of the shipped file (user decision 2026-12-04, logged). Without a catalog folder (none configured or created) hosting
+        // runs without catalogs and with the shipped texts. From here on every host phrase reads this folder's texts.
         java.nio.file.Path catalogFolder = host.compendiumDirectory();
-        if (catalogFolder != null && java.nio.file.Files.isDirectory(catalogFolder)) TextCatalog.load(catalogFolder);
+        if (catalogFolder != null && java.nio.file.Files.isDirectory(catalogFolder)) {
+            TextCatalog.ensureFile(catalogFolder);
+            TextCatalog.load(catalogFolder);
+        }
+        TextCatalog.useHostingFolder(textsFolder);
         sessionId = java.util.UUID.randomUUID().toString();
         dmSheetGrants.clear();
         dmChatClients.clear();
@@ -520,6 +531,7 @@ public final class OnlineSessionServer {
                     }
                 }
                 dmChatClients.clear();
+                TextCatalog.releaseHostingFolder(textsFolder);
                 sender = sendExecutor;
                 sendExecutor = null;
                 if (sender != null) sender.shutdown();
@@ -1377,7 +1389,7 @@ public final class OnlineSessionServer {
         if (!List.of("Strength", "Agility", "Finesse", "Instinct", "Presence", "Knowledge").contains(trait)) {
             throw new IllegalArgumentException("Unsupported reaction trait.");
         }
-        ObjectNode message = chatMessage("dm", "DM", null, trait + " Reaction Roll");
+        ObjectNode message = chatMessage("dm", "DM", null, TextCatalog.sharedText("chat.reactionPrompt", Map.of("trait", trait)));
         message.set("reactionPrompt", MAPPER.createObjectNode().put("trait", trait));
         deliver(message, null);
     }
@@ -1882,20 +1894,16 @@ public final class OnlineSessionServer {
 
     /**
      * Task TX2a: the shared texts file ({@code texts.json} of the catalog folder, validated by {@link TextCatalog}) for players, the
-     * DM's compendium and DM-opened sheets, with the catalogs' revision headers. 404 without a catalog folder; 500 naming the problem
-     * when the file is missing or invalid.
+     * DM's compendium and DM-opened sheets, with the catalogs' revision headers. Task TX2c: the texts the host itself uses
+     * ({@link TextCatalog#current()}: the shipped ones without a catalog folder, a missing file is copied first); 500 naming the
+     * problem when the file is invalid.
      */
     private void handleTexts(Context ctx) {
         if (!isDmCompendium(ctx) && !isDmChat(ctx) && requirePlayer(ctx) == null) {
             return;
         }
-        java.nio.file.Path folder = host.compendiumDirectory();
-        if (folder == null) {
-            json(ctx, 404, errorBody("No catalog folder"));
-            return;
-        }
         try {
-            byte[] bytes = TextCatalog.load(folder).bytes();
+            byte[] bytes = TextCatalog.current().bytes();
             if (catalogNotModified(ctx, CampaignStore.sha256(bytes))) return;
             ctx.status(200).contentType("application/json").result(bytes);
         } catch (TextCatalog.InvalidTexts e) {
@@ -2569,13 +2577,13 @@ public final class OnlineSessionServer {
             ObjectNode message;
             if (result.dice() == null) {
                 message = chatMessage(playerId, campaign.player(playerId).getName(), null,
-                        ChatReportMarkers.actionReport(ChatReportMarkers.LEGACY_DEATH_MOVE_TITLE_PREFIX + result.title(), actor.getName(),
-                                List.of(actor.getName() + ": " + result.consequence())));
+                        ChatReportMarkers.actionReport(TextCatalog.sharedText("death.reportTitle", Map.of("label", result.title())), actor.getName(),
+                                List.of(TextTemplates.otherActorLine(actor.getName(), result.consequence()))));
                 message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
             } else {
                 ObjectNode source = MAPPER.createObjectNode().put("name", result.title())
-                        .put("source", "Death move").put("text", result.consequence());
-                message = featureRollMessage(actor, source, actor.getName() + " - " + result.title(), result.dice());
+                        .put("source", TextCatalog.sharedText("death.rollSource")).put("text", result.consequence());
+                message = featureRollMessage(actor, source, TextCatalog.sharedText("death.rollLabel", Map.of("actor", actor.getName(), "label", result.title())), result.dice());
                 message.put("from", chatName(playerId, campaign.player(playerId).getName()));
                 if (List.of("risk", "avoid").contains(move)) message.put("deathMove", move);
                 message.putObject("featureRoll").put("name", result.title()).put("result", result.dice().total())
@@ -3420,14 +3428,19 @@ public final class OnlineSessionServer {
                 // (TextTemplates words them as damage.ts does), not matched by an entry name or a pattern of the shown text.
                 Integer shownQuantity = option.path("quantity").asBoolean() ? quantity : null;
                 String label = option.path("label").asText();
-                String optionLine = "• Used " + TextTemplates.mitigationUsed(label, shownQuantity, null) + " [";
-                String armorLine = "• Used " + TextTemplates.armorUsed(armorUsed, shownMarked);
+                // Task TX2c: the lines are texts.json templates; the option's line is found around its client-rolled faces.
+                String marker = "\u0000";
+                String optionLine = "• " + TextTemplates.damageUsed(TextTemplates.mitigationWithDice(TextTemplates.mitigationUsed(label, shownQuantity, null), marker));
+                String optionStart = optionLine.substring(0, optionLine.indexOf(marker));
+                String optionEnd = optionLine.substring(optionLine.indexOf(marker) + marker.length());
+                String armorLine = "• " + TextTemplates.damageUsed(TextTemplates.armorUsed(armorUsed, shownMarked));
                 String[] reportLines = report.split("\n", -1);
                 for (int i = 0; i < reportLines.length; i++) {
-                    if (reportLines[i].startsWith(optionLine) && reportLines[i].endsWith("]"))
-                        reportLines[i] = "• Used " + TextTemplates.mitigationUsed(label, shownQuantity, dice.rolls());
+                    if (reportLines[i].startsWith(optionStart) && reportLines[i].endsWith(optionEnd)
+                            && reportLines[i].length() > optionStart.length() + optionEnd.length())
+                        reportLines[i] = "• " + TextTemplates.damageUsed(TextTemplates.mitigationUsed(label, shownQuantity, dice.rolls()));
                     else if (reportLines[i].equals(armorLine))
-                        reportLines[i] = "• Used " + TextTemplates.armorUsed(armorUsed, armorMarked);
+                        reportLines[i] = "• " + TextTemplates.damageUsed(TextTemplates.armorUsed(armorUsed, armorMarked));
                 }
                 report = String.join("\n", reportLines);
                 special = true;
@@ -3518,7 +3531,7 @@ public final class OnlineSessionServer {
             HostEffectLifecycle.afterSourceDamage(next, actor.getId(), actor.getId(), result.path("final").asInt(), campaign);
         }
         changed.put(actor.getId(), next);
-        if (fearGrant > 0) report += "\n" + fearSource + ": gave the GM " + fearGrant + " Fear.";
+        if (fearGrant > 0) report += "\n" + TextCatalog.sharedText("damage.gaveFear", Map.of("source", fearSource, "amount", fearGrant));
         ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, report);
         message.put("actorId", actor.getId());
         message.put("incomingDamage", result.path("damage").asInt(input.path("damage").asInt()) > 0
@@ -3547,7 +3560,7 @@ public final class OnlineSessionServer {
             JsonNode source = featureSource(sheet, key);
             String name = source.path("name").asText("");
             sourceAutomation(key, name, source.path("automation")).requireCurrent(name);
-            throw new IllegalArgumentException("This Help feature is no longer available. Reopen Help an Ally.");
+            throw new IllegalArgumentException(TextCatalog.sharedText("help.blocked.gone"));
         }
         applyFeatureCost(sheet, MAPPER.createObjectNode().put("hope", 1));
         ObjectNode message = giveHelp(actor, sheet, ally, target, null, 6, false, 1);
@@ -3573,11 +3586,10 @@ public final class OnlineSessionServer {
                 spellcastOnly, helpExperiences(sheet));
         target.withArray("effects").add(effect);
         List<String> report = new ArrayList<>();
-        report.add(actor.getName() + " helps " + ally.getName() + " with a d" + die
-                + " advantage die" + (spellcastOnly ? " on a Spellcast action" : "")
-                + (hopeCost > 0 ? " (spent " + hopeCost + " Hope)." : " (no Hope spent)."));
+        report.add(TextCatalog.sharedText("help.announce." + (spellcastOnly ? "spellcast" : "action") + (hopeCost > 0 ? "Hope" : "NoHope"),
+                Map.of("actor", actor.getName(), "ally", ally.getName(), "die", die, "amount", hopeCost)));
         int grantedEvasion = helperEvasion(sheet, target, hopeCost);
-        if (grantedEvasion > 0) report.add("Helper armor: +" + grantedEvasion + " Evasion to both characters");
+        if (grantedEvasion > 0) report.add(TextCatalog.sharedText("help.helperArmor", Map.of("amount", grantedEvasion)));
         ObjectNode message = chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
         message.put("actorId", actor.getId());
         ObjectNode announcement = message.putObject("helpAlly").put("helper", actor.getName()).put("ally", ally.getName())
@@ -3620,8 +3632,8 @@ public final class OnlineSessionServer {
         for (ObjectNode recipient : List.of(sheet, target)) {
             String id = "helper-" + java.util.UUID.randomUUID();
             ObjectNode bonus = recipient.withArray("effects").addObject().put("id", id).put("key", id)
-                    .put("name", "Helper").put("source", armorName).put("kind", "buff").put("stacking", "stack")
-                    .put("until", "scene").put("text", "+" + evasion + " Evasion until the end of the scene.");
+                    .put("name", TextCatalog.sharedText("help.evasion.name")).put("source", armorName).put("kind", "buff").put("stacking", "stack")
+                    .put("until", "scene").put("text", TextCatalog.sharedText("help.evasion.text", Map.of("amount", evasion)));
             bonus.putObject("params");
             ObjectNode rule = bonus.putObject("automation").putArray("rules").addObject().put("id", "helper-evasion");
             rule.putObject("trigger").put("type", "passive");
@@ -3704,7 +3716,7 @@ public final class OnlineSessionServer {
         Map<String, ObjectNode> changed = new java.util.LinkedHashMap<>();
         changed.put(actor.getId(), next);
         List<String> report = new ArrayList<>();
-        report.add(request.path("report").asText("Completed rest."));
+        report.add(request.has("report") ? request.path("report").asText() : TextCatalog.sharedText("rest.completed"));
         // Task Z2: the operations the rest's v2 rules staged on other characters, applied to their saved sheets in this transaction.
         if (request.path("result").has("allies")) applyRestAllies(actor, before, next, request.path("result").path("allies"), changed, report);
         // Task M3: v1 rest modifiers and passives of loadout cards (Armorer's repairAllies, Recovery's chooseAlly) are no longer
@@ -3923,7 +3935,7 @@ public final class OnlineSessionServer {
                                 && entry.path("name").asText().equals(item.path("name").asText())) carried += Math.max(0, item.path("qty").asInt());
                     if (carried >= 5)
                         throw new IllegalArgumentException("You already carry 5 " + entry.path("name").asText() + ". Use or remove one before crafting.");
-                    report.add(name + ": crafted " + entry.path("name").asText() + ".");
+                    report.add(TextCatalog.sharedText("rest.crafted", Map.of("source", name, "item", entry.path("name").asText())));
                     addCatalogConsumable(next, entry, false, report);
                 }
             }
@@ -3962,7 +3974,7 @@ public final class OnlineSessionServer {
             if (foraged) stack.put("foraged", true);
         }
         sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong() + 1);
-        report.add("Added " + entry.path("name").asText() + " to inventory.");
+        report.add(TextCatalog.sharedText("rest.inventoryAdded", Map.of("item", entry.path("name").asText())));
     }
 
     /**
@@ -4358,18 +4370,18 @@ public final class OnlineSessionServer {
         die.put("value", kept).put("used", true);
         message.put("text", String.join("\n", lines));
         List<String> report = new ArrayList<>();
-        report.add("Rerolled " + recipient.getName() + "'s downtime die (" + die.path("expression").asText()
-                + "): " + previous + " → " + rolled + "; kept " + kept + ".");
+        report.add(TextCatalog.sharedText("rest.reroll.report", Map.of("actor", recipient.getName(), "dice", die.path("expression").asText(),
+                "before", previous, "rolled", rolled, "kept", kept)));
         if (die.has("resource")) {
-            String resource = switch (die.path("resource").asText()) {
-                case "hp" -> "HP";
-                case "armor" -> "Armor";
-                default -> "Stress";
-            };
-            report.add(applied > 0 ? recipient.getName() + " cleared " + applied + " additional " + resource + "."
-                    : "No additional " + resource + " cleared.");
+            String resource = TextCatalog.sharedText(switch (die.path("resource").asText()) {
+                case "hp" -> "rest.reroll.resource.hp";
+                case "armor" -> "rest.reroll.resource.armor";
+                default -> "rest.reroll.resource.stress";
+            });
+            report.add(applied > 0 ? TextCatalog.sharedText("rest.reroll.cleared", Map.of("actor", recipient.getName(), "amount", applied, "resource", resource))
+                    : TextCatalog.sharedText("rest.reroll.clearedNone", Map.of("resource", resource)));
         } else if (improvement == 0) {
-            report.add("No improvement; kept the original result.");
+            report.add(TextCatalog.sharedText("rest.reroll.noImprovement"));
         }
         return report;
     }
@@ -5056,7 +5068,8 @@ public final class OnlineSessionServer {
     private ObjectNode deathStateMessage(String fromId, String fromName, String actorName, List<String> reports) {
         // Task G3h: a message of effect consequence lines only (no death move) is titled for them.
         boolean effectsOnly = !reports.isEmpty() && effectReportLines.containsAll(reports);
-        String title = effectsOnly ? "Effect ended" : ChatReportMarkers.LEGACY_DEATH_MOVE_TITLE_PREFIX + "Life Ward / Spectral Form";
+        // Task TX2c: the Life Ward / Spectral Form title names entries (task TX3b).
+        String title = effectsOnly ? TextCatalog.sharedText("report.effectEndedTitle") : ChatReportMarkers.LEGACY_DEATH_MOVE_TITLE_PREFIX + "Life Ward / Spectral Form";
         ObjectNode message = chatMessage(fromId, fromName, null, ChatReportMarkers.actionReport(title, actorName, reports));
         if (!effectsOnly) message.put(ChatReportMarkers.DEATH_MOVE_REPORT, true);
         return message;
@@ -5189,8 +5202,7 @@ public final class OnlineSessionServer {
         if (!tags.isEmpty()) message.put("source", String.join(",", tags));
         if (roll.consequence() != null)
             message.putObject("featureRoll").put("name", source.path("name").asText()).put("result", result.total())
-                    .put("consequence", roll.consequence().replace("{result}", String.valueOf(result.total()))
-                            .replace("{fear}", String.valueOf(fear)));
+                    .put("consequence", TextTemplates.format(roll.consequence(), Map.of("result", result.total(), "fear", fear)));
         return message;
     }
 
@@ -5352,7 +5364,8 @@ public final class OnlineSessionServer {
                         }
                         if (!ended.isEmpty()) {
                             changed.put(actor.getId(), sheet);
-                            lines.add(actor.getName() + ": ended " + String.join(", ", new LinkedHashSet<>(ended)));
+                            lines.add(TextTemplates.otherActorLine(actor.getName(), TextCatalog.sharedText("period.ended",
+                                    Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), new LinkedHashSet<>(ended))))));
                         }
                     }
                     continue;
@@ -5394,14 +5407,15 @@ public final class OnlineSessionServer {
                             v2Parts.addAll(run.lines());
                             v2Parts.addAll(run.problems());
                         }
-                    } else v2Parts.add("the " + (session ? "session and scene" : "scene") + " event rules were skipped");
+                    } else v2Parts.add(TextCatalog.sharedText(session ? "period.eventsSkipped.session" : "period.eventsSkipped.scene"));
                     ObjectNode pools = resets.pools().isEmpty() ? null : sheet.withObject("/resources");
                     for (var entry : resets.pools().entrySet()) {
                         double value = entry.getValue();
                         double before = pools.path(entry.getKey()).asDouble(0);
                         if (value == Math.rint(value) && Math.abs(value) < Integer.MAX_VALUE) pools.put(entry.getKey(), (int) value);
                         else pools.put(entry.getKey(), value);
-                        if (before != value) v2Parts.add("reset " + entry.getKey() + " to " + dmmt.online.automation.HostValues.numberText(value));
+                        if (before != value) v2Parts.add(TextCatalog.sharedText("period.reset", Map.of("label", entry.getKey(),
+                                "amount", dmmt.online.automation.HostValues.numberText(value))));
                     }
                     for (var entry : resets.resources().entrySet()) {
                         var info = resets.sources().get(entry.getKey());
@@ -5414,7 +5428,8 @@ public final class OnlineSessionServer {
                             double next = value.getValue();
                             if (next == Math.rint(next) && Math.abs(next) < Integer.MAX_VALUE) values.put(value.getKey(), (int) next);
                             else values.put(value.getKey(), next);
-                            v2Parts.add("reset " + value.getKey() + " to " + dmmt.online.automation.HostValues.numberText(next));
+                            v2Parts.add(TextCatalog.sharedText("period.reset", Map.of("label", value.getKey(),
+                                    "amount", dmmt.online.automation.HostValues.numberText(next))));
                         }
                     }
                 }
@@ -5423,14 +5438,17 @@ public final class OnlineSessionServer {
                 if (uses == 0 && ended.isEmpty() && cleared.isEmpty() && v2Parts.isEmpty()) continue;
                 changed.put(actor.getId(), sheet);
                 List<String> parts = new ArrayList<>();
-                if (uses > 0) parts.add(uses + (uses == 1 ? " use" : " uses") + " refreshed");
-                if (!v2Parts.isEmpty()) parts.add(String.join("; ", v2Parts));
-                if (!ended.isEmpty()) parts.add("ended " + String.join(", ", new LinkedHashSet<>(ended)));
-                if (!cleared.isEmpty()) parts.add("cleared " + String.join(", ", cleared) + " tokens");
-                lines.add(actor.getName() + ": " + String.join("; ", parts));
+                // Task TX2c: texts.json period.*; the first line of the message is its protocol marker (never shown).
+                String partsJoin = TextCatalog.sharedJoin("period.partsJoin");
+                if (uses > 0) parts.add(TextCatalog.sharedPlural("period.usesRefreshed", uses, Map.of("count", uses)));
+                if (!v2Parts.isEmpty()) parts.add(String.join(partsJoin, v2Parts));
+                if (!ended.isEmpty()) parts.add(TextCatalog.sharedText("period.ended",
+                        Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), new LinkedHashSet<>(ended)))));
+                if (!cleared.isEmpty()) parts.add(TextCatalog.sharedText("period.tokensCleared", Map.of("effects", String.join(TextCatalog.sharedJoin("period.endedJoin"), cleared))));
+                lines.add(TextTemplates.otherActorLine(actor.getName(), String.join(partsJoin, parts)));
             }
-            if (lines.isEmpty()) lines.add(session ? "No session or scene limits to reset." : "No scene limits to reset.");
-            String text = (session ? "NEW SESSION\nSession and scene limits reset." : "SCENE ENDED\nScene limits reset.")
+            if (lines.isEmpty()) lines.add(TextCatalog.sharedText(session ? "period.none.session" : "period.none.scene"));
+            String text = (session ? "NEW SESSION\n" + TextCatalog.sharedText("period.subtitle.session") : "SCENE ENDED\n" + TextCatalog.sharedText("period.subtitle.scene"))
                     + lines.stream().map(line -> "\n• " + line).reduce("", String::concat);
             ObjectNode message = chatMessage("dm", "DM", null, clip(text));
             message.put("system", session ? "newSession" : "sceneEnd");
@@ -6565,7 +6583,7 @@ public final class OnlineSessionServer {
         if (msg.has("consequence"))
             out.putObject("featureRoll").put("name", rollSource != null ? rollSource.path("name").asText("") : msg.path("label").asText(""))
                     .put("result", result.total())
-                    .put("consequence", msg.path("consequence").asText().replace("{result}", String.valueOf(result.total())));
+                    .put("consequence", TextTemplates.format(msg.path("consequence").asText(), Map.of("result", result.total())));
         completeRoll(client, msg, out, to, result);
     }
 

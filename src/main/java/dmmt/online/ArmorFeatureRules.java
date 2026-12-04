@@ -68,20 +68,19 @@ public final class ArmorFeatureRules {
         return literalTrackLine(label, step, Math.abs(next - before));
     }
 
-    /** Task Z4 ({@code literalTrackLine} in runtime.ts): "<label>: gained 1 Hope.", "<label>: cleared 2 Armor Slots.". */
+    /**
+     * Task Z4 ({@code literalTrackLine} in runtime.ts): "<label>: gained 1 Hope.", "<label>: cleared 2 Armor Slots.". Task TX2c:
+     * texts.json {@code report.literal.*}, shared with the browser.
+     */
     static String literalTrackLine(String label, JsonNode step, int amount) {
         String track = step.path("resource").path("track").asText();
         String operation = step.path("operation").asText();
-        int counted = "set".equals(operation) ? step.path("amount").asInt() : amount;
-        String noun = switch (track) {
-            case "hp" -> "HP";
-            case "stress" -> "Stress";
-            case "armor" -> counted == 1 ? "Armor Slot" : "Armor Slots";
-            default -> "Hope";
-        };
-        if ("set".equals(operation)) return label + ": set " + noun + " to " + counted + ".";
-        String verb = "gain".equals(operation) ? "gained" : "mark".equals(operation) ? "marked" : "cleared";
-        return label + ": " + verb + " " + amount + " " + noun + ".";
+        if ("set".equals(operation)) {
+            int counted = step.path("amount").asInt();
+            return TextCatalog.sharedText("report.literal.set", java.util.Map.of("label", label, "resource", TextTemplates.trackNoun(track, counted), "amount", counted));
+        }
+        String key = "gain".equals(operation) ? "gain" : "mark".equals(operation) ? "mark" : "clear";
+        return TextCatalog.sharedText("report.literal." + key, java.util.Map.of("label", label, "amount", amount, "resource", TextTemplates.trackNoun(track, amount)));
     }
 
     /** Normalizes {@code next} in place; {@code previous} is the stored sheet before the change, if any. */

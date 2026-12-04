@@ -5,6 +5,7 @@ import type { CharacterSheet, InventoryItem } from './data';
 import { DiceRoll, activeFeatures, activeWeapons, derivedStats, evalValue, rollLocal, syncEffectDependencies, syncResources, isTransformationEffect } from './engine';
 import { formatDamageReport } from './damage-summary';
 import { notEnoughTrackText, trackCountText } from './texts';
+import { sharedJoin, sharedText } from './text-catalog';
 import { syncDeathState } from './death';
 import { armoredTraining, markCompanionDamage, resolveBonded } from './companion';
 import { activeCardSources, activeCards } from './copycat';
@@ -21,8 +22,22 @@ export type DamageType = 'physical' | 'magic';
 export type Severity = 0 | 1 | 2 | 3 | 4;
 export type SeverityName = 'minor' | 'major' | 'severe' | 'massive';
 
-export const SEVERITY_LABELS = ['None', 'Minor', 'Major', 'Severe', 'Massive'] as const;
 const SEVERITY_NAMES: Array<SeverityName | undefined> = [undefined, 'minor', 'major', 'severe', 'massive'];
+
+/** Task TX2c: a severity's name ("Major"; texts.json `damage.severity.<name>`). */
+export function severityLabel(severity: number): string {
+  return sharedText(`damage.severity.${SEVERITY_NAMES[severity] ?? 'none'}`);
+}
+
+/**
+ * A damage report's severity: "Major", "Major → Minor" or "Negated" (texts.json `damage.severityChange`, `damage.negated`). The chat
+ * card styles a negated hit by comparing with the same `damage.negated` text.
+ */
+export function severityText(r: Pick<DamageResult, 'negated' | 'incoming' | 'final'>): string {
+  if (r.negated) return sharedText('damage.negated');
+  return r.final === r.incoming ? severityLabel(r.incoming)
+    : sharedText('damage.severityChange', { from: severityLabel(r.incoming), to: severityLabel(r.final) });
+}
 
 export type MitigationCost = Partial<Record<Resource, ModValue>>;
 
@@ -378,7 +393,8 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
     const s = m.option.when?.severity;
     if (!s?.length) return null;
     const name = SEVERITY_NAMES[incoming];
-    return name && s.includes(name) ? null : `Only on ${s.map((x) => SEVERITY_LABELS[SEVERITY_NAMES.indexOf(x)]).join(' or ')} damage`;
+    return name && s.includes(name) ? null : sharedText('blocked.severityGate',
+      { severities: s.map((x) => severityLabel(SEVERITY_NAMES.indexOf(x))).join(sharedJoin('blocked.severityJoin')) });
   });
   const negated = incoming > 0 && active.some((m) => m.option.negate);
   drop(m => m.option.preserveOnDamage && (incoming === 0 || negated)
@@ -516,8 +532,8 @@ function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, sco
     if (['hp', 'stress', 'hope', 'armor'].includes(res)) continue;
     // A v2 option's pool may be shared by a v2 source only (task L1), so its label comes from that declaration.
     const label = v2PoolLabel(v2(), res);
-    if (label === undefined) return `Resource unavailable: ${res}`;
-    if ((c.resources?.[res] ?? 0) < n) return `Not enough ${label}`;
+    if (label === undefined) return sharedText('blocked.resourceUnavailable', { resource: res });
+    if ((c.resources?.[res] ?? 0) < n) return sharedText('blocked.notEnough', { resource: label });
   }
   const uses = new Map<string, { left: number; n: number }>();
   for (const m of r.applied) {
@@ -533,7 +549,7 @@ function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, sco
       const entry = uses.get(counter.key) ?? { left: counter.left(), n: 0 };
       entry.n++;
       uses.set(counter.key, entry);
-      if (entry.n > entry.left) return `${m.source}: not enough uses left`;
+      if (entry.n > entry.left) return sharedText('blocked.notEnoughUses', { source: m.source });
     }
   }
   return null;
@@ -589,7 +605,7 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
     if (m.option.consumeItem && m.item && m.item.qty > 0) m.item.qty--;
   }
   for (const problem of lifecycle.flatMap(result => result.problems))
-    notes.push(`${problem.name}: its end condition could not be checked (${problem.message}); the effect was kept.`);
+    notes.push(sharedText('damage.endCheckFailed', { effect: problem.name, problem: problem.message }));
   // Task G3h: the report lines of the consequences (effect.expired rules) of the effects the damage ended.
   notes.push(...lifecycle.flatMap(result => result.reports));
   syncEffectDependencies(c);
@@ -608,21 +624,34 @@ export function mitigationCostText(cost: MitigationCost | Record<string, number>
   for (const [res, value] of Object.entries(cost ?? {})) {
     if (value === undefined) continue;
     const n = evalValue(value, c);
-    if (n) parts.push(COST_TRACKS.has(res) ? trackCountText(res, n) : `${n} ${v2PoolLabel(scope ??= v2Scope(c), res) ?? res}`);
+    if (n) parts.push(COST_TRACKS.has(res) ? trackCountText(res, n)
+      : sharedText('cost.part', { amount: n, resource: v2PoolLabel(scope ??= v2Scope(c), res) ?? res }));
   }
-  return parts.join(', ');
+  return parts.join(sharedJoin('cost.join'));
+}
+
+/**
+ * Task TX2c: a damage report's mitigation line, "Used Unyielding Armor x2 [6, 2]" (texts.json `damage.used`,
+ * `damage.mitigationQuantity`, `damage.mitigationFaces`); the host words the line it rebuilds the same way
+ * (TextTemplates.mitigationUsed).
+ */
+export function mitigationUsedText(label: string, quantity?: number, faces?: readonly number[]): string {
+  const named = quantity === undefined ? label : sharedText('damage.mitigationQuantity', { label, qty: quantity });
+  return faces?.length ? sharedText('damage.mitigationFaces', { label: named, dice: faces.join(sharedJoin('damage.facesJoin')) }) : named;
+}
+
+/** Task TX2c: a damage report's Armor line part, "2 Armor Slots (1 marked)" (TextTemplates.armorUsed on the host). */
+export function armorUsedText(used: number, marked: number): string {
+  const armor = trackCountText('armor', used);
+  return marked === used ? armor : sharedText('damage.armorMarked', { armor, marked });
 }
 
 export function damageSummary(c: CharacterSheet, r: DamageResult, type: DamageType, notes: string[] = []): string {
-  const used = r.applied.map((m) => {
-    const faces = r.used[m.id];
-    return `${m.option.label}${m.option.quantity ? ` x${r.quantities[m.id]}` : ''}${faces?.length ? ` [${faces.join(', ')}]` : ''}`;
-  });
-  if (r.armorUsed) used.unshift(`${r.armorUsed} Armor Slot${r.armorUsed === 1 ? '' : 's'}${r.armorMarked !== r.armorUsed ? ` (${r.armorMarked} marked)` : ''}`);
-  const severity = r.negated ? 'Negated' : `${SEVERITY_LABELS[r.incoming]}${r.final !== r.incoming ? ` → ${SEVERITY_LABELS[r.final]}` : ''}`;
+  const used = r.applied.map((m) => mitigationUsedText(m.option.label, m.option.quantity ? r.quantities[m.id] : undefined, r.used[m.id]));
+  if (r.armorUsed) used.unshift(armorUsedText(r.armorUsed, r.armorMarked));
   const cost = mitigationCostText(r.costs, c);
   return formatDamageReport({
-    name: c.name || 'Character', input: r.input, damage: r.damage, type, severity, hp: r.hp,
-    lines: [...used.map((u) => `Used ${u}`), ...(cost ? [`Paid ${cost}`] : []), ...notes],
+    name: c.name || sharedText('actor.unnamed'), input: r.input, damage: r.damage, type, severity: severityText(r), hp: r.hp,
+    lines: [...used.map((u) => sharedText('damage.used', { text: u })), ...(cost ? [sharedText('damage.paid', { cost })] : []), ...notes],
   });
 }

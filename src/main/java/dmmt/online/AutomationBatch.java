@@ -1550,7 +1550,7 @@ final class AutomationBatch {
                 roll.put("total", Math.addExact(previous, delta));
                 // Help Ally keeps only the highest of its advantage dice and stores which ones it dropped (as v1 does after an edit).
                 HelpAllyRules.refreshPool(roll);
-                reports.add("Roll total: " + previous + " -> " + roll.path("total").asInt() + ".");
+                reports.add(TextCatalog.sharedText("report.rollTotal", Map.of("before", previous, "after", roll.path("total").asInt())));
             }
             default -> throw new IllegalStateException(type);
         }
@@ -1899,7 +1899,7 @@ final class AutomationBatch {
     private static String summarizeRoll(JsonNode op) {
         JsonNode roll = op.path("roll").path("roll");
         String label = op.path("label").asText("");
-        return label.isBlank() ? "" : label + ": " + roll.path("total").asText();
+        return label.isBlank() ? "" : TextCatalog.sharedText("report.chatRoll", Map.of("label", label, "result", roll.path("total").asText()));
     }
 
     /** An effect's key, or the name of a v1 effect, which has none (as the browser runtime reads it). */
@@ -2430,8 +2430,10 @@ final class AutomationBatch {
         List<String> lines = new ArrayList<>();
         String label = ArmorFeatureRules.reportLabel(sheet);
         String name = sheet.path("name").asText("");
-        for (JsonNode step : steps)
-            lines.add((name.isBlank() ? "" : name + ": ") + ArmorFeatureRules.applyLiteralTrackChange(sheet, step, label));
+        for (JsonNode step : steps) {
+            String line = ArmorFeatureRules.applyLiteralTrackChange(sheet, step, label);
+            lines.add(name.isBlank() ? line : TextTemplates.otherActorLine(name, line));
+        }
         return lines;
     }
 

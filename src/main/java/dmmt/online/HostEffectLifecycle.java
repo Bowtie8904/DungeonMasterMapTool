@@ -154,13 +154,22 @@ final class HostEffectLifecycle {
     private static void report(EffectLifecycle.Result result, List<String> lines) {
         // Task G3h: an ended effect with consequences (effect.expired rules) reports them instead of the plain line, as v1's
         // finishForms reports Wild Surge.
-        if (result.reports().isEmpty()) for (JsonNode effect : result.ended()) lines.add(effect.path("name").asText() + " ended.");
+        if (result.reports().isEmpty()) for (JsonNode effect : result.ended()) lines.add(endedLine(effect));
         else {
             lines.addAll(result.reports());
             for (JsonNode effect : result.ended())
-                if (!hasExpiryRule(effect)) lines.add(effect.path("name").asText() + " ended.");
+                if (!hasExpiryRule(effect)) lines.add(endedLine(effect));
         }
         lines.addAll(result.problems());
+    }
+
+    /** Task TX2c: "Rally ended." (texts.json {@code effect.ended}). */
+    private static String endedLine(JsonNode effect) {
+        return TextCatalog.sharedText("effect.ended", java.util.Map.of("effect", effect.path("name").asText()));
+    }
+
+    private static String actorLine(String actor, String line) {
+        return actor.isBlank() ? line : TextTemplates.otherActorLine(actor, line);
     }
 
     private static boolean hasExpiryRule(JsonNode effect) {
@@ -170,8 +179,8 @@ final class HostEffectLifecycle {
     }
 
     private static void problems(String actor, EffectLifecycle.Result result, List<String> lines, List<String> reports) {
-        for (String problem : result.problems()) lines.add((actor.isBlank() ? "" : actor + ": ") + problem);
-        for (String line : result.reports()) reports.add((actor.isBlank() ? "" : actor + ": ") + line);
+        for (String problem : result.problems()) lines.add(actorLine(actor, problem));
+        for (String line : result.reports()) reports.add(actorLine(actor, line));
     }
 
     /** Cheap check: a v2 effect (it has a {@code key}) or a resource declaration with {@code while} somewhere on the sheet. */

@@ -104,7 +104,7 @@ final class RepostedRolls {
         if (label != null) copy.put("label", label);
         if (consequence != null)
             copy.putObject("featureRoll").put("name", sourceName).put("result", total)
-                    .put("consequence", consequence.replace("{result}", String.valueOf(total)));
+                    .put("consequence", TextTemplates.format(consequence, java.util.Map.of("result", total)));
         return copy;
     }
 

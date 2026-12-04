@@ -115,3 +115,18 @@ archive `catalog-v1-sources.json`, then regenerated). Count-dependent nouns use 
 
 Left as is: card rules text (`text` of entries), lower-case "armor" naming the armor item ("Stitch armor"), "gold" (the
 game's own lower-case currency), and test-local labels in d2c2-option-parity.test.ts.
+
+## TX2c: browser wording for host duplicates (2026-12-04)
+
+User decision 2026-12-04: where the browser and the host word the same message differently, the browser's wording wins. With
+TX2c both read the same `texts.json` key. Every visible change:
+
+| Before | After | Where |
+|---|---|---|
+| host event line for a Hope decrease: `{source}: spent N Hope` | `{source}: cleared N Hope` (`report.clear`, the browser's line of a `change clear` step) | PassiveStatFold host events (`session.started`/`scene.ended` rules) |
+| host event line for a shared pool change: `{source}: {label} 3 to 0` | `{source}: spent 3 {label}` / `{source}: gained N {label}` / `{source}: set {label} to N` (`report.spend`/`report.gain`/`report.set`) | PassiveStatFold host events |
+
+Everything else the host and the browser both build already read the same (TX0); those messages now come from one key each
+(for example `track.*`, `blocked.notEnough*`, `blocked.noUses.*`, `report.gain`, `report.literal.*`, `damage.used`,
+`damage.armorMarked`, `help.helperArmor`, `help.effect.*`, `death.title.*`, `death.blocked.crossed`, `roll.breakdown.*`,
+`chat.reactionPrompt`, `report.effectEndedTitle`). No maintained golden or snapshot changed.

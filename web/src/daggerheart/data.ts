@@ -427,7 +427,6 @@ export function dualitySucceeds(r: DualityResult, difficulty: number): boolean {
   return r.outcome === 'crit' || r.total >= difficulty;
 }
 
-export const OUTCOME_LABEL = { crit: 'Critical success', hope: 'With Hope', fear: 'With Fear' } as const;
 
 /** A blank level 1 sheet: nothing chosen yet, so the sheet offers the Character Mancer. */
 export const COMMON_BACKGROUND_FIELDS = ['Name', 'Pronouns', 'Age', 'Height', 'Physique', 'Eyes', 'Hair', 'Skin / Fur', 'Attire', 'Attitude'];

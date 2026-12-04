@@ -1,4 +1,5 @@
-import { acceptSheetVersion, getSheet, damageTaken, takeDeathMove, getDeathOptions, dmSheetAuthorization } from './api';
+import { acceptSheetVersion, getSheet, damageTaken, takeDeathMove, getDeathOptions, dmSheetAuthorization, hostFetch } from './api';
+import { installHostTexts, TextsLoadError } from './daggerheart/text-catalog';
 import { Connection } from './net';
 import { el, showLogin } from './login';
 import { Store } from './store';
@@ -287,6 +288,14 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     },
     () => store.lastSeq,
   );
+  // Task TX2c: the shared texts are loaded once, before the socket connects and the sheet shows (no round trip before a roll).
+  try {
+    await installHostTexts(path => hostFetch(path, { credentials: 'same-origin' }));
+  } catch (e) {
+    if (e instanceof TextsLoadError && e.status === 401 && !dmSheetAuthorization()) void showLogin(root, () => location.reload());
+    else root.replaceChildren(el('div', { class: 'center' }, el('p', { class: 'error' }, `Cannot load sheet: ${(e as Error).message}`)));
+    return;
+  }
   conn.start();
   try {
     const res = await getSheet(actorId);

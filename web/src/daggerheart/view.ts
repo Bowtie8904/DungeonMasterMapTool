@@ -38,6 +38,7 @@ import { openDamageDialog } from './damage-view';
 import { canMakeDeathMove, hpHealingFloor, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
 import { openDeathDialog, openScarsDialog } from './death-view';
 import { countText, damageRollLabel } from './texts';
+import { sharedText } from './text-catalog';
 import { formatActionReport } from './action-summary';
 import { iconButton } from '../icons';
 import { INVENTORY_DRAG, prepareInventoryDrag, transferable, type SharedEntry } from '../shared-cards';
@@ -1034,7 +1035,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     // Task G3h: consequence lines of the sheet's own effect settling, posted once this render (which settles too) is done.
     queueMicrotask(() => {
       const lines = takeLifecycleReports(c);
-      if (lines.length && !opts.readOnly?.()) opts.onLog?.(formatActionReport({ title: 'Effect ended', character: c.name, lines }));
+      if (lines.length && !opts.readOnly?.()) opts.onLog?.(formatActionReport({ title: sharedText('report.effectEndedTitle'), character: c.name, lines }));
     });
     hideSourceTooltip();
     cardLayoutObserver.disconnect();
@@ -2848,9 +2849,10 @@ export function openRollDialog(host: HTMLElement, c: CharacterSheet, label: stri
         kind: 'duality',
         ...(fold?.difficulty === undefined ? {} : { difficulty: fold.difficulty }),
         contributions: [
-          { label: 'Hope die', expression: `1d${hopeDie}` },
-          { label: 'Fear die', expression: `1d${fearDie}` },
-          ...(rolledAdvantage === 0 ? [] : [{ label: rolledAdvantage === 1 ? 'Advantage' : 'Disadvantage',
+          // Task TX2c: the shared roll.breakdown texts; the host finds the advantage die by the same roll.breakdown.advantage text.
+          { label: sharedText('roll.breakdown.hopeDie'), expression: `1d${hopeDie}` },
+          { label: sharedText('roll.breakdown.fearDie'), expression: `1d${fearDie}` },
+          ...(rolledAdvantage === 0 ? [] : [{ label: sharedText(rolledAdvantage === 1 ? 'roll.breakdown.advantage' : 'roll.breakdown.disadvantage'),
             expression: rolledAdvantage === 1 ? `1d${advantageDie}` : `-1d${disadvantageDie}` }]),
           ...(requestedAdvantage !== actualAdvantage ? [{ label: 'Disadvantage ignored', expression: '0',
             notes: ignored.map(name => ({ label: name, impact: 'Disadvantage die not rolled' })) }] : []),

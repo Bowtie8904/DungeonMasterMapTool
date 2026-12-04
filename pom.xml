@@ -116,6 +116,20 @@
     </dependencies>
 
     <build>
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <!-- Task TX2c: the shipped shared texts file, read by the host when no catalog folder is in use and copied into a
+                 catalog folder that has none (TextCatalog.SHIPPED_RESOURCE). -->
+            <resource>
+                <directory>dmmap-daggerheart</directory>
+                <includes>
+                    <include>texts.json</include>
+                </includes>
+                <targetPath>daggerheart</targetPath>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

@@ -61,15 +61,25 @@ public final class TextTemplates {
         return n + " " + plural(n, one, many);
     }
 
-    private static final Map<String, List<String>> TRACK_NOUNS = Map.of(
-            "hope", List.of("Hope", "Hope"), "stress", List.of("Stress", "Stress"), "armor", List.of("Armor Slot", "Armor Slots"),
-            "hp", List.of("HP", "HP"), "scars", List.of("Scar", "Scars"), "permanentHp", List.of("permanent HP", "permanent HP"),
-            "gold", List.of("gold coin", "gold coins"), "companionStress", List.of("companion Stress", "companion Stress"));
+    /** The core tracks with a noun in texts.json ({@code track.<id>}, plural); mirrors {@code TRACKS} in texts.ts. */
+    private static final List<String> TRACKS = List.of("hope", "stress", "armor", "hp", "scars", "permanentHp", "gold", "companionStress");
 
-    /** The noun of a core track for {@code n} ("Armor Slot" for 1, "Armor Slots" otherwise); an unknown track is its key. */
+    /**
+     * The noun of a core track for {@code n} (texts.json {@code track.<id>}: "Armor Slot" for 1, "Armor Slots" otherwise); an unknown
+     * track is its key.
+     */
     public static String trackNoun(String track, long n) {
-        List<String> nouns = TRACK_NOUNS.get(track);
-        return nouns == null ? track : plural(n, nouns.get(0), nouns.get(1));
+        return TRACKS.contains(track) ? TextCatalog.sharedPlural("track." + track, n, Map.of()) : track;
+    }
+
+    /** "2 Armor Slots", "1 Hope" (texts.json {@code cost.part}); mirrors {@code trackCountText} in texts.ts. */
+    public static String trackCountText(String track, long n) {
+        return TextCatalog.sharedText("cost.part", Map.of("amount", n, "resource", trackNoun(track, n)));
+    }
+
+    /** Task TX2c: a report line about another character ("Mira: gained 2 Hope"; texts.json {@code report.otherActor}). */
+    public static String otherActorLine(String actorName, String line) {
+        return TextCatalog.sharedText("report.otherActor", Map.of("actor", actorName, "line", line));
     }
 
     /**
@@ -77,37 +87,49 @@ public final class TextTemplates {
      * (surfaces.ts) words it: "Mira: gained 2 Hope". The host rebuilds such a line from data instead of editing its text.
      */
     public static String trackGainLine(String actorName, String track, long amount) {
-        return actorName + ": gained " + amount + " " + trackNoun(track, amount);
+        return otherActorLine(actorName, TextCatalog.sharedText("report.gain", Map.of("amount", amount, "resource", trackNoun(track, amount))));
     }
 
     /**
-     * Task TX2a: a damage report's Armor line as the browser's {@code damageSummary} (damage.ts) words it, without the "Used "
-     * prefix: "2 Armor Slots", "2 Armor Slots (1 marked)".
+     * Task TX2a: a damage report's Armor line as the browser's {@code armorUsedText} (damage.ts) words it, without the "Used "
+     * part: "2 Armor Slots", "2 Armor Slots (1 marked)".
      */
     public static String armorUsed(int used, int marked) {
-        return used + " Armor Slot" + (used == 1 ? "" : "s") + (marked == used ? "" : " (" + marked + " marked)");
+        String armor = trackCountText("armor", used);
+        return marked == used ? armor : TextCatalog.sharedText("damage.armorMarked", Map.of("armor", armor, "marked", marked));
     }
 
     /**
-     * Task TX2a: a damage report's mitigation line as {@code damageSummary} words it, without the "Used " prefix: the option label,
-     * " x" and the quantity for a quantity option, and the dice faces in brackets ("Unyielding Armor [6, 2]").
+     * Task TX2a: a damage report's mitigation line as {@code mitigationUsedText} (damage.ts) words it, without the "Used " part: the
+     * option label, " x" and the quantity for a quantity option, and the dice faces in brackets ("Unyielding Armor [6, 2]").
+     * {@code dice} replaces the joined faces when given (the host matches the client's line around them).
      */
     public static String mitigationUsed(String label, Integer quantity, List<Integer> faces) {
-        StringBuilder text = new StringBuilder(label);
-        if (quantity != null) text.append(" x").append(quantity);
-        if (faces != null && !faces.isEmpty()) text.append(" ").append(faces);
-        return text.toString();
+        String named = quantity == null ? label : TextCatalog.sharedText("damage.mitigationQuantity", Map.of("label", label, "qty", quantity));
+        if (faces == null || faces.isEmpty()) return named;
+        List<String> shown = faces.stream().map(String::valueOf).toList();
+        return mitigationWithDice(named, String.join(TextCatalog.sharedJoin("damage.facesJoin"), shown));
     }
 
-    /** Why a core track cannot pay a cost: "Not enough Hope", "Not enough free Stress". */
+    /** {@link #mitigationUsed}'s dice part around already joined {@code dice} (texts.json {@code damage.mitigationFaces}). */
+    public static String mitigationWithDice(String named, String dice) {
+        return TextCatalog.sharedText("damage.mitigationFaces", Map.of("label", named, "dice", dice));
+    }
+
+    /** A damage report line "Used ..." (texts.json {@code damage.used}). */
+    public static String damageUsed(String text) {
+        return TextCatalog.sharedText("damage.used", Map.of("text", text));
+    }
+
+    /** Why a core track cannot pay a cost: "Not enough Hope", "Not enough free Stress"; mirrors {@code notEnoughTrackText}. */
     public static String notEnoughTrack(String track) {
-        return "hope".equals(track) ? "Not enough Hope" : "gold".equals(track) ? "Not enough gold" : "Not enough free " + trackNoun(track, 2);
+        return "hope".equals(track) ? TextCatalog.sharedText("blocked.notEnoughHope") : "gold".equals(track) ? TextCatalog.sharedText("blocked.notEnoughGold")
+                : TextCatalog.sharedText("blocked.notEnoughFree", Map.of("resource", trackNoun(track, 2)));
     }
 
-    /** Player-facing reason an exhausted limited-use ability is blocked, by its counter's refresh period. */
+    /** Player-facing reason an exhausted limited-use ability is blocked, by its counter's refresh period ({@code blocked.noUses.*}). */
     public static String noUsesLeft(String per) {
-        return "session".equals(per) ? "No uses left this session" : "scene".equals(per) ? "No uses left this scene"
-                : "longRest".equals(per) ? "No uses left until a long rest" : "No uses left until a rest";
+        return TextCatalog.sharedText("blocked.noUses." + ("session".equals(per) || "scene".equals(per) || "longRest".equals(per) ? per : "rest"));
     }
 
     /** Text fields and placeholders; must equal TEXT_FIELDS and TEXT_PLACEHOLDERS in web/src/daggerheart/texts.ts. */

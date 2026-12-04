@@ -1,3 +1,5 @@
+import { sharedPlural, sharedText } from './text-catalog';
+
 // Configurable automation texts. Catalog entries may carry an optional `texts` object; every field replaces only the
 // displayed wording at one site. Costs are never part of a template: the app keeps appending them itself.
 
@@ -67,35 +69,37 @@ export function pluralName(name: string): string {
   return `${name}s`;
 }
 
-/** Singular and plural noun of each core track as costs and report lines name it. */
-const TRACK_NOUNS: Readonly<Record<string, readonly [string, string]>> = {
-  hope: ['Hope', 'Hope'], stress: ['Stress', 'Stress'], armor: ['Armor Slot', 'Armor Slots'], hp: ['HP', 'HP'],
-  scars: ['Scar', 'Scars'], permanentHp: ['permanent HP', 'permanent HP'], gold: ['gold coin', 'gold coins'],
-  companionStress: ['companion Stress', 'companion Stress'],
-};
+/** The core tracks with a noun in texts.json (`track.<id>`, plural). */
+const TRACKS: readonly string[] = ['hope', 'stress', 'armor', 'hp', 'scars', 'permanentHp', 'gold', 'companionStress'];
 
-/** The noun of a core track for `n` ("Armor Slot" for 1, "Armor Slots" otherwise); an unknown track is named by its key. */
+/**
+ * The noun of a core track for `n` (texts.json `track.<id>`: "Armor Slot" for 1, "Armor Slots" otherwise); an unknown track is
+ * named by its key.
+ */
 export function trackNoun(track: string, n: number): string {
-  const nouns = TRACK_NOUNS[track];
-  return nouns ? plural(n, nouns[0], nouns[1]) : track;
+  return TRACKS.includes(track) ? sharedPlural(`track.${track}`, n) : track;
 }
 
-/** "2 Armor Slots", "1 Hope". */
+/** "2 Armor Slots", "1 Hope" (texts.json `cost.part`). */
 export function trackCountText(track: string, n: number): string {
-  return `${n} ${trackNoun(track, n)}`;
+  return sharedText('cost.part', { amount: n, resource: trackNoun(track, n) });
 }
 
 /** Why a core track cannot pay a cost: "Not enough Hope", "Not enough free Stress", "Not enough gold (5 coins needed)". */
 export function notEnoughTrackText(track: string, needed?: number): string {
-  if (track === 'gold') return needed === undefined ? 'Not enough gold' : `Not enough gold (${countText(needed, 'coin', 'coins')} needed)`;
-  if (track === 'hope') return 'Not enough Hope';
-  return `Not enough free ${trackNoun(track, 2)}`;
+  if (track === 'gold') return needed === undefined ? sharedText('blocked.notEnoughGold') : sharedPlural('blocked.notEnoughGoldNeeded', needed, { needed });
+  if (track === 'hope') return sharedText('blocked.notEnoughHope');
+  return sharedText('blocked.notEnoughFree', { resource: trackNoun(track, 2) });
 }
 
-/** Player-facing reason an exhausted limited-use ability is blocked, by its counter's refresh period. */
+/** Player-facing reason an exhausted limited-use ability is blocked, by its counter's refresh period (`blocked.noUses.*`). */
 export function noUsesLeftText(per: string | undefined): string {
-  return per === 'session' ? 'No uses left this session' : per === 'scene' ? 'No uses left this scene'
-    : per === 'longRest' ? 'No uses left until a long rest' : 'No uses left until a rest';
+  return sharedText(`blocked.noUses.${per === 'session' || per === 'scene' || per === 'longRest' ? per : 'rest'}`);
+}
+
+/** The name of a refresh period in counter texts ("long rest"; texts.json `period.<id>`). */
+export function periodText(per: string): string {
+  return sharedText(`period.${per}`);
 }
 
 /** Names of all placeholders used by a template, in order of appearance. */

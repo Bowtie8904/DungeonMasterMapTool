@@ -125,6 +125,11 @@ describe('one atomic batch per commit request (F1)', () => {
     expect(buildRequestBatch(chained(), { self: 'hero' }).reports).toBeUndefined();
   });
 
+  it('posts no report without its rule\'s report title: an untitled report is refused, never titled by the rule label (task TX2c)', () => {
+    expect(() => buildRequestBatch({ ...chained(), reports: [{ title: ' ', lines: ['spent 1 Hope'] }] }, { self: 'hero' }))
+      .toThrow('An action report needs its rule\'s report title (texts.reportTitle); this one has none.');
+  });
+
   it('names each run and the one roll in chat they change, and refuses runs changing different rolls', () => {
     const request = chained();
     const roll = { id: 7, ts: 70, rolls: [8, 4], total: 14, dice: [0, 1] };

@@ -5,7 +5,8 @@
 import { randomId } from '../random-id';
 import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, type EntityState,
   type SourceKind, type SourceState, type StateValue } from '../daggerheart/automation-state';
-import { formatText, pluralName, templatePlaceholders } from '../daggerheart/texts';
+import { formatText, pluralName, templatePlaceholders, trackNoun, type TextVars } from '../daggerheart/texts';
+import { sharedPlural, sharedText } from '../daggerheart/text-catalog';
 import { ABSENT, ActorRef, adapt, checkRollContext, checkRollData, describe, dieRecord, EffectRef, effectTags, EntityRef, isRecord,
   evaluateToJson, evaluateValue, EvaluationError, MAX_RUNTIME_ITEMS, NO_ROLL_IDENTITY, record, ResourceHandle, RollRef, rollContextRecord,
   Optional, optionalGold, optionalTrack, toJson, type ActorSnapshot, type CharacterQueries, type EvalEnv, type JsonValue, type RollContextData,
@@ -114,8 +115,6 @@ export function entityPoolSteps(automation: Automation): Extract<Step, { type: '
     .flatMap(rule => rule.steps.filter((step): step is Extract<Step, { type: 'entityPool' }> => step.type === 'entityPool'));
 }
 
-const plural = (n: number, one: string, many: string) => n === 1 ? one : many;
-
 /**
  * Task J0: why `additions` (entities per pool ID) cannot be summoned, in v1 `summonProblem`'s words, or null when they can.
  * Empty selections are not a problem (the summon itself requires at least one entity).
@@ -128,12 +127,12 @@ export function summonProblem(request: Pick<SummonRequest, 'pools' | 'perAction'
     const pool = request.pools.find(item => item.id === id);
     if (!pool) return 'That circle is not unlocked.';
     if (!Number.isInteger(n) || n < 0) return 'Enter whole numbers of Entities.';
-    if (n > pool.space) return `${pool.label} can hold ${pool.space} more ${plural(pool.space, pool.name, pluralName(pool.name))}.`;
+    if (n > pool.space) return sharedText('blocked.summon.poolSpace', { label: pool.label, amount: pool.space, name: pool.space === 1 ? pool.name : pluralName(pool.name) });
     sum += n;
   }
-  if (sum > request.perAction) return `One summon adds at most ${request.perAction} Entit${plural(request.perAction, 'y', 'ies')}.`;
+  if (sum > request.perAction) return sharedPlural('blocked.summon.perAction', request.perAction, { amount: request.perAction });
   if (request.room !== null && request.total !== null && sum > request.room)
-    return `You can hold ${request.total} Entit${plural(request.total, 'y', 'ies')} in total; ${request.room} more fit.`;
+    return sharedPlural('blocked.summon.total', request.total, { amount: request.total, room: request.room });
   return null;
 }
 
@@ -397,18 +396,16 @@ export interface RuntimeContext {
   createId?(): string;
 }
 
-const TRACK_NAMES = { hp: 'HP', stress: 'Stress', armor: 'Armor Slot', hope: 'Hope' } as const;
-
 /**
  * Task Z4: the report line of a literal track change of an `armor.cleared` rule (`isLiteralTrackChange`), naming the source's
- * label: v1's Overflowing line "<feature>: gained <n> Hope.".
+ * label: v1's Overflowing line "<feature>: gained <n> Hope.". Task TX2c: texts.json `report.literal.*`, shared with the host
+ * (ArmorFeatureRules.literalTrackLine).
  */
 export function literalTrackLine(label: string, step: Extract<Step, { type: 'change' }>, amount: number): string {
-  const name = (step.resource as { track: keyof typeof TRACK_NAMES }).track;
-  const noun = name === 'armor' && (step.operation === 'set' ? step.amount : amount) !== 1 ? 'Armor Slots' : TRACK_NAMES[name];
-  if (step.operation === 'set') return `${label}: set ${noun} to ${step.amount as number}.`;
-  const verb = step.operation === 'gain' ? 'gained' : step.operation === 'mark' ? 'marked' : 'cleared';
-  return `${label}: ${verb} ${amount} ${noun}.`;
+  const name = (step.resource as { track: string }).track;
+  if (step.operation === 'set') return sharedText('report.literal.set', { label, resource: trackNoun(name, step.amount as number), amount: step.amount as number });
+  return sharedText(`report.literal.${step.operation === 'gain' ? 'gain' : step.operation === 'mark' ? 'mark' : 'clear'}`,
+    { label, amount, resource: trackNoun(name, amount) });
 }
 
 /** Task I6: the character's ancestry text (`character.ancestry`). */
@@ -1563,7 +1560,8 @@ class Execution {
       eligible.push(i);
     });
     if (eligible.length <= step.count)
-      this.fail(frame, `${path}/where`, 'unavailable', formatText(step.unavailable ?? '{source}: no dice are left to remove', { source: frame.source.name }));
+      this.fail(frame, `${path}/where`, 'unavailable', step.unavailable !== undefined ? formatText(step.unavailable, { source: frame.source.name })
+        : sharedText('blocked.noDiceToRemove', { source: frame.source.name }));
     const options = eligible.map(i => ({ id: String(i), label: `Die ${i + 1}: ${roll.data.dice[i].face}` }));
     const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt: step.prompt, options, min: step.count, max: step.count }));
     const dice = this.selection(frame, answer, options.map(option => option.id), step.count, step.count, path).map(Number).sort((a, b) => a - b);
@@ -1669,9 +1667,9 @@ class Execution {
     return ids;
   }
 
-  /** `what`: the singular and plural noun with its verb ("target is", "targets are"). */
-  private available(frame: Frame, count: number, min: number, what: readonly [string, string], path: string): void {
-    if (count < min) this.fail(frame, path, 'unavailable', `At least ${min} ${plural(min, ...what)} required, but only ${count} available`);
+  /** Task TX2c: `key` is the plural texts.json key of the blocker (`blocked.atLeast.options`, `.targets`, `.entities`). */
+  private available(frame: Frame, count: number, min: number, key: string, path: string, vars: TextVars = {}): void {
+    if (count < min) this.fail(frame, path, 'unavailable', sharedPlural(key, min, { ...vars, min, count }));
   }
 
   private async choose(frame: Frame, step: Extract<Step, { type: 'choose' }>, path: string): Promise<RuntimeValue> {
@@ -1712,7 +1710,7 @@ class Execution {
       }
     } else this.fail(frame, path, 'choice', 'A choice requires options or optionsFrom');
     const { min, max } = this.bounds(frame, step, path);
-    if (checkAvailable) this.available(frame, options.length, min, ['option is', 'options are'], path);
+    if (checkAvailable) this.available(frame, options.length, min, 'blocked.atLeast.options', path);
     return { options, min, max: Math.min(max, options.length) };
   }
 
@@ -1739,7 +1737,7 @@ class Execution {
       candidates.push(actor);
     }
     const { min, max } = this.bounds(frame, step, path);
-    this.available(frame, candidates.length, min, ['target is', 'targets are'], path);
+    this.available(frame, candidates.length, min, 'blocked.atLeast.targets', path);
     // Task K8: every candidate, without a prompt (v1's party and allActors targets).
     if (step.all) {
       if (candidates.length > max)
@@ -1767,7 +1765,7 @@ class Execution {
       candidates.push(entity);
     }
     const { min, max } = this.bounds(frame, step, path);
-    this.available(frame, candidates.length, min, [`"${step.kind}" entity is`, `"${step.kind}" entities are`], path);
+    this.available(frame, candidates.length, min, 'blocked.atLeast.entities', path, { kind: step.kind });
     const limit = Math.min(max, candidates.length);
     if (limit === 0) return Object.freeze([]);
     const answer = await this.answer(path, this.provider(frame, 'selectEntities', path)({ prompt: step.prompt,
@@ -1849,7 +1847,7 @@ class Execution {
     const count = this.number(frame, step.count, `${path}/count`);
     if (!Number.isInteger(count) || count < 0 || count > 1000) this.fail(frame, `${path}/count`, 'value', 'The dice count must be a whole number from 0 to 1000');
     if (step.minimumCount !== undefined && count < step.minimumCount)
-      this.fail(frame, `${path}/count`, 'unavailable', step.unavailable ?? 'Not enough dice to roll');
+      this.fail(frame, `${path}/count`, 'unavailable', step.unavailable ?? sharedText('blocked.notEnoughDice'));
     const base = step.base && { label: step.base.label, value: this.number(frame, step.base.value, `${path}/base/value`) };
     if (base && !Number.isInteger(base.value)) this.fail(frame, `${path}/base/value`, 'value', 'The base must be a whole number');
     const bonus = step.bonus === undefined ? undefined : this.number(frame, step.bonus, `${path}/bonus`);
@@ -2361,7 +2359,7 @@ class Execution {
     const { pools, total, held, room } = this.at(frame, path, () => this.entityPools(frame.source));
     // v1 actionBlocker: "Your Entity limit is reached" when the group is full or no pool has room.
     if (room !== null && room <= 0 || !pools.some(pool => pool.space > 0))
-      this.fail(frame, path, 'unavailable', formatText(step.unavailable ?? 'Your Entity limit is reached', { source: frame.source.name }));
+      this.fail(frame, path, 'unavailable', step.unavailable !== undefined ? formatText(step.unavailable, { source: frame.source.name }) : sharedText('blocked.entityLimit'));
     const request: SummonRequest = { prompt: this.promptLabel(frame),
       pools: pools.map(({ id, name, label, held: count, space }) => ({ id, name, label, held: count, space })), perAction, total, held, room };
     const answer = await this.answer(path, this.provider(frame, 'summonEntities', path)(request));
@@ -2553,9 +2551,9 @@ class Execution {
       return Number(this.selection(frame, answer, options.map(option => option.id), 1, 1, path)[0]);
     };
     if (step.operation === 'swap') {
-      if (zones.fixed) this.fail(frame, path, 'unavailable', 'The testing loadout cannot be changed.');
+      if (zones.fixed) this.fail(frame, path, 'unavailable', sharedText('blocked.loadoutFixed'));
       if (own < 0) this.fail(frame, path, 'reference', 'This card is no longer in your active loadout.');
-      const take = await pick(zones.vault, index => !zones.vault[index].permanent, step.prompt!, 'No cards in the vault.');
+      const take = await pick(zones.vault, index => !zones.vault[index].permanent, step.prompt!, sharedText('blocked.vaultEmpty'));
       const out = zones.loadout[own];
       this.emit({ type: 'moveCard', source: frame.source.key, operation: 'swap', card: out.name, at: own,
         take: zones.vault[take].name, takeAt: take });
@@ -2631,7 +2629,7 @@ class Execution {
       found.set(id, { actor, use });
       options.push({ id, label: `${actor.name}: ${use.name} (${use.used}/${use.max} used, ${use.per})` });
     }
-    if (!options.length) this.fail(frame, path, 'choice', 'Choose a feature with a spent limited use.');
+    if (!options.length) this.fail(frame, path, 'choice', sharedText('blocked.restoreUse.none'));
     const answer = await this.answer(path, this.provider(frame, 'choose', path)({ prompt: step.prompt, options, min: 1, max: 1 }));
     const [id] = this.selection(frame, answer, options.map(option => option.id), 1, 1, path);
     const { actor, use } = found.get(id)!;
@@ -2802,7 +2800,7 @@ export async function runRule(ctx: RuntimeContext, source: RuntimeSource, ruleId
       return { status: 'skipped', reason: 'The rule condition is false' };
     // v1 blocks every action of an inventory row with none left ("None left"); the host keeps no quantity-0 consumable either.
     if (rule.trigger.type === 'action' && source.inventory === true && exec.staged.quantities[source.key] === 0)
-      return { status: 'failed', diagnostics: [{ path: `${path}/trigger`, code: 'unavailable', source: source.key, message: 'None left' }] };
+      return { status: 'failed', diagnostics: [{ path: `${path}/trigger`, code: 'unavailable', source: source.key, message: sharedText('blocked.noneLeft') }] };
     await exec.steps(frame, rule.steps, `${path}/steps`);
     const segments = exec.runSegments(source.key);
     // Task K9: a claim limit from the run (v1 `benefitsPerAmount`), a whole number from 0 (no claim) to 100.
@@ -3194,7 +3192,7 @@ export function summonUnavailable(ctx: RuntimeContext, source: RuntimeSource, st
   try {
     const { pools, room } = new Execution({ ...ctx, interactions: undefined }, false).entityPools(source);
     if (room !== null && room <= 0 || !pools.some(pool => pool.space > 0))
-      return formatText(step.unavailable ?? 'Your Entity limit is reached', { source: source.name });
+      return step.unavailable !== undefined ? formatText(step.unavailable, { source: source.name }) : sharedText('blocked.entityLimit');
     return undefined;
   } catch (error) {
     if (error instanceof RuntimeFailure) return error.detail;

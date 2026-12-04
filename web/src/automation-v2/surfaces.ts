@@ -6,7 +6,8 @@
 
 import { signed, TRAIT_ORDER, type AdvantageDie } from '../daggerheart/data';
 import { noUsesLeftText, signedDice, type ExtraDamagePool } from '../daggerheart/engine';
-import { applyReportLines, formatText, notEnoughTrackText, pluralName, trackCountText, trackNoun, type TextVars } from '../daggerheart/texts';
+import { applyReportLines, formatText, notEnoughTrackText, periodText, pluralName, trackCountText, trackNoun, type TextVars } from '../daggerheart/texts';
+import { sharedJoin, sharedPlural, sharedText } from '../daggerheart/text-catalog';
 import type { RollSource } from '../protocol';
 import type { JsonValue, RollContextData, RollData } from './evaluate';
 import { CANCELLED, collectPassive, counterOverride, evaluateExpression, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
@@ -143,7 +144,8 @@ const CANCEL_ALL: Interactions = {
 
 const number = (value: JsonValue | undefined): number | undefined => typeof value === 'number' ? value : undefined;
 const sentence = (text: string) => text && text[0].toUpperCase() + text.slice(1);
-export const perText = (per: Reset) => per.replace(/([A-Z])/g, ' $1').toLowerCase();
+/** The name of a counter's refresh period ("long rest"; texts.json `period.<id>`). */
+export const perText = (per: Reset) => periodText(per);
 
 /** Resource and counter declarations: top-level steps of unconditional passive rules. */
 export function declarations(automation: Automation): { resources: ResourceStep[]; counters: CounterStep[]; states: StateStep[] } {
@@ -404,7 +406,7 @@ export function stateFieldEdit(source: RuntimeSource, view: StateFieldView, valu
 export async function effectCounterViews(ctx: RuntimeContext, source: RuntimeSource): Promise<EffectCounterView[]> {
   const views: EffectCounterView[] = [];
   for (const entry of source.automation.presentation?.effectCounters ?? []) {
-    let text = 'Inactive';
+    let text = sharedText('effectCounter.inactive');
     for (const effect of Object.values(ctx.sources ?? {})) {
       if (effect.kind !== 'effect' || effect.name !== entry.effect) continue;
       const step = declarations(effect.automation).states.find(item => item.id === 'counter' && item.valueType === 'number');
@@ -412,7 +414,7 @@ export async function effectCounterViews(ctx: RuntimeContext, source: RuntimeSou
       const value = number(await probe(ctx, effect, { expr: 'state.counter' }));
       const max = step.max === undefined ? 0 : number(await probe(ctx, effect, step.max));
       if (value === undefined || max === undefined) throw new Error(`Could not read the counter of ${effect.name}`);
-      text = `${value} / d${max}`;
+      text = sharedText('effectCounter.value', { amount: value, dice: `d${max}` });
       break;
     }
     views.push({ label: entry.label, text, ...entry.cardOnly && { cardOnly: true } });
@@ -454,7 +456,7 @@ export async function counterView(ctx: RuntimeContext, source: RuntimeSource, st
   const max = Math.max(declared, counterOverride(ctx, source, step.id));
   const used = ctx.state.sources[source.key]?.counters?.[step.id]?.used ?? 0;
   const left = Math.max(0, max - used);
-  return { id: step.id, max, used, left, per: step.per, text: `${left}/${max} per ${perText(step.per)}` };
+  return { id: step.id, max, used, left, per: step.per, text: sharedText('counter.text', { uses: left, usesMax: max, period: perText(step.per) }) };
 }
 
 /** Upfront cost: top-level spends before the first interactive or control step, merged per pool. */
@@ -503,11 +505,12 @@ export async function ruleCost(ctx: RuntimeContext, source: RuntimeSource, rule:
 /** Cost wording: "1 Hope, 2 Armor Slots"; zero amounts are omitted. */
 export function costText(parts: readonly CostPart[]): string {
   return parts.filter(part => part.amount)
-    .map(part => 'track' in part.pool ? trackCountText(part.pool.track, part.amount) : `${part.amount} ${part.label}`).join(', ');
+    .map(part => 'track' in part.pool ? trackCountText(part.pool.track, part.amount) : sharedText('cost.part', { amount: part.amount, resource: part.label }))
+    .join(sharedJoin('cost.join'));
 }
 
 function unpayableText(ctx: RuntimeContext, pool: PoolId, amount?: number): string {
-  if (!('track' in pool)) return `Not enough ${poolLabel(ctx, pool)}`;
+  if (!('track' in pool)) return sharedText('blocked.notEnough', { resource: poolLabel(ctx, pool) });
   // The gold cost blocker names the coins the cost needs.
   return notEnoughTrackText(pool.track, amount);
 }
@@ -580,7 +583,7 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
   const step = stepAt(source.automation, diagnostic.path)
     ?? (diagnostic.code === 'range' ? stepAt(source.automation, diagnostic.path.slice(0, diagnostic.path.lastIndexOf('/'))) : undefined);
   if (diagnostic.code === 'range' && step?.type === 'requestAmount')
-    return step.inline ? undefined : step.unavailable ?? `${step.prompt}: not enough available`;
+    return step.inline ? undefined : step.unavailable ?? sharedText('blocked.notEnoughAvailable', { prompt: step.prompt });
   if (diagnostic.code === 'unavailable') return diagnostic.message;
   if (diagnostic.code === 'nodice') return NOTHING_TO_EDIT;
   if (diagnostic.code === 'unpayable') {
@@ -593,12 +596,12 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
 }
 
 function blockedTitle(rule: Rule, blocker: string, vars: TextVars): string {
-  return rule.texts?.blocked ? `${formatText(rule.texts.blocked, vars)} ${blocker}`.trim() : blocker;
+  return rule.texts?.blocked ? sharedText('blocked.withPrefix', { prefix: formatText(rule.texts.blocked, vars), reason: blocker }).trim() : blocker;
 }
 
 function buttonText(template: string, vars: TextVars, cost: string): string {
   const text = formatText(template, vars);
-  return cost ? `${text} (${cost})` : text;
+  return cost ? sharedText('cost.withCost', { text, cost }) : text;
 }
 
 /** Sheet-visible action rules: action timing, not chat-only, not hidden. */
@@ -618,7 +621,7 @@ async function actionView(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
   const trait = TRAIT_ORDER.reduce((best, name) => traits[name] > traits[best] ? name : best);
   const vars = { ...textVars(source, rule, labels), ...highest && { trait, traitValue: signed(traits[trait]) } };
   const cost = await ruleCost(ctx, source, rule);
-  const blocker = condition.ok ? await ruleBlocker(ctx, source, rule) : `Unavailable: ${condition.diagnostic.message}`;
+  const blocker = condition.ok ? await ruleBlocker(ctx, source, rule) : sharedText('blocked.unavailableCondition', { problem: condition.diagnostic.message });
   const counters = [...walkSteps(rule.steps)].flatMap(step => step.type === 'use' ? [step.counter] : []);
   // An attack with the highest trait (`texts.button` "Attack {traitValue} ({trait})") shows no cost.
   return { rule, text: buttonText(ruleText(rule, 'button'), vars, highest ? '' : costText(cost)), cost,
@@ -746,17 +749,19 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
   const use = rule.steps.find((step): step is Extract<Step, { type: 'use' }> => step.type === 'use');
   const counterStep = use && declared.find(step => step.id === use.counter);
   const counter = counterStep && await counterView(ctx, source, counterStep);
-  const availability = condition.ok ? await ruleAvailability(ctx, source, rule, event) : `Unavailable: ${condition.diagnostic.message}`;
+  const availability = condition.ok ? await ruleAvailability(ctx, source, rule, event)
+    : sharedText('blocked.unavailableCondition', { problem: condition.diagnostic.message });
   // Task I4b: a rule with no die to pick or edit on this roll is not offered, as v1 hides such dice triggers.
   if (availability === NOTHING_TO_EDIT) return undefined;
   const blocker = availability;
   const activation = trigger.activation;
   const optionNote = rule.texts?.optionNote ? formatText(rule.texts.optionNote, vars)
-    : activation === 'required' ? 'required' : activation === 'automatic' ? 'applied automatically' : '';
+    : activation === 'required' ? sharedText('option.note.required') : activation === 'automatic' ? sharedText('option.note.automatic') : '';
   const consumption = source.inventory && rule.steps.some(step => step.type === 'consumeItem' && step.amount === 1);
   const quantity = ctx.state.quantities[source.key];
   if (consumption && quantity === undefined) throw new Error(`Inventory quantity is unavailable for ${source.name}`);
-  const note = [consumption ? `uses up 1 ${source.name} (${quantity} left)` : '', optionNote].filter(Boolean).join('; ');
+  const note = [consumption ? sharedText('option.note.consumes', { item: source.name, qty: quantity }) : '', optionNote].filter(Boolean)
+    .join(sharedJoin('option.note.join'));
   const before = trigger.phase === 'before';
   return {
     source, rule, activation,
@@ -766,7 +771,8 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
     ...displayValue && { value: displayValue }, preview, dice, cost, costText: costLabel, ...amount && { amount },
     ...choices.length && { choices },
     ...counter && { counter },
-    detail: [rule.description, sentence(note), counter ? `(${counter.left}/${counter.max} left)` : ''].filter(Boolean).join(' '),
+    detail: [rule.description, sentence(note), counter ? sharedText('option.usesLeft', { uses: counter.left, usesMax: counter.max }) : '']
+      .filter(Boolean).join(' '),
     ...blocker && { blocker, title: blockedTitle(rule, blocker, vars) },
     checked: !blocker && (activation !== 'optional' || !!trigger.defaultOn),
     disabled: !!blocker || activation !== 'optional',
@@ -857,7 +863,8 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
   labels: SurfaceLabels): { title: string; lines: string[] } {
   const vars = textVars(source, rule, labels);
   const actorName = (id: string) => result.state.actors[id]?.name ?? ctx.state.actors[id]?.name ?? id;
-  const prefix = (actor: string) => actor === ctx.actor ? '' : `${actorName(actor)}: `;
+  // Task TX2c: a line about another character names them (texts.json `report.otherActor`).
+  const prefix = (actor: string, line: string) => actor === ctx.actor ? line : sharedText('report.otherActor', { actor: actorName(actor), line });
   const operations = result.operations;
   const leading: CostPart[] = [];
   let index = 0;
@@ -871,7 +878,7 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
     if (existing) existing.amount += number(op.amount) ?? 0;
     else leading.push({ pool, label: poolLabel(ctx, pool), amount: number(op.amount) ?? 0 });
   }
-  const costLine = costText(leading) ? `spent ${costText(leading)}` : undefined;
+  const costLine = costText(leading) ? sharedText('report.spent', { cost: costText(leading) }) : undefined;
   const lines: string[] = costLine ? [costLine] : [];
   const effectNames = new Map<string, string>();
   // A mode effect applied by an earlier run is named by the source's own mode definitions (task F2).
@@ -901,18 +908,21 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
     title: rule.texts?.reportTitle !== undefined || requiredRuleTexts(rule).includes('reportTitle')
       ? formatText(ruleText(rule, 'reportTitle'), vars) : '',
     // `explicitReport` (task I5): a run without a cost line or report step of its own reports nothing; its chat roll is its record.
-    lines: reported.length || rule.presentation?.explicitReport || !operations.some(op => op.type === 'requestChatRoll') ? reported : ['used'],
+    lines: reported.length || rule.presentation?.explicitReport || !operations.some(op => op.type === 'requestChatRoll') ? reported
+      : [sharedText('report.used')],
   };
 }
 
 /** Task J0: "hp 3, stress 1" for an entity's stats. */
 function statText(stats: JsonValue | undefined): string {
   return stats && typeof stats === 'object' && !Array.isArray(stats)
-    ? Object.entries(stats).map(([key, value]) => `${key} ${String(value)}`).join(', ') : '';
+    ? Object.entries(stats).map(([key, value]) => sharedText('report.entity.stat', { stat: key, amount: String(value) }))
+      .join(sharedJoin('report.entity.statJoin')) : '';
 }
 
+// Task TX2c: every generated report line is a texts.json template (`report.*`).
 function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<string, string>,
-  prefix: (actor: string) => string, modeEffects: ReadonlySet<string>,
+  prefix: (actor: string, line: string) => string, modeEffects: ReadonlySet<string>,
   entityName: (source: JsonValue | undefined, id: JsonValue | undefined) => string): string | undefined {
   const amount = number(op.amount) ?? 0;
   const total = (roll: JsonValue | undefined) => roll && typeof roll === 'object' && !Array.isArray(roll)
@@ -921,21 +931,21 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
     case 'spend': case 'change': {
       const pool = poolOf(op.resource);
       if (!pool) return undefined;
-      const who = prefix(pool.actor);
-      const label = poolLabel(ctx, pool, amount);
-      if (op.type === 'spend') return `${who}spent ${amount} ${label}`;
-      if (op.operation === 'set') return `${who}set ${poolLabel(ctx, pool)} to ${number(op.after) ?? 0}`;
-      if (!('track' in pool)) return `${who}${op.operation === 'gain' ? 'gained' : 'spent'} ${amount} ${label}`;
+      const who = (line: string) => prefix(pool.actor, line);
+      const vars = { amount, resource: poolLabel(ctx, pool, amount) };
+      if (op.type === 'spend') return who(sharedText('report.spend', vars));
+      if (op.operation === 'set') return who(sharedText('report.set', { resource: poolLabel(ctx, pool), amount: number(op.after) ?? 0 }));
+      if (!('track' in pool)) return who(sharedText(op.operation === 'gain' ? 'report.gain' : 'report.spend', vars));
       // v1's wording for the ownerless core tracks (task N2): scars are gained or healed, permanent HP slots are lost.
-      if (pool.track === 'scars')
-        return `${who}${op.operation === 'clear' ? 'healed' : 'gained'} ${amount} scar${amount === 1 ? '' : 's'}`;
-      if (pool.track === 'permanentHp') return `${who}permanently lost ${amount} HP slot${amount === 1 ? '' : 's'}`;
-      return `${who}${op.operation === 'clear' ? 'cleared' : op.operation === 'gain' ? 'gained' : 'marked'} ${amount} ${label}`;
+      if (pool.track === 'scars') return who(sharedPlural(op.operation === 'clear' ? 'report.scars.heal' : 'report.scars.gain', amount, { amount }));
+      if (pool.track === 'permanentHp') return who(sharedPlural('report.permanentHp.lose', amount, { amount }));
+      return who(sharedText(op.operation === 'clear' ? 'report.clear' : op.operation === 'gain' ? 'report.gain' : 'report.mark', vars));
     }
     case 'changeFear': {
       const before = number(op.before) ?? 0, after = number(op.after) ?? 0;
-      return op.operation === 'set' ? `set Fear to ${after}` : op.operation === 'gain' ? `gained ${after - before} Fear`
-        : `cleared ${before - after} Fear`;
+      return op.operation === 'set' ? sharedText('report.fear.set', { amount: after })
+        : op.operation === 'gain' ? sharedText('report.fear.gain', { amount: after - before })
+        : sharedText('report.fear.clear', { amount: before - after });
     }
     case 'applyEffect': {
       const effect = op.effect && typeof op.effect === 'object' && !Array.isArray(op.effect) ? op.effect : {};
@@ -943,33 +953,42 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       if (typeof effect.key === 'string') effectNames.set(effect.key, name);
       if (typeof op.id === 'string') effectNames.set(`id:${op.id}`, name);
       if (typeof op.id === 'string' && modeEffects.has(op.id)) return undefined;
-      return `${prefix(String(op.holder))}${effect.kind === 'debuff' ? 'afflicted by' : 'gained'} ${name}`;
+      return prefix(String(op.holder), sharedText(effect.kind === 'debuff' ? 'report.effect.afflicted' : 'report.effect.gained', { effect: name }));
     }
     case 'removeEffect':
       if (op.reason === 'replaced') return undefined;
-      if (op.reason === 'mode changed') return `${prefix(String(op.holder))}left ${effectNames.get(String(op.key)) ?? String(op.key)}`;
-      return `${prefix(String(op.holder))}ended ${effectNames.get(String(op.key)) ?? String(op.key)}`;
-    case 'setMode': return `entered ${effectNames.get(`id:${String(op.effect)}`) ?? String(op.mode)}`;
+      return prefix(String(op.holder), sharedText(op.reason === 'mode changed' ? 'report.effect.left' : 'report.effect.ended',
+        { effect: effectNames.get(String(op.key)) ?? String(op.key) }));
+    case 'setMode': return sharedText('report.mode.entered', { effect: effectNames.get(`id:${String(op.effect)}`) ?? String(op.mode) });
     // Task J0: v1's summon line, and the generic entity changes.
     case 'summonEntities': {
       const count = number(op.count) ?? 0;
-      return `summoned ${count} ${count === 1 ? String(op.name) : pluralName(String(op.name))} (${String(op.label)})`;
+      return sharedText('report.summoned', { count, name: count === 1 ? String(op.name) : pluralName(String(op.name)), label: String(op.label) });
     }
-    case 'createEntity': return `added ${String(op.name)}${statText(op.stats) ? ` (${statText(op.stats)})` : ''}`;
-    case 'updateEntity': return `updated ${entityName(op.source, op.id)}${statText(op.stats) ? `: ${statText(op.stats)}` : ''}`;
-    case 'removeEntity': return `removed ${entityName(op.source, op.id)}`;
-    case 'roll': return typeof op.label === 'string' ? `rolled ${op.label} = ${total(op.roll) ?? 0}` : undefined;
-    case 'chatRoll': return `${String(op.label)}: ${total(op.roll) ?? 0}`;
-    case 'damageRoll': return `rolled ${typeof op.damageType === 'string' ? `${op.damageType} ` : ''}damage = ${total(op.roll) ?? 0}`;
+    case 'createEntity': {
+      const stats = statText(op.stats);
+      return stats ? sharedText('report.entity.addedStats', { name: String(op.name), stats }) : sharedText('report.entity.added', { name: String(op.name) });
+    }
+    case 'updateEntity': {
+      const stats = statText(op.stats);
+      const name = entityName(op.source, op.id);
+      return stats ? sharedText('report.entity.updatedStats', { name, stats }) : sharedText('report.entity.updated', { name });
+    }
+    case 'removeEntity': return sharedText('report.entity.removed', { name: entityName(op.source, op.id) });
+    case 'roll': return typeof op.label === 'string' ? sharedText('report.roll', { label: op.label, result: total(op.roll) ?? 0 }) : undefined;
+    case 'chatRoll': return sharedText('report.chatRoll', { label: String(op.label), result: total(op.roll) ?? 0 });
+    case 'damageRoll': return typeof op.damageType === 'string'
+      ? sharedText('report.damageRollTyped', { damageType: op.damageType, result: total(op.roll) ?? 0 })
+      : sharedText('report.damageRoll', { result: total(op.roll) ?? 0 });
     case 'requestRoll': return undefined;
     case 'editDice':
       // An edit of the posted roll is rolled and reported by the host; only an edit of the rule's own roll has a total here.
-      return op.from === 'event-roll' ? undefined : `changed the dice; new total ${total(op.roll) ?? 0}`;
+      return op.from === 'event-roll' ? undefined : sharedText('report.editDice', { result: total(op.roll) ?? 0 });
     case 'dualityDice': return undefined;
-    case 'rollOutcome': return `changed the outcome to With ${op.outcome === 'fear' ? 'Fear' : 'Hope'}`;
+    case 'rollOutcome': return sharedText(op.outcome === 'fear' ? 'report.rollOutcome.fear' : 'report.rollOutcome.hope');
     case 'rollModifier': {
       const parts = [number(op.value) ? signed(number(op.value)!) : '', diceText(op.dice) ?? ''].join('');
-      return parts ? `added ${parts} to the roll` : undefined;
+      return parts ? sharedText('report.rollModifier', { amount: parts }) : undefined;
     }
     case 'table': {
       const outer = op.roll && typeof op.roll === 'object' && !Array.isArray(op.roll) ? op.roll : undefined;
@@ -982,32 +1001,33 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
       const result = total(op.roll) ?? 0;
       if (sides !== undefined) {
         const bonus = result - faces;
-        return `rolled ${dice.length}d${sides}${bonus > 0 ? `+${bonus}` : bonus < 0 ? bonus : ''} = ${result}: ${String(op.text)}`;
+        return sharedText('report.tableDice', { dice: `${dice.length}d${sides}${bonus > 0 ? `+${bonus}` : bonus < 0 ? bonus : ''}`, result,
+          text: String(op.text) });
       }
-      return `rolled ${result}: ${String(op.text)}`;
+      return sharedText('report.table', { result, text: String(op.text) });
     }
     case 'report': return typeof op.text === 'string' ? op.text : undefined;
     // Task I5: a GM countdown the host starts, and a permanent slot grant.
-    case 'startCountdown': return `started the countdown ${String(op.name)} (${number(op.start) ?? 0})`;
+    case 'startCountdown': return sharedText('report.countdown', { name: String(op.name), amount: number(op.start) ?? 0 });
     // Task J4: a card moved to the vault, or swapped with a vault card.
     case 'moveCard':
-      return op.operation === 'swap' ? `replaced ${String(op.card)} with ${String(op.take)} without Recall cost`
-        : `moved ${String(op.card)} to the vault${op.permanent ? ' permanently' : ''}`;
+      return op.operation === 'swap' ? sharedText('report.card.swap', { card: String(op.card), take: String(op.take) })
+        : sharedText(op.permanent ? 'report.card.vaultPermanent' : 'report.card.vault', { card: String(op.card) });
     // Task I6: the character's ancestry replaced, keeping one of its features.
-    case 'replaceAncestry': return `changed ancestry to ${String(op.ancestry)} - ${String(op.feature)}`;
+    case 'replaceAncestry': return sharedText('report.ancestry', { ancestry: String(op.ancestry), feature: String(op.feature) });
     // Task Z2: a rest report's die rerolled (v1 restReroll): the host, which knows the resting character and what the kept value
     // cleared, adds v1's report lines.
     case 'rerollRestDie': return undefined;
     // Task Z5: v1 Invigoration's restore line.
-    case 'restoreUse': return `${String(op.actorName)}: restored one use of ${String(op.name)}`;
+    case 'restoreUse': return sharedText('report.restoreUse', { actor: String(op.actorName), name: String(op.name) });
     // Task Z2: v1's refreshUses line.
     case 'refreshUses': {
       const refreshed = number(op.refreshed) ?? 0;
-      return `refreshed ${refreshed} limited feature use${refreshed === 1 ? '' : 's'} as if after a ${String(op.through)} rest`;
+      return sharedPlural('report.refreshUses', refreshed, { count: refreshed, through: String(op.through) });
     }
     case 'grant':
       if (op.lifetime !== 'permanent' || (op.stat !== 'hp' && op.stat !== 'stress')) return undefined;
-      return `permanently gained ${amount} ${op.stat === 'hp' ? 'Hit Point' : 'Stress'} slot${amount === 1 ? '' : 's'}`;
+      return sharedPlural(op.stat === 'hp' ? 'report.grantSlots.hp' : 'report.grantSlots.stress', amount, { amount });
     default: return undefined;
   }
 }
@@ -1186,8 +1206,9 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   } } : ctx.interactions;
   const result = await runRule({ ...ctx, interactions }, source, rule.id, options.event);
   if (result.status === 'cancelled') return { status: 'cancelled' };
-  if (result.status === 'skipped') return { status: 'skipped', message: `${label} is not available right now.` };
-  if (result.status === 'failed') return { status: 'failed', message: `Could not use ${label}: ${result.diagnostics[0]?.message ?? 'unknown error'}` };
+  if (result.status === 'skipped') return { status: 'skipped', message: sharedText('notice.notAvailableNow', { label }) };
+  if (result.status === 'failed')
+    return { status: 'failed', message: sharedText('notice.couldNotUse', { label, error: result.diagnostics[0]?.message ?? 'unknown error' }) };
   const blocker = options.check?.(result);
   if (blocker) return { status: 'blocked', message: blocker };
   const runs = commitRuns(ctx, sources, source, rule, result, labels, { event: options.event, phase: options.phase, roll: options.roll });

@@ -278,7 +278,7 @@ category name, and `texts.json` is never read as a catalog.
 }
 ```
 
-(The keys above illustrate the format; the shipped file holds exactly the keys the code reads, none yet after TX2a.)
+(The keys above illustrate the format; the shipped file holds exactly the keys the code reads. Task TX2c moved the shared phrasing there: track nouns, costs and joins, blocked reasons, option notes, counter texts, the generated report lines, damage report lines, rest, death, help, roll edit and chat card texts, read by the browser and the host from the same keys.)
 
 - **Keys** are flat dotted names (`report.spent`), not nested objects.
 - A **template** key holds one text with `{placeholder}`s, filled like entry texts: `{{` and `}}` are literal braces, and each key
@@ -292,13 +292,16 @@ The code's key list (kind and allowed placeholders per key) is `TEXT_KEYS` in `w
 (`text-catalog.test.ts`, `TextCatalogTest`), and `texts-validation-cases.json` pins identical validation messages and lookups on
 both sides. Adding a key means adding it to the fixture, both key lists and `texts.json` together.
 
-Loading: the host reads `<catalog folder>/texts.json` when hosting starts and caches it until the file changes; a missing,
+Loading: the host reads `<catalog folder>/texts.json` when hosting starts and caches it until the file changes; an
 unreadable or invalid file (or a missing, unknown or malformed key) stops hosting with an error naming the file and every
-problem (hosting without any catalog folder still starts, without catalogs). There is no fallback wording in code. The browser loads the same file from `GET /api/texts` (players, the DM's compendium
-and DM-opened sheets, and the DM chat page; ETag and `no-cache` like the catalogs) with `loadTextCatalog` and validates it the same
-way. The shipped file updates like an entry file (see "Shipped catalogs and app updates"): an unchanged copy takes the new
-version, an edited one is kept and listed. A folder named by `online.daggerheartDirectory` must contain its own `texts.json`
-(copy it from the shipped folder).
+problem. Task TX2c (user decision 2026-12-04): a catalog folder without `texts.json`, including a folder named by
+`online.daggerheartDirectory` in Settings, gets a copy of the shipped file when hosting starts (logged); an existing file is never
+replaced. Hosting without any catalog folder still starts, without catalogs and with the shipped texts (the application carries a
+copy of the shipped file, `/daggerheart/texts.json` on its classpath). There is no fallback wording in code. The browser loads the
+same file from `GET /api/texts` (players, the DM's compendium and DM-opened sheets, and the DM chat page; ETag and `no-cache`
+like the catalogs) once when a page connects, before it shows anything (`installHostTexts`), so no roll waits for it; tests and the
+command-line tools install the shipped file (`text-catalog-node.ts`). The shipped file updates like an entry file (see "Shipped
+catalogs and app updates"): an unchanged copy takes the new version, an edited one is kept and listed.
 
 ### Catalog validation
 

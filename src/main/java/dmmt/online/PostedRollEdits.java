@@ -102,7 +102,7 @@ final class PostedRollEdits {
             }
             part.put("total", part.path("total").asInt() + after - before);
         }
-        report.add("Swapped the original Hope and Fear dice; the total is unchanged.");
+        report.add(TextCatalog.sharedText("roll.edit.swapped"));
     }
 
     /** Rerolls the Hope or Fear die; the total and outcome follow the new face. */
@@ -125,12 +125,13 @@ final class PostedRollEdits {
                 dice.set(target - offset, MAPPER.getNodeFactory().numberNode(replacement));
                 detail.put("total", detail.path("total").asInt() + delta);
                 detail.withArray("notes").addObject().put("label", label)
-                        .put("impact", "Rerolled " + die + " die: " + previous + " -> " + replacement);
+                        .put("impact", TextCatalog.sharedText("roll.note.rerolledDuality", Map.of("die", die, "before", previous, "after", replacement)));
             }
             offset += dice.size();
         }
         refreshOutcome(roll);
-        report.add("Rerolled the " + die + " die: " + previous + " -> " + replacement + ". Total: " + roll.path("total").asInt() + ".");
+        report.add(TextCatalog.sharedText("roll.edit.rerolledDuality", Map.of("die", die, "before", previous, "after", replacement,
+                "result", roll.path("total").asInt())));
     }
 
     /**
@@ -141,13 +142,14 @@ final class PostedRollEdits {
     static void extraDualityDie(ObjectNode roll, String die, String label, int maxDice, Random random, List<String> report) {
         if (!List.of("hope", "fear").contains(die)) throw new IllegalArgumentException("Choose the Hope or Fear die.");
         requireDuality(roll, "An extra " + ("hope".equals(die) ? "Hope" : "Fear") + " die needs a Duality roll.");
-        String name = "hope".equals(die) ? "Hope" : "Fear";
+        String name = TextCatalog.sharedText("hope".equals(die) ? "roll.die.hope" : "roll.die.fear");
         int target = "hope".equals(die) ? 0 : 1;
         ArrayNode values = roll.withArray("rolls");
         int previous = values.get(target).asInt();
         int extra = DiceRoller.roll("1d" + dualitySides(roll, target), maxDice, random).total();
+        Map<String, Object> vars = Map.of("label", label, "die", name, "extra", extra, "before", previous);
         if (extra <= previous) {
-            report.add(label + ": extra " + name + " die " + extra + " does not beat " + previous + ". " + name + " die stays " + previous + ".");
+            report.add(TextCatalog.sharedText("roll.edit.extraDieKept", vars));
             return;
         }
         int delta = extra - previous;
@@ -161,13 +163,13 @@ final class PostedRollEdits {
                 dice.set(target - offset, MAPPER.getNodeFactory().numberNode(extra));
                 detail.put("total", detail.path("total").asInt() + delta);
                 detail.withArray("notes").addObject().put("label", label)
-                        .put("impact", "Extra " + name + " die " + extra + " replaced " + name + " die " + previous);
+                        .put("impact", TextCatalog.sharedText("roll.note.extraDieReplaced", vars));
                 break;
             }
             offset += dice.size();
         }
         refreshOutcome(roll);
-        report.add(label + ": extra " + name + " die " + extra + " beats " + previous + ". " + name + " die is now " + extra + ".");
+        report.add(TextCatalog.sharedText("roll.edit.extraDieReplaced", vars));
     }
 
     /** Adds {@code value} (1-100) to the Hope or Fear die, and to the total. */
@@ -180,11 +182,11 @@ final class PostedRollEdits {
             roll.set("originalDualityDice", MAPPER.createArrayNode().add(dice.get(0)).add(dice.get(1)));
         if (!roll.path("breakdown").isArray() || roll.path("breakdown").isEmpty()) {
             ArrayNode details = roll.putArray("breakdown");
-            details.addObject().put("label", "Hope die").put("expression", "1d" + dualitySides(roll, 0))
+            details.addObject().put("label", TextCatalog.sharedText("roll.breakdown.hopeDie")).put("expression", "1d" + dualitySides(roll, 0))
                     .put("total", dice.get(0).asInt()).putArray("rolls").add(dice.get(0));
-            details.addObject().put("label", "Fear die").put("expression", "1d" + dualitySides(roll, 1))
+            details.addObject().put("label", TextCatalog.sharedText("roll.breakdown.fearDie")).put("expression", "1d" + dualitySides(roll, 1))
                     .put("total", dice.get(1).asInt()).putArray("rolls").add(dice.get(1));
-            ObjectNode other = details.addObject().put("label", "Other modifiers and dice").put("expression", "")
+            ObjectNode other = details.addObject().put("label", TextCatalog.sharedText("roll.breakdown.other")).put("expression", "")
                     .put("total", roll.path("total").asInt() - dice.get(0).asInt() - dice.get(1).asInt());
             ArrayNode otherDice = other.putArray("rolls");
             for (int i = 2; i < dice.size(); i++) otherDice.add(dice.get(i));
@@ -204,11 +206,11 @@ final class PostedRollEdits {
                     values.set(i, dice.get(target));
                     part.put("total", Math.addExact(part.path("total").asInt(), value));
                     part.withArray("notes").addObject().put("label", label)
-                            .put("impact", "+" + value + " to " + die + " die (rolled " + oldValue + ")");
+                            .put("impact", TextCatalog.sharedText("roll.note.dieBonus", Map.of("amount", value, "die", die, "before", oldValue)));
                 }
             }
         }
-        report.add("Added " + value + " to the " + die + " die (rolled " + oldValue + ").");
+        report.add(TextCatalog.sharedText("roll.edit.dieBonus", Map.of("amount", value, "die", die, "before", oldValue)));
     }
 
     /** Changes a noncritical Duality outcome to Hope or Fear; the dice and total stay. */
@@ -219,7 +221,7 @@ final class PostedRollEdits {
         if (roll.path("rolls").path(0).asInt() == roll.path("rolls").path(1).asInt())
             throw new IllegalArgumentException("The original roll cannot be changed to that outcome.");
         roll.put("outcome", outcome);
-        report.add("Changed the original roll to " + ("hope".equals(outcome) ? "Hope" : "Fear") + ".");
+        report.add(TextCatalog.sharedText("hope".equals(outcome) ? "roll.edit.outcome.hope" : "roll.edit.outcome.fear"));
     }
 
     /** Rolls {@code dice} and adds them to the roll as a new breakdown entry named {@code label}. */
@@ -233,8 +235,8 @@ final class PostedRollEdits {
         ObjectNode detail = roll.withArray("breakdown").addObject()
                 .put("label", label).put("expression", extra.expression()).put("total", extra.total());
         detail.set("rolls", MAPPER.valueToTree(extra.rolls()));
-        String added = extra.rolls().isEmpty() ? String.valueOf(extra.total()) : extra.expression() + " = " + extra.total();
-        report.add("Added " + added + " to the original roll.");
+        report.add(extra.rolls().isEmpty() ? TextCatalog.sharedText("roll.edit.addedValue", Map.of("amount", extra.total()))
+                : TextCatalog.sharedText("roll.edit.addedDice", Map.of("dice", extra.expression(), "result", extra.total())));
     }
 
     /**
@@ -265,14 +267,15 @@ final class PostedRollEdits {
         }
         ArrayNode details = roll.withArray("breakdown");
         if (details.isEmpty()) {
-            ObjectNode detail = details.addObject().put("label", "Damage").put("expression", roll.path("expression").asText())
+            ObjectNode detail = details.addObject().put("label", TextCatalog.sharedText("roll.breakdown.damage")).put("expression", roll.path("expression").asText())
                     .put("total", roll.path("total").asInt());
             detail.set("rolls", roll.path("rolls").deepCopy());
         }
+        // Task TX2c: texts.json roll.edit.die.<operation> and roll.note.dice.<operation>.
         String verb = switch (operation) {
-            case "reroll" -> "Rerolled";
-            case "double" -> "Doubled";
-            default -> "Set";
+            case "reroll" -> "rerolled";
+            case "double" -> "doubled";
+            default -> "set";
         };
         int offset = 0, delta = 0, changed = 0;
         for (JsonNode raw : details) {
@@ -298,8 +301,8 @@ final class PostedRollEdits {
                     }
                     after = new DiceRoller.Result(before.expression(), next, DiceRoller.totalFor(before.expression(), next, maxDice));
                 } else after = DiceRoller.editDice(before, local, "reroll".equals(operation), maxDice, random, anyDie);
-                for (int i : local) report.add(verb + " " + dieWord + " " + (offset + i + 1)
-                        + ": " + faces.get(i) + " -> " + after.rolls().get(i) + ".");
+                for (int i : local) report.add(TextCatalog.sharedText("roll.edit.die." + verb, Map.of("index", offset + i + 1,
+                        "before", faces.get(i), "after", after.rolls().get(i))));
                 // Preserve non-dice adjustments already recorded on this contribution.
                 int originalFormulaTotal = DiceRoller.totalFor(before.expression(), before.rolls(), maxDice);
                 int difference = after.total() - originalFormulaTotal;
@@ -307,7 +310,7 @@ final class PostedRollEdits {
                 detail.put("total", Math.addExact(before.total(), difference));
                 detail.set("rolls", MAPPER.valueToTree(after.rolls()));
                 detail.withArray("notes").addObject().put("label", label)
-                        .put("impact", verb + " selected dice: " + faces + " -> " + after.rolls());
+                        .put("impact", TextCatalog.sharedText("roll.note.dice." + verb, Map.of("before", faces, "after", after.rolls())));
                 for (int i = 0; i < faces.size(); i++)
                     roll.withArray("rolls").set(offset + i, MAPPER.getNodeFactory().numberNode(after.rolls().get(i)));
                 changed += local.size();

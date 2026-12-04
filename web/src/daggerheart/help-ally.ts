@@ -3,6 +3,7 @@ import type { Actor } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
 import type { V2ModifierPart } from './v2-sheet';
 import type { RollRequest } from './view';
+import { sharedText } from './text-catalog';
 
 export interface HelpAllyRequest { die?: AdvantageDie; description?: string }
 /** Task M2: a v1 help action is no longer offered; the type remains for the host callback's optional (always absent) choice. */
@@ -68,8 +69,10 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
   initial?: HelpAllyChoice | Pick<V2HelpChoice, 'source' | 'rule'>, v2?: V2Help): void {
   const dialog = el('dialog', { class: 'dh dh-rolldlg', ariaLabel: 'Help an Ally' });
   const choices: V2HelpChoice[] = [...v2?.choices ?? []];
-  const optionText = (choice: V2HelpChoice) => `${choice.name}: ${choice.label}${choice.cost ? ` (${choice.cost})` : ' (no Hope cost)'}`;
-  const mode = el('select', { class: 'dh-help-feature', ariaLabel: 'Help feature' }, el('option', { value: '' }, 'Standard help (1 Hope)'),
+  // Task TX2c: the dialog's game texts are shared texts (help.*).
+  const optionText = (choice: V2HelpChoice) => choice.cost ? sharedText('help.choice', { name: choice.name, label: choice.label, cost: choice.cost })
+    : sharedText('help.choiceFree', { name: choice.name, label: choice.label });
+  const mode = el('select', { class: 'dh-help-feature', ariaLabel: 'Help feature' }, el('option', { value: '' }, sharedText('help.standardOption')),
     ...choices.map((choice, i) => el('option', { value: String(i) }, optionText(choice))));
   if (initial && 'rule' in initial) mode.value = String(choices.findIndex(choice => choice.source === initial.source && choice.rule === initial.rule));
   const target = el('select', { ariaLabel: 'Ally to help', required: true }, el('option', { value: '' }, 'Choose an ally'),
@@ -83,8 +86,8 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
   const refresh = () => {
     const choice = selected();
     const spellcastOnly = choice?.spellcastOnly;
-    guidance.textContent = `Your ally receives a d${helpAllyDie(c, choice, v2?.die)} advantage die${spellcastOnly ? ' for a Spellcast action' : ' for an action roll'}, determined by your features. Help cannot aid reaction rolls. Only the highest advantage die counts.`;
-    const blocked = choice ? choice.blocker ?? null : c.hope.on < 1 ? 'You need 1 Hope to help an ally.' : null;
+    guidance.textContent = sharedText(spellcastOnly ? 'help.guidance.spellcast' : 'help.guidance.action', { die: helpAllyDie(c, choice, v2?.die) });
+    const blocked = choice ? choice.blocker ?? null : c.hope.on < 1 ? sharedText('help.blocked.noHope') : null;
     error.textContent = blocked ?? '';
     go.disabled = !!blocked || !actors().length;
   };
@@ -94,13 +97,13 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   go.addEventListener('click', async () => {
     if (pending) return;
-    if (!actors().some(actor => actor.id === target.value)) { error.textContent = 'Choose an active ally.'; return; }
+    if (!actors().some(actor => actor.id === target.value)) { error.textContent = sharedText('help.blocked.chooseAlly'); return; }
     pending = true;
     go.disabled = cancel.disabled = mode.disabled = target.disabled = true;
     try {
       const choice = selected();
       if (choice) {
-        if (!v2) throw new Error('This Help feature is no longer available. Reopen Help an Ally.');
+        if (!v2) throw new Error(sharedText('help.blocked.gone'));
         await v2.send(target.value, choice);
       } else await send(target.value, {});
       dialog.close();

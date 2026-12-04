@@ -31,11 +31,15 @@ final class ChatCards {
     /** Adds coins without a source sheet, as for DM gold offers. */
     static void creditGold(ObjectNode target, int quantity) {
         if (quantity <= 0)
-            throw new IllegalArgumentException("There is no more to grab.");
+            throw new IllegalArgumentException(TextCatalog.sharedText("share.blocked.noMore"));
         long total = (long)gold(target) + quantity;
         if (total > Integer.MAX_VALUE)
-            throw new IllegalArgumentException("The receiving character cannot hold that much gold.");
+            throw new IllegalArgumentException(TextCatalog.sharedText("share.blocked.goldLimit"));
         target.put("gold", (int)total);
+    }
+
+    private static String tierBadge(JsonNode entry) {
+        return TextCatalog.sharedText("share.badge.counted", java.util.Map.of("label", TextCatalog.sharedText("share.field.tier"), "value", entry.path("tier").asInt(1)));
     }
 
     static ObjectNode compendiumItem(JsonNode document, String entryId) {
@@ -52,50 +56,44 @@ final class ChatCards {
             ArrayNode badges = item.putArray("badges");
             String category = document.path("category").asText();
             if ("items".equals(category) || "consumables".equals(category))
-                badges.add("consumables".equals(category) ? "consumable" : "gear");
+                badges.add(TextCatalog.sharedText("consumables".equals(category) ? "share.badge.consumable" : "share.badge.gear"));
             for (String field : List.of("tier", "rarity", "domain", "level", "cardType", "recall", "parent", "stage",
                     "spellcastTrait", "startingHp", "startingEvasion")) {
                 if (entry.hasNonNull(field)) {
-                    String label = switch (field) {
-                        case "cardType" -> "Type";
-                        case "spellcastTrait" -> "Spellcast";
-                        case "startingHp" -> "Starting HP";
-                        case "startingEvasion" -> "Starting Evasion";
-                        case "recall" -> "Recall";
-                        default -> Character.toUpperCase(field.charAt(0)) + field.substring(1);
-                    };
+                    // Task TX2c: texts.json share.field.* and share.badge.*.
                     String value = entry.path(field).asText();
                     badges.add(switch (field) {
                         case "rarity", "domain", "cardType", "parent", "stage" -> value;
-                        case "tier", "level", "recall" -> label + " " + value;
-                        default -> label + ": " + value;
+                        case "tier", "level", "recall" -> TextCatalog.sharedText("share.badge.counted",
+                                java.util.Map.of("label", TextCatalog.sharedText("share.field." + field), "value", value));
+                        default -> TextCatalog.sharedText("share.badge.labelled", java.util.Map.of("label", TextCatalog.sharedText("share.field." + field), "value", value));
                     });
                 }
             }
             if (entry.path("domains").isArray()) {
                 List<String> domains = new ArrayList<>();
                 entry.path("domains").forEach(domain -> domains.add(domain.asText()));
-                badges.add(String.join(" & ", domains));
+                badges.add(String.join(TextCatalog.sharedJoin("share.domainsJoin"), domains));
             }
             JsonNode armor = entry.path("armor");
             if (armor.isObject()) {
                 badges.removeAll();
-                badges.add("Armor score " + armor.path("score").asText());
-                badges.add("Tier " + entry.path("tier").asInt(1));
-                badges.add(armor.path("major").asText() + " / " + armor.path("severe").asText());
+                badges.add(TextCatalog.sharedText("share.badge.armorScore", java.util.Map.of("amount", armor.path("score").asText())));
+                badges.add(tierBadge(entry));
+                badges.add(TextCatalog.sharedText("share.badge.thresholds", java.util.Map.of("major", armor.path("major").asText(), "severe", armor.path("severe").asText())));
             }
             JsonNode weapon = entry.path("weapon");
             if (weapon.isObject()) {
                 JsonNode damage = weapon.path("damage");
                 int bonus = damage.path("bonus").asInt();
                 badges.removeAll();
-                badges.add("secondary".equals(weapon.path("slot").asText()) ? "Secondary" : "Primary");
-                badges.add("magic".equals(damage.path("type").asText()) ? "magic" : "phys");
+                badges.add(TextCatalog.sharedText("secondary".equals(weapon.path("slot").asText()) ? "share.badge.secondary" : "share.badge.primary"));
+                badges.add(TextCatalog.sharedText("magic".equals(damage.path("type").asText()) ? "share.badge.magic" : "share.badge.physical"));
                 badges.add(weapon.path("trait").asText());
                 badges.add(weapon.path("range").asText());
                 badges.add(damage.path("dice").asText() + (bonus == 0 ? "" : bonus > 0 ? "+" + bonus : "" + bonus));
-                badges.add(weapon.path("burden").asText().toLowerCase(java.util.Locale.ROOT).contains("two") ? "2H" : "1H");
-                badges.add("Tier " + entry.path("tier").asInt(1));
+                badges.add(TextCatalog.sharedText(weapon.path("burden").asText().toLowerCase(java.util.Locale.ROOT).contains("two") ? "share.badge.twoHanded" : "share.badge.oneHanded"));
+                badges.add(tierBadge(entry));
             }
             if (!entry.path("text").asText().isBlank()) {
                 text.add(entry.path("text").asText());
@@ -115,7 +113,7 @@ final class ChatCards {
                     text.add("**" + spell.path("name").asText() + "**\n" + spell.path("text").asText());
                 sections.addObject().put("name", spell.path("name").asText()).put("text", spell.path("text").asText());
             }
-            item.put("source", document.path("label").asText("Compendium"));
+            item.put("source", document.has("label") ? document.path("label").asText() : TextCatalog.sharedText("share.compendium"));
             item.put("text", String.join("\n\n", text));
             return item;
         }
@@ -225,7 +223,7 @@ final class ChatCards {
         return candidates.stream().filter(e -> identity(e).equals(key)).findFirst()
                 .or(() -> candidates.stream().filter(e -> sameIdentity(e, key)).findFirst())
                 .map(ChatCards::identity)
-                .orElseThrow(() -> new IllegalArgumentException("Entry is no longer on the source sheet. Save it before sharing."));
+                .orElseThrow(() -> new IllegalArgumentException(TextCatalog.sharedText("share.blocked.entryGone")));
     }
 
     static void transfer(ObjectNode source, ObjectNode target, String category, JsonNode item) {
@@ -234,7 +232,7 @@ final class ChatCards {
 
     static void transfer(ObjectNode source, ObjectNode target, String category, JsonNode item, int quantity) {
         if (!transferable(category) || quantity <= 0 || available(source, category, item) < quantity) {
-            throw new IllegalArgumentException("There is no more to grab.");
+            throw new IllegalArgumentException(TextCatalog.sharedText("share.blocked.noMore"));
         }
         if (GOLD.equals(category)) {
             creditGold(target, quantity);
@@ -256,8 +254,7 @@ final class ChatCards {
                     .filter(e -> e.path("name").equals(key.path("name")) && e.path("type").equals(key.path("type")))
                     .mapToInt(e -> Math.max(0, e.path("qty").asInt())).sum();
             if (quantity > cap - held) {
-                throw new IllegalArgumentException("Not enough room: receiving character has " + held
-                        + " of " + cap + " allowed; the transfer needs room for " + quantity + ".");
+                throw new IllegalArgumentException(TextCatalog.sharedText("share.blocked.noRoom", java.util.Map.of("held", held, "cap", cap, "qty", quantity)));
             }
         }
         List<String> fields = switch (category) {

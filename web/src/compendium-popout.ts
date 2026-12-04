@@ -3,6 +3,7 @@ import { CompendiumPanel, type CompendiumEntry } from './compendium';
 import { openPopout } from './popout';
 import { el } from './login';
 import { Connection } from './net';
+import { installHostTexts } from './daggerheart/text-catalog';
 import { NotesPanel } from './notes';
 import { Store } from './store';
 import { postCompendiumCard } from './shared-cards';
@@ -98,5 +99,7 @@ export function startToolPopout(root: HTMLElement, tool: 'note' | 'compendium', 
     },
   }, () => store.lastSeq);
   window.addEventListener('pagehide', () => { conn.stop(); notes?.dispose(); }, { once: true });
-  conn.start();
+  if (!compendium) { conn.start(); return; }
+  // Task TX2c: the compendium (entries added to sheets, their generated texts) reads the shared texts, loaded once first.
+  void installHostTexts(path => fetch(path, { credentials: 'same-origin' })).then(() => conn.start(), (error: Error) => report(error.message));
 }

@@ -1555,11 +1555,17 @@ class OnlineSessionServerTest {
         java.nio.file.Files.writeString(compendiumDir.resolve(TextCatalog.FILE), "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{\"stray\":\"x\"}}");
         var invalid = http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie).build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(500, invalid.statusCode());
-        assertTrue(MAPPER.readTree(invalid.body()).path("error").asText().endsWith("is invalid: unknown text \"stray\""), invalid.body());
-        java.nio.file.Files.delete(compendiumDir.resolve(TextCatalog.FILE));
+        assertTrue(MAPPER.readTree(invalid.body()).path("error").asText().contains("is invalid: unknown text \"stray\""), invalid.body());
         server.stop();
-        TextCatalog.InvalidTexts missing = assertThrows(TextCatalog.InvalidTexts.class, server::start);
-        assertTrue(missing.getMessage().contains("is missing"), missing.getMessage());
+        TextCatalog.InvalidTexts stopped = assertThrows(TextCatalog.InvalidTexts.class, server::start);
+        assertTrue(stopped.getMessage().contains("is invalid"), stopped.getMessage());
+        // Task TX2c (user decision 2026-12-04): a folder without the file gets the shipped one and hosts.
+        java.nio.file.Files.delete(compendiumDir.resolve(TextCatalog.FILE));
+        server.start();
+        assertEquals(new String(TextCatalog.shippedBytes(), java.nio.charset.StandardCharsets.UTF_8),
+                java.nio.file.Files.readString(compendiumDir.resolve(TextCatalog.FILE)));
+        var copied = http.send(HttpRequest.newBuilder(URI.create(uri)).header("Cookie", cookie()).build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, copied.statusCode(), copied.body());
     }
 
     @Test

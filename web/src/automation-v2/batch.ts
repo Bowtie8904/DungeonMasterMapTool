@@ -204,11 +204,17 @@ function sameJson(a: unknown, b: unknown): boolean {
   return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && sameJson(a[key], b[key]));
 }
 
-function batchReports(reports: NonNullable<V2CommitRequest['reports']>, fallback: string): BatchReport[] {
+/**
+ * The request's reports as batch action messages. Task TX2c: a report is titled by its rule's `texts.reportTitle` (required on
+ * every kind that posts one, `requiredRuleTexts`); a report without a title is an error, never titled by the bare rule label.
+ */
+function batchReports(reports: NonNullable<V2CommitRequest['reports']>): BatchReport[] {
   if (reports.length > MAX_BATCH_REPORTS) throw new Error(`A commit can post at most ${MAX_BATCH_REPORTS} action reports.`);
   return reports.map(report => {
     const lines = report.lines.length > MAX_REPORT_LINES ? [...report.lines.slice(0, MAX_REPORT_LINES - 1), '...'] : report.lines;
-    return { title: clip(report.title.trim() || fallback, 240), lines: lines.map(line => clip(line, 1000)),
+    const title = report.title.trim();
+    if (!title) throw new Error('An action report needs its rule\'s report title (texts.reportTitle); this one has none.');
+    return { title: clip(title, 240), lines: lines.map(line => clip(line, 1000)),
       ...report.rollSource && { rollSource: report.rollSource }, ...report.followUp && { followUp: { rule: report.followUp.rule, source: report.followUp.source } },
       ...report.invite && { invite: { rule: report.invite.rule, source: report.invite.source,
         ...report.invite.maxClaims !== undefined && { maxClaims: report.invite.maxClaims } } } };
@@ -255,7 +261,7 @@ export function buildRequestBatch(request: V2CommitRequest, actors: Readonly<Rec
     batch.runs = request.runs.map(run => ({ source: run.source.key, rule: run.rule, operations: run.result.operations.length,
       ...run.label.trim() && { label: clip(run.label.trim(), 240) } }));
   }
-  if (request.reports) batch.reports = batchReports(request.reports, label);
+  if (request.reports) batch.reports = batchReports(request.reports);
   if (request.claim) batch.claim = { message: { id: request.claim.message.id, ts: request.claim.message.ts }, benefit: request.claim.benefit };
   batch.requestId = requestId();
   return batch;
