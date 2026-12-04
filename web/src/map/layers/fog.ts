@@ -21,6 +21,7 @@ export function drawFog(ctx: CanvasRenderingContext2D, s: GameState, viewport: V
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(bmp, grid.originX, grid.originY, grid.cols * grid.cellSize, grid.rows * grid.cellSize);
+  // Outside the fog grid nothing is known.
   const big = 1e7;
   ctx.beginPath();
   ctx.rect(-big, -big, big * 2, big * 2);

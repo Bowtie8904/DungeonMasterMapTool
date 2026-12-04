@@ -1,3 +1,12 @@
+import type { FogState } from '../../fogstate';
+import type { Door, GameState } from '../../protocol';
+
+/** Whether a door's badge shows: always without fog, otherwise once its footprint is uncovered. */
+export function doorVisible(d: Door, s: GameState, fog: FogState, scale: number): boolean {
+  if (s.view?.fogEnabled === false || !fog.grid) return true;
+  return fog.hasUncoveredCircle((d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2, 12 / scale);
+}
+
 /** Screen-sized door/window badge: closed shows a shut panel, open shows an ajar one. */
 export function drawDoorBadge(ctx: CanvasRenderingContext2D, scale: number, cx: number, cy: number, color: string,
   window: boolean, open: boolean): void {

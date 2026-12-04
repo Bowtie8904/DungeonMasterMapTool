@@ -1,4 +1,4 @@
-import type { MoveCommit } from '../map/map-view';
+import type { MoveCommit } from '../map/input';
 import type { Store } from '../store';
 
 /** What token moves need from the App shell. */
