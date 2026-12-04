@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
 import { liveCatalog } from '../test-support/catalog-fixtures';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
-import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
+import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from '../daggerheart/online-sheet-options';
 import { postedRoll } from '../daggerheart/sheet/posted-roll';
 import type { LinkedActor, RollMessage } from '../protocol';
 import { buildBatch } from '../daggerheart/automation/batch';

@@ -8,7 +8,7 @@ import type { V2CommitRequest } from './automation/surfaces';
 import type { Automation } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/z2-rest.json';
 import { canTakeLongMovesInShortRest, resolveRest, restPassives, restSlots } from './rest';
-import { v2RestChoices, v2RestId, v2RestRule, v2RestTargetQuestion } from './rest-v2';
+import { v2RestChoices, v2RestId, v2RestRule, v2RestTargetQuestion } from './rest-rules';
 import { syncAutomationState } from './automation-state';
 import { dice, liveFiles, lookup, optionsFor, picksFor, sheet, state, uses } from '../test-support/rest';
 import { linkedActorSnapshot, sheetContext, sheetSources } from './automation/dispatch';

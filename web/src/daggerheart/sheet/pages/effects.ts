@@ -14,7 +14,7 @@ import { sharedText } from '../../text-catalog';
 import { actorAutomationAvailable } from '../../copycat';
 import { UNSUPPORTED_AUTOMATION, unsupportedEffectAutomation } from '../../../automation/catalog';
 import { GENERATED_WEAPON_EFFECT, generatedWeaponEffectModifiers } from '../../generated-weapon';
-import { dicePoolEffectKeys, isPoolDie } from '../../dice-pool-v2';
+import { dicePoolEffectKeys, isPoolDie } from '../../dice-pool-views';
 import type { Automation } from '../../../automation/schema';
 import type { SheetCtx } from '../context';
 import { card, featureCard, tag } from '../widgets';

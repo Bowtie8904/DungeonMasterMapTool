@@ -14,7 +14,7 @@ import { ruleText } from '../automation/required-texts';
 import {
   applyV2Consequences, applyV2DamageRules, hasV2Consequences, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,
   v2SourceMitigations, v2Uses, type AppliedDamage, type V2Mitigation, type V2Scope,
-} from './mitigation-v2';
+} from './damage-mitigation';
 import { isAutomation, type Automation } from '../automation/schema';
 
 export type DamageType = 'physical' | 'magic';

@@ -7,7 +7,7 @@ import {
   RestOptions, RestPick, RestResult, canTakeLongMovesInShortRest, moveBlocker, passiveOn, resolveRest, restChangesAncestry, restPassives, restSlots, restSummary,
   reportedRestDice, shortRestBlocker,
 } from './rest';
-import { runV2RestRule, v2RestChoices, v2RestId, v2RestQuestions, v2RestRule, v2RestTargetQuestion, type RestQuestion } from './rest-v2';
+import { runV2RestRule, v2RestChoices, v2RestId, v2RestQuestions, v2RestRule, v2RestTargetQuestion, type RestQuestion } from './rest-rules';
 import type { ActorSnapshot } from '../automation/evaluate';
 import { loadAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
 import { isKey } from '../keys';

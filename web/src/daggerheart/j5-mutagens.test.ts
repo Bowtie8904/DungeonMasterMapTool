@@ -6,7 +6,7 @@ import { emptyCharacter, normalizeSheet, TRAIT_ORDER, type CharacterSheet } from
 import { derivedStats, syncDerived, traitTotal, type RestKind } from './engine';
 import { hpHealingFloor, recoverableHp } from './death';
 import { resolveRest, restSlots, type RestPick } from './rest';
-import { v2RestQuestions, v2RestRule } from './rest-v2';
+import { v2RestQuestions, v2RestRule } from './rest-rules';
 import { syncAutomationState } from './automation-state';
 import { updateCharacterAutomation } from './persist';
 import { sheetSources } from './automation/dispatch';

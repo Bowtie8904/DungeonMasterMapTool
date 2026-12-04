@@ -8,7 +8,7 @@ import { CharacterSheet, emptyCharacter, normalizeSheet } from './daggerheart/da
 import { autosave, rememberLoadedCharacter, saveImportedCharacter, syncLoadedAutomationState, useSheetAction, type SheetSave } from './daggerheart/persist';
 import { refreshCharacterAutomation } from './daggerheart/persist';
 import { renderSheetView, SheetBus } from './daggerheart/view';
-import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './daggerheart/v2-host';
+import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './daggerheart/online-sheet-options';
 import { postCard } from './shared-cards';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities, type CompendiumEntry } from './daggerheart/compendium';
 import { currentSession } from './core/session';

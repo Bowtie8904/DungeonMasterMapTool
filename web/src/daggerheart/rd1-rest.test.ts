@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { type RestKind } from './engine';
 import { availableMoves, resolveRest, restPassives, restSlots } from './rest';
-import { restStart } from './rest-v2';
+import { restStart } from './rest-rules';
 import { syncAutomationState } from './automation-state';
 
 // v2 rest choices and downtime actions in the rest dialog. The live catalog entries are rested and their dialog, report lines and

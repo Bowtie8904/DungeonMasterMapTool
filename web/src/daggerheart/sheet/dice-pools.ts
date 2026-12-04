@@ -3,7 +3,7 @@ import { el } from '../../core/dom';
 import { sharedText } from '../text-catalog';
 import { inlineMessage } from '../automation/widgets';
 import { v2RunAction } from './sheet-actions';
-import { dicePoolLayout, dicePoolViews, hasDicePools, type PoolView } from '../dice-pool-v2';
+import { dicePoolLayout, dicePoolViews, hasDicePools, type PoolView } from '../dice-pool-views';
 import type { Automation } from '../../automation/schema';
 import type { SheetCtx } from './context';
 

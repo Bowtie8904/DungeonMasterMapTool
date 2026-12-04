@@ -15,7 +15,7 @@ import type { RollMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
 import { applyDamage, availableMitigations, computeDamage, type DamageInput } from './damage';
 import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
-import { dicePoolEffectKeys, dicePoolViews, isPoolDie } from './dice-pool-v2';
+import { dicePoolEffectKeys, dicePoolViews, isPoolDie } from './dice-pool-views';
 import { evalValue } from './engine';
 import { v2RollTriggers } from './sheet/roll-triggers';
 import { renderSheetView, SheetBus } from './view';

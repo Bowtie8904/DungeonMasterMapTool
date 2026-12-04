@@ -1725,7 +1725,7 @@ joining (after `hello`) and after every change of a sheet (`sheetChanged`, so ev
 clients are connected (built from the store when the first client joins, then updated from each saved sheet, the batch's or feature action's own
 sheet where the caller has it), builds and enqueues every set under the server lock (so a joining client's set and a later change's set stay in
 order), and queues it under one outbox key (`sendLatest`), so a newer set replaces one still queued and a burst of saves queues one message per
-connection. No host request precedes an action or a roll. The sheet keeps the copies (`v2-host.ts` `applyLinkedActors`) and turns the party members' copies into actor snapshots
+connection. No host request precedes an action or a roll. The sheet keeps the copies (`online-sheet-options.ts` `applyLinkedActors`) and turns the party members' copies into actor snapshots
 (`linkedActorSnapshot` in dispatch.ts; derived stats and traits read 0, as a claim's inviting character) that every run of the sheet's context holds
 in `state.actors` (`V2SheetOptions.actors`, `SheetViewOptions.v2Actors`), each with its member's `connected`. Additive: an older client ignores the
 message; `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.
@@ -1888,7 +1888,7 @@ host rolls as a plain roll by the   card's name (a `roll` or `requestChatRoll` s
 - `splendorAction: "zone"` (Zone of Protection): its `requiresSourceEffect` would convert, but the allies' mitigation reads the
 caster's   host-kept Protection value (`protectionZone`, task L) and the entry also has `resetValue` (RD3).
 - `overflowHope` (Reservoir Plate): the `armor.cleared {requested, cleared}` event (K5's proposal) must be produced by every Armor
-clear   path; the browser paths live in `damage.ts`, `mitigation-v2.ts` (task L3) and `rest.ts` (task RD1), so it converts with
+clear   path; the browser paths live in `damage.ts`, `damage-mitigation.ts` (task L3) and `rest.ts` (task RD1), so it converts with
 them.
 
 **Parity.** `k9-witch-linked.test.ts` checks the converted entries, runs Conjured Steeds' limit for each amount against v1's
@@ -1994,7 +1994,7 @@ so. Neither is silently dropped.
 
 **Interface.**
 
-- Browser: `web/src/daggerheart/mitigation-v2.ts` (`v2Scope`, `v2SourceMitigations`, `v2Option`, `v2Costs`, `v2Uses`,
+- Browser: `web/src/daggerheart/damage-mitigation.ts` (`v2Scope`, `v2SourceMitigations`, `v2Option`, `v2Costs`, `v2Uses`,
   `v2Blocker`, `spendV2Use`, `v2PoolLabel`) feeds `AvailableMitigation.v2`; `computeDamage` re-reads a v2 option against the
   damage (`v2Option`) and its costs against `markedHp` (`v2Costs`), `damageBlocker` counts v2 uses per counter, `applyDamage` spends
   them in the source's saved state (`automationState`), and `mitigationCostText` names v2-only pools by their declared label. The
@@ -2045,7 +2045,7 @@ bonus is not read (a visible problem). `as` binds the dice the resolution counte
 the consequences (no converted v1 field uses it yet; `storeRoll` will).
 
 **Consequences**, applied by `applyDamage` after the damage where v1 applied the option's `effect` (`applyV2Consequences` in
-`mitigation-v2.ts`), in step order; each later step sees the sheet as the earlier ones left it. `event.damage` is then the resolved
+`damage-mitigation.ts`), in step order; each later step sees the sheet as the earlier ones left it. `event.damage` is then the resolved
 damage: `amount` the damage entered, `severity` the final severity (0 when negated), `markedHp` v1's `@hp`, and `type`.
 
 | Step | Applied as |
@@ -2271,7 +2271,7 @@ domain card. Its condition is v1's gate: `event.damage.markedHp >= max(1, minHp)
 gains `armorMarked`: the Armor Slots the damage and its costs marked (v1's `armor`); the browser's effect lifecycle event carries
 it too. A `damage.after` rule is valid only in a domain card (code `context`, "A damage.after rule runs only from a domain card"),
 since the damage resolution applies the rules of active loadout cards: `applyDamage` runs them where v1 applied the rewards (after
-the costs, before the options' consequences, in card order; `applyV2DamageRules` in `mitigation-v2.ts`) with the consequence
+the costs, before the options' consequences, in card order; `applyV2DamageRules` in `damage-mitigation.ts`) with the consequence
 executor, whose Armor clear now applies the equipped v1 armor's Overflowing (`overflowHope`, as every v1 Armor clear) and reports
 its line after the rule's lines. A rule that cannot be applied changes nothing and adds a report line naming the problem. On the
 host, the incoming-damage path (`resolveBoneValorDamage`, which recomputes Hope) evaluates a v2 card's `damage.after` conditions
@@ -2399,7 +2399,7 @@ reusable primitives only; nothing names a feature.
   catalog, so validation cannot tell an effect's rules from a source's; the runtime (and the damage resolution) refuse it outside an
   effect (code `context`), the rest executor refuses it, and the host's watch rules never apply it (`isHostWatch`).
 - `presentation.dicePools [{label, effect, face}]` (JSON Schema only; `face` a binding name): the pool's display. The sheet
-  (`dice-pool-v2.ts`, view.ts) shows, in the header vital box and on the feature's quick-access card, the held effects of key
+  (`dice-pool-views.ts`, view.ts) shows, in the header vital box and on the feature's quick-access card, the held effects of key
   `effect` in effect order with their saved binding `face` and, as each die's controls, the die effect's own sheet action rules
   (`texts.button` text, the description as title, the label as accessible name, disabled with the rule's blocker), run and
   committed through `v2RunAction`; "No dice rolled" without dice. The dice are drawn at once from the sheet (controls disabled until their
@@ -2463,7 +2463,7 @@ I8, after K4: the Seraph and Warlock entries now convert in the coverage count).
 
 Task RD1 runs v2 rest choices (v1 `Automation.rest`, `RestBenefit`) and downtime actions (v1 `timing: "downtime"`, `ActionDef.downtime`)
 in the rest dialog. The rest resolution stays code-owned (`daggerheart/rest.ts`): it reads each rule's `restConfig` as a declaration
-and runs the rule's other steps on the rest's copy of the sheet (`daggerheart/rest-v2.ts`) at the point of the rest that its event or
+and runs the rule's other steps on the rest's copy of the sheet (`daggerheart/rest-rules.ts`) at the point of the rest that its event or
 downtime timing names. The rest is then saved like a v1 rest (a sheet save, or the host's rest request when the host has a part in it),
 so no host round trip comes before the rest's dice. No handler and no feature name is involved.
 
@@ -2937,7 +2937,7 @@ after Z1): the five entries are released and rewritten as v2 in the maintained c
 runtime's own steps: `selectTargets` (`all`, or one prompted step per rule, which the rest dialog asks while the choice is on:
 `v2RestTargetQuestion`, answered by `RestOptions.targets` keyed by the choice ID), a `forEach` over the chosen targets and, in it,
 `change` of a core track (`hp`, `stress`, `armor`, `hope`; the healing floor of the target's copy kept) and `applyEffect` with
-`target: locals.<item>`. The rest run (`rest-v2.ts`) stages them on copies of the other characters' host-linked snapshots (K7's
+`target: locals.<item>`. The rest run (`rest-rules.ts`) stages them on copies of the other characters' host-linked snapshots (K7's
 `linkedActors`, passed as `RestContext.actors`; the resting character is never a target: `includeSelf` and a target filter fail the rest
 visibly) and records them as the runtime records them (`change {resource: {resource: {actor, track}}, requested, amount, before, after}`,
 `applyEffect {holder, id, source, effect, params}` with the `removeEffect`s its stacking makes on that copy). `RestResult.allies` lists them
@@ -4278,7 +4278,7 @@ are rewritten in the maintained catalogs (`SPLENDOR_BLOCKERS` is empty).
 
 **Rest repair and `armor.cleared` (carried item Z2/Z4).** The resting character's own Armor clears in a rest (the dialog's Repair
 move, a rest rule's `change clear` of Armor) already ran the equipped v2 armor's `armor.cleared` rules in the browser
-(`armorOverflowHope` in rest.ts and rest-v2.ts, as Z4 said; Z2's note that only v1's `overflowHope` ran there was wrong), once per
+(`armorOverflowHope` in rest.ts and rest-rules.ts, as Z4 said; Z2's note that only v1's `overflowHope` ran there was wrong), once per
 clear. The host's rest request, which a rest with host work commits, does not run them again for the resting character (it trusts
 the rest's sheet, as for v1's), but its rest check (`BoneValorRules.restGrantsHope`) bounded the Hope a rest may gain by Prepare
 unless the armor held v1's `overflowHope`, so such a rest was refused ("The selected downtime moves do not grant that much Hope.")

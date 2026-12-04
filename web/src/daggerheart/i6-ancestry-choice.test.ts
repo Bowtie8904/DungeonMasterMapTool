@@ -19,7 +19,7 @@ import type { CompendiumEntry, CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { derivedStats, syncResources } from './engine';
 import { availableMoves, resolveRest, restChangesAncestry } from './rest';
-import { v2RestQuestions, v2RestRule, type RestAnswers } from './rest-v2';
+import { v2RestQuestions, v2RestRule, type RestAnswers } from './rest-rules';
 import { creationGrant } from './creation-declarations';
 import { ancestryFeatureChoices, replaceAncestry, replacesAncestry, setTransformation, type RulesData } from './rules';
 import { withTexts } from '../test-support/automation-texts';

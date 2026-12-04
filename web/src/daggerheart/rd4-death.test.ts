@@ -18,7 +18,7 @@ import { cardFrom, type CompendiumEntry } from './compendium';
 import { mockCharacter, type CharacterSheet } from './data';
 import { syncDeathState } from './death';
 import FIXTURES from '../test-support/fixtures/daggerheart/rd4-death.json';
-import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './v2-host';
+import { applyLinkedActors, v2HostSheetOptions, type LinkedActors } from './online-sheet-options';
 import { deathMoveStep } from './sheet/sheet-actions';
 import { renderSheetView, SheetBus } from './view';
 import type { LinkedActor } from '../protocol';

@@ -4,7 +4,7 @@ import { cardPreferences } from '../daggerheart/card-preferences';
 import { needsInventoryRarityCatalogs, refreshInventoryRarities } from '../daggerheart/compendium';
 import type { CharacterSheet } from '../daggerheart/data';
 import { autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from '../daggerheart/persist';
-import { v2HostSheetOptions, type LinkedActors } from '../daggerheart/v2-host';
+import { v2HostSheetOptions, type LinkedActors } from '../daggerheart/online-sheet-options';
 import { SheetBus, type RollUpdate } from '../daggerheart/sheet/sheet-bus';
 import type { SheetViewOptions } from '../daggerheart/sheet/options';
 import { SheetWindow } from '../daggerheart/window';

@@ -8,7 +8,7 @@ import { optionRowParts } from './engine';
 import {
   AvailableMitigation, DamageInput, DamageType, severityText, applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText, quantityMax,
 } from './damage';
-import { v2ClearsStress, v2Scope, v2Uses } from './mitigation-v2';
+import { v2ClearsStress, v2Scope, v2Uses } from './damage-mitigation';
 import { isKey } from '../keys';
 
 /** The recovery control v1's `recoveryChoice` shows; a v2 rule's `choose` declares its own. */
