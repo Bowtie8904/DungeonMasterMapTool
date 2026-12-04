@@ -122,6 +122,10 @@ abstract class SessionService {
         return session.catalog;
     }
 
+    final HandoutAssetEndpoints files() {
+        return session.files;
+    }
+
     static void json(Context ctx, int status, JsonNode body) {
         ctx.status(status).contentType("application/json").result(body.toString());
     }
