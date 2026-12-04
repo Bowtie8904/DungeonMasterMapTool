@@ -30,14 +30,12 @@ AutomationBatchTest
 AutomationBatchTransformTest
 AutomationBatchWarlockActionsTest
 BoneValorRulesTest
-CampaignStoreTest
 CatalogCopySwitchTest
 CatalogEntrySaveTest
 CatalogFoldersTest
 CatalogSourcesConformanceTest
 CharacterSheetRulesParityTest
 CharacterSheetRulesTest
-ChatActionReportsTest
 ChatCardsTest
 CompanionLifecycleTest
 CompendiumWindowTest
@@ -45,8 +43,6 @@ CopycatCardsTest
 DeathMoveSourcesTest
 DeathMovesTest
 DiceRollerTest
-DmChatServerTest
-DmChatViewTest
 DmCustomEffectInstancesTest
 DmCustomEffectsTest
 DmEffectProtectionTest
@@ -68,7 +64,6 @@ LastLightEngineAndClaimLimitsTest
 MitigationRulesTest
 OffLoadoutPoolsTest
 OnlinePlayHelpersTest
-OnlinePlayPanelTest
 OnlineServerAutomationBatchTest
 OnlineServerCardSharingTest
 OnlineServerCatalogTest
@@ -102,7 +97,5 @@ SplendorActionsTest
 StepChecksTest
 StoredAutomationCopiesTest
 TextListsDriftTest
-TextMarkersTest
-TextTemplatesTest
 VowkeepersPanoplyWatchRulesTest
 WitchItemsAndLinkedPoolsTest
