@@ -49,7 +49,9 @@
     ],
     "description": "Confirm the target has all Stress marked.",
     "texts": {
-     "option": "Deal double damage to a target with all Stress marked"
+     "option": "Deal double damage to a target with all Stress marked",
+     "name": "Invoke Torment",
+     "applied": "Invoke Torment: target has full Stress"
     },
     "presentation": {
      "mergeRollModifier": true,

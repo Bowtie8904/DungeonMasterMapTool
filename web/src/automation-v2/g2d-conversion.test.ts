@@ -22,19 +22,20 @@ describe('G2d RollOption.effect conversion', () => {
     const active = rule(converted, 'option-glow-active');
     expect(expr(start.condition)).toBe('(!hasEffect("Glow"))');
     expect(start.steps.map(step => step.type)).toEqual(['rollModifier', 'spend', 'applyEffect']);
-    expect(start.texts).toEqual({ optionNote: 'then stays active for the scene' });
+    // Task TX3a: beside the filled required texts (name, option, applied), the converted note.
+    expect(start.texts?.optionNote).toBe('then stays active for the scene');
     expect(expr(active.condition)).toBe('(hasEffect("Glow"))');
     expect(active.steps.map(step => step.type)).toEqual(['rollModifier']);
     expect(active.trigger).toMatchObject({ type: 'roll', phase: 'before', defaultOn: true });
-    expect(active.texts).toEqual({ optionNote: 'active - no cost' });
+    expect(active.texts?.optionNote).toBe('active - no cost');
     expect(active.presentation).toMatchObject({ optionId: 'glow' });
   });
 
   it('keeps v1 wording: a free option has no "then stays active" note and a non-scene effect says "as an effect"', () => {
-    expect(rule(convert({ rollOptions: [option({ cost: undefined })] }), 'option-glow').texts).toBeUndefined();
-    expect(rule(convert({ rollOptions: [option({ effect: { ...effect, until: 'rest' } })] }), 'option-glow').texts)
-      .toEqual({ optionNote: 'then stays active as an effect' });
-    expect(rule(convert({ rollOptions: [option({ texts: { optionNote: 'Mine' } })] }), 'option-glow').texts).toEqual({ optionNote: 'Mine' });
+    expect(rule(convert({ rollOptions: [option({ cost: undefined })] }), 'option-glow').texts?.optionNote).toBeUndefined();
+    expect(rule(convert({ rollOptions: [option({ effect: { ...effect, until: 'rest' } })] }), 'option-glow').texts?.optionNote)
+      .toBe('then stays active as an effect');
+    expect(rule(convert({ rollOptions: [option({ texts: { optionNote: 'Mine' } })] }), 'option-glow').texts?.optionNote).toBe('Mine');
   });
 
   it('drops the cost, item, steps and effect from the active variant and keeps the roll contributions and gates', () => {

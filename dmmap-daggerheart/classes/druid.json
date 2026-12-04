@@ -41,7 +41,8 @@
       "texts": {
        "button": "Evolution",
        "chatButton": "Evolution",
-       "roll": "Evolution"
+       "roll": "Evolution",
+       "reportTitle": "Druid - Evolution"
       },
       "presentation": {
        "explicitReport": true
@@ -115,7 +116,8 @@
              "texts": {
               "button": "Move to Far range",
               "chatButton": "Move to Far range",
-              "roll": "Move to Far range"
+              "roll": "Move to Far range",
+              "reportTitle": "Agile - Move to Far range"
              }
             }
            ]
@@ -190,7 +192,8 @@
              "texts": {
               "button": "Help an Ally",
               "chatButton": "Help an Ally",
-              "roll": "Help an Ally"
+              "roll": "Help an Ally",
+              "reportTitle": "Companion - Help an Ally"
              },
              "description": "Help your ally while in Familiar beastform."
             }
@@ -262,7 +265,8 @@
              "texts": {
               "button": "Elusive Prey",
               "chatButton": "Elusive Prey",
-              "roll": "Elusive Prey"
+              "roll": "Elusive Prey",
+              "reportTitle": "Elusive Prey"
              }
             }
            ]
@@ -338,7 +342,8 @@
               }
              ],
              "texts": {
-              "chatButton": "Hobbling Strike: target temporarily Vulnerable"
+              "chatButton": "Hobbling Strike: target temporarily Vulnerable",
+              "reportTitle": "Hobbling Strike: target temporarily Vulnerable"
              },
              "condition": {
               "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
@@ -374,7 +379,9 @@
              ],
              "description": "Successful attack against the same target as the ally immediately before you.",
              "texts": {
-              "option": "Add a d8 to damage"
+              "option": "Add a d8 to damage",
+              "name": "Pack Hunting",
+              "applied": "Pack Hunting"
              },
              "presentation": {
               "mergeRollModifier": true,
@@ -458,7 +465,8 @@
              "texts": {
               "button": "Poison damage (direct)",
               "chatButton": "Poison damage (direct)",
-              "roll": "Poison damage (direct)"
+              "roll": "Poison damage (direct)",
+              "reportTitle": "Venomous Bite - Poison damage (direct)"
              }
             },
             {
@@ -489,7 +497,8 @@
               }
              ],
              "texts": {
-              "chatButton": "Venomous Bite: target temporarily Poisoned"
+              "chatButton": "Venomous Bite: target temporarily Poisoned",
+              "reportTitle": "Venomous Bite: target temporarily Poisoned"
              },
              "condition": {
               "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
@@ -520,7 +529,8 @@
              "texts": {
               "button": "Webslinger",
               "chatButton": "Webslinger",
-              "roll": "Webslinger"
+              "roll": "Webslinger",
+              "reportTitle": "Webslinger"
              }
             }
            ]
@@ -600,7 +610,8 @@
                    ],
                    "description": "Leave the shell before performing other actions.",
                    "texts": {
-                    "option": "Stay retracted in your shell"
+                    "option": "Stay retracted in your shell",
+                    "name": "Retracted Shell"
                    }
                   }
                  ]
@@ -611,7 +622,8 @@
              "texts": {
               "button": "Retract into shell",
               "chatButton": "Retract into shell",
-              "roll": "Retract into shell"
+              "roll": "Retract into shell",
+              "reportTitle": "Armored Shell - Retract into shell"
              }
             },
             {
@@ -636,7 +648,8 @@
              "texts": {
               "button": "Leave shell",
               "chatButton": "Leave shell",
-              "roll": "Leave shell"
+              "roll": "Leave shell",
+              "reportTitle": "Armored Shell - Leave shell"
              }
             },
             {
@@ -662,7 +675,8 @@
              ],
              "description": "While retracted; leave the shell before other actions.",
              "texts": {
-              "option": "Resist physical damage"
+              "option": "Resist physical damage",
+              "name": "Armored Shell"
              }
             }
            ]
@@ -691,7 +705,8 @@
              "texts": {
               "button": "Invite ally to throw",
               "chatButton": "Cannonball (invite ally to throw)",
-              "roll": "Cannonball (invite ally to throw)"
+              "roll": "Cannonball (invite ally to throw)",
+              "reportTitle": "Cannonball (invite ally to throw)"
              },
              "invite": {
               "rules": [
@@ -733,7 +748,8 @@
              "texts": {
               "button": "Hit second target",
               "chatButton": "Cannonball: second target",
-              "roll": "Cannonball: second target"
+              "roll": "Cannonball: second target",
+              "reportTitle": "Cannonball: second target"
              }
             },
             {
@@ -782,7 +798,8 @@
                      "texts": {
                       "button": "Throw (Agility)",
                       "chatButton": "Cannonball throw (Agility)",
-                      "roll": "Cannonball throw (Agility)"
+                      "roll": "Cannonball throw (Agility)",
+                      "reportTitle": "Cannonball Throw - Cannonball throw (Agility)"
                      }
                     },
                     {
@@ -821,7 +838,11 @@
                 ]
                }
               }
-             ]
+             ],
+             "texts": {
+              "chatButton": "Cannonball: throw with Agility",
+              "reportTitle": "Cannonball: throw with Agility"
+             }
             },
             {
              "id": "action-launch-claim-strength",
@@ -869,7 +890,8 @@
                      "texts": {
                       "button": "Throw (Strength)",
                       "chatButton": "Cannonball throw (Strength)",
-                      "roll": "Cannonball throw (Strength)"
+                      "roll": "Cannonball throw (Strength)",
+                      "reportTitle": "Cannonball Throw - Cannonball throw (Strength)"
                      }
                     },
                     {
@@ -908,7 +930,11 @@
                 ]
                }
               }
-             ]
+             ],
+             "texts": {
+              "chatButton": "Cannonball: throw with Strength",
+              "reportTitle": "Cannonball: throw with Strength"
+             }
             }
            ]
           }
@@ -981,7 +1007,9 @@
              ],
              "description": "Before the attack.",
              "texts": {
-              "option": "+1 Proficiency for this attack"
+              "option": "+1 Proficiency for this attack",
+              "name": "Rampage",
+              "applied": "Rampage: +1 Proficiency"
              },
              "presentation": {
               "mergeRollModifier": true,
@@ -1065,7 +1093,8 @@
              "texts": {
               "button": "Attack",
               "chatButton": "Trample attack",
-              "roll": "Trample attack"
+              "roll": "Trample attack",
+              "reportTitle": "Trample - Trample attack"
              }
             },
             {
@@ -1122,7 +1151,8 @@
               }
              ],
              "texts": {
-              "chatButton": "Trample: targets temporarily Vulnerable"
+              "chatButton": "Trample: targets temporarily Vulnerable",
+              "reportTitle": "Trample: targets temporarily Vulnerable"
              },
              "condition": {
               "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
@@ -1173,7 +1203,8 @@
              "texts": {
               "button": "Venomous Strike",
               "chatButton": "Venomous Strike",
-              "roll": "Venomous Strike"
+              "roll": "Venomous Strike",
+              "reportTitle": "Venomous Strike"
              }
             },
             {
@@ -1193,7 +1224,8 @@
              "texts": {
               "button": "Poison damage (direct)",
               "chatButton": "Poison damage (direct)",
-              "roll": "Poison damage (direct)"
+              "roll": "Poison damage (direct)",
+              "reportTitle": "Venomous Strike - Poison damage (direct)"
              }
             },
             {
@@ -1224,7 +1256,8 @@
               }
              ],
              "texts": {
-              "chatButton": "Venomous Strike: targets temporarily Poisoned"
+              "chatButton": "Venomous Strike: targets temporarily Poisoned",
+              "reportTitle": "Venomous Strike: targets temporarily Poisoned"
              },
              "condition": {
               "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
@@ -1270,7 +1303,8 @@
              "texts": {
               "button": "Warning Hiss",
               "chatButton": "Warning Hiss",
-              "roll": "Warning Hiss"
+              "roll": "Warning Hiss",
+              "reportTitle": "Warning Hiss"
              }
             }
            ]
@@ -1331,7 +1365,8 @@
              "texts": {
               "button": "Fleet",
               "chatButton": "Fleet",
-              "roll": "Fleet"
+              "roll": "Fleet",
+              "reportTitle": "Fleet"
              }
             }
            ]
@@ -1372,7 +1407,9 @@
              ],
              "description": "Attack after moving into Melee range.",
              "texts": {
-              "option": "Move into Melee; +2 Proficiency, target marks a Stress"
+              "option": "Move into Melee; +2 Proficiency, target marks a Stress",
+              "name": "Takedown",
+              "applied": "Takedown"
              },
              "presentation": {
               "mergeRollModifier": true,
@@ -1448,7 +1485,8 @@
              "texts": {
               "button": "Ask the GM",
               "chatButton": "Bird's-Eye View: ask the GM",
-              "roll": "Bird's-Eye View: ask the GM"
+              "roll": "Bird's-Eye View: ask the GM",
+              "reportTitle": "Bird's-Eye View: ask the GM"
              }
             }
            ]
@@ -1532,7 +1570,9 @@
              ],
              "description": "After a successful attack; Vulnerability is temporary.",
              "texts": {
-              "option": "+1 Proficiency; target becomes Vulnerable"
+              "option": "+1 Proficiency; target becomes Vulnerable",
+              "name": "Vicious Maul",
+              "applied": "Vicious Maul"
              },
              "presentation": {
               "mergeRollModifier": true,
@@ -1621,7 +1661,8 @@
               }
              ],
              "texts": {
-              "chatButton": "Snapping Strike: target Restrained and Vulnerable"
+              "chatButton": "Snapping Strike: target Restrained and Vulnerable",
+              "reportTitle": "Snapping Strike: target Restrained and Vulnerable"
              },
              "condition": {
               "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
@@ -1696,7 +1737,8 @@
              "texts": {
               "button": "Ask the GM",
               "chatButton": "Bird's-Eye View: ask the GM",
-              "roll": "Bird's-Eye View: ask the GM"
+              "roll": "Bird's-Eye View: ask the GM",
+              "reportTitle": "Bird's-Eye View: ask the GM"
              }
             }
            ]
@@ -1763,7 +1805,9 @@
              ],
              "description": "After a successful attack.",
              "texts": {
-              "option": "+1 Proficiency; target becomes Vulnerable"
+              "option": "+1 Proficiency; target becomes Vulnerable",
+              "name": "Vicious Maul",
+              "applied": "Vicious Maul"
              },
              "presentation": {
               "mergeRollModifier": true,
@@ -1857,7 +1901,8 @@
              "texts": {
               "button": "Attack",
               "chatButton": "Demolish attack",
-              "roll": "Demolish attack"
+              "roll": "Demolish attack",
+              "reportTitle": "Demolish - Demolish attack"
              }
             },
             {
@@ -1914,7 +1959,8 @@
               }
              ],
              "texts": {
-              "chatButton": "Demolish: targets temporarily Vulnerable"
+              "chatButton": "Demolish: targets temporarily Vulnerable",
+              "reportTitle": "Demolish: targets temporarily Vulnerable"
              },
              "condition": {
               "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
@@ -2003,7 +2049,8 @@
               }
              ],
              "texts": {
-              "chatButton": "Devastating Strikes: +1 HP (Severe damage to a Melee target)"
+              "chatButton": "Devastating Strikes: +1 HP (Severe damage to a Melee target)",
+              "reportTitle": "Devastating Strikes: +1 HP (Severe damage to a Melee target)"
              },
              "condition": {
               "expr": "(event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
@@ -2069,7 +2116,9 @@
              ],
              "description": "Fly straight from at least Close into Melee and attack in the same action.",
              "texts": {
-              "option": "Reroll damage dice below your Proficiency"
+              "option": "Reroll damage dice below your Proficiency",
+              "name": "Deadly Raptor",
+              "applied": "Deadly Raptor: reroll dice below Proficiency"
              },
              "presentation": {
               "mergeRollModifier": true,
@@ -2131,7 +2180,8 @@
               }
              ],
              "texts": {
-              "chatButton": "Ocean Master: target temporarily Restrained"
+              "chatButton": "Ocean Master: target temporarily Restrained",
+              "reportTitle": "Ocean Master: target temporarily Restrained"
              },
              "condition": {
               "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"
@@ -2174,7 +2224,8 @@
              ],
              "description": "When you would mark an Armor Slot.",
              "texts": {
-              "option": "Roll a d6; on 5+ reduce severity by one"
+              "option": "Roll a d6; on 5+ reduce severity by one",
+              "name": "Unyielding"
              }
             }
            ]
@@ -2232,7 +2283,8 @@
       "texts": {
        "button": "Beastform",
        "chatButton": "Beastform",
-       "roll": "Beastform"
+       "roll": "Beastform",
+       "reportTitle": "Druid - Beastform"
       },
       "presentation": {
        "explicitReport": true

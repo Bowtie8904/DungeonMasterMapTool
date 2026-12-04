@@ -119,7 +119,8 @@
                }
               ],
               "texts": {
-               "option": "Negate Minor damage"
+               "option": "Negate Minor damage",
+               "name": "Lunar Phases"
               }
              }
             ]
@@ -179,7 +180,10 @@
                 "type": "rollModifier",
                 "value": 2
                }
-              ]
+              ],
+              "texts": {
+               "applied": "Lunar Phases"
+              }
              }
             ]
            }
@@ -238,7 +242,10 @@
                 "type": "rollModifier",
                 "value": 2
                }
-              ]
+              ],
+              "texts": {
+               "applied": "Lunar Phases"
+              }
              }
             ]
            }
@@ -422,7 +429,8 @@
       "texts": {
        "button": "Roll d6",
        "chatButton": "Roll Lunar Phases d6",
-       "roll": "Roll Lunar Phases d6"
+       "roll": "Roll Lunar Phases d6",
+       "reportTitle": "Moon - Lunar Phases - Roll Lunar Phases d6"
       },
       "presentation": {
        "explicitReport": true
@@ -522,7 +530,8 @@
                }
               ],
               "texts": {
-               "option": "Negate Minor damage"
+               "option": "Negate Minor damage",
+               "name": "Lunar Phases"
               }
              }
             ]
@@ -582,7 +591,10 @@
                 "type": "rollModifier",
                 "value": 2
                }
-              ]
+              ],
+              "texts": {
+               "applied": "Lunar Phases"
+              }
              }
             ]
            }
@@ -641,7 +653,10 @@
                 "type": "rollModifier",
                 "value": 2
                }
-              ]
+              ],
+              "texts": {
+               "applied": "Lunar Phases"
+              }
              }
             ]
            }
@@ -825,7 +840,8 @@
       "texts": {
        "button": "Increase lunar die",
        "chatButton": "Increase lunar die",
-       "roll": "Increase lunar die"
+       "roll": "Increase lunar die",
+       "reportTitle": "Moon - Lunar Phases - Increase lunar die"
       },
       "presentation": {
        "explicitReport": true

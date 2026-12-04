@@ -116,6 +116,10 @@
     },
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 16)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Zone of Protection: activate",
+     "reportTitle": "Zone of Protection: activate"
     }
    },
    {
@@ -192,13 +196,21 @@
              }
             }
            }
-          ]
+          ],
+          "texts": {
+           "name": "Zone of Protection",
+           "option": "Zone of Protection"
+          }
          }
         ]
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Join Zone of Protection",
+     "reportTitle": "Join Zone of Protection"
+    }
    }
   ],
   "presentation": {

@@ -26,7 +26,8 @@
     "texts": {
      "button": "Get Back Up",
      "chatButton": "Get Back Up",
-     "roll": "Get Back Up"
+     "roll": "Get Back Up",
+     "reportTitle": "Get Back Up"
     }
    },
    {
@@ -60,7 +61,8 @@
      }
     ],
     "texts": {
-     "option": "Reduce Severe damage by one threshold"
+     "option": "Reduce Severe damage by one threshold",
+     "name": "Get Back Up"
     }
    }
   ]

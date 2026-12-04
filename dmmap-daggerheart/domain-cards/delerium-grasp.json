@@ -70,6 +70,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Delerium Grasp: give the GM a Fear, roll d12+3 damage",
+     "roll": "Delerium Grasp: give the GM a Fear, roll d12+3 damage"
     }
    }
   ]

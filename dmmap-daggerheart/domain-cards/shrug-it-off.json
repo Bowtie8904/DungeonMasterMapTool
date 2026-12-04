@@ -26,7 +26,8 @@
     "texts": {
      "button": "Shrug It Off",
      "chatButton": "Shrug It Off",
-     "roll": "Shrug It Off"
+     "roll": "Shrug It Off",
+     "reportTitle": "Shrug It Off"
     }
    },
    {
@@ -70,7 +71,8 @@
     ],
     "description": "Roll a d6; on a 3 or lower, place this card in your vault.",
     "texts": {
-     "option": "Reduce damage severity by one threshold"
+     "option": "Reduce damage severity by one threshold",
+     "name": "Shrug It Off"
     }
    }
   ]

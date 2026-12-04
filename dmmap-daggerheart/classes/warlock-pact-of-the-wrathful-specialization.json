@@ -107,7 +107,8 @@
       "texts": {
        "button": "Increase weapon range",
        "chatButton": "Increase weapon range",
-       "roll": "Increase weapon range"
+       "roll": "Increase weapon range",
+       "reportTitle": "Pact Of The Wrathful - Menacing Reach - Increase weapon range"
       },
       "presentation": {
        "explicitReport": true
@@ -131,7 +132,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Menacing Reach: end after successful attack"
+       "chatButton": "Menacing Reach: end after successful attack",
+       "reportTitle": "Pact Of The Wrathful - Menacing Reach: end after successful attack"
       },
       "condition": {
        "expr": "(hasEffect(\"Menacing Reach\"))"
@@ -201,7 +203,8 @@
       "texts": {
        "button": "Diminish My Foes",
        "chatButton": "Diminish My Foes",
-       "roll": "Diminish My Foes"
+       "roll": "Diminish My Foes",
+       "reportTitle": "Pact Of The Wrathful - Diminish My Foes"
       },
       "presentation": {
        "explicitReport": true
@@ -252,7 +255,8 @@
       ],
       "description": "Only after a successful action roll against a target.",
       "texts": {
-       "chatButton": "Diminish My Foes"
+       "chatButton": "Diminish My Foes",
+       "reportTitle": "Pact Of The Wrathful - Diminish My Foes"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\") && ((!event.roll.successKnown || event.roll.total >= event.roll.difficulty))"

@@ -59,7 +59,8 @@
     "texts": {
      "button": "Wall Walk",
      "chatButton": "Wall Walk",
-     "roll": "Wall Walk"
+     "roll": "Wall Walk",
+     "reportTitle": "Wall Walk"
     }
    }
   ]

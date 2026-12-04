@@ -146,7 +146,8 @@
     "description": "Successful attack against the marked adversary.",
     "texts": {
      "option": "Roll all d8s on the card and add them to damage",
-     "applied": "{source} - Sigil: roll all d8s"
+     "applied": "{source} - Sigil: roll all d8s",
+     "name": "Sigil of Retribution"
     },
     "presentation": {
      "mergeRollModifier": true,

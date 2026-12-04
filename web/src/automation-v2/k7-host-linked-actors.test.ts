@@ -24,7 +24,9 @@ import { actionReport } from './surfaces';
 type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: V1Automation }>; automation?: V1Automation;
   domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
 const entry = (file: string, id: string): Entry => v1Catalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
-const convert = (automation: unknown, category: Category): Automation => convertV1Automation(structuredClone(automation), category, '/automation');
+// Task TX3a: the texts named as the row shows them (its name and, for a feature row, its source as origin).
+const convert = (automation: unknown, category: Category, name: string, origin?: string): Automation =>
+  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), undefined, name, { source: name, ...origin && { origin } });
 
 /** The host's copy of a party member (`LinkedActors.snapshot`), as the sheet receives it. */
 function linked(c: CharacterSheet, id: string): LinkedActor {
@@ -51,13 +53,13 @@ function caster(file: string, id: string, feature?: string): CharacterSheet {
   const category = file as Category;
   if (feature !== undefined) {
     const f = e.features!.find(item => item.name === feature)!;
-    c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: convert(f.automation, category) as never });
+    c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: convert(f.automation, category, f.name, e.name) as never });
   } else if (file === 'domain-cards') {
     c.loadout.push({ name: e.name, domain: e.domain!, level: e.level!, type: e.cardType as 'Spell', recall: e.recall!, text: e.text ?? '',
-      automation: convert(e.automation, category) as never });
+      automation: convert(e.automation, category, e.name) as never });
   } else {
     c.inventory.push({ name: e.name, type: file === 'consumables' ? 'consumable' : 'gear', qty: 2, capped: file === 'consumables',
-      automation: convert(e.automation, category) as never });
+      automation: convert(e.automation, category, e.name) as never });
   }
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -75,7 +77,7 @@ function summoner(subclass: 'necromancy' | 'theurgy', circles: Record<string, nu
   c.level = 8; c.className = 'Summoner'; c.subclass = subclass === 'necromancy' ? 'Necromancy' : 'Theurgy';
   for (const e of v1Catalog<{ entries: Entry[] }>('classes').entries.filter(item => item.id === 'summoner' || stages.some(stage => item.id === `summoner-${subclass}-${stage}`)))
     for (const f of e.features ?? [])
-      c.features.push({ name: f.name, text: f.text ?? '', source: e.name, ...f.automation && { automation: convert(f.automation, 'classes') as never } });
+      c.features.push({ name: f.name, text: f.text ?? '', source: e.name, ...f.automation && { automation: convert(f.automation, 'classes', f.name, e.name) as never } });
   c.resources = { ...circles };
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -319,7 +321,7 @@ describe('K7 shared uses and configured report texts on live v2 sources', () => 
     const f = entry('communities', 'hearthborne').features!.find(item => item.name === 'Close-Knit')!;
     const automation = structuredClone(f.automation!) as V1Automation & { actions: Array<Record<string, unknown>> };
     if (texts) automation.actions[0].texts = texts;
-    c.heritage.push({ name: f.name, text: f.text ?? '', source: 'Hearthborne', automation: convert(automation, 'communities') as never });
+    c.heritage.push({ name: f.name, text: f.text ?? '', source: 'Hearthborne', automation: convert(automation, 'communities', f.name, 'Hearthborne') as never });
     expect(syncAutomationState(c)).toBeUndefined();
     c.hope.on = 4;
     const ally = bare('Ally'); ally.hope.on = 1;

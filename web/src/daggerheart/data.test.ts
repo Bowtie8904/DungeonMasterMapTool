@@ -50,7 +50,10 @@ describe('daggerheart data', () => {
     const c = mockCharacter();
     c.activeArmor!.automation = v2Of({ modifiers: [{ stat: 'trait.Agility', value: -1 }] });
     c.activeWeapons[0].feature = { name: 'Accurate', text: '' };
-    c.activeWeapons[0].automation = v2Of({ modifiers: [{ roll: 'attack', value: 1 }] }, 'weapons');
+    // Task TX3a: the weapon's passive modifier is labelled "<weapon> - <feature>", as its breakdown line showed it.
+    const weapon = c.activeWeapons[0].name;
+    c.activeWeapons[0].automation = convertV1Automation({ modifiers: [{ roll: 'attack', value: 1 }] }, 'weapons', '/automation', new Map(), weapon,
+      weapon, { source: weapon, passive: `${weapon} - Accurate` });
     c.effects.push(convertV1EffectInstance({ id: 'blessing', name: 'Blessing', kind: 'buff', modifiers: [{ roll: 'attack', value: 2, dice: 'd4' }] }) as never);
     expect(syncAutomationState(c)).toBeUndefined();
     const bonus = rollBonus(c, ['attack', 'trait:Agility'], c.activeWeapons[0]);

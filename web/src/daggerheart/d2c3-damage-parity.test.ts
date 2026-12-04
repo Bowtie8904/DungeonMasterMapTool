@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { convertV1Catalog, convertV1Effect } from '../automation-v2/convert-v1';
+import { convertV1Effect } from '../automation-v2/convert-v1';
 import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
 import type { Category } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
+import { convertedFor, withTexts } from '../automation-v2/test-texts';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
 import type { Automation } from '../automation-v2/v1-types';
@@ -17,9 +18,9 @@ import { rollBonus } from './engine';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
 
+// Task TX3a: the texts are named as the sheet row "Ward" (a class feature, so its origin "Class") shows them.
 function converted(automation: Automation, category: Category = 'classes'): Automation {
-  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'host', name: 'Host', automation }] }).entries[0].automation as unknown as Automation;
+  return convertedFor<Automation>(automation, category, { source: 'Ward', origin: 'Class' });
 }
 
 function character(automation: Automation, version: 1 | 2): Sheet {
@@ -386,7 +387,7 @@ describe('D2-c3 damage action report', () => {
     const c = emptyCharacter('Hero');
     c.mancer = { done: true };
     c.hope.on = 4; c.hope.slots = 6;
-    c.features = [{ source: 'Class', name: 'Ward', text: '', automation: native }];
+    c.features = [{ source: 'Class', name: 'Ward', text: '', automation: withTexts(native, 'Ward', 'Class') }];
     expect(syncAutomationState(c)).toBeUndefined();
     const ui = render(c);
     await settle();

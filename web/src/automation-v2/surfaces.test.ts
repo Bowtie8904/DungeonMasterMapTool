@@ -9,6 +9,7 @@ import {
   probe, runAndCommit, type Completed, type V2CommitRequest,
 } from './surfaces';
 import { validateCatalog } from './validate';
+import { withTexts } from './test-texts';
 
 const traits = { Agility: 2, Strength: 1, Finesse: 0, Instinct: 1, Presence: 0, Knowledge: 3 };
 const actor = (id: string): ActorSnapshot => ({
@@ -33,6 +34,8 @@ function context(extra: Partial<RuntimeContext> = {}): RuntimeContext {
 
 function source(automation: Automation, options: { key?: string; name?: string; category?: Category; raw?: boolean } = {}): RuntimeSource {
   const category = options.category ?? 'classes';
+  // Task TX2b: the rules carry their required texts, as the source shows them.
+  withTexts(automation, options.name ?? 'Source');
   if (!options.raw)
     validateCatalog({ format: 'dmmap-daggerheart', version: 2, category, entries: [{ id: 'src', name: 'Source', automation }] });
   return { key: options.key ?? 'src-1', kind: category === 'weapons' ? 'weapon' : 'feature', id: 'src',
@@ -289,17 +292,18 @@ describe('v2 surfaces: after-roll fold', () => {
 });
 
 describe('v2 surfaces: titles and report lines', () => {
-  it('titles rule rolls with texts.roll, else the rule label, else the source name', () => {
+  it('titles rule rolls with texts.roll, required on a rule that rolls (task TX2b: no default)', () => {
     const src = source({ rules: [] }, { name: 'Lantern' });
+    const rolls: Step[] = [{ type: 'requestRoll', trait: 'Agility', as: 'roll' }];
     const rule = (extra: Partial<Rule>): Rule => ({ id: 'r', trigger: { type: 'action' }, steps: [], ...extra });
     expect(ruleRollTitle(src, rule({ label: 'Shine', texts: { roll: '{actor}: {source} ({label})' } }), labels)).toBe('Hero: Lantern (Shine)');
-    expect(ruleRollTitle(src, rule({ label: 'Shine' }), labels)).toBe('Shine');
-    expect(ruleRollTitle(src, rule({}), labels)).toBe('Lantern');
+    expect(ruleRollTitle(src, rule({ label: 'Shine' }), labels)).toBeUndefined();
+    expect(() => ruleRollTitle(src, rule({ label: 'Shine', steps: rolls }), labels)).toThrow('Rule "r" has no texts.roll');
   });
 
   it('reports damage rolls, requested rolls, dice edits, outcome changes and roll modifiers', () => {
     const src = source({ rules: [] });
-    const rule: Rule = { id: 'r', label: 'Rule', trigger: { type: 'action' }, steps: [] };
+    const rule: Rule = { id: 'r', label: 'Rule', trigger: { type: 'action' }, steps: [], texts: { reportTitle: 'Rule' } };
     const ctx = context();
     const total = (value: number) => ({ id: 'r1', roll: { total: value } });
     const result = { status: 'completed', state: ctx.state, reports: [], results: {}, operations: [

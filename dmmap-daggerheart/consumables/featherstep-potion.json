@@ -51,7 +51,8 @@
     "texts": {
      "button": "Featherstep Potion",
      "chatButton": "Featherstep Potion",
-     "roll": "Featherstep Potion"
+     "roll": "Featherstep Potion",
+     "reportTitle": "Featherstep Potion"
     }
    }
   ]

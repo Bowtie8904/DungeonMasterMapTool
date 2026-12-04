@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -70,7 +71,7 @@ class AutomationBatchI4bTest {
     }
 
     private static SourceAutomation.V2 rules(JsonNode automation) {
-        SourceAutomation.Validation validation = SourceAutomation.of(automation).validate("classes", "Trick");
+        SourceAutomation.Validation validation = SourceAutomation.of(TestTexts.filled(automation, "Trick")).validate("classes", "Trick");
         assertTrue(validation.valid(), String.valueOf(validation.problem()));
         return validation.automation();
     }

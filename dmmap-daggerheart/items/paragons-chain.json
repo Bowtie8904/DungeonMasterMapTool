@@ -71,7 +71,9 @@
     ],
     "description": "Only for a roll that directly aligns with the principle focused into the chain.",
     "texts": {
-     "option": "Hope die becomes a d20"
+     "option": "Hope die becomes a d20",
+     "name": "Paragon’s Chain",
+     "applied": "Paragon’s Chain (Hope d20)"
     },
     "presentation": {
      "mergeRollModifier": true,

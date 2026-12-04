@@ -36,7 +36,10 @@
        "expr": "actor.base.traits.Agility"
       }
      }
-    ]
+    ],
+    "texts": {
+     "applied": "Flickerfly Blade - Sharpwing"
+    }
    }
   ]
  }

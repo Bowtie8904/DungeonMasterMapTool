@@ -25,7 +25,9 @@
     ],
     "description": "Only when you utilize the Experience you chose for the relic.",
     "texts": {
-     "option": "+1 to a chosen Experience"
+     "option": "+1 to a chosen Experience",
+     "name": "Honing Relic",
+     "applied": "Honing Relic"
     },
     "presentation": {
      "mergeRollModifier": true,

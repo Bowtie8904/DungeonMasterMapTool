@@ -59,7 +59,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Healing Strike"
+     "chatButton": "Healing Strike",
+     "reportTitle": "Healing Strike"
     }
    }
   ]

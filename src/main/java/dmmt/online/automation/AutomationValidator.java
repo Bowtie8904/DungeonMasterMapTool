@@ -805,6 +805,86 @@ final class AutomationValidator {
         // Task K9: an expression-valued claim limit is evaluated when the run completes, so it reads the run's results.
         if (rule.path("invite").path("maxClaims").isObject())
             value(rule.get("invite").get("maxClaims"), path + "/invite/maxClaims", context, NUMBER);
+        // Task TX2b: every player-visible text of the rule is explicit (checked last, so a rule's other problems are named first).
+        String missing = missingRuleTexts(rule).stream().findFirst().orElse(null);
+        if (missing != null)
+            throw reject("label".equals(missing) ? path + "/label" : path + "/texts/" + missing, "texts", missingTextMessage(missing));
+    }
+
+    private static final Set<String> ROLL_REQUEST_STEPS = Set.of("requestRoll", "requestChatRoll", "requestDamage", "repostRoll");
+    private static final Set<String> APPLIED_STEPS = Set.of("rollModifier", "outgoingDamage");
+
+    /**
+     * Task TX2b ({@code requiredRuleTexts} in validate.ts): the texts a rule must set, by what the app shows of it. {@code label} or a
+     * {@code texts} field name, in the order validate.ts reports them.
+     */
+    public static List<String> requiredRuleTexts(JsonNode rule) {
+        JsonNode trigger = rule.get("trigger");
+        String triggerType = type(trigger);
+        if ("passive".equals(triggerType) || SourceAutomation.isRollRewardRule(rule)) return List.of();
+        if (SourceAutomation.isPassiveRollModifier(rule)) return List.of("applied");
+        List<String> stepTypes = new ArrayList<>();
+        boolean[] repeats = {false};
+        walk(list(rule, "steps"), step -> {
+            stepTypes.add(type(step));
+            // A Duality repeat posts the roll again, titled like a requested roll.
+            if ("dualityDice".equals(type(step)) && "repeat".equals(text(step, "operation"))) repeats[0] = true;
+        });
+        boolean rolls = repeats[0] || stepTypes.stream().anyMatch(ROLL_REQUEST_STEPS::contains);
+        boolean reports = !Js.truthy(rule.path("presentation").get("noReport"));
+        List<String> out = new ArrayList<>(List.of("label"));
+        switch (String.valueOf(triggerType)) {
+            case "action" -> {
+                if (restRule(trigger)) out.add("button");
+                else {
+                    String visibility = text(trigger, "visibility");
+                    if (!"chat".equals(visibility) && !Js.truthy(rule.path("presentation").get("hidden"))) out.add("button");
+                    if ("chat".equals(visibility) || "both".equals(visibility) || "allyDamage".equals(text(trigger, "offer"))) out.add("chatButton");
+                    if (reports) out.add("reportTitle");
+                }
+                if (rolls) out.add("roll");
+            }
+            case "roll" -> {
+                if ("before".equals(text(trigger, "phase"))) {
+                    out.add("name");
+                    out.add("option");
+                    if (stepTypes.stream().anyMatch(APPLIED_STEPS::contains)) out.add("applied");
+                } else {
+                    out.add("chatButton");
+                    if (reports) out.add("reportTitle");
+                }
+                if (rolls) out.add("roll");
+            }
+            case "claim" -> {
+                out.add("chatButton");
+                out.add("reportTitle");
+            }
+            case "event" -> {
+                String event = text(trigger, "event");
+                if ("damage.before".equals(event)) {
+                    out.add("name");
+                    out.add("option");
+                } else if (REST_EVENTS.contains(event)) out.add("button");
+                else if ("rest.reported".equals(event)) out.add("reportTitle");
+            }
+            case "watch" -> out.add("reportTitle");
+            default -> { }
+        }
+        return out;
+    }
+
+    /** The required texts ({@link #requiredRuleTexts}) a rule does not set (blank counts as missing). */
+    public static List<String> missingRuleTexts(JsonNode rule) {
+        return requiredRuleTexts(rule).stream().filter(field -> {
+            JsonNode value = "label".equals(field) ? rule.get("label") : rule.path("texts").get(field);
+            return value == null || !value.isTextual() || Js.trim(value.asText()).isEmpty();
+        }).toList();
+    }
+
+    /** Task TX2b: the message of a rule's missing required text (identical in validate.ts). */
+    static String missingTextMessage(String field) {
+        return "label".equals(field) ? "This rule requires a label: every player-visible text is set explicitly"
+                : "This rule requires texts." + field + ": every player-visible text is set explicitly";
     }
 
     /**

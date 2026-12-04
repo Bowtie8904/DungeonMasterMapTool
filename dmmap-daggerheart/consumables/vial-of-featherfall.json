@@ -40,7 +40,8 @@
           ],
           "description": "For the next 10 minutes.",
           "texts": {
-           "option": "Ignore damage from falling"
+           "option": "Ignore damage from falling",
+           "name": "Featherfall"
           }
          }
         ]

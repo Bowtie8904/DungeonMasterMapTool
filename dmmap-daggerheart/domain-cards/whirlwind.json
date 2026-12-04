@@ -45,6 +45,10 @@
     "description": "Use the attack against other targets within Very Close range; additional adversaries hit take half damage.",
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Whirlwind",
+     "reportTitle": "Whirlwind"
     }
    }
   ]

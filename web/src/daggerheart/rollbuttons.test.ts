@@ -480,7 +480,9 @@ describe('cross-player roll buttons', () => {
     const { host } = hostFor({ forager: c });
     host.sheet = async () => ({ character: c, bus: new SheetBus(), save: Object.assign(() => undefined, { flush: async () => undefined, action }) });
     const message: ChatMessage = { id: 2, ts: 7, fromId: 'player', from: 'Player', actorId: 'forager', text: 'LONG REST\nForager: 1d6 = 6.',
+      // Task TX2b: the host's own option carries its button and report title, as a claim rule does.
       actionBenefits: { options: [{ id: 'foraged-rune', label: 'Forager: Arcane Rune', sourceOnly: true, exclusiveClaim: true,
+        texts: { chatButton: 'Forager: Arcane Rune', reportTitle: 'Forager: Arcane Rune' },
         steps: [{ op: 'inventory', itemId: 'foraged-rune' }] }], actorIds: ['forager'], claimedBy: [], sessionId: 'session', allowSourceOwner: true } };
     const box = rollButtons(message, { ...host, playerId: 'player', sessionId: () => 'session', supportsPartyFeatures: () => true }) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));

@@ -5,6 +5,7 @@ import { convertV1Catalog } from './convert-v1';
 import { CatalogValidationError } from './diagnostics';
 import { CATEGORIES, type Catalog, type Signature, type ValidationOptions } from './schema';
 import { validateCatalog } from './validate';
+import { withTexts } from './test-texts';
 
 const fixtureText = (name: string) => readFileSync(new URL(`../../../src/test/resources/daggerheart/automation-v2/${name}.json`, import.meta.url), 'utf8');
 const fixture = (name: string): unknown => JSON.parse(fixtureText(name));
@@ -20,9 +21,10 @@ const passive = { type: 'passive' };
 function catalog(steps: unknown[] = [], trigger: unknown = action, extra: Record<string, unknown> = {}) {
   return {
     format: 'dmmap-daggerheart', version: 2, category: 'items', label: 'Fixtures',
-    entries: [{ id: 'example', name: 'Example', automation: {
+    // Task TX2b: the rule carries its required texts (filled as the converter writes them), so each case tests only its own problem.
+    entries: [{ id: 'example', name: 'Example', automation: withTexts({
       rules: [{ id: 'use', label: 'Use', trigger, steps, ...extra }],
-    } }],
+    }, 'Example') }],
   };
 }
 function legacy(automation: unknown, category = 'items') {

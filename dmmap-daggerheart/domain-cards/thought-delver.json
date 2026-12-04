@@ -40,7 +40,8 @@
     "texts": {
      "button": "Read surface thoughts",
      "chatButton": "Thought Delver: read surface thoughts",
-     "roll": "Thought Delver: read surface thoughts"
+     "roll": "Thought Delver: read surface thoughts",
+     "reportTitle": "Thought Delver: read surface thoughts"
     },
     "followUp": "action-delve"
    },
@@ -62,7 +63,8 @@
     "texts": {
      "button": "Deeper thoughts: Spellcast",
      "chatButton": "Thought Delver: deeper thoughts Spellcast",
-     "roll": "Thought Delver: deeper thoughts Spellcast"
+     "roll": "Thought Delver: deeper thoughts Spellcast",
+     "reportTitle": "Thought Delver: deeper thoughts Spellcast"
     }
    }
   ],

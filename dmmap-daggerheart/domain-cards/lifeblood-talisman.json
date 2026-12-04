@@ -72,7 +72,11 @@
               "operation": "markedHp",
               "amount": -1
              }
-            ]
+            ],
+            "texts": {
+             "name": "Lifeblood Talisman benefits",
+             "option": "Lifeblood Talisman"
+            }
            }
           ]
          }
@@ -91,7 +95,8 @@
     "texts": {
      "button": "Lifeblood Talisman",
      "chatButton": "Lifeblood Talisman",
-     "roll": "Lifeblood Talisman"
+     "roll": "Lifeblood Talisman",
+     "reportTitle": "Lifeblood Talisman"
     },
     "presentation": {
      "explicitReport": true

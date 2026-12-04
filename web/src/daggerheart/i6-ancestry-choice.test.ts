@@ -23,6 +23,7 @@ import { availableMoves, resolveRest, restChangesAncestry } from './rest';
 import { v2RestQuestions, v2RestRule, type RestAnswers } from './rest-v2';
 import { creationGrant } from './creation-declarations';
 import { ancestryFeatureChoices, replaceAncestry, replacesAncestry, setTransformation, type RulesData } from './rules';
+import { withTexts } from '../automation-v2/test-texts';
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/i6-ancestry-batches.json', import.meta.url));
 const rulesData = (text: (name: string) => string): RulesData => {
@@ -320,7 +321,7 @@ describe('I6 reuse', () => {
     c.ancestry = 'Human';
     c.hp.slots = 6; c.stress.slots = 6;
     replaceAncestry(live.ancestries, c, 'Human');
-    c.inventory.push({ name: 'Mask of Many Faces', type: 'gear', qty: 1, automation: mask as never } as CharacterSheet['inventory'][number]);
+    c.inventory.push({ name: 'Mask of Many Faces', type: 'gear', qty: 1, automation: withTexts(mask, 'Mask of Many Faces') as never } as CharacterSheet['inventory'][number]);
     expect(syncAutomationState(c)).toBeUndefined();
     const run = await runSheet(c, 'Mask of Many Faces', 'wear', [['Faerie']]);
     expect(run.requests[0].options.map(option => option.id)).not.toContain('Human');

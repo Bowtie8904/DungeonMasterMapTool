@@ -3,10 +3,12 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { convertV1Catalog, convertV1Effect, SEND_ROLL_PREEMPTED_BY } from '../automation-v2/convert-v1';
+import { convertV1Effect, SEND_ROLL_PREEMPTED_BY } from '../automation-v2/convert-v1';
 import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import type { Category } from '../automation-v2/schema';
+import { convertedFor } from '../automation-v2/test-texts';
+import type { TextNames } from '../automation-v2/required-texts';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
 import type { Automation } from '../automation-v2/v1-types';
@@ -14,9 +16,9 @@ import { renderSheetView, SheetBus, type RollRequest } from './view';
 
 type Sheet = ReturnType<typeof emptyCharacter>;
 
-function converted(automation: Automation, category: Category = 'classes'): Automation {
-  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'host', name: 'Host', automation }] }).entries[0].automation as unknown as Automation;
+// Task TX3a: the texts are named as the sheet row "Ward" (a class feature, so its origin "Class") shows them.
+function converted(automation: Automation, category: Category = 'classes', names: TextNames = { source: 'Ward', origin: 'Class' }): Automation {
+  return convertedFor<Automation>(automation, category, names);
 }
 
 function character(automation: Automation, version: 1 | 2): Sheet {
@@ -297,7 +299,9 @@ describe('D2-c1 maintained entries completed by sendRoll', () => {
       installFakeDom();
       const raw = spec.host === 'feature' ? entry.features!.find(feature => feature.name === spec.feature)!.automation! : entry.automation!;
       const category: Category = spec.host === 'feature' ? 'classes' : spec.host === 'weapon' ? 'weapons' : spec.host === 'consumable' ? 'consumables' : 'items';
-      const automation = version === 1 ? raw : converted(raw, category);
+      // Task TX3a: named as the row below shows it (a feature row of source "Class", else the entry's name).
+      const automation = version === 1 ? raw : converted(raw, category, spec.host === 'feature' ? { source: spec.feature!, origin: 'Class' }
+        : { source: entry.name });
       const c = character({}, version);
       c.features = [];
       if (spec.host === 'feature') c.features = [{ source: 'Class', name: spec.feature!, text: '', automation }];

@@ -42,7 +42,8 @@
     ],
     "description": "Use after a successful attack with this weapon.",
     "texts": {
-     "chatButton": "Concussive: knock the target back to Far range"
+     "chatButton": "Concussive: knock the target back to Far range",
+     "reportTitle": "Rocket Maul - Concussive: knock the target back to Far range"
     }
    }
   ]

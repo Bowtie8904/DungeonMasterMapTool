@@ -80,6 +80,10 @@
       ],
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Successful Repudiate: stop effect",
+       "reportTitle": "Repudiate - Successful Repudiate: stop effect"
       }
      }
     ],
@@ -209,6 +213,10 @@
       },
       "condition": {
        "expr": "(hasEffect(\"Create Construct\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Construct attack damage",
+       "roll": "Construct attack damage"
       }
      }
     ],

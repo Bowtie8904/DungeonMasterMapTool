@@ -50,7 +50,8 @@
     "texts": {
      "button": "Bloodbath",
      "chatButton": "Bloodbath",
-     "roll": "Bloodbath"
+     "roll": "Bloodbath",
+     "reportTitle": "Bloodbath"
     },
     "invite": {
      "rules": [
@@ -88,7 +89,11 @@
       },
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Bloodbath: mark 1 Stress, clear 1 HP",
+     "reportTitle": "Bloodbath: mark 1 Stress, clear 1 HP"
+    }
    }
   ],
   "presentation": {

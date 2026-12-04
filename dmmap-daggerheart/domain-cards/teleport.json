@@ -44,6 +44,9 @@
     ],
     "presentation": {
      "noReport": true
+    },
+    "texts": {
+     "chatButton": "Teleport"
     }
    },
    {
@@ -65,7 +68,9 @@
     ],
     "description": "Spellcast Roll; takes you and willing targets within Close range.",
     "texts": {
-     "option": "Teleport to a place you know very well"
+     "option": "Teleport to a place you know very well",
+     "name": "Teleport",
+     "applied": "Teleport: know it very well"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -92,7 +97,9 @@
     ],
     "description": "Spellcast Roll; takes you and willing targets within Close range.",
     "texts": {
-     "option": "Teleport to a place you visit frequently"
+     "option": "Teleport to a place you visit frequently",
+     "name": "Teleport",
+     "applied": "Teleport: frequent visits"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -119,7 +126,9 @@
     ],
     "description": "Spellcast Roll; takes you and willing targets within Close range.",
     "texts": {
-     "option": "Teleport to a place you visited only once"
+     "option": "Teleport to a place you visited only once",
+     "name": "Teleport",
+     "applied": "Teleport: visited only once"
     },
     "presentation": {
      "mergeRollModifier": true,

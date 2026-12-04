@@ -75,7 +75,9 @@
     ],
     "description": "Recharge by immersing it in salt water as a downtime move.",
     "texts": {
-     "option": "+1d4 to a Spellcast Roll"
+     "option": "+1d4 to a Spellcast Roll",
+     "name": "Alconite Crystal",
+     "applied": "Alconite Crystal"
     },
     "presentation": {
      "mergeRollModifier": true,

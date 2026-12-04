@@ -68,7 +68,11 @@
       },
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Enter the mist: clear 1 Stress (Hidden)",
+     "reportTitle": "Enter the mist: clear 1 Stress (Hidden)"
+    }
    }
   ]
  }

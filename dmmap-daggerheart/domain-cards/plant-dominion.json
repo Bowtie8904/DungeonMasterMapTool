@@ -41,6 +41,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Plant Dominion",
+     "reportTitle": "Plant Dominion"
     }
    }
   ],

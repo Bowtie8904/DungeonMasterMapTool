@@ -2,7 +2,8 @@
 // half was retired with the v1 engine (task M2); the snapshots hold the transcripts v1 produced.
 import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
+import { convertedFor } from '../automation-v2/test-texts';
+import type { TextNames } from '../automation-v2/required-texts';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { rollTriggerViews, type V2CommitRequest } from '../automation-v2/surfaces';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
@@ -20,9 +21,9 @@ type CatalogEntry = { id: string; name: string; features?: { automation?: Automa
 
 const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '1d8', hands: 1, tier: 1 };
 
-function converted(automation: Automation, category: Category): Automation {
-  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'host', name: 'Host', automation }] }).entries[0].automation as unknown as Automation;
+// Task TX3a: named as the sheet row that holds it shows it.
+function converted(automation: Automation, category: Category, names: TextNames): Automation {
+  return convertedFor<Automation>(automation, category, names);
 }
 
 function catalogEntry(file: string, id: string): CatalogEntry {
@@ -69,7 +70,8 @@ function hostedCharacter(entry: CatalogEntry, host: Host): Sheet {
   const raw = host === 'feature' ? entry.features!.find(feature => feature.automation)!.automation!
     : host === 'attach' ? (entry.automation as unknown as { attach: { automation: Automation } }).attach.automation : entry.automation!;
   const category: Category = host === 'feature' ? 'classes' : host === 'card' ? 'domain-cards' : host === 'weapon' ? 'weapons' : 'items';
-  const automation = converted(raw, category);
+  const automation = converted(raw, category, host === 'feature' ? { source: 'Host', origin: 'Class' }
+    : host === 'attach' ? { source: SWORD.name } : host === 'weapon' ? { source: entry.name } : { source: 'Host' });
   const c = baseCharacter();
   const sword = { ...SWORD };
   if (host === 'feature') c.features = [{ source: 'Class', name: 'Host', text: '', automation }];
@@ -143,7 +145,7 @@ describe('D2-c1 maintained entries completed by the damage-option conversion', (
         installFakeDom();
         const c = baseCharacter();
         c.activeWeapons.push({ ...weapon });
-        const automation = converted(entry.automation!, 'domain-cards');
+        const automation = converted(entry.automation!, 'domain-cards', { source: 'Jump Scare' });
         c.loadout = [{ name: 'Jump Scare', level: 6, domain: 'Dread', type: 'Ability', recall: 1, text: '', automation }];
         expect(syncAutomationState(c)).toBeUndefined();
         const source = weapon.damageType === 'magic' ? 'damage,magicdamage' : 'damage';

@@ -32,7 +32,9 @@
     ],
     "description": "Physical weapon only; apply the coating before the attack.",
     "texts": {
-     "option": "Add a d6 to your next damage roll with the coated weapon"
+     "option": "Add a d6 to your next damage roll with the coated weapon",
+     "name": "Grindletooth Venom",
+     "applied": "Grindletooth Venom"
     },
     "presentation": {
      "mergeRollModifier": true,

@@ -80,7 +80,11 @@
                   "type": "removeEffect",
                   "key": "help-1"
                 }
-              ]
+              ],
+              "texts": {
+                "name": "Help from Helper",
+                "option": "Help an Ally"
+              }
             }
           ]
         }
@@ -167,7 +171,11 @@
                   "type": "removeEffect",
                   "key": "help-2"
                 }
-              ]
+              ],
+              "texts": {
+                "name": "Help from Sorcerer",
+                "option": "Help an Ally"
+              }
             }
           ]
         }
@@ -350,7 +358,12 @@
                   "type": "removeEffect",
                   "key": "help-3"
                 }
-              ]
+              ],
+              "texts": {
+                "name": "Help from Tactician",
+                "option": "Help an Ally",
+                "applied": "Help from Tactician - Help an Ally"
+              }
             }
           ]
         }

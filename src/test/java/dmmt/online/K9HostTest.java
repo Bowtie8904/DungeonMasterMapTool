@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -70,7 +71,7 @@ class K9HostTest {
     void theV2RuleIsHostAppliedAndValid() {
         JsonNode rule = json(V2_ROBES).path("rules").get(0);
         assertTrue(SourceAutomation.isHostWatch(rule));
-        assertTrue(SourceAutomation.of(json(V2_ROBES)).validate("armor", "Candescent Robes").valid());
+        assertTrue(SourceAutomation.of(TestTexts.filled(json(V2_ROBES), "Candescent Robes")).validate("armor", "Candescent Robes").valid());
         // A change with an expression amount, a target or a binding stays the browser's.
         ObjectNode browser = rule.deepCopy();
         ((ObjectNode) browser.path("steps").get(0)).putObject("amount").put("expr", "1");
@@ -94,7 +95,7 @@ class K9HostTest {
                     if ("branch".equals(step.path("type").asText()) && step.path("condition").path("expr").asText().endsWith("== 4"))
                         phase = step.path("then").get(0).path("effect");
         assertNotNull(phase);
-        SourceAutomation.V2 rules = SourceAutomation.of(automation).v2("classes", "Lunar Phases");
+        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(automation, "Lunar Phases")).v2("classes", "Lunar Phases");
         ObjectNode sheet = json("{'hope':{'on':2,'slots':6},'effects':[],'features':[{'name':'Lunar Phases','instanceId':'moon'}]}");
         ObjectNode request = json("{'version':1,'actorId':'witch','rule':'action-roll','label':'Roll Lunar Phases d6',"
                 + "'source':{'key':'moon','name':'Lunar Phases'},'sources':{'moon':{'expected':null,'kind':'feature','name':'Lunar Phases'}},"
@@ -138,7 +139,7 @@ class K9HostTest {
         sheet.putArray("effects");
         sheet.putArray("loadout").addObject().put("instanceId", "c1").put("name", "Conjured Steeds");
         sheets.put("caster", sheet);
-        SourceAutomation.V2 rules = SourceAutomation.of(json(STEEDS)).v2("domain-cards", "Conjured Steeds");
+        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(json(STEEDS), "Conjured Steeds")).v2("domain-cards", "Conjured Steeds");
         return AutomationBatch.apply(request, "caster", sheets, 0, null, Set.of(), (card, spell) -> false, key -> "c1".equals(key) ? rules : null);
     }
 

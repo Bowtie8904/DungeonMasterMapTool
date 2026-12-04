@@ -42,6 +42,7 @@
           "id": "action-mend",
           "label": "Mend",
           "trigger": { "type": "action" },
+          "texts": { "button": "Mend", "reportTitle": "{source} - {label}" },
           "steps": [
             { "type": "spend", "resource": { "track": "hope" }, "amount": 1 },
             { "type": "roll", "dice": { "count": 1, "sides": 4, "bonus": 1 }, "as": "stepRoll0" },
@@ -52,6 +53,7 @@
           "id": "action-release",
           "label": "Release resolve",
           "trigger": { "type": "action" },
+          "texts": { "button": "Release resolve", "reportTitle": "{source} - {label}" },
           "steps": [
             { "type": "let", "as": "reportAmount", "value": { "expr": "max(0, resources[\"resolve\"]) * 2" } },
             { "type": "spend", "resource": { "resource": "resolve" }, "amount": 1 },
@@ -65,6 +67,7 @@
           "description": "Only while guiding others.",
           "presentation": { "mergeRollModifier": true, "optionId": "guide-die", "optionOwnUses": true },
           "trigger": { "type": "roll", "phase": "before", "on": "action", "activation": "optional", "audience": "self", "scope": "any", "defaultOn": false },
+          "texts": { "name": "Resolve", "option": "Guide Die", "applied": "Trail Guide - Resolve - Guide Die" },
           "steps": [
             { "type": "rollModifier", "value": { "expr": "actor.base.proficiency" }, "dice": { "count": 1, "sides": { "expr": "actor.level >= 5 ? (8) : (6)" } } },
             { "type": "spend", "resource": { "resource": "resolve" }, "amount": 1 },
@@ -74,6 +77,7 @@
           "id": "trigger-regroup",
           "label": "Regroup",
           "trigger": { "type": "roll", "phase": "after", "on": "action", "activation": "optional", "audience": "self", "scope": "any" },
+          "texts": { "chatButton": "Regroup", "reportTitle": "{source} - {label}" },
           "condition": { "expr": "(loadoutCount(\"Sage\") >= 2) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))" },
           "steps": [{ "type": "change", "operation": "gain", "resource": { "resource": "resolve" }, "amount": 1 }]
         }]

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -57,7 +58,7 @@ class AutomationBatchPostedRollTest {
     private static final String AFTER = "{\"type\":\"roll\",\"phase\":\"after\",\"on\":\"any\",\"activation\":\"optional\"}";
 
     private static SourceAutomation.V2 rules(String automation) {
-        return SourceAutomation.of(json(automation)).v2("classes", "Trick");
+        return SourceAutomation.of(TestTexts.filled(json(automation), "Trick")).v2("classes", "Trick");
     }
 
     private static ObjectNode sheet() {
@@ -420,8 +421,8 @@ class AutomationBatchPostedRollTest {
         runs.addObject().put("source", "f1").put("rule", "r").put("operations", 1).put("label", "Trick");
         runs.addObject().put("source", "f2").put("rule", "w").put("operations", 1).put("label", "Ward");
         SourceAutomation.V2 trick = rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"bonus\",\"die\":\"hope\",\"value\":1}]"));
-        SourceAutomation.V2 ward = SourceAutomation.of(json("{\"rules\":[{\"id\":\"w\",\"label\":\"Ward\",\"trigger\":" + AFTER
-                + ",\"steps\":[{\"type\":\"rollModifier\",\"value\":2}]}]}")).v2("classes", "Ward");
+        SourceAutomation.V2 ward = SourceAutomation.of(TestTexts.filled(json("{\"rules\":[{\"id\":\"w\",\"label\":\"Ward\",\"trigger\":" + AFTER
+                + ",\"steps\":[{\"type\":\"rollModifier\",\"value\":2}]}]}"), "Ward")).v2("classes", "Ward");
         java.util.function.Function<ObjectNode, AutomationBatch.Result> apply = batch -> {
             Map<String, ObjectNode> sheets = new java.util.LinkedHashMap<>();
             ObjectNode sheet = sheet();
@@ -461,7 +462,7 @@ class AutomationBatchPostedRollTest {
         int[] reads = {0};
         java.util.function.Function<String, SourceAutomation.V2> catalog = key -> {
             reads[0]++;
-            return key.equals("f2") ? SourceAutomation.of(json(wardAutomation)).v2("classes", "Ward") : null;
+            return key.equals("f2") ? SourceAutomation.of(TestTexts.filled(json(wardAutomation), "Ward")).v2("classes", "Ward") : null;
         };
         SourceAutomation.V2 trick = rules(rule(AFTER, "[{\"type\":\"dualityDice\",\"operation\":\"bonus\",\"die\":\"hope\",\"value\":1}]"));
         java.util.function.BiFunction<Integer, int[], ObjectNode> batch = (count, layout) -> {

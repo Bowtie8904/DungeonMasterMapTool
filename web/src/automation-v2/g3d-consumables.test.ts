@@ -16,7 +16,7 @@ import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { settleEffects } from './lifecycle';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
-import type { Automation, Category, Effect, Step } from './schema';
+import type { Automation, Category, Effect, Step } from './schema';
 import type { Automation as V1Automation } from './v1-types';
 
 type Entry = { id: string; name: string; automation?: V1Automation };
@@ -25,7 +25,9 @@ const catalog = (file: string): Entry[] =>
 const entry = (file: string, id: string): Entry => structuredClone(catalog(file).find(item => item.id === id)!);
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3d-conversions.json', import.meta.url));
 
-const convert = (automation: unknown, category: Category = 'consumables'): Automation => convertV1Automation(structuredClone(automation), category, '/automation');
+// Task TX3a: `name` names the converted texts as the row that holds it shows them.
+const convert = (automation: unknown, category: Category = 'consumables', name?: string): Automation =>
+  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), undefined, name, name === undefined ? undefined : { source: name });
 const rule = (automation: Automation, id: string) => automation.rules.find(item => item.id === id)!;
 
 function reason(fn: () => unknown): string {
@@ -123,7 +125,7 @@ describe('G3d portions parity with v1 (Boomberry Jam)', () => {
   const jam = entry('consumables', 'boomberry-jam');
 
   function carry(c: CharacterSheet, qty: number): InventoryItem {
-    const row: InventoryItem = { name: jam.name, type: 'consumable', qty, automation: convert(jam.automation) as unknown as V1Automation };
+    const row: InventoryItem = { name: jam.name, type: 'consumable', qty, automation: convert(jam.automation, 'consumables', jam.name) as unknown as V1Automation };
     c.inventory.push(row);
     syncResources(c);
     expect(syncAutomationState(c)).toBeUndefined();
@@ -177,7 +179,7 @@ describe('G3d selectedAmount', () => {
 
 describe('G3d layerRoll (Confusing Aura)', () => {
   const aura = entry('domain-cards', 'confusing-aura');
-  const converted = convert(aura.automation, 'domain-cards');
+  const converted = convert(aura.automation, 'domain-cards', aura.name);
   const actionRule = rule(converted, 'action-defend');
 
   function carry(layers: number): CharacterSheet {
@@ -266,8 +268,8 @@ describe('G3d castTokens and spentTokenDamage (converted since task Z4: requestR
 
 describe('G3d conversion fixtures (read by the host tests)', () => {
   const converted = () => ({
-    'boomberry-jam': convert(entry('consumables', 'boomberry-jam').automation, 'consumables'),
-    'confusing-aura': convert(entry('domain-cards', 'confusing-aura').automation, 'domain-cards'),
+    'boomberry-jam': convert(entry('consumables', 'boomberry-jam').automation, 'consumables', entry('consumables', 'boomberry-jam').name),
+    'confusing-aura': convert(entry('domain-cards', 'confusing-aura').automation, 'domain-cards', entry('domain-cards', 'confusing-aura').name),
   });
 
   it('pins the converted maintained entries', () => {
@@ -307,7 +309,7 @@ describe('G3d batches for the host (read by OnlineSessionServerTest)', () => {
 
   function jamSheet(qty: number, pool: number): CharacterSheet {
     const c = sheet();
-    c.inventory.push({ name: jam.name, type: 'consumable', qty, automation: convert(jam.automation) as unknown as V1Automation });
+    c.inventory.push({ name: jam.name, type: 'consumable', qty, automation: convert(jam.automation, 'consumables', jam.name) as unknown as V1Automation });
     syncResources(c);
     c.resources = { jam_portions: pool };
     expect(syncAutomationState(c)).toBeUndefined();
@@ -316,7 +318,7 @@ describe('G3d batches for the host (read by OnlineSessionServerTest)', () => {
 
   function auraSheet(layers: number): CharacterSheet {
     const c = sheet();
-    const converted = convert(aura.automation, 'domain-cards');
+    const converted = convert(aura.automation, 'domain-cards', aura.name);
     c.features.push({ source: 'Class', name: aura.name, text: '', automation: converted as unknown as V1Automation });
     c.resources = { 'aura-layers': layers };
     const applied = rule(converted, 'trigger-activate').steps.find(step => step.type === 'applyEffect') as Extract<Step, { type: 'applyEffect' }>;

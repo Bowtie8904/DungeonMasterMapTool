@@ -39,7 +39,10 @@
         "type": "rerollRestDie",
         "keep": "higher"
        }
-      ]
+      ],
+      "texts": {
+       "reportTitle": "Duneborne - Oasis - Reroll downtime die"
+      }
      }
     ]
    }

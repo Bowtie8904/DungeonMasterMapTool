@@ -110,7 +110,11 @@
          }
         }
        }
-      ]
+      ],
+      "texts": {
+       "button": "Aid of the Spirits",
+       "reportTitle": "Summoner - Aid of the Spirits"
+      }
      }
     ]
    }
@@ -209,7 +213,11 @@
          "expr": "actor.tier"
         }
        }
-      ]
+      ],
+      "texts": {
+       "button": "Summon Entities",
+       "reportTitle": "Summoner - Summon Entity - Summon Entities"
+      }
      },
      {
       "id": "action-command",
@@ -224,7 +232,12 @@
         "trait": "spellcast",
         "as": "actionRoll"
        }
-      ]
+      ],
+      "texts": {
+       "button": "Command entity",
+       "reportTitle": "Summoner - Summon Entity - Command entity",
+       "roll": "Command entity"
+      }
      }
     ],
     "presentation": {
@@ -294,7 +307,11 @@
          }
         }
        }
-      ]
+      ],
+      "texts": {
+       "button": "Expend Fate Spirit",
+       "reportTitle": "Summoner - First Circle - Fate Spirit - Expend Fate Spirit"
+      }
      }
     ]
    }

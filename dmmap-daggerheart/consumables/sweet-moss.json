@@ -37,7 +37,10 @@
       "type": "consumeItem",
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "button": "consume: clear 1d10 HP (uses 1)"
+    }
    },
    {
     "id": "rest-stress",
@@ -70,7 +73,10 @@
       "type": "consumeItem",
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "button": "consume: clear 1d10 Stress (uses 1)"
+    }
    }
   ]
  }

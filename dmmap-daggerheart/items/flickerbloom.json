@@ -29,7 +29,9 @@
     ],
     "description": "If you fail the roll, mark a Stress.",
     "texts": {
-     "option": "Advantage on reaction rolls against temporal anomalies"
+     "option": "Advantage on reaction rolls against temporal anomalies",
+     "name": "Flickerbloom",
+     "applied": "Flickerbloom"
     },
     "presentation": {
      "mergeRollModifier": true,

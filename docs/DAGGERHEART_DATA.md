@@ -403,6 +403,18 @@ A v2 automation block is `{ "rules": [...], "notes"?, "texts"?, "presentation"? 
   the event triggers listed in the schema reference.
 - `condition` is a boolean or `{ "expr": "..." }` in the safe expression language (no JavaScript).
 - `steps` run in order; a step can publish a result (`"as": "name"`) that later steps read as `results.name`.
+- **Required texts.** Every text the app shows of a rule is set in the rule; nothing falls back to the rule's label or the
+  entry's name, and an entry missing one fails validation (code `texts`). What a rule must set depends on its trigger:
+  every rule except a passive rule, a passive roll modifier and a roll reward bonus needs a `label`; a sheet action
+  `texts.button` and (unless `presentation.noReport`) `texts.reportTitle`, plus `texts.chatButton` when the chat offers it
+  (`visibility` `chat`/`both`, `offer: "allyDamage"`); a downtime/rest action or rest-event rule `texts.button`; a rule
+  that requests or reposts a roll `texts.roll`; a before-roll option `texts.name` and `texts.option`, plus `texts.applied`
+  when it adds a roll modifier or outgoing damage; a passive roll modifier `texts.applied`; an after-roll rule
+  `texts.chatButton` and (unless `noReport`) `texts.reportTitle`; a claim `texts.chatButton` and `texts.reportTitle`; a
+  `damage.before` rule `texts.name` and `texts.option`; a watch or `rest.reported` rule `texts.reportTitle`. Write the
+  text players should see, literally (the entry's own name rather than `{source}`), e.g. `"reportTitle": "Ranger - Hold
+  Them Off"`. An entry-level `texts.reportTitle` is not read. The full table is in AUTOMATION_V2_SCHEMA.md, "Required texts
+  (TX2b)"; converting a v1 entry (`npm run automation:migrate-data`, the loader's conversion mode) writes them for you.
 
 Common building blocks, taken from maintained entries:
 

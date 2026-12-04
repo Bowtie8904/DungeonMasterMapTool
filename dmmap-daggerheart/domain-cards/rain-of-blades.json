@@ -32,7 +32,8 @@
     "texts": {
      "button": "Spellcast roll",
      "chatButton": "Rain of Blades: Spellcast roll",
-     "roll": "Rain of Blades: Spellcast roll"
+     "roll": "Rain of Blades: Spellcast roll",
+     "reportTitle": "Rain of Blades: Spellcast roll"
     }
    },
    {
@@ -66,6 +67,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Rain of Blades: roll d8+2 magic damage",
+     "roll": "Rain of Blades: roll d8+2 magic damage"
     }
    }
   ],

@@ -14,6 +14,7 @@ import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v
 import { RESOURCE_READ_ONLY } from '../automation-v2/widgets';
 import type { RollMessage, RollSource } from '../protocol';
 import { renderLogEntry } from '../chat';
+import { withTexts } from '../automation-v2/test-texts';
 
 // One configured feature from the reviewed conversion fixture, rendered by the generic v2 surfaces and by the
 // v1 sheet code, must look and behave the same. The v2 path has no feature-specific view code.
@@ -195,8 +196,10 @@ describe('configured v2 roll option in the roll dialog', () => {
 
     expect(v2.rolls).toHaveLength(1);
     const v2Part = v2.rolls[0].contributions!.find(part => part.label.includes('Guide Die'))!;
+    // Task TX3a: the label is the fixture's texts.applied, written with the class as origin as a class feature row shows it (this
+    // fake row's source "Class" names no class).
     // v1's contribution and label.
-    expect(v2Part).toEqual({ label: 'Class - Resolve - Guide Die', expression: '1+1d6', rollSource: { name: 'Resolve',
+    expect(v2Part).toEqual({ label: 'Trail Guide - Resolve - Guide Die', expression: '1+1d6', rollSource: { name: 'Resolve',
       text: 'An original fixture for resource, cost, limit and roll contracts.', source: 'Class' } });
     expect(v2.rolls[0].expression.endsWith('+1+1d6')).toBe(true);
     expect(v2.rolls[0].label).toBe('Agility');
@@ -251,7 +254,7 @@ function customSheet(rules: Rule[], setup: (c: CharacterSheet) => void = () => u
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   setup(c);
-  c.features = [{ source: 'Class', name: 'Drills', text: 'Test feature.', automation: { rules } as unknown as Automation }];
+  c.features = [{ source: 'Class', name: 'Drills', text: 'Test feature.', automation: withTexts({ rules }, 'Drills', 'Class') as unknown as Automation }];
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
@@ -1522,8 +1525,8 @@ describe('F1 with G2a and N1: posted-roll changes and shared pools through the h
   it('commits two automatic triggers changing the same roll as one batch, with one run per rule', async () => {
     const { body } = installFakeDom();
     const c = customSheet([chargePool, afterRule('autoBoost', 'Auto boost', [spendCharge, { type: 'rollModifier', value: 1 }], 'automatic')]);
-    c.features.push({ source: 'Class', name: 'Ward', text: '', automation: { rules: [
-      afterRule('autoSwap', 'Auto swap', [{ type: 'dualityDice', operation: 'swap' }], 'automatic')] } as unknown as Automation });
+    c.features.push({ source: 'Class', name: 'Ward', text: '', automation: withTexts({ rules: [
+      afterRule('autoSwap', 'Auto swap', [{ type: 'dualityDice', operation: 'swap' }], 'automatic')] }, 'Ward', 'Class') as unknown as Automation });
     expect(syncAutomationState(c)).toBeUndefined();
     const host = hosted([ok]);
     const bus = new SheetBus();

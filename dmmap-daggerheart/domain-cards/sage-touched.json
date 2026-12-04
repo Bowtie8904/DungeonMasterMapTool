@@ -45,6 +45,11 @@
     },
     "condition": {
      "expr": "(loadoutCount(\"Sage\") >= 4)"
+    },
+    "texts": {
+     "name": "Sage-Touched",
+     "option": "Sage-Touched: natural environment",
+     "applied": "Sage-Touched: natural environment"
     }
    },
    {
@@ -78,6 +83,11 @@
     },
     "condition": {
      "expr": "(loadoutCount(\"Sage\") >= 4)"
+    },
+    "texts": {
+     "name": "Sage-Touched",
+     "option": "Sage-Touched: double Agility",
+     "applied": "Sage-Touched: double Agility"
     }
    },
    {
@@ -111,6 +121,11 @@
     },
     "condition": {
      "expr": "(loadoutCount(\"Sage\") >= 4)"
+    },
+    "texts": {
+     "name": "Sage-Touched",
+     "option": "Sage-Touched: double Instinct",
+     "applied": "Sage-Touched: double Instinct"
     }
    }
   ]

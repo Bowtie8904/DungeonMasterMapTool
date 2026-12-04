@@ -80,7 +80,11 @@
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Banish: roll difficulty",
+     "reportTitle": "Banish: roll difficulty"
+    }
    }
   ],
   "presentation": {

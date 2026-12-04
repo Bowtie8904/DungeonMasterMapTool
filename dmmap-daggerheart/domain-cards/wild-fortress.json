@@ -72,6 +72,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Grow Wild Fortress",
+     "reportTitle": "Wild Fortress - Grow Wild Fortress"
     }
    }
   ],

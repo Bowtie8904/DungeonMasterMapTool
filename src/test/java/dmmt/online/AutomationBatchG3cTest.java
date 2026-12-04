@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.SourceAutomation;
@@ -33,7 +34,7 @@ class AutomationBatchG3cTest {
                {"type":"change","operation":"gain","resource":{"track":"hope"},"amount":1,"target":{"expr":"event.claim.source"}}]}]""";
 
     private static SourceAutomation.V2 rules() {
-        return SourceAutomation.of(json("{\"rules\":" + RULES + "}")).v2("domain-cards", "Share");
+        return SourceAutomation.of(TestTexts.filled(json("{\"rules\":" + RULES + "}"), "Share")).v2("domain-cards", "Share");
     }
 
     private static ObjectNode sheet(int stress, int hope) {

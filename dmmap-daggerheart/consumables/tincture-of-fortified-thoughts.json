@@ -92,7 +92,8 @@
           "description": "Reaction Rolls only; on a failure you can mark 2 Stress to succeed instead.",
           "texts": {
            "option": "Advantage against effects that change your state of mind",
-           "applied": "{source} - Fortified Thoughts"
+           "applied": "{source} - Fortified Thoughts",
+           "name": "Fortified Thoughts"
           },
           "presentation": {
            "mergeRollModifier": true,

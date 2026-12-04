@@ -61,7 +61,8 @@
           "description": "Boost off an ally within Close range; target within Far range.",
           "texts": {
            "name": "Boost",
-           "option": "Advantage on an aerial attack"
+           "option": "Advantage on an aerial attack",
+           "applied": "Boost attack - Boost: aerial attack advantage"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -110,7 +111,8 @@
           "description": "Only the prepared aerial attack; discard this effect if it misses.",
           "texts": {
            "name": "Boost",
-           "option": "Add a d10 to the aerial attack's damage"
+           "option": "Add a d10 to the aerial attack's damage",
+           "applied": "Boost damage - Boost: aerial attack damage"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -125,7 +127,8 @@
     "texts": {
      "button": "Prepare aerial attack",
      "chatButton": "Boost: prepare aerial attack",
-     "roll": "Boost: prepare aerial attack"
+     "roll": "Boost: prepare aerial attack",
+     "reportTitle": "Boost: prepare aerial attack"
     }
    },
    {

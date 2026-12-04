@@ -31,7 +31,8 @@ class SourceAutomationTest {
     private static final JsonNode V1 = json("""
             {"modifiers":[{"stat":"proficiency","value":1}],"reloading":{"dice":"1d6","fail":1}}""");
 
-    private static final JsonNode V2 = json("""
+    // Task TX2b: the rules carry their required texts (TestTexts), as the converter writes them.
+    private static final JsonNode V2 = TestTexts.filled(json("""
             {"rules":[
               {"id":"limits","trigger":{"type":"passive"},"steps":[
                 {"type":"counter","id":"source","max":1,"per":"rest"},
@@ -43,7 +44,7 @@ class SourceAutomationTest {
               {"id":"stance","label":"Take a stance","trigger":{"type":"action"},"steps":[
                 {"type":"branch","condition":true,"then":[
                   {"type":"setMode","group":"stance","mode":"guard","effect":
-                    {"key":"guard","name":"Guard","kind":"buff","duration":"manual","stacking":"stack"}}]}]}]}""");
+                    {"key":"guard","name":"Guard","kind":"buff","duration":"manual","stacking":"stack"}}]}]}]}"""), "Stance");
 
     @Test
     void classifiesEachSourceWithoutConverting() {
@@ -154,7 +155,7 @@ class SourceAutomationTest {
                     {"min":4,"text":"High","steps":[
                       {"type":"branch","condition":true,"then":[],"else":[
                         {"type":"setMode","group":"stance","mode":"guard","effect":%1$s}]}]}]}]}]}""".formatted(effect));
-        SourceAutomation.Validation validation = SourceAutomation.of(nested).validate("classes", "Shift");
+        SourceAutomation.Validation validation = SourceAutomation.of(TestTexts.filled(nested, "Shift")).validate("classes", "Shift");
         assertTrue(validation.valid(), validation.problem());
         assertEquals(List.of("form", "stance"), List.copyOf(validation.automation().declarations().modeGroups()));
         assertEquals(List.of(), validation.automation().resources());

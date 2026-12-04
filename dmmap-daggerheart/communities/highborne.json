@@ -31,7 +31,9 @@
       ],
       "description": "Only when consorting with nobles, negotiating prices, or leveraging your reputation.",
       "texts": {
-       "option": "Advantage with nobles, prices and reputation"
+       "option": "Advantage with nobles, prices and reputation",
+       "name": "Privilege",
+       "applied": "Highborne - Privilege"
       },
       "presentation": {
        "mergeRollModifier": true,

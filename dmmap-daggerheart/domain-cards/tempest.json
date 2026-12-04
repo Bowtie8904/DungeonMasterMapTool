@@ -35,6 +35,10 @@
       },
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Blizzard damage",
+       "roll": "Blizzard damage"
       }
      }
     ]
@@ -73,6 +77,10 @@
       },
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Hurricane damage",
+       "roll": "Hurricane damage"
       }
      }
     ]
@@ -111,6 +119,10 @@
       },
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Sandstorm damage",
+       "roll": "Sandstorm damage"
       }
      }
     ]
@@ -210,6 +222,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Blizzard damage",
+     "roll": "Blizzard damage"
     }
    },
    {
@@ -240,6 +256,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Hurricane damage",
+     "roll": "Hurricane damage"
     }
    },
    {
@@ -270,6 +290,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Sandstorm damage",
+     "roll": "Sandstorm damage"
     }
    }
   ],

@@ -54,7 +54,11 @@
       },
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Within Very Close range: clear 1 Stress",
+     "reportTitle": "Within Very Close range: clear 1 Stress"
+    }
    }
   ]
  }

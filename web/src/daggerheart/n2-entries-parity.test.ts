@@ -6,7 +6,8 @@
 import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadCatalogSources } from '../automation-v2/catalog';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
+import { convertedFor } from '../automation-v2/test-texts';
+import type { TextNames } from '../automation-v2/required-texts';
 import type { Category } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { FakeElement, installFakeDom, openDialog, settle } from '../automation-v2/test-dom';
@@ -31,12 +32,9 @@ const entryOf = (file: string, id: string): Entry => {
   return entry;
 };
 
-function converted(automation: Automation, category: Category): Automation {
-  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'host', name: 'Host', automation }] }).entries[0].automation as unknown as Automation;
-}
-const pick = (automation: Automation | undefined, category: Category) =>
-  automation && converted(structuredClone(automation), category);
+// Task TX3a: named as the sheet row that holds it shows it.
+const pick = (automation: Automation | undefined, category: Category, names: TextNames) =>
+  automation && convertedFor<Automation>(structuredClone(automation), category, names);
 
 function baseSheet(): Sheet {
   const c = emptyCharacter('Hero');
@@ -116,7 +114,7 @@ async function playConsumable(id: string, setup: (c: Sheet) => void, amount?: st
   const entry = entryOf('consumables.json', id);
   const c = baseSheet();
   setup(c);
-  c.inventory = [{ name: entry.name, type: 'consumable', qty: 2, automation: pick(entry.automation, 'consumables') }];
+  c.inventory = [{ name: entry.name, type: 'consumable', qty: 2, automation: pick(entry.automation, 'consumables', { source: entry.name }) }];
   expect(syncAutomationState(c)).toBeUndefined();
   const ui = render(c);
   await settle();
@@ -164,7 +162,8 @@ describe('N2 gold core track', () => {
     const c = baseSheet();
     c.gold = gold;
     const weapon = SCYTHE();
-    c.activeWeapons = [{ ...weapon, automation: pick(entry.automation, 'weapons') }];
+    c.activeWeapons = [{ ...weapon, automation: pick(entry.automation, 'weapons', { source: weapon.name,
+      ...weapon.feature && { passive: `${weapon.name} - ${weapon.feature.name}` } }) }];
     expect(syncAutomationState(c)).toBeUndefined();
     const ui = render(c);
     await settle();
@@ -206,7 +205,7 @@ describe('N2 pool binding: Venomancer spends the poison tokens Toxic Concoctions
     const foundation = entryOf('classes.json', 'assassin-poisoners-guild-foundation');
     const feature = (entry: Entry, name: string) => {
       const found = entry.features!.find(item => item.name === name)!;
-      return { source: 'Subclass', name, text: '', automation: pick(found.automation, 'classes') };
+      return { source: 'Subclass', name, text: '', automation: pick(found.automation, 'classes', { source: name, origin: 'Subclass' }) };
     };
     const c = baseSheet();
     c.features = [feature(foundation, 'Toxic Concoctions'), feature(mastery, 'Venomancer')];
@@ -245,7 +244,7 @@ describe('N2 roll-option selector identity: Signature Move', () => {
   function signatureCard(): DomainCard {
     const entry = entryOf('domain-cards.json', 'signature-move');
     return { name: entry.name, level: 1, domain: 'Valor', type: 'Ability', recall: 0, text: '',
-      automation: pick(entry.automation, 'domain-cards') } as unknown as DomainCard;
+      automation: pick(entry.automation, 'domain-cards', { source: entry.name }) } as unknown as DomainCard;
   }
 
   function sheetWith(borrowed: boolean): Sheet {

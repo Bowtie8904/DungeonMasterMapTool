@@ -105,6 +105,7 @@
       "properties": { "parameters": { "$ref": "#/$defs/parameters" }, "output": { "$ref": "#/$defs/valueType" } }
     },
     "texts": {
+      "description": "Player-visible texts of a rule. Which of them (and a label) a rule must set depends on its trigger: semantic validation, code texts, see docs/AUTOMATION_V2_SCHEMA.md \"Required texts (TX2b)\". An automation-level texts.reportTitle is not read.",
       "type": "object", "additionalProperties": false,
       "properties": {
         "button": { "$ref": "#/$defs/text" }, "blocked": { "$ref": "#/$defs/text" },

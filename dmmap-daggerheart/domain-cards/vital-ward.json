@@ -64,7 +64,8 @@
           ],
           "description": "Ends when you leave the circle or mark 2 or more HP.",
           "texts": {
-           "option": "Resist physical damage within the circle"
+           "option": "Resist physical damage within the circle",
+           "name": "Vital Ward"
           }
          }
         ]
@@ -73,7 +74,8 @@
      }
     ],
     "texts": {
-     "button": "Physical resistance"
+     "button": "Physical resistance",
+     "reportTitle": "Vital Ward: physical resistance"
     },
     "invite": {
      "rules": [
@@ -137,7 +139,8 @@
           ],
           "description": "Ends when you leave the circle or mark 2 or more HP.",
           "texts": {
-           "option": "Resist magic damage within the circle"
+           "option": "Resist magic damage within the circle",
+           "name": "Vital Ward"
           }
          }
         ]
@@ -146,7 +149,8 @@
      }
     ],
     "texts": {
-     "button": "Magic resistance"
+     "button": "Magic resistance",
+     "reportTitle": "Vital Ward: magic resistance"
     },
     "invite": {
      "rules": [
@@ -204,7 +208,11 @@
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Enter Vital Ward (physical)",
+     "reportTitle": "Enter Vital Ward (physical)"
+    }
    },
    {
     "id": "action-magic-claim-enter",
@@ -256,7 +264,11 @@
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Enter Vital Ward (magic)",
+     "reportTitle": "Enter Vital Ward (magic)"
+    }
    }
   ]
  }

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -34,7 +35,7 @@ class AutomationBatchG3b2Test {
                {"type":"applyEffect","effect":{"key":"Cry","name":"Cry","kind":"buff","duration":"scene","stacking":"replaceSource"}}]}]""";
 
     private static SourceAutomation.V2 rules() {
-        return SourceAutomation.of(json("{\"rules\":" + RULES + "}")).v2("domain-cards", "Battle Cry");
+        return SourceAutomation.of(TestTexts.filled(json("{\"rules\":" + RULES + "}"), "Battle Cry")).v2("domain-cards", "Battle Cry");
     }
 
     private static ObjectNode sheet(String card) {

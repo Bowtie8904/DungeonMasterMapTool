@@ -202,7 +202,8 @@
                   ],
                   "description": "Until the end of the scene; then make a death move.",
                   "texts": {
-                   "option": "Immune to all damage"
+                   "option": "Immune to all damage",
+                   "name": "Invincible"
                   }
                  }
                 ]

@@ -65,7 +65,8 @@
     "texts": {
      "button": "Attack: Spellcast roll",
      "chatButton": "Towering Stalk: attack Spellcast roll",
-     "roll": "Towering Stalk: attack Spellcast roll"
+     "roll": "Towering Stalk: attack Spellcast roll",
+     "reportTitle": "Towering Stalk: attack Spellcast roll"
     }
    },
    {
@@ -98,6 +99,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Towering Stalk: roll d8 physical damage",
+     "roll": "Towering Stalk: roll d8 physical damage"
     }
    }
   ],

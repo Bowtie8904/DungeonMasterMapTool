@@ -88,7 +88,8 @@
       "texts": {
        "button": "Patron’s Mantle",
        "chatButton": "Patron’s Mantle",
-       "roll": "Patron’s Mantle"
+       "roll": "Patron’s Mantle",
+       "reportTitle": "Pact Of The Endless - Patron’s Mantle"
       }
      },
      {
@@ -114,7 +115,9 @@
       ],
       "description": "Only action rolls to intimidate a target while the mantle is active.",
       "texts": {
-       "option": "Advantage to intimidate while cloaked in your Patron's aspect"
+       "option": "Advantage to intimidate while cloaked in your Patron's aspect",
+       "name": "Patron’s Mantle",
+       "applied": "Pact Of The Endless - Patron’s Mantle"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -291,7 +294,8 @@
       "texts": {
        "button": "Deathless Embrace",
        "chatButton": "Deathless Embrace",
-       "roll": "Deathless Embrace"
+       "roll": "Deathless Embrace",
+       "reportTitle": "Pact Of The Endless - Deathless Embrace"
       },
       "presentation": {
        "explicitReport": true

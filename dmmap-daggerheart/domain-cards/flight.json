@@ -112,7 +112,8 @@
           "description": "You descend after the last token.",
           "texts": {
            "option": "Spend a Flight token on an action roll while flying",
-           "applied": "{source} - Action while flying"
+           "applied": "{source} - Action while flying",
+           "name": "Flight"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -126,6 +127,9 @@
     ],
     "presentation": {
      "noReport": true
+    },
+    "texts": {
+     "chatButton": "Flight"
     }
    }
   ],

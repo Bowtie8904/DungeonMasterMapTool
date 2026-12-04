@@ -21,7 +21,8 @@ import { automationKind } from '../automation-v2/catalog';
 import { holdBackRuleReason } from '../automation-v2/hold-back';
 import { isObject, type Diagnostic } from '../automation-v2/diagnostics';
 import type { Automation } from '../automation-v2/v1-types';
-import type { CharacterSheet } from './data';
+import type { CharacterSheet, Feature } from './data';
+import { featureRollOrigin } from './engine';
 import { loadCompendiumFile } from './catalog-loader';
 import type { CompendiumFile } from './compendium';
 
@@ -105,18 +106,23 @@ function eligible(row: Row, names: ReadonlySet<string>): boolean {
   return hasV1(row.automation) || spells.some(spell => hasV1(spell.automation));
 }
 
-function convert(category: string, nested: boolean, row: Row): Conversion {
+/**
+ * `origin` (task TX3a) is the origin the sheet shows a class or heritage feature row with (`featureRollOrigin`): the conversion
+ * writes the row's texts with it, as the sheet titled them.
+ */
+function convert(category: string, nested: boolean, row: Row, origin?: string): Conversion {
   const spells = Array.isArray(row.spells) ? row.spells : [];
   const sources = { name: row.name, ...row.automation !== undefined && { automation: row.automation },
     ...spells.length && { spells: spells.map(spell => ({ name: spell.name, ...spell.automation !== undefined && { automation: spell.automation } })) } };
-  const key = `${category}\u0000${nested}\u0000${JSON.stringify(sources)}`;
+  const key = `${category}\u0000${nested}\u0000${origin ?? ''}\u0000${JSON.stringify(sources)}`;
   const cached = cache.get(key);
   if (cached) return cached;
   let result: Conversion;
   const held = holdBackRuleReason(sources);
   if (held) result = { status: 'held', reason: held };
   else {
-    const entry = nested ? { id: 'stored-copy', name: 'Stored copy', features: [sources] } : { id: 'stored-copy', ...sources };
+    // A nested row is a feature of its origin (without one, of an entry of its own name, which names no origin).
+    const entry = nested ? { id: 'stored-copy', name: origin || row.name, features: [sources] } : { id: 'stored-copy', ...sources };
     const load = loadCompendiumFile({ format: 'dmmap-daggerheart', version: 1, category, label: category, entries: [entry] }, category, { convert: true });
     const blocked = load.sources.filter(source => source.status !== 'converted' && source.status !== 'v2');
     if (blocked.length) {
@@ -168,7 +174,7 @@ export function convertStoredCopies(c: CharacterSheet, files: readonly Compendiu
     const rows = (Array.isArray(value) ? value : isObject(value) ? [value] : []) as Row[];
     for (const row of rows) {
       if (!isObject(row) || !eligible(row, names)) continue;
-      const result = convert(category(row), nested, row);
+      const result = convert(category(row), nested, row, nested && typeof row.source === 'string' ? featureRollOrigin(c, row as unknown as Feature) : undefined);
       out.push({ list, name: row.name as string, status: result.status, ...result.reason !== undefined && { reason: result.reason },
         ...result.diagnostics !== undefined && { diagnostics: result.diagnostics } });
       if (result.status !== 'converted') continue;

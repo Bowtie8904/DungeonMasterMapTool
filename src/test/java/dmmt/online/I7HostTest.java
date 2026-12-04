@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -53,7 +54,8 @@ class I7HostTest {
     private static ArrayNode feature(String name, JsonNode automation) {
         ArrayNode features = MAPPER.createArrayNode();
         features.addObject().put("source", "Subclass").put("name", name).put("text", "").put("instanceId", "i7-" + name.hashCode())
-                .set("automation", automation.deepCopy());
+                // Task TX2b: the pinned conversion carries no names, so its rules get their required texts here.
+                .set("automation", TestTexts.filled(automation, name));
         return features;
     }
 

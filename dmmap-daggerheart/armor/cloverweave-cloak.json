@@ -64,7 +64,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Fortune-Favored: failure with Hope becomes success with Fear"
+     "chatButton": "Fortune-Favored: failure with Hope becomes success with Fear",
+     "reportTitle": "Cloverweave Cloak - Fortune-Favored: failure with Hope becomes success with Fear"
     },
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (event.roll.hasDuality && !event.roll.critical)"

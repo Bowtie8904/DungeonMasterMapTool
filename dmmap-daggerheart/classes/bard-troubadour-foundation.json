@@ -70,7 +70,8 @@
       "texts": {
        "button": "Relaxing Song",
        "chatButton": "Relaxing Song",
-       "roll": "Relaxing Song"
+       "roll": "Relaxing Song",
+       "reportTitle": "Troubadour - Relaxing Song"
       },
       "invite": {
        "rules": [
@@ -93,7 +94,11 @@
         },
         "amount": 1
        }
-      ]
+      ],
+      "texts": {
+       "chatButton": "Within Close range: clear 1 HP",
+       "reportTitle": "Within Close range: clear 1 HP"
+      }
      }
     ]
    }
@@ -133,7 +138,8 @@
       "texts": {
        "button": "Epic Song",
        "chatButton": "Epic Song",
-       "roll": "Epic Song"
+       "roll": "Epic Song",
+       "reportTitle": "Troubadour - Epic Song"
       }
      }
     ],
@@ -185,7 +191,8 @@
       "texts": {
        "button": "Heartbreaking Song",
        "chatButton": "Heartbreaking Song",
-       "roll": "Heartbreaking Song"
+       "roll": "Heartbreaking Song",
+       "reportTitle": "Troubadour - Heartbreaking Song"
       },
       "invite": {
        "rules": [
@@ -208,7 +215,11 @@
         },
         "amount": 1
        }
-      ]
+      ],
+      "texts": {
+       "chatButton": "Within Close range: gain 1 Hope",
+       "reportTitle": "Within Close range: gain 1 Hope"
+      }
      }
     ]
    }

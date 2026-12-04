@@ -63,7 +63,8 @@
       "texts": {
        "button": "Rogue’s Dodge",
        "chatButton": "Rogue’s Dodge",
-       "roll": "Rogue’s Dodge"
+       "roll": "Rogue’s Dodge",
+       "reportTitle": "Rogue - Rogue’s Dodge"
       }
      }
     ]
@@ -104,7 +105,9 @@
       ],
       "description": "Successful attack while Cloaked or while an ally is within Melee range of the target.",
       "texts": {
-       "option": "Add d6s equal to your tier to damage"
+       "option": "Add d6s equal to your tier to damage",
+       "name": "Sneak Attack",
+       "applied": "Rogue - Sneak Attack"
       },
       "presentation": {
        "mergeRollModifier": true,

@@ -35,7 +35,10 @@
            "defaultOn": true
           },
           "texts": {
-           "optionNote": "ready - already used up"
+           "optionNote": "ready - already used up",
+           "name": "Foraged Arcane Rune",
+           "option": "prepared",
+           "applied": "Foraged Arcane Rune - prepared"
           },
           "presentation": {
            "mergeRollModifier": true,

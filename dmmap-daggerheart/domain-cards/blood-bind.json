@@ -52,6 +52,10 @@
     "description": "Target becomes Restrained and Vulnerable; spotlight damage and termination are table-managed.",
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Blood Bind: mark Stress",
+     "reportTitle": "Blood Bind - Successful Blood Bind: mark Stress"
     }
    }
   ]

@@ -247,7 +247,9 @@ describe('Duneborne\'s Oasis: a rest report reroll (task Z2)', () => {
     const oasis = sources.find(item => item.name === 'Oasis')!;
     expect(oasis.automation.rules.find(rule => rule.id === 'rest-reroll')).toEqual({ id: 'rest-reroll', label: 'Reroll downtime die',
       trigger: { type: 'event', event: 'rest.reported', activation: 'optional' },
-      steps: [{ type: 'use', counter: 'source' }, { type: 'rerollRestDie', keep: 'higher' }] });
+      steps: [{ type: 'use', counter: 'source' }, { type: 'rerollRestDie', keep: 'higher' }],
+      // Task TX3a: its report title, as the chat showed it.
+      texts: { reportTitle: 'Duneborne - Oasis - Reroll downtime die' } });
     const event = { rest: { kind: 'short', die: { index: 1, expression: '1d4+2', value: 4 } } };
     for (const [face, kept] of [[1, 4], [4, 6]]) {
       const ctx = { ...sheetContext(v2, { sources }), rollDie: () => face };

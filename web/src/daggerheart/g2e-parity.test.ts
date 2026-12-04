@@ -17,9 +17,10 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import { actionButtonText, actionTextVars } from './engine';
 import { attackDamageContext, rerollRequestFor, v2WeaponEffectTag, v2WeaponTag } from './rollbuttons';
 import { postedRoll, v2AutomaticRollTriggers, v2DamageRule, v2FollowUp, v2OptionTag, v2RunAction } from './v2-sheet';
-import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
+import { renderSheetView, SheetBus, type RollRequest as SheetRollRequest } from './view';
 import type { Automation } from '../automation-v2/v1-types';
 
+import { withTexts } from '../automation-v2/test-texts';
 type Entry = { id: string; name: string; domain?: string; text?: string; automation?: Automation; features?: { name: string; automation?: Automation }[] };
 function entry(file: string, id: string): Entry {
   const found = (JSON.parse(v1CatalogText(file)).entries as Entry[]).find(item => item.id === id);
@@ -100,7 +101,7 @@ describe('G2e Thought Delver: followUpAction', () => {
       const source = sheetSources(c).sources[0];
       const followUp = (await bus.v2FollowUp!(source.key, 'action-delve'))!;
       const definition = v1.automation!.actions!.find(action => action.id === 'delve')!;
-      expect(followUp.text).toBe(actionButtonText(definition.texts?.chatButton, definition.label, actionTextVars({ actor: c.name, source: v1.name, action: definition }), ''));
+      expect(followUp.text).toBe(actionButtonText(definition.texts?.chatButton ?? definition.label, actionTextVars({ actor: c.name, source: v1.name, action: definition }), ''));
       // v1's actionBlocker of the follow-up (v1 retired, task M2).
       expect(followUp.blocker ?? null).toBe(spellcast ? null : 'No Spellcast trait is available');
       expect(await v2FollowUp(c, {}, source.key, 'action-use')).toBeUndefined();
@@ -244,7 +245,7 @@ describe('G2e Hallowed Hope: roll order and repeats', () => {
       condition: { expr: 'event.roll.outcome == "fear"' }, steps: [{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: 1 }] }] };
     for (const [extraHope, fearRuns] of [[10, false], [3, true]] as const) {
       installFakeDom();
-      const c = hallowedSheet(2, [{ source: 'Class', name: 'Fear Watch', text: '', automation: watch }] as unknown as CharacterSheet['features']);
+      const c = hallowedSheet(2, [{ source: 'Class', name: 'Fear Watch', text: '', automation: withTexts(watch, 'Fear Watch', 'Class') }] as unknown as CharacterSheet['features']);
       const m = message({ rolls: [3, 7], total: 12, outcome: 'fear', source: `action,trait:Instinct,${hallowedTag}`, breakdown: undefined });
       const commit = vi.fn(async (_request: V2CommitRequest) => true);
       const rollUpdated = vi.fn(async (_m: RollMessage) => ({ ...m, rolls: [Math.max(3, extraHope), 7], total: 12 - 3 + Math.max(3, extraHope),

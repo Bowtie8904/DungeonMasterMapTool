@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -65,7 +66,7 @@ class AutomationBatchTest {
     @Test
     void chainedRunsOfSeveralSourcesCommitTogetherAndNameEachEffectAfterItsOwnSource() {
         Map<String, ObjectNode> sheets = sheets();
-        AutomationBatch.Result result = AutomationBatch.apply(request(), "hero", sheets, 0);
+        AutomationBatch.Result result = AutomationBatch.apply(TestBatches.labeled(request()), "hero", sheets, 0);
         assertEquals(3, sheets.get("hero").path("hope").path("on").asInt());
         var effect = sheets.get("hero").path("effects").get(0);
         assertEquals("Ward", effect.path("source").asText());
@@ -79,7 +80,7 @@ class AutomationBatchTest {
         ((ArrayNode) request.path("operations")).set(1, spend(5, 4));
         Map<String, ObjectNode> sheets = sheets();
         AutomationBatch.Rejection rejection = assertThrows(AutomationBatch.Rejection.class,
-                () -> AutomationBatch.apply(request, "hero", sheets, 0));
+                () -> AutomationBatch.apply(TestBatches.labeled(request), "hero", sheets, 0));
         assertEquals(409, rejection.status());
     }
 
@@ -91,7 +92,7 @@ class AutomationBatchTest {
         first.putArray("lines").add("spent 1 Hope").add("gained Warded");
         first.putObject("rollSource").put("name", "Rally").put("text", "Inspire the party.").put("source", "Class feature");
         reports.addObject().put("title", "Ward").putArray("lines");
-        AutomationBatch.Result result = AutomationBatch.apply(request, "hero", sheets(), 0);
+        AutomationBatch.Result result = AutomationBatch.apply(TestBatches.labeled(request), "hero", sheets(), 0);
         assertEquals(2, result.messages().size());
         assertEquals("Rally", result.messages().getFirst().title());
         assertEquals(List.of("spent 1 Hope", "gained Warded"), result.messages().getFirst().lines());
@@ -100,7 +101,7 @@ class AutomationBatchTest {
 
         ObjectNode silent = request();
         silent.putArray("reports");
-        assertTrue(AutomationBatch.apply(silent, "hero", sheets(), 0).messages().isEmpty());
+        assertTrue(AutomationBatch.apply(TestBatches.labeled(silent), "hero", sheets(), 0).messages().isEmpty());
     }
 
     @Test
@@ -108,11 +109,11 @@ class AutomationBatchTest {
         ObjectNode request = request();
         ((ObjectNode) request.path("sources").path("f-2")).put("name", "");
         // The sheet row is named "Ward", so the declaration itself is refused before any effect could be named after it.
-        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(request, "hero", sheets(), 0)).status());
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(TestBatches.labeled(request), "hero", sheets(), 0)).status());
         Map<String, ObjectNode> sheets = sheets();
         ((ObjectNode) sheets.get("hero").path("features").get(1)).put("name", "");
         // (The caller passes copies, which a rejection discards, so partial replay here is never persisted.)
-        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(request, "hero", sheets, 0)).status());
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(TestBatches.labeled(request), "hero", sheets, 0)).status());
     }
 
     @Test
@@ -139,13 +140,13 @@ class AutomationBatchTest {
                 || card.equals("Borrowed") || card.equals("Sword");
         for (String[] ok : new String[][]{{"c-1/spell:Shield", "Shield"}, {"c-1/borrowed", "Borrowed"}, {"c-1/spell:Unstored", "Unstored"},
                 {"c-1/borrowed/spell:Spark", "Spark"}, {"effect:e-9/feature:0", "Blessing"}})
-            AutomationBatch.apply(declaring.apply(ok[0], ok[1]), "hero", withNested.get(), 0, null, java.util.Set.of(), catalog);
+            AutomationBatch.apply(TestBatches.labeled(declaring.apply(ok[0], ok[1])), "hero", withNested.get(), 0, null, java.util.Set.of(), catalog);
         for (String[] bad : new String[][]{{"c-1/spell:Shield", "Anything"}, {"c-1/spell:Unstored", "Other"}, {"c-1/spell:Gone/spell:Deeper", "Deeper"},
                 // An unstored spell only directly under a domain card the catalog indexes it for.
                 {"w-1/spell:Unstored", "Unstored"}, {"c-1/borrowed/spell:Unstored", "Unstored"}, {"c-1/spell:Uncatalogued", "Uncatalogued"},
                 {"c-1/borrowed", "Other"}, {"effect:e-9/feature:0", "Fake"}, {"effect:e-9/feature:3", "Blessing"}})
             assertEquals(400, assertThrows(AutomationBatch.Rejection.class,
-                    () -> AutomationBatch.apply(declaring.apply(bad[0], bad[1]), "hero", withNested.get(), 0, null, java.util.Set.of(), catalog)).status(), bad[0] + " " + bad[1]);
+                    () -> AutomationBatch.apply(TestBatches.labeled(declaring.apply(bad[0], bad[1])), "hero", withNested.get(), 0, null, java.util.Set.of(), catalog)).status(), bad[0] + " " + bad[1]);
     }
 
     @Test
@@ -163,7 +164,7 @@ class AutomationBatchTest {
             borrowed.putArray("spells").addObject().put("name", "Spark");
             ((ArrayNode) sheets.get("hero").path("effects")).addObject().put("id", "e-9").put("name", "Blessed")
                     .putArray("features").addObject().put("name", "Blessing");
-            AutomationBatch.apply(request, "hero", sheets, 0);
+            AutomationBatch.apply(TestBatches.labeled(request), "hero", sheets, 0);
             JsonNode record = sheets.get("hero").path("automationState").path("sources").path(nested[0]);
             assertEquals(nested[1], record.path("source").path("name").asText(), nested[0]);
             assertEquals(1, record.path("counters").path("daily").path("used").asInt(), nested[0]);
@@ -180,8 +181,8 @@ class AutomationBatchTest {
             Map<String, ObjectNode> sheets = sheets();
             ArrayNode features = (ArrayNode) sheets.get("hero").path("features");
             try {
-                ((ObjectNode) features.get(0)).set("automation", MAPPER.readTree(String.format(automation, "action-rally", "Rally")));
-                ((ObjectNode) features.get(1)).set("automation", MAPPER.readTree(String.format(automation, "w", "Ward")));
+                ((ObjectNode) features.get(0)).set("automation", TestTexts.filled(MAPPER.readTree(String.format(automation, "action-rally", "Rally")), "Rally"));
+                ((ObjectNode) features.get(1)).set("automation", TestTexts.filled(MAPPER.readTree(String.format(automation, "w", "Ward")), "Ward"));
             } catch (Exception e) { throw new IllegalStateException(e); }
             return sheets;
         };
@@ -198,12 +199,12 @@ class AutomationBatchTest {
             return request;
         };
         Map<String, ObjectNode> sheets = withRules.get();
-        AutomationBatch.apply(batch.apply(true), "hero", sheets, 0);
+        AutomationBatch.apply(TestBatches.labeled(batch.apply(true)), "hero", sheets, 0);
         for (String key : List.of("f-1", "f-2"))
             assertTrue(sheets.get("hero").path("automationState").path("sources").path(key).path("state").path("primed").asBoolean(), key);
         // As one run of the workflow source, the second write is another source's state and is refused.
         AutomationBatch.Rejection rejection = assertThrows(AutomationBatch.Rejection.class,
-                () -> AutomationBatch.apply(batch.apply(false), "hero", withRules.get(), 0));
+                () -> AutomationBatch.apply(TestBatches.labeled(batch.apply(false)), "hero", withRules.get(), 0));
         assertEquals(400, rejection.status());
         assertTrue(rejection.getMessage().contains("its own source"), rejection.getMessage());
     }
@@ -214,11 +215,11 @@ class AutomationBatchTest {
         assertNull(AutomationBatch.requestId(request(), "hero"));
         for (String bad : List.of("short", "has space in it", "x".repeat(129)))
             assertEquals(400, assertThrows(AutomationBatch.Rejection.class,
-                    () -> AutomationBatch.apply(request().put("requestId", bad), "hero", sheets(), 0)).status());
+                    () -> AutomationBatch.apply(TestBatches.labeled(request().put("requestId", bad)), "hero", sheets(), 0)).status());
         ObjectNode future = request().put("version", 2);
         future.putArray("reports").addObject().put("title", "").putArray("lines");
         assertEquals("Unsupported automation batch version.", assertThrows(AutomationBatch.Rejection.class,
-                () -> AutomationBatch.apply(future, "hero", sheets(), 0)).getMessage());
+                () -> AutomationBatch.apply(TestBatches.labeled(future), "hero", sheets(), 0)).getMessage());
     }
 
     @Test
@@ -240,7 +241,7 @@ class AutomationBatchTest {
         for (ObjectNode request : List.of(blank, tooLong, unknown, namelessSource, tooMany)) {
             Map<String, ObjectNode> sheets = sheets();
             AutomationBatch.Rejection rejection = assertThrows(AutomationBatch.Rejection.class,
-                    () -> AutomationBatch.apply(request, "hero", sheets, 0));
+                    () -> AutomationBatch.apply(TestBatches.labeled(request), "hero", sheets, 0));
             assertEquals(400, rejection.status());
             assertEquals(5, sheets.get("hero").path("hope").path("on").asInt());
         }
@@ -274,7 +275,7 @@ class AutomationBatchTest {
         apply.putObject("params");
         operations.addObject().put("type", "setMode").put("source", "f-1").put("group", "stance").put("mode", "Aggressive").put("effect", "e-1");
 
-        AutomationBatch.apply(request, "hero", sheets, 0);
+        AutomationBatch.apply(TestBatches.labeled(request), "hero", sheets, 0);
         assertEquals(1, hero.path("effects").size());
         assertEquals("e-1", hero.path("effects").get(0).path("id").asText());
         assertEquals("Aggressive", hero.path("automationState").path("sources").path("f-1").path("modes").path("stance").path("mode").asText());
@@ -286,7 +287,7 @@ class AutomationBatchTest {
         ((ObjectNode) applyOnly.path("sources").path("f-1")).putNull("expected");
         ArrayNode only = applyOnly.putArray("operations");
         only.add(apply.deepCopy());
-        assertEquals(409, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(applyOnly, "hero", stale, 0)).status());
+        assertEquals(409, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(TestBatches.labeled(applyOnly), "hero", stale, 0)).status());
     }
 
     /** G2d: roll data may carry attackOutcome (hope, fear, critical or empty) on a damage roll only, as the browser's checkRollContext requires. */
@@ -305,9 +306,9 @@ class AutomationBatchTest {
             request.remove("runs");
             return request;
         };
-        AutomationBatch.apply(batch.apply("damage", "hope"), "hero", sheets(), 0);
-        AutomationBatch.apply(batch.apply("plain", ""), "hero", sheets(), 0);
-        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(batch.apply("plain", "hope"), "hero", sheets(), 0)).status());
-        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(batch.apply("damage", "maybe"), "hero", sheets(), 0)).status());
+        AutomationBatch.apply(TestBatches.labeled(batch.apply("damage", "hope")), "hero", sheets(), 0);
+        AutomationBatch.apply(TestBatches.labeled(batch.apply("plain", "")), "hero", sheets(), 0);
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(TestBatches.labeled(batch.apply("plain", "hope")), "hero", sheets(), 0)).status());
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(TestBatches.labeled(batch.apply("damage", "maybe")), "hero", sheets(), 0)).status());
     }
 }

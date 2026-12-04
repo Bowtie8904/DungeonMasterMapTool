@@ -6,6 +6,7 @@ import { sheetContext, sheetSources } from './dispatch';
 import { COMMIT_UNAVAILABLE, dialogInteractions, ROLL_REQUEST_UNAVAILABLE, unavailableCommit } from './interactions';
 import { CANCELLED } from './runtime';
 import type { Automation } from './schema';
+import { withTexts } from './test-texts';
 import { runAndCommit, type V2CommitRequest } from './surfaces';
 import { type FakeElement, installFakeDom, openDialog, settle } from './test-dom';
 
@@ -82,7 +83,8 @@ describe('dialog interactions', () => {
   });
 });
 
-const workflow: Automation = { rules: [
+// Task TX2b: with the required texts, as "Banner" shows them with the labels these runs pass (no origin).
+const workflow: Automation = withTexts({ rules: [
   { id: 'setup', trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'charge', label: 'Charge', initial: 3, max: 5 }] },
   { id: 'rally', label: 'Rally', trigger: { type: 'action' }, steps: [
     { type: 'spend', resource: { track: 'hope' }, amount: 1 },
@@ -92,7 +94,7 @@ const workflow: Automation = { rules: [
     { type: 'selectTargets', prompt: 'Who joins?', from: 'allActors', includeSelf: true, min: 1, max: 1, as: 'targets' },
     { type: 'report', text: 'Rallied with {amount} charge.', values: { amount: { expr: 'results.amount' } } },
   ] },
-] };
+] }, 'Banner');
 
 function setup() {
   const c = emptyCharacter('Hero');

@@ -38,7 +38,8 @@
       ],
       "description": "Only against Minor damage.",
       "texts": {
-       "option": "Mark 2 Stress instead of a Hit Point"
+       "option": "Mark 2 Stress instead of a Hit Point",
+       "name": "Thick Skin"
       }
      }
     ]
@@ -67,7 +68,8 @@
       "texts": {
        "button": "Increased Fortitude",
        "chatButton": "Increased Fortitude",
-       "roll": "Increased Fortitude"
+       "roll": "Increased Fortitude",
+       "reportTitle": "Dwarf - Increased Fortitude"
       }
      },
      {
@@ -99,7 +101,8 @@
        }
       ],
       "texts": {
-       "option": "Halve incoming physical damage"
+       "option": "Halve incoming physical damage",
+       "name": "Increased Fortitude"
       }
      }
     ]

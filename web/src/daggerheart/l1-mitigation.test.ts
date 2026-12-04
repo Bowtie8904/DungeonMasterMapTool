@@ -15,7 +15,7 @@ import { prepareBorrowedCard } from './copycat';
 import { mockCharacter, type CharacterSheet } from './data';
 import { applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText as costText, type DamageInput,
   type DamageResult } from './damage';
-import { applyRest, syncResources } from './engine';
+import { applyRest, syncResources } from './engine';
 import type { Automation } from '../automation-v2/v1-types';
 
 const isV2 = (automation: unknown) => typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
@@ -154,7 +154,7 @@ function compare(name: string, v1: Automation, category: Category, seed: number,
     expect(o2.map(m => m.key)).toEqual(o2.map(() => `${KEYS[slot]}${name}`));
     expect(o2.every(m => !m.v2?.problem), `${name} in ${slot}: ${o2.map(m => m.v2?.problem).join('; ')}`).toBe(true);
     // Order, labels and how the dialog lists each option.
-    outcomes.push(o2.map(m => [m.key, m.source, m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description, m.option.texts,
+    outcomes.push(o2.map(m => [m.key, m.source, m.option.label, !!m.option.passive, !!m.option.defaultOn, m.option.description, ownTexts(v1, m.option),
       costText(m.option.cost ?? {}, c2), costText(m.option.armorCost ?? {}, c2)]));
     const next = random(seed * 7919 + run);
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -176,6 +176,17 @@ function compare(name: string, v1: Automation, category: Category, seed: number,
   return applied;
 }
 
+/**
+ * Task TX3a: an option's texts as the v1 option set them. The converter now also writes the required texts the dialog showed by
+ * default (its name and option text), which the pinned v1 outcomes never held; those it compares through the rendered rows.
+ */
+function ownTexts(v1: Automation, option: { id: string; texts?: object }): Record<string, unknown> | undefined {
+  const own = [...v1.mitigation ?? [], ...v1.conditionalMitigation ?? []]
+    .find(item => `mitigation-${item.id}` === option.id) as { texts?: Record<string, unknown> } | undefined;
+  if (!option.texts || !own?.texts) return undefined;
+  return Object.fromEntries(Object.entries(option.texts).filter(([key]) => Object.hasOwn(own.texts!, key)));
+}
+
 const digest = (outcomes: unknown[]) => createHash('sha256').update(JSON.stringify(outcomes)).digest('hex');
 /** The digests of the outcomes v1's resolution of the same options produced (equal to the converted rules' when v1 was retired;
  * task TX0 re-pinned them after a wording-only change: plural cost nouns and the "Not enough free Stress/HP" blocker; task TX0b
@@ -189,7 +200,9 @@ describe('L1 mitigation framework: v2 damage.before rules resolve like their v1 
   it('converts a v1 option into a damage.before rule with steps in v1\'s stages', () => {
     const rules = convert(FIELDS).rules;
     const severity = rules.find(rule => rule.id === 'mitigation-severity')!;
+    // Task TX3a: with the row's name (the source, unnamed here) and text the dialog showed, as required texts.
     expect(severity).toEqual({ id: 'mitigation-severity', label: 'Severity', trigger: { type: 'event', event: 'damage.before', activation: 'optional' },
+      texts: { name: '{source}', option: 'Severity' },
       steps: [
         { type: 'spend', resource: { track: 'stress' }, amount: { expr: 'event.damage.markedHp' } },
         { type: 'damageGate', gate: 'severity', severity: ['major'] },

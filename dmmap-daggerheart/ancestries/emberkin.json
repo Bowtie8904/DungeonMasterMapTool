@@ -41,7 +41,8 @@
       "texts": {
        "button": "Ignition",
        "chatButton": "Ignition",
-       "roll": "Ignition"
+       "roll": "Ignition",
+       "reportTitle": "Emberkin - Ignition"
       }
      },
      {
@@ -85,7 +86,9 @@
       "description": "Lasts until the end of the scene.",
       "texts": {
        "option": "Wreathe your weapon in flame: +1d6 damage",
-       "optionNote": "then stays active for the scene"
+       "optionNote": "then stays active for the scene",
+       "name": "Ignition",
+       "applied": "Emberkin - Ignition"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -119,7 +122,9 @@
       "description": "Lasts until the end of the scene.",
       "texts": {
        "option": "Wreathe your weapon in flame: +1d6 damage",
-       "optionNote": "active - no cost"
+       "optionNote": "active - no cost",
+       "name": "Ignition",
+       "applied": "Emberkin - Ignition"
       },
       "presentation": {
        "mergeRollModifier": true,

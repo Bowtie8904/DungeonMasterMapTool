@@ -175,7 +175,11 @@
                 "amount": -1
                }
               ],
-              "description": "Spend this talisman's tokens to reduce HP marked by one per token."
+              "description": "Spend this talisman's tokens to reduce HP marked by one per token.",
+              "texts": {
+               "name": "Enchanted Talisman benefits",
+               "option": "Enchanted Talisman"
+              }
              }
             ]
            }
@@ -220,7 +224,8 @@
       "texts": {
        "button": "Imbue talisman",
        "chatButton": "Imbue talisman",
-       "roll": "Imbue talisman"
+       "roll": "Imbue talisman",
+       "reportTitle": "Hedge - Enchanted Talisman - Imbue talisman"
       },
       "presentation": {
        "explicitReport": true

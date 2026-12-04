@@ -233,7 +233,9 @@ export function buildRequestBatch(request: V2CommitRequest, actors: Readonly<Rec
   const sources = new Map<string, RuntimeSource>(request.sources.map(source => [source.key, source]));
   for (const run of request.runs) sources.set(run.source.key, run.source);
   const merged: Completed = { ...previous.result, operations: request.runs.flatMap(run => run.result.operations) };
-  const label = clip(request.label.trim() || first.label.trim() || first.source.name, 240);
+  // Task TX2b: the request's label is its rule's (required); the host requires it too.
+  const label = clip(request.label.trim(), 240);
+  if (!label) throw new Error('A commit names its rule by its label; this one has none.');
   // All posted-roll changes of one interaction share the roll in chat and go in this one batch (the host checks the roll once).
   const rolls = request.runs.flatMap(run => run.roll ? [run.roll] : []);
   if (rolls.some(roll => roll.id !== rolls[0].id || roll.ts !== rolls[0].ts))

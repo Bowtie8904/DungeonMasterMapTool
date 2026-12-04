@@ -38,7 +38,8 @@
     ],
     "description": "With 2 or fewer Hit Points unmarked.",
     "texts": {
-     "option": "Don't take Minor damage"
+     "option": "Don't take Minor damage",
+     "name": "On the Brink"
     }
    }
   ]

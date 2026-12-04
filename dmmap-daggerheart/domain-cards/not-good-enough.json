@@ -46,7 +46,11 @@
        "expr": "contains(results.dice, die.index)"
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Not Good Enough: reroll 1s and 2s",
+     "reportTitle": "Not Good Enough: reroll 1s and 2s"
+    }
    }
   ]
  },

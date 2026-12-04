@@ -9,6 +9,7 @@ import type { CharacterSheet, InventoryItem } from './data';
 import type { CountedRoll, ListedOption, MitigationWhen } from './damage';
 import { armorOverflowHope, noUsesLeftText, syncEffectDependencies, type DiceRoll } from './engine';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
+import { ruleText } from '../automation-v2/required-texts';
 import { counterUses, fillBoundTexts, isSourcePoolKey, plainRoll, poolDeclarations, resolvePool, ruleBindings, ruleCollect, ruleCondition, ruleReport,
   ruleValue, sourcePoolLabel, type RuntimeContext, type RuntimeSource } from '../automation-v2/runtime';
 import type { RuntimeValue } from '../automation-v2/evaluate';
@@ -53,7 +54,7 @@ export function v2SourceMitigations(scope: V2Scope, automation: Automation, name
   if (!source) return [{ problem: `${name}: this automation v2 source cannot run, so its mitigation is unavailable` }];
   return rules.flatMap(rule => {
     const condition = ruleCondition(scope.ctx, source, rule, eventData(STATIC()));
-    if (!condition.ok) return [{ source, rule, problem: `${rule.label ?? rule.id}: ${condition.diagnostic.message}` }];
+    if (!condition.ok) return [{ source, rule, problem: `${ruleText(rule, 'label')}: ${condition.diagnostic.message}` }];
     return condition.value ? [{ source, rule }] : [];
   });
 }
@@ -100,7 +101,7 @@ type Adjust = Extract<Step, { type: 'adjustDamage' }>;
 export function v2Option(scope: V2Scope, v2: V2Mitigation, damage: DamageEvent, quantity = 1): ListedOption {
   const rule = v2.rule!;
   const trigger = rule.trigger.type === 'event' ? rule.trigger : undefined;
-  const option: ListedOption = { id: rule.id, label: rule.label ?? rule.id,
+  const option: ListedOption = { id: rule.id, label: ruleText(rule, 'label'),
     ...rule.description !== undefined && { description: rule.description },
     ...rule.texts !== undefined && { texts: rule.texts },
     ...trigger?.activation !== 'optional' && { passive: true },
@@ -301,7 +302,7 @@ export interface AppliedDamage { amount: number; severity: number; markedHp: num
  */
 export function applyV2Consequences(c: CharacterSheet, v2: V2Mitigation, damage: AppliedDamage, roll: DiceRoll): string[] {
   const rule = v2.rule!;
-  const label = rule.label ?? rule.id;
+  const label = ruleText(rule, 'label');
   const lines: string[] = [];
   const results: Record<string, RuntimeValue> = {};
   let scope: V2Scope | undefined;
@@ -503,7 +504,7 @@ export function applyV2DamageRules(c: CharacterSheet, automation: Automation, na
       : rule.steps.map(consequenceProblem).find(problem => problem !== undefined);
     const holds = unreadable ? undefined : ruleCondition(scope.ctx, source, rule, { damage: { ...damage } });
     if (unreadable || holds && !holds.ok) {
-      lines.push(`${name}: ${rule.label ?? rule.id} was not applied (${unreadable ?? (holds as { diagnostic: { message: string } }).diagnostic.message}).`);
+      lines.push(`${name}: ${ruleText(rule, 'label')} was not applied (${unreadable ?? (holds as { diagnostic: { message: string } }).diagnostic.message}).`);
       continue;
     }
     if (!holds!.value) continue;
@@ -512,7 +513,7 @@ export function applyV2DamageRules(c: CharacterSheet, automation: Automation, na
       // Applied to a copy first, so a step that fails changes nothing.
       applyV2Consequences(structuredClone(c), { source, rule }, applied, () => 1);
     } catch (error) {
-      lines.push(`${name}: ${rule.label ?? rule.id} was not applied (${(error as Error).message}).`);
+      lines.push(`${name}: ${ruleText(rule, 'label')} was not applied (${(error as Error).message}).`);
       continue;
     }
     lines.push(...applyV2Consequences(c, { source, rule }, applied, roll));

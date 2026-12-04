@@ -151,7 +151,9 @@
        }
       ],
       "texts": {
-       "option": "Spend Slayer Dice on the roll"
+       "option": "Spend Slayer Dice on the roll",
+       "name": "Slayer",
+       "applied": "Call of the Slayer - Slayer - Slayer Dice"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -204,7 +206,9 @@
        }
       ],
       "texts": {
-       "option": "Spend Slayer Dice on the roll"
+       "option": "Spend Slayer Dice on the roll",
+       "name": "Slayer",
+       "applied": "Call of the Slayer - Slayer - Slayer Dice"
       },
       "presentation": {
        "mergeRollModifier": true,

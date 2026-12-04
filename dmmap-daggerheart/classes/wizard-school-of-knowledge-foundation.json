@@ -62,7 +62,9 @@
       ],
       "description": "Requires an Experience.",
       "texts": {
-       "option": "Mark a Stress instead of spending Hope; double the Experience modifier"
+       "option": "Mark a Stress instead of spending Hope; double the Experience modifier",
+       "name": "Adept",
+       "applied": "School of Knowledge - Adept"
       },
       "presentation": {
        "mergeRollModifier": true,

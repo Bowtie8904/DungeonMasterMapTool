@@ -110,7 +110,8 @@
              "texts": {
               "button": "Gain Hope",
               "chatButton": "Gain Hope",
-              "roll": "Gain Hope"
+              "roll": "Gain Hope",
+              "reportTitle": "Creature Comfort - Gain Hope"
              },
              "presentation": {
               "confirm": "Confirm you have a quiet moment to give your companion love and attention."
@@ -168,7 +169,8 @@
              "texts": {
               "button": "Both clear Stress",
               "chatButton": "Both clear Stress",
-              "roll": "Both clear Stress"
+              "roll": "Both clear Stress",
+              "reportTitle": "Creature Comfort - Both clear Stress"
              },
              "presentation": {
               "confirm": "Confirm you have a quiet moment to give your companion love and attention.",
@@ -271,7 +273,8 @@
             "description": "Only your next action, if it builds on the companion's successful Hope command.",
             "texts": {
              "name": "Companion",
-             "option": "Advantage on an action that builds on its success"
+             "option": "Advantage on an action that builds on its success",
+             "applied": "Build on companion success"
             },
             "presentation": {
              "mergeRollModifier": true,
@@ -288,7 +291,8 @@
       ],
       "description": "Confirm the companion command succeeded with Hope. Only use the advantage if your next action builds on that success.",
       "texts": {
-       "chatButton": "Build on companion success"
+       "chatButton": "Build on companion success",
+       "reportTitle": "Beastbound - Companion - Build on companion success"
       },
       "condition": {
        "expr": "(companionAvailable()) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\")"

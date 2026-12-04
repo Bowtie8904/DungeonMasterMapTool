@@ -52,7 +52,9 @@
     ],
     "description": "The GM identifies the targets this roll succeeds against; choose one.",
     "texts": {
-     "option": "Force a target to mark 5 Hit Points"
+     "option": "Force a target to mark 5 Hit Points",
+     "name": "Reaper’s Strike",
+     "applied": "Reaper’s Strike"
     },
     "presentation": {
      "mergeRollModifier": true,

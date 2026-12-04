@@ -31,7 +31,9 @@
       ],
       "description": "Only in an area with low light or heavy shadow.",
       "texts": {
-       "option": "Advantage to hide, investigate or perceive"
+       "option": "Advantage to hide, investigate or perceive",
+       "name": "Low-Light Living",
+       "applied": "Underborne - Low-Light Living"
       },
       "presentation": {
        "mergeRollModifier": true,

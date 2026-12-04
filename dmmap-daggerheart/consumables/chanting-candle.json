@@ -80,7 +80,9 @@
           ],
           "description": "Creatures within Close range, until the end of the scene.",
           "texts": {
-           "option": "Advantage to perform music or influence behavior"
+           "option": "Advantage to perform music or influence behavior",
+           "name": "Chanting Candle",
+           "applied": "Chanting Candle"
           },
           "presentation": {
            "mergeRollModifier": true,

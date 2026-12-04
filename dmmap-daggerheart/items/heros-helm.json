@@ -19,7 +19,8 @@
     },
     "steps": [],
     "texts": {
-     "chatButton": "Hero’s Helm: allies gain a Hope"
+     "chatButton": "Hero’s Helm: allies gain a Hope",
+     "reportTitle": "Hero’s Helm: allies gain a Hope"
     },
     "condition": {
      "expr": "(event.roll.hasDuality && event.roll.critical)"
@@ -46,7 +47,11 @@
       },
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Within Close range: gain 1 Hope",
+     "reportTitle": "Within Close range: gain 1 Hope"
+    }
    }
   ]
  }

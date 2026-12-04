@@ -62,7 +62,11 @@
        }
       }
      }
-    ]
+    ],
+    "label": "Endure-All Bulwark",
+    "texts": {
+     "reportTitle": "Endure-All Bulwark"
+    }
    },
    {
     "id": "armor-full-exit",
@@ -79,7 +83,11 @@
       "key": "Last Bastion",
       "fromSource": true
      }
-    ]
+    ],
+    "label": "Endure-All Bulwark",
+    "texts": {
+     "reportTitle": "Endure-All Bulwark"
+    }
    }
   ]
  }

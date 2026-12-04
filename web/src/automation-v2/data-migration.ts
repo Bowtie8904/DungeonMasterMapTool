@@ -164,14 +164,21 @@ const rowsOf = (sheet: Row, list: string): Row[] => {
   return (Array.isArray(value) ? value : isObject(value) ? [value] : []).filter(isObject);
 };
 
-/** A row's own v1 sources converted as a whole, exactly as task Q1 and the loader's conversion mode convert an entry. */
-function convertRow(category: string, nested: boolean, row: Row): { automation?: Json; spells?: Json[] } | { reason: string; owners: string[]; diagnostics: string[] } {
+/**
+ * A row's own v1 sources converted as a whole, exactly as task Q1 and the loader's conversion mode convert an entry. `as` (task TX3a)
+ * converts them as the catalog object they follow (its name, and its entry's name and kind, which name the texts the conversion
+ * writes), so a stale copy is compared with the catalog copy by what it does.
+ */
+function convertRow(category: string, nested: boolean, row: Row, as?: { entry: Row; source: Row }): { automation?: Json; spells?: Json[] } | { reason: string; owners: string[]; diagnostics: string[] } {
   const spells = spellsOf(row);
-  const sources = { name: row.name, ...row.automation !== undefined && { automation: row.automation },
+  const sources = { name: as ? as.source.name : row.name, ...row.automation !== undefined && { automation: row.automation },
     ...spells.length && { spells: spells.map(spell => ({ name: spell.name, ...spell.automation !== undefined && { automation: spell.automation } })) } };
   const held = holdBackRuleReason(sources);
   if (held) return { reason: held, owners: ['L2'], diagnostics: [] };
-  const entry = nested ? { id: 'stored-copy', name: 'Stored copy', features: [sources] } : { id: 'stored-copy', ...sources };
+  const entry = as && as.entry !== as.source ? { id: 'stored-copy', name: as.entry.name, ...as.entry.kind !== undefined && { kind: as.entry.kind },
+    features: [sources] }
+    : as ? { id: 'stored-copy', ...sources, ...isObject(as.entry.feature) && { feature: as.entry.feature } }
+      : nested ? { id: 'stored-copy', name: 'Stored copy', features: [sources] } : { id: 'stored-copy', ...sources };
   const load = loadCompendiumFile({ format: 'dmmap-daggerheart', version: 1, category, label: category, entries: [entry] }, category, { convert: true });
   const blocked = load.sources.filter(source => source.status !== 'converted' && source.status !== 'v2');
   if (blocked.length) {
@@ -179,7 +186,7 @@ function convertRow(category: string, nested: boolean, row: Row): { automation?:
     return { reason: `${blocked.length} of ${load.sources.length} automation source(s) cannot convert`, owners: owners.length ? owners : ['A2'],
       diagnostics: [...load.legacy.flatMap(source => source.diagnostics), ...load.problems.flatMap(problem => problem.diagnostics)].map(message) };
   }
-  const converted = (nested ? load.file.entries[0].features![0] : load.file.entries[0]) as unknown as Row;
+  const converted = ((as ? as.entry !== as.source : nested) ? load.file.entries[0].features![0] : load.file.entries[0]) as unknown as Row;
   return { ...converted.automation !== undefined && { automation: converted.automation },
     ...spells.length && { spells: spellsOf(converted).map(spell => spell.automation) } };
 }
@@ -225,6 +232,15 @@ function linkedDefinition(catalogs: readonly CatalogFile[], link: Row): Row | un
   const features = Array.isArray(entry.features) ? entry.features : [];
   return features.find((feature: Json, i: number) => isObject(feature) && (link.featureId !== undefined
     ? link.featureId === featureId(entry, feature, 'features', i) : link.feature === i)) as Row | undefined;
+}
+
+/** The catalog entry that holds `definition` (itself, or the entry whose features include it). */
+function holderEntry(catalogs: readonly CatalogFile[], definition: Row): Row | undefined {
+  for (const file of catalogs) for (const entry of (file.json.entries ?? []) as Json[]) {
+    if (!isObject(entry)) continue;
+    if (entry === definition || Array.isArray(entry.features) && entry.features.includes(definition)) return entry as Row;
+  }
+  return undefined;
 }
 
 /** The one catalog object of `category` (entries, or the features of the feature categories) with this name; undefined if none or several. */
@@ -461,7 +477,8 @@ function followCatalog(sheet: Row, ctx: SheetContext, findings: Finding[]): void
     let reason: string | undefined;
     if (unchanged) reason = 'Unchanged linked copy takes the catalog\'s v2 copy (as the host\'s hydration does)';
     else {
-      const converted = convertRow(category(row), nested, row);
+      const holder = holderEntry(ctx.catalogs, definition);
+      const converted = convertRow(category(row), nested, row, holder && { entry: holder, source: definition });
       if ('reason' in converted || !same(converted.automation, definition.automation)
         || !same(converted.spells ?? [], spellsOf(definition).map(spell => spell.automation))) {
         findings.push({ owner: ctx.owner, where: at(list, row), status: 'stays-v1', owners: ['M'],

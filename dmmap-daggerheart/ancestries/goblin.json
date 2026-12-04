@@ -31,7 +31,9 @@
        }
       ],
       "texts": {
-       "option": "Ignore disadvantage on Agility rolls"
+       "option": "Ignore disadvantage on Agility rolls",
+       "name": "Surefooted",
+       "applied": "Goblin - Surefooted"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -75,7 +77,8 @@
       "texts": {
        "button": "Danger Sense",
        "chatButton": "Danger Sense",
-       "roll": "Danger Sense"
+       "roll": "Danger Sense",
+       "reportTitle": "Goblin - Danger Sense"
       }
      }
     ]

@@ -51,7 +51,9 @@
     ],
     "description": "Only when performing your named signature combat move; once per rest.",
     "texts": {
-     "option": "Roll a d20 as your Hope Die"
+     "option": "Roll a d20 as your Hope Die",
+     "name": "Signature Move",
+     "applied": "Signature Move"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -81,6 +83,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Signature Move: clear Stress",
+     "reportTitle": "Signature Move - Successful Signature Move: clear Stress"
     }
    }
   ]

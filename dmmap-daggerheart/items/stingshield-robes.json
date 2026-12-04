@@ -22,7 +22,8 @@
     ],
     "description": "Only with no marked Armor Slots.",
     "texts": {
-     "option": "Immune to damage from creatures up to the size of a bee"
+     "option": "Immune to damage from creatures up to the size of a bee",
+     "name": "Stingshield Robes"
     }
    },
    {
@@ -41,7 +42,8 @@
     ],
     "description": "Only with no marked Armor Slots.",
     "texts": {
-     "option": "Resist damage from creatures up to the size of a mouse"
+     "option": "Resist damage from creatures up to the size of a mouse",
+     "name": "Stingshield Robes"
     }
    }
   ]

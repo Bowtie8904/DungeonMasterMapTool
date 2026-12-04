@@ -5,6 +5,7 @@ import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { automationKind } from '../automation-v2/catalog';
 import type { Automation, Rule } from '../automation-v2/schema';
 import { isSheetAction, ruleBlocker } from '../automation-v2/surfaces';
+import { ruleText } from '../automation-v2/required-texts';
 import { sourceInstances } from './automation-state';
 import type { CharacterSheet } from './data';
 
@@ -66,7 +67,7 @@ export function dicePoolLayout(c: CharacterSheet, automation: unknown): PoolView
     const sourceKey = `effect:${effect.id}`;
     const source = sources.find(item => item.key === sourceKey);
     const actions = (source?.automation.rules.filter(isSheetAction) ?? []).map((rule): PoolDieAction => ({ rule,
-      text: rule.texts?.button ?? rule.label ?? rule.id, label: rule.label ?? rule.id, title: rule.description ?? rule.label ?? rule.id,
+      text: ruleText(rule, 'button'), label: ruleText(rule, 'label'), title: rule.description ?? ruleText(rule, 'label'),
       pending: true }));
     return [{ effectId: effect.id, sourceKey, face, actions }];
   }) }));

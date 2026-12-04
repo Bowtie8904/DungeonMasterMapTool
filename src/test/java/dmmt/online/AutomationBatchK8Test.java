@@ -29,7 +29,7 @@ class AutomationBatchK8Test {
     private static final Map<String, String> IDS = Map.of("ACTOR", "pc-1", "ALLY", "pc-2", "OTHER", "pc-3", "NPC", "npc-1");
 
     private static JsonNode scenarios() throws Exception {
-        String text = MAPPER.readTree(FIXTURE.toFile()).toString();
+        String text = TestBatches.labeled(MAPPER.readTree(FIXTURE.toFile())).toString();
         for (var id : IDS.entrySet()) text = text.replace("\"" + id.getKey() + "\"", "\"" + id.getValue() + "\"");
         return MAPPER.readTree(text);
     }

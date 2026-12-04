@@ -74,7 +74,8 @@
       "texts": {
        "button": "Loyal Friend",
        "chatButton": "Loyal Friend",
-       "roll": "Loyal Friend"
+       "roll": "Loyal Friend",
+       "reportTitle": "Beastbound - Loyal Friend"
       }
      },
      {
@@ -115,7 +116,8 @@
       ],
       "description": "Once per long rest; attack damage that would mark your last HP within Close range of your companion. Companion marks one Stress.",
       "texts": {
-       "option": "Companion takes the damage instead"
+       "option": "Companion takes the damage instead",
+       "name": "Loyal Friend"
       }
      },
      {
@@ -171,7 +173,8 @@
       ],
       "description": "Once per long rest; attack damage that would mark your last HP within Close range. Marks one of your Armor Slots instead of companion Stress.",
       "texts": {
-       "option": "Armored companion takes the damage"
+       "option": "Armored companion takes the damage",
+       "name": "Loyal Friend"
       }
      }
     ]

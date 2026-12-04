@@ -19,7 +19,10 @@
       "type": "restConfig",
       "extraMoves": 1
      }
-    ]
+    ],
+    "texts": {
+     "button": "resting in the temporal sanctuary: +1 downtime move"
+    }
    }
   ]
  }

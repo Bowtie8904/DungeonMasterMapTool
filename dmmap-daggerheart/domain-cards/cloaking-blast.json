@@ -84,6 +84,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (!contains(event.roll.tags, \"card:Cloaking Blast\"))"
+    },
+    "texts": {
+     "chatButton": "Become Cloaked",
+     "reportTitle": "Cloaking Blast - Become Cloaked"
     }
    }
   ],

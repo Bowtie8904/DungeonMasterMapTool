@@ -70,7 +70,8 @@
           "description": "You must mark 2 Stress to attempt to lie.",
           "texts": {
            "option": "Advantage to notice physical and magical traps",
-           "applied": "{source} - True Vision"
+           "applied": "{source} - True Vision",
+           "name": "True Vision"
           },
           "presentation": {
            "mergeRollModifier": true,

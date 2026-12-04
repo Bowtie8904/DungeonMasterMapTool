@@ -36,7 +36,11 @@
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Brand of Castigation",
+     "reportTitle": "Brand of Castigation"
+    }
    }
   ]
  },

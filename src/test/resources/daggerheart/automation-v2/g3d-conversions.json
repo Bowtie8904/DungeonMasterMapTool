@@ -331,6 +331,10 @@
         ],
         "condition": {
           "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+        },
+        "texts": {
+          "chatButton": "Create Confusing Aura",
+          "reportTitle": "Confusing Aura - Create Confusing Aura"
         }
       }
     ],

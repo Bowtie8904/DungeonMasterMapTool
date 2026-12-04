@@ -89,7 +89,9 @@
           ],
           "description": "Once this scene; the die grows with each death you witness before using it.",
           "texts": {
-           "option": "Add a die to an action or reaction roll"
+           "option": "Add a die to an action or reaction roll",
+           "name": "Hero’s Powder",
+           "applied": "Hero’s Powder"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -165,7 +167,9 @@
           ],
           "description": "Once this scene; the die grows with each death you witness before using it.",
           "texts": {
-           "option": "Add a die to an action or reaction roll"
+           "option": "Add a die to an action or reaction roll",
+           "name": "Hero’s Powder",
+           "applied": "Hero’s Powder"
           },
           "presentation": {
            "mergeRollModifier": true,

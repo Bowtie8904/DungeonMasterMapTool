@@ -145,7 +145,8 @@
     ],
     "description": "Once per rest; deal that damage back to an attacker in Melee range.",
     "texts": {
-     "option": "Spend tokens to reduce damage by a d6 each"
+     "option": "Spend tokens to reduce damage by a d6 each",
+     "name": "Thorn Skin"
     }
    }
   ]

@@ -4,27 +4,29 @@ import { emptyCharacter, type CharacterSheet, type DomainCard, type Feature } fr
 import type { Automation as V1Automation } from './v1-types';
 import { runSheetRule, sheetActor, sheetContext, sheetSources, v2Actions } from './dispatch';
 import type { Automation } from './schema';
+import { withTexts } from './test-texts';
 
 const feature = (name: string, automation: unknown): Feature =>
   ({ source: 'Class', name, text: '', automation: automation as V1Automation });
 const card = (name: string, automation: unknown): DomainCard =>
   ({ level: 1, domain: 'Grace', type: 'Ability', name, text: '', recall: 0, automation: automation as V1Automation });
 
-const surge: Automation = { rules: [
+// Task TX2b: with the required texts, as the class feature row "Surge" shows them.
+const surge: Automation = withTexts({ rules: [
   { id: 'setup', trigger: { type: 'passive' }, steps: [{ type: 'resource', id: 'charge', label: 'Charge', initial: 0, max: 3 }] },
   { id: 'surge', label: 'Surge', trigger: { type: 'action' }, steps: [
     { type: 'spend', resource: { track: 'hope' }, amount: 1 },
     { type: 'change', resource: { resource: 'charge' }, operation: 'gain', amount: 1, as: 'gained' },
   ] },
   { id: 'loaded', label: 'Loaded', trigger: { type: 'action' }, condition: { expr: 'resources.charge > 0' }, steps: [] },
-] };
+] }, 'Surge', 'Class');
 const rally = { actions: [{ id: 'rally', label: 'Rally', cost: { hope: 1 } }] };
 
 function sheet(): CharacterSheet {
   const c = emptyCharacter('Hero');
   c.mancer = { done: true };
   c.features = [feature('Rally', rally), feature('Surge', surge), feature('Broken', { rules: [{ id: 'x', trigger: { type: 'action' }, steps: [] }] })];
-  c.loadout = [card('Glow', { rules: [{ id: 'glow', label: 'Glow', trigger: { type: 'action' }, steps: [{ type: 'report', text: 'Glowing' }] }] })];
+  c.loadout = [card('Glow', withTexts({ rules: [{ id: 'glow', label: 'Glow', trigger: { type: 'action' }, steps: [{ type: 'report', text: 'Glowing' }] }] }, 'Glow'))];
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }

@@ -43,7 +43,8 @@
     ],
     "description": "You critically succeeded on an attack with this weapon.",
     "texts": {
-     "chatButton": "Bolstering: PCs within Close range gain a Hope"
+     "chatButton": "Bolstering: PCs within Close range gain a Hope",
+     "reportTitle": "Singing Sword - Bolstering: PCs within Close range gain a Hope"
     },
     "condition": {
      "expr": "(event.roll.hasDuality && event.roll.critical)"
@@ -69,7 +70,11 @@
       },
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Within Close range: gain 1 Hope",
+     "reportTitle": "Within Close range: gain 1 Hope"
+    }
    }
   ]
  }

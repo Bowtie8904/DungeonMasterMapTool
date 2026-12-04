@@ -26,7 +26,8 @@
     "texts": {
      "button": "Shape Material",
      "chatButton": "Shape Material",
-     "roll": "Shape Material"
+     "roll": "Shape Material",
+     "reportTitle": "Shape Material"
     }
    }
   ]

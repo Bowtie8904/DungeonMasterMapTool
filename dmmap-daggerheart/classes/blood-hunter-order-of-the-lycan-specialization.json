@@ -62,7 +62,8 @@
       "texts": {
        "button": "Lycan Regeneration",
        "chatButton": "Lycan Regeneration",
-       "roll": "Lycan Regeneration"
+       "roll": "Lycan Regeneration",
+       "reportTitle": "Order of the Lycan - Lycan Regeneration"
       }
      }
     ]

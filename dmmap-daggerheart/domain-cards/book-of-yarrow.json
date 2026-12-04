@@ -70,7 +70,8 @@
             ],
             "description": "Until your next rest.",
             "texts": {
-             "option": "Immune to magic damage"
+             "option": "Immune to magic damage",
+             "name": "Magic Immunity"
             }
            }
           ]

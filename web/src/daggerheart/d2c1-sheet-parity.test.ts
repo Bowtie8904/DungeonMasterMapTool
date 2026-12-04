@@ -2,21 +2,21 @@
 // `magicDamage`) and of `magicOnly`, on the real sheet and its roll dialogs. The v1 half was retired with the v1 engine
 // (task M2); the snapshots hold the transcripts v1 produced.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { sheetContext, sheetSources } from '../automation-v2/dispatch';
 import { rollTriggerViews, type V2CommitRequest } from '../automation-v2/surfaces';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import type { Category } from '../automation-v2/schema';
 import type { RollMessage } from '../protocol';
+import { convertedFor } from '../automation-v2/test-texts';
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type Weapon } from './data';
 import type { Automation } from '../automation-v2/v1-types';
 import { postedRoll } from './v2-sheet';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 
+// Task TX3a: the texts are named as the sheet row "Ward" (a class feature, so its origin "Class") shows them.
 function converted(automation: Automation, category: Category = 'classes'): Automation {
-  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'ward', name: 'Ward', automation }] }).entries[0].automation as unknown as Automation;
+  return convertedFor<Automation>(automation, category, { source: 'Ward', origin: 'Class' });
 }
 
 const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '1d8', hands: 1, tier: 1 };

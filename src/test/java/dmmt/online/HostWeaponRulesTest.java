@@ -44,7 +44,7 @@ class HostWeaponRulesTest {
                {"type":"weaponProfile","label":"Thrown","trait":"Finesse","range":"Close","damage":{"count":1,"sides":6,"bonus":1}}]},
              {"id":"reloading","trigger":{"type":"passive"},"steps":[{"type":"reloading","dice":{"count":1,"sides":6},"fail":1}]},
              {"id":"option-big","label":"Big","trigger":{"type":"roll","phase":"before","on":"attack","activation":"optional"},
-              "steps":[{"type":"outgoingDamage","damageDie":12}]}]}""";
+              "steps":[{"type":"outgoingDamage","damageDie":12}],"texts":{"name":"Crossbow","option":"Big","applied":"Crossbow - Big"}}]}""";
 
     private static ObjectNode sheet(String automation, boolean instance) {
         return json("""

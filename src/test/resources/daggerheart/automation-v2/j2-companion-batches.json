@@ -102,7 +102,8 @@
                 "texts": {
                   "button": "Hold Them Off",
                   "chatButton": "Hold Them Off",
-                  "roll": "Hold Them Off"
+                  "roll": "Hold Them Off",
+                  "reportTitle": "Ranger - Hold Them Off"
                 }
               },
               {
@@ -131,7 +132,9 @@
                 ],
                 "description": "After a successful weapon attack; they must be in range of the attack.",
                 "texts": {
-                  "option": "Reuse the attack roll on two more adversaries"
+                  "option": "Reuse the attack roll on two more adversaries",
+                  "name": "Hold Them Off",
+                  "applied": "Ranger - Hold Them Off"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -178,7 +181,8 @@
                 "texts": {
                   "button": "Ranger’s Focus",
                   "chatButton": "Ranger’s Focus",
-                  "roll": "Ranger’s Focus"
+                  "roll": "Ranger’s Focus",
+                  "reportTitle": "Ranger - Ranger’s Focus"
                 }
               },
               {
@@ -219,7 +223,9 @@
                 "description": "On a successful attack.",
                 "texts": {
                   "option": "Make the target your Focus",
-                  "optionNote": "then stays active for the scene"
+                  "optionNote": "then stays active for the scene",
+                  "name": "Ranger’s Focus",
+                  "applied": "Ranger - Ranger’s Focus"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -250,7 +256,9 @@
                 "description": "On a successful attack.",
                 "texts": {
                   "option": "Make the target your Focus",
-                  "optionNote": "active - no cost"
+                  "optionNote": "active - no cost",
+                  "name": "Ranger’s Focus",
+                  "applied": "Ranger - Ranger’s Focus"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -291,7 +299,9 @@
                 ],
                 "description": "Reroll a failed attack against your Focus.",
                 "texts": {
-                  "chatButton": "Ranger’s Focus: reroll (ends the feature)"
+                  "chatButton": "Ranger’s Focus: reroll (ends the feature)",
+                  "reportTitle": "Ranger - Ranger’s Focus: reroll (ends the feature)",
+                  "roll": "Ranger’s Focus: reroll (ends the feature)"
                 },
                 "condition": {
                   "expr": "(hasEffect(\"Ranger’s Focus\")) && (event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
@@ -401,7 +411,8 @@
                               "texts": {
                                 "button": "Gain Hope",
                                 "chatButton": "Gain Hope",
-                                "roll": "Gain Hope"
+                                "roll": "Gain Hope",
+                                "reportTitle": "Creature Comfort - Gain Hope"
                               },
                               "presentation": {
                                 "confirm": "Confirm you have a quiet moment to give your companion love and attention."
@@ -459,7 +470,8 @@
                               "texts": {
                                 "button": "Both clear Stress",
                                 "chatButton": "Both clear Stress",
-                                "roll": "Both clear Stress"
+                                "roll": "Both clear Stress",
+                                "reportTitle": "Creature Comfort - Both clear Stress"
                               },
                               "presentation": {
                                 "confirm": "Confirm you have a quiet moment to give your companion love and attention.",
@@ -562,7 +574,8 @@
                             "description": "Only your next action, if it builds on the companion's successful Hope command.",
                             "texts": {
                               "name": "Companion",
-                              "option": "Advantage on an action that builds on its success"
+                              "option": "Advantage on an action that builds on its success",
+                              "applied": "Build on companion success"
                             },
                             "presentation": {
                               "mergeRollModifier": true,
@@ -579,7 +592,8 @@
                 ],
                 "description": "Confirm the companion command succeeded with Hope. Only use the advantage if your next action builds on that success.",
                 "texts": {
-                  "chatButton": "Build on companion success"
+                  "chatButton": "Build on companion success",
+                  "reportTitle": "Beastbound - Companion - Build on companion success"
                 },
                 "condition": {
                   "expr": "(companionAvailable()) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\")"
@@ -685,7 +699,8 @@
                 "texts": {
                   "button": "Loyal Friend",
                   "chatButton": "Loyal Friend",
-                  "roll": "Loyal Friend"
+                  "roll": "Loyal Friend",
+                  "reportTitle": "Beastbound - Loyal Friend"
                 }
               },
               {
@@ -726,7 +741,8 @@
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range of your companion. Companion marks one Stress.",
                 "texts": {
-                  "option": "Companion takes the damage instead"
+                  "option": "Companion takes the damage instead",
+                  "name": "Loyal Friend"
                 }
               },
               {
@@ -782,7 +798,8 @@
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range. Marks one of your Armor Slots instead of companion Stress.",
                 "texts": {
-                  "option": "Armored companion takes the damage"
+                  "option": "Armored companion takes the damage",
+                  "name": "Loyal Friend"
                 }
               }
             ]
@@ -1031,7 +1048,8 @@
                 "texts": {
                   "button": "Hold Them Off",
                   "chatButton": "Hold Them Off",
-                  "roll": "Hold Them Off"
+                  "roll": "Hold Them Off",
+                  "reportTitle": "Ranger - Hold Them Off"
                 }
               },
               {
@@ -1060,7 +1078,9 @@
                 ],
                 "description": "After a successful weapon attack; they must be in range of the attack.",
                 "texts": {
-                  "option": "Reuse the attack roll on two more adversaries"
+                  "option": "Reuse the attack roll on two more adversaries",
+                  "name": "Hold Them Off",
+                  "applied": "Ranger - Hold Them Off"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -1107,7 +1127,8 @@
                 "texts": {
                   "button": "Ranger’s Focus",
                   "chatButton": "Ranger’s Focus",
-                  "roll": "Ranger’s Focus"
+                  "roll": "Ranger’s Focus",
+                  "reportTitle": "Ranger - Ranger’s Focus"
                 }
               },
               {
@@ -1148,7 +1169,9 @@
                 "description": "On a successful attack.",
                 "texts": {
                   "option": "Make the target your Focus",
-                  "optionNote": "then stays active for the scene"
+                  "optionNote": "then stays active for the scene",
+                  "name": "Ranger’s Focus",
+                  "applied": "Ranger - Ranger’s Focus"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -1179,7 +1202,9 @@
                 "description": "On a successful attack.",
                 "texts": {
                   "option": "Make the target your Focus",
-                  "optionNote": "active - no cost"
+                  "optionNote": "active - no cost",
+                  "name": "Ranger’s Focus",
+                  "applied": "Ranger - Ranger’s Focus"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -1220,7 +1245,9 @@
                 ],
                 "description": "Reroll a failed attack against your Focus.",
                 "texts": {
-                  "chatButton": "Ranger’s Focus: reroll (ends the feature)"
+                  "chatButton": "Ranger’s Focus: reroll (ends the feature)",
+                  "reportTitle": "Ranger - Ranger’s Focus: reroll (ends the feature)",
+                  "roll": "Ranger’s Focus: reroll (ends the feature)"
                 },
                 "condition": {
                   "expr": "(hasEffect(\"Ranger’s Focus\")) && (event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
@@ -1330,7 +1357,8 @@
                               "texts": {
                                 "button": "Gain Hope",
                                 "chatButton": "Gain Hope",
-                                "roll": "Gain Hope"
+                                "roll": "Gain Hope",
+                                "reportTitle": "Creature Comfort - Gain Hope"
                               },
                               "presentation": {
                                 "confirm": "Confirm you have a quiet moment to give your companion love and attention."
@@ -1388,7 +1416,8 @@
                               "texts": {
                                 "button": "Both clear Stress",
                                 "chatButton": "Both clear Stress",
-                                "roll": "Both clear Stress"
+                                "roll": "Both clear Stress",
+                                "reportTitle": "Creature Comfort - Both clear Stress"
                               },
                               "presentation": {
                                 "confirm": "Confirm you have a quiet moment to give your companion love and attention.",
@@ -1491,7 +1520,8 @@
                             "description": "Only your next action, if it builds on the companion's successful Hope command.",
                             "texts": {
                               "name": "Companion",
-                              "option": "Advantage on an action that builds on its success"
+                              "option": "Advantage on an action that builds on its success",
+                              "applied": "Build on companion success"
                             },
                             "presentation": {
                               "mergeRollModifier": true,
@@ -1508,7 +1538,8 @@
                 ],
                 "description": "Confirm the companion command succeeded with Hope. Only use the advantage if your next action builds on that success.",
                 "texts": {
-                  "chatButton": "Build on companion success"
+                  "chatButton": "Build on companion success",
+                  "reportTitle": "Beastbound - Companion - Build on companion success"
                 },
                 "condition": {
                   "expr": "(companionAvailable()) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\")"
@@ -1614,7 +1645,8 @@
                 "texts": {
                   "button": "Loyal Friend",
                   "chatButton": "Loyal Friend",
-                  "roll": "Loyal Friend"
+                  "roll": "Loyal Friend",
+                  "reportTitle": "Beastbound - Loyal Friend"
                 }
               },
               {
@@ -1655,7 +1687,8 @@
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range of your companion. Companion marks one Stress.",
                 "texts": {
-                  "option": "Companion takes the damage instead"
+                  "option": "Companion takes the damage instead",
+                  "name": "Loyal Friend"
                 }
               },
               {
@@ -1711,7 +1744,8 @@
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range. Marks one of your Armor Slots instead of companion Stress.",
                 "texts": {
-                  "option": "Armored companion takes the damage"
+                  "option": "Armored companion takes the damage",
+                  "name": "Loyal Friend"
                 }
               }
             ]
@@ -1960,7 +1994,8 @@
                 "texts": {
                   "button": "Hold Them Off",
                   "chatButton": "Hold Them Off",
-                  "roll": "Hold Them Off"
+                  "roll": "Hold Them Off",
+                  "reportTitle": "Ranger - Hold Them Off"
                 }
               },
               {
@@ -1989,7 +2024,9 @@
                 ],
                 "description": "After a successful weapon attack; they must be in range of the attack.",
                 "texts": {
-                  "option": "Reuse the attack roll on two more adversaries"
+                  "option": "Reuse the attack roll on two more adversaries",
+                  "name": "Hold Them Off",
+                  "applied": "Ranger - Hold Them Off"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -2036,7 +2073,8 @@
                 "texts": {
                   "button": "Ranger’s Focus",
                   "chatButton": "Ranger’s Focus",
-                  "roll": "Ranger’s Focus"
+                  "roll": "Ranger’s Focus",
+                  "reportTitle": "Ranger - Ranger’s Focus"
                 }
               },
               {
@@ -2077,7 +2115,9 @@
                 "description": "On a successful attack.",
                 "texts": {
                   "option": "Make the target your Focus",
-                  "optionNote": "then stays active for the scene"
+                  "optionNote": "then stays active for the scene",
+                  "name": "Ranger’s Focus",
+                  "applied": "Ranger - Ranger’s Focus"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -2108,7 +2148,9 @@
                 "description": "On a successful attack.",
                 "texts": {
                   "option": "Make the target your Focus",
-                  "optionNote": "active - no cost"
+                  "optionNote": "active - no cost",
+                  "name": "Ranger’s Focus",
+                  "applied": "Ranger - Ranger’s Focus"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -2149,7 +2191,9 @@
                 ],
                 "description": "Reroll a failed attack against your Focus.",
                 "texts": {
-                  "chatButton": "Ranger’s Focus: reroll (ends the feature)"
+                  "chatButton": "Ranger’s Focus: reroll (ends the feature)",
+                  "reportTitle": "Ranger - Ranger’s Focus: reroll (ends the feature)",
+                  "roll": "Ranger’s Focus: reroll (ends the feature)"
                 },
                 "condition": {
                   "expr": "(hasEffect(\"Ranger’s Focus\")) && (event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
@@ -2259,7 +2303,8 @@
                               "texts": {
                                 "button": "Gain Hope",
                                 "chatButton": "Gain Hope",
-                                "roll": "Gain Hope"
+                                "roll": "Gain Hope",
+                                "reportTitle": "Creature Comfort - Gain Hope"
                               },
                               "presentation": {
                                 "confirm": "Confirm you have a quiet moment to give your companion love and attention."
@@ -2317,7 +2362,8 @@
                               "texts": {
                                 "button": "Both clear Stress",
                                 "chatButton": "Both clear Stress",
-                                "roll": "Both clear Stress"
+                                "roll": "Both clear Stress",
+                                "reportTitle": "Creature Comfort - Both clear Stress"
                               },
                               "presentation": {
                                 "confirm": "Confirm you have a quiet moment to give your companion love and attention.",
@@ -2420,7 +2466,8 @@
                             "description": "Only your next action, if it builds on the companion's successful Hope command.",
                             "texts": {
                               "name": "Companion",
-                              "option": "Advantage on an action that builds on its success"
+                              "option": "Advantage on an action that builds on its success",
+                              "applied": "Build on companion success"
                             },
                             "presentation": {
                               "mergeRollModifier": true,
@@ -2437,7 +2484,8 @@
                 ],
                 "description": "Confirm the companion command succeeded with Hope. Only use the advantage if your next action builds on that success.",
                 "texts": {
-                  "chatButton": "Build on companion success"
+                  "chatButton": "Build on companion success",
+                  "reportTitle": "Beastbound - Companion - Build on companion success"
                 },
                 "condition": {
                   "expr": "(companionAvailable()) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\")"
@@ -2543,7 +2591,8 @@
                 "texts": {
                   "button": "Loyal Friend",
                   "chatButton": "Loyal Friend",
-                  "roll": "Loyal Friend"
+                  "roll": "Loyal Friend",
+                  "reportTitle": "Beastbound - Loyal Friend"
                 }
               },
               {
@@ -2584,7 +2633,8 @@
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range of your companion. Companion marks one Stress.",
                 "texts": {
-                  "option": "Companion takes the damage instead"
+                  "option": "Companion takes the damage instead",
+                  "name": "Loyal Friend"
                 }
               },
               {
@@ -2640,7 +2690,8 @@
                 ],
                 "description": "Once per long rest; attack damage that would mark your last HP within Close range. Marks one of your Armor Slots instead of companion Stress.",
                 "texts": {
-                  "option": "Armored companion takes the damage"
+                  "option": "Armored companion takes the damage",
+                  "name": "Loyal Friend"
                 }
               }
             ]

@@ -32,7 +32,8 @@
       "operation": "gain",
       "amount": 1
      }
-    ]
+    ],
+    "label": "Reservoir Plate"
    }
   ]
  }

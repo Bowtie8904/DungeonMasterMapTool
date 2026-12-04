@@ -37,7 +37,8 @@
       "texts": {
        "button": "Dedicated",
        "chatButton": "Dedicated",
-       "roll": "Dedicated"
+       "roll": "Dedicated",
+       "reportTitle": "Orderborne - Dedicated"
       }
      },
      {
@@ -69,7 +70,9 @@
       ],
       "description": "Embody one of your principles with this action.",
       "texts": {
-       "option": "Hope die becomes a d20"
+       "option": "Hope die becomes a d20",
+       "name": "Dedicated",
+       "applied": "Orderborne - Dedicated (Hope d20)"
       },
       "presentation": {
        "mergeRollModifier": true,

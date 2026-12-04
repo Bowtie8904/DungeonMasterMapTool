@@ -60,6 +60,10 @@
     ],
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 20)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Resurrection: roll consequence",
+     "reportTitle": "Resurrection: roll consequence"
     }
    }
   ],

@@ -53,7 +53,8 @@
       ],
       "description": "Once per long rest; an ally must be within Very Close range.",
       "texts": {
-       "option": "Negate an attack's damage to you or a nearby ally"
+       "option": "Negate an attack's damage to you or a nearby ally",
+       "name": "Arcane Deflection"
       }
      }
     ]
@@ -125,6 +126,10 @@
       },
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Successful Wall of Flame: passage damage",
+       "roll": "Successful Wall of Flame: passage damage"
       }
      }
     ],

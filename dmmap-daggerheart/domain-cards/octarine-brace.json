@@ -33,7 +33,8 @@
     ],
     "description": "Give the GM a Fear.",
     "texts": {
-     "option": "Mark any number of additional Armor Slots for a Fear"
+     "option": "Mark any number of additional Armor Slots for a Fear",
+     "name": "Octarine Brace"
     }
    }
   ]

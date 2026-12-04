@@ -235,7 +235,8 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   amount.focus();
 }
 
-function mitigationLabel(option: { label: string; texts?: { button?: string; option?: string } }): string {
-  if (option.texts?.option) return formatText(option.texts.option, { label: option.label });
-  return option.texts?.button ? formatText(option.texts.button, { label: option.label }) : option.label;
+/** A mitigation option's text: its required `texts.option` (task TX2b). */
+function mitigationLabel(option: { id?: string; label: string; texts?: { option?: string } }): string {
+  if (!option.texts?.option) throw new Error(`Mitigation option "${option.id ?? option.label}" has no texts.option`);
+  return formatText(option.texts.option, { label: option.label });
 }

@@ -26,7 +26,8 @@
       "texts": {
        "button": "Scales",
        "chatButton": "Scales",
-       "roll": "Scales"
+       "roll": "Scales",
+       "reportTitle": "Drakona - Scales"
       }
      },
      {
@@ -60,7 +61,8 @@
        }
       ],
       "texts": {
-       "option": "Mark 1 fewer Hit Point from Severe damage"
+       "option": "Mark 1 fewer Hit Point from Severe damage",
+       "name": "Scales"
       }
      }
     ]
@@ -90,7 +92,8 @@
       "texts": {
        "button": "Attack",
        "chatButton": "Attack",
-       "roll": "Attack"
+       "roll": "Attack",
+       "reportTitle": "Drakona - Elemental Breath - Attack"
       }
      },
      {

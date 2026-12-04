@@ -531,7 +531,8 @@
                 "texts": {
                   "button": "Transcendence",
                   "chatButton": "Transcendence",
-                  "roll": "Transcendence"
+                  "roll": "Transcendence",
+                  "reportTitle": "Elemental Origin - Transcendence"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -574,7 +575,8 @@
                 "texts": {
                   "button": "Natural Evasion",
                   "chatButton": "Natural Evasion",
-                  "roll": "Natural Evasion"
+                  "roll": "Natural Evasion",
+                  "reportTitle": "Elemental Origin - Natural Evasion"
                 }
               }
             ]
@@ -635,7 +637,9 @@
                   }
                 ],
                 "texts": {
-                  "option": "Shape your element to help an action"
+                  "option": "Shape your element to help an action",
+                  "name": "Elementalist",
+                  "applied": "Elemental Origin - Elementalist - Elemental aid: action"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -667,7 +671,9 @@
                   }
                 ],
                 "texts": {
-                  "option": "Shape your element to add damage"
+                  "option": "Shape your element to add damage",
+                  "name": "Elementalist",
+                  "applied": "Elemental Origin - Elementalist - Elemental aid: damage"
                 },
                 "presentation": {
                   "mergeRollModifier": true,
@@ -714,7 +720,8 @@
                 "texts": {
                   "button": "Volatile Magic",
                   "chatButton": "Volatile Magic",
-                  "roll": "Volatile Magic"
+                  "roll": "Volatile Magic",
+                  "reportTitle": "Sorcerer - Volatile Magic"
                 }
               },
               {
@@ -768,7 +775,8 @@
                   }
                 ],
                 "texts": {
-                  "chatButton": "Volatile Magic"
+                  "chatButton": "Volatile Magic",
+                  "reportTitle": "Sorcerer - Volatile Magic"
                 },
                 "condition": {
                   "expr": "(event.roll.magic)"
@@ -812,7 +820,8 @@
                 "texts": {
                   "button": "Spellcast (10)",
                   "chatButton": "Spellcast (10)",
-                  "roll": "Spellcast (10)"
+                  "roll": "Spellcast (10)",
+                  "reportTitle": "Sorcerer - Minor Illusion - Spellcast (10)"
                 }
               }
             ],
@@ -933,7 +942,9 @@
                                 ],
                                 "description": "One damaging spell.",
                                 "texts": {
-                                  "option": "Add the bonus to a damaging spell"
+                                  "option": "Add the bonus to a damaging spell",
+                                  "name": "{source}",
+                                  "applied": "{source}"
                                 },
                                 "presentation": {
                                   "mergeRollModifier": true,
@@ -964,7 +975,8 @@
                 "texts": {
                   "button": "Channel Raw Power",
                   "chatButton": "Channel Raw Power",
-                  "roll": "Channel Raw Power"
+                  "roll": "Channel Raw Power",
+                  "reportTitle": "Sorcerer - Channel Raw Power"
                 }
               }
             ]
@@ -1225,7 +1237,8 @@
                   }
                 ],
                 "texts": {
-                  "button": "Swap with vault"
+                  "button": "Swap with vault",
+                  "reportTitle": "Codex-Touched: swap with vault"
                 }
               },
               {
@@ -1261,6 +1274,11 @@
                 },
                 "condition": {
                   "expr": "(loadoutCount(\"Codex\") >= 4)"
+                },
+                "texts": {
+                  "name": "Codex-Touched",
+                  "option": "Codex-Touched",
+                  "applied": "Codex-Touched"
                 }
               }
             ]
@@ -1509,7 +1527,8 @@
                 "texts": {
                   "button": "Spellcast Reaction",
                   "chatButton": "Counterspell: Spellcast Reaction",
-                  "roll": "Counterspell: Spellcast Reaction"
+                  "roll": "Counterspell: Spellcast Reaction",
+                  "reportTitle": "Counterspell: Spellcast Reaction"
                 }
               },
               {
@@ -1545,6 +1564,10 @@
                 ],
                 "condition": {
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                },
+                "texts": {
+                  "chatButton": "Successful Counterspell: stop effect and vault",
+                  "reportTitle": "Counterspell - Successful Counterspell: stop effect and vault"
                 }
               }
             ],

@@ -90,7 +90,8 @@
           ],
           "description": "Dismiss when the barrier ends or you leave it.",
           "texts": {
-           "option": "Resist physical damage from outside the barrier"
+           "option": "Resist physical damage from outside the barrier",
+           "name": "Rejuvenation Barrier"
           }
          }
         ]
@@ -105,6 +106,10 @@
      "rules": [
       "trigger-use-claim-barrier"
      ]
+    },
+    "texts": {
+     "chatButton": "Successful Spellcast: Rejuvenation Barrier",
+     "reportTitle": "Rejuvenation Barrier - Successful Spellcast: Rejuvenation Barrier"
     }
    },
    {
@@ -166,14 +171,19 @@
           ],
           "description": "Dismiss when the barrier ends or you leave it.",
           "texts": {
-           "option": "Resist physical damage from outside the barrier"
+           "option": "Resist physical damage from outside the barrier",
+           "name": "Rejuvenation Barrier"
           }
          }
         ]
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Within barrier when cast: heal d4 HP and gain barrier benefit",
+     "reportTitle": "Within barrier when cast: heal d4 HP and gain barrier benefit"
+    }
    }
   ],
   "presentation": {

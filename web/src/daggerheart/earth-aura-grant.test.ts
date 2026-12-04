@@ -12,7 +12,10 @@ const GRANT = {
   automation: { rules: [{ id: 'option-strength', label: 'Earth aura: +1 Strength (within Close range)',
     trigger: { type: 'roll', phase: 'before', on: 'trait:Strength', activation: 'optional', audience: 'self', scope: 'any' },
     steps: [{ type: 'rollModifier', value: 1 }], description: 'Select only while within Close range of the granting druid.',
-    presentation: { mergeRollModifier: true, optionId: 'strength', selectionGroup: 'earth-aura' } }] },
+    presentation: { mergeRollModifier: true, optionId: 'strength', selectionGroup: 'earth-aura' },
+    // Task TX3a: the row's name and text and the applied label, as they were shown.
+    texts: { name: 'Elemental Aura: Earth - Strength', option: 'Earth aura: +1 Strength (within Close range)',
+      applied: 'Elemental Aura: Earth - Strength - Earth aura: +1 Strength (within Close range)' } }] },
   until: 'manual', source: 'Elemental Aura: Earth', sourceActorId: 'druid', earthAuraGrant: true,
 };
 

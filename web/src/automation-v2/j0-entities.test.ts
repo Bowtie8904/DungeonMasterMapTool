@@ -20,8 +20,9 @@ import { CANCELLED, runRule, summonPools, summonProblem, type RuntimeSource, typ
 import type { Automation, Rule } from './schema';
 import { actionReport, commitRuns, ruleBlocker, sourceView, type V2CommitRequest } from './surfaces';
 import { validateCatalog } from './validate';
+import { withTexts } from './test-texts';
 import { entityField, sourceRow, summonDialog } from './widgets';
-import { installFakeDom, openDialog, type FakeElement } from './test-dom';
+import { installFakeDom, openDialog, type FakeElement } from './test-dom';
 import type { Automation as V1Automation } from './v1-types';
 
 type Feature = { name: string; text?: string; automation?: V1Automation };
@@ -41,7 +42,10 @@ function summoner(version: 1 | 2, subclass: 'necromancy' | 'theurgy', level = 8,
     .flatMap(e => (e.features ?? []).map(f => {
       const feature = { ...structuredClone(f), text: f.text ?? '', source: e.kind === 'class' ? 'Class feature - Summoner' : `Subclass ${e.stage}` };
       if (version === 2 && feature.automation) {
-        try { feature.automation = convertV1Automation(structuredClone(feature.automation), 'classes', '/automation') as unknown as V1Automation; }
+        // Task TX3a: the texts named as the row shows them (its origin: the class name, or the row's whole subclass source).
+        const names = { source: f.name, origin: e.kind === 'class' ? 'Summoner' : feature.source };
+        try { feature.automation = convertV1Automation(structuredClone(feature.automation), 'classes', '/automation', new Map(), undefined, f.name,
+          names) as unknown as V1Automation; }
         catch (error) { if (!(error instanceof CatalogValidationError)) throw error; }
       }
       return feature;
@@ -80,7 +84,7 @@ describe('J0 conversion', () => {
       { id: 'entity', trigger: { type: 'passive' }, steps: [{ type: 'entityPool', resource: 'summoner-circle-2', name: 'Angel' }] },
     ]);
     expect(auto('Fourth Circle - Divine Manifestation').rules.find(rule => rule.id === 'entity-summoned')).toEqual({
-      id: 'entity-summoned', trigger: { type: 'event', event: 'entities.summoned' },
+      id: 'entity-summoned', trigger: { type: 'event', event: 'entities.summoned' }, label: 'Fourth Circle - Divine Manifestation',
       steps: [{ type: 'change', operation: 'gain', resource: { resource: 'summoner-hallowed-hope' }, amount: 3 }] });
     for (const name of ['Summon Entity', 'First Circle - Fate Spirit', 'Second Circle - Angel', 'Third Circle - Archangel', 'Fourth Circle - Divine Manifestation'])
       expect(() => validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'classes', entries: [{ id: 'x', name, automation: auto(name) }] })).not.toThrow();
@@ -224,7 +228,7 @@ describe('J0 browser parity with v1 (engine.ts summon code)', () => {
 });
 
 /** A differently named feature reusing the primitives: its own local resource, entity name, limit, group and reaction. */
-const BEAST_CALLER: Automation = { rules: [
+const BEAST_CALLER: Automation = withTexts({ rules: [
   { id: 'resources', trigger: { type: 'passive' }, steps: [
     { type: 'resource', id: 'pack', label: 'Pack', initial: 0, max: 3, group: 'Beasts', groupMax: 4 },
     { type: 'resource', id: 'flock', label: 'Flock', initial: 1, max: 5, group: 'Beasts', groupMax: 4 },
@@ -235,7 +239,7 @@ const BEAST_CALLER: Automation = { rules: [
     { type: 'spend', resource: { track: 'hope' }, amount: 1 }, { type: 'summonEntities', count: 2, unavailable: '{source}: the beasts are all here' }] },
   { id: 'howl', trigger: { type: 'event', event: 'entities.summoned' }, condition: { expr: 'event.entities.resource == "pack"' },
     steps: [{ type: 'report', text: '{n} wolves howl', values: { n: { expr: 'event.entities.count' } } }] },
-] };
+] }, 'Beast Caller', 'Class');
 
 function beastCaller(pack: number, flock: number): { c: CharacterSheet; source: RuntimeSource; rule: Rule } {
   const c = emptyCharacter('Ranger');
@@ -269,6 +273,21 @@ describe('J0 reuse: a differently named feature with local resources', () => {
       .toEqual(['spent 1 Hope', 'summoned 1 Wolf (Pack)', '1 wolves howl', 'summoned 1 Raven (Flock)']);
   });
 
+  it('names a summon inside a template by the rule that called it', async () => {
+    const { c, source } = beastCaller(1, 1);
+    const call = source.automation.rules.find(item => item.id === 'call')!;
+    const summon = call.steps.pop()!;
+    call.steps.push({ type: 'call', template: 'summon-beasts', args: {} } as Rule['steps'][number]);
+    const requests: SummonRequest[] = [];
+    const ctx = { ...sheetContext(c, { sources: [source] }), templates: [{ id: 'summon-beasts', parameters: {}, steps: [summon] }], interactions: { summonEntities: (request: SummonRequest) => {
+      requests.push(request);
+      return { [`local:${source.key}/pack`]: 1, [`local:${source.key}/flock`]: 1 };
+    } } };
+    const result = await runRule(ctx, source, 'call');
+    if (result.status !== 'completed') throw new Error(JSON.stringify(result));
+    expect(requests[0].prompt).toBe('Call the Wild');
+  });
+
   it('blocks with its own message once its group is full', async () => {
     const { c, source, rule } = beastCaller(3, 1);
     expect(await ruleBlocker(sheetContext(c, { sources: [source] }), source, rule)).toBe('Beast Caller: the beasts are all here');
@@ -276,7 +295,7 @@ describe('J0 reuse: a differently named feature with local resources', () => {
 });
 
 describe('J0 entity display and entity-change reports', () => {
-  const KEEPER: Automation = { rules: [
+  const KEEPER: Automation = withTexts({ rules: [
     { id: 'make', label: 'Make', trigger: { type: 'action' }, steps: [{ type: 'createEntity', kind: 'golem', name: 'Clay Golem', stats: { hp: 3, armor: 1 }, as: 'golem' }] },
     { id: 'hurt', label: 'Hurt', trigger: { type: 'action' }, steps: [
       { type: 'selectEntities', prompt: 'Which?', kind: 'golem', min: 1, max: 1, as: 'chosen' },
@@ -285,7 +304,7 @@ describe('J0 entity display and entity-change reports', () => {
     { id: 'drop', label: 'Drop', trigger: { type: 'action' }, steps: [
       { type: 'selectEntities', prompt: 'Which?', kind: 'golem', min: 1, max: 1, as: 'chosen' },
       { type: 'forEach', collection: { expr: 'results.chosen' }, item: 'one', maxIterations: 1, steps: [{ type: 'removeEntity', entity: { expr: 'locals.one' } }] }] },
-  ] };
+  ] }, 'Golem Keeper', 'Class');
 
   it('reports created, updated and removed entities by name and shows the held ones on the source row', async () => {
     const c = emptyCharacter('Artificer');

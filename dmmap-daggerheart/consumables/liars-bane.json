@@ -69,7 +69,9 @@
           ],
           "description": "You must mark a Stress to deceive someone else.",
           "texts": {
-           "option": "Advantage to notice traps and see through lies"
+           "option": "Advantage to notice traps and see through lies",
+           "name": "Liar’s Bane",
+           "applied": "Liar’s Bane"
           },
           "presentation": {
            "mergeRollModifier": true,

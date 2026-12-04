@@ -46,7 +46,8 @@
       "texts": {
        "button": "No Mercy",
        "chatButton": "No Mercy",
-       "roll": "No Mercy"
+       "roll": "No Mercy",
+       "reportTitle": "Warrior - No Mercy"
       }
      },
      {
@@ -87,7 +88,9 @@
       "description": "Until your next rest.",
       "texts": {
        "option": "+1 to attack rolls",
-       "optionNote": "then stays active as an effect"
+       "optionNote": "then stays active as an effect",
+       "name": "No Mercy",
+       "applied": "Warrior - No Mercy"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -118,7 +121,9 @@
       "description": "Until your next rest.",
       "texts": {
        "option": "+1 to attack rolls",
-       "optionNote": "active - no cost"
+       "optionNote": "active - no cost",
+       "name": "No Mercy",
+       "applied": "Warrior - No Mercy"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -174,7 +179,9 @@
       ],
       "description": "Physical damage only.",
       "texts": {
-       "option": "Add your level to physical damage"
+       "option": "Add your level to physical damage",
+       "name": "Combat Training",
+       "applied": "Warrior - Combat Training"
       },
       "presentation": {
        "mergeRollModifier": true,

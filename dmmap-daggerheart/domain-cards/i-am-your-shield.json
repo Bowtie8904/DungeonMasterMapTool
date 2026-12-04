@@ -26,7 +26,8 @@
     "texts": {
      "button": "I Am Your Shield",
      "chatButton": "I Am Your Shield",
-     "roll": "I Am Your Shield"
+     "roll": "I Am Your Shield",
+     "reportTitle": "I Am Your Shield"
     }
    },
    {
@@ -45,7 +46,8 @@
     ],
     "description": "Ally within Very Close range; mark a Stress to step in front.",
     "texts": {
-     "option": "Take an ally's damage and mark any number of Armor Slots"
+     "option": "Take an ally's damage and mark any number of Armor Slots",
+     "name": "I Am Your Shield"
     }
    }
   ]

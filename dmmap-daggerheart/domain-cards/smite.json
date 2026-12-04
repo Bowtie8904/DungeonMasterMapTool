@@ -80,7 +80,9 @@
           ],
           "description": "Your next successful weapon attack.",
           "texts": {
-           "option": "Double your weapon damage as magic damage"
+           "option": "Double your weapon damage as magic damage",
+           "name": "Smite",
+           "applied": "Smite: double weapon damage (magic)"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -98,7 +100,8 @@
     "texts": {
      "button": "Smite",
      "chatButton": "Smite",
-     "roll": "Smite"
+     "roll": "Smite",
+     "reportTitle": "Smite"
     }
    },
    {
@@ -168,7 +171,9 @@
           ],
           "description": "Your next successful weapon attack.",
           "texts": {
-           "option": "Double your weapon damage as magic damage"
+           "option": "Double your weapon damage as magic damage",
+           "name": "Smite",
+           "applied": "Smite: double weapon damage (magic)"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -186,7 +191,9 @@
     "description": "The attack deals magic damage.",
     "texts": {
      "option": "Charge your next weapon attack to deal double damage",
-     "optionNote": "then stays active as an effect"
+     "optionNote": "then stays active as an effect",
+     "name": "Smite",
+     "applied": "Smite: charge next successful weapon attack"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -217,7 +224,9 @@
     "description": "The attack deals magic damage.",
     "texts": {
      "option": "Charge your next weapon attack to deal double damage",
-     "optionNote": "active - no cost"
+     "optionNote": "active - no cost",
+     "name": "Smite",
+     "applied": "Smite: charge next successful weapon attack"
     },
     "presentation": {
      "mergeRollModifier": true,

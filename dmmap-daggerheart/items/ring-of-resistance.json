@@ -40,7 +40,8 @@
     ],
     "description": "Once per long rest, after a successful attack against you.",
     "texts": {
-     "option": "Halve the incoming damage"
+     "option": "Halve the incoming damage",
+     "name": "Ring of Resistance"
     }
    }
   ]

@@ -48,7 +48,8 @@
           "description": "Only against the creature you looked at.",
           "texts": {
            "name": "Echo Orchid Petal",
-           "option": "Advantage on Reaction Rolls against the creature's actions"
+           "option": "Advantage on Reaction Rolls against the creature's actions",
+           "applied": "Echo Orchid Insight - Echo Orchid Petal"
           },
           "presentation": {
            "mergeRollModifier": true,

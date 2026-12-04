@@ -43,7 +43,8 @@
     "description": "Smear a clove on a weapon until your next rest; one bulb gives 1d4 cloves.",
     "texts": {
      "option": "Add your Proficiency to weapon damage",
-     "applied": "{source} - Toxilily clove"
+     "applied": "{source} - Toxilily clove",
+     "name": "Toxilily Bulb"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -77,7 +78,8 @@
     "texts": {
      "option": "Add your Proficiency to weapon damage",
      "applied": "{source} - Toxilily clove",
-     "optionNote": "active - no cost"
+     "optionNote": "active - no cost",
+     "name": "Toxilily Bulb"
     },
     "presentation": {
      "mergeRollModifier": true,

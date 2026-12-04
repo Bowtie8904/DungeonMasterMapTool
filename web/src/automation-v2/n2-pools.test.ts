@@ -6,6 +6,7 @@ import type { ActorSnapshot } from './evaluate';
 import { runRule, sharedPoolInitials, type RuntimeContext, type RuntimeResult, type RuntimeSource } from './runtime';
 import type { Automation, Rule, Step } from './schema';
 import { validateCatalog } from './validate';
+import { withTexts } from './test-texts';
 
 const traits = { Agility: 0, Strength: 0, Finesse: 0, Instinct: 0, Presence: 0, Knowledge: 0 };
 const hero = (gold = 25): ActorSnapshot => ({
@@ -17,6 +18,8 @@ const hero = (gold = 25): ActorSnapshot => ({
 });
 
 function source(name: string, automation: Automation, key: string, extra: Partial<RuntimeSource> = {}): RuntimeSource {
+  // Task TX2b: the rules carry their required texts, as the source shows them.
+  withTexts(automation, name);
   validateCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'classes', entries: [{ id: key, name, automation }] });
   return { key, kind: 'feature', id: key, name, category: 'classes', automation, ...extra };
 }

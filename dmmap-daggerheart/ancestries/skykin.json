@@ -26,7 +26,8 @@
       "texts": {
        "button": "Gale Force",
        "chatButton": "Gale Force",
-       "roll": "Gale Force"
+       "roll": "Gale Force",
+       "reportTitle": "Skykin - Gale Force"
       }
      }
     ]
@@ -114,7 +115,8 @@
       "texts": {
        "button": "Eye of the Storm",
        "chatButton": "Eye of the Storm",
-       "roll": "Eye of the Storm"
+       "roll": "Eye of the Storm",
+       "reportTitle": "Skykin - Eye of the Storm"
       }
      }
     ]

@@ -35,7 +35,8 @@
       "texts": {
        "button": "Witch’s Charm",
        "chatButton": "Witch’s Charm",
-       "roll": "Witch’s Charm"
+       "roll": "Witch’s Charm",
+       "reportTitle": "Witch - Witch’s Charm"
       }
      }
     ]
@@ -65,7 +66,8 @@
       "texts": {
        "button": "Hex",
        "chatButton": "Hex",
-       "roll": "Hex"
+       "roll": "Hex",
+       "reportTitle": "Witch - Hex"
       }
      }
     ]
@@ -116,7 +118,8 @@
       "texts": {
        "button": "Commune",
        "chatButton": "Commune",
-       "roll": "Commune"
+       "roll": "Commune",
+       "reportTitle": "Witch - Commune"
       }
      }
     ]

@@ -29,7 +29,9 @@
     ],
     "description": "Presence Rolls when paying from the pouch, up to a bag of gold in value.",
     "texts": {
-     "option": "Advantage to haggle for a price"
+     "option": "Advantage to haggle for a price",
+     "name": "Ticket Master’s Pouch",
+     "applied": "Ticket Master’s Pouch"
     },
     "presentation": {
      "mergeRollModifier": true,

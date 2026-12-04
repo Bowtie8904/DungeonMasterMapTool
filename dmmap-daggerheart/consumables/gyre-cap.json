@@ -50,7 +50,8 @@
           "description": "Until your next rest.",
           "texts": {
            "option": "Advantage on Instinct rolls",
-           "applied": "{source} - Gyre Cap Tea"
+           "applied": "{source} - Gyre Cap Tea",
+           "name": "Gyre Cap Tea"
           },
           "presentation": {
            "mergeRollModifier": true,

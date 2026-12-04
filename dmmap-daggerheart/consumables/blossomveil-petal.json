@@ -51,7 +51,9 @@
           ],
           "description": "Presence Reaction Rolls only; the petal is destroyed in sunlight.",
           "texts": {
-           "option": "Advantage on a Presence Reaction Roll"
+           "option": "Advantage on a Presence Reaction Roll",
+           "name": "Blossomveil Petal",
+           "applied": "Blossomveil Petal"
           },
           "presentation": {
            "mergeRollModifier": true,

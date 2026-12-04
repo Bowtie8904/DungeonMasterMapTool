@@ -26,6 +26,10 @@
     "description": "Each target marks 1 HP, or 2 HP on success with Hope. Targets are table-managed.",
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 12))"
+    },
+    "texts": {
+     "chatButton": "Successful Burning Blood: mark HP",
+     "reportTitle": "Burning Blood - Successful Burning Blood: mark HP"
     }
    }
   ],

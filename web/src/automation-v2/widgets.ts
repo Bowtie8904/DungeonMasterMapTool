@@ -5,6 +5,7 @@ import { el } from '../login';
 import type { ActionView, CounterView, EffectCounterView, EntityView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
 import { summonProblem, type SummonRequest } from './runtime';
 import { signed } from '../daggerheart/data';
+import { literalText } from './required-texts';
 
 export const RESOURCE_READ_ONLY = 'Adjusting automation v2 resources is not available here';
 
@@ -180,7 +181,10 @@ export function sourceRow(view: SourceView, label: string, run: (view: ActionVie
 
 /** Roll-dialog option row text after the bold name: " - text (+value) +1d6 (cost)". */
 export function optionRowText(view: RollRuleView): string {
-  const custom = view.rule.texts?.option !== undefined;
+  // An option text of its own (not the rule's label repeated, which is what a rule without its own wording sets since task TX3a)
+  // may already name the value and dice; then they are not repeated after it.
+  const own = view.rule.texts?.option;
+  const custom = own !== undefined && own !== '{label}' && own !== literalText(view.rule.label ?? '');
   return ` - ${view.text}${view.value && !(custom && !view.amount?.bonusSuffix && view.text.includes(signed(view.value)))
     ? ` (${signed(view.value)}${view.amount?.bonusSuffix ?? ''})` : ''}${view.dice.filter(dice =>
     !(custom && view.text.includes(dice.replace(/^[+-]1?/, '')))).map(dice => ` ${dice}`).join('')}`

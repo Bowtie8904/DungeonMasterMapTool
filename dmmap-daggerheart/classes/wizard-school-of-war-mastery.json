@@ -35,7 +35,8 @@
       "texts": {
        "button": "Thrive in Chaos",
        "chatButton": "Thrive in Chaos",
-       "roll": "Thrive in Chaos"
+       "roll": "Thrive in Chaos",
+       "reportTitle": "School of War - Thrive in Chaos"
       }
      },
      {
@@ -60,7 +61,8 @@
       ],
       "description": "Use after a successful attack. The target marks an additional Hit Point.",
       "texts": {
-       "chatButton": "Thrive in Chaos"
+       "chatButton": "Thrive in Chaos",
+       "reportTitle": "School of War - Thrive in Chaos"
       }
      }
     ]

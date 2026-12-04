@@ -25,7 +25,8 @@ class CatalogFilesQ2Test {
 
     private static final String V1 = "{\"actions\":[{\"id\":\"use\",\"label\":\"Drink\",\"cost\":{\"hope\":1}}]}";
     private static final String V2 = "{\"rules\":[{\"id\":\"action-use\",\"label\":\"Drink\",\"trigger\":{\"type\":\"action\",\"timing\":\"action\","
-            + "\"visibility\":\"sheet\"},\"steps\":[{\"type\":\"spend\",\"resource\":{\"track\":\"hope\"},\"amount\":1}]}]}";
+            + "\"visibility\":\"sheet\"},\"steps\":[{\"type\":\"spend\",\"resource\":{\"track\":\"hope\"},\"amount\":1}],"
+            + "\"texts\":{\"button\":\"Drink\",\"reportTitle\":\"Potion - Drink\"}}]}";
 
     /** A hand-formatted file: a maintained v2 entry, the DM's v1 copy of it and an unrelated v1 entry. */
     private static final String TEXT = "{\n  \"format\": \"dmmap-daggerheart\",\n  \"version\": 1,\n  \"category\": \"items\",\n  \"entries\": [\n"

@@ -48,6 +48,9 @@
       ],
       "presentation": {
        "noReport": true
+      },
+      "texts": {
+       "chatButton": "Runic Lock"
       }
      }
     ],
@@ -85,6 +88,10 @@
       "description": "Portal travel and closure are table-managed.",
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13))"
+      },
+      "texts": {
+       "chatButton": "Successful Arcane Door: spend Hope",
+       "reportTitle": "Arcane Door - Successful Arcane Door: spend Hope"
       }
      }
     ],

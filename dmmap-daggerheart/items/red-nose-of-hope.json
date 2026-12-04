@@ -43,7 +43,9 @@
     ],
     "description": "Presence Rolls only, while wearing the nose.",
     "texts": {
-     "option": "Advantage to entertain an audience"
+     "option": "Advantage to entertain an audience",
+     "name": "Red Nose of Hope",
+     "applied": "Red Nose of Hope"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -79,7 +81,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Red Nose of Hope: change Fear into Hope"
+     "chatButton": "Red Nose of Hope: change Fear into Hope",
+     "reportTitle": "Red Nose of Hope: change Fear into Hope"
     },
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"

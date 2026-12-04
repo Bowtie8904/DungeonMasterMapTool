@@ -31,7 +31,9 @@
     ],
     "description": "Nonmagical locks and traps, or stealing from a target.",
     "texts": {
-     "option": "Advantage to pick locks, disarm traps or steal"
+     "option": "Advantage to pick locks, disarm traps or steal",
+     "name": "Pick and Pull",
+     "applied": "Pick and Pull"
     },
     "presentation": {
      "mergeRollModifier": true,

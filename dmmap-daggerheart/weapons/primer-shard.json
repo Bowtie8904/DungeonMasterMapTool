@@ -83,7 +83,8 @@
     ],
     "description": "Use after a successful attack with this weapon.",
     "texts": {
-     "chatButton": "Locked On: next primary attack succeeds"
+     "chatButton": "Locked On: next primary attack succeeds",
+     "reportTitle": "Primer Shard - Locked On: next primary attack succeeds"
     }
    }
   ]

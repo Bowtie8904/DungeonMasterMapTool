@@ -21,7 +21,7 @@ class MitigationRulesTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static SourceAutomation.V2 automation(String json) throws Exception {
-        return SourceAutomation.of(MAPPER.readTree(json)).v2("armor", "Example");
+        return SourceAutomation.of(TestTexts.filled(MAPPER.readTree(json), "Example")).v2("armor", "Example");
     }
 
     @Test

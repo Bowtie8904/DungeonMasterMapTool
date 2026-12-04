@@ -40,7 +40,8 @@
       "description": "Only the next successful attack against the adversary who damaged an ally within Melee range.",
       "texts": {
        "name": "Act of Reprisal",
-       "option": "+1 Proficiency"
+       "option": "+1 Proficiency",
+       "applied": "Vengeance - Act of Reprisal - +1 Proficiency"
       },
       "presentation": {
        "mergeRollModifier": true,

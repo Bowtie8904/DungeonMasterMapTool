@@ -26,7 +26,8 @@
     "texts": {
      "button": "Chokehold",
      "chatButton": "Chokehold",
-     "roll": "Chokehold"
+     "roll": "Chokehold",
+     "reportTitle": "Chokehold"
     }
    }
   ]

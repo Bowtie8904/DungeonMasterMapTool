@@ -34,7 +34,8 @@
       ],
       "description": "The GM does not gain Fear.",
       "texts": {
-       "chatButton": "Fearless: change Fear into Hope"
+       "chatButton": "Fearless: change Fear into Hope",
+       "reportTitle": "Infernis - Fearless: change Fear into Hope"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
@@ -70,7 +71,9 @@
        }
       ],
       "texts": {
-       "option": "Advantage to intimidate hostile creatures"
+       "option": "Advantage to intimidate hostile creatures",
+       "name": "Dread Visage",
+       "applied": "Infernis - Dread Visage"
       },
       "presentation": {
        "mergeRollModifier": true,

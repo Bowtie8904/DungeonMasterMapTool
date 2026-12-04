@@ -31,7 +31,9 @@
       ],
       "description": "Only rolls about a prominent person or place.",
       "texts": {
-       "option": "Advantage on history, culture and politics"
+       "option": "Advantage on history, culture and politics",
+       "name": "Well-Read",
+       "applied": "Loreborne - Well-Read"
       },
       "presentation": {
        "mergeRollModifier": true,

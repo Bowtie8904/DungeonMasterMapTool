@@ -35,7 +35,8 @@
       "texts": {
        "button": "Make a Scene",
        "chatButton": "Make a Scene",
-       "roll": "Make a Scene"
+       "roll": "Make a Scene",
+       "reportTitle": "Bard - Make a Scene"
       }
      }
     ]
@@ -148,7 +149,8 @@
               "texts": {
                "button": "Spend die: clear Stress",
                "chatButton": "Spend Rally Die: clear Stress",
-               "roll": "Spend Rally Die: clear Stress"
+               "roll": "Spend Rally Die: clear Stress",
+               "reportTitle": "{source} - {label}"
               }
              },
              {
@@ -184,7 +186,9 @@
               ],
               "description": "One action, reaction or damage roll.",
               "texts": {
-               "option": "Add the Rally Die to the roll"
+               "option": "Add the Rally Die to the roll",
+               "name": "{source}",
+               "applied": "{source} - {label}"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -227,7 +231,9 @@
               ],
               "description": "One action, reaction or damage roll.",
               "texts": {
-               "option": "Add the Rally Die to the roll"
+               "option": "Add the Rally Die to the roll",
+               "name": "{source}",
+               "applied": "{source} - {label}"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -270,7 +276,9 @@
               ],
               "description": "One action, reaction or damage roll.",
               "texts": {
-               "option": "Add the Rally Die to the roll"
+               "option": "Add the Rally Die to the roll",
+               "name": "{source}",
+               "applied": "{source} - {label}"
               },
               "presentation": {
                "mergeRollModifier": true,
@@ -293,7 +301,8 @@
       "texts": {
        "button": "Rally",
        "chatButton": "Rally",
-       "roll": "Rally"
+       "roll": "Rally",
+       "reportTitle": "Bard - Rally"
       }
      }
     ]

@@ -19,8 +19,9 @@ interface Entry { id: string; name: string; domain: string; level: number; cardT
 const catalog = JSON.parse(v1CatalogText('domain-cards.json')) as { entries: Entry[] };
 const entryOf = (id: string): Entry => catalog.entries.find(entry => entry.id === id)!;
 
-const converted = (automation: Automation): Automation => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards',
-  entries: [{ id: 'host', name: 'Host', automation }] }).entries[0].automation as unknown as Automation;
+// Task TX3a: named as the card (or spell) the sheet holds it on.
+const converted = (automation: Automation, name: string): Automation => convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category: 'domain-cards',
+  entries: [{ id: 'host', name, automation }] }).entries[0].automation as unknown as Automation;
 
 function character(entry: Entry, version: 1 | 2): Sheet {
   const c = emptyCharacter('Hero');
@@ -29,9 +30,9 @@ function character(entry: Entry, version: 1 | 2): Sheet {
   c.hope.on = 4; c.stress.on = 2; c.hope.slots = 6; c.stress.slots = 6;
   c.proficiency.on = 2;
   c.traits.find(trait => trait.name === 'Strength')!.mod = 3;
-  const pick = (automation?: Automation) => automation && (version === 1 ? structuredClone(automation) : converted(structuredClone(automation)));
+  const pick = (automation: Automation | undefined, name: string) => automation && (version === 1 ? structuredClone(automation) : converted(structuredClone(automation), name));
   const card = { name: entry.name, level: entry.level, domain: entry.domain, type: entry.cardType, recall: entry.recall, text: entry.text,
-    automation: pick(entry.automation), ...entry.spells && { spells: entry.spells.map(spell => ({ ...spell, automation: pick(spell.automation) })) } };
+    automation: pick(entry.automation, entry.name), ...entry.spells && { spells: entry.spells.map(spell => ({ ...spell, automation: pick(spell.automation, spell.name) })) } };
   c.loadout = [card as unknown as DomainCard];
   c.activeWeapons.push({ name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: '1d8', hands: 1, tier: 1 });
   return c;

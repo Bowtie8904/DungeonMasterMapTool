@@ -39,7 +39,8 @@
     "texts": {
      "button": "Presence Roll",
      "chatButton": "Troublemaker: Presence Roll",
-     "roll": "Troublemaker: Presence Roll"
+     "roll": "Troublemaker: Presence Roll",
+     "reportTitle": "Troublemaker: Presence Roll"
     }
    },
    {
@@ -75,6 +76,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Troublemaker: roll target Stress",
+     "roll": "Successful Troublemaker: roll target Stress"
     }
    }
   ]

@@ -43,7 +43,7 @@ class AutomationBatchPoolsTest {
     private static ObjectNode request(String operation, boolean withOwner, ObjectNode current) throws Exception {
         String owner = withOwner ? ", \"feat-1\": {\"expected\": " + current.path("automationState").path("sources").path("feat-1")
                 + ", \"kind\": \"feature\", \"name\": \"Favor\"}" : "";
-        return (ObjectNode) MAPPER.readTree("{\"version\": 1, \"actorId\": \"pc-1\", \"source\": {\"key\": \"feat-2\", \"name\": \"Dark Aegis\"},"
+        return (ObjectNode) MAPPER.readTree("{\"version\": 1, \"actorId\": \"pc-1\", \"label\": \"Dark Aegis\", \"source\": {\"key\": \"feat-2\", \"name\": \"Dark Aegis\"},"
                 + " \"rule\": \"use\", \"sources\": {\"feat-2\": {\"expected\": null, \"kind\": \"feature\", \"name\": \"Dark Aegis\"}" + owner + "},"
                 + " \"operations\": [" + operation + "]}");
     }
@@ -57,7 +57,7 @@ class AutomationBatchPoolsTest {
     @Test
     void markingScarsCrossesOutHopeSlots() throws Exception {
         ObjectNode sheet = sheet();
-        AutomationBatch.apply(request(change("scars", "mark", 3, 1, 4), false), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(change("scars", "mark", 3, 1, 4), false)), "pc-1", sheets(sheet), 0);
         assertEquals(4, sheet.path("scars").asInt());
         assertEquals(2, sheet.path("hope").path("slots").asInt());
         assertEquals(2, sheet.path("hope").path("on").asInt());
@@ -66,7 +66,7 @@ class AutomationBatchPoolsTest {
     @Test
     void clearingScarsRestoresHopeSlotsWithoutHope() throws Exception {
         ObjectNode sheet = sheet();
-        AutomationBatch.apply(request(change("scars", "clear", 5, 1, 0), false), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(change("scars", "clear", 5, 1, 0), false)), "pc-1", sheets(sheet), 0);
         assertEquals(0, sheet.path("scars").asInt());
         assertEquals(6, sheet.path("hope").path("slots").asInt());
         assertEquals(5, sheet.path("hope").path("on").asInt());
@@ -75,7 +75,7 @@ class AutomationBatchPoolsTest {
     @Test
     void permanentlyMarkingHpMarksHpWithinTheSlots() throws Exception {
         ObjectNode sheet = sheet();
-        AutomationBatch.apply(request(change("permanentHp", "mark", 9, 0, 6), false), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(change("permanentHp", "mark", 9, 0, 6), false)), "pc-1", sheets(sheet), 0);
         assertEquals(6, sheet.path("permanentHp").asInt());
         assertEquals(6, sheet.path("hp").path("on").asInt());
     }
@@ -84,12 +84,12 @@ class AutomationBatchPoolsTest {
     void scarsAndPermanentHpNeverPayACostAndPermanentHpIsNeverCleared() throws Exception {
         String spend = "{\"type\": \"spend\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"track\": \"scars\"}}, \"amount\": 1, \"before\": 1, \"after\": 2}";
         AutomationBatch.Rejection paid = assertThrows(AutomationBatch.Rejection.class,
-                () -> AutomationBatch.apply(request(spend, false), "pc-1", sheets(sheet()), 0));
+                () -> AutomationBatch.apply(TestBatches.labeled(request(spend, false)), "pc-1", sheets(sheet()), 0));
         assertEquals("Scars and permanently marked HP cannot pay a cost.", paid.getMessage());
         ObjectNode sheet = sheet();
         sheet.put("permanentHp", 2);
         AutomationBatch.Rejection cleared = assertThrows(AutomationBatch.Rejection.class,
-                () -> AutomationBatch.apply(request(change("permanentHp", "clear", 1, 2, 1), false), "pc-1", sheets(sheet), 0));
+                () -> AutomationBatch.apply(TestBatches.labeled(request(change("permanentHp", "clear", 1, 2, 1), false)), "pc-1", sheets(sheet), 0));
         assertEquals("Permanently marked HP can only be marked.", cleared.getMessage());
         assertEquals(400, cleared.status());
         assertEquals(2, sheet.path("permanentHp").asInt());
@@ -98,22 +98,22 @@ class AutomationBatchPoolsTest {
     @Test
     void markingStressRaisesItsMarksAsInTheBrowserRuntime() throws Exception {
         ObjectNode sheet = sheet();
-        AutomationBatch.apply(request(change("stress", "mark", 2, 0, 2), false), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(change("stress", "mark", 2, 0, 2), false)), "pc-1", sheets(sheet), 0);
         assertEquals(2, sheet.path("stress").path("on").asInt());
     }
 
     @Test
     void markingHpAndArmorRaisesTheirMarksAndMarkingASourceResourceLowersIt() throws Exception {
         ObjectNode sheet = sheet();
-        AutomationBatch.apply(request(change("hp", "mark", 2, 1, 3), false), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(change("hp", "mark", 2, 1, 3), false)), "pc-1", sheets(sheet), 0);
         assertEquals(3, sheet.path("hp").path("on").asInt());
-        AutomationBatch.apply(request(change("armor", "mark", 1, 0, 1), false), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(change("armor", "mark", 1, 0, 1), false)), "pc-1", sheets(sheet), 0);
         assertEquals(1, sheet.path("armorTrack").path("on").asInt());
         String mark = "{\"type\": \"change\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"source\": \"feat-1\", \"resource\": \"charge\"}},"
                 + " \"operation\": \"mark\", \"requested\": 1, \"amount\": 1, \"before\": 2, \"after\": 1}";
         ObjectNode charged = sheet();
         ((ObjectNode) charged.path("automationState").path("sources").path("feat-1")).putObject("resources").put("charge", 2);
-        AutomationBatch.apply(request(mark, true, charged), "pc-1", sheets(charged), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(mark, true, charged)), "pc-1", sheets(charged), 0);
         assertEquals(1, charged.path("automationState").path("sources").path("feat-1").path("resources").path("charge").asInt());
     }
 
@@ -121,7 +121,7 @@ class AutomationBatchPoolsTest {
     void scarsUseTheDefaultHopeTotalWhenTheSheetHasNone() throws Exception {
         ObjectNode sheet = sheet();
         ((ObjectNode) sheet.path("hope")).remove("total");
-        AutomationBatch.apply(request(change("scars", "mark", 9, 1, 6), false), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(change("scars", "mark", 9, 1, 6), false)), "pc-1", sheets(sheet), 0);
         assertEquals(6, sheet.path("scars").asInt());
         assertEquals(0, sheet.path("hope").path("slots").asInt());
     }
@@ -131,7 +131,7 @@ class AutomationBatchPoolsTest {
         ObjectNode sheet = sheet();
         sheet.putArray("effects").add(MAPPER.readTree("{\"id\": \"ghost\", \"name\": \"Spectral\", \"spectralHp\": 1}"))
                 .add(MAPPER.readTree("{\"id\": \"kept\", \"name\": \"Blessed\"}"));
-        AutomationBatch.apply(request(change("permanentHp", "mark", 6, 0, 6), false), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(change("permanentHp", "mark", 6, 0, 6), false)), "pc-1", sheets(sheet), 0);
         assertEquals(6, sheet.path("hp").path("on").asInt());
         assertEquals(1, sheet.path("effects").size());
         assertEquals("kept", sheet.path("effects").get(0).path("id").asText());
@@ -181,14 +181,14 @@ class AutomationBatchPoolsTest {
     }
 
     private static AutomationBatch.Rejection rejected(String operation, ObjectNode sheet) {
-        return assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(request(operation, false, sheet), "pc-1", sheets(sheet), 0));
+        return assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(TestBatches.labeled(request(operation, false, sheet)), "pc-1", sheets(sheet), 0));
     }
 
     @Test
     void aWriteBoundPoolChangeWritesTheCharacterLevelResourcesMap() throws Exception {
         ObjectNode sheet = pooled();
         sheet.with("resources").put("favor", 2);
-        AutomationBatch.Result result = AutomationBatch.apply(request(pool("favor", "spend", null, 1, 2, 1), false, sheet), "pc-1", sheets(sheet), 0);
+        AutomationBatch.Result result = AutomationBatch.apply(TestBatches.labeled(request(pool("favor", "spend", null, 1, 2, 1), false, sheet)), "pc-1", sheets(sheet), 0);
         assertEquals(1, sheet.path("resources").path("favor").asInt());
         assertTrue(sheet.path("automationState").path("sources").path("feat-2").isMissingNode());
         assertTrue(result.changedActors().contains("pc-1"));
@@ -201,7 +201,7 @@ class AutomationBatchPoolsTest {
         ObjectNode sheet = pooled();
         assertEquals(409, rejected(pool("favor", "change", "gain", 1, 5, 6), sheet).status());
         sheet.with("resources").putNull("favor");
-        AutomationBatch.apply(request(pool("favor", "change", "gain", 1, 3, 4), false, sheet), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(pool("favor", "change", "gain", 1, 3, 4), false, sheet)), "pc-1", sheets(sheet), 0);
         assertEquals(4, sheet.path("resources").path("favor").asInt());
         ObjectNode broken = pooled();
         broken.with("resources").put("favor", "lots");
@@ -241,13 +241,13 @@ class AutomationBatchPoolsTest {
         assertEquals(400, rejected(pool("favor", "change", "set", 7, 5, 7), sheet).status());
         assertEquals(400, rejected(pool("favor", "change", "gain", 1, 5, 5).replace("\"requested\": 1", "\"requested\": 0.5")
                 .replace("\"after\": 5", "\"after\": 5.5"), sheet).status());
-        AutomationBatch.apply(request(pool("favor", "change", "gain", 3, 5, 6), false, sheet), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(pool("favor", "change", "gain", 3, 5, 6), false, sheet)), "pc-1", sheets(sheet), 0);
         assertEquals(6, sheet.path("resources").path("favor").asInt());
         // Red and blue share a group of at most 4: with 3 red, blue gains at most 1.
         sheet.with("resources").put("red", 3);
         String tooMuch = pool("blue", "change", "gain", 2, 0, 2);
-        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(fromFavor(tooMuch), "pc-1", sheets(sheet), 0)).status());
-        AutomationBatch.apply(fromFavor(pool("blue", "change", "gain", 2, 0, 1)), "pc-1", sheets(sheet), 0);
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(TestBatches.labeled(fromFavor(tooMuch)), "pc-1", sheets(sheet), 0)).status());
+        AutomationBatch.apply(TestBatches.labeled(fromFavor(pool("blue", "change", "gain", 2, 0, 1))), "pc-1", sheets(sheet), 0);
         assertEquals(1, sheet.path("resources").path("blue").asInt());
     }
 
@@ -256,7 +256,7 @@ class AutomationBatchPoolsTest {
         // Dark Aegis binds favor but not red, which only Favor shares.
         ObjectNode sheet = pooled();
         assertTrue(rejected(pool("red", "change", "gain", 1, 0, 1), sheet).getMessage().contains("write access"));
-        AutomationBatch.apply(fromFavor(pool("red", "change", "gain", 1, 0, 1)), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(fromFavor(pool("red", "change", "gain", 1, 0, 1))), "pc-1", sheets(sheet), 0);
         assertEquals(1, sheet.path("resources").path("red").asInt());
         // A binder that is not active (a vault card) cannot write through its binding.
         ObjectNode vaulted = pooled();
@@ -265,7 +265,7 @@ class AutomationBatchPoolsTest {
         ObjectNode fromVault = (ObjectNode) MAPPER.readTree(request(pool("favor", "change", "gain", 1, 3, 4), false, vaulted).toString()
                 .replace("\"kind\":\"feature\",\"name\":\"Dark Aegis\"", "\"kind\":\"card\",\"name\":\"Dark Aegis\""));
         AutomationBatch.Rejection rejection = assertThrows(AutomationBatch.Rejection.class,
-                () -> AutomationBatch.apply(fromVault, "pc-1", sheets(vaulted), 0));
+                () -> AutomationBatch.apply(TestBatches.labeled(fromVault), "pc-1", sheets(vaulted), 0));
         assertTrue(rejection.getMessage().contains("while active"), rejection.getMessage());
     }
 
@@ -274,7 +274,7 @@ class AutomationBatchPoolsTest {
         // red 3 + blue 3 exceed the group maximum 4: gaining blue sets min(room 1, 3 + 1) = 1, as v1's runAction does.
         ObjectNode sheet = pooled();
         sheet.with("resources").put("red", 3).put("blue", 3);
-        AutomationBatch.apply(fromFavor(pool("blue", "change", "gain", 1, 3, 1)), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(fromFavor(pool("blue", "change", "gain", 1, 3, 1))), "pc-1", sheets(sheet), 0);
         assertEquals(1, sheet.path("resources").path("blue").asInt());
     }
 
@@ -298,12 +298,12 @@ class AutomationBatchPoolsTest {
         String clear = "{\"type\": \"setState\", \"source\": \"feat-2\", \"state\": \"banishDifficulty\", \"clear\": true}";
         ObjectNode request = (ObjectNode) MAPPER.readTree(request(clear, false, sheet).toString()
                 .replace("\"feat-2\":{\"expected\":null", "\"feat-2\":{\"expected\":" + expected));
-        AutomationBatch.apply(request, "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request), "pc-1", sheets(sheet), 0);
         assertTrue(sheet.path("automationState").path("sources").path("feat-2").path("state").path("banishDifficulty").isMissingNode());
         String bad = clear.replace("\"clear\": true", "\"clear\": false");
         ObjectNode again = (ObjectNode) MAPPER.readTree(request(bad, false, sheet).toString()
                 .replace("\"feat-2\":{\"expected\":null", "\"feat-2\":{\"expected\":" + sheet.path("automationState").path("sources").path("feat-2")));
-        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(again, "pc-1", sheets(sheet), 0)).status());
+        assertEquals(400, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(TestBatches.labeled(again), "pc-1", sheets(sheet), 0)).status());
     }
 
     /** A setState batch from Dark Aegis (feat-2) on the state record of {@code source}, with the expected records filled in. */
@@ -329,12 +329,12 @@ class AutomationBatchPoolsTest {
                 {undeclared, "feat-2", "declares no state"}, {text, "feat-2", "Invalid value"}}) {
             ObjectNode sheet = pooled();
             AutomationBatch.Rejection rejection = assertThrows(AutomationBatch.Rejection.class,
-                    () -> AutomationBatch.apply(stateRequest(sheet, item[1], item[0]), "pc-1", sheets(sheet), 0));
+                    () -> AutomationBatch.apply(TestBatches.labeled(stateRequest(sheet, item[1], item[0])), "pc-1", sheets(sheet), 0));
             assertEquals(400, rejection.status(), item[0]);
             assertTrue(rejection.getMessage().contains(item[2]), rejection.getMessage());
         }
         ObjectNode sheet = pooled();
-        AutomationBatch.apply(stateRequest(sheet, "feat-2", "{\"type\": \"setState\", \"source\": \"feat-2\", \"state\": \"count\", \"value\": 3}"),
+        AutomationBatch.apply(TestBatches.labeled(stateRequest(sheet, "feat-2", "{\"type\": \"setState\", \"source\": \"feat-2\", \"state\": \"count\", \"value\": 3}")),
                 "pc-1", sheets(sheet), 0);
         assertEquals(3, sheet.path("automationState").path("sources").path("feat-2").path("state").path("count").asInt());
     }
@@ -343,15 +343,15 @@ class AutomationBatchPoolsTest {
     void goldIsSpentGainedAndNeverMarked() throws Exception {
         ObjectNode sheet = pooled();
         String spend = "{\"type\": \"spend\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"track\": \"gold\"}}, \"amount\": 20, \"before\": 25, \"after\": 5}";
-        AutomationBatch.apply(request(spend, false, sheet), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(spend, false, sheet)), "pc-1", sheets(sheet), 0);
         assertEquals(5, sheet.path("gold").asInt());
         assertEquals(409, rejected(spend.replace("\"before\": 25, \"after\": 5", "\"before\": 5, \"after\": -15"), sheet).status());
-        AutomationBatch.apply(request(change("gold", "gain", 10, 5, 15), false, sheet), "pc-1", sheets(sheet), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(change("gold", "gain", 10, 5, 15), false, sheet)), "pc-1", sheets(sheet), 0);
         assertEquals(15, sheet.path("gold").asInt());
         assertEquals(400, rejected(change("gold", "mark", 1, 15, 16), sheet).status());
         ObjectNode poor = pooled();
         poor.remove("gold");
-        AutomationBatch.apply(request(change("gold", "gain", 3, 0, 3), false, poor), "pc-1", sheets(poor), 0);
+        AutomationBatch.apply(TestBatches.labeled(request(change("gold", "gain", 3, 0, 3), false, poor)), "pc-1", sheets(poor), 0);
         assertEquals(3, poor.path("gold").asInt());
     }
 }

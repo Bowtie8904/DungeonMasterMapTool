@@ -17,7 +17,7 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import { actionButtonText } from './engine';
 import { rollButtons, type RollButtonHost } from './rollbuttons';
 import { v2Claim, v2RunAction, type V2Claim } from './v2-sheet';
-import { SheetBus } from './view';
+import { SheetBus } from './view';
 import type { ChatBenefit } from '../automation-v2/v1-types';
 import { liveCatalog } from '../catalog-fixtures';
 
@@ -86,7 +86,8 @@ describe('G3b2 conversion', () => {
           steps: [{ op: 'gain', resource: 'hope', amount: 1 }] }] }] } }] }).entries[0].automation;
     expect(rule(converted, 'action-use').invite).toEqual({ rules: ['action-use-claim-pay'], maxClaims: 2, excludeSourceActor: true });
     expect(rule(converted, 'action-use-claim-pay')).toEqual({ id: 'action-use-claim-pay', label: 'Pay', trigger: { type: 'claim', sourceOnly: true },
-      texts: { chatButton: 'Pay up' }, steps: [{ type: 'spend', resource: { track: 'stress' }, amount: 1 },
+      // Task TX3a: the claim report's title, its label as shown before it was required.
+      texts: { chatButton: 'Pay up', reportTitle: 'Pay' }, steps: [{ type: 'spend', resource: { track: 'stress' }, amount: 1 },
         { type: 'change', operation: 'gain', resource: { track: 'hope' }, amount: 1 }, { type: 'report', text: 'Paid.' }] });
   });
 
@@ -227,8 +228,8 @@ describe('G3b2 chat buttons', () => {
     const box = rollButtons(message, claimHost) as unknown as FakeElement;
     await new Promise(resolve => setTimeout(resolve, 0));
     const option = message.actionBenefits!.options[0];
-    // The button reads as v1's: the benefit's chat text or label.
-    expect(box.buttons().map(button => button.text())).toEqual([actionButtonText(undefined, option.label, { source: 'Hero', label: option.label, actor: 'Hero' }, '')]);
+    // The button reads as v1's: the benefit's chat text (task TX3a: the label, filled as texts.chatButton).
+    expect(box.buttons().map(button => button.text())).toEqual([actionButtonText(option.texts!.chatButton!, { source: 'Hero', label: option.label, actor: 'Hero' }, '')]);
     await box.buttons()[0].click();
     expect(bus.v2Claim).toHaveBeenCalledWith({ id: 41, ts: 410, claims: message.actionBenefits }, 'action-use-claim-battle-cry');
     expect(run).toHaveBeenCalledOnce();

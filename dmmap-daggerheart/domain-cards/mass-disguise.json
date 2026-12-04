@@ -40,7 +40,8 @@
     "texts": {
      "button": "Mass Disguise",
      "chatButton": "Mass Disguise",
-     "roll": "Mass Disguise"
+     "roll": "Mass Disguise",
+     "reportTitle": "Mass Disguise"
     }
    }
   ]

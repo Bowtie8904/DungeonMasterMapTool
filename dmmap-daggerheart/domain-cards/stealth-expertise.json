@@ -26,7 +26,8 @@
     "texts": {
      "button": "Stealth Expertise",
      "chatButton": "Stealth Expertise",
-     "roll": "Stealth Expertise"
+     "roll": "Stealth Expertise",
+     "reportTitle": "Stealth Expertise"
     }
    },
    {
@@ -55,7 +56,8 @@
     ],
     "description": "You or an ally within Close range rolling to move unnoticed through a dangerous area.",
     "texts": {
-     "chatButton": "Stealth Expertise: change Fear into Hope"
+     "chatButton": "Stealth Expertise: change Fear into Hope",
+     "reportTitle": "Stealth Expertise: change Fear into Hope"
     },
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!contains(event.roll.tags, \"attack\")) && (event.roll.hasDuality && !event.roll.critical)"

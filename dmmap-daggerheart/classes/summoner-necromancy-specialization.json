@@ -115,7 +115,12 @@
         "trait": "spellcast",
         "as": "actionRoll"
        }
-      ]
+      ],
+      "texts": {
+       "button": "Spellcast roll",
+       "reportTitle": "Necromancy - Spectral Terror - Spellcast roll",
+       "roll": "Spellcast roll"
+      }
      },
      {
       "id": "trigger-hit",
@@ -154,6 +159,10 @@
       "description": "Confirm success against a target within Far range.",
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Spectral Terror: target marks 1 Stress",
+       "reportTitle": "Necromancy - Spectral Terror: target marks 1 Stress"
       }
      }
     ],

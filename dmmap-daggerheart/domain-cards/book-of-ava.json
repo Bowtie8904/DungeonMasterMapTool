@@ -43,6 +43,10 @@
       },
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Successful Power Push",
+       "roll": "Successful Power Push"
       }
      }
     ]
@@ -184,6 +188,10 @@
       },
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Successful Ice Spike",
+       "roll": "Successful Ice Spike"
       }
      }
     ]

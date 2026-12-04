@@ -13,6 +13,7 @@ import type { Automation, Rule } from './schema';
 import { rollEventContext, rollEventData } from './roll-event';
 import { costText, ruleChatButtonText, ruleCost, sourceView } from './surfaces';
 import { installFakeDom } from './test-dom';
+import { isRollRewardRule } from './validate';
 
 const files = catalogFiles();
 
@@ -36,6 +37,13 @@ function sourcesOf(entry: Record<string, unknown>, path: string, out: Owner[] = 
   }
   return out;
 }
+
+/**
+ * Task TX2b: rules whose label no surface of this golden shows (a watch rule and the automatic events the sheet applies itself). Every
+ * rule that runs has a label since, as the name of its run; the golden keeps listing the labels players see on these surfaces.
+ */
+const UNSHOWN_LABEL = (trigger: Rule['trigger']) => trigger.type === 'watch' || trigger.type === 'event'
+  && ['armor.cleared', 'damage.after', 'effect.expired', 'entities.summoned'].includes(trigger.event);
 
 /** A neutral before-roll context (an action attack roll) and its posted roll (15 with Hope against 12), for roll rules' costs. */
 const BEFORE = rollEventContext({ kind: 'action', tags: ['action', 'attack'] });
@@ -69,9 +77,12 @@ async function texts(category: string, owner: Owner): Promise<Record<string, unk
     const trigger = rule.trigger;
     if (trigger.type === 'roll') {
       const kind = trigger.phase === 'before' ? 'option' : 'trigger';
-      out[`${kind}:${rule.id}`] = { label: rule.label ?? source.name, ...kind === 'trigger' && { button: ruleChatButtonText(source, rule, labels) },
+      // A roll reward bonus (task F4) is no chat button: it folds into the reward claim, so it has no texts.chatButton (task TX2b);
+      // the golden keeps the line it always listed for it.
+      out[`${kind}:${rule.id}`] = { label: rule.label ?? source.name, ...kind === 'trigger' && { button: isRollRewardRule(rule)
+        ? rule.label ?? source.name : ruleChatButtonText(source, rule, labels) },
         cost: await cost(ctx, source, rule, { roll: kind === 'option' ? BEFORE : AFTER }) };
-    } else if (trigger.type !== 'action' && trigger.type !== 'passive' && rule.label)
+    } else if (trigger.type !== 'action' && trigger.type !== 'passive' && rule.label && !UNSHOWN_LABEL(trigger))
       out[`${trigger.type}:${rule.id}`] = { label: rule.label, cost: await cost(ctx, source, rule) };
   }
   return out;

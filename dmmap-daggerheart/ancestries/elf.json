@@ -38,7 +38,9 @@
       ],
       "description": "Reaction rolls only.",
       "texts": {
-       "option": "Advantage on a reaction roll"
+       "option": "Advantage on a reaction roll",
+       "name": "Quick Reactions",
+       "applied": "Elf - Quick Reactions (reaction roll)"
       },
       "presentation": {
        "mergeRollModifier": true,

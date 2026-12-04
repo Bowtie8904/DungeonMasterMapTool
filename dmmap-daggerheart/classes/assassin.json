@@ -43,7 +43,8 @@
       "texts": {
        "button": "Clear 2 Stress",
        "chatButton": "Clear 2 Stress",
-       "roll": "Clear 2 Stress"
+       "roll": "Clear 2 Stress",
+       "reportTitle": "Assassin - Deadly Determination - Clear 2 Stress"
       }
      }
     ]
@@ -84,7 +85,8 @@
       "texts": {
        "button": "Marked For Death",
        "chatButton": "Marked For Death",
-       "roll": "Marked For Death"
+       "roll": "Marked For Death",
+       "reportTitle": "Assassin - Marked For Death"
       }
      },
      {
@@ -113,7 +115,9 @@
       ],
       "description": "Only when damaging the adversary you have marked.",
       "texts": {
-       "option": "Add d4s equal to your tier to damage"
+       "option": "Add d4s equal to your tier to damage",
+       "name": "Marked For Death",
+       "applied": "Assassin - Marked For Death - Marked for Death"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -156,7 +160,8 @@
       ],
       "description": "Use after a successful weapon attack to mark that target.",
       "texts": {
-       "chatButton": "Marked For Death"
+       "chatButton": "Marked For Death",
+       "reportTitle": "Assassin - Marked For Death"
       },
       "condition": {
        "expr": "(event.roll.weapon && contains(event.roll.tags, \"attack\"))"
@@ -189,7 +194,8 @@
       "texts": {
        "button": "Get In & Get Out",
        "chatButton": "Get In & Get Out",
-       "roll": "Get In & Get Out"
+       "roll": "Get In & Get Out",
+       "reportTitle": "Assassin - Get In & Get Out"
       }
      }
     ]

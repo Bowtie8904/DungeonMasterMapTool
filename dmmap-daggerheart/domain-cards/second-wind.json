@@ -80,7 +80,8 @@
     "texts": {
      "button": "Second Wind",
      "chatButton": "Second Wind",
-     "roll": "Second Wind"
+     "roll": "Second Wind",
+     "reportTitle": "Second Wind"
     }
    },
    {
@@ -205,7 +206,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Second Wind"
+     "chatButton": "Second Wind",
+     "reportTitle": "Second Wind"
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"

@@ -36,7 +36,8 @@
      }
     ],
     "texts": {
-     "chatButton": "Bloodthirsty: clear 1 HP"
+     "chatButton": "Bloodthirsty: clear 1 HP",
+     "reportTitle": "Bloodstone Plate Armor - Bloodthirsty: clear 1 HP"
     },
     "condition": {
      "expr": "(event.roll.hasDuality && event.roll.critical) && (event.roll.weapon && contains(event.roll.tags, \"attack\")) && (event.roll.weapon && lower(event.roll.weaponRange) == \"melee\")"

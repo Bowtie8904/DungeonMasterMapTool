@@ -53,6 +53,10 @@
     ],
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 12))"
+    },
+    "texts": {
+     "chatButton": "Blink Out: spend Hope",
+     "reportTitle": "Blink Out: spend Hope"
     }
    }
   ],

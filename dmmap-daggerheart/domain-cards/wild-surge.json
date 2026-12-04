@@ -133,7 +133,8 @@
           "description": "Increase the die by one after each roll.",
           "texts": {
            "option": "Add the Wild Surge Die to your action roll",
-           "applied": "{source} - Wild Surge die"
+           "applied": "{source} - Wild Surge die",
+           "name": "Wild Surge"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -174,7 +175,8 @@
             "operation": "set",
             "amount": 0
            }
-          ]
+          ],
+          "label": "Wild Surge"
          },
          {
           "id": "surge-rest",
@@ -206,7 +208,8 @@
             "operation": "set",
             "amount": 0
            }
-          ]
+          ],
+          "label": "Wild Surge"
          }
         ]
        }
@@ -216,7 +219,8 @@
     "texts": {
      "button": "Wild Surge",
      "chatButton": "Wild Surge",
-     "roll": "Wild Surge"
+     "roll": "Wild Surge",
+     "reportTitle": "Wild Surge"
     }
    }
   ]

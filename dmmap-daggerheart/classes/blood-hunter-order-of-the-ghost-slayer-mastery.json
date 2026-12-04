@@ -42,7 +42,8 @@
        }
       ],
       "texts": {
-       "button": "Death move"
+       "button": "Death move",
+       "reportTitle": "Order of the Ghost Slayer - Spectral Form - Spectral Form death move"
       }
      },
      {
@@ -75,7 +76,8 @@
       ],
       "description": "Only while in spectral form.",
       "texts": {
-       "option": "Resist physical damage"
+       "option": "Resist physical damage",
+       "name": "Spectral Form"
       },
       "condition": {
        "expr": "hasEffect(\"Spectral Form\")"

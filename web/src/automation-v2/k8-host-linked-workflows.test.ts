@@ -28,7 +28,9 @@ type Entry = { id: string; name: string; features?: Array<{ name: string; text?:
   spells?: Array<{ name: string; text?: string; automation?: V1Automation }>; automation?: V1Automation;
   domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
 const entry = (file: string, id: string): Entry => v1Catalog<{ entries: Entry[] }>(file).entries.find(item => item.id === id)!;
-const convert = (automation: unknown, category: Category): Automation => convertV1Automation(structuredClone(automation), category, '/automation');
+// Task TX3a: the texts named as the row shows them (its name and, for a feature row, its source as origin).
+const convert = (automation: unknown, category: Category, name: string, origin?: string): Automation =>
+  convertV1Automation(structuredClone(automation), category, '/automation', new Map(), undefined, name, { source: name, ...origin && { origin } });
 
 /** The host's copy of a party member (`LinkedActors.snapshot`), as the sheet receives it. */
 function linked(c: CharacterSheet, id: string): LinkedActor {
@@ -55,11 +57,11 @@ function caster(file: string, id: string, feature?: string, level = 3): Characte
   if (file === 'domain-cards') {
     const spell = feature === undefined ? undefined : e.spells!.find(item => item.name === feature)!;
     c.loadout.push({ name: e.name, domain: e.domain!, level: e.level!, type: e.cardType as 'Spell', recall: e.recall!, text: e.text ?? '',
-      ...spell ? { spells: [{ name: spell.name, text: spell.text ?? '', automation: convert(spell.automation, category) as never }] }
-        : { automation: convert(e.automation, category) as never } } as never);
+      ...spell ? { spells: [{ name: spell.name, text: spell.text ?? '', automation: convert(spell.automation, category, spell.name) as never }] }
+        : { automation: convert(e.automation, category, e.name) as never } } as never);
   } else {
     const f = e.features!.find(item => item.name === feature)!;
-    c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: convert(f.automation, category) as never });
+    c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: convert(f.automation, category, f.name, e.name) as never });
   }
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -256,7 +258,8 @@ describe('K8 anyActor targets and replaceSourceEverywhere (v1 exclusiveSource, e
         { type: 'selectTargets', prompt: 'Everyone', all: true, from: 'allActors', includeSelf: false, min: 0, max: 100, as: 'targets' },
         { type: 'forEach', collection: { expr: 'results.targets' }, item: 'target', maxIterations: 100, steps: [
           { type: 'applyEffect', target: { expr: 'locals.target' },
-            effect: { key: 'Ward', name: 'Ward', kind: 'buff', duration: 'manual', stacking: 'replaceSourceEverywhere' } }] }] }] } as never });
+            effect: { key: 'Ward', name: 'Ward', kind: 'buff', duration: 'manual', stacking: 'replaceSourceEverywhere' } }] }],
+      texts: { button: 'Ward Song', reportTitle: 'Homebrew - Ward Song' } }] } as never });
     expect(syncAutomationState(c)).toBeUndefined();
     const key = SOURCE(c).key;
     const b = bare('B');

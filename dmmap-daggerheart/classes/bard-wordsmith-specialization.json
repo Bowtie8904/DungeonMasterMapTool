@@ -46,7 +46,8 @@
       "texts": {
        "button": "Eloquent",
        "chatButton": "Eloquent",
-       "roll": "Eloquent"
+       "roll": "Eloquent",
+       "reportTitle": "Wordsmith - Eloquent"
       }
      },
      {
@@ -65,7 +66,11 @@
         "die": 6
        }
       ],
-      "description": "Encourage your ally. Shares Eloquent's once-per-session use."
+      "description": "Encourage your ally. Shares Eloquent's once-per-session use.",
+      "texts": {
+       "button": "Help an Ally without spending Hope",
+       "reportTitle": "Wordsmith - Eloquent - Help an Ally without spending Hope"
+      }
      }
     ]
    }

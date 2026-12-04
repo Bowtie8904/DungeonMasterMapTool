@@ -78,7 +78,8 @@
       "texts": {
        "button": "Change ancestry and choose a feature",
        "chatButton": "Change ancestry and choose a feature",
-       "roll": "Change ancestry and choose a feature"
+       "roll": "Change ancestry and choose a feature",
+       "reportTitle": "Shapeshifter - Change Shape - Change ancestry and choose a feature"
       },
       "presentation": {
        "explicitReport": true
@@ -223,7 +224,8 @@
       "texts": {
        "button": "Choose a different ancestry feature",
        "chatButton": "Choose a different ancestry feature",
-       "roll": "Choose a different ancestry feature"
+       "roll": "Choose a different ancestry feature",
+       "reportTitle": "Shapeshifter - Only Skin Deep - Choose a different ancestry feature"
       },
       "presentation": {
        "explicitReport": true

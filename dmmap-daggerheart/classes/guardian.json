@@ -43,7 +43,8 @@
       "texts": {
        "button": "Clear 2 Armor Slots",
        "chatButton": "Clear 2 Armor Slots",
-       "roll": "Clear 2 Armor Slots"
+       "roll": "Clear 2 Armor Slots",
+       "reportTitle": "Guardian - Frontline Tank - Clear 2 Armor Slots"
       }
      }
     ]
@@ -129,7 +130,9 @@
              }
             ],
             "texts": {
-             "option": "Add the Unstoppable Die to damage"
+             "option": "Add the Unstoppable Die to damage",
+             "name": "Unstoppable",
+             "applied": "Unstoppable - Unstoppable Die"
             },
             "presentation": {
              "mergeRollModifier": true,
@@ -200,7 +203,8 @@
             ],
             "description": "Use only after this damage roll dealt at least 1 HP to a target.",
             "texts": {
-             "chatButton": "Unstoppable: dealt HP - increase die"
+             "chatButton": "Unstoppable: dealt HP - increase die",
+             "reportTitle": "Unstoppable: dealt HP - increase die"
             },
             "condition": {
              "expr": "(hasEffect(\"Unstoppable\"))"
@@ -231,7 +235,8 @@
             ],
             "description": "Magic damage is unaffected.",
             "texts": {
-             "option": "Reduce physical damage by one threshold"
+             "option": "Reduce physical damage by one threshold",
+             "name": "Unstoppable"
             }
            }
           ]
@@ -242,7 +247,8 @@
       "texts": {
        "button": "Unstoppable",
        "chatButton": "Unstoppable",
-       "roll": "Unstoppable"
+       "roll": "Unstoppable",
+       "reportTitle": "Guardian - Unstoppable"
       }
      }
     ],

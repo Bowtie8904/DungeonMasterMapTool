@@ -41,7 +41,9 @@
       ],
       "description": "Successful attack against a target within Melee range.",
       "texts": {
-       "option": "Gore the target for +1d6 damage"
+       "option": "Gore the target for +1d6 damage",
+       "name": "Tusks",
+       "applied": "Orc - Tusks"
       },
       "presentation": {
        "mergeRollModifier": true,

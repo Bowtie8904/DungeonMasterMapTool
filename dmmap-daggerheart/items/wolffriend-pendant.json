@@ -28,7 +28,9 @@
      }
     ],
     "texts": {
-     "option": "Advantage to befriend or influence dogs and wolves"
+     "option": "Advantage to befriend or influence dogs and wolves",
+     "name": "Wolffriend Pendant",
+     "applied": "Wolffriend Pendant"
     },
     "presentation": {
      "mergeRollModifier": true,

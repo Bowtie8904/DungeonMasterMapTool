@@ -47,7 +47,8 @@
      }
     ],
     "texts": {
-     "button": "Swap with vault"
+     "button": "Swap with vault",
+     "reportTitle": "Codex-Touched: swap with vault"
     }
    },
    {
@@ -83,6 +84,11 @@
     },
     "condition": {
      "expr": "(loadoutCount(\"Codex\") >= 4)"
+    },
+    "texts": {
+     "name": "Codex-Touched",
+     "option": "Codex-Touched",
+     "applied": "Codex-Touched"
     }
    }
   ]

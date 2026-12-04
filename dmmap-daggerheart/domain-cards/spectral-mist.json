@@ -61,7 +61,8 @@
           ],
           "description": "Remove after passing through a solid object.",
           "texts": {
-           "option": "Immune to physical damage"
+           "option": "Immune to physical damage",
+           "name": "Spectral Mist"
           }
          }
         ]
@@ -72,7 +73,8 @@
     "texts": {
      "button": "Spectral Mist",
      "chatButton": "Spectral Mist",
-     "roll": "Spectral Mist"
+     "roll": "Spectral Mist",
+     "reportTitle": "Spectral Mist"
     },
     "invite": {
      "rules": [
@@ -126,14 +128,19 @@
           ],
           "description": "Remove after passing through a solid object.",
           "texts": {
-           "option": "Immune to physical damage"
+           "option": "Immune to physical damage",
+           "name": "Spectral Mist"
           }
          }
         ]
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Within Close range: gain Spectral Mist",
+     "reportTitle": "Within Close range: gain Spectral Mist"
+    }
    }
   ]
  }

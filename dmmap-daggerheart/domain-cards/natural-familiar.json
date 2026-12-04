@@ -130,6 +130,11 @@
     },
     "condition": {
      "expr": "(hasEffect(\"Natural Familiar\"))"
+    },
+    "texts": {
+     "name": "Natural Familiar",
+     "option": "Natural Familiar",
+     "applied": "Natural Familiar"
     }
    }
   ]

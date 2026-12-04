@@ -45,7 +45,8 @@
     "texts": {
      "button": "Console or inspire an ally",
      "chatButton": "Lean on Me: console or inspire an ally",
-     "roll": "Lean on Me: console or inspire an ally"
+     "roll": "Lean on Me: console or inspire an ally",
+     "reportTitle": "Lean on Me: console or inspire an ally"
     },
     "invite": {
      "rules": [
@@ -70,7 +71,11 @@
       },
       "amount": 2
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "Consoled ally: clear 2 Stress",
+     "reportTitle": "Consoled ally: clear 2 Stress"
+    }
    }
   ]
  }

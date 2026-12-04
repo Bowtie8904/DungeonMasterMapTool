@@ -57,20 +57,23 @@ export interface CompendiumLoad {
   problems: CatalogProblem[];
 }
 
-interface Located { path: string; holder: Record<string, unknown>; entry: number; top: boolean; name?: string; entryId?: string }
+interface Located { path: string; holder: Record<string, unknown>; entry: number; top: boolean; name?: string; entryId?: string;
+  /** Task TX3a: the entry's own name and kind, which name a nested source's origin in its filled texts (`catalogTextNames`). */
+  parent?: { name?: unknown; kind?: unknown } }
 
 /** Explicit automation sources in `loadCatalogSources`' visit order: an entry, then its features and spells, depth first. */
 function locate(entries: unknown[]): Located[] {
   const found: Located[] = [];
-  const walk = (source: unknown, path: string, entry: number, top: boolean): void => {
+  const walk = (source: unknown, path: string, entry: number, top: boolean, parent?: Record<string, unknown>): void => {
     if (!isObject(source)) return;
     if (source.automation !== undefined)
       found.push({ path: `${path}/automation`, holder: source, entry, top,
         ...typeof source.name === 'string' && { name: source.name },
-        ...top && typeof source.id === 'string' && { entryId: source.id } });
+        ...top && typeof source.id === 'string' && { entryId: source.id },
+        ...parent && { parent: { name: parent.name, kind: parent.kind } } });
     for (const key of ['features', 'spells'] as const) {
       const children = source[key];
-      if (Array.isArray(children)) children.forEach((child, i) => walk(child, `${path}/${key}/${i}`, entry, false));
+      if (Array.isArray(children)) children.forEach((child, i) => walk(child, `${path}/${key}/${i}`, entry, false, parent ?? source));
     }
   };
   entries.forEach((entry, i) => walk(entry, `/entries/${i}`, i, true));
@@ -147,8 +150,12 @@ export function loadCompendiumFile(input: unknown, category: string, options: { 
       const name = validName(source.name) ? source.name : 'source';
       const automation = structuredClone(source.holder.automation);
       map.push([source.top ? `/entries/${i}/automation` : `/entries/${i}/features/0/automation`, source.path]);
-      return source.top ? { id: `source-${i}`, name, automation }
-        : { id: `source-${i}`, name: 'source', features: [{ name, automation }] };
+      // A nested source keeps its entry's name and kind, which name its origin in the texts the conversion fills (task TX3a).
+      const parent = source.parent;
+      // A weapon's feature names its passive roll modifiers' breakdown line (task TX3a).
+      return source.top ? { id: `source-${i}`, name, automation, ...isObject(source.holder.feature) && { feature: source.holder.feature } }
+        : { id: `source-${i}`, name: validName(parent?.name) ? parent.name : 'source',
+          ...typeof parent?.kind === 'string' && { kind: parent.kind }, features: [{ name, automation }] };
     });
     try {
       result = loadCatalogSources({ format: 'dmmap-daggerheart', version: v2Envelope ? 2 : 1, category: catalogCategory,

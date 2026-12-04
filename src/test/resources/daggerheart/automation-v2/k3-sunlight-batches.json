@@ -143,6 +143,10 @@
                 ],
                 "condition": {
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+                },
+                "texts": {
+                  "chatButton": "Stunning Sunlight: spend Hope and roll damage",
+                  "reportTitle": "{source} - Stunning Sunlight: spend Hope and roll damage"
                 }
               }
             ]
@@ -464,6 +468,10 @@
                 ],
                 "condition": {
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+                },
+                "texts": {
+                  "chatButton": "Stunning Sunlight: spend Hope and roll damage",
+                  "reportTitle": "{source} - Stunning Sunlight: spend Hope and roll damage"
                 }
               }
             ]

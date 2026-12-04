@@ -50,7 +50,10 @@
                "sides": 10
               }
              }
-            ]
+            ],
+            "texts": {
+             "applied": "Wolf Form"
+            }
            },
            {
             "id": "modifiers-1",
@@ -70,7 +73,10 @@
                "sides": 10
               }
              }
-            ]
+            ],
+            "texts": {
+             "applied": "Wolf Form"
+            }
            }
           ]
          }
@@ -80,7 +86,8 @@
       "texts": {
        "button": "Wolf Form",
        "chatButton": "Wolf Form",
-       "roll": "Wolf Form"
+       "roll": "Wolf Form",
+       "reportTitle": "Werewolf - Wolf Form"
       }
      },
      {
@@ -104,7 +111,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Wolf Form: mark Stress"
+       "chatButton": "Wolf Form: mark Stress",
+       "reportTitle": "Werewolf - Wolf Form: mark Stress"
       },
       "condition": {
        "expr": "(hasEffect(\"Wolf Form\")) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\"))"
@@ -165,7 +173,10 @@
                "sides": 10
               }
              }
-            ]
+            ],
+            "texts": {
+             "applied": "Wolf Form"
+            }
            },
            {
             "id": "modifiers-1",
@@ -185,7 +196,10 @@
                "sides": 10
               }
              }
-            ]
+            ],
+            "texts": {
+             "applied": "Wolf Form"
+            }
            }
           ]
          }
@@ -194,7 +208,8 @@
       ],
       "description": "Use after marking 1 or more Hit Points.",
       "texts": {
-       "option": "Enter Wolf Form: +1d10 to attacks and damage"
+       "option": "Enter Wolf Form: +1d10 to attacks and damage",
+       "name": "Wolf Form"
       }
      }
     ]
@@ -235,7 +250,8 @@
       "texts": {
        "button": "Howling Rampage",
        "chatButton": "Howling Rampage",
-       "roll": "Howling Rampage"
+       "roll": "Howling Rampage",
+       "reportTitle": "Werewolf - Howling Rampage"
       }
      }
     ]

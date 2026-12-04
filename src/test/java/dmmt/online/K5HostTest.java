@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -56,7 +57,8 @@ class K5HostTest {
     private static ObjectNode armor(String feature, boolean v2) {
         ObjectNode armor = json("{'name':'" + feature + " Armor','instanceId':'armor-1','score':5,'major':11,'severe':27,'tier':3,"
                 + "'catalog':{'id':'k5-armor','category':'armor'}}");
-        armor.set("automation", v2 ? CONVERTED.get(feature).deepCopy() : v1(feature));
+        // Task TX2b: the pinned conversion carries no names, so its rules get their required texts here.
+        armor.set("automation", v2 ? TestTexts.filled(CONVERTED.get(feature), feature + " Armor") : v1(feature));
         return armor;
     }
 

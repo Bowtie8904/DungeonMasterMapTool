@@ -54,7 +54,9 @@
     ],
     "description": "Use only after a failed attack with this weapon.",
     "texts": {
-     "chatButton": "Lucky: reroll the failed attack"
+     "chatButton": "Lucky: reroll the failed attack",
+     "reportTitle": "Axe of Fortunis - Lucky: reroll the failed attack",
+     "roll": "Lucky: reroll the failed attack"
     },
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"

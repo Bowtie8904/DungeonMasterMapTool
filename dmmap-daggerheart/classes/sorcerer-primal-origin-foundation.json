@@ -35,7 +35,8 @@
       "texts": {
        "button": "Manipulate Magic",
        "chatButton": "Manipulate Magic",
-       "roll": "Manipulate Magic"
+       "roll": "Manipulate Magic",
+       "reportTitle": "Primal Origin - Manipulate Magic"
       }
      },
      {
@@ -106,7 +107,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Manipulate Magic"
+       "chatButton": "Manipulate Magic",
+       "reportTitle": "Primal Origin - Manipulate Magic"
       },
       "condition": {
        "expr": "(contains(event.roll.tags, \"spellcast\") || (contains(event.roll.tags, \"attack\") && event.roll.magic))"
@@ -163,7 +165,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Manipulate Magic: double a die"
+       "chatButton": "Manipulate Magic: double a die",
+       "reportTitle": "Primal Origin - Manipulate Magic: double a die"
       },
       "condition": {
        "expr": "(event.roll.magic)"

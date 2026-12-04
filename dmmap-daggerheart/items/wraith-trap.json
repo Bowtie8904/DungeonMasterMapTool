@@ -119,7 +119,9 @@
     ],
     "description": "Only when trapping an undead creature.",
     "texts": {
-     "option": "+1 per marked HP to trap an undead creature"
+     "option": "+1 per marked HP to trap an undead creature",
+     "name": "Wraith Trap",
+     "applied": "Wraith Trap: target’s marked HP"
     },
     "presentation": {
      "mergeRollModifier": true,
@@ -148,7 +150,9 @@
     ],
     "description": "Only against psychic attacks.",
     "texts": {
-     "option": "+1 per trapped spirit against psychic attacks"
+     "option": "+1 per trapped spirit against psychic attacks",
+     "name": "Wraith Trap",
+     "applied": "Wraith Trap: trapped spirits"
     },
     "presentation": {
      "mergeRollModifier": true,

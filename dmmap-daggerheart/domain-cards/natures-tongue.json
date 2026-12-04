@@ -56,7 +56,9 @@
     ],
     "description": "Only within a natural environment.",
     "texts": {
-     "option": "Speak with plants and animals"
+     "option": "Speak with plants and animals",
+     "name": "Nature’s Tongue",
+     "applied": "Nature’s Tongue"
     },
     "presentation": {
      "mergeRollModifier": true,

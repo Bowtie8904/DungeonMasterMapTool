@@ -58,7 +58,10 @@
             "type": "rollModifier",
             "value": 10
            }
-          ]
+          ],
+          "texts": {
+           "applied": "Frenzied"
+          }
          },
          {
           "id": "modifiers-1",
@@ -89,14 +92,19 @@
           ],
           "description": "Ends when no adversaries remain in sight.",
           "texts": {
-           "option": "Can't mark Armor Slots"
+           "option": "Can't mark Armor Slots",
+           "name": "Frenzied"
           }
          }
         ]
        }
       }
      }
-    ]
+    ],
+    "texts": {
+     "button": "Frenzy",
+     "reportTitle": "Frenzy"
+    }
    }
   ]
  }

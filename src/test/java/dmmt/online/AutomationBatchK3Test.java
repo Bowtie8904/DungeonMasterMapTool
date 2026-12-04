@@ -37,12 +37,12 @@ class AutomationBatchK3Test {
     }
 
     private static JsonNode scenario(int index) throws Exception {
-        return MAPPER.readTree(MAPPER.readTree(FIXTURE.toFile()).get(index).toString().replace("ACTOR", "pc-1"));
+        return MAPPER.readTree(TestBatches.labeled(MAPPER.readTree(FIXTURE.toFile())).get(index).toString().replace("ACTOR", "pc-1"));
     }
 
     @Test
     void batchesOfTheV2RuntimeLeaveTheSheetAsV1sHostDid() throws Exception {
-        JsonNode scenarios = MAPPER.readTree(FIXTURE.toFile());
+        JsonNode scenarios = TestBatches.labeled(MAPPER.readTree(FIXTURE.toFile()));
         assertEquals(2, scenarios.size());
         for (int i = 0; i < scenarios.size(); i++) {
             JsonNode scenario = scenario(i);

@@ -32,7 +32,7 @@ class Z1HostTest {
     private static final Campaign CAMPAIGN = Campaign.builder().id("campaign").build();
 
     private static JsonNode scenario(String name) throws Exception {
-        for (JsonNode scenario : MAPPER.readTree(FIXTURE.toFile())) if (name.equals(scenario.path("name").asText())) return scenario;
+        for (JsonNode scenario : TestBatches.labeled(MAPPER.readTree(FIXTURE.toFile()))) if (name.equals(scenario.path("name").asText())) return scenario;
         throw new AssertionError("No scenario " + name);
     }
 

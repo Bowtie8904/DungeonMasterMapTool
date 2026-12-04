@@ -61,7 +61,8 @@
       "texts": {
        "button": "Keen Defenses",
        "chatButton": "Keen Defenses",
-       "roll": "Keen Defenses"
+       "roll": "Keen Defenses",
+       "reportTitle": "Martial Artist - Keen Defenses"
       }
      }
     ]
@@ -111,7 +112,8 @@
       "texts": {
        "button": "Instinct roll",
        "chatButton": "Focus Cannon: Instinct roll",
-       "roll": "Focus Cannon: Instinct roll"
+       "roll": "Focus Cannon: Instinct roll",
+       "reportTitle": "Martial Artist - Focus Cannon: Instinct roll"
       }
      },
      {
@@ -167,7 +169,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Focus Cannon: damage (on success)"
+       "chatButton": "Focus Cannon: damage (on success)",
+       "roll": "Focus Cannon: damage (on success)"
       },
       "presentation": {
        "noReport": true

@@ -57,7 +57,8 @@
      }
     ],
     "texts": {
-     "button": "Gain Hope instead of GM Fear"
+     "button": "Gain Hope instead of GM Fear",
+     "reportTitle": "Midnight-Touched: gain Hope instead of GM Fear"
     }
    },
    {
@@ -104,6 +105,11 @@
     },
     "condition": {
      "expr": "(loadoutCount(\"Midnight\") >= 4)"
+    },
+    "texts": {
+     "name": "Midnight-Touched",
+     "option": "Midnight-Touched: add attack Fear die",
+     "applied": "Midnight-Touched: add attack Fear die"
     }
    }
   ]

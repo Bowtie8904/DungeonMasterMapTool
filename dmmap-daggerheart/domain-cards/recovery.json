@@ -88,7 +88,10 @@
        }
       ]
      }
-    ]
+    ],
+    "texts": {
+     "button": "Spend 1 Hope: allow an ally one long-rest move"
+    }
    }
   ]
  }

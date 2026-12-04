@@ -60,7 +60,11 @@
       "type": "deathMove",
       "move": "risk"
      }
-    ]
+    ],
+    "texts": {
+     "button": "Blessed",
+     "reportTitle": "Hallowed Heroplate - Blessed"
+    }
    }
   ]
  }

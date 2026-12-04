@@ -47,7 +47,11 @@
                     },
                     "amount": 4
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Mend",
+                  "reportTitle": "{source} - Mend"
+                }
               }
             ]
           },
@@ -84,7 +88,8 @@
                   "operation": "gain",
                   "amount": 1
                 }
-              ]
+              ],
+              "label": "Reservoir Plate"
             }
           ]
         },
@@ -200,7 +205,11 @@
                     },
                     "amount": 0
                   }
-                ]
+                ],
+                "texts": {
+                  "button": "Mend",
+                  "reportTitle": "{source} - Mend"
+                }
               }
             ]
           },
@@ -237,7 +246,8 @@
                   "operation": "gain",
                   "amount": 1
                 }
-              ]
+              ],
+              "label": "Reservoir Plate"
             }
           ]
         },
@@ -374,6 +384,10 @@
                 },
                 "condition": {
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                },
+                "texts": {
+                  "chatButton": "Successful reaction: Hideous Retribution damage",
+                  "roll": "Successful reaction: Hideous Retribution damage"
                 }
               }
             ],
@@ -651,6 +665,10 @@
                 },
                 "condition": {
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+                },
+                "texts": {
+                  "chatButton": "Unleash Chaos damage",
+                  "roll": "Unleash Chaos damage"
                 }
               }
             ],

@@ -24,7 +24,7 @@ class AutomationBatchBorrowCardTest {
 
     private static ObjectNode request() throws Exception {
         String text = Files.readString(FIXTURE).replace("ACTOR", "pc-1").replace("LENDER", "lender").replace("ROW", "c1");
-        return (ObjectNode) MAPPER.readTree(text).path("request");
+        return (ObjectNode) TestBatches.labeled(MAPPER.readTree(text)).path("request");
     }
 
     private static Map<String, ObjectNode> sheets() throws Exception {

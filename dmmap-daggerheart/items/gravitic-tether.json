@@ -21,7 +21,8 @@
      }
     ],
     "texts": {
-     "option": "Take half damage from falls"
+     "option": "Take half damage from falls",
+     "name": "Gravitic Tether"
     }
    },
    {
@@ -39,7 +40,8 @@
      }
     ],
     "texts": {
-     "option": "No damage from gravitational anomalies"
+     "option": "No damage from gravitational anomalies",
+     "name": "Gravitic Tether"
     }
    }
   ]

@@ -254,7 +254,8 @@ describe('an authored v2 catalog source through the live loader, the v2 runtime 
   const v2Card = { id: 'quiet-ward', name: 'Quiet Ward', domain: 'Arcana', level: 1, cardType: 'Ability', text: 'Ward yourself.',
     automation: { rules: [
       { id: 'ward', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: 1 }] },
-      { id: 'mend', label: 'Mend', trigger: { type: 'action' }, steps: [
+      // Task TX2b: an authored v2 source sets its texts.
+      { id: 'mend', label: 'Mend', texts: { button: 'Mend', reportTitle: 'Quiet Ward - Mend' }, trigger: { type: 'action' }, steps: [
         { type: 'spend', resource: { track: 'hope' }, amount: 1 }, { type: 'report', text: 'Mended.' }] },
     ] } };
   const v1Card = { id: 'loud-ward', name: 'Loud Ward', domain: 'Arcana', level: 1, cardType: 'Ability', text: 'Ward loudly.',

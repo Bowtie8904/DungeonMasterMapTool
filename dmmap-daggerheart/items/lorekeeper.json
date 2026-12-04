@@ -25,7 +25,9 @@
     ],
     "description": "Only against one of up to three hostile creatures recorded in the book.",
     "texts": {
-     "option": "+1 to action rolls against recorded creatures"
+     "option": "+1 to action rolls against recorded creatures",
+     "name": "Lorekeeper",
+     "applied": "Lorekeeper"
     },
     "presentation": {
      "mergeRollModifier": true,

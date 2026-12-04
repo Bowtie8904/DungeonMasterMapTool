@@ -31,7 +31,9 @@
       ],
       "description": "Agility rolls only.",
       "texts": {
-       "option": "Advantage on balancing and climbing"
+       "option": "Advantage on balancing and climbing",
+       "name": "Natural Climber",
+       "applied": "Simiah - Natural Climber"
       },
       "presentation": {
        "mergeRollModifier": true,

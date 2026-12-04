@@ -34,7 +34,10 @@
       "type": "rollModifier",
       "value": 1
      }
-    ]
+    ],
+    "texts": {
+     "applied": "Legendary Arcane-Frame Wheelchair - Reliable"
+    }
    }
   ]
  }

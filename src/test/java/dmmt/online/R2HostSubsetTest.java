@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,7 @@ class R2HostSubsetTest {
 
     private static ObjectNode sheet(String rules) {
         try {
-            return (ObjectNode) JSON.readTree("""
+            ObjectNode sheet = (ObjectNode) JSON.readTree("""
                     {"name":"Ari","level":2,"evasion":11,"proficiency":{"on":1},"traits":[{"name":"Agility","mod":2}],
                      "hp":{"on":1,"slots":6},"stress":{"on":0,"slots":6},"hope":{"on":2,"slots":6},"armorTrack":{"on":0,"slots":3},
                      "activeArmor":{"name":"Leather","instanceId":"armor-1","score":3,"major":6,"severe":13,"automation":{"rules":[{"id":"evasion","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"evasion","value":1}]}]}},
@@ -27,6 +28,9 @@ class R2HostSubsetTest {
                      "automationState":{"version":1,"sources":{"pack":{"source":{"kind":"feature","name":"Pack"},
                        "entities":[{"id":"w1","kind":"wolf","name":"Wolf","stats":{"hp":4}},{"id":"w2","kind":"wolf","name":"Wolf","stats":{"hp":2}}]}}}}"""
                     .formatted(rules));
+            // Task TX2b: the feature's rules get their required texts, named by the feature.
+            TestTexts.fill(sheet.path("features").get(0).path("automation"), "Pack");
+            return sheet;
         } catch (Exception e) {
             throw new AssertionError(e);
         }

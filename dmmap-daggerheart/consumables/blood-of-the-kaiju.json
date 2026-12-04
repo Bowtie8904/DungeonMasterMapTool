@@ -77,7 +77,9 @@
           ],
           "description": "Until the end of the scene; then mark all your remaining Stress.",
           "texts": {
-           "option": "Hope die becomes a d20"
+           "option": "Hope die becomes a d20",
+           "name": "Blood of the Kaiju",
+           "applied": "Blood of the Kaiju (Hope d20)"
           },
           "presentation": {
            "mergeRollModifier": true,

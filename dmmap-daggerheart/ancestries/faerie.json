@@ -49,7 +49,8 @@
       "texts": {
        "button": "Roll Duality Dice",
        "chatButton": "Luckbender: roll Duality Dice",
-       "roll": "Luckbender: roll Duality Dice"
+       "roll": "Luckbender: roll Duality Dice",
+       "reportTitle": "Faerie - Luckbender: roll Duality Dice"
       }
      },
      {
@@ -90,7 +91,9 @@
       ],
       "description": "You or a willing ally within Close range made an action roll.",
       "texts": {
-       "chatButton": "Luckbender: reroll Duality Dice"
+       "chatButton": "Luckbender: reroll Duality Dice",
+       "reportTitle": "Faerie - Luckbender: reroll Duality Dice",
+       "roll": "Luckbender: reroll Duality Dice"
       }
      }
     ]
@@ -119,7 +122,8 @@
       "texts": {
        "button": "Wings",
        "chatButton": "Wings",
-       "roll": "Wings"
+       "roll": "Wings",
+       "reportTitle": "Faerie - Wings"
       }
      }
     ]

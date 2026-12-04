@@ -45,7 +45,9 @@
     ],
     "description": "Only a successful attack with one of these arrows.",
     "texts": {
-     "option": "Add your Proficiency to damage"
+     "option": "Add your Proficiency to damage",
+     "name": "Piercing Arrows",
+     "applied": "Piercing Arrows"
     },
     "presentation": {
      "mergeRollModifier": true,

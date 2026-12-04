@@ -54,7 +54,8 @@
      }
     ],
     "texts": {
-     "option": "Take half damage from exposure to cold"
+     "option": "Take half damage from exposure to cold",
+     "name": "Yeti Coat"
     }
    }
   ]

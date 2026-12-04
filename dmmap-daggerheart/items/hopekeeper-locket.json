@@ -101,7 +101,10 @@
        }
       ]
      }
-    ]
+    ],
+    "texts": {
+     "button": "imbue the locket (1 Hope, requires 6 Hope)"
+    }
    }
   ]
  }

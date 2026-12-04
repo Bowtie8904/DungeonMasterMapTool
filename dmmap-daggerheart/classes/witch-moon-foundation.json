@@ -35,7 +35,8 @@
       "texts": {
        "button": "Night's Glamour (13)",
        "chatButton": "Night's Glamour (13)",
-       "roll": "Night's Glamour (13)"
+       "roll": "Night's Glamour (13)",
+       "reportTitle": "Moon - Night’s Glamour - Night's Glamour (13)"
       }
      },
      {
@@ -97,7 +98,9 @@
             ],
             "description": "Only when your illusory appearance helps.",
             "texts": {
-             "option": "Advantage when leveraging your illusory appearance"
+             "option": "Advantage when leveraging your illusory appearance",
+             "name": "Night's Glamour",
+             "applied": "Night's Glamour - Glamour: leverage your appearance"
             },
             "presentation": {
              "mergeRollModifier": true,
@@ -129,7 +132,9 @@
              }
             ],
             "texts": {
-             "option": "Maintain your Glamour when dealing damage"
+             "option": "Maintain your Glamour when dealing damage",
+             "name": "Night's Glamour",
+             "applied": "Night's Glamour - Maintain Glamour when dealing damage"
             },
             "presentation": {
              "mergeRollModifier": true,
@@ -162,7 +167,8 @@
              }
             ],
             "texts": {
-             "option": "Maintain your Glamour when marking Hit Points"
+             "option": "Maintain your Glamour when marking Hit Points",
+             "name": "Night's Glamour"
             },
             "presentation": {
              "optionId": "maintain"
@@ -174,7 +180,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Become Glamoured"
+       "chatButton": "Become Glamoured",
+       "reportTitle": "Moon - Night’s Glamour - Become Glamoured"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13))"

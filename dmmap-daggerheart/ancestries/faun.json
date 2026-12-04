@@ -41,7 +41,9 @@
       ],
       "description": "Successful Melee attack; resolve knockback manually.",
       "texts": {
-       "option": "Kick for +2d6 damage and knock back"
+       "option": "Kick for +2d6 damage and knock back",
+       "name": "Kick",
+       "applied": "Faun - Kick"
       },
       "presentation": {
        "mergeRollModifier": true,

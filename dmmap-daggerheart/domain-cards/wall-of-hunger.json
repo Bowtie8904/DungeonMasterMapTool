@@ -30,6 +30,10 @@
     ],
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 10))"
+    },
+    "texts": {
+     "chatButton": "Wall of Hunger",
+     "reportTitle": "Wall of Hunger"
     }
    }
   ],

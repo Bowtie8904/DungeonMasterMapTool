@@ -60,7 +60,8 @@
           "description": "While transformed.",
           "texts": {
            "option": "+10 to damage on a successful attack or Spellcast Roll",
-           "applied": "{source} - Force of Nature damage"
+           "applied": "{source} - Force of Nature damage",
+           "name": "Force of Nature"
           },
           "presentation": {
            "mergeRollModifier": true,
@@ -125,7 +126,8 @@
            }
           ],
           "texts": {
-           "chatButton": "Defeated creature within Close: clear Armor"
+           "chatButton": "Defeated creature within Close: clear Armor",
+           "reportTitle": "Force of Nature - Defeated creature within Close: clear Armor"
           }
          }
         ]
@@ -136,7 +138,8 @@
     "texts": {
      "button": "Force of Nature",
      "chatButton": "Force of Nature",
-     "roll": "Force of Nature"
+     "roll": "Force of Nature",
+     "reportTitle": "Force of Nature"
     }
    }
   ]

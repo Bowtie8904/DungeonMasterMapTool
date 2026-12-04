@@ -47,7 +47,9 @@
     ],
     "description": "Applies to this attack's damage.",
     "texts": {
-     "option": "+1 Proficiency for your next attack"
+     "option": "+1 Proficiency for your next attack",
+     "name": "Titan’s Girdle",
+     "applied": "Titan’s Girdle"
     },
     "presentation": {
      "mergeRollModifier": true,

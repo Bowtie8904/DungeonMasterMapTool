@@ -71,7 +71,8 @@
       "texts": {
        "button": "Spellcast (13)",
        "chatButton": "Walk Between Worlds (13)",
-       "roll": "Walk Between Worlds (13)"
+       "roll": "Walk Between Worlds (13)",
+       "reportTitle": "Hedge - Walk Between Worlds (13)"
       }
      },
      {
@@ -99,7 +100,8 @@
       "texts": {
        "button": "Spirit answers: spend a token",
        "chatButton": "Spirit answers: spend a token",
-       "roll": "Spirit answers: spend a token"
+       "roll": "Spirit answers: spend a token",
+       "reportTitle": "Hedge - Walk Between Worlds - Spirit answers: spend a token"
       }
      },
      {
@@ -177,7 +179,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Step beyond the veil"
+       "chatButton": "Step beyond the veil",
+       "reportTitle": "Hedge - Walk Between Worlds - Step beyond the veil"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 13))"
@@ -218,7 +221,9 @@
       ],
       "description": "Only when attacking a Hexed creature.",
       "texts": {
-       "option": "Advantage against Hexed creatures"
+       "option": "Advantage against Hexed creatures",
+       "name": "Vexing Malison",
+       "applied": "Hedge - Vexing Malison: Hexed target"
       },
       "presentation": {
        "mergeRollModifier": true,

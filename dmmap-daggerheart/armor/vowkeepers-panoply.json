@@ -55,7 +55,11 @@
        }
       }
      }
-    ]
+    ],
+    "label": "Vowkeeper’s Panoply",
+    "texts": {
+     "reportTitle": "Vowkeeper’s Panoply"
+    }
    },
    {
     "id": "unequip-effect",
@@ -72,7 +76,11 @@
       "key": "Oathbound",
       "fromSource": true
      }
-    ]
+    ],
+    "label": "Vowkeeper’s Panoply",
+    "texts": {
+     "reportTitle": "Vowkeeper’s Panoply"
+    }
    },
    {
     "id": "action-break",

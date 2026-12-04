@@ -66,7 +66,8 @@
       ],
       "description": "Physical damage only.",
       "texts": {
-       "option": "Mark an additional Armor Slot to reduce severity"
+       "option": "Mark an additional Armor Slot to reduce severity",
+       "name": "Iron Will"
       }
      }
     ]

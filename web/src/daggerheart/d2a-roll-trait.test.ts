@@ -2,11 +2,12 @@
 // modifiers keyed to the new and the old trait, Experience, advantage, and several trait-swapping options. The v1 half
 // was retired with the v1 engine (task M2); the snapshots hold the results v1 produced.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import type { Category } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
 import { syncAutomationState } from './automation-state';
+import { convertedFor } from '../automation-v2/test-texts';
+import type { TextNames } from '../automation-v2/required-texts';
 import { emptyCharacter, type Weapon } from './data';
 import type { Automation } from '../automation-v2/v1-types';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
@@ -20,9 +21,9 @@ const FIGHTER = (() => {
 })();
 const OTHER_SWAP: Automation = { rollOptions: [{ id: 'swap2', label: 'Other swap', roll: 'attack', weapon: 'any', chooseTrait: true, defaultOn: true }] };
 
-const converted = (automation: Automation, category: Category): Automation =>
-  convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'host', name: 'Host', automation }] }).entries[0].automation as unknown as Automation;
+// Task TX3a: named as the sheet row that holds it shows it.
+const converted = (automation: Automation, category: Category, names: TextNames): Automation =>
+  'rules' in automation ? automation : convertedFor<Automation>(automation, category, names);
 
 interface Card { name: string; automation: Automation }
 function sheet(cards: Card[], modifiers: Automation | undefined): Sheet {
@@ -31,9 +32,9 @@ function sheet(cards: Card[], modifiers: Automation | undefined): Sheet {
   c.hope.on = 4; c.stress.on = 2; c.hope.slots = 6; c.stress.slots = 6; c.proficiency.on = 2;
   const set = (name: string, mod: number) => { c.traits.find(trait => trait.name === name)!.mod = mod; };
   set('Strength', 1); set('Agility', 2); set('Finesse', 0); set('Instinct', 1); set('Presence', -1); set('Knowledge', 3);
-  if (modifiers) c.features = [{ source: 'Class', name: 'Keyed', text: '', automation: converted(modifiers, 'classes') }];
+  if (modifiers) c.features = [{ source: 'Class', name: 'Keyed', text: '', automation: converted(modifiers, 'classes', { source: 'Keyed', origin: 'Class' }) }];
   c.loadout = cards.map(card => ({ name: card.name, level: 3, domain: 'Blade', type: 'Ability', recall: 1, text: '',
-    automation: converted(card.automation, 'domain-cards') }));
+    automation: converted(card.automation, 'domain-cards', { source: card.name }) }));
   c.experiences = [{ name: 'Trail', mod: 2 }];
   c.activeWeapons.push({ ...SWORD });
   expect(syncAutomationState(c)).toBeUndefined();

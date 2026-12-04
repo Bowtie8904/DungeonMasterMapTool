@@ -174,8 +174,13 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
           const claim = v2 ? await sheet.bus.v2Claim?.({ id: m.id, ts: m.ts, claims, ...m.rollSource && { rollSource: m.rollSource } }, benefit.id)
             : hostOption(sheet, actorId, m, benefit.id);
           if (!claim) continue;
+          // Task TX2b: a claim option's button text is its required texts.chatButton (claim rules; the host's own options set it).
+          if (!benefit.texts?.chatButton) {
+            console.error(`Claim option "${benefit.id}" has no texts.chatButton; it is not offered.`);
+            continue;
+          }
           const button = el('button', { type: 'button', class: 'small' },
-            actionButtonText(benefit.texts?.chatButton, benefit.label, { source: sheet.character.name, label: benefit.label, actor: sheet.character.name }, ''));
+            actionButtonText(benefit.texts.chatButton, { source: sheet.character.name, label: benefit.label, actor: sheet.character.name }, ''));
           const blocker = claim.blocker;
           button.disabled = pending || !!blocker;
           if (blocker) button.title = blocker;

@@ -36,6 +36,10 @@
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Vicious Entangle damage",
+     "roll": "Vicious Entangle damage"
     }
    },
    {
@@ -74,6 +78,10 @@
     ],
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Restrain another adversary",
+     "reportTitle": "Vicious Entangle - Restrain another adversary"
     }
    }
   ]

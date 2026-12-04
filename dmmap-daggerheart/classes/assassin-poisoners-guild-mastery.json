@@ -69,7 +69,9 @@
       ],
       "description": "Successful weapon attack; don't spend another token for the same poison.",
       "texts": {
-       "option": "Afflict with Fear Leaf poison"
+       "option": "Afflict with Fear Leaf poison",
+       "name": "Venomancer",
+       "applied": "Poisoners Guild - Venomancer - Fear Leaf"
       },
       "presentation": {
        "mergeRollModifier": true,

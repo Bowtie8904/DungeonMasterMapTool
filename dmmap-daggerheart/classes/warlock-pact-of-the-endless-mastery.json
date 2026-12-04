@@ -67,7 +67,8 @@
       "texts": {
        "button": "Prevent damage",
        "chatButton": "Prevent damage",
-       "roll": "Prevent damage"
+       "roll": "Prevent damage",
+       "reportTitle": "Pact Of The Endless - Dark Aegis - Prevent damage"
       }
      },
      {
@@ -97,7 +98,8 @@
       ],
       "description": "Once per long rest.",
       "texts": {
-       "option": "Mark no Hit Points instead of taking damage"
+       "option": "Mark no Hit Points instead of taking damage",
+       "name": "Dark Aegis"
       }
      }
     ]
@@ -149,7 +151,8 @@
       "texts": {
        "button": "Drain attacker; clear own Stress",
        "chatButton": "Drain attacker; clear own Stress",
-       "roll": "Drain attacker; clear own Stress"
+       "roll": "Drain attacker; clear own Stress",
+       "reportTitle": "Pact Of The Endless - Draining Bane - Drain attacker; clear own Stress"
       }
      }
     ]

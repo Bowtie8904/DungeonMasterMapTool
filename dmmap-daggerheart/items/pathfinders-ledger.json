@@ -29,7 +29,9 @@
     ],
     "description": "While scribing your path; failing with Fear loses a piece of information.",
     "texts": {
-     "option": "Advantage to navigate or avoid being disoriented"
+     "option": "Advantage to navigate or avoid being disoriented",
+     "name": "Pathfinder’s Ledger",
+     "applied": "Pathfinder’s Ledger"
     },
     "presentation": {
      "mergeRollModifier": true,

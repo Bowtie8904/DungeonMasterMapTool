@@ -14,9 +14,10 @@ import { CatalogValidationError } from './diagnostics';
 import { sheetContext, sheetSources } from './dispatch';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Rule } from './schema';
-import { actionReport } from './surfaces';
+import { actionReport } from './surfaces';
 import type { Automation as V1Automation } from './v1-types';
 
+import { withTexts } from './test-texts';
 type Entry = { id: string; name: string; automation?: V1Automation };
 const domainCards = JSON.parse(v1CatalogText('domain-cards.json')) as { entries: Entry[] } & Record<string, unknown>;
 const entry = (id: string): Entry => structuredClone(domainCards.entries.find(item => item.id === id)!);
@@ -27,7 +28,8 @@ function sheet(card?: Entry): CharacterSheet {
   c.loadout = [];
   c.hp.on = 0; c.stress.on = 0;
   if (card) c.loadout.push({ name: card.name, domain: 'Midnight', level: 1, recall: 0, cardType: 'Spell', text: '', instanceId: 'c1',
-    automation: convertV1Automation(structuredClone(card.automation), 'domain-cards', '/automation') } as never);
+    automation: convertV1Automation(structuredClone(card.automation), 'domain-cards', '/automation', new Map(), card.name, card.name,
+      { source: card.name }) } as never);
   return c;
 }
 
@@ -123,6 +125,8 @@ describe('I5 reuse under another source (criterion 3)', () => {
     { type: 'grant', stat: 'stress', amount: 2, lifetime: 'permanent', record: { expr: 'results.ward' } },
     { type: 'startCountdown', name: 'Watch of {who}', values: { who: { expr: 'actor.name' } }, start: { expr: '3 + 1' } },
   ] }] };
+  // Task TX2b: with its required texts, as the row "Sentinel" shows them.
+  withTexts(automation, 'Sentinel');
 
   it('runs a permanent recorded grant and a countdown with other names and values', async () => {
     const c = sheet();
@@ -143,7 +147,7 @@ describe('I5 reuse under another source (criterion 3)', () => {
     const c = sheet();
     c.effects = [{ id: 'p1', name: 'Ward', key: 'Ward', kind: 'buff', until: 'permanent' } as unknown as ActiveEffect];
     c.features = [{ name: 'Sentinel', text: '', instanceId: 'f1',
-      automation: { rules: [{ id: 'action-use', label: 'End', trigger: { type: 'action' }, steps: [{ type: 'removeEffect', key: 'Ward' }] }] } } as never];
+      automation: withTexts({ rules: [{ id: 'action-use', label: 'End', trigger: { type: 'action' }, steps: [{ type: 'removeEffect', key: 'Ward' }] }] }, 'Sentinel') } as never];
     const src = source(c, 'Sentinel');
     const result = await runRule(sheetContext(c, { sources: sheetSources(c).sources }), src, 'action-use');
     if (result.status !== 'completed') throw new Error(result.status);

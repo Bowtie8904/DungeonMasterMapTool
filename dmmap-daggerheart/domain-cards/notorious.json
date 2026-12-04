@@ -48,7 +48,8 @@
     "description": "Prices and vault restrictions are resolved manually.",
     "texts": {
      "option": "+10 to a roll when leveraging your notoriety",
-     "applied": "{source} - Leverage notoriety"
+     "applied": "{source} - Leverage notoriety",
+     "name": "Notorious"
     },
     "presentation": {
      "mergeRollModifier": true,

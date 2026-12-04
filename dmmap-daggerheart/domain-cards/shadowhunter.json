@@ -44,7 +44,8 @@
      }
     ],
     "texts": {
-     "button": "Enter low light or darkness"
+     "button": "Enter low light or darkness",
+     "reportTitle": "Shadowhunter: enter low light or darkness"
     }
    },
    {
@@ -67,7 +68,8 @@
      }
     ],
     "texts": {
-     "button": "Leave shadow"
+     "button": "Leave shadow",
+     "reportTitle": "Shadowhunter: leave shadow"
     }
    },
    {
@@ -98,6 +100,11 @@
     },
     "condition": {
      "expr": "(hasEffect(\"Shadowhunter: shrouded\"))"
+    },
+    "texts": {
+     "name": "Shadowhunter",
+     "option": "Shadowhunter: attack in shadow",
+     "applied": "Shadowhunter: attack in shadow"
     }
    }
   ]

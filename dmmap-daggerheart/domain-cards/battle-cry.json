@@ -37,7 +37,8 @@
     "texts": {
      "button": "Battle Cry",
      "chatButton": "Battle Cry",
-     "roll": "Battle Cry"
+     "roll": "Battle Cry",
+     "reportTitle": "Battle Cry"
     },
     "invite": {
      "rules": [
@@ -68,7 +69,11 @@
       },
       "amount": 1
      }
-    ]
+    ],
+    "texts": {
+     "chatButton": "If you can hear the cry: clear 1 Stress and gain 1 Hope",
+     "reportTitle": "If you can hear the cry: clear 1 Stress and gain 1 Hope"
+    }
    }
   ]
  }

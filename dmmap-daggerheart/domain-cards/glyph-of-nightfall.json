@@ -26,6 +26,10 @@
     "description": "Temporarily reduce the target's Difficulty by your Knowledge (minimum 1), applied by the GM.",
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Successful Glyph of Nightfall",
+     "reportTitle": "Glyph of Nightfall - Successful Glyph of Nightfall"
     }
    }
   ]

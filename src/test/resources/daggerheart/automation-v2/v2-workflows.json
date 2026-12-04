@@ -40,6 +40,7 @@
         "id": "aid",
         "label": "Aid",
         "trigger": { "type": "action" },
+        "texts": { "button": "Aid", "reportTitle": "Field Kit - Aid" },
         "condition": { "expr": "resources.supplies > 0" },
         "steps": [
           { "type": "choose", "prompt": "Approach", "options": [{ "id": "quiet", "label": "Quiet" }, { "id": "quick", "label": "Quick" }], "min": 1, "max": 1, "as": "approach" },
@@ -59,6 +60,8 @@
       }, {
         "id": "refresh",
         "trigger": { "type": "event", "event": "rest.completed" },
+        "label": "Field Kit",
+        "texts": { "button": "Field Kit" },
         "condition": { "expr": "event.rest.kind == \"long\"" },
         "steps": [{ "type": "change", "resource": { "resource": "supplies" }, "operation": "set", "amount": 2 }]
       }]
@@ -71,6 +74,7 @@
         "id": "signal",
         "label": "Signal",
         "trigger": { "type": "action" },
+        "texts": { "button": "Signal", "reportTitle": "Signal Lantern - Signal" },
         "steps": [
           { "type": "call", "template": "roll-and-restore", "args": { "sides": 10, "target": { "expr": "actor" } }, "as": "restored" },
           { "type": "selectTargets", "prompt": "Watchers", "from": "connectedParty", "includeSelf": false, "min": 1, "max": 2, "as": "watchers" },

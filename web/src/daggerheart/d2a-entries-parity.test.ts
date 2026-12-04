@@ -4,7 +4,8 @@
 // with the v1 engine (task M2); the snapshots hold the transcripts v1 produced.
 import { v1CatalogText } from '../catalog-fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { convertV1Catalog } from '../automation-v2/convert-v1';
+import { convertedFor } from '../automation-v2/test-texts';
+import type { TextNames } from '../automation-v2/required-texts';
 import { FakeElement, installFakeDom, settle } from '../automation-v2/test-dom';
 import type { Category } from '../automation-v2/schema';
 import type { V2CommitRequest } from '../automation-v2/surfaces';
@@ -23,9 +24,9 @@ function catalogAutomation(id: string): Automation {
   return entry.automation;
 }
 
-function converted(automation: Automation, category: Category): Automation {
-  return convertV1Catalog({ format: 'dmmap-daggerheart', version: 1, category,
-    entries: [{ id: 'host', name: 'Host', automation }] }).entries[0].automation as unknown as Automation;
+// Task TX3a: named as the sheet row that holds it shows it.
+function converted(automation: Automation, category: Category, names: TextNames): Automation {
+  return convertedFor<Automation>(automation, category, names);
 }
 
 /** A sheet with the (converted) card under test, a second v2 source that raises traits, and a Sword. */
@@ -37,8 +38,8 @@ function sheet(card: Automation, name: string, extra?: (c: Sheet) => void): Shee
   const set = (name: string, mod: number) => { c.traits.find(trait => trait.name === name)!.mod = mod; };
   set('Strength', 1); set('Agility', 1); set('Finesse', 2); set('Instinct', 0); set('Presence', -1); set('Knowledge', 2);
   const raise: Automation = { modifiers: [{ stat: 'trait.Agility', value: 3 }, { stat: 'trait.Strength', value: 1 }] };
-  c.features = [{ source: 'Class', name: 'Raiser', text: '', automation: converted(raise, 'classes') }];
-  c.loadout = [{ name, level: 3, domain: 'Blade', type: 'Ability', recall: 1, text: '', automation: converted(card, 'domain-cards') }];
+  c.features = [{ source: 'Class', name: 'Raiser', text: '', automation: converted(raise, 'classes', { source: 'Raiser', origin: 'Class' }) }];
+  c.loadout = [{ name, level: 3, domain: 'Blade', type: 'Ability', recall: 1, text: '', automation: converted(card, 'domain-cards', { source: name }) }];
   c.activeWeapons.push({ ...SWORD });
   extra?.(c);
   expect(syncAutomationState(c)).toBeUndefined();
@@ -128,7 +129,7 @@ describe('D2-a Cruel Precision (traitChoices) on the real damage dialog', () => 
         sheetCharacter.traits.find(trait => trait.name === 'Finesse')!.mod = 2;
         sheetCharacter.traits.find(trait => trait.name === 'Agility')!.mod = 0;
         if (modifier) sheetCharacter.features.push({ source: 'Class', name: 'Agile', text: '',
-          automation: converted({ modifiers: [{ stat: 'trait.Agility', value: modifier }] }, 'classes') });
+          automation: converted({ modifiers: [{ stat: 'trait.Agility', value: modifier }] }, 'classes', { source: 'Agile', origin: 'Class' }) });
       });
       const ui = render(c);
       await settle();

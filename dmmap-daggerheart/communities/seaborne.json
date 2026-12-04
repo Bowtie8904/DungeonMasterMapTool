@@ -74,7 +74,9 @@
        }
       ],
       "texts": {
-       "option": "Spend Tide tokens for a bonus"
+       "option": "Spend Tide tokens for a bonus",
+       "name": "Know the Tide",
+       "applied": "Seaborne - Know the Tide - Spend Tide token"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -103,7 +105,8 @@
        }
       ],
       "texts": {
-       "chatButton": "Gain Tide token"
+       "chatButton": "Gain Tide token",
+       "reportTitle": "Seaborne - Know the Tide - Gain Tide token"
       },
       "condition": {
        "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\")"

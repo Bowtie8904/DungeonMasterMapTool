@@ -356,7 +356,8 @@ An automation block is `{rules: Rule[], notes?: string[], texts?: Texts, present
 `{id, trigger, condition?, label?, description?, texts?, presentation?, steps}`. `notes` are non-executable
 table guidance. `texts` retains the existing presentation-only fields, allowed placeholders and
 cost-appending semantics from `DAGGERHEART_DATA.md`; unknown fields/placeholders now fail validation.
-User-invoked rules require a label. Conditions are booleans or `{expr: "..."}`, never truthy strings.
+User-invoked rules require a label, and every rule must set the texts the app shows of it (see "Required texts (TX2b)").
+Conditions are booleans or `{expr: "..."}`, never truthy strings.
 An intentionally empty action is valid and retains its normal labeled "used" report; it is not an
 invalid-configuration fallback. Presentation hints include hidden/card-only controls, item-retention
 and confirmation text for user-invoked rules, and hiding prose controls; they describe UI parity, and
@@ -4396,6 +4397,51 @@ structured field, and the shown text is display only (so `texts.json` and entry 
 for the roller, no claims, section or `presentation`, all steps `rollReward`) are derived from the trigger, steps and
 `presentation` only. `label`, `description` and `texts` never change the classification (before TX2a both required their
 absence), so required texts can be added to these rules without changing what they do.
+
+### Required texts (TX2b)
+
+Every text a player sees of a rule is explicit data in the entry, so a search for it finds the file that holds it: no reader
+has a default for a missing one (no `rule.label ?? source.name`, generated `<origin> - <source> - <label>` title or applied
+label), and both validators reject a rule without one (code `texts`, path `/label` or `/texts/<field>`, message
+`This rule requires texts.<field>: every player-visible text is set explicitly` or `This rule requires a label: ...`; checked
+after the rule's other checks; `requiredRuleTexts` in validate.ts, `AutomationValidator.requiredRuleTexts`; blank counts as
+missing). By what the app shows of the rule:
+
+| Rule | Required |
+|---|---|
+| passive rule, roll reward bonus (`isRollRewardRule`) | nothing |
+| passive roll modifier (`isPassiveRollModifier`) | `texts.applied` (its roll breakdown line; no label) |
+| every other rule (it runs: run notices, commit label, `{label}`) | `label` |
+| action, action timing | `button` unless chat-only or `presentation.hidden`; `chatButton` when the chat offers it (`visibility` `chat`/`both`, `offer: "allyDamage"`); `reportTitle` unless `noReport` |
+| action, `downtime`/`rest` timing (a rest choice) | `button` |
+| action or roll rule that requests, posts or reposts a roll (`requestRoll`, `requestChatRoll`, `requestDamage`, `repostRoll`, `dualityDice repeat`, nested steps included) | `roll` |
+| before-roll rule | `name`, `option` (its row and run label); `applied` when it adds a `rollModifier` or `outgoingDamage` |
+| after-roll rule | `chatButton`; `reportTitle` unless `noReport` |
+| claim | `chatButton`, `reportTitle` |
+| `damage.before` (a mitigation option) | `name`, `option` |
+| rest event (`rest.started`/`move`/`completed`/`ended`, a rest choice) | `button` |
+| `rest.reported` | `reportTitle` |
+| watch | `reportTitle` |
+
+Other fields stay optional: `blocked` (a prefix of the blocker), `optionNote`, `report` (the generated lines are shared
+phrasing, task TX2c). The entry-level `automation.texts.reportTitle` is no longer read: each reporting rule carries its own
+(a converted v1 entry's entry-level title is copied into each reporting rule that sets none). An option row's value and dice are
+appended after `texts.option` unless the text is the entry's own wording (any text other than the rule's label repeated, or
+`{label}`), which may already name them.
+
+**Filled with what players saw (TX3a).** `required-texts.ts` (`fillAutomationTexts`, host `RuleTexts`) writes a missing required
+text with the default the app showed before, as literal text (braces doubled), named as the sheet shows the source:
+`label` the source name (a `damage.after` rule: its ID, the only place it showed); `button`, `chatButton`, `roll`, `option` the
+label (`button` of a highest-trait attack: `Attack {traitValue} ({trait})`, filled when shown); `name` the source name;
+`reportTitle` and `applied` `<origin> - <source> - <label>` without repeats (`sourceActionLabel`; a claim's report title is its
+label; a passive roll modifier's breakdown line the source name, a weapon's `<weapon> - <feature>`). The origin is the class name
+for a class's features, the subclass name (without its class) for a subclass card's, the entry name for heritage and
+transformation features; nested sources (an effect's own automation, its features, a companion option) have none. An effect with
+`bindings` repeats its bound name and labels as `{source}` and `{label}`. The converter fills every conversion
+(`loadCatalogSources`, `convertV1Catalog`, `convertV1Effect`, DM effects, stored copies and the one-time migration, which
+converts a row as the catalog object it follows), and every generator of rules writes them: the help effect, a dice pool's die,
+the Beastform effect, the state-field and resource-adjust rules, the host's DM effects (`DmCustomEffects.toV2`), Earth aura grant,
+Unloaded effect, Forager options (`texts.chatButton`/`reportTitle`) and its rest runs. The host batch requires `label`.
 
 ### Sheet UI surfaces
 

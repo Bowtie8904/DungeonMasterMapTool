@@ -40,7 +40,9 @@
       ],
       "description": "Hearing and scent only.",
       "texts": {
-       "option": "Advantage on perception rolls"
+       "option": "Advantage on perception rolls",
+       "name": "Werewolf",
+       "applied": "Order of the Lycan - Werewolf - Hearing or scent"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -78,7 +80,9 @@
       ],
       "description": "Agility and Strength action rolls while in Wolf Form.",
       "texts": {
-       "option": "Apply Wolf Form bonus die to the roll"
+       "option": "Apply Wolf Form bonus die to the roll",
+       "name": "Control the Beast",
+       "applied": "Order of the Lycan - Control the Beast - Wolf Form bonus"
       },
       "presentation": {
        "mergeRollModifier": true,
@@ -110,7 +114,9 @@
       ],
       "description": "Agility and Strength action rolls while in Wolf Form.",
       "texts": {
-       "option": "Apply Wolf Form bonus die to the roll"
+       "option": "Apply Wolf Form bonus die to the roll",
+       "name": "Control the Beast",
+       "applied": "Order of the Lycan - Control the Beast - Wolf Form bonus"
       },
       "presentation": {
        "mergeRollModifier": true,

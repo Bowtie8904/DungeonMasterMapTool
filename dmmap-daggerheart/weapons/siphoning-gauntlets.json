@@ -84,7 +84,8 @@
     ],
     "description": "Use after a successful attack with this weapon. Choose what a 6 clears, then roll.",
     "texts": {
-     "chatButton": "Lifestealing: roll a d6"
+     "chatButton": "Lifestealing: roll a d6",
+     "reportTitle": "Siphoning Gauntlets - Lifestealing: roll a d6"
     }
    }
   ]

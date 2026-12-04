@@ -13,6 +13,7 @@ import { syncAutomationState } from './automation-state';
 // the noRecovery benefits) is checked on one sheet holding a benefit of every point.
 
 import { dice, liveFiles, lookup, optionsFor, picksFor, sheets, state, uses, v1Files, type Pick } from './rest-parity-support';
+import { withTexts } from '../automation-v2/test-texts';
 
 const warlock = { slot: 'feature', category: 'classes', id: 'warlock', feature: 'Favor' } as const;
 
@@ -92,8 +93,9 @@ describe('v2 downtime actions in the rest dialog (RD1)', () => {
     c.level = 3;
     c.stress.slots = 6; c.stress.on = 2;
     c.effects.push({ id: 'grant', key: 'Martial Preparation', name: 'Martial Preparation', kind: 'buff', until: 'manual', text: 'Granted.',
-      source: 'Ally', automation: { rules: [{ id: 'action-prepare', label: 'Prepare', trigger: { type: 'action', timing: 'downtime' },
-        steps: [{ type: 'restConfig', rest: 'short' }, { type: 'change', operation: 'clear', resource: { track: 'stress' }, amount: 1 }] }] } } as never);
+      source: 'Ally', automation: withTexts({ rules: [{ id: 'action-prepare', label: 'Prepare', trigger: { type: 'action', timing: 'downtime' },
+        steps: [{ type: 'restConfig', rest: 'short' }, { type: 'change', operation: 'clear', resource: { track: 'stress' }, amount: 1 }] }] },
+        'Martial Preparation') } as never);
     syncAutomationState(c);
     expect(availableMoves(c, 'long').some(move => move.label === 'Martial Preparation: Prepare')).toBe(false);
     const move = availableMoves(c, 'short').find(item => item.label === 'Martial Preparation: Prepare');
@@ -119,10 +121,10 @@ describe('rest-created effects and limited uses (RD1)', () => {
     const c = emptyCharacter('Brewer');
     c.mancer = { done: true };
     c.level = 3;
-    c.features.push({ source: 'Test', name: 'Brewing', text: '', automation: { rules: [{ id: 'action-brew', label: 'Brew',
+    c.features.push({ source: 'Test', name: 'Brewing', text: '', automation: withTexts({ rules: [{ id: 'action-brew', label: 'Brew',
       trigger: { type: 'action', timing: 'downtime' }, steps: [{ type: 'applyEffect', effect: { key: 'Brew', name: 'Brew', kind: 'buff',
         duration: 'rest', stacking: 'replaceKey', text: 'Brewed.', automation: { rules: [{ id: 'expired', trigger: { type: 'event', event: 'effect.expired' },
-          steps: [{ type: 'report', text: 'The brew wears off.' }] }] } } }] }] } } as never);
+          steps: [{ type: 'report', text: 'The brew wears off.' }] }] } } }] }] }, 'Brewing', 'Test') } as never);
     syncAutomationState(c);
     const move = availableMoves(c, 'short').find(item => item.label === 'Brewing: Brew')!;
     const first = resolveRest(c, 'short', [{ move: move.id }]);

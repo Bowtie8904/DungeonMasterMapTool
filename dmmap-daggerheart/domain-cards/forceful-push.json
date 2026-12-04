@@ -52,7 +52,9 @@
     ],
     "description": "Primary weapon Melee attack; knockback is resolved manually.",
     "texts": {
-     "option": "Add a d6 to damage on a success with Hope"
+     "option": "Add a d6 to damage on a success with Hope",
+     "name": "Forceful Push",
+     "applied": "Forceful Push"
     },
     "presentation": {
      "mergeRollModifier": true,
