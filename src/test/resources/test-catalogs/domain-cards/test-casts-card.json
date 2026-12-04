@@ -1,0 +1,212 @@
+{
+ "id": "test-casts-card",
+ "name": "Test Casts Card",
+ "spells": [
+  {
+   "name": "Test Frost",
+   "text": "Deal 2d20+8 magic damage.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-frost",
+      "label": "Test Frost damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Test Frost",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Test Frost damage",
+        "count": 2,
+        "sides": 20,
+        "bonus": 8,
+        "damage": "magic",
+        "consequence": "magic damage. ",
+        "action": "frost"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Test Frost damage",
+       "roll": "Test Frost damage"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Gale",
+   "text": "Deal 3d10+10 magic damage.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-gale",
+      "label": "Test Gale damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Test Gale",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestChatRoll",
+        "label": "Test Gale damage",
+        "count": 3,
+        "sides": 10,
+        "bonus": 10,
+        "damage": "magic",
+        "consequence": "magic damage. ",
+        "action": "gale"
+       }
+      ],
+      "presentation": {
+       "noReport": true
+      },
+      "condition": {
+       "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+      },
+      "texts": {
+       "chatButton": "Test Gale damage",
+       "roll": "Test Gale damage"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ "automation": {
+  "rules": [
+   {
+    "id": "action-frost",
+    "label": "Test Frost: Spellcast roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "frost",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test Frost: Spellcast roll",
+     "chatButton": "Test Frost: Spellcast roll",
+     "roll": "Test Frost: Spellcast roll",
+     "reportTitle": "{source} - Test Frost: Spellcast roll"
+    }
+   },
+   {
+    "id": "action-gale",
+    "label": "Test Gale: Spellcast roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "gale",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test Gale: Spellcast roll",
+     "chatButton": "Test Gale: Spellcast roll",
+     "roll": "Test Gale: Spellcast roll",
+     "reportTitle": "{source} - Test Gale: Spellcast roll"
+    }
+   },
+   {
+    "id": "trigger-frost",
+    "label": "Test Frost damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Test Casts Card:frost",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Test Frost damage",
+      "count": 2,
+      "sides": 20,
+      "bonus": 8,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "frost"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Test Frost damage",
+     "roll": "Test Frost damage"
+    }
+   },
+   {
+    "id": "trigger-gale",
+    "label": "Test Gale damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Test Casts Card:gale",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Test Gale damage",
+      "count": 3,
+      "sides": 10,
+      "bonus": 10,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "gale"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Test Gale damage",
+     "roll": "Test Gale damage"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ },
+ "cardType": "Spell",
+ "domain": "Valor",
+ "level": 3,
+ "recall": 1,
+ "text": "A card that offers several casts, each with its own Spellcast roll and damage roll."
+}

@@ -68,7 +68,7 @@ class HostCatalogTest {
 
     /** The catalog as its category folder, every file dated an hour ago so the first read settles it. */
     private Path itemsFolder() throws Exception {
-        LiveCatalogs.write(directory, "items", items());
+        TestCatalogs.write(directory, "items", items());
         Path folder = directory.resolve("items");
         var settled = java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() - 3_600_000);
         try (var files = Files.list(folder)) {
@@ -259,28 +259,32 @@ class HostCatalogTest {
         assertEquals("nested", snapshot.automation("Nested").path("marker").asText());
     }
 
+    /**
+     * A card that offers several casts ("Test Casts Card", modelled on cards like that): the card holds each cast's Spellcast roll
+     * and damage rule, and each spell its own rules.
+     */
     @Test
-    void theTempestResolvesItsCastsAndDamageRulesFromTheCard() throws Exception {
-        // The maintained Tempest: the card holds the three casts and their damage rules, and each spell its own.
-        LiveCatalogs.copy(LiveCatalogs.LIVE, "domain-cards", directory);
+    void aCastsCardResolvesItsCastsAndDamageRulesFromTheCard() throws Exception {
+        TestCatalogs.copy("domain-cards", directory);
+        ObjectNode entry = TestCatalogs.entry("domain-cards", "test-casts-card");
+        String name = entry.path("name").asText();
         HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(directory);
-        var card = snapshot.automation("card:Tempest", "Tempest", MAPPER.nullNode());
+        var card = snapshot.automation("card:" + name, name, MAPPER.nullNode());
         assertTrue(card.has("rules"));
-        String[] names = {"blizzard", "hurricane", "sandstorm"};
-        int[][] dice = {{2, 20, 8}, {3, 10, 10}, {5, 6, 9}};
-        for (int i = 0; i < names.length; i++) {
-            String on = "source:featureAction:card:Tempest:" + names[i];
+        assertTrue(entry.path("spells").size() > 1, "the test card offers several casts");
+        for (JsonNode spell : entry.path("spells")) {
+            JsonNode declared = spell.path("automation").path("rules").get(0).path("steps").get(0);
+            String action = declared.path("action").asText();
+            String on = "source:featureAction:card:" + name + ":" + action;
             JsonNode trigger = null;
             for (JsonNode rule : card.path("rules")) if (on.equals(rule.path("trigger").path("on").asText())) trigger = rule;
-            assertNotNull(trigger, names[i]);
+            assertNotNull(trigger, action);
             JsonNode roll = trigger.path("steps").get(0);
-            assertEquals(dice[i][0], roll.path("count").asInt());
-            assertEquals(dice[i][1], roll.path("sides").asInt());
-            assertEquals(dice[i][2], roll.path("bonus").asInt());
+            for (String field : List.of("count", "sides", "bonus")) assertEquals(declared.path(field), roll.path(field), action + ": " + field);
+            String spellName = spell.path("name").asText();
+            assertEquals(spell.path("automation"), snapshot.automation("card:" + name + "/" + spellName, spellName, MAPPER.nullNode()), spellName);
         }
-        String spell = Character.toUpperCase(names[0].charAt(0)) + names[0].substring(1);
-        assertTrue(snapshot.automation("card:Tempest/" + spell, spell, MAPPER.nullNode()).has("rules"));
-        assertTrue(snapshot.card("Tempest").path("text").asText().startsWith("Choose one of the following tempests"));
+        assertEquals(entry.path("text"), snapshot.card(name).path("text"));
     }
 
     @Test

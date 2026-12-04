@@ -4,39 +4,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+/**
+ * Catalog item images: the validator accepts only bundled icon paths, and a catalog image refreshes legacy rows. That the app bundles
+ * exactly the icons the production catalogs reference is checked by {@link ProductionDataValidityTest}.
+ */
 class ItemArtworkTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
-    @Test
-    void everyMaintainedItemHasBundledArtworkAndOnlySelectedIconsAreIncluded() throws Exception {
-        Set<String> selected = new HashSet<>();
-        for (String category : List.of("armor", "weapons", "items", "consumables")) {
-            var file = LiveCatalogs.read(category + ".json");
-            for (var entry : file.path("entries")) {
-                String image = entry.path("image").asText();
-                assertTrue(ItemArtwork.validPath(image), category + ": " + entry.path("name"));
-                assertNotNull(ItemArtwork.resource(image), image);
-                selected.add(image);
-                String originalImage = entry.path("_editorOriginal").path("image").asText();
-                if (!originalImage.isEmpty()) selected.add(originalImage);
-            }
-        }
-        Set<String> bundled = new HashSet<>();
-        Path root = Path.of("web", "public");
-        try (var files = Files.walk(root.resolve("item-icons"))) {
-            files.filter(path -> path.toString().endsWith(".svg"))
-                    .forEach(path -> bundled.add("/" + root.relativize(path).toString().replace('\\', '/')));
-        }
-        assertEquals(selected, bundled, "Bundle only icons referenced by the maintained catalogs.");
-    }
 
     @Test
     void catalogImagesAreValidatedAndOldCatalogsRemainValid() throws Exception {
