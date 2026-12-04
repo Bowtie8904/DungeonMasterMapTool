@@ -152,13 +152,13 @@ class PlayerViewTransitionTest {
             System.setProperty(AppSettings.SYSTEM_PROPERTY, temp.resolve("settings.ini").toString());
             DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
             DmProject current = project();
-            set(app, "project", current);
+            state(app).setProject(current);
             StackPane root = new StackPane(new Canvas(32, 32));
             new Scene(root, 32, 32);
             root.resize(32, 32);
             root.layout();
             PlayerViewTransition transition = new PlayerViewTransition(root);
-            set(app, "playerTransition", transition);
+            setPlayerTransition(app, transition);
             ImageView outgoing = (ImageView) root.getChildren().getLast();
             freeze(app, true);
             freeze(app, false);
@@ -185,7 +185,7 @@ class PlayerViewTransitionTest {
             switchMap.invoke(app, project(), temp.resolve("another.dmmap"));
             assertTrue(outgoing.isVisible(), "Live map switches should transition");
             transition.cancel();
-            set(app, "playerTransition", null);
+            setPlayerTransition(app, null);
             freeze(app, true);
             freeze(app, false);
         });
@@ -197,10 +197,29 @@ class PlayerViewTransitionTest {
         field.set(app, value);
     }
 
+    private static dmmt.app.editor.EditorState state(DungeonMasterMapToolApplication app) throws Exception {
+        var field = DungeonMasterMapToolApplication.class.getDeclaredField("state");
+        field.setAccessible(true);
+        return (dmmt.app.editor.EditorState) field.get(app);
+    }
+
+    private static void setPlayerTransition(DungeonMasterMapToolApplication app, PlayerViewTransition transition)
+            throws Exception {
+        var windowField = DungeonMasterMapToolApplication.class.getDeclaredField("playerWindow");
+        windowField.setAccessible(true);
+        Object playerWindow = windowField.get(app);
+        var field = playerWindow.getClass().getDeclaredField("playerTransition");
+        field.setAccessible(true);
+        field.set(playerWindow, transition);
+    }
+
     private static void freeze(DungeonMasterMapToolApplication app, boolean frozen) throws Exception {
-        var method = DungeonMasterMapToolApplication.class.getDeclaredMethod("setPlayerFrozen", boolean.class);
+        var windowField = DungeonMasterMapToolApplication.class.getDeclaredField("playerWindow");
+        windowField.setAccessible(true);
+        Object playerWindow = windowField.get(app);
+        var method = playerWindow.getClass().getDeclaredMethod("setPlayerFrozen", boolean.class);
         method.setAccessible(true);
-        method.invoke(app, frozen);
+        method.invoke(playerWindow, frozen);
     }
 
     private static DmProject project() {

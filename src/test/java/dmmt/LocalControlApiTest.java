@@ -19,7 +19,6 @@ import org.junit.jupiter.api.io.TempDir;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
-import java.util.Deque;
 import java.util.Map;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -39,7 +38,7 @@ class LocalControlApiTest {
         onFx(() -> {
             Fixture fixture = fixture();
             try {
-                ToggleButton toggle = (ToggleButton) get(fixture.app(), "weatherIndoorsToggle");
+                ToggleButton toggle = (ToggleButton) fixture.app().atmosphere.weatherIndoorsToggle;
                 AppSettings preferences = (AppSettings) get(fixture.app(), "preferences");
                 assertTrue(toggle.isDisabled());
                 var disabled = assertThrows(dmmt.api.LocalApiServer.ApiException.class,
@@ -71,9 +70,7 @@ class LocalControlApiTest {
                 assertFalse(WeatherType.RAIN.indoors());
                 assertEquals("false", new AppSettings(preferences.getFile()).get("weather.rain.indoors", null));
                 preferences.applyEdit("weather.rain.indoors", "true");
-                Method sync = fixture.app().getClass().getDeclaredMethod("syncWeatherIndoorsToggle");
-                sync.setAccessible(true);
-                sync.invoke(fixture.app());
+                fixture.app().atmosphere.syncWeatherIndoorsToggle();
                 assertTrue(toggle.isSelected(), "Settings edits refresh toggle without firing an action");
                 fixture.api().execute("weather.type", Map.of("value", "Mist"));
                 assertTrue(toggle.isSelected());
@@ -99,7 +96,7 @@ class LocalControlApiTest {
             assertEquals("#ABCDEF", fixture.other().getColor());
             fixture.api().execute("tools.redo", Map.of());
             assertEquals("#123456", fixture.selected().getColor());
-            assertEquals("selected", get(fixture.app(), "selectedOverlayId"));
+            assertEquals("selected", fixture.app().state.getSelectedOverlayId());
         });
     }
 
@@ -107,13 +104,13 @@ class LocalControlApiTest {
     void opacityCommandsCommitMouseReleaseUndoOnceAndNeverTriggerPointerActions() throws Exception {
         onFx(() -> {
             Fixture fixture = fixture();
-            Slider slider = (Slider) get(fixture.app(), "overlayAlphaSlider");
+            Slider slider = (Slider) fixture.app().controls.overlayAlphaSlider;
             slider.getParent().setOnMousePressed(event -> fail("API gesture must not bubble to pointer actions"));
             fixture.api().execute("effects.opacity", Map.of("value", "0.8"));
             assertEquals(.8, fixture.selected().getAlpha(), 1e-9);
             assertEquals(.3, fixture.other().getAlpha(), 1e-9);
             assertFalse(slider.isValueChanging());
-            assertNull(get(fixture.app(), "overlayStyleBefore"));
+            assertNull(fixture.app().overlayEditing.overlayStyleBefore);
             assertEquals(1, fixture.undoSize());
             fixture.api().execute("tools.undo", Map.of());
             assertEquals(.4, fixture.selected().getAlpha(), 1e-9);
@@ -196,7 +193,7 @@ class LocalControlApiTest {
             Fixture fixture = fixture();
             assertEquals(WeatherType.RAIN.toString(), fixture.api().execute("weather.type",
                     Map.of("value", WeatherType.RAIN.toString())).get("value"));
-            ComboBox<?> weather = (ComboBox<?>) get(fixture.app(), "weatherBox");
+            ComboBox<?> weather = (ComboBox<?>) fixture.app().atmosphere.weatherBox;
             assertSame(WeatherType.RAIN, weather.getValue());
             int clearIndex = weather.getItems().indexOf(WeatherType.NONE);
             fixture.api().execute("weather.type", Map.of("index", Integer.toString(clearIndex)));
@@ -217,20 +214,16 @@ class LocalControlApiTest {
         try {
             DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
             DmProject project = DmProject.builder().build();
-            set(app, "project", project);
-            Method create = app.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
-            create.setAccessible(true);
-            create.invoke(app, owner);
+            app.state.setProject(project);
+            app.controls.createControlsPanel(owner);
             DmControlApi api = new DmControlApi((ControlVisibility) get(app, "dmControlVisibility"));
             set(app, "controlApi", api);
             project.getOverlays().add(DmProject.OverlayShape.builder()
                     .id("selected").color("#445566").alpha(.4).build());
             project.getOverlays().add(DmProject.OverlayShape.builder()
                     .id("other").color("#ABCDEF").alpha(.3).build());
-            set(app, "selectedOverlayId", "selected");
-            Method sync = app.getClass().getDeclaredMethod("syncOverlayControls", DmProject.OverlayShape.class);
-            sync.setAccessible(true);
-            sync.invoke(app, project.getOverlays().getFirst());
+            app.state.setSelectedOverlayId("selected");
+            app.overlayEditing.syncOverlayControls(project.getOverlays().getFirst());
             return new Fixture(app, project, (DmControlApi) get(app, "controlApi"));
         } finally {
             owner.close();
@@ -251,7 +244,7 @@ class LocalControlApiTest {
         }
 
         int undoSize() throws Exception {
-            return ((Deque<?>) get(app, "undoStack")).size();
+            return app.editorHistory.undoEntries().size();
         }
     }
 

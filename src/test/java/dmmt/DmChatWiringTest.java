@@ -57,18 +57,16 @@ class DmChatWiringTest {
                 DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
                 DmProject project = DmProject.builder().build();
                 new FogService().ensureMask(project);
-                set(app, "project", project);
-                Method create = app.getClass().getDeclaredMethod("createControlsPanel", Stage.class);
-                create.setAccessible(true);
+                app.state.setProject(project);
                 stage[0] = new Stage();
-                Region controls = (Region) create.invoke(app, stage[0]);
+                Region controls = app.controls.createControlsPanel(stage[0]);
                 stage[0].setScene(new Scene(new StackPane(controls), 1000, 800));
                 stage[0].show();
                 set(app, "primaryStage", stage[0]);
                 AppSettings settings = (AppSettings) get(app, "preferences");
                 DmChatView chat = (DmChatView) get(app, "chatView");
                 ControlSection chatSection = (ControlSection) get(app, "chatSection");
-                var sections = (Map<?, ?>) get(app, "dmSections");
+                var sections = (Map<?, ?>) app.controls.dmSections;
                 assertSame(chat, chatSection.body().getChildren().getFirst(), "the WebView chat replaces the native panel");
                 assertNull(chat.url(), "not hosting: placeholder");
 
@@ -76,17 +74,17 @@ class DmChatWiringTest {
                 set(app, "onlineController", controller[0]);
                 Campaign campaign = controller[0].store().create("Chat");
                 controller[0].start(campaign);
-                call(app, "applySectionVisibility");
+                app.controls.applySectionVisibility();
                 String firstUrl = controller[0].server().dmChatUrl();
                 assertEquals(firstUrl, chat.url(), "hosting loads dmChatUrl()");
                 assertTrue(chatSection.railButton().isVisible());
 
                 settings.setHiddenControls(Set.of("online.chat"));
-                call(app, "applySectionVisibility");
+                app.controls.applySectionVisibility();
                 assertNull(chat.url(), "online.chat off: no page");
                 assertFalse(chatSection.railButton().isVisible());
                 settings.setHiddenControls(Set.of());
-                call(app, "applySectionVisibility");
+                app.controls.applySectionVisibility();
                 assertEquals(firstUrl, chat.url());
 
                 // Rail flyout: shown only while the chat section is open; the page stays loaded either way.
@@ -112,8 +110,8 @@ class DmChatWiringTest {
                 assertTrue((Boolean) guard.invoke(app, stage[0].getScene()));
 
                 // Pop-out re-parents the same view; Bring it back docks it again.
-                call(app, "popOutChat");
-                Stage popout = (Stage) get(app, "chatStage");
+                app.onlinePlay.popOutChat();
+                Stage popout = (Stage) app.onlinePlay.chatStage;
                 assertNotNull(popout);
                 assertSame(chat, popout.getScene().getRoot());
                 assertEquals(380, popout.getScene().getWidth());
@@ -123,26 +121,24 @@ class DmChatWiringTest {
                 chatSection.railButton().setSelected(false);
                 assertTrue(chat.isShown(), "closing the flyout does not hide the pop-out");
                 popout.close();
-                assertNull(get(app, "chatStage"));
+                assertNull(app.onlinePlay.chatStage);
                 assertSame(chat, chatSection.body().getChildren().getFirst());
                 assertFalse(chat.isShown());
                 assertEquals(firstUrl, chat.url(), "pop-out and back keep the same page");
 
                 // Secret-roll toggle in the page is saved as ui.chat.secretRoll and used by adversary rolls.
-                Method secret = app.getClass().getDeclaredMethod("adversaryRollsSecret");
-                secret.setAccessible(true);
-                assertFalse((Boolean) secret.invoke(app));
+                assertFalse(app.onlinePlay.adversaryRollsSecret());
                 chat.bridge().secretRollChanged(true);
                 assertTrue(settings.getBoolean("ui.chat.secretRoll", false));
                 assertTrue(new AppSettings(ini).getBoolean("ui.chat.secretRoll", false), "persisted");
-                assertTrue((Boolean) secret.invoke(app));
+                assertTrue(app.onlinePlay.adversaryRollsSecret());
 
                 // Stop hosting: placeholder; a new session loads its new URL.
                 controller[0].stop();
-                call(app, "applySectionVisibility");
+                app.controls.applySectionVisibility();
                 assertNull(chat.url());
                 controller[0].start(controller[0].store().create("Second"));
-                call(app, "applySectionVisibility");
+                app.controls.applySectionVisibility();
                 assertNotNull(chat.url());
                 assertNotEquals(firstUrl, chat.url());
                 assertEquals(controller[0].server().dmChatUrl(), chat.url());

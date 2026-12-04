@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.lang.reflect.Field;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.net.ServerSocket;
 import java.nio.file.Files;
@@ -78,10 +79,10 @@ class OnlineMapSwitchTest {
                 DmProject playerMap = f.initial;
                 f.switchTo(f.other, f.otherFile);
                 assertSame(playerMap, f.parkedProject());
-                assertSame(f.other, f.get("project"));
+                assertSame(f.other, f.app.state.getProject());
                 playerMap.getMap().setTags(java.util.List.of("Changed while away"));
                 f.switchTo(f.projects.load(f.initialFile), f.initialFile);
-                assertSame(playerMap, f.get("project"), "return must not replace the live map with a stale load");
+                assertSame(playerMap, f.app.state.getProject(), "return must not replace the live map with a stale load");
                 assertNull(f.parkedProject());
                 assertEquals(java.util.List.of("CHANGED WHILE AWAY"), f.projects.load(f.initialFile).getMap().getTags());
             } finally {
@@ -99,14 +100,14 @@ class OnlineMapSwitchTest {
                 f.initial.getMap().setTags(java.util.List.of("Latest state"));
                 f.switchTo(f.other, f.otherFile);
                 assertNull(f.parkedProject());
-                assertSame(f.other, f.get("project"));
+                assertSame(f.other, f.app.state.getProject());
                 assertEquals(java.util.List.of("LATEST STATE"), f.projects.load(f.initialFile).getMap().getTags());
 
                 Files.delete(f.otherFile);
                 InvocationTargetException failure = assertThrows(InvocationTargetException.class,
                         () -> f.switchTo(f.initial, f.initialFile));
                 assertTrue(failure.getCause().getMessage().contains("players' map"));
-                assertSame(f.other, f.get("project"));
+                assertSame(f.other, f.app.state.getProject());
                 assertNull(f.parkedProject(), "a failed switch must not leave the current map parked");
             } finally {
                 f.close();
@@ -120,17 +121,15 @@ class OnlineMapSwitchTest {
         onFx(() -> {
             Fixture f = new Fixture(false);
             try {
-                var create = DungeonMasterMapToolApplication.class.getDeclaredMethod("createOnlineMapControls");
-                create.setAccessible(true);
-                f.set("onlineMapControls", (HBox) create.invoke(f.app));
+                f.app.onlineMaps.onlineMapControls = f.app.onlineMaps.createOnlineMapControls();
                 var visibility = (dmmt.ui.ControlVisibility) f.get("dmControlVisibility");
                 var api = new DmControlApi(visibility);
                 f.switchTo(f.other, f.otherFile);
                 f.initial.getMap().setTags(java.util.List.of("Player edit"));
-                Button pull = (Button) f.get("pullPlayersButton");
+                Button pull = f.app.onlineMaps.pullPlayersButton;
                 assertEquals("Pull players", pull.getText());
                 assertNull(pull.getGraphic());
-                Button returnToPlayers = (Button) f.get("returnToPlayersButton");
+                Button returnToPlayers = f.app.onlineMaps.returnToPlayersButton;
                 assertEquals("Return to players' map", returnToPlayers.getText());
                 assertNull(returnToPlayers.getGraphic());
                 assertFalse(returnToPlayers.isDisabled());
@@ -140,7 +139,7 @@ class OnlineMapSwitchTest {
                 assertTrue(api.describe().stream().anyMatch(value -> "online.pullPlayers".equals(value.get("id"))));
                 api.execute("online.pullPlayers", java.util.Map.of());
                 assertNull(f.parkedProject());
-                assertSame(f.other, f.get("project"));
+                assertSame(f.other, f.app.state.getProject());
                 assertTrue(pull.isDisabled());
                 assertTrue(returnToPlayers.isDisabled());
                 assertEquals(java.util.List.of("PLAYER EDIT"), f.projects.load(f.initialFile).getMap().getTags());
@@ -158,11 +157,9 @@ class OnlineMapSwitchTest {
             try {
                 f.switchTo(f.other, f.otherFile);
                 Files.delete(f.initialFile);
-                var pull = DungeonMasterMapToolApplication.class.getDeclaredMethod("pullOnlinePlayers");
-                pull.setAccessible(true);
-                pull.invoke(f.app);
+                f.app.onlineMaps.pullOnlinePlayers();
                 assertSame(f.initial, f.parkedProject());
-                assertSame(f.other, f.get("project"));
+                assertSame(f.other, f.app.state.getProject());
             } finally {
                 f.close();
             }
@@ -177,14 +174,14 @@ class OnlineMapSwitchTest {
                 Fixture f = new Fixture(automatic);
                 try {
                     f.set("startupProjectId", f.initial.getId());
-                    f.set("projectFile", null);
+                    f.app.state.setProjectFile(null);
                     f.switchTo(f.other, f.otherFile);
                     if (!automatic) {
                         assertSame(f.initial, f.parkedProject());
-                        f.call("saveOnlinePlayerMap");
-                        f.call("pullOnlinePlayers");
+                        f.app.onlineMaps.saveOnlinePlayerMap();
+                        f.app.onlineMaps.pullOnlinePlayers();
                     }
-                    assertSame(f.other, f.get("project"));
+                    assertSame(f.other, f.app.state.getProject());
                     assertNull(f.parkedProject());
                 } finally {
                     f.close();
@@ -200,16 +197,15 @@ class OnlineMapSwitchTest {
             for (boolean startup : new boolean[]{false, true}) {
                 Fixture f = new Fixture(false);
                 try {
-                    f.set("projectFile", null);
+                    f.app.state.setProjectFile(null);
                     if (startup) {
                         f.set("startupProjectId", f.initial.getId());
                         f.initial.getTokens().add(DmProject.TokenInstance.builder().id("new-token").build());
                     }
                     f.switchTo(f.other, f.otherFile);
-                    InvocationTargetException failure = assertThrows(InvocationTargetException.class,
-                            () -> f.call("saveOnlinePlayerMap"));
-                    assertTrue(failure.getCause().getMessage().contains("Return to it and save it first"));
-                    f.call("pullOnlinePlayers");
+                    IOException failure = assertThrows(IOException.class, () -> f.app.onlineMaps.saveOnlinePlayerMap());
+                    assertTrue(failure.getMessage().contains("Return to it and save it first"));
+                    f.app.onlineMaps.pullOnlinePlayers();
                     assertSame(f.initial, f.parkedProject());
                 } finally {
                     f.close();
@@ -228,7 +224,7 @@ class OnlineMapSwitchTest {
                 stage.setScene(new Scene(new HBox(), 300, 100));
                 stage.show();
                 f.set("primaryStage", stage);
-                f.set("projectFile", null);
+                f.app.state.setProjectFile(null);
                 f.switchTo(f.other, f.otherFile);
                 FutureTask<String> dismiss = new FutureTask<>(() -> {
                     Window window = Window.getWindows().stream().filter(Window::isShowing)
@@ -242,13 +238,13 @@ class OnlineMapSwitchTest {
                     }
                 });
                 Platform.runLater(dismiss);
-                f.call("pullOnlinePlayers");
+                f.app.onlineMaps.pullOnlinePlayers();
                 assertTrue(dismiss.get(5, TimeUnit.SECONDS).contains("Return to it and save it first"));
                 assertSame(f.initial, f.parkedProject());
-                f.set("apiActionRunning", true);
-                InvocationTargetException failure = assertThrows(InvocationTargetException.class,
-                        () -> f.call("pullOnlinePlayers"));
-                assertInstanceOf(dmmt.api.LocalApiServer.ApiException.class, failure.getCause());
+                Field running = dmmt.app.LocalApiRoutes.class.getDeclaredField("actionRunning");
+                running.setAccessible(true);
+                running.set(f.app.localApiRoutes, true);
+                assertThrows(dmmt.api.LocalApiServer.ApiException.class, () -> f.app.onlineMaps.pullOnlinePlayers());
                 assertSame(f.initial, f.parkedProject());
             } finally {
                 stage.close();
@@ -266,8 +262,8 @@ class OnlineMapSwitchTest {
             try {
                 f.controller.stop();
                 f.set("startupProjectId", f.initial.getId());
-                f.set("projectFile", null);
-                f.call("createOnlinePlay");
+                f.app.state.setProjectFile(null);
+                f.app.onlinePlay.createOnlinePlay();
                 live = (OnlineSessionController) f.get("onlineController");
                 live.start(live.store().create("Startup workspace"));
                 f.switchTo(f.other, f.otherFile);
@@ -302,11 +298,11 @@ class OnlineMapSwitchTest {
                 String groundId = metadata.getLevels().getFirst().getId();
                 String upperId = metadata.getLevels().get(1).getId();
                 var first = levels.loadLevel(manifest, groundId);
-                f.set("project", first.project());
-                f.set("projectFile", first.levelFile());
-                f.set("multiLevelFile", manifest);
-                f.set("multiLevelManifest", first.manifest());
-                f.set("currentLevelId", groundId);
+                f.app.state.setProject(first.project());
+                f.app.state.setProjectFile(first.levelFile());
+                f.app.state.setMultiLevelFile(manifest);
+                f.app.state.setMultiLevelManifest(first.manifest());
+                f.app.state.setCurrentLevelId(groundId);
                 var second = levels.loadLevelForPreparation(manifest, upperId);
                 levels.activateLevel(manifest, second);
                 f.switchToLevel(manifest, second);
@@ -314,16 +310,14 @@ class OnlineMapSwitchTest {
                 second.project().getLighting().setTimeOfDayPreset("NIGHT");
                 levels.saveLevel(manifest, upperId, second.project());
                 byte[] before = Files.readAllBytes(manifest);
-                var save = DungeonMasterMapToolApplication.class.getDeclaredMethod("saveOnlinePlayerMap");
-                save.setAccessible(true);
-                save.invoke(f.app);
+                f.app.onlineMaps.saveOnlinePlayerMap();
                 assertArrayEquals(before, Files.readAllBytes(manifest));
                 assertEquals(upperId, levels.loadManifest(manifest).getCurrentLevelId());
                 var returning = levels.loadLevelForPreparation(manifest, groundId);
                 assertEquals("NIGHT", returning.project().getLighting().getTimeOfDayPreset());
                 levels.activateLevel(manifest, returning);
                 f.switchToLevel(manifest, returning);
-                assertSame(first.project(), f.get("project"));
+                assertSame(first.project(), f.app.state.getProject());
                 assertEquals("NIGHT", first.project().getLighting().getTimeOfDayPreset());
                 assertEquals(java.util.List.of("PLAYER EDIT"),
                         levels.loadLevelForPreparation(manifest, groundId).project().getMap().getTags());
@@ -341,7 +335,7 @@ class OnlineMapSwitchTest {
             OnlineSessionController live = null;
             try {
                 f.controller.stop();
-                f.call("createOnlinePlay");
+                f.app.onlinePlay.createOnlinePlay();
                 live = (OnlineSessionController) f.get("onlineController");
                 Campaign campaign = live.store().create("Scattered");
                 campaign.getPlayers().add(Campaign.Player.builder().id("a").name("Alice").build());
@@ -354,9 +348,7 @@ class OnlineMapSwitchTest {
                 String otherKey = f.other.getId() + "/" + f.other.getId();
 
                 f.switchTo(f.other, f.otherFile);
-                var pull = DungeonMasterMapToolApplication.class.getDeclaredMethod("pullOnlinePlayers", java.util.Set.class);
-                pull.setAccessible(true);
-                pull.invoke(f.app, java.util.Set.of("a"));
+                f.app.onlineMaps.pullOnlinePlayers(java.util.Set.of("a"));
                 assertEquals(java.util.List.of(f.initial), f.parkedProjects());
                 assertEquals(otherKey, live.server().mapKeyOf("a"));
                 assertEquals(initialKey, live.server().mapKeyOf("b"));
@@ -368,12 +360,12 @@ class OnlineMapSwitchTest {
                 assertEquals(initialKey, live.server().mapKeyOf("b"));
 
                 f.switchTo(f.projects.load(f.otherFile), f.otherFile);
-                assertSame(f.other, f.get("project"), "returning must reuse the parked map");
+                assertSame(f.other, f.app.state.getProject(), "returning must reuse the parked map");
                 assertEquals(java.util.List.of(f.initial), f.parkedProjects());
                 assertEquals(otherKey, live.server().mapKeyOf("a"));
 
                 f.initial.getMap().setTags(java.util.List.of("Bob was here"));
-                f.call("pullOnlinePlayers");
+                f.app.onlineMaps.pullOnlinePlayers();
                 assertNull(f.parkedProject());
                 assertEquals(otherKey, live.server().mapKeyOf("a"));
                 assertEquals(otherKey, live.server().mapKeyOf("b"));
@@ -394,9 +386,7 @@ class OnlineMapSwitchTest {
             fixture.initial.setTokens(new java.util.ArrayList<>(java.util.List.of(
                     DmProject.TokenInstance.builder().id("token").definitionId("image").playerVisible(true).build())));
             fixture.projects.save(fixture.initialFile, fixture.initial);
-            var create = DungeonMasterMapToolApplication.class.getDeclaredMethod("createOnlinePlay");
-            create.setAccessible(true);
-            create.invoke(fixture.app);
+            fixture.app.onlinePlay.createOnlinePlay();
             var controller = (OnlineSessionController) fixture.get("onlineController");
             Campaign campaign = controller.store().create("Live player map");
             campaign.getPlayers().add(Campaign.Player.builder().id("player").name("Player").build());
@@ -415,10 +405,10 @@ class OnlineMapSwitchTest {
                 assertEquals(3, f.initial.getTokens().getFirst().getX());
                 assertEquals(90, f.initial.getTokens().getFirst().getRotationDeg());
                 assertTrue(f.other.getTokens().isEmpty());
-                f.set("ioBusy", true);
+                f.app.state.setIoBusy(true);
                 live.stop();
                 assertTrue(live.running(), "stop must wait for an in-flight file operation");
-                f.set("ioBusy", false);
+                f.app.state.setIoBusy(false);
                 Files.delete(f.initialFile);
                 live.stop();
                 assertTrue(live.running(), "a failed save must not discard the live map");
@@ -461,8 +451,8 @@ class OnlineMapSwitchTest {
             assertEquals(autoPull, Tuning.ONLINE_AUTO_PULL_PLAYERS.get());
             projects.save(initialFile, initial);
             projects.save(otherFile, other);
-            set("project", initial);
-            set("projectFile", initialFile);
+            app.state.setProject(initial);
+            app.state.setProjectFile(initialFile);
             set("mapLibrary", new MapLibraryService(temp.resolve("library"), projects));
             controller = new OnlineSessionController(temp.resolve("campaigns"), new TestApp());
             set("onlineController", controller);
@@ -470,24 +460,13 @@ class OnlineMapSwitchTest {
             controller.start(campaign);
         }
 
-        DmProject parkedProject() throws Exception {
-            var maps = (java.util.Map<?, ?>) get("onlinePlayerMaps");
-            if (maps.isEmpty()) return null;
+        DmProject parkedProject() {
+            if (app.onlineMaps.onlinePlayerMaps.isEmpty()) return null;
             return parkedProjects().getFirst();
         }
 
-        java.util.List<DmProject> parkedProjects() throws Exception {
-            var maps = (java.util.Map<?, ?>) get("onlinePlayerMaps");
-            java.util.List<DmProject> projects = new java.util.ArrayList<>();
-            for (Object entry : maps.values()) {
-                Field mapField = entry.getClass().getDeclaredField("map");
-                mapField.setAccessible(true);
-                Object parked = mapField.get(entry);
-                var accessor = parked.getClass().getDeclaredMethod("project");
-                accessor.setAccessible(true);
-                projects.add((DmProject) accessor.invoke(parked));
-            }
-            return projects;
+        java.util.List<DmProject> parkedProjects() {
+            return app.onlineMaps.onlinePlayerMaps.values().stream().map(entry -> entry.map.project()).toList();
         }
 
         void switchTo(DmProject next, Path path) throws Exception {
@@ -503,12 +482,9 @@ class OnlineMapSwitchTest {
         }
 
         void switchToLevel(Path manifest, MultiLevelService.LoadedLevel loaded) throws Exception {
-            Class<?> type = Class.forName("dmmt.DungeonMasterMapToolApplication$LevelContext");
-            var of = type.getDeclaredMethod("of", Path.class, MultiLevelService.LoadedLevel.class);
-            of.setAccessible(true);
-            Object level = of.invoke(null, manifest, loaded);
+            var level = MapSessionController.LevelContext.of(manifest, loaded);
             var method = DungeonMasterMapToolApplication.class.getDeclaredMethod(
-                    "switchProject", DmProject.class, Path.class, type);
+                    "switchProject", DmProject.class, Path.class, MapSessionController.LevelContext.class);
             method.setAccessible(true);
             method.invoke(app, loaded.project(), loaded.levelFile(), level);
         }
@@ -532,11 +508,11 @@ class OnlineMapSwitchTest {
 
         final class TestApp implements OnlineSessionController.App {
             @Override public DmProject project() {
-                try { return (DmProject) get("project"); }
+                try { return app.state.getProject(); }
                 catch (Exception ex) { throw new IllegalStateException(ex); }
             }
             @Override public Path projectFile() {
-                try { return (Path) get("projectFile"); }
+                try { return app.state.getProjectFile(); }
                 catch (Exception ex) { throw new IllegalStateException(ex); }
             }
             @Override public String mapId() { return project().getId(); }

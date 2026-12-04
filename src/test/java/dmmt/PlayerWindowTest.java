@@ -32,16 +32,10 @@ class PlayerWindowTest {
             appIcons.setAccessible(true);
             var dmIcons = ((java.util.List<?>) appIcons.invoke(null)).stream().map(Image.class::cast).toList();
             dmStage.getIcons().setAll(dmIcons);
-            var playerStage = DungeonMasterMapToolApplication.class.getDeclaredField("playerStage");
-            playerStage.setAccessible(true);
-            var open = DungeonMasterMapToolApplication.class.getDeclaredMethod("openPlayerWindow");
-            open.setAccessible(true);
-            var close = DungeonMasterMapToolApplication.class.getDeclaredMethod("closePlayerWindow");
-            close.setAccessible(true);
             try {
                 for (int i = 0; i < 2; i++) {
-                    open.invoke(app);
-                    Stage player = (Stage) playerStage.get(app);
+                    app.playerWindow.openPlayerWindow();
+                    Stage player = app.playerWindow.playerStage;
                     assertTrue(player.isShowing());
                     assertNull(player.getOwner(), "DM minimization must not propagate to the player window");
                     assertFalse(player.isAlwaysOnTop());
@@ -74,13 +68,13 @@ class PlayerWindowTest {
                         }
                         assertTrue(differs, "Player and DM icons must differ at " + size + " pixels");
                     }
-                    close.invoke(app);
+                    app.playerWindow.closePlayerWindow();
                     assertFalse(player.isShowing());
-                    assertNull(playerStage.get(app));
+                    assertNull(app.playerWindow.playerStage);
                 }
                 return null;
             } finally {
-                close.invoke(app);
+                app.playerWindow.closePlayerWindow();
                 dmStage.close();
             }
         });

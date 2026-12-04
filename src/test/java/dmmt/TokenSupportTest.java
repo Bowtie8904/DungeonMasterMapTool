@@ -51,7 +51,7 @@ class TokenSupportTest
         onFx(() -> {
             Fixture f = fixture();
             set(f.app, "mapLibrary", new dmmt.service.MapLibraryService(temp.resolve("maps"), new ProjectService()));
-            var sidebar = (javafx.scene.layout.VBox)invoke(f.app, "createLibrarySidebar");
+            var sidebar = (javafx.scene.layout.VBox)f.app.library.createLibrarySidebar();
             var maps = get(f.app, "mapBrowser");
             var tokens = get(f.app, "tokenBrowser");
             assertSame(maps, sidebar.getChildren().get(1));
@@ -65,12 +65,12 @@ class TokenSupportTest
             api.execute("tokens.browser", Map.of());
             var settings = (dmmt.service.AppSettings)get(f.app, "preferences");
             settings.setHiddenSections(Set.of("tokens"));
-            invoke(f.app, "applySectionVisibility");
+            f.app.controls.applySectionVisibility();
             assertSame(maps, sidebar.getChildren().get(1));
-            assertFalse(((javafx.scene.Node)get(f.app, "tokenBrowserToggle")).isManaged());
+            assertFalse(((javafx.scene.Node)f.app.library.tokenBrowserToggle).isManaged());
             settings.setHiddenSections(Set.of());
             settings.setHiddenControls(Set.of("tokens.create"));
-            invoke(f.app, "applySectionVisibility");
+            f.app.controls.applySectionVisibility();
             assertFalse(visibility.registeredNodes().get("tokens.create").getFirst().isVisible());
             assertEquals(9, api.describe().stream().filter(row -> row.get("id").toString().startsWith("tokens.")).count());
             assertTrue(api.keyImage("tokens.browser", null).length > 100);
@@ -85,14 +85,14 @@ class TokenSupportTest
             set(f.app, "mapLibrary", new dmmt.service.MapLibraryService(temp.resolve("maps"), new ProjectService()));
             var settings = (dmmt.service.AppSettings)get(f.app, "preferences");
             settings.put("ui.library.lastTab", "tokens");
-            var sidebar = (javafx.scene.layout.VBox)invoke(f.app, "createLibrarySidebar");
+            var sidebar = (javafx.scene.layout.VBox)f.app.library.createLibrarySidebar();
             assertSame(get(f.app, "tokenBrowser"), sidebar.getChildren().get(1));
 
-            ((javafx.scene.control.ToggleButton)get(f.app, "sessionToggle")).fire();
+            ((javafx.scene.control.ToggleButton)f.app.controls.sessionToggle).fire();
             assertEquals("tokens", settings.get("ui.library.lastTab", null));
-            ((javafx.scene.control.ToggleButton)get(f.app, "mapBrowserToggle")).fire();
+            ((javafx.scene.control.ToggleButton)f.app.library.mapBrowserToggle).fire();
             assertEquals("maps", settings.get("ui.library.lastTab", null));
-            ((javafx.scene.control.ToggleButton)get(f.app, "tokenBrowserToggle")).fire();
+            ((javafx.scene.control.ToggleButton)f.app.library.tokenBrowserToggle).fire();
             assertEquals("tokens", settings.get("ui.library.lastTab", null));
         });
     }
@@ -109,8 +109,8 @@ class TokenSupportTest
                     """).tokenDefinition();
             template.setColor("#123456");
             template.setSizeTiles(2.5);
-            invoke(f.app, "addToken", template, 100.0, 100.0);
-            invoke(f.app, "addToken", template, 300.0, 100.0);
+            f.app.tokenEditing.addToken(template, 100.0, 100.0);
+            f.app.tokenEditing.addToken(template, 300.0, 100.0);
             var first = f.project.getTokens().getFirst();
             var second = f.project.getTokens().getLast();
             assertNotEquals(template.getId(), first.getDefinitionId());
@@ -130,7 +130,7 @@ class TokenSupportTest
             assertEquals("Claws", f.project.getTokenDefinitions().get(second.getDefinitionId())
                     .getAdversary().getFeatures().getFirst().getName());
             template.setColor("#FFFFFF");
-            invoke(f.app, "tokenDefinitionChanged", template);
+            f.app.tokenEditing.tokenDefinitionChanged(template);
             assertEquals("#123456", firstDefinition.getColor());
             f.api.execute("tools.undo", Map.of());
             assertEquals(1, f.project.getTokens().size());
@@ -144,7 +144,7 @@ class TokenSupportTest
             var loaded = projects.load(file);
             assertEquals(4, loaded.getTokens().getFirst().getAdversaryState().getMarkedHp());
             assertEquals(2, loaded.getTokenDefinitions().size());
-            invoke(f.app, "removeToken", first.getId());
+            f.app.tokenEditing.removeToken(first.getId());
             assertFalse(f.project.getTokenDefinitions().containsKey(first.getDefinitionId()));
             f.api.execute("tools.undo", Map.of());
             assertEquals(4, token(f, first.getId()).getAdversaryState().getMarkedHp());
@@ -157,7 +157,7 @@ class TokenSupportTest
     {
         onFx(() -> {
             Fixture f = fixture();
-            invoke(f.app, "addToken", definition(), 100.0, 100.0);
+            f.app.tokenEditing.addToken(definition(), 100.0, 100.0);
             var placed = f.project.getTokens().getFirst();
             String id = placed.getId();
             placed.getConditions().add(new DmProject.TokenCondition("hidden", "hidden", "Hidden"));
@@ -181,14 +181,14 @@ class TokenSupportTest
     {
         onFx(() -> {
             Fixture f = fixture();
-            invoke(f.app, "addToken", definition(), 121.0, 112.0);
+            f.app.tokenEditing.addToken(definition(), 121.0, 112.0);
             var placed = f.project.getTokens().getFirst();
             String id = placed.getId();
             assertEquals(100, placed.getX());
             assertEquals(100, placed.getY());
             assertFalse(placed.isPlayerVisible());
             assertFalse(placed.isNameVisible());
-            assertTrue((boolean)invoke(f.app, "hasContent", f.project));
+            assertTrue((boolean)f.app.mapSession.hasContent(f.project));
             f.drag(100, 100, 136, 157, false);
             assertEquals(150, token(f, id).getX());
             assertEquals(150, token(f, id).getY());
@@ -202,7 +202,7 @@ class TokenSupportTest
             assertEquals(2.5, token(f, id).getSizeTiles());
             f.api.execute("tools.undo", Map.of());
             assertEquals(1, token(f, id).getSizeTiles());
-            invoke(f.app, "removeToken", id);
+            f.app.tokenEditing.removeToken(id);
             assertTrue(f.project.getTokens().isEmpty());
             f.api.execute("tools.undo", Map.of());
             assertEquals(1, f.project.getTokens().size());
@@ -215,10 +215,10 @@ class TokenSupportTest
     {
         onFx(() -> {
             Fixture f = fixture();
-            invoke(f.app, "addToken", definition(), 150.0, 100.0);
+            f.app.tokenEditing.addToken(definition(), 150.0, 100.0);
             String id = f.project.getTokens().getFirst().getId();
             var before = new ProjectService().copy(f.project).getTokens().getFirst();
-            invoke(f.app, "createOnlinePlay");
+            f.app.onlinePlay.createOnlinePlay();
             var controller = (dmmt.online.OnlineSessionController)get(f.app, "onlineController");
             var bridge = (dmmt.online.OnlineSessionController.App)get(controller, "app");
             bridge.applyRotation(id, 33.25);
@@ -240,7 +240,7 @@ class TokenSupportTest
     {
         onFx(() -> {
             Fixture f = fixture();
-            invoke(f.app, "addToken", definition(), 150.0, 100.0);
+            f.app.tokenEditing.addToken(definition(), 150.0, 100.0);
             Canvas overlay = (Canvas)get(f.app, "dmFogCanvas");
             invoke(f.app, "renderDmPointerOverlay");
             assertEquals(0, pixel(overlay, 150, 100).getOpacity());
@@ -254,9 +254,9 @@ class TokenSupportTest
                 f.canvas.getOnMouseDragged().handle(mouse(f.canvas, MouseEvent.MOUSE_DRAGGED, x, y, false, false));
                 assertEquals(size, f.project.getTokens().getFirst().getSizeTiles());
                 Canvas actual = new Canvas(400, 300), expected = new Canvas(400, 300);
-                invoke(f.app, "drawToolPreview", actual.getGraphicsContext2D());
+                f.app.canvas.drawToolPreview(actual.getGraphicsContext2D());
                 String text = size == 1 ? "1 tiles" : size + " tiles";
-                invoke(f.app, "drawSizeLabel", expected.getGraphicsContext2D(), text, 150.0, 100.0);
+                f.app.canvas.drawSizeLabel(expected.getGraphicsContext2D(), text, 150.0, 100.0);
                 int[] actualPixels = new int[400 * 300], expectedPixels = new int[400 * 300];
                 actual.snapshot(transparent(), null).getPixelReader().getPixels(0, 0, 400, 300,
                         javafx.scene.image.PixelFormat.getIntArgbInstance(), actualPixels, 0, 400);
@@ -282,10 +282,10 @@ class TokenSupportTest
     {
         onFx(() -> {
             Fixture f = fixture();
-            invoke(f.app, "addToken", definition(), 150.0, 100.0);
+            f.app.tokenEditing.addToken(definition(), 150.0, 100.0);
             String id = f.project.getTokens().getFirst().getId();
             f.canvas.getOnMousePressed().handle(mouse(f.canvas, MouseEvent.MOUSE_PRESSED, 150, 26, false, false));
-            assertTrue((boolean)get(f.app, "rotatingToken"), "Handle must not start a marquee or move");
+            assertTrue((boolean)f.app.tokenEditing.rotatingToken, "Handle must not start a marquee or move");
             double angle = Math.toRadians(33.25);
             double x = 150 + 74 * Math.sin(angle), y = 100 - 74 * Math.cos(angle);
             f.canvas.getOnMouseDragged().handle(mouse(f.canvas, MouseEvent.MOUSE_DRAGGED, x, y, false, false));
@@ -294,7 +294,7 @@ class TokenSupportTest
             assertEquals(100, token(f, id).getY());
             assertEquals(1, token(f, id).getSizeTiles());
             f.canvas.getOnMouseReleased().handle(mouse(f.canvas, MouseEvent.MOUSE_RELEASED, x, y, false, false));
-            assertFalse((boolean)get(f.app, "rotatingToken"));
+            assertFalse((boolean)f.app.tokenEditing.rotatingToken);
             f.api.execute("tools.undo", Map.of());
             assertEquals(0, token(f, id).getRotationDeg());
             f.api.execute("tools.redo", Map.of());
@@ -313,8 +313,8 @@ class TokenSupportTest
             assertEquals(33.45, token(f, id).getRotationDeg(), 1e-9);
             f.canvas.getOnScroll().handle(wheel(f.canvas, 350, 250, 40, false, false));
             assertNotEquals(dmBefore.getZoom(), f.project.getViews().getDmCamera().getZoom(), "Wheel elsewhere still zooms");
-            invoke(f.app, "copySelection");
-            invoke(f.app, "pasteSelection");
+            f.app.groupSelection.copySelection();
+            f.app.groupSelection.pasteSelection();
             assertEquals(33.45, f.project.getTokens().getLast().getRotationDeg(), 1e-9);
         });
     }
@@ -324,16 +324,16 @@ class TokenSupportTest
     {
         onFx(() -> {
             Fixture f = fixture();
-            invoke(f.app, "addToken", definition(), 150.0, 100.0);
+            f.app.tokenEditing.addToken(definition(), 150.0, 100.0);
             var token = f.project.getTokens().getFirst();
             var camera = f.project.getViews().getDmCamera();
             double zoom = camera.getZoom();
             for (String state : new String[]{"draggingToken", "resizingToken", "rotatingToken", "draggingGroup", "marqueeActive"})
             {
-                set(f.app, state, true);
+                set(FxTestSupport.fieldOwner(f.app, state), state, true);
                 f.canvas.getOnScroll().handle(wheel(f.canvas, 150, 100, 40, false, false));
                 assertEquals(0, token.getRotationDeg(), state + " must block wheel rotation");
-                set(f.app, state, false);
+                set(FxTestSupport.fieldOwner(f.app, state), state, false);
             }
             f.canvas.getOnScroll().handle(wheel(f.canvas, 150, 100, 40, true, false));
             f.canvas.getOnScroll().handle(wheel(f.canvas, 150, 100, 40, false, true));
@@ -341,10 +341,10 @@ class TokenSupportTest
             assertEquals(zoom, camera.getZoom());
             for (String state : new String[]{"pingArmed", "laserActive", "laserToolActive"})
             {
-                set(f.app, state, true);
+                set(FxTestSupport.fieldOwner(f.app, state), state, true);
                 f.canvas.getOnScroll().handle(wheel(f.canvas, 150, 100, 40, false, false));
                 assertEquals(0, token.getRotationDeg(), state + " must not rotate a token");
-                set(f.app, state, false);
+                set(FxTestSupport.fieldOwner(f.app, state), state, false);
             }
         });
     }
@@ -356,7 +356,7 @@ class TokenSupportTest
             Fixture f = fixture();
             var definition = definition();
             definition.setShape(DmProject.TokenShape.SQUARE);
-            invoke(f.app, "addToken", definition, 150.0, 100.0);
+            f.app.tokenEditing.addToken(definition, 150.0, 100.0);
             var token = f.project.getTokens().getFirst();
             token.setPlayerVisible(true);
             token.setX(-60);
@@ -376,13 +376,13 @@ class TokenSupportTest
             Fixture f = fixture();
             var definition = definition();
             definition.setShape(DmProject.TokenShape.SQUARE);
-            invoke(f.app, "addToken", definition, 150.0, 100.0);
+            f.app.tokenEditing.addToken(definition, 150.0, 100.0);
             var token = f.project.getTokens().getFirst();
-            assertSame(token, invoke(f.app, "pickToken", 195.0, 145.0), "Square corners are selectable");
+            assertSame(token, f.app.tokenEditing.pickToken(195.0, 145.0), "Square corners are selectable");
             token.setRotationDeg(45);
-            assertNull(invoke(f.app, "pickToken", 195.0, 145.0), "Rotated-away corners are not selectable");
-            assertSame(token, invoke(f.app, "pickToken", 215.0, 100.0), "Rotated square extends beyond its unrotated bounds");
-            double[] bounds = (double[])invoke(f.app, "groupBounds", "token:" + token.getId());
+            assertNull(f.app.tokenEditing.pickToken(195.0, 145.0), "Rotated-away corners are not selectable");
+            assertSame(token, f.app.tokenEditing.pickToken(215.0, 100.0), "Rotated square extends beyond its unrotated bounds");
+            double[] bounds = (double[])f.app.groupSelection.groupBounds("token:" + token.getId());
             assertEquals(150 + 50 * Math.sqrt(2), bounds[2], 1e-9);
             var handle = dmmt.render.TokenGeometry.toWorld(token, 50, 50);
             var target = dmmt.render.TokenGeometry.toWorld(token, 100, 100);
@@ -404,7 +404,7 @@ class TokenSupportTest
             definition.setImage(TokenArt.storeImage(source.snapshot(transparent(), null)));
             definition.setBorder(false);
             definition.setShape(DmProject.TokenShape.SQUARE);
-            invoke(f.app, "addToken", definition, 150.0, 100.0);
+            f.app.tokenEditing.addToken(definition, 150.0, 100.0);
             var token = f.project.getTokens().getFirst();
             token.setPlayerVisible(true);
             var renderer = (CanvasMapRenderer)get(f.app, "renderer");
@@ -444,12 +444,12 @@ class TokenSupportTest
     {
         onFx(() -> {
             Fixture f = fixture();
-            invoke(f.app, "addToken", definition(), 100.0, 100.0);
+            f.app.tokenEditing.addToken(definition(), 100.0, 100.0);
             String first = f.project.getTokens().getFirst().getId();
-            invoke(f.app, "addToken", definition(), 250.0, 150.0);
+            f.app.tokenEditing.addToken(definition(), 250.0, 150.0);
             String second = f.project.getTokens().getLast().getId();
             f.canvas.getOnMousePressed().handle(mouse(f.canvas, MouseEvent.MOUSE_PRESSED, 100, 100, false, true));
-            Set<?> group = (Set<?>)get(f.app, "groupKeys");
+            Set<?> group = (Set<?>)f.app.state.getGroupKeys();
             assertEquals(2, group.size());
             f.drag(100, 100, 146, 163, false);
             assertEquals(150, token(f, first).getX());
@@ -459,17 +459,17 @@ class TokenSupportTest
             f.api.execute("tools.undo", Map.of());
             assertEquals(100, token(f, first).getX());
             assertEquals(250, token(f, second).getX());
-            assertTrue((boolean)invoke(f.app, "copySelection"));
-            invoke(f.app, "pasteSelection");
+            assertTrue((boolean)f.app.groupSelection.copySelection());
+            f.app.groupSelection.pasteSelection();
             assertEquals(4, f.project.getTokens().size());
             assertEquals(4, f.project.getTokens().stream().map(DmProject.TokenInstance::getId).distinct().count());
             f.api.execute("tools.undo", Map.of());
             assertEquals(2, f.project.getTokens().size());
-            invoke(f.app, "clearGroup");
-            invoke(f.app, "clearSingleSelection");
+            f.app.groupSelection.clearGroup();
+            f.app.groupSelection.clearSingleSelection();
             f.drag(20, 20, 350, 250, false);
             assertEquals(2, group.size());
-            invoke(f.app, "deleteGroup");
+            f.app.groupSelection.deleteGroup();
             assertTrue(f.project.getTokens().isEmpty());
             f.api.execute("tools.undo", Map.of());
             assertEquals(2, f.project.getTokens().size());
@@ -481,8 +481,8 @@ class TokenSupportTest
     {
         onFx(() -> {
             Fixture f = fixture();
-            invoke(f.app, "addToken", definition(), 100.0, 100.0);
-            invoke(f.app, "addToken", definition(), 250.0, 150.0);
+            f.app.tokenEditing.addToken(definition(), 100.0, 100.0);
+            f.app.tokenEditing.addToken(definition(), 250.0, 150.0);
             var first = f.project.getTokens().getFirst();
             var second = f.project.getTokens().getLast();
             first.setX(113);
@@ -494,8 +494,8 @@ class TokenSupportTest
             assertEquals(154, second.getX() - first.getX());
             assertEquals(54, second.getY() - first.getY());
             assertTrue(f.project.getTokens().stream().anyMatch(t -> t.getX() % 50 == 0 && t.getY() % 50 == 0));
-            assertTrue((boolean)invoke(f.app, "copySelection"));
-            invoke(f.app, "pasteSelection");
+            assertTrue((boolean)f.app.groupSelection.copySelection());
+            f.app.groupSelection.pasteSelection();
             assertEquals(4, f.project.getTokens().size());
             var pastedFirst = f.project.getTokens().get(2);
             var pastedSecond = f.project.getTokens().get(3);
@@ -509,7 +509,7 @@ class TokenSupportTest
     {
         onFx(() -> {
             Fixture f = fixture();
-            invoke(f.app, "addToken", definition(), 150.0, 100.0);
+            f.app.tokenEditing.addToken(definition(), 150.0, 100.0);
             var token = f.project.getTokens().getFirst();
             token.setNameVisible(true);
             var renderer = (CanvasMapRenderer)get(f.app, "renderer");
@@ -549,7 +549,7 @@ class TokenSupportTest
     {
         onFx(() -> {
             Fixture f = fixture();
-            invoke(f.app, "addToken", definition(), 150.0, 100.0);
+            f.app.tokenEditing.addToken(definition(), 150.0, 100.0);
             var token = f.project.getTokens().getFirst();
             var renderer = (CanvasMapRenderer)get(f.app, "renderer");
             var camera = f.project.getViews().getDmCamera();
@@ -615,7 +615,7 @@ class TokenSupportTest
     {
         onFx(() -> {
             Fixture f = fixture();
-            invoke(f.app, "addToken", definition(), 150.0, 100.0);
+            f.app.tokenEditing.addToken(definition(), 150.0, 100.0);
             var token = f.project.getTokens().getFirst();
             var renderer = (CanvasMapRenderer)get(f.app, "renderer");
             var camera = f.project.getViews().getDmCamera();
@@ -699,22 +699,22 @@ class TokenSupportTest
         project.getFog().setMask(new FogMask(0, 0, 10, 40, 30));
         project.getViews().getDmCamera().setX(200);
         project.getViews().getDmCamera().setY(150);
-        set(app, "project", project);
+        app.state.setProject(project);
         Canvas canvas = new Canvas(400, 300);
         set(app, "dmCanvas", canvas);
         for (String field : List.of("dmBaseCanvas", "dmFloorEffectsCanvas", "dmBrightCoreCanvas", "dmAmbientCanvas", "dmFogCanvas",
                                     "dmFogMaskCanvas", "dmWeatherCanvas", "dmLightningCanvas", "dmForegroundCanvas"))
         {
-            set(app, field, new Canvas(400, 300));
+            set(FxTestSupport.fieldOwner(app, field), field, new Canvas(400, 300));
         }
         Stage owner = new Stage();
-        var panel = (javafx.scene.Node)invoke(app, "createControlsPanel", owner);
+        var panel = (javafx.scene.Node)app.controls.createControlsPanel(owner);
         owner.close();
         var editor = new dmmt.ui.TextBoxEditor();
-        set(app, "textEditor", editor);
+        app.textEditing.textEditor = editor;
         new Scene(new Pane(canvas, panel, editor.node()), 400, 300);
-        invoke(app, "initTextEditor");
-        invoke(app, "installDmInteractions");
+        app.textEditing.initTextEditor();
+        app.canvas.installDmInteractions();
         DmControlApi api = new DmControlApi((ControlVisibility)get(app, "dmControlVisibility"));
         return new Fixture(app, project, canvas, api);
     }

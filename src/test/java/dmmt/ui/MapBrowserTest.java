@@ -1026,9 +1026,10 @@ class MapBrowserTest {
                     }
                 });
                 responder.play();
-                Method manage = DungeonMasterMapToolApplication.class.getDeclaredMethod("handleManageTags", List.class);
+                Object library = libraryActions(fixture.app);
+                Method manage = library.getClass().getDeclaredMethod("handleManageTags", List.class);
                 manage.setAccessible(true);
-                manage.invoke(fixture.app, List.of(fixture.entry));
+                manage.invoke(library, List.of(fixture.entry));
                 return fixture;
             });
             Platform.runLater(setup);
@@ -1079,26 +1080,39 @@ class MapBrowserTest {
                 MultiLevelManifest levels = library.multiLevels().loadManifest(manifest);
                 MultiLevelManifest.Level level = levels.getLevels().get(1);
                 openFile = MultiLevelService.levelFile(manifest, level);
-                field(app, "multiLevelFile", manifest);
-                field(app, "multiLevelManifest", levels);
-                field(app, "currentLevelId", level.getId());
+                field(state(app), "multiLevelFile", manifest);
+                field(state(app), "multiLevelManifest", levels);
+                field(state(app), "currentLevelId", level.getId());
             } else {
                 manifest = null;
                 openFile = roof;
             }
             live = projects.load(openFile);
             live.getWalls().add(DmProject.WallSegment.builder().x1(42).build());
-            field(app, "project", live);
-            field(app, "projectFile", openFile);
+            field(state(app), "project", live);
+            field(state(app), "projectFile", openFile);
             field(app, "mapLibrary", library);
             field(app, "statusLabel", status);
-            Method createHost = DungeonMasterMapToolApplication.class.getDeclaredMethod("createBrowserHost");
+            Object libraryActions = libraryActions(app);
+            Method createHost = libraryActions.getClass().getDeclaredMethod("createBrowserHost");
             createHost.setAccessible(true);
-            MapBrowser browser = new MapBrowser(library, (MapBrowser.Host) createHost.invoke(app),
+            MapBrowser browser = new MapBrowser(library, (MapBrowser.Host) createHost.invoke(libraryActions),
                     new RecentMaps(new AppSettings(dir.resolve("app-tags.ini"))));
             field(app, "mapBrowser", browser);
             entry = library.scan().children().getFirst();
         }
+    }
+
+    private static Object libraryActions(Object app) throws Exception {
+        Field field = app.getClass().getDeclaredField("library");
+        field.setAccessible(true);
+        return field.get(app);
+    }
+
+    private static Object state(Object app) throws Exception {
+        Field field = app.getClass().getDeclaredField("state");
+        field.setAccessible(true);
+        return field.get(app);
     }
 
     private static void field(Object instance, String name, Object value) throws Exception {

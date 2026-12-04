@@ -1,0 +1,507 @@
+package dmmt;
+
+import dmmt.app.editor.EditorTool;
+import dmmt.model.DmProject;
+import dmmt.render.CanvasMapRenderer;
+import dmmt.service.Tuning;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.paint.Color;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import javafx.scene.shape.StrokeLineCap;
+
+/**
+ * Editing walls, doors and windows: drawing wall chains, suggesting and placing one-tile portals on walls, erasing,
+ * toggling and retyping interactables, and their previews.
+ * <p>Runs on the JavaFX application thread; edits are recorded through the editor history.
+ */
+final class WallPortalEditing {
+    private final DungeonMasterMapToolApplication app;
+    DmProject.WallSegment draftWall;
+    /** One-tile door/window suggested on the wall under the cursor when the current portal stroke was pressed. */
+    PortalSuggestion pressedPortalSuggestion;
+    String lastDoorToggleId;
+    long lastDoorToggleNanos;
+
+    WallPortalEditing(DungeonMasterMapToolApplication app) {
+        this.app = app;
+    }
+
+    double[] snapWallPoint(double worldX, double worldY, boolean free) {
+        if (free) {
+            return new double[]{worldX, worldY};
+        }
+        double step = app.state.getProject().getMap().getGrid().getPixelsPerCell() / 2.0;
+        return new double[]{Math.round(worldX / step) * step, Math.round(worldY / step) * step};
+    }
+
+    void placeWallPoint(double worldX, double worldY, boolean free) {
+        double[] point = snapWallPoint(worldX, worldY, free);
+        if (draftWall != null) {
+            if (app.distance(draftWall.getX1(), draftWall.getY1(), point[0], point[1]) < 2) {
+                return;
+            }
+            DmProject.WallSegment wall = DmProject.WallSegment.builder()
+                    .x1(draftWall.getX1()).y1(draftWall.getY1()).x2(point[0]).y2(point[1]).build();
+            app.editorHistory.executeWithFog("Add wall", () -> app.state.getProject().getWalls().add(wall),
+                    () -> app.state.getProject().getWalls().remove(wall));
+        }
+        draftWall = DmProject.WallSegment.builder()
+                .x1(point[0]).y1(point[1]).x2(point[0]).y2(point[1]).build();
+    }
+
+    void finishWallDraw() {
+        DmProject.WallSegment wall = draftWall;
+        PortalSuggestion suggestion = pressedPortalSuggestion;
+        draftWall = null;
+        pressedPortalSuggestion = null;
+        boolean portalTool = app.state.getActiveTool() == EditorTool.DOOR_DRAW || app.state.getActiveTool() == EditorTool.WINDOW_DRAW;
+        if (app.distance(wall.getX1(), wall.getY1(), wall.getX2(), wall.getY2()) < 2) {
+            if (portalTool && suggestion != null) {
+                placeSuggestedPortal(suggestion, app.state.getActiveTool() == EditorTool.DOOR_DRAW ? "door" : "window");
+            }
+            return;
+        }
+        if (portalTool) {
+            DmProject.Interactable portal = DmProject.Interactable.builder()
+                    .id("portal-" + UUID.randomUUID())
+                    .type(app.state.getActiveTool() == EditorTool.DOOR_DRAW ? "door" : "window")
+                    .x1(wall.getX1()).y1(wall.getY1()).x2(wall.getX2()).y2(wall.getY2()).build();
+            app.editorHistory.executeWithFog("Add " + portal.getType(), () -> app.state.getProject().getInteractables().add(portal),
+                    () -> app.state.getProject().getInteractables().remove(portal));
+        } else {
+            app.editorHistory.execute("Add wall", () -> app.state.getProject().getWalls().add(wall), () -> app.state.getProject().getWalls().remove(wall));
+        }
+    }
+
+    record PortalSuggestion(DmProject.WallSegment wall, double x1, double y1, double x2, double y2) {
+    }
+
+    /** One-tile door/window on the wall nearest the cursor, or {@code null} when no wall is close enough. */
+    PortalSuggestion suggestPortalOnWall(double worldX, double worldY, double zoom) {
+        if (!app.renderer.isWallLayerVisible()) {
+            return null;
+        }
+        double tile = app.state.getProject().getMap().getGrid().getPixelsPerCell();
+        if (tile <= 0) {
+            return null;
+        }
+        double tolerance = Tuning.WALL_PICK_RADIUS.get() / Math.max(0.01, zoom);
+        DmProject.WallSegment nearest = null;
+        double best = tolerance;
+        for (DmProject.WallSegment wall : app.state.getProject().getWalls()) {
+            if (app.distance(wall.getX1(), wall.getY1(), wall.getX2(), wall.getY2()) < 2) {
+                continue;
+            }
+            double d = distanceToSegment(worldX, worldY, wall);
+            if (d <= best) {
+                best = d;
+                nearest = wall;
+            }
+        }
+        if (nearest == null) {
+            return null;
+        }
+        double dx = nearest.getX2() - nearest.getX1();
+        double dy = nearest.getY2() - nearest.getY1();
+        double length = Math.hypot(dx, dy);
+        double[] run = collinearWallRun(nearest, length);
+        double ux = dx / length;
+        double uy = dy / length;
+        if (run[1] - run[0] < tile - 1e-6) {
+            return new PortalSuggestion(nearest,
+                    nearest.getX1() + ux * run[0], nearest.getY1() + uy * run[0],
+                    nearest.getX1() + ux * run[1], nearest.getY1() + uy * run[1]);
+        }
+        double half = tile / 2.0;
+        double start = (worldX - nearest.getX1()) * ux + (worldY - nearest.getY1()) * uy - half;
+        boolean horizontal = Math.abs(dy) < 1e-6;
+        boolean vertical = Math.abs(dx) < 1e-6;
+        if (horizontal || vertical) {
+            double origin = horizontal ? nearest.getX1() : nearest.getY1();
+            double sign = Math.signum(horizontal ? dx : dy);
+            double low = sign > 0 ? origin + start : origin - start - tile;
+            low = Math.round(low / half) * half;
+            start = sign > 0 ? low - origin : origin - low - tile;
+        } else {
+            start = Math.round(start / half) * half;
+        }
+        start = app.clamp(start, run[0], run[1] - tile);
+        return new PortalSuggestion(nearest,
+                nearest.getX1() + ux * start, nearest.getY1() + uy * start,
+                nearest.getX1() + ux * (start + tile), nearest.getY1() + uy * (start + tile));
+    }
+
+    /**
+     * Extent, measured along {@code base} from its first endpoint, of the continuous line formed by {@code base}
+     * and every collinear wall that touches or overlaps it (directly or through other such walls).
+     */
+    double[] collinearWallRun(DmProject.WallSegment base, double length) {
+        double eps = 0.5;
+        double ux = (base.getX2() - base.getX1()) / length;
+        double uy = (base.getY2() - base.getY1()) / length;
+        List<double[]> intervals = new ArrayList<>();
+        for (DmProject.WallSegment wall : app.state.getProject().getWalls()) {
+            double off1 = Math.abs((wall.getX1() - base.getX1()) * uy - (wall.getY1() - base.getY1()) * ux);
+            double off2 = Math.abs((wall.getX2() - base.getX1()) * uy - (wall.getY2() - base.getY1()) * ux);
+            if (off1 > eps || off2 > eps) {
+                continue;
+            }
+            double a = (wall.getX1() - base.getX1()) * ux + (wall.getY1() - base.getY1()) * uy;
+            double b = (wall.getX2() - base.getX1()) * ux + (wall.getY2() - base.getY1()) * uy;
+            intervals.add(new double[]{Math.min(a, b), Math.max(a, b)});
+        }
+        double lo = 0;
+        double hi = length;
+        boolean grown = true;
+        while (grown) {
+            grown = false;
+            for (double[] interval : intervals) {
+                if (interval[0] <= hi + eps && interval[1] >= lo - eps
+                        && (interval[0] < lo || interval[1] > hi)) {
+                    lo = Math.min(lo, interval[0]);
+                    hi = Math.max(hi, interval[1]);
+                    grown = true;
+                }
+            }
+        }
+        return new double[]{lo, hi};
+    }
+
+    /** Pieces of {@code wall} left after cutting out the portal span, or {@code null} if the wall does not run through it. */
+    static List<DmProject.WallSegment> cutWallAroundPortal(DmProject.WallSegment wall,
+                                                           double px1, double py1, double px2, double py2) {
+        double eps = 0.5;
+        double dx = px2 - px1;
+        double dy = py2 - py1;
+        double span = Math.hypot(dx, dy);
+        if (span < 1e-9) {
+            return null;
+        }
+        double ux = dx / span;
+        double uy = dy / span;
+        double off1 = Math.abs((wall.getX1() - px1) * uy - (wall.getY1() - py1) * ux);
+        double off2 = Math.abs((wall.getX2() - px1) * uy - (wall.getY2() - py1) * ux);
+        if (off1 > eps || off2 > eps) {
+            return null;
+        }
+        double a = (wall.getX1() - px1) * ux + (wall.getY1() - py1) * uy;
+        double b = (wall.getX2() - px1) * ux + (wall.getY2() - py1) * uy;
+        if (Math.max(a, b) <= eps || Math.min(a, b) >= span - eps) {
+            return null;
+        }
+        List<DmProject.WallSegment> pieces = new ArrayList<>();
+        double nearEnd = a < b ? 0 : span;
+        double farEnd = a < b ? span : 0;
+        if (Math.abs(nearEnd - a) > eps && (a < b ? a < nearEnd : a > nearEnd)) {
+            pieces.add(DmProject.WallSegment.builder().x1(wall.getX1()).y1(wall.getY1())
+                    .x2(px1 + ux * nearEnd).y2(py1 + uy * nearEnd).build());
+        }
+        if (Math.abs(b - farEnd) > eps && (a < b ? b > farEnd : b < farEnd)) {
+            pieces.add(DmProject.WallSegment.builder().x1(px1 + ux * farEnd).y1(py1 + uy * farEnd)
+                    .x2(wall.getX2()).y2(wall.getY2()).build());
+        }
+        return pieces;
+    }
+
+    void placeSuggestedPortal(PortalSuggestion suggestion, String type) {
+        DmProject.Interactable portal = DmProject.Interactable.builder()
+                .id("portal-" + UUID.randomUUID())
+                .type(type)
+                .x1(suggestion.x1()).y1(suggestion.y1()).x2(suggestion.x2()).y2(suggestion.y2()).build();
+        List<DmProject.WallSegment> before = new ArrayList<>(app.state.getProject().getWalls());
+        List<DmProject.WallSegment> after = new ArrayList<>();
+        for (DmProject.WallSegment wall : before) {
+            List<DmProject.WallSegment> pieces = cutWallAroundPortal(wall,
+                    suggestion.x1(), suggestion.y1(), suggestion.x2(), suggestion.y2());
+            if (pieces == null) {
+                after.add(wall);
+            } else {
+                after.addAll(pieces);
+            }
+        }
+        app.editorHistory.executeWithFog("Add " + type, () -> {
+            app.state.getProject().getWalls().clear();
+            app.state.getProject().getWalls().addAll(after);
+            app.state.getProject().getInteractables().add(portal);
+        }, () -> {
+            app.state.getProject().getInteractables().remove(portal);
+            app.state.getProject().getWalls().clear();
+            app.state.getProject().getWalls().addAll(before);
+        });
+    }
+
+    PortalSuggestion previewPortalSuggestion() {
+        if (app.state.getActiveTool() != EditorTool.DOOR_DRAW && app.state.getActiveTool() != EditorTool.WINDOW_DRAW) {
+            return null;
+        }
+        if (draftWall != null) {
+            return app.distance(draftWall.getX1(), draftWall.getY1(), draftWall.getX2(), draftWall.getY2()) < 2
+                    ? pressedPortalSuggestion : null;
+        }
+        if (!app.canvas.hoverInsideCanvas || !app.canvas.geometryPreviewHover || app.fogEditing.roomHidePreview || app.textEditing.editingTextId != null
+                || app.canvas.panningDmCamera || app.canvas.pingArmed || app.canvas.laserToolActive) {
+            return null;
+        }
+        return suggestPortalOnWall(app.canvas.hoverWorldX, app.canvas.hoverWorldY, app.state.getProject().getViews().getDmCamera().getZoom());
+    }
+
+    void drawPortalSuggestion(GraphicsContext gc, PortalSuggestion suggestion) {
+        DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
+        double w = app.dmFogCanvas.getWidth();
+        double h = app.dmFogCanvas.getHeight();
+        double sx1 = app.renderer.worldToScreenX(suggestion.x1(), w, camera);
+        double sy1 = app.renderer.worldToScreenY(suggestion.y1(), h, camera);
+        double sx2 = app.renderer.worldToScreenX(suggestion.x2(), w, camera);
+        double sy2 = app.renderer.worldToScreenY(suggestion.y2(), h, camera);
+        gc.save();
+        gc.setStroke(Color.web("#FFD24A", 0.95));
+        gc.setLineWidth(6);
+        gc.setLineCap(StrokeLineCap.BUTT);
+        gc.strokeLine(sx1, sy1, sx2, sy2);
+        gc.setFill(Color.web("#FFD24A"));
+        gc.fillOval(sx1 - 4, sy1 - 4, 8, 8);
+        gc.fillOval(sx2 - 4, sy2 - 4, 8, 8);
+        gc.restore();
+    }
+
+    record EraseTarget(DmProject.WallSegment wall, DmProject.Interactable portal) {
+    }
+
+    EraseTarget pickEraseTarget(double worldX, double worldY, double zoom) {
+        if (!app.renderer.isWallLayerVisible()) {
+            return null;
+        }
+        DmProject.Interactable badge = pickInteractableBadge(worldX, worldY);
+        if (badge != null) {
+            return new EraseTarget(null, badge);
+        }
+        double tolerance = Tuning.WALL_PICK_RADIUS.get() / Math.max(0.01, zoom);
+        DmProject.WallSegment nearest = null;
+        double best = tolerance;
+        for (DmProject.WallSegment wall : app.state.getProject().getWalls()) {
+            double d = distanceToSegment(worldX, worldY, wall);
+            if (d <= best) {
+                best = d;
+                nearest = wall;
+            }
+        }
+        DmProject.Interactable portal = pickInteractableLine(worldX, worldY);
+        if (portal != null && app.pointToSegmentDistance(worldX, worldY,
+                portal.getX1(), portal.getY1(), portal.getX2(), portal.getY2()) <= best) {
+            return new EraseTarget(null, portal);
+        }
+        return nearest == null ? null : new EraseTarget(nearest, null);
+    }
+
+    void eraseWallAt(double worldX, double worldY, double zoom) {
+        EraseTarget target = pickEraseTarget(worldX, worldY, zoom);
+        if (target == null) {
+            return;
+        }
+        if (target.portal() != null) {
+            deleteInteractable(target.portal());
+        } else {
+            DmProject.WallSegment wall = target.wall();
+            int index = app.state.getProject().getWalls().indexOf(wall);
+            app.editorHistory.executeWithFog("Erase wall", () -> app.state.getProject().getWalls().remove(wall),
+                    () -> app.state.getProject().getWalls().add(Math.min(index, app.state.getProject().getWalls().size()), wall));
+        }
+    }
+
+    void deleteInteractable(DmProject.Interactable portal) {
+        int index = app.state.getProject().getInteractables().indexOf(portal);
+        if (index < 0) {
+            return;
+        }
+        DmProject.WallSegment wall = DmProject.WallSegment.builder()
+                .x1(portal.getX1()).y1(portal.getY1()).x2(portal.getX2()).y2(portal.getY2()).build();
+        app.editorHistory.executeWithFog("Delete " + portal.getType(), () -> {
+            app.state.getProject().getInteractables().remove(portal);
+            app.state.getProject().getWalls().add(wall);
+        }, () -> {
+            app.state.getProject().getWalls().removeIf(existing -> existing == wall);
+            app.state.getProject().getInteractables().add(Math.min(index, app.state.getProject().getInteractables().size()), portal);
+        });
+    }
+
+    void drawErasePreview(GraphicsContext gc) {
+        if (!app.canvas.hoverInsideCanvas || !app.canvas.geometryPreviewHover || app.textEditing.editingTextId != null
+                || app.canvas.panningDmCamera || app.canvas.pingArmed || app.canvas.laserToolActive) {
+            return;
+        }
+        DmProject.CameraState camera = app.state.getProject().getViews().getDmCamera();
+        EraseTarget target = pickEraseTarget(app.canvas.hoverWorldX, app.canvas.hoverWorldY, camera.getZoom());
+        if (target == null) {
+            return;
+        }
+        double x1 = target.portal() == null ? target.wall().getX1() : target.portal().getX1();
+        double y1 = target.portal() == null ? target.wall().getY1() : target.portal().getY1();
+        double x2 = target.portal() == null ? target.wall().getX2() : target.portal().getX2();
+        double y2 = target.portal() == null ? target.wall().getY2() : target.portal().getY2();
+        double w = app.dmFogCanvas.getWidth();
+        double h = app.dmFogCanvas.getHeight();
+        double sx1 = app.renderer.worldToScreenX(x1, w, camera);
+        double sy1 = app.renderer.worldToScreenY(y1, h, camera);
+        double sx2 = app.renderer.worldToScreenX(x2, w, camera);
+        double sy2 = app.renderer.worldToScreenY(y2, h, camera);
+        gc.save();
+        gc.setStroke(Color.web("#FF6B6B", 0.95));
+        gc.setLineWidth(8);
+        gc.setLineCap(StrokeLineCap.ROUND);
+        gc.strokeLine(sx1, sy1, sx2, sy2);
+        if (target.portal() != null) {
+            double radius = CanvasMapRenderer.INTERACTABLE_BADGE_RADIUS + 3;
+            gc.setLineWidth(3);
+            gc.strokeOval((sx1 + sx2) / 2 - radius, (sy1 + sy2) / 2 - radius, radius * 2, radius * 2);
+        }
+        gc.restore();
+    }
+
+    double distanceToSegment(double px, double py, DmProject.WallSegment wall) {
+        double dx = wall.getX2() - wall.getX1();
+        double dy = wall.getY2() - wall.getY1();
+        double lengthSq = dx * dx + dy * dy;
+        double t = lengthSq == 0 ? 0 : app.clamp(((px - wall.getX1()) * dx + (py - wall.getY1()) * dy) / lengthSq, 0, 1);
+        return app.distance(px, py, wall.getX1() + t * dx, wall.getY1() + t * dy);
+    }
+
+    boolean toggleInteractable(DmProject.Interactable target) {
+        if (target == null) {
+            return false;
+        }
+        String previous = target.getState();
+        String next = "open".equalsIgnoreCase(previous) ? "closed" : "open";
+        String interactableId = target.getId();
+        app.editorHistory.executeWithFog(
+                "Toggle " + target.getType(),
+                () -> setInteractableState(interactableId, next),
+                () -> setInteractableState(interactableId, previous)
+        );
+        app.status("Set " + target.getType() + " to " + target.getState());
+        return true;
+    }
+
+    void changeInteractableType(DmProject.Interactable portal, String type) {
+        if (portal == null || !List.of("door", "window").contains(type) || type.equals(portal.getType())) {
+            return;
+        }
+        String before = portal.getType();
+        app.editorHistory.executeWithFog("Change portal type", () -> portal.setType(type), () -> portal.setType(before));
+    }
+
+    void showInteractableContextMenu(DmProject.Interactable portal, double screenX, double screenY) {
+        ContextMenu menu = new ContextMenu();
+        CheckMenuItem locked = new CheckMenuItem("Locked");
+        locked.setSelected(portal.isLocked());
+        locked.setOnAction(e -> {
+            boolean before = portal.isLocked();
+            boolean after = locked.isSelected();
+            app.editorHistory.executeWithFog("Set portal lock", () -> portal.setLocked(after), () -> portal.setLocked(before));
+        });
+        menu.getItems().addAll(locked, new SeparatorMenuItem());
+        ToggleGroup types = new ToggleGroup();
+        for (String type : List.of("door", "window")) {
+            RadioMenuItem item = new RadioMenuItem(type.equals("door") ? "Door" : "Window");
+            item.setToggleGroup(types);
+            item.setSelected(type.equalsIgnoreCase(portal.getType()));
+            item.setOnAction(e -> changeInteractableType(portal, type));
+            menu.getItems().add(item);
+        }
+        MenuItem delete = new MenuItem("Delete");
+        delete.setOnAction(e -> deleteInteractable(portal));
+        menu.getItems().addAll(new SeparatorMenuItem(), delete);
+        app.lightEditing.hideLightMenu();
+        app.lightEditing.activeLightMenu = menu;
+        menu.setOnHidden(e -> {
+            if (app.lightEditing.activeLightMenu == menu) {
+                app.lightEditing.activeLightMenu = null;
+            }
+        });
+        menu.show(app.dmCanvas, screenX, screenY);
+    }
+
+    /** Door/window whose icon badge (drawn at the middle of the door line) is under the given world point. */
+    DmProject.Interactable pickInteractableBadge(double worldX, double worldY) {
+        double zoom = Math.max(0.01, app.state.getProject().getViews().getDmCamera().getZoom());
+        double tolerance = (CanvasMapRenderer.INTERACTABLE_BADGE_RADIUS + 3) / zoom;
+        DmProject.Interactable nearest = null;
+        double best = tolerance;
+        for (DmProject.Interactable interactable : app.state.getProject().getInteractables()) {
+            double d = app.distance(worldX, worldY,
+                    (interactable.getX1() + interactable.getX2()) / 2.0,
+                    (interactable.getY1() + interactable.getY2()) / 2.0);
+            if (d <= best) {
+                best = d;
+                nearest = interactable;
+            }
+        }
+        return nearest;
+    }
+
+    /** Door/window whose line is within a few screen pixels of the given world point. */
+    DmProject.Interactable pickInteractableLine(double worldX, double worldY) {
+        double zoom = Math.max(0.01, app.state.getProject().getViews().getDmCamera().getZoom());
+        DmProject.Interactable nearest = null;
+        double best = Tuning.WALL_PICK_RADIUS.get() / zoom;
+        for (DmProject.Interactable interactable : app.state.getProject().getInteractables()) {
+            double d = app.pointToSegmentDistance(worldX, worldY, interactable.getX1(), interactable.getY1(), interactable.getX2(), interactable.getY2());
+            if (d <= best) {
+                best = d;
+                nearest = interactable;
+            }
+        }
+        return nearest;
+    }
+
+    /** Door/window under the mouse in Select mode, respecting the same priority as clicks (badge, light, line). */
+    DmProject.Interactable pickInteractableForClick(double worldX, double worldY) {
+        if (!app.renderer.isWallLayerVisible()) {
+            return null;
+        }
+        DmProject.Interactable badge = pickInteractableBadge(worldX, worldY);
+        if (badge != null) {
+            return badge;
+        }
+        double zoom = Math.max(0.01, app.state.getProject().getViews().getDmCamera().getZoom());
+        if (app.lightEditing.pickNearestLight(worldX, worldY, Tuning.LIGHT_PICK_RADIUS.get() / zoom) != null) {
+            return null;
+        }
+        return pickInteractableLine(worldX, worldY);
+    }
+
+    String hoveredInteractableId() {
+        if (!app.canvas.hoverInsideCanvas || app.canvas.pingArmed || app.canvas.laserToolActive || app.canvas.measureMode != null || app.state.getActiveTool() != EditorTool.SELECT
+                || app.canvas.panningDmCamera || app.canvas.draggingLight || app.canvas.draggingLayer || app.overlayEditing.draggingOverlay || app.overlayEditing.resizingOverlay || app.playerViewport.draggingPlayerViewport || app.canvas.resizingLayer) {
+            return null;
+        }
+        DmProject.Interactable hovered = pickInteractableForClick(app.canvas.hoverWorldX, app.canvas.hoverWorldY);
+        return hovered == null ? null : hovered.getId();
+    }
+
+    void setInteractableState(String interactableId, String state) {
+        for (DmProject.Interactable interactable : app.state.getProject().getInteractables()) {
+            if (interactableId.equals(interactable.getId())) {
+                interactable.setState(state);
+                return;
+            }
+        }
+    }
+
+    void setWallLayerVisible(boolean visible) {
+        app.renderer.setWallLayerVisible(visible);
+        if (app.controls.wallLayerToggle != null && app.controls.wallLayerToggle.isSelected() != visible) {
+            app.controls.wallLayerToggle.setSelected(visible);
+        }
+        app.canvas.updateCanvasCursor();
+        app.status(visible ? "Wall layer shown (walls, doors and windows)." : "Wall layer hidden — doors and windows can't be clicked until it is shown again.");
+    }
+}

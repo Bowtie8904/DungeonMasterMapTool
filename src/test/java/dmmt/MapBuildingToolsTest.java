@@ -29,7 +29,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.util.BitSet;
-import java.util.Deque;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.FutureTask;
@@ -52,7 +51,7 @@ class MapBuildingToolsTest {
             dmmt.service.Tuning.apply(key -> "online.campaignsDirectory".equals(key)
                     ? directory.resolve("campaigns").toString() : null);
             try {
-                invoke(f.app, "createOnlinePlay");
+                f.app.onlinePlay.createOnlinePlay();
                 var controller = (dmmt.online.OnlineSessionController) get(f.app, "onlineController");
                 var panel = (dmmt.ui.OnlinePlayPanel) get(f.app, "onlinePanel");
                 var campaign = controller.store().create("Lights");
@@ -76,19 +75,12 @@ class MapBuildingToolsTest {
                 var playerToken = DmProject.TokenInstance.builder().id("players").definitionId("image")
                         .campaignId(campaign.getId()).actorId("actor").build();
                 players.getTokens().add(playerToken);
-                set(f.app, "project", players);
-                var playerMap = invoke(f.app, "currentOnlineMap");
-                set(f.app, "project", f.project);
-                var parkedType = Class.forName("dmmt.DungeonMasterMapToolApplication$ParkedOnlineMap");
-                var parkedConstructor = parkedType.getDeclaredConstructor(playerMap.getClass());
-                parkedConstructor.setAccessible(true);
-                var keyMethod = playerMap.getClass().getDeclaredMethod("key");
-                keyMethod.setAccessible(true);
-                @SuppressWarnings("unchecked")
-                var parkedMaps = (java.util.Map<String, Object>) get(f.app, "onlinePlayerMaps");
-                parkedMaps.put((String) keyMethod.invoke(playerMap), parkedConstructor.newInstance(playerMap));
+                f.app.state.setProject(players);
+                var playerMap = f.app.onlineMaps.currentOnlineMap();
+                f.app.state.setProject(f.project);
+                f.app.onlineMaps.onlinePlayerMaps.put(playerMap.key(), new OnlineMapCoordinator.ParkedOnlineMap(playerMap));
                 controller.setActorLightSettings(campaign.getId(), "actor", null);
-                var menus = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", first);
+                var menus = (java.util.List<?>) f.app.tokenEditing.tokenLightMenuItems(first);
                 var character = menus.stream().filter(javafx.scene.control.Menu.class::isInstance)
                         .map(javafx.scene.control.Menu.class::cast).filter(m -> "Character light".equals(m.getText())).findFirst().orElseThrow();
                 assertTrue(menus.stream().filter(javafx.scene.control.Menu.class::isInstance)
@@ -106,18 +98,18 @@ class MapBuildingToolsTest {
                 assertSame(manual, first.getLight());
                 Path blocked = directory.resolve("campaigns").resolve(campaign.getId()).resolve("campaign.json.tmp");
                 java.nio.file.Files.createDirectory(blocked);
-                int undoSize = ((Deque<?>) get(f.app, "undoStack")).size();
+                int undoSize = f.app.editorHistory.undoEntries().size();
                 try {
-                    invoke(f.app, "undo");
-                    assertEquals(undoSize, ((Deque<?>) get(f.app, "undoStack")).size());
+                    f.app.editorHistory.undo();
+                    assertEquals(undoSize, f.app.editorHistory.undoEntries().size());
                     assertEquals(12 * cell, first.getEquipmentLight().getRange());
                 } finally {
                     java.nio.file.Files.delete(blocked);
                 }
-                invoke(f.app, "undo");
+                f.app.editorHistory.undo();
                 assertNull(campaign.actor("actor").getEquipmentLightSettings());
                 assertEquals(6 * cell, second.getEquipmentLight().getRange());
-                invoke(f.app, "redo");
+                f.app.editorHistory.redo();
                 assertEquals(12 * cell, second.getEquipmentLight().getRange());
                 for (String option : new String[]{"Light on", "Blocked by walls"}) {
                     var check = (javafx.scene.control.CheckMenuItem) character.getItems().stream()
@@ -137,56 +129,55 @@ class MapBuildingToolsTest {
                 character.getItems().stream().filter(i -> "Reset character light".equals(i.getText())).findFirst().orElseThrow().fire();
                 assertNull(campaign.actor("actor").getEquipmentLightSettings());
                 assertEquals(6 * cell, first.getEquipmentLight().getRange());
-                invoke(f.app, "undo");
+                f.app.editorHistory.undo();
                 assertEquals(12 * cell, first.getEquipmentLight().getRange());
-                invoke(f.app, "redo");
+                f.app.editorHistory.redo();
                 assertEquals(6 * cell, first.getEquipmentLight().getRange());
-                var equipmentOnly = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", second);
+                var equipmentOnly = (java.util.List<?>) f.app.tokenEditing.tokenLightMenuItems(second);
                 assertTrue(equipmentOnly.stream().filter(javafx.scene.control.Menu.class::isInstance)
                         .map(javafx.scene.control.Menu.class::cast).anyMatch(m -> "Light".equals(m.getText())));
-                assertTrue((boolean) invoke(f.app, "movesFogLight", java.util.List.of("token:second")));
+                assertTrue((boolean) f.app.tokenEditing.movesFogLight(java.util.List.of("token:second")));
                 dmmt.service.Tuning.apply(key -> "online.characterLightControls".equals(key) ? "false" : null);
-                var hidden = (java.util.List<?>) invoke(f.app, "tokenLightMenuItems", first);
+                var hidden = (java.util.List<?>) f.app.tokenEditing.tokenLightMenuItems(first);
                 assertEquals(java.util.List.of("Light"), hidden.stream().filter(javafx.scene.control.Menu.class::isInstance)
                         .map(javafx.scene.control.Menu.class::cast).map(javafx.scene.control.Menu::getText).toList());
-                var listed = (java.util.List<?>) invoke(f.app, "handleLocalApi", "/api/character-lights", Map.of());
+                var listed = (java.util.List<?>) f.app.localApiRoutes.handle("/api/character-lights", Map.of());
                 assertEquals(2, listed.size());
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("rangeTiles", "9.5", "enabled", "false",
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("rangeTiles", "9.5", "enabled", "false",
                         "color", "#A8C8FF", "brightness", "0.4", "castsShadows", "false", "revealMode", "NONE",
                         "flicker", "0", "flickerSpeed", "2"));
-                var state = (Map<?, ?>) invoke(f.app, "handleLocalApi", "/api/character-lights/second", Map.of());
+                var state = (Map<?, ?>) f.app.localApiRoutes.handle("/api/character-lights/second", Map.of());
                 assertEquals(new dmmt.online.Campaign.ActorLightSettings(9.5, "#A8C8FF", 0.4, false, false,
                         DmProject.RevealMode.NONE, 0, 2), state.get("settings"));
                 for (var invalid : java.util.List.of(Map.of("enabled", "0"), Map.of("rangeTiles", "NaN"),
                         Map.of("unknown", "1"), Map.of("reset", "true", "enabled", "true"))) {
-                    var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
-                            () -> invoke(f.app, "handleLocalApi", "/api/character-lights/first", invalid));
-                    assertInstanceOf(dmmt.api.LocalApiServer.ApiException.class, failure.getCause());
+                    assertThrows(dmmt.api.LocalApiServer.ApiException.class,
+                            () -> f.app.localApiRoutes.handle("/api/character-lights/first", invalid));
                 }
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("reset", "true"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("reset", "true"));
                 assertEquals(6 * cell, second.getEquipmentLight().getRange());
                 assertSame(manual, first.getLight());
                 f.project.getFog().setEnabled(true);
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
                 var fog = f.project.getFog().getMask();
                 assertFalse(fog.getRevealedEncoded().isEmpty());
                 var playerFog = players.getFog().getMask();
                 assertFalse(playerFog.getRevealedEncoded().isEmpty());
                 fog.setRevealedEncoded("");
                 playerFog.setRevealedEncoded("");
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("color", "#A8C8FF"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("color", "#A8C8FF"));
                 assertTrue(fog.getRevealedEncoded().isEmpty(), "Color edits must not re-clear deliberately covered fog");
                 assertTrue(playerFog.getRevealedEncoded().isEmpty());
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("revealMode", "NONE"));
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("revealMode", "NONE"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("revealMode", "PERSISTENT"));
                 assertFalse(fog.getRevealedEncoded().isEmpty(), "Re-enabling persistent reveal must invalidate every character light");
-                invoke(f.app, "undo");
+                f.app.editorHistory.undo();
                 assertTrue(fog.getRevealedEncoded().isEmpty());
                 assertTrue(playerFog.getRevealedEncoded().isEmpty(), "Undo must restore the separate player map's fog");
-                invoke(f.app, "redo");
+                f.app.editorHistory.redo();
                 assertFalse(fog.getRevealedEncoded().isEmpty());
                 assertFalse(playerFog.getRevealedEncoded().isEmpty());
-                invoke(f.app, "handleLocalApi", "/api/character-lights/first", Map.of("reset", "true"));
+                f.app.localApiRoutes.handle("/api/character-lights/first", Map.of("reset", "true"));
                 controller.campaignEdited(campaign);
                 assertNull(controller.store().load(campaign.getId()).actor("actor").getEquipmentLightSettings());
             } finally {
@@ -235,9 +226,7 @@ class MapBuildingToolsTest {
                 }
                 dmmt.render.PerformanceMode.setEnabled(false);
                 for (String enumName : java.util.List.of("REVEAL_BRUSH", "WALL_DRAW", "WALL_ERASE")) {
-                    Object value = java.util.Arrays.stream(get(f.app, "activeTool").getClass().getEnumConstants())
-                            .filter(candidate -> candidate.toString().equals(enumName)).findFirst().orElseThrow();
-                    set(f.app, "activeTool", value);
+                    f.app.state.setActiveTool(dmmt.app.editor.EditorTool.valueOf(enumName));
                     set(f.app, "lastInputNanos", 0L);
                     f.move(50, 50);
                     assertEquals(60, invoke(f.app, "renderFps", System.nanoTime(), false, false));
@@ -308,7 +297,7 @@ class MapBuildingToolsTest {
             var token = DmProject.TokenInstance.builder().id("hero").definitionId("hero")
                     .x(160).y(120).sizeTiles(.5).playerVisible(true).build();
             f.project.getTokens().add(token);
-            set(f.app, "selectedTokenId", token.getId());
+            f.app.state.setSelectedTokenId(token.getId());
             invoke(f.app, "renderDmPointerOverlay");
             long count = (long) get(f.app, "dmOverlayRedraws");
             invoke(f.app, "renderDmPointerOverlay");
@@ -316,11 +305,11 @@ class MapBuildingToolsTest {
             token.setX(170);
             invoke(f.app, "renderDmPointerOverlay");
             assertEquals(++count, get(f.app, "dmOverlayRedraws"));
-            set(f.app, "selectedTokenId", null);
+            f.app.state.setSelectedTokenId(null);
             invoke(f.app, "renderDmPointerOverlay");
             assertEquals(++count, get(f.app, "dmOverlayRedraws"), "Clearing selection removes its handles");
             @SuppressWarnings("unchecked")
-            Set<String> group = (Set<String>) get(f.app, "groupKeys");
+            Set<String> group = (Set<String>) f.app.state.getGroupKeys();
             group.add("token:hero");
             invoke(f.app, "renderDmPointerOverlay");
             assertEquals(++count, get(f.app, "dmOverlayRedraws"));
@@ -338,11 +327,11 @@ class MapBuildingToolsTest {
             } finally {
                 dmmt.service.Tuning.reset();
             }
-            invoke(f.app, "addLaserPoint", 200.0, 200.0);
+            f.app.playerWindow.addLaserPoint(200.0, 200.0);
             invoke(f.app, "renderDmPointerOverlay");
             @SuppressWarnings("unchecked")
             java.util.List<CanvasMapRenderer.LaserPoint> trail =
-                    (java.util.List<CanvasMapRenderer.LaserPoint>) get(f.app, "laserTrail");
+                    (java.util.List<CanvasMapRenderer.LaserPoint>) f.app.playerWindow.laserTrail;
             trail.set(0, new CanvasMapRenderer.LaserPoint(200, 200, 0));
             invoke(f.app, "renderDmPointerOverlay");
             count += 2;
@@ -375,9 +364,9 @@ class MapBuildingToolsTest {
             Fixture f = fixture();
             reference.set(f);
             set(f.app, "statusLabel", new javafx.scene.control.Label());
-            invoke(f.app, "addImageLayerFromFile", first);
-            invoke(f.app, "addImageLayerFromFile", second);
-            invoke(f.app, "addImageLayerFromFile", invalid);
+            f.app.mapSession.addImageLayerFromFile(first);
+            f.app.mapSession.addImageLayerFromFile(second);
+            f.app.mapSession.addImageLayerFromFile(invalid);
         });
         for (int i = 0; i < 3; i++) {
             dmmt.service.WorkScheduler.shared().run(dmmt.service.WorkScheduler.Kind.IMAGE, () -> null);
@@ -395,8 +384,8 @@ class MapBuildingToolsTest {
             assertEquals(1, f.project.getImageLayers().size());
             f.api.execute("tools.redo", Map.of());
             assertEquals(2, f.project.getImageLayers().size());
-            invoke(f.app, "addImageLayerFromFile", first);
-            invoke(f.app, "cancelImageAdds");
+            f.app.mapSession.addImageLayerFromFile(first);
+            f.app.mapSession.cancelImageAdds();
         });
         dmmt.service.WorkScheduler.shared().run(dmmt.service.WorkScheduler.Kind.IMAGE, () -> null);
         onFx(() -> assertEquals(2, reference.get().project.getImageLayers().size()));
@@ -416,22 +405,22 @@ class MapBuildingToolsTest {
         onFx(() -> {
             Fixture f = fixture();
             reference.set(f);
-            set(f.app, "frozenPlayerProject", frozen);
+            f.app.playerWindow.frozenPlayerProject = frozen;
             set(f.app, "statusLabel", new javafx.scene.control.Label());
             set(f.app, "mapCenter", new javafx.scene.layout.StackPane());
-            invoke(f.app, "switchToMap", map, null);
+            f.app.mapSession.switchToMap(map, null);
         });
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         java.util.concurrent.atomic.AtomicBoolean busy = new java.util.concurrent.atomic.AtomicBoolean(true);
         while (busy.get() && System.nanoTime() < deadline) {
             Thread.sleep(20);
-            onFx(() -> busy.set((boolean) get(reference.get().app, "ioBusy")));
+            onFx(() -> busy.set((boolean) reference.get().app.state.isIoBusy()));
         }
         onFx(() -> {
             Fixture f = reference.get();
             assertFalse(busy.get(), "Preparation must settle");
-            assertSame(f.project, get(f.app, "project"));
-            assertSame(frozen, get(f.app, "frozenPlayerProject"));
+            assertSame(f.project, f.app.state.getProject());
+            assertSame(frozen, f.app.playerWindow.frozenPlayerProject);
             assertTrue(((javafx.scene.control.Label) get(f.app, "statusLabel")).getText().contains("Could not switch map"));
             assertFalse(((javafx.scene.layout.StackPane) get(f.app, "loadingOverlay")).isVisible());
         });
@@ -444,7 +433,7 @@ class MapBuildingToolsTest {
             f.api.execute("building.drawWall", Map.of());
             f.click(23, 28, MouseButton.PRIMARY, false);
             assertTrue(f.project.getWalls().isEmpty());
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             f.move(176, 131);
             assertTrue(previewPixel(f, 100, 100).getOpacity() > 0);
             String before = new ProjectService().fingerprint(f.project);
@@ -462,14 +451,14 @@ class MapBuildingToolsTest {
             f.click(310, 260, MouseButton.PRIMARY, false);
             DmProject.WallSegment third = f.project.getWalls().getLast();
             assertEquals(DmProject.WallSegment.builder().x1(267).y1(219).x2(300).y2(250).build(), third);
-            assertEquals(3, ((Deque<?>) get(f.app, "undoStack")).size());
-            assertFalse((boolean) invoke(f.app, "interactionInProgress"), "auto-save can run between clicks");
+            assertEquals(3, f.app.editorHistory.undoEntries().size());
+            assertFalse((boolean) f.app.canvas.interactionInProgress(), "auto-save can run between clicks");
             Path file = directory.resolve("wall-chain.dmmap");
             new ProjectService().save(file, f.project);
             assertEquals(f.project.getWalls(), new ProjectService().load(file).getWalls());
             f.api.execute("tools.undo", Map.of());
             assertEquals(java.util.List.of(first, second), f.project.getWalls());
-            assertNull(get(f.app, "draftWall"));
+            assertNull(f.app.wallEditing.draftWall);
             f.api.execute("tools.redo", Map.of());
             assertEquals(java.util.List.of(first, second, third), f.project.getWalls());
             f.click(50, 50, MouseButton.PRIMARY, false);
@@ -492,24 +481,24 @@ class MapBuildingToolsTest {
             assertTrue(previewPixel(f, 150, 100).getOpacity() > 0);
             f.canvas.getOnMouseExited().handle(f.mouse(MouseEvent.MOUSE_EXITED, 400, 150, MouseButton.NONE, false));
             assertEquals(0, previewPixel(f, 150, 100).getOpacity());
-            assertNotNull(get(f.app, "draftWall"), "leaving the canvas preserves the anchor");
+            assertNotNull(f.app.wallEditing.draftWall, "leaving the canvas preserves the anchor");
             f.move(150, 150);
             f.click(150, 150, MouseButton.SECONDARY, false);
-            assertEquals("SELECT", get(f.app, "activeTool").toString());
-            assertNull(get(f.app, "draftWall"));
+            assertEquals("SELECT", f.app.state.getActiveTool().toString());
+            assertNull(f.app.wallEditing.draftWall);
             assertEquals(1, f.project.getWalls().size());
             for (String tool : new String[]{"building.drawDoor", "tools.ping", "tools.select"}) {
                 f.api.execute("building.drawWall", Map.of());
                 f.click(50, 50, MouseButton.PRIMARY, false);
                 f.api.execute(tool, Map.of());
-                assertNull(get(f.app, "draftWall"), tool);
+                assertNull(f.app.wallEditing.draftWall, tool);
                 assertEquals(1, f.project.getWalls().size());
-                invoke(f.app, "cancelActiveTool");
+                f.app.canvas.cancelActiveTool();
             }
             f.api.execute("building.drawWall", Map.of());
             f.click(50, 50, MouseButton.PRIMARY, false);
-            invoke(f.app, "cancelActiveTool");
-            assertNull(get(f.app, "draftWall"));
+            f.app.canvas.cancelActiveTool();
+            assertNull(f.app.wallEditing.draftWall);
             assertEquals(1, f.project.getWalls().size());
         });
     }
@@ -525,18 +514,18 @@ class MapBuildingToolsTest {
                 f.click(point[0], point[1], MouseButton.PRIMARY, true);
             }
             assertEquals(4, f.project.getWalls().size());
-            assertFalse(((RoomFillService.Result) invoke(f.app, "roomAt", 100.0, 100.0)).leaked());
+            assertFalse(((RoomFillService.Result) f.app.fogEditing.roomAt(100.0, 100.0)).leaked());
             var engine = (dmmt.lighting.LightingEngine) get(f.app, "lightingEngine");
             FogMask mask = f.project.getFog().getMask();
             FogMask.Snapshot completed = mask.snapshot();
             f.api.execute("tools.undo", Map.of());
-            assertTrue(((RoomFillService.Result) invoke(f.app, "roomAt", 100.0, 100.0)).leaked());
+            assertTrue(((RoomFillService.Result) f.app.fogEditing.roomAt(100.0, 100.0)).leaked());
             engine.update(f.project);
             FogMask.Snapshot undone = mask.snapshot();
             f.api.execute("tools.redo", Map.of());
             engine.update(f.project);
             assertTrue(completed.sameBits(mask.snapshot()), "redo restores the segment's fog snapshot");
-            assertFalse(((RoomFillService.Result) invoke(f.app, "roomAt", 100.0, 100.0)).leaked());
+            assertFalse(((RoomFillService.Result) f.app.fogEditing.roomAt(100.0, 100.0)).leaked());
             f.api.execute("tools.undo", Map.of());
             engine.update(f.project);
             assertTrue(undone.sameBits(mask.snapshot()));
@@ -567,13 +556,13 @@ class MapBuildingToolsTest {
                     javafx.scene.input.ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
                     javafx.scene.input.ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0,
                     new PickResult(f.canvas, 200, 150)));
-            assertNotNull(get(f.app, "draftWall"));
+            assertNotNull(f.app.wallEditing.draftWall);
             f.press(200, 150, MouseButton.SECONDARY, false);
             f.canvas.getOnMouseDragged().handle(f.mouse(
                     MouseEvent.MOUSE_DRAGGED, 250, 150, MouseButton.SECONDARY, false));
             f.canvas.getOnMouseReleased().handle(f.mouse(
                     MouseEvent.MOUSE_RELEASED, 250, 150, MouseButton.SECONDARY, false));
-            assertEquals("WALL_DRAW", get(f.app, "activeTool").toString());
+            assertEquals("WALL_DRAW", f.app.state.getActiveTool().toString());
             assertTrue(f.project.getWalls().isEmpty());
             f.click(250, 150, MouseButton.PRIMARY, true);
             DmProject.WallSegment wall = f.project.getWalls().getFirst();
@@ -590,7 +579,7 @@ class MapBuildingToolsTest {
             assertEquals(0, player.snapshot(transparent, null).getPixelReader().getColor(200, 150).getOpacity());
             DmProject next = DmProject.builder().build();
             invoke(f.app, "switchProject", next, null);
-            assertNull(get(f.app, "draftWall"));
+            assertNull(f.app.wallEditing.draftWall);
             f.click(50, 50, MouseButton.PRIMARY, false);
             assertTrue(next.getWalls().isEmpty(), "first click on the new map starts a fresh chain");
             assertEquals(1, f.project.getWalls().size());
@@ -628,7 +617,7 @@ class MapBuildingToolsTest {
                 count = f.project.getInteractables().size();
                 f.drag(10, 10, 10, 10, false);
                 assertEquals(count, f.project.getInteractables().size(), "zero-length segments are discarded");
-                invoke(f.app, "cancelActiveTool");
+                f.app.canvas.cancelActiveTool();
                 f.press((portal.getX1() + portal.getX2()) / 2,
                         (portal.getY1() + portal.getY2()) / 2, MouseButton.PRIMARY, false);
                 assertEquals("open", portal.getState(), "drawn portals use ordinary click-to-toggle behavior");
@@ -651,9 +640,9 @@ class MapBuildingToolsTest {
                 f.move(160, 103);
                 assertTrue(previewPixel(f, 150, 100).getOpacity() > 0, "hover previews the suggested portal");
                 assertEquals(0, previewPixel(f, 60, 100).getOpacity());
-                set(f.app, "roomHidePreview", true);
+                f.app.fogEditing.roomHidePreview = true;
                 assertEquals(0, previewPixel(f, 150, 100).getOpacity(), "Shift suppresses the suggestion");
-                set(f.app, "roomHidePreview", false);
+                f.app.fogEditing.roomHidePreview = false;
 
                 f.click(160, 103, MouseButton.PRIMARY, false);
                 DmProject.Interactable portal = f.project.getInteractables().getLast();
@@ -667,7 +656,7 @@ class MapBuildingToolsTest {
                 assertSegment(f.project.getWalls().get(1), 200, 100, 300, 100);
                 assertSegment(f.project.getWalls().get(2), 50, 100, 100, 100);
                 assertSame(other, f.project.getWalls().get(3));
-                assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size(), "placement and split are one undo step");
+                assertEquals(1, f.app.editorHistory.undoEntries().size(), "placement and split are one undo step");
                 f.api.execute("tools.undo", Map.of());
                 assertEquals(java.util.List.of(wall, overlap, other), f.project.getWalls());
                 assertTrue(f.project.getInteractables().isEmpty());
@@ -735,7 +724,7 @@ class MapBuildingToolsTest {
             f.project.getInteractables().add(portal);
             DmProject.Interactable before = new ObjectMapper().readValue(
                     new ObjectMapper().writeValueAsBytes(portal), DmProject.Interactable.class);
-            invoke(f.app, "changeInteractableType", portal, "window");
+            f.app.wallEditing.changeInteractableType(portal, "window");
             assertEquals("window", portal.getType());
             portal.setType("door");
             assertEquals(before, portal, "only the type may change");
@@ -750,7 +739,7 @@ class MapBuildingToolsTest {
             stage.show();
             try {
                 f.press(100, 70, MouseButton.SECONDARY, false);
-                ContextMenu menu = (ContextMenu) get(f.app, "activeLightMenu");
+                ContextMenu menu = (ContextMenu) f.app.lightEditing.activeLightMenu;
                 assertNotNull(menu);
                 assertEquals(java.util.List.of("Locked", "Door", "Window", "Delete"),
                         menu.getItems().stream().filter(item -> !(item instanceof javafx.scene.control.SeparatorMenuItem))
@@ -761,10 +750,10 @@ class MapBuildingToolsTest {
                 f.api.execute("tools.undo", Map.of());
                 assertEquals("window", portal.getType());
                 menu.hide();
-                set(f.app, "activeLightMenu", null);
+                f.app.lightEditing.activeLightMenu = null;
                 f.api.execute("building.wallLayer", Map.of());
                 f.press(100, 70, MouseButton.SECONDARY, false);
-                assertNull(get(f.app, "activeLightMenu"));
+                assertNull(f.app.lightEditing.activeLightMenu);
             } finally {
                 stage.close();
             }
@@ -788,16 +777,16 @@ class MapBuildingToolsTest {
             assertTrue(box.getRoomLabelCenterY() > 80 && box.getRoomLabelCenterY() < 120);
             assertTrue(before.sameBits(f.project.getFog().getMask().snapshot()));
             assertFalse(f.project.getFog().isEnabled());
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty(), "text creation commits when editing finishes");
-            ToggleButton visibility = (ToggleButton) get(f.app, "textPlayerToggle");
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty(), "text creation commits when editing finishes");
+            ToggleButton visibility = (ToggleButton) f.app.controls.textPlayerToggle;
             assertFalse(visibility.isVisible());
             assertFalse(visibility.isManaged());
             assertTrue(visibility.isDisabled());
             assertThrows(dmmt.api.LocalApiServer.ApiException.class,
                     () -> f.api.execute("text.players", Map.of()));
-            invoke(f.app, "applySectionVisibility");
+            f.app.controls.applySectionVisibility();
             assertFalse(visibility.isVisible());
-            invoke(f.app, "commitTextEdit"); // Empty new names are discarded like ordinary text.
+            f.app.textEditing.commitTextEdit(); // Empty new names are discarded like ordinary text.
             assertTrue(f.project.getTextBoxes().isEmpty());
             f.project.getWalls().clear();
             f.press(55, 73, MouseButton.PRIMARY, false);
@@ -805,7 +794,7 @@ class MapBuildingToolsTest {
             assertEquals(55, box.getX() + box.getWidth() / 2);
             assertEquals(73, box.getY() + box.getHeight() / 2);
             assertTrue(before.sameBits(f.project.getFog().getMask().snapshot()));
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
         });
     }
 
@@ -817,23 +806,22 @@ class MapBuildingToolsTest {
                     .roomLabel(true).playerVisible(true).autoSize(true)
                     .runs(java.util.List.of(DmProject.TextRun.builder().text("Library").build())).build();
             f.project.getTextBoxes().add(box);
-            set(f.app, "selectedTextId", box.getId());
-            invoke(f.app, "syncTextControls", box);
+            f.app.state.setSelectedTextId(box.getId());
+            f.app.textEditing.syncTextControls(box);
             assertFalse(box.isPlayerVisible(), "roomLabel wins even over malformed saved playerVisible=true");
-            invoke(f.app, "executeTextChange", "Move room name", "name",
-                    (java.util.function.Consumer<DmProject.TextBox>) b -> b.setX(90));
+            f.app.textEditing.executeTextChange("Move room name", "name", (java.util.function.Consumer<DmProject.TextBox>) b -> b.setX(90));
             assertEquals(90, f.project.getTextBoxes().getFirst().getX());
             f.api.execute("tools.undo", Map.of());
             assertEquals(50, f.project.getTextBoxes().getFirst().getX());
             f.api.execute("tools.redo", Map.of());
-            assertTrue((boolean) invoke(f.app, "copySelection"));
-            invoke(f.app, "pasteSelection");
+            assertTrue((boolean) f.app.groupSelection.copySelection());
+            f.app.groupSelection.pasteSelection();
             assertEquals(2, f.project.getTextBoxes().size());
             DmProject.TextBox pasted = f.project.getTextBoxes().getLast();
             assertNotEquals("name", pasted.getId());
             assertTrue(pasted.isRoomLabel());
             assertFalse(pasted.isPlayerVisible());
-            invoke(f.app, "deleteSelectedText");
+            f.app.textEditing.deleteSelectedText();
             assertEquals(1, f.project.getTextBoxes().size());
             f.api.execute("tools.undo", Map.of());
             assertEquals(2, f.project.getTextBoxes().size());
@@ -907,19 +895,19 @@ class MapBuildingToolsTest {
                     f.project.getInteractables().add(DmProject.Interactable.builder().id("boundary")
                             .type(type).state(state).x1(30).y1(170).x2(30).y2(30).build());
                     f.api.execute("building.roomLabel", Map.of());
-                    invoke(f.app, "placeRoomLabel", 60.0, 60.0);
+                    f.app.textEditing.placeRoomLabel(60.0, 60.0);
                     DmProject.TextBox label = f.project.getTextBoxes().getFirst();
                     assertTrue(label.getRoomLabelCenterX() > 80 && label.getRoomLabelCenterX() < 120);
                     assertTrue(label.getRoomLabelCenterY() > 80 && label.getRoomLabelCenterY() < 120);
-                    invoke(f.app, "commitTextEdit");
+                    f.app.textEditing.commitTextEdit();
                     new MapRotationService().rotateClockwise(f.project);
                     FogMask.Snapshot before = f.project.getFog().getMask().snapshot();
-                    invoke(f.app, "placeRoomLabel", 100.0, 100.0);
+                    f.app.textEditing.placeRoomLabel(100.0, 100.0);
                     label = f.project.getTextBoxes().getFirst();
                     assertTrue(label.getRoomLabelCenterX() > 80 && label.getRoomLabelCenterX() < 120);
                     assertTrue(label.getRoomLabelCenterY() > 80 && label.getRoomLabelCenterY() < 120);
                     assertTrue(before.sameBits(f.project.getFog().getMask().snapshot()));
-                    invoke(f.app, "commitTextEdit");
+                    f.app.textEditing.commitTextEdit();
                 }
             }
         });
@@ -933,23 +921,23 @@ class MapBuildingToolsTest {
             FogMask.Snapshot before = f.project.getFog().getMask().snapshot();
             f.api.execute("building.roomLabel", Map.of());
             f.press(60, 60, MouseButton.PRIMARY, false);
-            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) get(f.app, "textEditor");
+            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor;
             editor.node().replaceText("Library");
             editor.applyFontSize(40);
             editor.applyTextColor("#123456");
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             DmProject.TextBox name = f.project.getTextBoxes().getFirst();
             assertTrue(name.isRoomLabel());
             assertEquals("Library", name.getRuns().stream().map(DmProject.TextRun::getText).reduce("", String::concat));
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).size() == 1);
+            assertTrue(f.app.editorHistory.undoEntries().size() == 1);
             assertTrue(before.sameBits(f.project.getFog().getMask().snapshot()));
             f.api.execute("tools.undo", Map.of());
             assertTrue(f.project.getTextBoxes().isEmpty());
             f.api.execute("tools.redo", Map.of());
             assertEquals(name, f.project.getTextBoxes().getFirst());
-            invoke(f.app, "beginTextEdit", f.project.getTextBoxes().getFirst(), false);
+            f.app.textEditing.beginTextEdit(f.project.getTextBoxes().getFirst(), false);
             editor.node().replaceText("Archive");
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             assertEquals("Archive", f.project.getTextBoxes().getFirst().getRuns().getFirst().getText());
             f.api.execute("tools.undo", Map.of());
             assertEquals(name, f.project.getTextBoxes().getFirst());
@@ -958,7 +946,7 @@ class MapBuildingToolsTest {
             DmProject.TextBox existing = f.project.getTextBoxes().getFirst();
             f.press(existing.getX() + 1, existing.getY() + 1, MouseButton.PRIMARY, false);
             editor.node().replaceText("Library edited through Text");
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             assertEquals(1, f.project.getTextBoxes().size());
             assertTrue(f.project.getTextBoxes().getFirst().isRoomLabel());
             assertFalse(f.project.getTextBoxes().getFirst().isPlayerVisible());
@@ -1026,23 +1014,23 @@ class MapBuildingToolsTest {
             javafx.scene.paint.Color blue = previewPixel(f, 100, 100);
             assertTrue(blue.getOpacity() > 0);
             assertTrue(blue.getBlue() > blue.getRed() && blue.getBlue() > blue.getGreen());
-            Object cached = get(f.app, "roomPreview");
-            Object barrier = get(f.app, "roomBarrier");
+            Object cached = f.app.fogEditing.roomPreview;
+            Object barrier = f.app.fogEditing.roomBarrier;
             f.move(80, 80);
             assertEquals(blue, previewPixel(f, 100, 100));
-            assertSame(cached, get(f.app, "roomPreview"));
-            assertSame(barrier, get(f.app, "roomBarrier"));
+            assertSame(cached, f.app.fogEditing.roomPreview);
+            assertSame(barrier, f.app.fogEditing.roomBarrier);
             javafx.event.Event.fireEvent(f.canvas, new javafx.scene.input.KeyEvent(
                     javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.SHIFT,
                     true, false, false, false));
             assertEquals(blue, previewPixel(f, 100, 100));
             assertEquals(before, new ProjectService().fingerprint(f.project));
-            assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+            assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             f.project.getWalls().removeFirst();
             assertEquals(blue, previewPixel(f, 100, 100), "leaking regions remain blue, never amber or red");
-            assertNotSame(barrier, get(f.app, "roomBarrier"));
-            assertNotSame(cached, get(f.app, "roomPreview"));
-            assertTrue(((RoomFillService.Result) get(f.app, "roomPreview")).leaked());
+            assertNotSame(barrier, f.app.fogEditing.roomBarrier);
+            assertNotSame(cached, f.app.fogEditing.roomPreview);
+            assertTrue(((RoomFillService.Result) f.app.fogEditing.roomPreview).leaked());
         });
     }
 
@@ -1055,26 +1043,26 @@ class MapBuildingToolsTest {
             f.move(60, 60);
             assertTrue(previewPixel(f, 100, 100).getOpacity() > 0);
             f.canvas.getOnMouseExited().handle(f.mouse(MouseEvent.MOUSE_EXITED, 401, 60, MouseButton.NONE, false));
-            assertNull(get(f.app, "roomPreview"));
+            assertNull(f.app.fogEditing.roomPreview);
             assertEquals(0, previewPixel(f, 100, 100).getOpacity());
             f.move(60, 60);
             previewPixel(f, 100, 100);
             f.api.execute("tools.select", Map.of());
-            assertNull(get(f.app, "roomPreview"));
+            assertNull(f.app.fogEditing.roomPreview);
             assertEquals(0, previewPixel(f, 100, 100).getOpacity());
             f.api.execute("building.roomLabel", Map.of());
             assertEquals(0, previewPixel(f, 100, 100).getOpacity(), "rearming requires fresh hover");
             f.move(60, 60);
             f.press(60, 60, MouseButton.PRIMARY, false);
-            assertNull(get(f.app, "roomPreview"));
+            assertNull(f.app.fogEditing.roomPreview);
             f.move(60, 60);
             assertEquals(0, previewPixel(f, 100, 100).getOpacity(), "editing suppresses hover");
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             f.move(60, 60);
             previewPixel(f, 100, 100);
             invoke(f.app, "switchProject", DmProject.builder().build(), null);
-            assertNull(get(f.app, "roomPreview"));
-            assertNull(get(f.app, "roomBarrier"));
+            assertNull(f.app.fogEditing.roomPreview);
+            assertNull(f.app.fogEditing.roomBarrier);
             assertEquals(0, previewPixel(f, 100, 100).getOpacity());
         });
     }
@@ -1115,8 +1103,8 @@ class MapBuildingToolsTest {
             assertEquals(1, f.project.getInteractables().size());
             f.api.execute("building.wallLayer", Map.of());
             f.project.getViews().getDmCamera().setZoom(2);
-            assertNull(invoke(f.app, "pickEraseTarget", 50.0, 106.0, 2.0), "line pick radius is screen-scaled");
-            assertNotNull(invoke(f.app, "pickEraseTarget", 50.0, 102.0, 2.0));
+            assertNull(f.app.wallEditing.pickEraseTarget(50.0, 106.0, 2.0), "line pick radius is screen-scaled");
+            assertNotNull(f.app.wallEditing.pickEraseTarget(50.0, 102.0, 2.0));
             f.move(10, 10);
             assertEquals(0, previewPixel(f, 50, 100).getOpacity());
         });
@@ -1144,26 +1132,26 @@ class MapBuildingToolsTest {
                 assertFalse(mask.isRevealedCell(behind));
                 FogMask.Snapshot before = mask.snapshot();
                 if (!type.equals("wall")) {
-                    invoke(f.app, "eraseWallAt", 150.0, 150.0, 1.0);
+                    f.app.wallEditing.eraseWallAt(150.0, 150.0, 1.0);
                     assertFalse(mask.isRevealedCell(behind), type + " removal leaves a wall in its place");
                     assertTrue(f.project.getInteractables().isEmpty());
                     DmProject.WallSegment replacement = f.project.getWalls().getFirst();
                     assertEquals(boundary, replacement);
-                    assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
+                    assertEquals(1, f.app.editorHistory.undoEntries().size());
                     f.api.execute("tools.undo", Map.of());
                     assertEquals(portal, f.project.getInteractables().getFirst());
                     assertTrue(f.project.getWalls().isEmpty());
                     f.api.execute("tools.redo", Map.of());
                     assertTrue(f.project.getInteractables().isEmpty());
                     assertEquals(1, f.project.getWalls().size());
-                    ((Deque<?>) get(f.app, "undoStack")).clear();
+                    f.app.editorHistory.clearStacks();
                     f.project.getWalls().clear();
                     f.project.getWalls().add(boundary);
                 }
-                invoke(f.app, "eraseWallAt", 150.0, 150.0, 1.0);
+                f.app.wallEditing.eraseWallAt(150.0, 150.0, 1.0);
                 assertTrue(mask.isRevealedCell(behind), type + " removal updates persistent lights immediately");
                 FogMask.Snapshot after = mask.snapshot();
-                assertEquals(1, ((Deque<?>) get(f.app, "undoStack")).size());
+                assertEquals(1, f.app.editorHistory.undoEntries().size());
                 f.api.execute("tools.undo", Map.of());
                 engine.update(f.project);
                 assertTrue(before.sameBits(mask.snapshot()));
@@ -1193,14 +1181,14 @@ class MapBuildingToolsTest {
                         .x1(30).y1(170).x2(30).y2(30).state("open").build();
                 DmProject.Interactable after = DmProject.Interactable.builder().id("after").x1(250).x2(260).build();
                 f.project.getInteractables().addAll(java.util.List.of(before, target, after));
-                assertFalse(((RoomFillService.Result) invoke(f.app, "roomAt", 60.0, 60.0)).leaked());
-                Object oldBarrier = get(f.app, "roomBarrier");
+                assertFalse(((RoomFillService.Result) f.app.fogEditing.roomAt(60.0, 60.0)).leaked());
+                Object oldBarrier = f.app.fogEditing.roomBarrier;
                 Stage stage = new Stage();
                 stage.setScene(f.canvas.getScene());
                 stage.show();
                 try {
                     f.press(30, 100, MouseButton.SECONDARY, false);
-                    ContextMenu menu = (ContextMenu) get(f.app, "activeLightMenu");
+                    ContextMenu menu = (ContextMenu) f.app.lightEditing.activeLightMenu;
                     menu.getItems().stream().filter(item -> "Delete".equals(item.getText())).findFirst().orElseThrow().fire();
                     assertEquals(java.util.List.of(before, after), f.project.getInteractables());
                     DmProject.WallSegment replacement = f.project.getWalls().getLast();
@@ -1209,19 +1197,19 @@ class MapBuildingToolsTest {
                     assertEquals(170, replacement.getY1());
                     assertEquals(30, replacement.getX2());
                     assertEquals(30, replacement.getY2());
-                    assertFalse(((RoomFillService.Result) invoke(f.app, "roomAt", 60.0, 60.0)).leaked(),
+                    assertFalse(((RoomFillService.Result) f.app.fogEditing.roomAt(60.0, 60.0)).leaked(),
                             "the replacement wall keeps the room closed");
-                    assertNotSame(oldBarrier, get(f.app, "roomBarrier"));
+                    assertNotSame(oldBarrier, f.app.fogEditing.roomBarrier);
                     f.api.execute("tools.undo", Map.of());
                     assertEquals(java.util.List.of(before, target, after), f.project.getInteractables());
                     assertEquals(3, f.project.getWalls().size());
                     assertEquals("open", target.getState());
-                    assertFalse(((RoomFillService.Result) invoke(f.app, "roomAt", 60.0, 60.0)).leaked());
+                    assertFalse(((RoomFillService.Result) f.app.fogEditing.roomAt(60.0, 60.0)).leaked());
                     f.api.execute("tools.redo", Map.of());
                     assertEquals(java.util.List.of(before, after), f.project.getInteractables());
                     assertEquals(4, f.project.getWalls().size());
-                    invoke(f.app, "eraseWallAt", 30.0, 100.0, 1.0);
-                    assertTrue(((RoomFillService.Result) invoke(f.app, "roomAt", 60.0, 60.0)).leaked(),
+                    f.app.wallEditing.eraseWallAt(30.0, 100.0, 1.0);
+                    assertTrue(((RoomFillService.Result) f.app.fogEditing.roomAt(60.0, 60.0)).leaked(),
                             "erasing the replacement wall opens the room");
                 } finally {
                     stage.close();
@@ -1251,7 +1239,7 @@ class MapBuildingToolsTest {
                 assertEquals(0, pixels.getColor(100, 60).getOpacity());
                 assertEquals(0, pixels.getColor(30, 60).getOpacity());
                 assertEquals(fingerprint, new ProjectService().fingerprint(f.project));
-                assertTrue(((Deque<?>) get(f.app, "undoStack")).isEmpty());
+                assertTrue(f.app.editorHistory.undoEntries().isEmpty());
             }
         });
     }
@@ -1300,7 +1288,7 @@ class MapBuildingToolsTest {
                 stage.show();
                 try {
                     f.press(100, 100, MouseButton.SECONDARY, false);
-                    ContextMenu menu = (ContextMenu) get(f.app, "activeLightMenu");
+                    ContextMenu menu = (ContextMenu) f.app.lightEditing.activeLightMenu;
                     var locked = (javafx.scene.control.CheckMenuItem) menu.getItems().stream()
                             .filter(item -> "Locked".equals(item.getText())).findFirst().orElseThrow();
                     assertFalse(locked.isSelected());
@@ -1311,7 +1299,7 @@ class MapBuildingToolsTest {
                     assertFalse(portal.isLocked());
                     f.api.execute("tools.redo", Map.of());
                     assertTrue(portal.isLocked());
-                    invoke(f.app, "toggleInteractable", portal);
+                    f.app.wallEditing.toggleInteractable(portal);
                     assertEquals("open", portal.getState());
                     assertTrue(portal.isLocked());
                     f.api.execute("tools.undo", Map.of());
@@ -1351,12 +1339,12 @@ class MapBuildingToolsTest {
             preferences.put("text.textColor", "#112233");
             f.api.execute("text.add", Map.of());
             f.api.execute("building.roomLabel", Map.of());
-            invoke(f.app, "placeRoomLabel", 60.0, 60.0);
+            f.app.textEditing.placeRoomLabel(60.0, 60.0);
             DmProject.TextBox label = f.project.getTextBoxes().getFirst();
             assertEquals("#1E1E1E99", label.getBackgroundColor());
             assertEquals("#00000000", label.getBorderColor());
             assertTrue(label.isRoomLabelAnchored());
-            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) get(f.app, "textEditor");
+            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor;
             assertEquals(30, editor.typingSize());
             assertEquals("#EEEEEE", editor.typingColor());
             double cx = label.getRoomLabelCenterX();
@@ -1368,23 +1356,23 @@ class MapBuildingToolsTest {
                 assertEquals(label.getY(), editor.node().getLayoutY(), 1e-9);
             }
             editor.node().selectAll();
-            invoke(f.app, "applyTextFontSize", 40);
+            f.app.textEditing.applyTextFontSize(40);
             assertCentered(label, cx, cy);
             assertEquals(label.getX(), editor.node().getLayoutX(), 1e-9);
             assertEquals(label.getY(), editor.node().getLayoutY(), 1e-9);
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             assertEquals(ordinary, f.project.getLastTextSettings());
             assertEquals(72, preferences.getInt("text.fontSize", -1));
             assertEquals("#112233", preferences.get("text.textColor", null));
-            invoke(f.app, "applyTextFontSize", 55);
+            f.app.textEditing.applyTextFontSize(55);
             label = f.project.getTextBoxes().getFirst();
             assertCentered(label, cx, cy);
-            invoke(f.app, "beginTextEdit", label, false);
+            f.app.textEditing.beginTextEdit(label, false);
             editor.node().replaceText("Later edited library");
             assertCentered(label, cx, cy);
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             f.api.execute("text.add", Map.of());
-            assertEquals(72, ((javafx.scene.control.Spinner<?>) get(f.app, "textSizeSpinner")).getValue());
+            assertEquals(72, ((javafx.scene.control.Spinner<?>) f.app.controls.textSizeSpinner).getValue());
             assertEquals(ordinary, f.project.getLastTextSettings());
         });
     }
@@ -1398,12 +1386,12 @@ class MapBuildingToolsTest {
             settings.applyEdit("roomLabel.textColor", "#ABCDEF");
             settings.applyEdit("roomLabel.backgroundColor", "#01020344");
             settings.applyEdit("roomLabel.borderColor", "#05060788");
-            invoke(f.app, "placeRoomLabel", 60.0, 60.0);
-            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) get(f.app, "textEditor");
+            f.app.textEditing.placeRoomLabel(60.0, 60.0);
+            dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor;
             assertEquals(23, editor.typingSize());
             assertEquals("#ABCDEF", editor.typingColor());
             editor.node().replaceText("Custom");
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             DmProject.TextBox existing = f.project.getTextBoxes().getFirst();
             assertEquals("#01020344", existing.getBackgroundColor());
             assertEquals("#05060788", existing.getBorderColor());
@@ -1411,17 +1399,17 @@ class MapBuildingToolsTest {
             settings.applyEdit("roomLabel.fontSize", "19");
             assertEquals("#01020344", existing.getBackgroundColor());
             assertEquals(23, existing.getRuns().getFirst().getFontSize());
-            invoke(f.app, "placeRoomLabel", 200.0, 200.0);
+            f.app.textEditing.placeRoomLabel(200.0, 200.0);
             assertEquals(19, editor.typingSize());
             assertEquals("#AA000099", f.project.getTextBoxes().getLast().getBackgroundColor());
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             assertFalse(((ControlVisibility) get(f.app, "dmControlVisibility")).registeredIds().stream()
                     .anyMatch(id -> id.startsWith("roomLabel.")));
             for (int size : new int[]{1, 2000}) {
                 settings.applyEdit("roomLabel.fontSize", Integer.toString(size));
-                invoke(f.app, "placeRoomLabel", 200.0, 200.0);
+                f.app.textEditing.placeRoomLabel(200.0, 200.0);
                 assertEquals(size, editor.typingSize(), "dedicated defaults are not clamped to normal Text controls");
-                invoke(f.app, "commitTextEdit");
+                f.app.textEditing.commitTextEdit();
             }
         });
     }
@@ -1439,11 +1427,11 @@ class MapBuildingToolsTest {
             assertFalse(box.isRoomLabelAnchored());
             double x = box.getX();
             double y = box.getY();
-            invoke(f.app, "beginTextEdit", box, false);
-            ((dmmt.ui.TextBoxEditor) get(f.app, "textEditor")).node().replaceText("Detached much longer label");
+            f.app.textEditing.beginTextEdit(box, false);
+            ((dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor).node().replaceText("Detached much longer label");
             assertEquals(x, box.getX());
             assertEquals(y, box.getY());
-            invoke(f.app, "commitTextEdit");
+            f.app.textEditing.commitTextEdit();
             f.api.execute("tools.undo", Map.of()); // Edit.
             f.api.execute("tools.undo", Map.of()); // Move.
             box = f.project.getTextBoxes().getFirst();
@@ -1453,12 +1441,12 @@ class MapBuildingToolsTest {
             assertFalse(f.project.getTextBoxes().getFirst().isRoomLabelAnchored());
             f.api.execute("tools.undo", Map.of());
             box = f.project.getTextBoxes().getFirst();
-            DmProject.TextBox original = (DmProject.TextBox) invoke(f.app, "cloneText", box);
-            invoke(f.app, "resizeText", box, original, 4, 190.0, 160.0);
+            DmProject.TextBox original = (DmProject.TextBox) f.app.textEditing.cloneText(box);
+            f.app.textEditing.resizeText(box, original, 4, 190.0, 160.0);
             assertTrue(box.isRoomLabelAnchored());
             assertFalse(box.isAutoSize());
             assertCentered(box, 100, 100);
-            invoke(f.app, "setTextAutoSize", true);
+            f.app.textEditing.setTextAutoSize(true);
             assertCentered(f.project.getTextBoxes().getFirst(), 100, 100);
         });
     }
@@ -1470,16 +1458,16 @@ class MapBuildingToolsTest {
             DmProject.TextBox box = createNamedLabel(f, 100, 100);
             f.api.execute("tools.select", Map.of());
             @SuppressWarnings("unchecked")
-            Set<String> keys = (Set<String>) get(f.app, "groupKeys");
+            Set<String> keys = (Set<String>) f.app.state.getGroupKeys();
             keys.add("text:" + box.getId());
             f.project.getTextBoxes().add(DmProject.TextBox.builder().id("other").x(200).y(150).width(80).height(40).build());
             keys.add("text:other");
-            invoke(f.app, "pressGroupSelection", 100.0, 100.0, 1.0, false);
-            invoke(f.app, "moveGroupBy", 0.0, 0.0);
+            f.app.groupSelection.pressGroupSelection(100.0, 100.0, 1.0, false);
+            f.app.groupSelection.moveGroupBy(0.0, 0.0);
             assertTrue(box.isRoomLabelAnchored());
-            invoke(f.app, "moveGroupBy", 20.0, 10.0);
+            f.app.groupSelection.moveGroupBy(20.0, 10.0);
             assertFalse(box.isRoomLabelAnchored());
-            invoke(f.app, "finishGroupDrag");
+            f.app.groupSelection.finishGroupDrag();
             f.api.execute("tools.undo", Map.of());
             assertTrue(box.isRoomLabelAnchored());
             assertCentered(box, 100, 100);
@@ -1487,8 +1475,8 @@ class MapBuildingToolsTest {
             f.api.execute("tools.redo", Map.of());
             assertFalse(box.isRoomLabelAnchored());
             f.api.execute("tools.undo", Map.of());
-            invoke(f.app, "clearGroup");
-            set(f.app, "selectedTextId", box.getId());
+            f.app.groupSelection.clearGroup();
+            f.app.state.setSelectedTextId(box.getId());
             f.canvas.requestFocus();
             for (javafx.scene.input.KeyCode code : new javafx.scene.input.KeyCode[]{
                     javafx.scene.input.KeyCode.RIGHT, javafx.scene.input.KeyCode.LEFT}) {
@@ -1497,7 +1485,7 @@ class MapBuildingToolsTest {
             }
             assertFalse(box.isRoomLabelAnchored(), "translation detaches even if gesture returns to initial position");
             assertCentered(box, 100, 100);
-            invoke(f.app, "finishNudge");
+            f.app.groupSelection.finishNudge();
             f.api.execute("tools.undo", Map.of());
             assertTrue(box.isRoomLabelAnchored());
             f.api.execute("tools.redo", Map.of());
@@ -1523,9 +1511,9 @@ class MapBuildingToolsTest {
             rotated.getRuns().getFirst().setText("Longer rotated room name");
             ((CanvasMapRenderer) get(f.app, "renderer")).fitTextBox(rotated, 1200, 18);
             assertCentered(rotated, 190, 30);
-            set(f.app, "selectedTextId", label.getId());
-            assertTrue((boolean) invoke(f.app, "copySelection"));
-            invoke(f.app, "pasteSelection");
+            f.app.state.setSelectedTextId(label.getId());
+            assertTrue((boolean) f.app.groupSelection.copySelection());
+            f.app.groupSelection.pasteSelection();
             DmProject.TextBox pasted = f.project.getTextBoxes().getLast();
             assertFalse(pasted.isRoomLabelAnchored());
             assertTrue(pasted.isRoomLabel());
@@ -1548,9 +1536,9 @@ class MapBuildingToolsTest {
     }
 
     private static DmProject.TextBox createNamedLabel(Fixture f, double x, double y) throws Exception {
-        invoke(f.app, "placeRoomLabel", x, y);
-        ((dmmt.ui.TextBoxEditor) get(f.app, "textEditor")).node().replaceText("Room");
-        invoke(f.app, "commitTextEdit");
+        f.app.textEditing.placeRoomLabel(x, y);
+        ((dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor).node().replaceText("Room");
+        f.app.textEditing.commitTextEdit();
         return f.project.getTextBoxes().getLast();
     }
 
@@ -1572,19 +1560,19 @@ class MapBuildingToolsTest {
                 double sy = (click[1] - 1000) * 0.1 + 150;
                 f.move(sx, sy);
                 previewPixel(f, 200, 150);
-                RoomFillService.Result outside = (RoomFillService.Result) get(f.app, "roomPreview");
+                RoomFillService.Result outside = (RoomFillService.Result) f.app.fogEditing.roomPreview;
                 assertTrue(outside.leaked(), "uses the exact Reveal room boundary definition");
                 f.move(sx + 1, sy + 1);
                 previewPixel(f, 200, 150);
-                assertSame(outside, get(f.app, "roomPreview"));
+                assertSame(outside, f.app.fogEditing.roomPreview);
                 f.press(sx, sy, MouseButton.PRIMARY, false);
                 DmProject.TextBox label = f.project.getTextBoxes().getLast();
-                dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) get(f.app, "textEditor");
+                dmmt.ui.TextBoxEditor editor = (dmmt.ui.TextBoxEditor) f.app.textEditing.textEditor;
                 for (String text : new String[]{"Outside", "Large outdoor district", "Courtyard"}) {
                     editor.node().replaceText(text);
                     assertCentered(label, click[0], click[1]);
                 }
-                invoke(f.app, "commitTextEdit");
+                f.app.textEditing.commitTextEdit();
             }
             assertEquals(2, f.project.getTextBoxes().size());
             assertTrue(fogBefore.sameBits(f.project.getFog().getMask().snapshot()));
@@ -1603,7 +1591,7 @@ class MapBuildingToolsTest {
     private static javafx.scene.paint.Color previewPixel(Fixture f, int x, int y) throws Exception {
         Canvas canvas = (Canvas) get(f.app, "dmFogCanvas");
         canvas.getGraphicsContext2D().clearRect(0, 0, 400, 300);
-        invoke(f.app, "drawToolPreview", canvas.getGraphicsContext2D());
+        f.app.canvas.drawToolPreview(canvas.getGraphicsContext2D());
         javafx.scene.SnapshotParameters transparent = new javafx.scene.SnapshotParameters();
         transparent.setFill(javafx.scene.paint.Color.TRANSPARENT);
         return canvas.snapshot(transparent, null).getPixelReader().getColor(x, y);
@@ -1618,21 +1606,21 @@ class MapBuildingToolsTest {
             project.getFog().setMask(new FogMask(0, 0, 10, 30, 30));
             project.getViews().getDmCamera().setX(200);
             project.getViews().getDmCamera().setY(150);
-            set(app, "project", project);
+            app.state.setProject(project);
             Canvas canvas = new Canvas(400, 300);
             set(app, "dmCanvas", canvas);
             for (String field : new String[]{"dmBaseCanvas", "dmFloorEffectsCanvas", "dmBrightCoreCanvas", "dmAmbientCanvas", "dmFogCanvas",
                     "dmFogMaskCanvas", "dmWeatherCanvas", "dmLightningCanvas", "dmForegroundCanvas"}) {
-                set(app, field, new Canvas(400, 300));
+                set(FxTestSupport.fieldOwner(app, field), field, new Canvas(400, 300));
             }
             Stage owner = new Stage();
-            javafx.scene.Node panel = (javafx.scene.Node) invoke(app, "createControlsPanel", owner);
+            javafx.scene.Node panel = (javafx.scene.Node) app.controls.createControlsPanel(owner);
             owner.close();
-            set(app, "textEditor", new dmmt.ui.TextBoxEditor());
-            javafx.scene.Node editor = ((dmmt.ui.TextBoxEditor) get(app, "textEditor")).node();
+            app.textEditing.textEditor = new dmmt.ui.TextBoxEditor();
+            javafx.scene.Node editor = ((dmmt.ui.TextBoxEditor) app.textEditing.textEditor).node();
             new Scene(new Pane(canvas, panel, editor), 400, 300);
-            invoke(app, "initTextEditor");
-            invoke(app, "installDmInteractions");
+            app.textEditing.initTextEditor();
+            app.canvas.installDmInteractions();
             DmControlApi api = new DmControlApi((ControlVisibility) get(app, "dmControlVisibility"));
             set(app, "controlApi", api);
             return new Fixture(app, project, canvas, api);
