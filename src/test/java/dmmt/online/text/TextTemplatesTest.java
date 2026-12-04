@@ -42,14 +42,29 @@ class TextTemplatesTest {
         assertEquals(List.of("die", "dice", "dice"), List.of(TextTemplates.plural(1, "die", "dice"), TextTemplates.plural(0, "die", "dice"),
                 TextTemplates.plural(2, "die", "dice")));
         assertEquals("3 results", TextTemplates.countText(3, "result", "results"));
-        assertEquals(List.of("Armor Slot", "Armor Slots", "Armor Slots", "gold coin", "Scars", "Hope", "favor"), List.of(TextTemplates.trackNoun("armor", 1),
+        // A core track's noun is its texts' "one" form for exactly 1, else the "many" form; an unknown track is its key.
+        assertEquals(List.of(noun("armor", 1), noun("armor", 2), noun("armor", 0), noun("gold", 1),
+                noun("scars", 2), noun("hope", 3), "favor"), List.of(TextTemplates.trackNoun("armor", 1),
                 TextTemplates.trackNoun("armor", 2), TextTemplates.trackNoun("armor", 0), TextTemplates.trackNoun("gold", 1),
                 TextTemplates.trackNoun("scars", 2), TextTemplates.trackNoun("hope", 3), TextTemplates.trackNoun("favor", 2)));
-        assertEquals(List.of("Not enough Hope", "Not enough free Stress", "Not enough free HP", "Not enough free Armor Slots", "Not enough gold"),
+        assertEquals(List.of(text("blocked.notEnoughHope"), notEnoughFree("stress"), notEnoughFree("hp"), notEnoughFree("armor"), text("blocked.notEnoughGold")),
                 List.of("hope", "stress", "hp", "armor", "gold").stream().map(TextTemplates::notEnoughTrack).toList());
-        assertEquals(List.of("No uses left this session", "No uses left this scene", "No uses left until a rest", "No uses left until a rest",
-                        "No uses left until a long rest", "No uses left until a rest"),
+        assertEquals(List.of(text("blocked.noUses.session"), text("blocked.noUses.scene"), text("blocked.noUses.rest"), text("blocked.noUses.rest"),
+                        text("blocked.noUses.longRest"), text("blocked.noUses.rest")),
                 java.util.stream.Stream.of("session", "scene", "rest", "shortRest", "longRest", "").map(TextTemplates::noUsesLeft).toList());
+    }
+
+    private static String text(String key) {
+        return TextCatalog.sharedText(key);
+    }
+
+    private static String notEnoughFree(String track) {
+        return TextCatalog.sharedText("blocked.notEnoughFree", Map.of("resource", noun(track, 2)));
+    }
+
+    /** The texts' plural noun of a core track: its "one" form for 1, else its "many" form. */
+    private static String noun(String track, long n) {
+        return TextCatalog.sharedPlural("track." + track, n, Map.of());
     }
 
     @Test

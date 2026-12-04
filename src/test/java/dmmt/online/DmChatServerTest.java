@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
 import dmmt.testkit.WsInbox;
 import dmmt.testkit.OnlineServerHarness;
 import java.time.Duration;
@@ -500,7 +501,7 @@ class DmChatServerTest {
             assertTrue(command(dmWs, dm, cmd("dmReaction").put("trait", "agility")).path("ok").asBoolean());
             JsonNode prompt = alice.next("chat");
             assertEquals("Agility", prompt.path("reactionPrompt").path("trait").asText());
-            assertEquals("Agility Reaction Roll", prompt.path("text").asText());
+            assertEquals(TextCatalog.sharedText("chat.reactionPrompt", java.util.Map.of("trait", "Agility")), prompt.path("text").asText());
             assertTrue(command(dmWs, dm, cmd("dmReaction").put("trait", "Luck")).path("error").asText().startsWith("Use /reaction"));
             assertTrue(command(dmWs, dm, cmd("dmGold").put("amount", 500)).path("ok").asBoolean());
             JsonNode gold = alice.next("chat").path("sharedCard");

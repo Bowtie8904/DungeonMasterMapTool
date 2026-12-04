@@ -1,6 +1,7 @@
 package dmmt.ui;
 
 import dmmt.online.text.TextCatalog;
+import dmmt.online.TestCatalogs;
 
 import dmmt.testkit.Fx;
 import dmmt.online.AssetRegistry;
@@ -48,9 +49,9 @@ class CompendiumWindowTest {
                 """);
         Path data = temp.resolve("data");
         Files.createDirectories(data);
-        // Hosting needs the catalog folder's shared texts file.
-        Files.copy(Path.of("dmmap-daggerheart", dmmt.online.text.TextCatalog.FILE), data.resolve(dmmt.online.text.TextCatalog.FILE));
-        String image = dmmt.online.LiveCatalogs.read("items").path("entries").get(0).path("image").asText();
+        // Hosting needs the catalog folder's shared texts file: the test texts.
+        Files.copy(TestCatalogs.ROOT.resolve(TextCatalog.FILE), data.resolve(TextCatalog.FILE));
+        String image = bundledIcon();
         Files.writeString(data.resolve("items.json"), """
                 {"format":"dmmap-daggerheart","version":1,"category":"items","label":"Items","entries":[{
                   "id":"torch","name":"Embedded torch","image":"%s","text":"Light.",
@@ -135,10 +136,10 @@ class CompendiumWindowTest {
                 String sheetText = "";
                 for (int attempt = 0; attempt < 150; attempt++) {
                     sheetText = Fx.call(() -> String.valueOf(sheetWeb.getEngine().executeScript("document.body.textContent")));
-                    if (sheetText.contains("Background") && sheetText.contains("Hero")) break;
+                    if (sheetText.contains(TextCatalog.sharedText("sheet.tab.background")) && sheetText.contains("Hero")) break;
                     Thread.sleep(100);
                 }
-                assertTrue(sheetText.contains("Background") && sheetText.contains("Hero"),
+                assertTrue(sheetText.contains(TextCatalog.sharedText("sheet.tab.background")) && sheetText.contains("Hero"),
                         "Real character sheet must render in WebView without a player login: " + sheetText);
                 assertTrue(server.roster().isEmpty(), "DM sheets must not connect offline owners");
                 assertEquals("0", Fx.call(() -> String.valueOf(sheetWeb.getEngine().executeScript("location.hash.length"))));
@@ -203,6 +204,15 @@ class CompendiumWindowTest {
         } finally {
             Fx.call(() -> { window.close(); stage[0].close(); return null; });
             server.stop();
+        }
+    }
+
+    /** An icon the app bundles (any of web/public/item-icons), as a catalog entry names it. */
+    private static String bundledIcon() throws Exception {
+        Path root = Path.of("web", "public");
+        try (var files = Files.walk(root.resolve("item-icons"))) {
+            Path icon = files.filter(path -> path.toString().endsWith(".svg")).sorted().findFirst().orElseThrow();
+            return "/" + root.relativize(icon).toString().replace('\\', '/');
         }
     }
 

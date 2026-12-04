@@ -1,0 +1,161 @@
+{
+ "id": "test-shape-change",
+ "name": "Test Shape Change",
+ "text": "A fictional transformation that replaces the character's ancestry (the replaceAncestry step).",
+ "features": [
+  {
+   "name": "Test Change Form",
+   "text": "Swap your ancestry for another and keep one of its features.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-change-ancestry",
+      "label": "Test Change Form",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Ancestry",
+        "as": "ancestry",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestries()"
+         },
+         "item": "ancestry",
+         "id": {
+          "expr": "locals.ancestry"
+         },
+         "label": {
+          "expr": "locals.ancestry"
+         }
+        }
+       },
+       {
+        "type": "choose",
+        "prompt": "Kept feature",
+        "as": "feature",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestryFeatures(coalesce(first(results.ancestry), \"\"))"
+         },
+         "item": "feature",
+         "id": {
+          "expr": "locals.feature"
+         },
+         "label": {
+          "expr": "locals.feature"
+         }
+        }
+       },
+       {
+        "type": "replaceAncestry",
+        "ancestry": {
+         "expr": "coalesce(first(results.ancestry), \"\")"
+        },
+        "feature": {
+         "expr": "coalesce(first(results.feature), \"\")"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test changed form: {ancestry} - {feature}",
+        "values": {
+         "ancestry": {
+          "expr": "coalesce(first(results.ancestry), \"\")"
+         },
+         "feature": {
+          "expr": "coalesce(first(results.feature), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test Change Form",
+       "chatButton": "Test Change Form",
+       "roll": "Test Change Form",
+       "reportTitle": "{source} - Test Change Form"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Skin Deep",
+   "text": "Keep a different feature of your current ancestry.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-change-feature",
+      "label": "Test Skin Deep",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Kept feature",
+        "as": "feature",
+        "min": 1,
+        "max": 1,
+        "optionsFrom": {
+         "collection": {
+          "expr": "ancestryFeatures(character.ancestry)"
+         },
+         "item": "feature",
+         "id": {
+          "expr": "locals.feature"
+         },
+         "label": {
+          "expr": "locals.feature"
+         },
+         "condition": {
+          "expr": "locals.feature != coalesce(character.ancestryFeature, \"\")"
+         }
+        }
+       },
+       {
+        "type": "replaceAncestry",
+        "ancestry": {
+         "expr": "character.ancestry"
+        },
+        "feature": {
+         "expr": "coalesce(first(results.feature), \"\")"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test changed form: {ancestry} - {feature}",
+        "values": {
+         "ancestry": {
+          "expr": "character.ancestry"
+         },
+         "feature": {
+          "expr": "coalesce(first(results.feature), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test Skin Deep",
+       "chatButton": "Test Skin Deep",
+       "roll": "Test Skin Deep",
+       "reportTitle": "{source} - Test Skin Deep"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
