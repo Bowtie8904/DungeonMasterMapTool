@@ -1,0 +1,49 @@
+{
+ "id": "test-other-ancestry",
+ "name": "Test Other Ancestry",
+ "text": "A second fictional ancestry, for mixed heritage.",
+ "features": [
+  {
+   "name": "Test Quick Step",
+   "text": "Spend 1 Hope to clear 1 Stress.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Quick Step",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Quick Step",
+       "chatButton": "Test Quick Step",
+       "roll": "Test Quick Step",
+       "reportTitle": "{source} - Test Quick Step"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Keen Sense",
+   "text": "A feature without automation."
+  }
+ ]
+}

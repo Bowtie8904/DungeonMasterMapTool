@@ -1,0 +1,9 @@
+{
+ "format": "dmmap-daggerheart",
+ "version": 2,
+ "category": "armor",
+ "label": "Armor",
+ "order": [
+  "test-armor"
+ ]
+}

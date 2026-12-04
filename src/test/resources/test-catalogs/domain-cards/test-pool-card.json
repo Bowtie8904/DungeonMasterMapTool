@@ -1,0 +1,58 @@
+{
+ "id": "test-pool-card",
+ "name": "Test Pool Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 1,
+ "text": "Declares the shared pool test-pool (3 at the start) and spends from it.",
+ "automation": {
+  "rules": [
+   {
+    "id": "pools",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "tokens",
+      "label": "Test Tokens",
+      "initial": 3,
+      "pool": "test-pool"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Pool Spend",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "tokens"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Pool Spend",
+     "chatButton": "Test Pool Spend",
+     "roll": "Test Pool Spend",
+     "reportTitle": "{source} - Test Pool Spend"
+    }
+   }
+  ]
+ }
+}

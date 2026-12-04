@@ -1,0 +1,19 @@
+{
+ "id": "test-class-test-path-specialization",
+ "name": "Test Class: Test Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass for tests.",
+ "parent": "Test Class",
+ "stage": "specialization",
+ "features": [
+  {
+   "name": "Test Specialization Feature",
+   "text": "A feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}

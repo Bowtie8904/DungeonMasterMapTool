@@ -1,0 +1,14 @@
+{
+ "format": "dmmap-daggerheart",
+ "version": 2,
+ "category": "weapons",
+ "label": "Weapons",
+ "order": [
+  "test-blade",
+  "test-linked-lantern",
+  "test-versatile-weapon",
+  "test-stockpiled-weapon",
+  "test-restricted-weapon",
+  "test-reloading-weapon"
+ ]
+}

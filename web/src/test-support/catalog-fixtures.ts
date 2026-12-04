@@ -1,3 +1,4 @@
+// @deprecated Production data: only for production-data-validity.test.ts. Tests use test-support/test-catalogs.ts (see docs/DEVELOPMENT.md, "Test data").
 // Test support: the maintained catalogs (dmmap-daggerheart) as the host serves them. The catalog files are the source of truth.
 
 import { basename } from 'node:path';

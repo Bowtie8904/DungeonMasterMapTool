@@ -1,0 +1,11 @@
+{
+ "id": "test-armor",
+ "name": "Test Armor",
+ "tier": 1,
+ "armor": {
+  "score": 3,
+  "major": 6,
+  "severe": 13
+ },
+ "starter": true
+}

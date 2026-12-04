@@ -19,7 +19,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
-    // The shared texts file (dmmap-daggerheart/texts.json) is the texts in use in every test.
+    // Installs the test texts (src/test/resources/test-catalogs/texts.json) as the texts in use; see src/test-setup.ts.
     setupFiles: ['src/test-setup.ts'],
   },
 });

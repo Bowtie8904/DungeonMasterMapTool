@@ -3,9 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { installHostTexts, loadTextCatalog, retryTexts, sharedJoin, TextsLoadError, sharedPlural, sharedText, TEXT_KEYS, textCatalog, TextCatalog, textsFileProblems, TEXTS_ROUTE,
   type TextKeySpec } from './text-catalog';
 import { type TextVars } from '../core/util/text-template';
+import { TEST_TEXTS_FILE } from '../test-support/test-catalogs';
 
 const resource = (name: string) => JSON.parse(readFileSync(new URL(`../../../src/test/resources/daggerheart/${name}`, import.meta.url), 'utf8'));
-const textsFile = () => JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/texts.json', import.meta.url), 'utf8'));
+/** The test texts, the texts in use in every test (test-setup.ts). */
+const textsFile = () => JSON.parse(readFileSync(TEST_TEXTS_FILE, 'utf8'));
 
 interface Render { text?: string; plural?: string; join?: string; n?: number; vars?: TextVars; expect: string }
 interface Case { name: string; file: unknown; problems: string[]; render?: Render[] }
@@ -17,11 +19,6 @@ describe('texts.json', () => {
     expect(malformed).toEqual([]);
     expect(Object.keys(TEXT_KEYS).length).toBeGreaterThan(0);
     expect(TEXT_KEYS['widgets.selectDice.count']).toEqual({ kind: 'plural', placeholders: ['count'] });
-  });
-
-  it('the shipped texts.json holds exactly the known keys and placeholders', () => {
-    expect(textsFileProblems(textsFile())).toEqual([]);
-    expect(() => TextCatalog.from(textsFile())).not.toThrow();
   });
 
   const shared = resource('texts-validation-cases.json') as { keys: Record<string, TextKeySpec>; cases: Case[] };
@@ -49,10 +46,12 @@ describe('texts.json', () => {
 
   it('every shared phrase reads the texts in use, which the app loads once per page', async () => {
     const shipped = textCatalog();
-    expect(sharedText('blocked.notEnoughHope')).toBe(textsFile().texts['blocked.notEnoughHope']);
-    expect(sharedPlural('track.armor', 1)).toBe('Armor Slot');
-    expect(sharedJoin('cost.join')).toBe(', ');
-    // Texts already in use (here: the test setup's shipped file) are not fetched again.
+    const texts = textsFile().texts;
+    expect(sharedText('blocked.notEnoughHope')).toBe(texts['blocked.notEnoughHope']);
+    expect(sharedPlural('track.armor', 1)).toBe(texts['track.armor.one']);
+    expect(sharedPlural('track.armor', 2)).toBe(texts['track.armor.many']);
+    expect(sharedJoin('cost.join')).toBe(texts['cost.join']);
+    // Texts already in use (here: the test setup's test texts) are not fetched again.
     const fetcher = vi.fn(async () => new Response('{}'));
     await expect(installHostTexts(fetcher)).resolves.toBe(shipped);
     expect(fetcher).not.toHaveBeenCalled();

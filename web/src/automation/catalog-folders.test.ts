@@ -7,7 +7,6 @@ import {
   applyChanges, catalogSources, changesFromCombinedText, combine, combinedText, entryStem, entryTexts, LEGACY_BACKUP_SUFFIX, orderStems,
   planCategoryFolder, readCatalog, readCategoryFolder, splitSingleFile,
 } from './catalog-folders';
-import { CATALOG_DIRECTORY } from './catalog-folders';
 
 // The catalog folder layout's naming and order rules (shared with the host through the fixture), the split of an old
 // single file, and the edit-in-combined-text path the tooling uses.
@@ -29,26 +28,6 @@ describe('catalog folder naming and order (shared fixture)', () => {
 
   it('orders the entry files as the host does', () => {
     for (const example of fixture.order) expect(orderStems(example.order, example.files), JSON.stringify(example)).toEqual(example.expected);
-  });
-});
-
-describe('the maintained catalogs', () => {
-  it('are one folder per category with _category.json and one file per entry, named by the entry id', () => {
-    const sources = catalogSources(CATALOG_DIRECTORY);
-    expect(sources.map(source => [source.category, source.kind, source.ignored])).toEqual(
-      ['ancestries', 'armor', 'classes', 'communities', 'consumables', 'domain-cards', 'items', 'transformations', 'weapons'].map(name => [name, 'folder', undefined]));
-    let entries = 0;
-    for (const source of sources) {
-      const folder = readCategoryFolder(source.path);
-      expect(folder.headerText, source.category).toBeDefined();
-      const order = (JSON.parse(folder.headerText!) as { order: string[] }).order;
-      expect(folder.entries.map(entry => entry.stem), source.category).toEqual(order);
-      for (const entry of folder.entries) expect(entry.stem).toBe((entry.value as { id: string }).id);
-      expect(readdirSync(source.path).filter(name => !name.endsWith('.json')), source.category).toEqual([]);
-      entries += folder.entries.length;
-    }
-    // Catalog files are the source of truth: the GM adds entries; none of the 1,232 shipped entries may go missing.
-    expect(entries).toBeGreaterThanOrEqual(1232);
   });
 });
 

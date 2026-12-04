@@ -1,0 +1,31 @@
+{
+ "id": "test-ancestry",
+ "name": "Test Ancestry",
+ "text": "A fictional ancestry for tests.",
+ "features": [
+  {
+   "name": "Test Sturdy Frame",
+   "text": "Creation grant: one more Hit Point slot.",
+   "automation": {
+    "rules": [
+     {
+      "id": "creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "hp": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Plain Trait",
+   "text": "A feature without automation."
+  }
+ ]
+}
