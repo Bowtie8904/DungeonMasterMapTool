@@ -11,6 +11,7 @@ import { additionalBackgroundFields, backgroundFields, syncBackgroundDetails } f
 import { updateCharacterAutomation } from './persist';
 import { COMMON_BACKGROUND_FIELDS } from './data';
 import { stanceCatalog } from './creation-declarations';
+import { sharedText } from './text-catalog';
 import {
   advancementLeft, applyLevelUp, buildCharacter, classEntries, creationProblems, emptyChoices, guideFor, levelUpCards, levelUpProblems, RulesData,
   startingCards, subclassesOf, suggestedTraits, setTransformation, starterGear, startingKitItems, startingPotion, tier1, creationAllowances,
@@ -129,8 +130,8 @@ describe('character mancer rules', () => {
 
     const noKit = { ...data, items: data.items.map(e => ({ ...e, startingKit: undefined })) };
     const ch = choicesFor(CLASS);
-    expect(() => buildCharacter(noKit, ch)).toThrow('Ask the DM to restore them');
-    expect(creationProblems(noKit, ch).join(' ')).toContain('Ask the DM to restore them');
+    expect(() => buildCharacter(noKit, ch)).toThrow(sharedText('mancer.problem.noStartingKit'));
+    expect(creationProblems(noKit, ch)).toContain(sharedText('mancer.problem.noStartingKit'));
     expect(creationProblems(data, ch)).toEqual([]);
   });
 
