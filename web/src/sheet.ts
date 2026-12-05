@@ -8,7 +8,7 @@ import { CharacterSheet, emptyCharacter, normalizeSheet } from './daggerheart/da
 import { autosave, rememberLoadedCharacter, saveImportedCharacter, syncLoadedAutomationState, useSheetAction, type SheetSave } from './daggerheart/persist';
 import { refreshCharacterAutomation } from './daggerheart/persist';
 import { renderSheetView, SheetBus } from './daggerheart/view';
-import { applyLinkedActors, hostSheetOptions, type LinkedActors } from './daggerheart/online-sheet-options';
+import { applyLinkedActors, hostSheetOptions, tagTeamSheetOption, type LinkedActors } from './daggerheart/online-sheet-options';
 import { postCard } from './shared-cards';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities, type CompendiumEntry } from './daggerheart/compendium';
 import { currentSession } from './core/session';
@@ -124,6 +124,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
         await useSheetAction(changed!, { actorId, key: '', actionId: 'help', targetActorId, helpAlly });
       },
       restActors: () => (store.state?.actors ?? []).filter(a => !a.disabled && a.id !== actorId && !!a.ownerId),
+      tagTeam: tagTeamSheetOption(actorId, () => changed, () => conn.isOpen, () => store.state?.tagTeams),
       onRest: async (rest, rebase) => {
         await changed!.flush();
         await useSheetAction(changed!, { actorId, key: '', actionId: 'rest', rest },

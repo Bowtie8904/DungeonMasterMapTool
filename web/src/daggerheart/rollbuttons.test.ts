@@ -408,6 +408,15 @@ describe('cross-player roll buttons', () => {
     expect(box.queryAll('button')).toHaveLength(0);
   });
 
+  it('offers no Gain Hope on a Tag Team roll but keeps its weapon Damage button', async () => {
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
+    const { host } = hostFor({ 'actor-b': character('Bob', undefined) });
+    const box = rollButtons({ ...original, rolls: [9, 3], rewardClaimed: false, weapon: 'Test Blade',
+      source: 'attack,action,option:effect:tagteam-abc12345-1:tag-team' }, { ...host, playerId: 'player-b' } as never) as unknown as FakeElement;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(box.queryAll('button').map(button => button.text)).toEqual([sharedText('rollButtons.damage')]);
+  });
+
   it('offers critical recovery at capped Hope only when Stress is marked, and refreshes after resource edits', async () => {
     vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);

@@ -266,6 +266,8 @@ export interface ChatMessage {
   deathMoveReport?: true;
   /** DM chat page only: the read-only "Player actions (n)" summary of the players' chat buttons. */
   dmActions?: DmPlayerActions[];
+  /** The summary card of a finished or ended Tag Team Roll (posted by the host). */
+  tagTeam?: TagTeamSummary;
 }
 
 /** One player's chat action buttons on one message, as reported by `chatActions` (DM chat page only). */
@@ -386,7 +388,43 @@ export interface Countdown {
   value: number;
 }
 
+/** The action roll a Tag Team participant made, as the host linked it. */
+export interface TagTeamRoll {
+  id: number; ts: number; label: string; total: number; hope: number; fear: number;
+  outcome: 'hope' | 'fear' | 'crit'; difficulty?: number; success?: boolean; attack: boolean;
+}
+
+/** One character of a Tag Team Roll: its roll and, for an attacker, its damage roll once linked. */
+export interface TagTeamParticipant {
+  actorId: string; name: string; effectId: string; hopeClaimed: boolean;
+  roll?: TagTeamRoll;
+  damage?: { id: number; ts: number; total: number; type: 'physical' | 'magic' };
+}
+
+/** A running Tag Team Roll (map state `tagTeams`); the host owns it, the map panel shows it. */
+export interface TagTeam {
+  id: string; initiatorId: string; createdTs: number;
+  /** `standard`, or the way a source grants (`<source instance key>:<step path>`) with its name. */
+  way: { id: string; name?: string };
+  hopeSpent: number; countsLimit: boolean;
+  participants: TagTeamParticipant[];
+  /** The actor whose roll was picked, and the participant who picked it. */
+  chosen?: string; chosenBy?: string;
+  outcome?: 'hope' | 'fear' | 'crit'; success?: boolean;
+  fearAdded?: number; damageType?: 'physical' | 'magic';
+}
+
+/** The final Tag Team of a summary chat card. */
+export interface TagTeamSummary extends TagTeam {
+  ended: boolean;
+  /** The participants (actor IDs) that gained Hope. */
+  hopeGained: string[];
+  damageTotal?: number;
+}
+
 export interface GameState {
+  /** The running Tag Team Rolls; omitted by older hosts. */
+  tagTeams?: TagTeam[];
   effectTextures?: EffectTexture[];
   penWidthCells?: number;
   /** Fear tokens the GM holds (0-12); absent when the host predates the Fear counter. */
