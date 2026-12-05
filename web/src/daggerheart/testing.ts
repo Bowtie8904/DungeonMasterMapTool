@@ -49,12 +49,12 @@ export function applyTestingBuild(d: RulesData, c: CharacterSheet, build: Testin
   if (traitValues && c.traits.some(t => !Number.isSafeInteger(traitValues[t.name]))) problems.push('Enter a whole number for each trait.');
   if (problems.length) throw new Error(problems.join(' '));
   const b = structuredClone(build);
-  const traits = suggestedTraits(guideFor(b.className));
+  const traits = suggestedTraits(guideFor(d, b.className));
   if (c.testingBuild) for (const trait of c.traits) traits[trait.name] = trait.mod;
   if (traitValues) for (const trait of c.traits) traits[trait.name] = traitValues[trait.name];
   const choices = {
     ...emptyChoices(), ...b, name: c.name, pronouns: c.pronouns,
-    primary: guideFor(b.className).primary, armor: guideFor(b.className).armor,
+    primary: guideFor(d, b.className).primary, armor: guideFor(d, b.className).armor,
     experiences: ['Testing experience', 'Testing background'],
     experienceBonusIndex: 0,
     traits,

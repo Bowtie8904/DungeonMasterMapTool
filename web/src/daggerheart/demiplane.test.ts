@@ -1,14 +1,13 @@
 // Demiplane import: a saved Demiplane build replayed with the local rules over the test catalogs. The fixture names test entries
 // (classes, subclasses, ancestries, community, equipment, items) and test-owned level cards; class guidance comes from the
-// importer's own CLASS_GUIDES table, which is keyed by class name.
+// class entry's `guide` (the test class has none; "Test Guided Class" lends it one).
 import { describe, expect, it } from 'vitest';
 import { recreateDemiplane, DemiplaneAncestryChoiceRequired, DemiplaneCharacter, DemiplaneSelection } from './demiplane';
 import { derivedStats } from './engine';
 import { stanceCatalog } from './creation-declarations';
 import { RulesData, shortSubclass, subclassStageOf } from './rules';
-import { CLASS_GUIDES } from './guide';
 import { COMMON_BACKGROUND_FIELDS, normalizeSheet, TRAIT_ORDER } from './data';
-import type { CompendiumEntry } from './compendium';
+import type { ClassGuideData, CompendiumEntry } from './compendium';
 import { testCatalog, testEntry, testRulesData } from '../test-support/test-catalogs';
 import { sharedPlural } from './text-catalog';
 
@@ -51,17 +50,13 @@ const data: RulesData = {
 };
 const items = testCatalog('items').entries;
 
-/** A guided class of CLASS_GUIDES with suggested traits and at least three background and two connection questions. */
-const GUIDE = Object.keys(CLASS_GUIDES).find(name => CLASS_GUIDES[name].traits
-  && CLASS_GUIDES[name].background.length >= 3 && CLASS_GUIDES[name].connections.length >= 2)!;
-const guide = CLASS_GUIDES[GUIDE];
+/** A test guide with suggested traits, three background and two connection questions. */
+const guide = entry('classes', 'test-guided-class').guide as Required<ClassGuideData>;
 
-/** The rules data with the test class renamed (its subclasses follow), and the source's class selection renamed with it. */
-function renamed(name: string, source: DemiplaneCharacter, classes = data.classes): RulesData {
-  const copy = structuredClone(classes);
-  copy.find(e => e.kind === 'class' && e.name === CLASS.name)!.name = name;
-  copy.filter(e => e.parent === CLASS.name).forEach(e => { e.parent = name; });
-  source.engines.find(e => e.key === 'class')!.args.name = name;
+/** The rules data with the test class carrying that guide. */
+function guidedData(): RulesData {
+  const copy = structuredClone(data.classes);
+  copy.find(e => e.kind === 'class' && e.name === CLASS.name)!.guide = structuredClone(guide);
   return { ...data, classes: copy };
 }
 
@@ -176,7 +171,7 @@ function multiclassFixture(key: string, extra: Record<string, unknown> = {}): De
 describe('Demiplane reconstruction', () => {
   it('maps saved pronouns, appearance, notes and ordered question answers into Details and creation choices', () => {
     const source = fixture(3);
-    const guided = renamed(GUIDE, source);
+    const guided = guidedData();
     const field = (name: string, value: string) => source.engines.push({ name, key: name, args: {}, value });
     field('character_details_pronoun', 'he/him');
     field('character_details_eyes', 'Emeralds holding a glint of mischief');
@@ -194,7 +189,7 @@ describe('Demiplane reconstruction', () => {
     expect(c.description).toMatchObject({ Pronouns: 'he/him', Eyes: 'Emeralds holding a glint of mischief',
       Attire: 'Red cloth and leather tunic', Physique: 'Tall', 'Skin / Fur': 'Chestnut and cream', Attitude: 'Mischievous' });
     const plain = fixture(3);
-    expect(Object.keys(c.description)).toEqual(Object.keys(recreateDemiplane(plain, renamed(GUIDE, plain), items).character.description));
+    expect(Object.keys(c.description)).toEqual(Object.keys(recreateDemiplane(plain, guidedData(), items).character.description));
     expect(c.description).not.toHaveProperty('Body');
     expect(c.description).not.toHaveProperty('Color');
     expect(c.otherDetails).toBe('A wandering storyteller.');
@@ -229,7 +224,7 @@ describe('Demiplane reconstruction', () => {
   });
 
   it('preserves saved question wording and uses numbered labels when no verified guide exists', () => {
-    expect(CLASS_GUIDES[CLASS.name]).toBeUndefined();
+    expect(CLASS.guide).toBeUndefined();
     const source = fixture(1);
     source.engines.push(
       { name: 'character_details_background-question-2--answer', key: 'answer', args: {}, value: 'Free him from this weapon' },
@@ -448,10 +443,10 @@ describe('Demiplane reconstruction', () => {
 
   it('uses suggested class traits and then replays level-up increases, ignoring inactive manual choices', () => {
     const source = fixture(2);
-    const guided = renamed(GUIDE, source);
+    const guided = guidedData();
     source.engines.push({ name: 'use-suggested-traits', key: 'suggested', args: { parentEngine: 'class' }, value: 1 });
     const { character: c, issues } = recreateDemiplane(source, guided, items);
-    const suggested = guide.traits!;
+    const suggested = TRAIT_ORDER.map(trait => guide.traits[trait]!);
     expect(c.mancer?.choices?.traits).toEqual(Object.fromEntries(TRAIT_ORDER.map((trait, i) => [trait, suggested[i]])));
     // Level 2 raises Presence and Instinct.
     expect(c.traits.map(t => t.mod)).toEqual(TRAIT_ORDER.map((trait, i) => suggested[i] + (trait === 'Presence' || trait === 'Instinct' ? 1 : 0)));

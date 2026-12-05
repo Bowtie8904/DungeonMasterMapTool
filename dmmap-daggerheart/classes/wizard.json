@@ -10,6 +10,32 @@
  "text": "As a wizard, you’ve become familiar with the arcane through the relentless study of grimoires and other tools of magic.",
  "startingHp": 5,
  "startingEvasion": 11,
+ "guide": {
+  "traits": {
+   "Agility": -1,
+   "Strength": 0,
+   "Finesse": 0,
+   "Instinct": 1,
+   "Presence": 1,
+   "Knowledge": 2
+  },
+  "primary": "greatstaff",
+  "armor": "leather-armor",
+  "classItems": [
+   "A book you’re trying to translate",
+   "a tiny, harmless elemental pet"
+  ],
+  "background": [
+   "What responsibilities did your community once count on you for? How did you let them down?",
+   "You've spent your life searching for a book or object of great significance. What is it, and why is it so important to you?",
+   "You have a powerful rival. Who are they, and why are you so determined to defeat them?"
+  ],
+  "connections": [
+   "What favor have I asked of you that you're not sure you can fulfill?",
+   "What weird hobby or strange fascination do we both share?",
+   "What secret about yourself have you entrusted only to me?"
+  ]
+ },
  "features": [
   {
    "name": "Not This Time",

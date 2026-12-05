@@ -658,6 +658,7 @@ final class CatalogFiles {
                         for (JsonNode field : fields) valid &= field.isTextual() && !field.asText().isBlank();
                         if (!valid) throw new Rejected(400, "backgroundFields must be a list of non-empty text labels.");
                     }
+                    if (entry.has("guide")) ClassGuideCheck.validate(entry.path("guide"));
                 } else {
                     text(entry, "", "parent"); oneOf(entry, "", "stage", "foundation", "specialization", "mastery");
                 }

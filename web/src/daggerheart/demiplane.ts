@@ -4,10 +4,9 @@ import { derivedStats, syncDerived } from './engine';
 import { sharedPlural } from './text-catalog';
 import { syncAutomationState } from './automation-state';
 import { stanceCatalog } from './creation-declarations';
-import { CLASS_GUIDES } from './guide';
 import { backgroundFields, characterBackgroundFields, syncBackgroundDetails } from './background';
 import {
-  applyLevelUp, buildCharacter, creationAllowances, emptyChoices, levelUpProblems, RulesData,
+  applyLevelUp, buildCharacter, creationAllowances, emptyChoices, findClass, guideTraits, levelUpProblems, RulesData,
   shortSubclass, traitsValid,
 } from './rules';
 
@@ -193,7 +192,7 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
     ['trait-selection-value-1-second', 1], ['trait-selection-value-neg-1', -1]] as const;
   const useSuggested = scalar('use-suggested-traits');
   if (useSuggested === 1 || useSuggested === true) {
-    const values = CLASS_GUIDES[ch.className]?.traits;
+    const values = guideTraits(findClass(data, ch.className)?.guide);
     if (!values) throw new Error(`Starting traits: the suggested allocation for "${ch.className}" is not supported. Nothing was imported.`);
     TRAIT_ORDER.forEach((name, i) => { ch.traits[name] = values[i]; });
     manualTraits.forEach(([field]) => scalar(field));
@@ -234,8 +233,8 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
       answer: detailText(`${prefix}${i}--answer`),
     }));
   };
-  ch.background = questions('background', CLASS_GUIDES[ch.className]?.background ?? []);
-  ch.connections = questions('connection', CLASS_GUIDES[ch.className]?.connections ?? []);
+  ch.background = questions('background', findClass(data, ch.className)?.guide?.background ?? []);
+  ch.connections = questions('connection', findClass(data, ch.className)?.guide?.connections ?? []);
   ch.description = detailText('character_details_description');
   const description: Record<string, string> = {};
   for (const [field, label] of [

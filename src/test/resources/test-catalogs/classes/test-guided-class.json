@@ -1,0 +1,45 @@
+{
+ "id": "test-guided-class",
+ "name": "Test Guided Class",
+ "kind": "class",
+ "domains": [
+  "Codex",
+  "Sage"
+ ],
+ "text": "A fictional class with creation guidance.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "guide": {
+  "traits": {
+   "Agility": 1,
+   "Strength": 0,
+   "Finesse": -1,
+   "Instinct": 2,
+   "Presence": 0,
+   "Knowledge": 1
+  },
+  "primary": "test-blade",
+  "secondary": "test-starter-shield",
+  "armor": "test-armor",
+  "classItems": [
+   "a test keepsake",
+   "A second test keepsake"
+  ],
+  "background": [
+   "Test background question one?",
+   "Test background question two?",
+   "Test background question three?"
+  ],
+  "connections": [
+   "Test connection question one?",
+   "Test connection question two?"
+  ]
+ },
+ "features": [
+  {
+   "name": "Test Guided Class Feature",
+   "text": "A feature without automation.",
+   "type": "class"
+  }
+ ]
+}
