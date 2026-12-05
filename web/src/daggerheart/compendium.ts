@@ -1,6 +1,6 @@
 // Compendium data (dmmap-daggerheart files served by the host) and helpers that move entries onto a sheet.
 
-import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon } from './data';
+import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon, type TraitName } from './data';
 import type { Automation } from '../automation/schema';
 import { dmSheetAuthorization, hostFetch } from '../api';
 import { loadCompendiumFile, type CatalogProblem } from './catalog-loader';
@@ -46,13 +46,32 @@ export interface CompendiumEntry {
   startingEvasion?: number;
   /** Optional narrative fields added to the shared character background fields. */
   backgroundFields?: string[];
+  /** Character creation guidance of a class (resolved by guideFor in rules.ts). */
+  guide?: ClassGuideData;
   spellcastTrait?: string;
   /** Basic gear offered at character creation (weapons and armor). */
   starter?: boolean;
   /** Part of the starting kit every new character gets (items). */
   startingKit?: boolean;
+  /** The Character Mancer's starting potion for this potion choice (consumables). */
+  startingPotion?: 'health' | 'stamina';
   /** Other spellings of the name the Demiplane import also accepts for equipment (matched after the exact name). */
   aliases?: string[];
+}
+
+/**
+ * The `guide` of a class entry: suggested traits by name, starting gear by catalog id (`primaryGranted` suggests the weapon the
+ * class's own `generatedWeapon` step grants instead of `primary`), class items and question prompts. Every field is optional.
+ */
+export interface ClassGuideData {
+  traits?: Partial<Record<TraitName, number>>;
+  primary?: string;
+  primaryGranted?: boolean;
+  secondary?: string;
+  armor?: string;
+  classItems?: string[];
+  background?: string[];
+  connections?: string[];
 }
 
 export interface CompendiumFile {

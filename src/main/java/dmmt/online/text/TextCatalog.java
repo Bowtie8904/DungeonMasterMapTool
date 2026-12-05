@@ -25,7 +25,7 @@ import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 /**
- * Task TX2a: the shared player-visible texts file {@code texts.json} at the root of the catalog folder ({@code dmmap-daggerheart}).
+ * The shared player-visible texts file {@code texts.json} at the root of the catalog folder ({@code dmmap-daggerheart}).
  * Mirrors {@code web/src/daggerheart/text-catalog.ts}; the browser reads the same file from {@code GET /api/texts}. Format
  * (docs/DAGGERHEART_DATA.md, "Shared texts"):
  * <pre>{"format": "dmmap-daggerheart-texts", "version": 1, "texts": {"&lt;key&gt;": "&lt;template&gt;", ...}}</pre>
@@ -33,8 +33,8 @@ import java.util.regex.Pattern;
  * braces, as in {@link TextTemplates#format}); a plural key {@code k} is stored as {@code k.one} (for exactly 1) and
  * {@code k.many}; a join key holds a separator used verbatim (may be empty, no placeholders). Every key the code knows
  * ({@link #KEYS}) must be present, no other key may be, and each template may use only its key's placeholders. A malformed file
- * or a missing or malformed key is an error: the host refuses to start hosting, it never falls back to wording in code. Task
- * TX2c: a catalog folder without the file gets a copy of the shipped one when hosting starts ({@link #ensureFile}), and every
+ * or a missing or malformed key is an error: the host refuses to start hosting, it never falls back to wording in code.
+ * A catalog folder without the file gets a copy of the shipped one when hosting starts ({@link #ensureFile}), and every
  * host phrase is read from {@link #current()}.
  */
 public final class TextCatalog {
@@ -209,7 +209,7 @@ public final class TextCatalog {
         return new TextCatalog(texts, keys, bytes);
     }
 
-    // ---- Task TX2c: the texts in use ----
+    // ---- The texts in use ----
 
     /** The classpath copy of the shipped texts file, packaged from {@code dmmap-daggerheart/texts.json} (pom.xml resources). */
     public static final String SHIPPED_RESOURCE = "/daggerheart/" + FILE;
@@ -218,7 +218,7 @@ public final class TextCatalog {
     private static TextCatalog shipped;
 
     /**
-     * Task TX2c: the hosting session's texts, read once when hosting starts ({@link #forHosting}) and served unchanged by
+     * The hosting session's texts, read once when hosting starts ({@link #forHosting}) and served unchanged by
      * {@code GET /api/texts}, so every page and the host use the same texts for the whole session; an edit of the file or another
      * catalog folder counts from the next hosting start. Set by OnlineSessionServer.
      */

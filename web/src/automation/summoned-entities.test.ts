@@ -82,10 +82,10 @@ describe('summons', () => {
     const { ctx, source } = v2(summoner('theurgy', 8, [2, 1, 3, 0]));
     const request = { ...summonPools(ctx, source), perAction: 4 };
     for (const [additions, problem] of <[Record<string, number>, string | null][]>[[{}, null], [{ 'summoner-circle-1': 1 }, null],
-      [{ 'summoner-circle-4': 2 }, sharedText('blocked.summon.poolSpace', { label: 'Fourth Circle', amount: 1, name: 'Divine Manifestation' })], [{ 'summoner-circle-1': 1.5 }, 'Enter whole numbers of Entities.'],
-      [{ 'summoner-circle-1': -1 }, 'Enter whole numbers of Entities.'], [{ 'summoner-circle-2': 3 }, totalProblem(8, 2)],
+      [{ 'summoner-circle-4': 2 }, sharedText('blocked.summon.poolSpace', { label: 'Fourth Circle', amount: 1, name: 'Divine Manifestation' })], [{ 'summoner-circle-1': 1.5 }, sharedText('blocked.summon.wholeNumbers')],
+      [{ 'summoner-circle-1': -1 }, sharedText('blocked.summon.wholeNumbers')], [{ 'summoner-circle-2': 3 }, totalProblem(8, 2)],
       [{ 'summoner-circle-1': 2, 'summoner-circle-2': 1 }, totalProblem(8, 2)],
-      [{ 'summoner-circle-9': 1 }, 'That circle is not unlocked.']])
+      [{ 'summoner-circle-9': 1 }, sharedText('blocked.summon.notUnlocked')]])
       expect(summonProblem(request, byPool(additions)), JSON.stringify(additions)).toBe(problem);
     const fullV2 = v2(summoner('theurgy', 3, [1, 1, 1, 0]));
     const fullRequest = { ...summonPools(fullV2.ctx, fullV2.source), perAction: 1 };
@@ -137,7 +137,7 @@ describe('summons', () => {
     expect(result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'interaction', message: sharedPlural('blocked.summon.perAction', 2, { amount: 2 }) }] });
     const none = v2(two, () => ({}));
     expect(await runRule(none.ctx, none.source, 'action-summon'))
-      .toMatchObject({ status: 'failed', diagnostics: [{ message: 'Choose at least one Entity to summon.' }] });
+      .toMatchObject({ status: 'failed', diagnostics: [{ message: sharedText('blocked.summon.none') }] });
   });
 
   it('commits a summon as one run per source, so each part is checked as its own source', async () => {

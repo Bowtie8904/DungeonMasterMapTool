@@ -2762,9 +2762,8 @@ v1 dialog's section that saves missing stance choices for an existing character 
 **Demiplane aliases.** A catalog entry may list `aliases` (other spellings of its name). The import matches equipment by its exact name
 first and then by an alias, case, spacing and apostrophe-insensitively, as it matched names before; the ambiguity refusal (two entries for
 one spelling) is unchanged. `aliases` is declared on the catalog entry in the shared JSON Schema (at most 32 nonblank names, checked by both
-validators, fixtures `RD5: ...aliases`). v1 hard-coded "50ft of rope" for "50 feet of rope"; that spelling still matches when no entry lists
-it, and the catalog's own `aliases` for the rope entry is a separate data change (pending the owner's approval). Nothing else in the
-import changed.
+validators, fixtures `RD5: ...aliases`). The import knows no spelling of its own: the shipped rope entry lists "50ft of rope" in its
+`aliases`, and an entry without that alias does not match it.
 
 **`Step.itemId` (named blocker).** The only producer of a step `{op: "inventory", itemId}` is the host's foraged-item claim of a rest, a
 v1-shaped chat benefit it builds itself; no catalog authors it, and the v2 forage (`restConfig`, RD1) already commits through the host.

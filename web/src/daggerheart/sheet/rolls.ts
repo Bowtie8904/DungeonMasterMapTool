@@ -278,8 +278,8 @@ export class SheetRolls {
     const dice = request.count === 0 ? '0' : request.sides === undefined ? String(request.count)
       : `${request.count}d${request.sides}${request.keep === undefined ? '' : `kh${request.keep}`}`;
     const base = request.base?.value ?? 0;
-    // A roll tagged for a feature action is marked as a plain roll (`PLAIN_ROLL_TAG`), which the card-named roll contexts
-    // (rollbuttons.ts rollContext) leave alone.
+    // A roll tagged for a feature action is marked as a plain roll (`PLAIN_ROLL_TAG`): neither a duality nor a damage roll,
+    // so rollbuttons.ts rollContext gives it no roll context.
     const plainTags = actionTag.length ? [...actionTag, PLAIN_ROLL_TAG] : actionTag;
     const post = () => this.send(plainTags.join(','), undefined, rollSource, undefined, { tags: plainTags, ...(rollSource && { rollSource }) })({
       label: request.label.slice(0, 80), expression: `${base}+${dice}`, ...consequence,

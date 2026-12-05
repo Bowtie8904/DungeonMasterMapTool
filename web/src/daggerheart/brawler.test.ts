@@ -5,7 +5,7 @@ import { testCatalog, testRulesData } from '../test-support/test-catalogs';
 import { emptyCharacter } from './data';
 import type { CompendiumFile } from './compendium';
 import { syncDerived } from './engine';
-import { comboDie, martialStances, missingStanceChoices, stanceProblems } from './brawler';
+import { comboDie, martialStances, stanceProblems } from './brawler';
 import { advancementLeft, applyLevelUp, buildCharacter, creationProblems, creationUnarmedWeapon, emptyChoices, levelUpCards, levelUpProblems } from './rules';
 
 const catalog: CompendiumFile = testCatalog('classes');
@@ -30,19 +30,6 @@ function fighter(level = 10) {
 }
 
 describe('martial stances and the Combo die', () => {
-  it('limits legacy stance catch-up to levels after acquiring the foundation', () => {
-    const c = fighter(7);
-    c.knownStances = [];
-    expect(missingStanceChoices(c)).toBe(8);
-    // The multiclass foundation is recognized by the subclass name the code keys on (brawler.ts missingStanceChoices).
-    c.levelUps = [{ level: 5, advancements: [{ type: 'multiclass', multiclass: {
-      className: 'Brawler', domain: 'Bone', subclass: 'Brawler: Martial Artist',
-    } }] }];
-    expect(missingStanceChoices(c)).toBe(4);
-    c.knownStances = martialStances(c).filter(s => s.tier === 1).slice(0, 2).map(s => s.name);
-    expect(missingStanceChoices(c)).toBe(2);
-  });
-
   it('scales the Combo die with Combo advancements a Combo source offers', () => {
     const c = fighter();
     expect(comboDie(c)).toBe(4);

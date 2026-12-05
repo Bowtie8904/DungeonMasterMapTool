@@ -78,11 +78,11 @@ visible diagnostic (see [old version-1 automation](#old-version-1-automation)).
 | armor | `tier`, `armor {score, major, severe}`, `feature`, `automation`, `starter` |
 | weapons | `weapon {slot, trait, range, damage {dice, bonus, type}, burden}`, `feature`, `automation`, `starter` |
 | domain-cards | `cardType`, `domain`, `level`, `recall`, `text`, `automation`; grimoires also `spells[] {name, text, automation}` |
-| classes | `kind` class/subclass, `domains`, `features[]`; classes: `startingHp`, `startingEvasion`; subclasses: `parent`, `stage`, `spellcastTrait` |
+| classes | `kind` class/subclass, `domains`, `features[]`; classes: `startingHp`, `startingEvasion`, `backgroundFields`, `guide` ([class guide](#class-guide-guide)); subclasses: `parent`, `stage`, `spellcastTrait` |
 | ancestries, communities, transformations | `features[]` |
-| consumables, items | `rarity`, `text`, `automation`; items also `startingKit`, `pairedWeapon` |
+| consumables, items | `rarity`, `text`, `automation`; items also `startingKit`, `pairedWeapon`; consumables also `startingPotion` |
 
-`starter: true` (weapons, armor) marks the basic gear the Character Mancer offers. `startingKit: true` (items) marks the starting kit (see [rules that come from data](#rules-that-come-from-data-not-names)).
+`starter: true` (weapons, armor) marks the basic gear the Character Mancer offers. `startingKit: true` (items) marks the starting kit and `startingPotion` (consumables) the starting potions (see [rules that come from data](#rules-that-come-from-data-not-names)).
 
 Items can declare `pairedWeapon: "<weapon entry id>"`; the weapon declares the reciprocal
 `pairedItem: "<item entry id>"`. Each owned item quantity unit has one weapon in active/carried
@@ -121,11 +121,46 @@ The derived `equipmentLight` is separate from a token's manual `light`, follows 
 saved with the map and included in effective lights. These optional additive fields preserve
 existing Online Play and DM Link compatibility versions; older hosts ignore the new settings.
 
-Class-guide keepsakes are matched to `items.json` by name (case-insensitive; curly and straight apostrophes
-are equivalent). Items includes the SRD 2 keepsakes for every guided class, including Assassin, Brawler,
-Warlock and Witch; keep those names when editing so Mancer and Demiplane grants stay catalog-backed.
-The Mancer's suggested equipment uses catalog entries by name, except Brawler's Strike, which comes from
-the class feature's `generatedWeapon` step and requires no other active weapons.
+### Class guide (`guide`)
+
+A class entry (`kind: "class"`) can carry the creation guidance the Character Mancer, the DM's testing build and the
+Demiplane import offer for it. Every field is optional:
+
+```json
+"guide": {
+ "traits": { "Agility": 0, "Strength": -1, "Finesse": 0, "Instinct": 2, "Presence": 1, "Knowledge": 1 },
+ "primary": "casting-dagger",
+ "secondary": "rune-shield",
+ "armor": "mage-robes",
+ "classItems": [ "A small, harmless pet", "a scrying stone" ],
+ "background": [ "Who from your community feared your magical craft? ..." ],
+ "connections": [ "What do you typically come to me for advice about?" ]
+}
+```
+
+- **`traits`**: the suggested trait allocation, by trait name (a trait left out counts as 0). The Mancer preselects it, the
+  testing build starts from it, and the Demiplane import uses it when the build chose "use suggested traits" (without it the
+  import refuses such a build).
+- **`primary`**, **`secondary`**, **`armor`**: the suggested starting weapons and armor as **entry ids** of the weapons and armor
+  catalogs. The Mancer lists the suggestion first and marks it, showing the referenced entry's name; the testing build equips the
+  primary weapon and armor. An id that names no entry suggests nothing. **`primaryGranted: true`** instead suggests the weapon the
+  class's own `generatedWeapon` step grants (the Brawler's Brawler's Strike): the testing build uses it, and the Mancer, which
+  offers only catalog weapons, marks nothing. Use `primary` or `primaryGranted`, not both.
+- **`classItems`**: the class items the Mancer offers, shown with a capital first letter. A chosen item is matched to an
+  items entry by name (case-insensitive; curly and straight apostrophes are equivalent) and granted as that entry, otherwise it
+  is a plain class item; keep the names of the items entries in step so the grant stays catalog-backed.
+- **`background`**, **`connections`**: the question prompts the Mancer fills in. The Demiplane import uses them for questions
+  whose wording the saved build does not include.
+
+Whatever a guide leaves out, and the whole guide of a class without one, comes from the **generic guidance**: the class items
+and questions are the shared texts `guide.classItem`, `guide.background.1`-`3` and `guide.connection.1`-`3` of `texts.json`,
+the suggested traits a fixed allocation in the code (`GENERIC_TRAITS` in `web/src/daggerheart/guide.ts`), which is also the
+Mancer's allocation before a class is chosen. The import never uses the generic guidance.
+
+The host refuses a `guide` that is not a group, has an unknown field, gives a trait that is not one of the six or not a
+whole number, gear that is not an entry id, a `primaryGranted` that is not `true` or `false`, `primaryGranted: true` together
+with `primary`, or lists that are not lists of nonblank texts (`ClassGuideCheck`). It does not check that the gear ids exist,
+since a category is validated on its own.
 
 ## Item artwork
 
@@ -654,6 +689,12 @@ new entry with the same data behaves the same:
 - **The starting kit** (`startingKit: true` on an item). The Character Mancer gives every new character one of each flagged
   item (in the shipped data: Torch, 50 feet of rope, Basic supplies). Renaming, adding or removing a flagged item changes the kit;
   the Mancer refuses to build a character while no item is flagged. Copies made with "save as new" drop the flag.
+- **The starting potion** (`startingPotion: "health"` or `"stamina"` on a consumable). The Character Mancer's potion choice
+  gives one of the first consumable flagged with that choice (in the shipped data: Minor Health Potion, Minor Stamina Potion);
+  without one, the character gets no potion. Copies made with "save as new" drop the flag.
+- **The class guide** (`guide` on a class entry). The suggested traits, gear, class items and questions of creation come from
+  the class's own entry, with gear referenced by entry id (see [class guide](#class-guide-guide)); a renamed class keeps its
+  guidance, and a class without a guide gets the generic guidance.
 
 ## Saved automation state
 

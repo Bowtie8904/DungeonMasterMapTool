@@ -178,10 +178,11 @@ describe('death-move dialogs', () => {
     const c = emptyCharacter('Aria');
     c.hp.on = c.hp.slots = 6;
     const submit = vi.fn().mockRejectedValue(new Error('Already resolved'));
-    openDeathRecovery(r, c, { deathResult: { outcome: 'fear', undying: true, claimed: false } } as RollMessage, submit);
+    openDeathRecovery(r, c, { deathResult: { outcome: 'fear', undying: true, claimed: false,
+      undyingTexts: { title: 'Stay', confirm: 'Confirm Stay', description: 'Permanently mark one HP ({before} to {after}).' } } } as RollMessage, submit);
     const box = r as unknown as Element;
-    expect(box.text).toContain('can never be healed');
-    await box.all('button').find(b => b.text === "Confirm Won't Stay Dead")!.fire('click');
+    expect(box.text).toContain('Permanently mark one HP (0 to 1).');
+    await box.all('button').find(b => b.text === 'Confirm Stay')!.fire('click');
     expect(submit).toHaveBeenCalledWith({ undying: true });
     expect(box.text).toContain('Already resolved');
   });

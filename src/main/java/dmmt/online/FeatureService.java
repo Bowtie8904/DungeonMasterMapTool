@@ -183,7 +183,7 @@ final class FeatureService extends SessionService {
         int armorMarked;
         final int hp;
         int fearGrant = 0;
-        String fearSource = "Octarine Brace";
+        String fearSource = "";
         boolean special = false;
         /** A copy of the sheet before, on which the mitigations' uses are paid. */
         final ObjectNode paidLimits;
@@ -311,7 +311,7 @@ final class FeatureService extends SessionService {
             throw new IllegalArgumentException("This mitigation requires Armor Slots to reduce the damage to nothing.");
         if (option.has("giveFear")) {
             damage.fearGrant += option.path("giveFear").asInt();
-            damage.fearSource = option.path("label").asText(damage.fearSource);
+            damage.fearSource = option.path("label").asText();
             damage.special = true;
         }
         if (option.has("clearStress")) damage.special = true;

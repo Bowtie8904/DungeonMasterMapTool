@@ -138,6 +138,11 @@ Builds a sample character (`daggerheart/testing.ts`) of the chosen class and lev
 real runtime (`runRule`, roll and damage dialog previews) in a sandbox, and renders the player's view, a chat preview
 and a trace of which conditions passed and what each step did.
 
+The four sample characters (`entry-editor/test-samples.ts`) are editor configuration, not game rules: each names a class,
+subclass, ancestry, community, weapon and armor of the shipped catalogs as its starting choice. A name the loaded catalogs do
+not have falls back to the first fitting entry (the first class, the first ancestry, the first weapon and armor of the sample's
+tier), so a DM's catalog without those entries still gets a sample; the panel's controls change the class, level and weapon.
+
 Behaviours for other characters' rolls (after-roll rules with audience `ally`, `otherPlayer` or `any`) are tried on a
 roll of a sample ally: the next sample character, built the same way without the entry. When the entry only reacts to
 other characters' rolls, the ally makes the roll in chat; when it reacts to both, "Who rolls" picks the character or

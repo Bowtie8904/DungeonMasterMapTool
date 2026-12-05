@@ -1,6 +1,7 @@
 import { CharacterSheet, TraitName } from './data';
 import type { CompendiumFile } from './compendium';
 import { isTransformationEffect, transformationLabel } from './engine';
+import { sharedText } from './text-catalog';
 import { formSteps } from '../automation/runtime';
 import { isAutomation, type FormStep } from '../automation/schema';
 
@@ -30,7 +31,7 @@ export function canCastDomain(c: CharacterSheet): boolean {
   return !c.effects.some(isTransformationEffect);
 }
 
-/** The blocker of a domain spell while transformed: "Cannot cast domain spells in <label>". */
+/** The blocker of a domain spell while transformed (`sheet.blocked.transformedDomainSpell`, naming the form). */
 export function domainCastBlocker(c: CharacterSheet): string | null {
-  return canCastDomain(c) ? null : `Cannot cast domain spells in ${transformationLabel(c)}`;
+  return canCastDomain(c) ? null : sharedText('sheet.blocked.transformedDomainSpell', { form: transformationLabel(c) ?? '' });
 }

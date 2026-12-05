@@ -10,6 +10,32 @@
  "text": "As a guardian, you run into danger to protect your party, keeping watch over those who might not survive without you there.",
  "startingHp": 7,
  "startingEvasion": 9,
+ "guide": {
+  "traits": {
+   "Agility": 1,
+   "Strength": 2,
+   "Finesse": -1,
+   "Instinct": 0,
+   "Presence": 1,
+   "Knowledge": 0
+  },
+  "primary": "battleaxe",
+  "armor": "chainmail-armor",
+  "classItems": [
+   "A totem from your mentor",
+   "a secret key"
+  ],
+  "background": [
+   "Who from your community did you fail to protect, and why do you still think of them?",
+   "You've been tasked with protecting something important and delivering it somewhere dangerous. What is it, and where does it need to go?",
+   "You consider an aspect of yourself to be a weakness. What is it, and how has it affected you?"
+  ],
+  "connections": [
+   "How did I save your life the first time we met?",
+   "What small gift did you give me that you notice I always carry with me?",
+   "What lie have you told me about yourself that I absolutely believe?"
+  ]
+ },
  "features": [
   {
    "name": "Frontline Tank",

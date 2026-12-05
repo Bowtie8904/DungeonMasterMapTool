@@ -129,7 +129,8 @@ describe('an armor.cleared rule run by every Armor clear', () => {
       const sheets = [plain, ARMOR].map(holder => { const c = baseSheet(random(300 + run)); wear(c, holder); return c; });
       const armor = sheets[0].armorTrack.on;
       const results = sheets.map(c => resolveRest(c, 'short', [{ move: availableMoves(c, 'short').find(move => move.id === 'repair')!.id }], {}, dice(40 + run)));
-      const requested = Number(/= (\d+)\)$/.exec(results[0].lines[0])![1]);
+      // Test texts word the repair line as "rest.line.repair {cleared} {dice} {roll} {bonus}".
+      const requested = Number(/^rest\.line\.repair \d+ \S+ (\d+)/.exec(results[0].lines[0])![1]);
       const line = expectedOverflow(sheets[0], requested, armor - sheets[0].armorTrack.on);
       expect(results[1].lines, `rest ${run}`).toEqual([...results[0].lines, ...line ? [line] : []]);
       expect(state(sheets[1])).toEqual(state(sheets[0]));

@@ -24,12 +24,12 @@ describe('formatText', () => {
 
 describe('damageRollLabel', () => {
   it.each([
-    ['Successful Test Push', 'Successful Test Push damage'],
+    ['Successful Test Push', sharedText('damage.rollLabel', { label: 'Successful Test Push' })],
     ['Successful Test Bolt: damage', 'Successful Test Bolt: damage'],
     ['Test Spike: mark a Stress, roll d10 damage', 'Test Spike: mark a Stress, roll d10 damage'],
     ['Test Drain: roll d12+4 damage (once per long rest)', 'Test Drain: roll d12+4 damage (once per long rest)'],
     ['Damage', 'Damage'],
-    ['Test Blade', 'Test Blade damage'],
+    ['Test Blade', sharedText('damage.rollLabel', { label: 'Test Blade' })],
   ])('labels %s without redundant damage', (label, expected) => {
     expect(damageRollLabel(label)).toBe(expected);
   });

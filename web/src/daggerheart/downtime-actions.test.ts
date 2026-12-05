@@ -80,7 +80,7 @@ describe('downtime actions in the rest dialog', () => {
     const r = resolveRest(c, 'short', [{ move: move.id }]);
     expect(r.lines).toEqual([ruleLine(nameOf(REPAIR), ruleLabel(REPAIR, 'action-repair'), sharedText('report.effect.ended', { effect: 'Test Cracked' }))]);
     expect(c.effects.some(effect => effect.name === 'Test Cracked')).toBe(false);
-    expect(() => resolveRest(c, 'short', [{ move: move.id }])).toThrow('that move is not available');
+    expect(() => resolveRest(c, 'short', [{ move: move.id }])).toThrow(sharedText('rest.blocked.moveUnavailable', { slot: sharedText('rest.slot.move', { number: 1 }) }));
   });
 
   it('lists and runs the downtime actions of an active effect (the hook of a party grant)', () => {

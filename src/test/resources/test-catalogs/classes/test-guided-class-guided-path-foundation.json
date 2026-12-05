@@ -1,0 +1,20 @@
+{
+ "id": "test-guided-class-guided-path-foundation",
+ "name": "Test Guided Class: Guided Path",
+ "kind": "subclass",
+ "domains": [
+  "Codex",
+  "Sage"
+ ],
+ "text": "A fictional subclass of the guided class.",
+ "parent": "Test Guided Class",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Test Guided Foundation Feature",
+   "text": "A feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}

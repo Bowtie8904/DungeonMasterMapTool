@@ -250,12 +250,11 @@ describe('a use restore after a plain roll of Hope dice', () => {
     expect(request.operations).toEqual([{ type: 'restoreUse', source: src.key, holder: ALLY, key: 'v2:card-9/source', used: 1, name: 'Second Wind', actorName: 'Ally' }]);
   });
 
-  // rollContext keys this on the card name Invigoration (a name-keyed rule of daggerheart/rollbuttons.ts), so this test names it.
-  it('an Invigoration plain roll is no roll context, while a roll of the same tag without the plain-roll tag is', () => {
-    const TAG = 'featureAction:card:Invigoration:restore';
+  it('a feature action\'s chat roll of plain dice is no roll context, with or without the plain-roll tag', () => {
+    const TAG = `featureAction:card:${RESTORE.name}:restore`;
     const roll = (source: string) => ({ id: 1, ts: 1, from: 'P', fromId: 'p', actorId: 'pc-1', expression: '0+2d6', rolls: [6, 2], total: 8,
       kind: 'dice', source }) as never;
-    expect(rollContext(roll(TAG))).toMatchObject({ kind: 'damage', dice: [6, 2] });
+    expect(rollContext(roll(TAG))).toBeNull();
     expect(rollContext(roll(`${TAG},${PLAIN_ROLL_TAG}`))).toBeNull();
   });
 

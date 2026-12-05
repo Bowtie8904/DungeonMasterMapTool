@@ -255,8 +255,8 @@ it('shows item artwork on carried equipment and loot with an accessible disclosu
   test.view.all().find(node => node.tag === 'button' && node.text.startsWith(sharedText('sheet.tab.loot')))!.click();
   expect(sources()).toContain(image('potion'));
   const disclosure = test.view.all().find(node => node.className === 'loot-description-toggle')!;
-  expect(disclosure.text).toBe('Potion (Unclassified rarity)');
-  expect(disclosure.attributes['aria-label']).toBe("Show Potion's description (Unclassified rarity)");
+  expect(disclosure.text).toBe(`Potion (${sharedText('inventory.grade.rarity.unclassified')})`);
+  expect(disclosure.attributes['aria-label']).toBe(`Show Potion's description (${sharedText('inventory.grade.rarity.unclassified')})`);
 });
 
 it('places a take-damage button directly after Evasion on the minimized bar, disabled when read-only', () => {

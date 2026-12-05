@@ -12,7 +12,6 @@
 .shared-feature-name { font-weight: 600; }
 .cmp-text p { margin: 4px 0; font-size: 13px; }
 .cmp-text ul { margin: 4px 0; padding-left: 18px; font-size: 13px; }
-.cmp-auto { font-size: 11.5px; }
 
 .notes-section { display: flex; flex-direction: column; min-height: 0; padding: 12px; gap: 12px; overflow-y: auto; }
 .notes-toolbar { display: flex; gap: 5px; flex-wrap: wrap; }
@@ -35,9 +34,7 @@
 .file-thumb, .handout-folder-icon { width: 24px; height: 24px; flex-shrink: 0; border-radius: 4px; }
 .file-thumb { object-fit: cover; background: var(--bg); border: 1px solid var(--border); }
 .handout-folder-icon { padding: 2px; fill: color-mix(in srgb, var(--accent) 30%, transparent); stroke: var(--accent); stroke-width: 1.5; }
-.file-text { display: flex; flex-direction: column; min-width: 0; }
 .file-name { overflow-wrap: anywhere; font-weight: 500; }
-.file-meta { font-size: 11px; color: var(--muted); }
 .file-empty { padding: 14px 8px; font-size: 13px; }
 .dh-win.handout-win { left: 40px; top: 40px; width: min(720px, calc(100% - 80px)); height: min(560px, calc(100% - 80px)); min-width: 240px; min-height: 160px; resize: both; z-index: 7; }
 .handout-win.minimised { height: auto !important; min-height: 0; resize: none; }

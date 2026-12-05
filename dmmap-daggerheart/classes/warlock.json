@@ -13,6 +13,33 @@
  "text": "As a warlock, you’ve pledged your life to an otherworldly patron in exchange for extraordinary power.",
  "startingHp": 5,
  "startingEvasion": 11,
+ "guide": {
+  "traits": {
+   "Agility": 1,
+   "Strength": -1,
+   "Finesse": 0,
+   "Instinct": 1,
+   "Presence": 2,
+   "Knowledge": 0
+  },
+  "primary": "scimitar",
+  "secondary": "fighting-cloak",
+  "armor": "mage-robes",
+  "classItems": [
+   "A carving that symbolizes your patron",
+   "a ring you can't remove"
+  ],
+  "background": [
+   "Who from your community shunned you after you made a pact with your patron?",
+   "What desperate situation led you to pledge your life to your patron?",
+   "Your patron has given you one task you must accomplish above all else. What is it, and why does it worry you?"
+  ],
+  "connections": [
+   "Why do you think I confide in you about what my patron says and does?",
+   "Our relationship has changed since you saw me show tribute to my patron. What did you see, and how has it affected you?",
+   "I once did something very foolish, and you've never let me live it down. What was it?"
+  ]
+ },
  "features": [
   {
    "name": "Patron’s Boon",

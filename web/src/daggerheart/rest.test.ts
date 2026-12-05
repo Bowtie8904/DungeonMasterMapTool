@@ -5,7 +5,7 @@ import {
   availableMoves, moveBlocker, resolveRest, restPassives, restSlots, restSummary, shortRestBlocker,
 } from './rest';
 import { parseRestReport } from './rest-summary';
-import { sharedText } from './text-catalog';
+import { sharedPlural, sharedText } from './text-catalog';
 import { testEntry } from '../test-support/test-catalogs';
 import FIXTURES from '../test-support/fixtures/daggerheart/rest.json';
 
@@ -63,7 +63,7 @@ describe('daggerheart rests', () => {
     expect(() => resolveRest(c, 'short', [{ move: forage }, { move: ingredients }, { move: 'prepare' }])).toThrow(sharedText('rest.error.tooManyMoves'));
     const hp = c.hp.on, stress = c.stress.on;
     const result = resolveRest(c, 'short', [{ move: forage }, { move: ingredients }], {}, () => 1);
-    expect(result.lines.some((l) => l.includes('host rolls for your foraged consumable'))).toBe(true);
+    expect(result.lines.some((l) => l.includes(sharedText('rest.line.forage', { source: 'Test Forage Card' })))).toBe(true);
     // A move with no steps of its own reports that it was used.
     expect(result.lines).toContain(sharedText('rest.ruleLine', { title: sharedText('rest.ruleTitle', { source: 'Test Forage Card', label: 'Test Forage' }),
       lines: sharedText('report.used') }));
@@ -97,7 +97,7 @@ describe('daggerheart rests', () => {
     const o = { passives: { [`item:${weed.name}|rest-smoke`]: true } };
     const result = resolveRest(c, 'short', [{ move: 'tend', ally: true }], o, () => 2);
     expect(c.hp.on).toBe(2);
-    expect(result.lines[0]).toContain('+1 Test Ally Tend Bonus Card');
+    expect(result.lines[0]).toContain(sharedText('rest.line.bonus', { amount: 1, sources: 'Test Ally Tend Bonus Card' }));
     expect(c.inventory.find((i) => i.name === weed.name)!.qty).toBe(2);
     resolveRest(c, 'short', [{ move: 'stress' }], o, () => 2);
     expect(c.stress.on).toBe(1);
@@ -256,7 +256,7 @@ describe('daggerheart rests', () => {
     expect(text.startsWith('LONG REST\n')).toBe(true);
     expect(parseRestReport('\u{1F3D5}️ SHORT REST\nsub')?.kind).toBe('short');
     expect(text.length).toBeLessThan(1000);
-    expect(parseRestReport(text)).toEqual({ kind: 'long', subtitle: `${c.name} · 1 downtime move`, lines: ['A', 'B'] });
+    expect(parseRestReport(text)).toEqual({ kind: 'long', subtitle: sharedPlural('rest.summary.subtitle', 1, { name: c.name, count: 1 }), lines: ['A', 'B'] });
     expect(parseRestReport('hello there')).toBeNull();
   });
   it('long rest clears everything', () => {
@@ -301,7 +301,7 @@ describe('daggerheart rests', () => {
     expect(brewing).toBeTruthy();
     expect(moves.some((m) => m.id === `nar:${recipe.name}`)).toBe(false);
     const r = resolveRest(c, 'short', [{ move: craft!.id }, { move: brewing!.id }]);
-    expect(r.lines.some((l) => l.includes('the host adds the crafted consumable'))).toBe(true);
+    expect(r.lines.some((l) => l.includes(sharedText('rest.line.craft', { source: recipe.name })))).toBe(true);
     expect(c.stress.on).toBe(1);
     expect(c.inventory.find((i) => i.name === brew.name)!.qty).toBe(0);
     expect(c.effects.some((e) => e.name === 'Test Brew Effect' && e.source === brew.name)).toBe(true);

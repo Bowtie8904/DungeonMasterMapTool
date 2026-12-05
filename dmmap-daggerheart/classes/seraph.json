@@ -10,6 +10,32 @@
  "text": "As a seraph, you’ve taken a vow to a god who helps you channel sacred arcane power to keep your party on their feet.",
  "startingHp": 7,
  "startingEvasion": 9,
+ "guide": {
+  "traits": {
+   "Agility": 0,
+   "Strength": 2,
+   "Finesse": 0,
+   "Instinct": 1,
+   "Presence": 1,
+   "Knowledge": -1
+  },
+  "primary": "hallowed-axe",
+  "armor": "chainmail-armor",
+  "classItems": [
+   "A bundle of offerings",
+   "a sigil of your god"
+  ],
+  "background": [
+   "Which god did you devote yourself to? What incredible feat did they perform for you in a moment of desperation?",
+   "How did your appearance change after taking your oath?",
+   "In what strange or unique way do you communicate with your god?"
+  ],
+  "connections": [
+   "What promise did you make me agree to, should you die on the battlefield?",
+   "Why do you ask me so many questions about my god?",
+   "You've told me to protect one member of our party above all others, even yourself. Who are they and why?"
+  ]
+ },
  "features": [
   {
    "name": "Life Support",

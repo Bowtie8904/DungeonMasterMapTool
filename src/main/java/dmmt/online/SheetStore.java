@@ -136,7 +136,7 @@ final class SheetStore extends SessionService {
         PartyGrants.migrateStored(sheet, snapshot::automation);
         for (String location : List.of("loadout", "vault"))
             for (JsonNode node : sheet.path(location)) {
-                if (!(node instanceof ObjectNode card) || !"Copycat".equals(card.path("name").asText())
+                if (!(node instanceof ObjectNode card) || !CopycatCards.borrows(card)
                         || !card.path("borrowedCard").isObject()) continue;
                 ObjectNode borrowed = (ObjectNode) card.path("borrowedCard");
                 JsonNode definition = catalogDomainCard(borrowed.path("card").path("name").asText());
@@ -191,7 +191,7 @@ final class SheetStore extends SessionService {
 
     JsonNode featureSource(ObjectNode sheet, String key) {
         if (key.startsWith("card:Copycat/")) {
-            JsonNode copycat = CopycatCards.activeCard(sheet, "Copycat");
+            JsonNode copycat = CopycatCards.activeBorrower(sheet);
             if (copycat == null || !copycat.path("borrowedCard").isObject())
                 throw new IllegalArgumentException("Copycat has no active copied card. Copy it again after resting.");
             JsonNode borrowed = copycat.path("borrowedCard");

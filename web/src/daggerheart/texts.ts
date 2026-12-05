@@ -37,7 +37,7 @@ export interface ActionTexts {
 }
 
 export function damageRollLabel(label: string): string {
-  return /\bdamage\b/i.test(label) ? label : `${label} damage`;
+  return /\bdamage\b/i.test(label) ? label : sharedText('damage.rollLabel', { label });
 }
 
 // Count-dependent wording, shared by every generated text (mirrored by TextTemplates.java on the host).

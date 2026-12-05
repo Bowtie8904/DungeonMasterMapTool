@@ -36,7 +36,7 @@ export function helpAllyDie(_c: CharacterSheet, choice?: HelpAllyChoice | HelpCh
 }
 
 /** The help effect a helper die came from: its source key is the effect's `effect:<id>` key. */
-const helpEffectName = (c: CharacterSheet, source: string) => c.effects.find(effect => `effect:${effect.id}` === source)?.name ?? 'Help an Ally';
+const helpEffectName = (c: CharacterSheet, source: string) => c.effects.find(effect => `effect:${effect.id}` === source)?.name ?? sharedText('help.source');
 
 /**
  * Adds the helpers' dice of a roll's selected help options (`BeforeRollFold.helperDice`) to an action roll about to be
@@ -52,8 +52,8 @@ export function addHelperDice(c: CharacterSheet, request: RollRequest, dice: rea
   for (const die of dice) {
     const label = helpEffectName(c, die.source).slice(0, 120);
     request.contributions = [...request.contributions ?? [], advantage
-      ? { label, expression: `1d${die.size}`, notes: [{ label: 'Help an Ally', impact: 'Only the highest advantage die counts' }] }
-      : { label, expression: '0', notes: [{ label: 'Help an Ally', impact: 'Advantage cancelled or declined; help consumed' }] }];
+      ? { label, expression: `1d${die.size}`, notes: [{ label: sharedText('help.source'), impact: sharedText('help.note.highestOnly') }] }
+      : { label, expression: '0', notes: [{ label: sharedText('help.source'), impact: sharedText('help.note.cancelled') }] }];
     if (advantage) request.expression += `+1d${die.size}`;
     if (!labels.includes(label)) labels.push(label);
     if (!sourceKeys.includes(die.source)) sourceKeys.push(die.source);

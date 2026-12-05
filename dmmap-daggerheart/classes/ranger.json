@@ -10,6 +10,32 @@
  "text": "As a ranger, your keen eyes and graceful haste make you indispensable when tracking down enemies and navigating the wilds.",
  "startingHp": 6,
  "startingEvasion": 12,
+ "guide": {
+  "traits": {
+   "Agility": 2,
+   "Strength": 0,
+   "Finesse": 1,
+   "Instinct": 1,
+   "Presence": -1,
+   "Knowledge": 0
+  },
+  "primary": "shortbow",
+  "armor": "leather-armor",
+  "classItems": [
+   "A trophy from your first kill",
+   "a seemingly broken compass"
+  ],
+  "background": [
+   "A terrible creature hurt your community, and you've vowed to hunt them down. What are they, and what unique trail or sign do they leave behind?",
+   "Your first kill almost killed you, too. What was it, and what part of you was never the same after that event?",
+   "You've traveled many dangerous lands, but what is the one place you refuse to go?"
+  ],
+  "connections": [
+   "What friendly competition do we have?",
+   "Why do you act differently when we're alone than when others are around?",
+   "What threat have you asked me to watch for, and why are you worried about it?"
+  ]
+ },
  "features": [
   {
    "name": "Hold Them Off",
