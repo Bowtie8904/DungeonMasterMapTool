@@ -1,0 +1,154 @@
+{
+ "id": "test-invited-shelter-card",
+ "name": "Test Invited Shelter",
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 8,
+ "recall": 3,
+ "text": "Spend 2 Hope to raise a shelter: one more downtime move in your next rest; allies can enter it from the report.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Invited Shelter",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Invited Shelter",
+       "name": "Test Invited Shelter",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceSource",
+       "text": "Test text",
+       "automation": {
+        "rules": [
+         {
+          "id": "rest-config",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "restConfig",
+            "extraMoves": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "Test text",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Invited Shelter",
+     "chatButton": "Test Invited Shelter",
+     "roll": "Test Invited Shelter",
+     "reportTitle": "Test Invited Shelter"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-enter"
+     ]
+    }
+   },
+   {
+    "id": "rest-shelter",
+    "label": "Test label",
+    "trigger": {
+     "type": "event",
+     "event": "rest.started",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "cast": "action-use",
+      "extraMoves": 1
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasEffect(\"Test Invited Shelter\")"
+      },
+      "unavailable": "Test unavailable"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "button": "Test button"
+    }
+   },
+   {
+    "id": "action-use-claim-enter",
+    "label": "Test label",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Invited Shelter",
+       "name": "Test Invited Shelter",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceSource",
+       "text": "Test text",
+       "automation": {
+        "rules": [
+         {
+          "id": "rest-config",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "restConfig",
+            "extraMoves": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test chatButton",
+     "reportTitle": "Test reportTitle"
+    }
+   }
+  ]
+ }
+}

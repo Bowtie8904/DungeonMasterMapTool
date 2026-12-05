@@ -1,0 +1,177 @@
+{
+ "id": "test-session-token-card",
+ "name": "Test Session Token Card",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 1,
+ "text": "At the start of each session, refill this card with tokens up to your Spellcast trait; spend them on a Spellcast Roll for a d10 of magic damage each.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-session-tokens",
+      "label": "Test label",
+      "initial": {
+       "expr": "min(0, max(0, actor.base.spellcast))"
+      },
+      "pool": "test-session-tokens",
+      "max": {
+       "expr": "max(0, actor.base.spellcast)"
+      },
+      "reset": {
+       "per": "session",
+       "to": {
+        "expr": "max(0, actor.base.spellcast)"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-cast",
+    "label": "Test label",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(resources[\"test-session-tokens\"]) >= 1"
+      },
+      "unavailable": "Test unavailable"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Test prompt",
+      "min": 1,
+      "max": {
+       "expr": "resources[\"test-session-tokens\"]"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Test unavailable"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "test-session-tokens"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "requestRoll",
+      "action": "cast",
+      "trait": "spellcast",
+      "as": "actionRoll",
+      "record": {
+       "tokens": {
+        "expr": "results.amount"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test button",
+     "chatButton": "Test chatButton",
+     "roll": "Test roll",
+     "reportTitle": "Test reportTitle {source}"
+    }
+   },
+   {
+    "id": "action-replenish",
+    "label": "Test label",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "test-session-tokens"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "test-session-tokens"
+      },
+      "amount": {
+       "expr": "max(0, actor.base.spellcast)"
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test button",
+     "chatButton": "Test chatButton",
+     "roll": "Test roll",
+     "reportTitle": "Test reportTitle {source}"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Test label",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Session Token Card",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "rollRecord(event.roll, \"tokens\") >= 1"
+      },
+      "unavailable": "Test unavailable"
+     },
+     {
+      "type": "requestChatRoll",
+      "label": "Test label",
+      "count": {
+       "expr": "rollRecord(event.roll, \"tokens\")"
+      },
+      "sides": 10,
+      "damage": "magic",
+      "consequence": "Test consequence",
+      "action": "damage"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Test chatButton",
+     "roll": "Test roll"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

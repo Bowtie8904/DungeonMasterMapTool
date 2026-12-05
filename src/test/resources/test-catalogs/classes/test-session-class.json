@@ -1,0 +1,493 @@
+{
+ "id": "test-session-class",
+ "name": "Test Session Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional class whose features give the party a die each session and keep a rising die for a scene.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Rally",
+   "text": "Once per session, give every character a die (a d6, a d8 from level 5) to spend on a roll or to clear Stress.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test label",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Test prompt",
+        "all": true,
+        "from": "allActors",
+        "includeSelf": true,
+        "min": 0,
+        "max": 100,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 100,
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Rally Die",
+           "name": "Test Rally Die",
+           "kind": "buff",
+           "duration": "session",
+           "stacking": "replaceKey",
+           "text": "Test text",
+           "bindings": {
+            "dieCount": 1,
+            "dieSides": {
+             "expr": "hasFeature(\"Test Epic Verse\") ? (10) : (actor.level >= 5 ? (8) : (6))"
+            },
+            "dieBonus": 0
+           },
+           "automation": {
+            "rules": [
+             {
+              "id": "action-stress",
+              "label": "Test label",
+              "trigger": {
+               "type": "action"
+              },
+              "steps": [
+               {
+                "type": "roll",
+                "dice": {
+                 "count": {
+                  "expr": "params.dieCount"
+                 },
+                 "sides": {
+                  "expr": "params.dieSides"
+                 },
+                 "bonus": {
+                  "expr": "params.dieBonus"
+                 }
+                },
+                "as": "stepRoll0"
+               },
+               {
+                "type": "change",
+                "operation": "clear",
+                "resource": {
+                 "track": "stress"
+                },
+                "amount": {
+                 "expr": "max(0, results.stepRoll0.total)"
+                }
+               },
+               {
+                "type": "removeEffect",
+                "key": "Test Rally Die"
+               }
+              ],
+              "texts": {
+               "button": "Test button",
+               "chatButton": "Test chatButton",
+               "roll": "Test roll",
+               "reportTitle": "Test reportTitle {source} {label}"
+              }
+             },
+             {
+              "id": "option-action",
+              "label": "Test label",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "action",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "dice": {
+                 "count": {
+                  "expr": "params.dieCount"
+                 },
+                 "sides": {
+                  "expr": "params.dieSides"
+                 },
+                 "bonus": {
+                  "expr": "params.dieBonus"
+                 }
+                }
+               },
+               {
+                "type": "removeEffect",
+                "key": "Test Rally Die"
+               }
+              ],
+              "description": "Test description",
+              "texts": {
+               "option": "Test option",
+               "name": "Test name {source}",
+               "applied": "Test applied {source} {label}"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "action"
+              },
+              "condition": {
+               "expr": "contains(event.roll.tags, \"action\")"
+              }
+             },
+             {
+              "id": "option-reaction",
+              "label": "Test label",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "reaction",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "dice": {
+                 "count": {
+                  "expr": "params.dieCount"
+                 },
+                 "sides": {
+                  "expr": "params.dieSides"
+                 },
+                 "bonus": {
+                  "expr": "params.dieBonus"
+                 }
+                }
+               },
+               {
+                "type": "removeEffect",
+                "key": "Test Rally Die"
+               }
+              ],
+              "description": "Test description",
+              "texts": {
+               "option": "Test option",
+               "name": "Test name {source}",
+               "applied": "Test applied {source} {label}"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "reaction"
+              },
+              "condition": {
+               "expr": "contains(event.roll.tags, \"reaction\") && !contains(event.roll.tags, \"action\")"
+              }
+             },
+             {
+              "id": "option-damage",
+              "label": "Test label",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "dice": {
+                 "count": {
+                  "expr": "params.dieCount"
+                 },
+                 "sides": {
+                  "expr": "params.dieSides"
+                 },
+                 "bonus": {
+                  "expr": "params.dieBonus"
+                 }
+                }
+               },
+               {
+                "type": "removeEffect",
+                "key": "Test Rally Die"
+               }
+              ],
+              "description": "Test description",
+              "texts": {
+               "option": "Test option",
+               "name": "Test name {source}",
+               "applied": "Test applied {source} {label}"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "damage"
+              },
+              "condition": {
+               "expr": "contains(event.roll.tags, \"damage\") && !contains(event.roll.tags, \"action\") && !contains(event.roll.tags, \"reaction\")"
+              }
+             }
+            ]
+           }
+          },
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Test button",
+       "chatButton": "Test chatButton",
+       "roll": "Test roll",
+       "reportTitle": "Test reportTitle"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Rising Die",
+   "text": "Once per long rest, gain a rising die for the scene; a damage roll advances it, past its maximum it ends.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Rising Die",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Rising Die",
+         "name": "Test Rising Die",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceKey",
+         "text": "Test text",
+         "automation": {
+          "rules": [
+           {
+            "id": "effect-counter",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "state",
+              "id": "counter",
+              "valueType": "number",
+              "initial": 1,
+              "max": {
+               "expr": "actor.level >= 5 ? 6 : (4)"
+              }
+             }
+            ]
+           },
+           {
+            "id": "option-damage",
+            "label": "Test label",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": {
+               "expr": "state.counter"
+              }
+             }
+            ],
+            "texts": {
+             "option": "Test option",
+             "name": "Test Rising Die",
+             "applied": "Test applied"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "damage"
+            }
+           },
+           {
+            "id": "trigger-advance",
+            "label": "Test label",
+            "trigger": {
+             "type": "roll",
+             "phase": "after",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "let",
+              "as": "advanced",
+              "value": {
+               "expr": "state.counter + 1"
+              }
+             },
+             {
+              "type": "branch",
+              "condition": {
+               "expr": "results.advanced > (actor.level >= 5 ? 6 : (4))"
+              },
+              "then": [
+               {
+                "type": "removeEffect",
+                "key": "Test Rising Die"
+               },
+               {
+                "type": "report",
+                "text": "Test text {max}",
+                "values": {
+                 "max": {
+                  "expr": "actor.level >= 5 ? 6 : (4)"
+                 }
+                }
+               }
+              ],
+              "else": [
+               {
+                "type": "setState",
+                "state": "counter",
+                "value": {
+                 "expr": "results.advanced"
+                }
+               },
+               {
+                "type": "report",
+                "text": "Test text {value} {max}",
+                "values": {
+                 "value": {
+                  "expr": "results.advanced"
+                 },
+                 "max": {
+                  "expr": "actor.level >= 5 ? 6 : (4)"
+                 }
+                }
+               }
+              ]
+             }
+            ],
+            "description": "Test description",
+            "texts": {
+             "chatButton": "Test chatButton",
+             "reportTitle": "Test reportTitle"
+            },
+            "condition": {
+             "expr": "(hasEffect(\"Test Rising Die\"))"
+            }
+           },
+           {
+            "id": "mitigation-physical",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional",
+             "defaultOn": true
+            },
+            "label": "Test Rising Die",
+            "steps": [
+             {
+              "type": "require",
+              "when": {
+               "expr": "event.damage.type == \"physical\""
+              },
+              "unavailable": "Test unavailable"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "severity",
+              "amount": 1
+             }
+            ],
+            "description": "Test description",
+            "texts": {
+             "option": "Test option",
+             "name": "Test Rising Die"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test Rising Die",
+       "chatButton": "Test Rising Die",
+       "roll": "Test Rising Die",
+       "reportTitle": "Test reportTitle"
+      }
+     }
+    ],
+    "presentation": {
+     "effectCounters": [
+      {
+       "label": "Test label",
+       "effect": "Test Rising Die"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

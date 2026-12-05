@@ -496,6 +496,27 @@ abstract class OnlineServerTestBase {
     // The Witch party grants (linked grants, the end on marked HP) are host rules of their v2 sources; they are
     // checked by LinkedGrantsTest, WitchItemsAndLinkedPoolsTest and HostEffectLifecycleTest.
 
+    /**
+     * A sheet of {@link #COMMUNITY} with the features of the test class entries {@code entryIds} (a class or its subclass stages), each
+     * marked with its source as the Character Mancer marks it.
+     */
+    ObjectNode classFeatureSheet(String... entryIds) throws Exception {
+        ObjectNode sheet = communitySheet(COMMUNITY);
+        sheet.putArray("effects");
+        var features = sheet.putArray("features");
+        for (String id : entryIds) {
+            JsonNode entry = TestCatalogs.entry("classes", id);
+            sheet.put("level", Math.max(sheet.path("level").asInt(), 5));
+            for (JsonNode feature : entry.path("features")) {
+                ObjectNode learned = feature.deepCopy();
+                learned.put("source", "class".equals(entry.path("kind").asText()) ? "Class feature - " + entry.path("name").asText()
+                        : "Subclass " + entry.path("stage").asText() + " - " + entry.path("name").asText());
+                features.add(learned);
+            }
+        }
+        return sheet;
+    }
+
     ObjectNode warriorSheet(String subclass) throws Exception {
         ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.put("className", "Warrior").put("subclass", "Call of the " + subclass).put("level", 5);
