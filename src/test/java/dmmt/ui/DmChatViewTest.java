@@ -103,6 +103,10 @@ class DmChatViewTest {
         assertEquals("true", call(chat, "String(window.dmChat.secretRoll())"));
         assertEquals(List.of(false), saved);
 
+        // The server registers the DM-chat socket, then sends dmChatHello (title) before dmHistory. A message sent
+        // before that arrives only in dmHistory, which is not a live message and never marks unread. The composer
+        // is enabled on the client's socket open, which can come before the server registered it.
+        await(() -> "Chat - one".equals(call(chat, "document.title")), "the server registered the DM-chat socket (dmChatHello)");
         // Flyout closed: the node leaves the scene, the page stays loaded and keeps counting unread.
         Fx.call(() -> { chat.setShown(false); dock.getChildren().clear(); return null; });
         call(chat, "window.__dc4Marker = 'still here', ''");
