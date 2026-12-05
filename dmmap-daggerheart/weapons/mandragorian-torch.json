@@ -1,0 +1,46 @@
+{
+ "id": "mandragorian-torch",
+ "image": "/item-icons/delapouite/torch.svg",
+ "name": "Mandragorian Torch",
+ "tier": 1,
+ "pairedItem": "mandragorian-torch",
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Hidden Light",
+  "text": "Grants torch light only the bearer can see while equipped."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "token-light",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "tokenLight",
+      "preset": "torch",
+      "rangeTiles": 6,
+      "brightness": 1,
+      "flicker": 0.22,
+      "flickerSpeed": 1.4,
+      "color": "#FFB35C",
+      "castsShadows": true,
+      "revealMode": "WHILE_LIT",
+      "ownerOnly": true
+     }
+    ]
+   }
+  ]
+ }
+}

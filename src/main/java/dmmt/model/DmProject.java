@@ -469,6 +469,12 @@ public class DmProject {
         private RevealMode revealMode = RevealMode.WHILE_LIT;
         @Builder.Default
         private Flicker flicker = Flicker.builder().build();
+        /**
+         * Only the Online Play players controlling the token this light is attached to see it (light and fog reveal);
+         * the DM and the local player screen always show it. It never reveals the shared fog for good.
+         */
+        @JsonInclude(JsonInclude.Include.NON_DEFAULT)
+        private boolean ownerOnly;
     }
 
     @Data

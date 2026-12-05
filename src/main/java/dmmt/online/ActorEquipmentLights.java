@@ -13,7 +13,7 @@ import java.util.logging.Logger;
 
 final class ActorEquipmentLights {
     private static final Set<String> SETTINGS = Set.of("rangeTiles", "color", "brightness", "flicker",
-            "flickerSpeed", "castsShadows", "revealMode");
+            "flickerSpeed", "castsShadows", "revealMode", "ownerOnly");
 
     private static final Logger LOG = Logger.getLogger(ActorEquipmentLights.class.getName());
 
@@ -74,6 +74,7 @@ final class ActorEquipmentLights {
                 if (settings.has("color")) light.setColor(settings.get("color").asText());
                 if (settings.has("brightness")) light.setIntensity(settings.get("brightness").asDouble());
                 if (settings.has("castsShadows")) light.setCastsShadows(settings.get("castsShadows").asBoolean());
+                if (settings.has("ownerOnly")) light.setOwnerOnly(settings.get("ownerOnly").asBoolean());
                 if (settings.has("revealMode"))
                     light.setRevealMode(DmProject.RevealMode.valueOf(settings.get("revealMode").asText()));
                 if (settings.has("flicker")) {
@@ -103,6 +104,8 @@ final class ActorEquipmentLights {
             throw new IllegalArgumentException("tokenLightSettings.color must use #RRGGBB.");
         if (settings.has("castsShadows") && !settings.get("castsShadows").isBoolean())
             throw new IllegalArgumentException("tokenLightSettings.castsShadows must be true or false.");
+        if (settings.has("ownerOnly") && !settings.get("ownerOnly").isBoolean())
+            throw new IllegalArgumentException("tokenLightSettings.ownerOnly must be true or false.");
         if (settings.has("revealMode") && (!settings.get("revealMode").isTextual()
                 || !Set.of("WHILE_LIT", "PERSISTENT", "NONE").contains(settings.get("revealMode").asText())))
             throw new IllegalArgumentException("tokenLightSettings.revealMode must be WHILE_LIT, PERSISTENT or NONE.");

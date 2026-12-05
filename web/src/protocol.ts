@@ -36,6 +36,8 @@ export interface Light {
   on: boolean;
   /** Present only when the light flickers. */
   flicker?: { strength: number; speed: number };
+  /** Only the players controlling the light's token see it (its glow and its fog reveal). */
+  ownerOnly?: boolean;
 }
 
 export interface Overlay {

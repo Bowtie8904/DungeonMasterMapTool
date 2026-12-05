@@ -43,6 +43,15 @@ public class LightingEngine {
     @Getter
     private long lightRevealChanges;
 
+    /**
+     * How the light reveals fog on the host. The fog mask is shared with every player, so an owner-only light never
+     * reveals it for good: it reveals only while lit (and the players' clients show that only to its owners).
+     */
+    static DmProject.RevealMode revealMode(DmProject.LightSource light) {
+        DmProject.RevealMode mode = light.getRevealMode() == null ? DmProject.RevealMode.WHILE_LIT : light.getRevealMode();
+        return mode == DmProject.RevealMode.PERSISTENT && light.isOwnerOnly() ? DmProject.RevealMode.WHILE_LIT : mode;
+    }
+
     /** Compute host-owned reveal effects without re-revealing unchanged persistent lights after a fog edit. */
     public void completeCommittedEdit(DmProject before, DmProject after) {
         reset();
@@ -51,7 +60,7 @@ public class LightingEngine {
         lastMaskCellSize = mask == null ? Double.NaN : mask.getCellSize();
         markPersistentRevealsApplied(before);
         for (var light : before.effectiveLights()) {
-            if (light.getRevealMode() != DmProject.RevealMode.PERSISTENT || !before.getFog().isEnabled()) {
+            if (revealMode(light) != DmProject.RevealMode.PERSISTENT || !before.getFog().isEnabled()) {
                 lastPersistentKey.remove(light.getId());
             }
         }
@@ -109,7 +118,7 @@ public class LightingEngine {
                 continue;
             }
             CachedVisibility vis = visibility(light);
-            DmProject.RevealMode mode = light.getRevealMode() == null ? DmProject.RevealMode.WHILE_LIT : light.getRevealMode();
+            DmProject.RevealMode mode = revealMode(light);
             if (mode == DmProject.RevealMode.PERSISTENT && fogEnabled && mask != null && authoritative) {
                 if (!vis.key.equals(lastPersistentKey.get(light.getId()))) {
                     mask.applyPolygon(vis.polygon.xs(), vis.polygon.ys(), true);
@@ -223,7 +232,7 @@ public class LightingEngine {
         Set<String> activeLights = new HashSet<>();
         if (mask != null) {
             for (DmProject.LightSource light : project.effectiveLights()) {
-                if (light.getId() == null || !light.isEnabled() || light.getRevealMode() != DmProject.RevealMode.WHILE_LIT) {
+                if (light.getId() == null || !light.isEnabled() || revealMode(light) != DmProject.RevealMode.WHILE_LIT) {
                     continue;
                 }
                 activeLights.add(light.getId());

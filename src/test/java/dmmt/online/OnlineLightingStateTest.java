@@ -48,6 +48,19 @@ class OnlineLightingStateTest {
     }
 
     @Test
+    void publishesOwnerOnlyOnlyForOwnerOnlyLights() {
+        var project = new DmProject();
+        project.getLighting().getLights().add(DmProject.LightSource.builder().id("lamp").build());
+        project.getTokens().add(DmProject.TokenInstance.builder().id("hero")
+                .light(DmProject.LightSource.builder().id(DmProject.tokenLightId("hero")).ownerOnly(true).build()).build());
+        var state = new OnlineStateBuilder(file -> null).build(project,
+                new OnlineStateBuilder.Context("map", "level", "Map", null, 0, false, false), null,
+                new AssetRegistry(temp.resolve("cache"), 2048, null), List.of());
+        assertTrue(state.path("lights").get(0).path("ownerOnly").isMissingNode());
+        assertTrue(state.path("lights").get(1).path("ownerOnly").asBoolean());
+    }
+
+    @Test
     void publishesConfiguredActorSightInView() {
         var builder = new OnlineStateBuilder(file -> null);
         var project = new DmProject();

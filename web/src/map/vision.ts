@@ -22,6 +22,18 @@ export function attachedLightTokenId(lightId: string): string | null {
   return null;
 }
 
+/** The lights this player sees: an owner-only light only while its token is one of theirs. */
+export function lightsSeenBy(s: GameState, isMine: (t: Token) => boolean): GameState['lights'] {
+  if (!s.lights.some((l) => l.ownerOnly)) return s.lights;
+  const tokens = new Map(s.tokens.map(t => [t.id, t]));
+  return s.lights.filter((l) => {
+    if (!l.ownerOnly) return true;
+    const id = attachedLightTokenId(l.id);
+    const token = id === null ? undefined : tokens.get(id);
+    return !!token && isMine(token);
+  });
+}
+
 /**
  * Token lights follow reconciled token positions even after release while published light positions still lag.
  * With {@code shown}, they also follow the token's interpolated draw position.

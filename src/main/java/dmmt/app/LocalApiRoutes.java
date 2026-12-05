@@ -104,7 +104,7 @@ public final class LocalApiRoutes {
             Route.between("/api/controls/", "", null, this::executeControl),
             Route.exact("/api/character-lights", Set.of(), (id, query) -> characterLights()),
             Route.between("/api/character-lights/", "", Set.of("rangeTiles", "color", "brightness", "enabled",
-                            "castsShadows", "revealMode", "flicker", "flickerSpeed", "reset"),
+                            "castsShadows", "revealMode", "flicker", "flickerSpeed", "ownerOnly", "reset"),
                     (tokenId, query) -> FxApiDispatcher.call(() -> characterLight(tokenId, query))),
             Route.exact("/api/maps", Set.of(), (id, query) -> listMaps()),
             Route.between("/api/maps/", "/switch", Set.of("level"), this::switchMap),
@@ -291,7 +291,8 @@ public final class LocalApiRoutes {
                         bool(query, "castsShadows", current.castsShadows()),
                         DmProject.RevealMode.valueOf(query.getOrDefault("revealMode", current.revealMode().name())),
                         number(query, "flicker", current.flicker()),
-                        number(query, "flickerSpeed", current.flickerSpeed()));
+                        number(query, "flickerSpeed", current.flickerSpeed()),
+                        bool(query, "ownerOnly", current.ownerOnly()));
             }
             host.setCharacterLight(token.getEquipmentLight().getId(), next,
                     next == null ? "Reset character light" : "Change character light");
