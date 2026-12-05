@@ -3,6 +3,7 @@ package dmmt;
 import dmmt.log.Log;
 import dmmt.log.LogSetup;
 import dmmt.service.AppSettings;
+import dmmt.app.DungeonMasterMapToolApplication;
 import javafx.application.Application;
 
 import java.nio.file.Path;
@@ -34,7 +35,7 @@ public final class DungeonMasterMapToolLauncher {
         }
     }
 
-    static void configureDisplayLocale() {
+    public static void configureDisplayLocale() {
         // JavaFX resource bundles use the general default, not just the DISPLAY category.
         Locale format = Locale.getDefault(Locale.Category.FORMAT);
         Locale.setDefault(Locale.ENGLISH);

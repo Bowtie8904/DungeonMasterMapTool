@@ -2,7 +2,7 @@ package dmmt.ui;
 
 import dmmt.model.Tuning;
 import dmmt.testkit.Fx;
-import dmmt.DungeonMasterMapToolApplication;
+import dmmt.app.DungeonMasterMapToolApplication;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.service.ProjectService;

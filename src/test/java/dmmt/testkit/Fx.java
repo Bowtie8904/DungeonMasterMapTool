@@ -1,6 +1,6 @@
 package dmmt.testkit;
 
-import dmmt.FxTestSupport;
+import dmmt.app.FxTestSupport;
 import javafx.application.Platform;
 
 import java.time.Duration;

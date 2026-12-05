@@ -43,9 +43,9 @@ class ArchitectureTest {
 
     @Test
     void onlyTheApplicationDependsOnTheUi() {
-        noClasses().that().resideOutsideOfPackages("dmmt", "dmmt.ui..")
+        noClasses().that().resideOutsideOfPackages("dmmt.app..", "dmmt.ui..")
                 .should().dependOnClassesThat().resideInAPackage("dmmt.ui..")
-                .as("only dmmt.ui and the application classes in dmmt depend on dmmt.ui")
+                .as("only dmmt.ui and dmmt.app depend on dmmt.ui")
                 .check(classes);
     }
 

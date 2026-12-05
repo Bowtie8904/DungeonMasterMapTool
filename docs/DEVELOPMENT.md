@@ -151,7 +151,7 @@ imports it as `TEXT_KEYS`. `production-data-validity.test.ts` and `ProductionDat
 **Dependency rules are tested.**
 
 - Java: `src/test/java/dmmt/ArchitectureTest.java` (ArchUnit). The package layering is checked strictly: only `dmmt.ui`
-  and the root package use `dmmt.ui`; `model`, `log`, `fx` and `handout` sit at the bottom; the core packages and `audio`
+  and `dmmt.app` use `dmmt.ui`; `model`, `log`, `fx` and `handout` sit at the bottom; the core packages and `audio`
   do not use `online` or `remote`, and `online` does not use `remote` (the test lists every rule). Only package cycles are
   frozen, at the cycle among `service`, `render` and `lighting` recorded in `src/test/resources/archunit_store`; new
   cycles fail. When a change removes a frozen violation, ArchUnit updates the store: commit it with the change.
@@ -250,7 +250,7 @@ allow-lists only shrink: never add an entry or raise a recorded size, fix the co
 
 1. Add a constant to `EditorTool` (`dmmt.app.editor`) with its label, description, icon and the `reveal` and `rect`
    flags; extend the classification methods (`isFogTool`, `supportsBrushSize`, ...) if the tool belongs to a family.
-2. Write its handler in the root package `dmmt`: extend `EditorToolHandler`, which supplies the status text and
+2. Write its handler in `dmmt.app`: extend `EditorToolHandler`, which supplies the status text and
    cursor, and override the `ToolHandler` methods the tool needs (`onPress`, `onDrag`, `onRelease`, `onAltScroll`,
    `onScroll`, `drawPreview`). Keep gesture state in the editing class that owns the edited elements and act only
    while that state is set; record finished edits through `EditorHistory`.

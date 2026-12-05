@@ -2,7 +2,7 @@ package dmmt.api;
 
 import dmmt.testkit.Fx;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import dmmt.DungeonMasterMapToolApplication;
+import dmmt.app.DungeonMasterMapToolApplication;
 import dmmt.model.DmProject;
 import dmmt.service.AppSettings;
 import dmmt.ui.ControlVisibility;

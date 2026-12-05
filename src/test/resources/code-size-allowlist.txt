@@ -1,7 +1,7 @@
 # Production Java files over 800 lines and methods over 80 lines (path#Type.method), each with its size in lines when
 # it was recorded. The list only shrinks: a listed entry may not grow, and one back within the limit must be removed.
 # See CodeSizeTest and docs/DEVELOPMENT.md, "Code conventions".
-src/main/java/dmmt/LibraryActions.java#LibraryActions.createBrowserHost 107
+src/main/java/dmmt/app/LibraryActions.java#LibraryActions.createBrowserHost 107
 src/main/java/dmmt/audio/AudioEngine.java 1293
 src/main/java/dmmt/audio/AudioLibraryService.java 1254
 src/main/java/dmmt/audio/AudioLibraryService.java#AudioLibraryService.setPreparedGainOverride 103

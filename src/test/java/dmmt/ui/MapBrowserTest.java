@@ -1,7 +1,7 @@
 package dmmt.ui;
 
 import dmmt.testkit.Fx;
-import dmmt.DungeonMasterMapToolApplication;
+import dmmt.app.DungeonMasterMapToolApplication;
 import dmmt.model.DmProject;
 import dmmt.model.MultiLevelManifest;
 import dmmt.service.AppSettings;

@@ -353,8 +353,7 @@ Tests use only test-owned data, by owner decision:
 
 ### Decisions taken without the owner (review these)
 
-- **Root-package collaborators.** The App's collaborators that use `dmmt.ui` live in the root package `dmmt`, not in `dmmt.app`. `ArchitectureTest` allows only `dmmt` and `dmmt.ui..` to depend on `dmmt.ui`, and loosening an architecture rule was left to the owner.
-  - *Open question:* should the rule also allow `dmmt.app..`? If so, moving the classes is a mechanical package move.
+- **Root-package collaborators (resolved 2026-12-05).** The owner allowed `dmmt.app..` to depend on `dmmt.ui`. The App and its collaborators moved from the root package into `dmmt.app`, with their tests; only the main class `DungeonMasterMapToolLauncher` stays in `dmmt`, so packaging and run configurations are unchanged.
 - **Damage tags.** Creating a DM effect still refuses two damage modifiers that differ only in their damage tag. This preserves behaviour, although v2 could apply both.
 - **Old sheet readers.** Legacy readers that are not v1 automation are kept:
   - The v1 `usage` map: real data still has entries.

@@ -6,6 +6,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.DialogPane;
 import org.junit.jupiter.api.Test;
 
+import dmmt.app.FxTestSupport;
 import java.util.Locale;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;

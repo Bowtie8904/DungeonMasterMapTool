@@ -3,7 +3,7 @@ package dmmt.ui;
 import dmmt.handout.HandoutSnapshot;
 import dmmt.handout.RecentHandouts;
 import dmmt.testkit.Fx;
-import dmmt.DungeonMasterMapToolApplication;
+import dmmt.app.DungeonMasterMapToolApplication;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
 import javafx.scene.control.ToggleButton;

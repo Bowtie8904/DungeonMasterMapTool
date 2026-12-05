@@ -11,24 +11,24 @@ This is a short reference to durable project structure and cross-cutting contrac
   - `dmmt.service`, `dmmt.lighting`, `dmmt.render`: still in one frozen package cycle (`AppSettings` writes and applies the texture defaults of `render.OverlayTextures`; `IndoorLighting` reads `render.PerformanceMode`). `render.TokenResources` is the HUD values a token shows, which Online Play's `ActorTokenResources` implements;
   - `dmmt.audio`, then `dmmt.online` (with `online.automation`, `online.text` and `online.protocol`), then `dmmt.remote` (DM Link), which takes the host's audio controls as `RemoteAudio.Controls`;
   - `dmmt.api` (the local control API), which depends only on `fx`, `model` and `log`; the DM window is its `DmControlApi.Host` (`ControlVisibility`: the registered controls and their key images);
-  - `dmmt.ui`, `dmmt.app` and the root package `dmmt`.
+  - `dmmt.ui`, then `dmmt.app`; the root package `dmmt` holds only `DungeonMasterMapToolLauncher`, the main class.
 - `web/src` contains the TypeScript browser client for Online Play. It is built into the resources served by the desktop host; see "Browser client" below.
 - `dmmap-daggerheart/<category>/` contains the editable Daggerheart catalogs, one JSON file per entry plus `_category.json` (envelope fields and entry order). The host (`CatalogFolders`, `HostCatalog`) reads each folder once, caches it and serves each category as one combined envelope, so the browser and HTTP formats are those of the former single files; old single `<category>.json` files are converted on first read. `docs/DAGGERHEART_DATA.md` defines the layout, envelope and automation metadata.
 - `docs/SETTINGS.md` is the settings reference; `docs/API.md` documents the local DM control API.
 
 ## Desktop application
 
-`DungeonMasterMapToolApplication` builds the DM window and wires the editor together. Its `start` runs one named step
+`dmmt.app.DungeonMasterMapToolApplication` builds the DM window and wires the editor together. Its `start` runs one named step
 after another: render settings, the empty map and library, the map area with its overlays and DM controls, the library
 sidebar, the status bar and local API controls, then the scene. The application holds the shared state and creates one
 collaborator per area of the editor in fields declared at the end of the class.
 
 - `dmmt.app.editor`: `EditorState` (the open map, its files, the active tool, the selection and `ioBusy`),
   `EditorHistory` (undo and redo with fog snapshots), the `EditorTool` enum and `EditorMath`.
-- `dmmt.app`: `LocalApiRoutes` (the local API route table), `BackgroundRunner` (background file work that sets and
+- `dmmt.app`, the application's own classes: `LocalApiRoutes` (the local API route table), `BackgroundRunner` (background file work that sets and
   clears `ioBusy`) and `AppPreferences` (the values remembered between runs, see below). The first two talk to the
   editor only through a small `Host` interface.
-- Root package `dmmt`, one package-private class per area:
+- Also in `dmmt.app`, one package-private class per area:
   - map view and input: `DmMapView` (render layers, the shared canvases and the retained pointer overlay),
     `MapPointer` (pointer position and gestures), `MapContextMenu` (the one context menu on the map), `FrameLoop`,
     `RenderDiagnostics`, `DmCanvasController` (shared mouse and wheel gestures), `DmSceneInput` (keyboard shortcuts),
@@ -53,9 +53,8 @@ collaborator per area of the editor in fields declared at the end of the class.
     `RemoteMapRequest`, `RemoteHostSaving` (a client saving the host's map);
   - Online Play: `OnlinePlayController`, `OnlineMapCoordinator`.
 
-The collaborators live in the root package because `ArchitectureTest` allows only `dmmt` and `dmmt.ui..` to depend on
-`dmmt.ui`, and every one of them builds or drives JavaFX views from `dmmt.ui`. Tests in the root package use their
-package-private members directly, without reflection.
+`ArchitectureTest` allows only `dmmt.app..` and `dmmt.ui..` to depend on `dmmt.ui`; every collaborator builds or
+drives JavaFX views from `dmmt.ui`. Tests in `dmmt.app` use their package-private members directly, without reflection.
 
 ### Dependencies of the collaborators
 
