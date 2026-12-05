@@ -335,6 +335,19 @@ class TokenLibraryServiceTest
     }
 
     @Test
+    void deletedSessionArtworkFolderIsRecreatedAndRefilledFromTheLibrary() throws Exception
+    {
+        TokenLibraryService library = new TokenLibraryService(temp.resolve("library"));
+        library.put(definition(), "");
+        String image = library.load().getEntries().getFirst().getToken().getImage();
+        Path runtime = Path.of(java.net.URI.create(image));
+        MapLibraryService.deleteRecursive(runtime.getParent());
+
+        assertEquals(image, library.load().getEntries().getFirst().getToken().getImage());
+        assertTrue(Files.isRegularFile(runtime));
+    }
+
+    @Test
     void permanentDeletionKeepsSharedAssetsAndCleansObsoleteArtworkAndLegacyTombstones() throws Exception
     {
         TokenLibraryService library = new TokenLibraryService(temp);

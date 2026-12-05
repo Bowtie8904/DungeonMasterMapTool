@@ -177,8 +177,18 @@ public final class TokenAssets
             throw new IOException("Token artwork must be a PNG image.");
     }
 
-    private static Path sessionDirectory() throws IOException
+    /**
+     * The folder of this session's artwork. Something outside the app (Storage Sense, a temp cleaner) may delete it while
+     * the app runs; it is then recreated at the same path, so references to artwork that is also in a map or the library
+     * are valid again once that artwork is read again. Artwork that existed only here is gone.
+     */
+    private static synchronized Path sessionDirectory() throws IOException
     {
+        if (sessionDirectory != null && !Files.isDirectory(sessionDirectory))
+        {
+            LOG.warn("Session token artwork folder {} disappeared; recreating it", sessionDirectory);
+            Files.createDirectories(sessionDirectory);
+        }
         if (sessionDirectory == null)
         {
             Path directory = Files.createTempDirectory("dmmt-token-art-");
