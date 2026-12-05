@@ -57,7 +57,8 @@ actor and campaign IDs and their current settings. `GET /api/character-lights/<t
 Add any of these query parameters to edit it through the same character-wide, undoable operation
 as the token context menu: `rangeTiles` (radius, 0.1–10000), `color` (`#RRGGBB`), `brightness`
 (0–1), `enabled` (`true`/`false`), `castsShadows` (`true`/`false`), `revealMode`
-(`WHILE_LIT`/`PERSISTENT`/`NONE`), `flicker` (0–1; 0 = off), and `flickerSpeed` (0.05–20).
+(`WHILE_LIT`/`PERSISTENT`/`NONE`), `flicker` (0–1; 0 = off), `flickerSpeed` (0.05–20), and `ownerOnly`
+(`true`/`false`: only the players controlling the token see the light).
 Unspecified parameters retain current values. `?reset=true` alone removes the character override.
 The campaign stores these DM-owned settings; they affect every representation across maps, not
 manual token lights or the player's sheet. Hiding the menu in Settings does not disable this API.

@@ -696,7 +696,8 @@
         "flicker": { "type": "number", "minimum": 0, "maximum": 1 },
         "flickerSpeed": { "type": "number", "minimum": 0.05, "maximum": 20 },
         "castsShadows": { "type": "boolean" },
-        "revealMode": { "enum": ["WHILE_LIT", "PERSISTENT", "NONE"] }
+        "revealMode": { "enum": ["WHILE_LIT", "PERSISTENT", "NONE"] },
+        "ownerOnly": { "type": "boolean" }
       }
     },
     "tokenMovementStep": {

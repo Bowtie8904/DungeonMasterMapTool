@@ -1378,6 +1378,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       flickerSpeed: field('Flicker speed', 'decimal', 'How fast it flickers.'),
       castsShadows: field('Casts shadows', 'toggle', 'Walls cast shadows.'),
       revealMode: choice('Reveals the map', 'What the light reveals.', opts(['WHILE_LIT', 'while lit'], ['PERSISTENT', 'for good'], ['NONE', 'nothing'])),
+      ownerOnly: field('Only the owner sees it', 'toggle', 'Only the players controlling the token see the light; the DM always does.'),
     },
     defaults: { preset: 'torch' },
     summary: 'The token sheds light ({preset}).',

@@ -20,7 +20,7 @@ import { drawTexts } from './layers/texts';
 import { drawOwnTokenResources, drawTokens } from './layers/tokens';
 import { WeatherLayer } from './layers/weather';
 import { HEAVY_MOVE_INTERVAL_MS, MIN_FRAME_MS } from './timing';
-import { liveLights, MapVision } from './vision';
+import { lightsSeenBy, liveLights, MapVision } from './vision';
 
 /**
  * The player's map canvas. It owns the state and settings, schedules frames and draws the layers in order; pointer
@@ -292,10 +292,14 @@ export class MapView {
     return this.input.portalAt(x, y);
   }
 
-  /** Lights with token lights at their tokens' current (or, with {@code shown}, drawn) positions. */
+  /**
+   * The lights this player sees, with token lights at their tokens' current (or, with {@code shown}, drawn) positions.
+   * Owner-only lights of other players' tokens are left out.
+   */
   private liveLights(s: GameState, shown = false): GameState['lights'] {
     const d = this.drag;
-    return liveLights(s, d?.kind === 'token' && d.token ? d.token : null, shown ? this.shown : undefined);
+    const seen = { ...s, lights: lightsSeenBy(s, (t) => this.isMine(t)) };
+    return liveLights(seen, d?.kind === 'token' && d.token ? d.token : null, shown ? this.shown : undefined);
   }
 
   /** Interpolated draw positions for this frame; sets {@link moving} while any token is still gliding. */
@@ -334,7 +338,7 @@ export class MapView {
     const s = this.state;
     if (!s) return;
     const weatherActive = this.weatherEnabled && weatherKind(s.weather.type) !== 'none';
-    const flickering = this.flickerEnabled && s.lighting.flicker !== false && (s.lights.some((l) => l.on && l.flicker)
+    const flickering = this.flickerEnabled && s.lighting.flicker !== false && (this.liveLights(s).some((l) => l.on && l.flicker)
       || (s.overlays ?? []).some((o) => o.emits && (o.flicker ?? 0) > 0));
     const sceneChanged = this.dirty;
     const otherAnimation = flickering || this.textureActive || this.pingActive || this.fog.animating || this.moving;

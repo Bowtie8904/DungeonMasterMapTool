@@ -247,6 +247,20 @@ class LightingEngineTest {
     }
 
     @Test
+    void ownerOnlyPersistentLightRevealsOnlyWhileLit() {
+        DmProject project = projectWithWall();
+        DmProject.LightSource light = light(DmProject.RevealMode.PERSISTENT);
+        light.setOwnerOnly(true);
+        project.getLighting().getLights().add(light);
+        LightingEngine engine = new LightingEngine();
+        engine.update(project);
+
+        FogMask mask = project.getFog().getMask();
+        assertTrue(mask.copyBits().isEmpty(), "The shared fog mask must stay hidden for the other players");
+        assertTrue(engine.getLiveReveal().get(cellAt(mask, 450, 500)));
+    }
+
+    @Test
     void noneModeDoesNotReveal() {
         DmProject project = projectWithWall();
         project.getLighting().getLights().add(light(DmProject.RevealMode.NONE));

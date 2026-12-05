@@ -128,9 +128,15 @@ public class Campaign {
         private String folder;
     }
 
+    /** {@code ownerOnly} is {@code null} in overrides saved before it existed: the equipped weapon's value then holds. */
     public record ActorLightSettings(double rangeTiles, String color, double brightness, boolean enabled,
                                     boolean castsShadows, DmProject.RevealMode revealMode,
-                                    double flicker, double flickerSpeed) {
+                                    double flicker, double flickerSpeed, Boolean ownerOnly) {
+        public ActorLightSettings(double rangeTiles, String color, double brightness, boolean enabled,
+                                  boolean castsShadows, DmProject.RevealMode revealMode, double flicker, double flickerSpeed) {
+            this(rangeTiles, color, brightness, enabled, castsShadows, revealMode, flicker, flickerSpeed, false);
+        }
+
         public ActorLightSettings {
             if (!Double.isFinite(rangeTiles) || rangeTiles < 0.1 || rangeTiles > 10000)
                 throw new IllegalArgumentException("Light radius must be between 0.1 and 10000 tiles.");
@@ -151,7 +157,7 @@ public class Campaign {
                     light.isEnabled(), light.isCastsShadows(),
                     light.getRevealMode() == null ? DmProject.RevealMode.WHILE_LIT : light.getRevealMode(),
                     animation != null && animation.isEnabled() ? animation.getStrength() : 0,
-                    animation == null ? 1.5 : Math.max(0.05, animation.getSpeed()));
+                    animation == null ? 1.5 : Math.max(0.05, animation.getSpeed()), light.isOwnerOnly());
         }
 
         public void applyTo(DmProject.LightSource light, double pixelsPerCell) {
@@ -161,6 +167,7 @@ public class Campaign {
             light.setEnabled(enabled);
             light.setCastsShadows(castsShadows);
             light.setRevealMode(revealMode);
+            if (ownerOnly != null) light.setOwnerOnly(ownerOnly);
             light.setFlicker(DmProject.Flicker.builder().enabled(flicker > 0)
                     .strength(flicker).speed(flickerSpeed).build());
         }

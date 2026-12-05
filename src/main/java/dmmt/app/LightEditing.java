@@ -99,6 +99,12 @@ final class LightEditing {
         shadows.setOnAction(e -> updateLight(id, "Toggle light wall blocking", l -> l.setCastsShadows(shadows.isSelected())));
 
         List<MenuItem> items = new ArrayList<>(List.of(power, new SeparatorMenuItem(), revealMenu, rangeMenu, brightnessMenu, flickerMenu, colorMenu, shadows));
+        if (isTokenLight(id)) {
+            CheckMenuItem ownerOnly = new CheckMenuItem("Only the owner sees it");
+            ownerOnly.setSelected(light.isOwnerOnly());
+            ownerOnly.setOnAction(e -> updateLight(id, "Toggle owner-only light", l -> l.setOwnerOnly(ownerOnly.isSelected())));
+            items.add(ownerOnly);
+        }
         if (withRemove) {
             MenuItem remove = new MenuItem("Remove light");
             remove.setOnAction(e -> removeLight(id));
@@ -233,6 +239,13 @@ final class LightEditing {
         reporter.status(label + ".");
     }
 
+    /** Whether the light is attached to a token (manually or by equipment); only those have an owner. */
+    private boolean isTokenLight(String lightId) {
+        return state.getProject() != null && state.getProject().getTokens().stream()
+                .anyMatch(token -> token.getLight() != null && lightId.equals(token.getLight().getId())
+                        || token.getEquipmentLight() != null && lightId.equals(token.getEquipmentLight().getId()));
+    }
+
     DmProject.TokenInstance equipmentLightToken(String lightId) {
         return state.getProject() == null ? null : state.getProject().getTokens().stream()
                 .filter(token -> token.getActorId() != null && token.getCampaignId() != null
@@ -257,6 +270,7 @@ final class LightEditing {
         light.setCastsShadows(copy.isCastsShadows());
         light.setEnabled(copy.isEnabled());
         light.setRevealMode(copy.getRevealMode());
+        light.setOwnerOnly(copy.isOwnerOnly());
         light.setFlicker(copy.getFlicker());
     }
 
@@ -496,6 +510,7 @@ final class LightEditing {
                 .castsShadows(source.isCastsShadows())
                 .enabled(source.isEnabled())
                 .revealMode(source.getRevealMode())
+                .ownerOnly(source.isOwnerOnly())
                 .flicker(DmProject.Flicker.builder()
                         .enabled(source.getFlicker() != null && source.getFlicker().isEnabled())
                         .strength(source.getFlicker() != null ? source.getFlicker().getStrength() : Tuning.LIGHT_DEFAULT_FLICKER.get())

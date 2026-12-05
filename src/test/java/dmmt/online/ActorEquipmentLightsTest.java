@@ -111,6 +111,31 @@ class ActorEquipmentLightsTest {
     }
 
     @Test
+    void ownerOnlyComesFromTheStepAndOnlyAnOverrideThatSetsItChangesIt() throws Exception {
+        var sheet = MAPPER.readTree("""
+                {"activeWeapons":[{"name":"Hidden Torch","instanceId":"w1","automation":{"rules":[{"id":"light","trigger":{"type":"passive"},"steps":[{"type":"tokenLight","preset":"torch","ownerOnly":true}]}]}}]}
+                """);
+        var token = DmProject.TokenInstance.builder().id("hero").build();
+        assertTrue(ActorEquipmentLights.synchronize(token, sheet, 50));
+        assertTrue(token.getEquipmentLight().isOwnerOnly());
+        assertEquals(Boolean.TRUE, Campaign.ActorLightSettings.from(token.getEquipmentLight(), 50).ownerOnly());
+
+        // An override saved before the field existed (ownerOnly null) keeps the weapon's value; an explicit one replaces it.
+        var legacy = MAPPER.readValue("""
+                {"rangeTiles":3,"color":"#FFFFFF","brightness":1,"enabled":true,"castsShadows":true,"revealMode":"WHILE_LIT","flicker":0,"flickerSpeed":1}
+                """, Campaign.ActorLightSettings.class);
+        assertNull(legacy.ownerOnly());
+        ActorEquipmentLights.synchronize(token, sheet, 50, legacy);
+        assertTrue(token.getEquipmentLight().isOwnerOnly());
+        ActorEquipmentLights.synchronize(token, sheet, 50, new Campaign.ActorLightSettings(3, "#FFFFFF", 1, true, true,
+                DmProject.RevealMode.WHILE_LIT, 0, 1, false));
+        assertFalse(token.getEquipmentLight().isOwnerOnly());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> ActorEquipmentLights.validateSettings(MAPPER.readTree("{\"ownerOnly\":\"yes\"}")));
+    }
+
+    @Test
     void characterOverridesFollowEveryRepresentationAndRequireEquippedLightGrantingEquipment() throws Exception {
         var settings = new Campaign.ActorLightSettings(12.5, "#A8C8FF", 0.4, false, false,
                 DmProject.RevealMode.NONE, 0, 1.4);

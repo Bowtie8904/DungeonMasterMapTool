@@ -695,7 +695,9 @@ export type Step =
   | { type: 'weaponRestriction'; trait: Trait; min?: number; max?: number }
   | { type: 'reloading'; dice: Dice; fail: number }
   | { type: 'tokenLight'; preset: 'torch'; rangeTiles?: number; color?: string; brightness?: number; flicker?: number;
-      flickerSpeed?: number; castsShadows?: boolean; revealMode?: 'WHILE_LIT' | 'PERSISTENT' | 'NONE' }
+      flickerSpeed?: number; castsShadows?: boolean; revealMode?: 'WHILE_LIT' | 'PERSISTENT' | 'NONE';
+      /** Only the players controlling the token see the light (the DM and the local player screen always do). */
+      ownerOnly?: boolean }
   | { type: 'tokenMovement'; blocked: boolean }
   | { type: 'attach'; to: 'weapon' | 'armor';
       requires?: { noFeature?: boolean; range?: string; nameIncludes?: string[]; damageType?: 'phys' | 'magic' };

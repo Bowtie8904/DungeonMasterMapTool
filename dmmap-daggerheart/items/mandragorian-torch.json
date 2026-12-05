@@ -3,5 +3,6 @@
  "image": "/item-icons/delapouite/torch.svg",
  "name": "Mandragorian Torch",
  "rarity": "Uncommon",
- "text": "This torch gives off light only the bearer can see."
+ "text": "This torch gives off light only the bearer can see.",
+ "pairedWeapon": "mandragorian-torch"
 }

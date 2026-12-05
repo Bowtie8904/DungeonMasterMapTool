@@ -102,7 +102,9 @@ A weapon grants light to actor tokens while equipped with a passive rule holding
 `color` is `#RRGGBB`; `brightness` and `flicker` are 0–1; `flicker: 0` disables flicker;
 `flickerSpeed` is 0.05–20 (1 = normal). `castsShadows` controls wall blocking.
 `revealMode` is `WHILE_LIT` (temporary fog reveal), `PERSISTENT` (retained exploration), or
-`NONE` (no fog reveal). Invalid settings are rejected with an error.
+`NONE` (no fog reveal). `ownerOnly: true` shows the light only to the Online Play players controlling the token
+(the DM and the local player screen always show it); such a light reveals fog only while lit and only for those players
+(the Mandragorian Torch uses it). Invalid settings are rejected with an error.
 Every field is optional; omitted fields and legacy entries without this group keep the settings
 torch preset defaults. Explicit catalog values are independent of the **Add light** preset.
 Catalog edits refresh linked weapons when their sheets are loaded/saved; after a direct file edit,
