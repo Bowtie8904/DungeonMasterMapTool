@@ -1523,8 +1523,8 @@ so a form's once-per-rest action (Bird's-Eye View) stays spent when the characte
 not pile up. An effect that is not such a form never takes the record. Saved records name only their source's kind and name, so the
 record's own family cannot be checked.
 
-The batches are pinned in `j1-transform-batches.json`; `AutomationBatchJ1Test` applies them on the host and compares the host's
-stat totals and last-HP drop with v1's sheet. Reuse fixture: "Elemental Form" (its own family, label, tiers, waiver, Stress and
+The batches are pinned in `j1-transform-batches.json`; `AutomationBatchTransformTest` applies a form batch built from a test
+catalog entry on the host and checks the host's stat totals, the last-HP drop and the refusal of a malformed form. Reuse fixture: "Elemental Form" (its own family, label, tiers, waiver, Stress and
 feature end) in the same test.
 
 **Differences from v1.** The run fails with the runtime's generic message when the Stress cannot be paid after the choice (v1:

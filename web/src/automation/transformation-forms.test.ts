@@ -2,8 +2,8 @@
 // `weapon`, `features` and `transformation`. The Druid's Beastform and Evolution features, the Yeti Coat and Puddleduck's Fins, and
 // the effect and refusal each transformation is expected to produce are frozen in test-support/fixtures/automation/transformation-forms.json. The tests check the
 // effect, the sheet it leaves (derived stats, weapon, features, spellcasting, the last-HP drop; a snapshot), costs, waivers, blockers
-// and report lines. The batches the runtime builds are pinned in `j1-transform-batches.json`, which `AutomationBatchJ1Test` applies
-// on the host. A reuse fixture ("Elemental Form") shows a differently named family using the same steps with its own label, forms
+// and report lines. The batches the runtime builds are pinned in `j1-transform-batches.json` (the host applies a form batch built
+// from a test entry in `AutomationBatchTransformTest`). A reuse fixture ("Elemental Form") shows a differently named family using the same steps with its own label, forms
 // and waiver.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
