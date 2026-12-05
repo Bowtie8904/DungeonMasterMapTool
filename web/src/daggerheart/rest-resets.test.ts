@@ -12,9 +12,9 @@ import { type CounterState } from '../automation/state';
 // Automation use counters and resource resets: a rest refreshes rest, shortRest and scene limits (a long rest also longRest ones) and
 // resets resources by their declared reset and loss; the host's scene end refreshes scene limits and its new session scene and
 // session ones. The sheet holds live catalog sources with every limit spent and the pools holding values: the `v2` sheet of
-// the shared period-reset fixture. Scene ends and new sessions run on the host: their expected results are in that fixture,
-// which the host's real `resetPeriod` is checked against
-// (OnlineSessionServerTest.sceneEndAndNewSessionMatchTheSharedPeriodResetFixture, HostPeriodResetsTest).
+// the shared period-reset fixture. Scene ends and new sessions run on the host: their expected results are in that fixture.
+// The host checks the same resets on a sheet of test catalog sources
+// (OnlineServerRestAndDowntimeTest.sceneEndAndNewSessionResetTheLimitsAndPoolsOfTheirPeriods, HostPeriodResetsTest).
 
 const POOLS = { twilight: 3, poison: 4, feedTokens: 5, tide: 3, 'slayer-dice': 4, strategic: 0, inspiration: 0 };
 
@@ -124,8 +124,8 @@ describe('v2 limits and resources reset by their periods', () => {
     expect(JSON.stringify(c.automationState)).toBe(before);
   });
 
-  // The fixture's `after` values are what the host's real resetPeriod leaves (asserted by the Java test on the same file).
-  // Regenerate with PERIOD_FIXTURE_OUT=1 npx vitest run src/daggerheart/rest-resets.test.ts, then run the Java test.
+  // The fixture's `after` values are what the host's resetPeriod leaves (the host tests check the same rules on their own sheet).
+  // Regenerate with PERIOD_FIXTURE_OUT=1 npx vitest run src/daggerheart/rest-resets.test.ts.
   if (process.env.PERIOD_FIXTURE_OUT) {
     const after = Object.fromEntries((['scene', 'session'] as const).map(event => {
       const periods = resetPeriods(event);

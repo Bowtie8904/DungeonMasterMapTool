@@ -2918,10 +2918,10 @@ line, and only a local resource whose value changes is saved.
 
 **Tests.** Browser: `rest-resets.test.ts` (the new pools in the shared fixture, `resetValue`/`minimumReset` parity with v1 over rests, the
 session/sessionHope conversion, the rejection cases), `rest-uses-and-resets.test.ts` (`rest-use` against v1's host rule on success, failure, critical and
-reaction rolls, the blocked button and its refresh by a long rest, grimoire spells, the rejections). Host: `OnlineSessionServerTest.
-sceneEndAndNewSessionMatchTheSharedPeriodResetFixture` (v1 and v2 sheets of the shared fixture, both left with the same session pools and Hope),
-`HostPeriodResetsTest` (the event producer, the period resets, the visible refusals). The shared fixture `period-resets.json` now also carries
-the Hope and pools the host leaves.
+reaction rolls, the blocked button and its refresh by a long rest, grimoire spells, the rejections). Host: `OnlineServerRestAndDowntimeTest.
+sceneEndAndNewSessionResetTheLimitsAndPoolsOfTheirPeriods` and `HostPeriodResetsTest` (the event producer, the period resets, the visible
+refusals), on a sheet of test catalog sources (`PeriodResetSheets`). The browser's fixture `period-resets.json` also carries the Hope and
+pools the host leaves.
 
 **Converted later.** Z2 built the proposed extensions above and RD2's: see [Z2: cross-actor and post-rest moves](#z2-cross-actor-and-post-rest-moves).
 
