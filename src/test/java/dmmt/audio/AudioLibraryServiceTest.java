@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The library index, the category rules and the import copy (3.35.1, 3.35.2). */
+/** The library index, the category rules and the import copy. */
 class AudioLibraryServiceTest {
     @TempDir
     Path dir;

@@ -144,8 +144,8 @@
     "fear": 5
    },
    "source": {
-    "id": "rally",
-    "name": "Rally",
+    "id": "rousing",
+    "name": "Rousing",
     "category": "classes"
    },
    "state": {
@@ -161,10 +161,10 @@
   "hero": {
    "name": "Hero",
    "level": 4,
-   "className": "Ranger",
-   "subclass": "Beastbound",
-   "ancestry": "Elf / Human",
-   "community": "Wildborne",
+   "className": "Test Class",
+   "subclass": "Test Beast Path",
+   "ancestry": "Test Ancestry / Test Heritage",
+   "community": "Test Community",
    "proficiency": {
     "slots": 6,
     "total": 6,
@@ -226,12 +226,12 @@
    "features": [
     {
      "source": "Class",
-     "name": "Rally",
+     "name": "Rousing",
      "text": ""
     },
     {
      "source": "Subclass",
-     "name": "Companion",
+     "name": "Test Companion",
      "text": "",
      "automation": {
       "rules": [
@@ -258,14 +258,14 @@
           ],
           "options": [
            {
-            "id": "intelligent",
-            "name": "Intelligent",
+            "id": "clever",
+            "name": "Clever",
             "text": "",
             "max": 1
            },
            {
-            "id": "vicious",
-            "name": "Vicious",
+            "id": "fierce",
+            "name": "Fierce",
             "text": "",
             "max": 3
            }
@@ -298,7 +298,7 @@
     ],
     "training": [
      {
-      "id": "intelligent"
+      "id": "clever"
      }
     ],
     "stress": {
@@ -312,8 +312,8 @@
    },
    "heritage": [
     {
-     "source": "Elf",
-     "name": "Quick Reactions",
+     "source": "Test Ancestry",
+     "name": "Test Reflexes",
      "text": ""
     }
    ],
@@ -341,7 +341,7 @@
     },
     {
      "id": "e3",
-     "name": "Gifted",
+     "name": "Test Gift",
      "key": "",
      "kind": "buff",
      "until": "rest",
@@ -364,7 +364,7 @@
    ],
    "activeWeapons": [
     {
-     "name": "Longsword",
+     "name": "Test Sword",
      "slot": "Primary",
      "damageType": "phys",
      "trait": "Agility",
@@ -376,7 +376,7 @@
      }
     },
     {
-     "name": "Dagger",
+     "name": "Test Knife",
      "slot": "Secondary",
      "damageType": "phys",
      "trait": "Agility",
@@ -424,7 +424,7 @@
      "level": 1,
      "domain": "Arcana",
      "type": "Ability",
-     "name": "Rune Ward",
+     "name": "Test Ward Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -436,7 +436,7 @@
      "level": 1,
      "domain": "arcana",
      "type": "Ability",
-     "name": "Unleash Chaos",
+     "name": "Test Chaos Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -448,7 +448,7 @@
      "level": 1,
      "domain": "Grace",
      "type": "Ability",
-     "name": "Inspirational Words",
+     "name": "Test Words Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -462,7 +462,7 @@
      "level": 1,
      "domain": "ARCANA",
      "type": "Ability",
-     "name": "Book of Ava",
+     "name": "Test Book Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -474,7 +474,7 @@
      "level": 1,
      "domain": "Grace",
      "type": "Ability",
-     "name": "Deft Maneuvers",
+     "name": "Test Maneuver Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -489,10 +489,10 @@
   "nocast": {
    "name": "Hero",
    "level": 4,
-   "className": "Ranger",
-   "subclass": "Beastbound",
-   "ancestry": "Elf / Human",
-   "community": "Wildborne",
+   "className": "Test Class",
+   "subclass": "Test Beast Path",
+   "ancestry": "Test Ancestry / Test Heritage",
+   "community": "Test Community",
    "proficiency": {
     "slots": 6,
     "total": 6,
@@ -553,12 +553,12 @@
    "features": [
     {
      "source": "Class",
-     "name": "Rally",
+     "name": "Rousing",
      "text": ""
     },
     {
      "source": "Subclass",
-     "name": "Companion",
+     "name": "Test Companion",
      "text": "",
      "automation": {
       "rules": [
@@ -585,14 +585,14 @@
           ],
           "options": [
            {
-            "id": "intelligent",
-            "name": "Intelligent",
+            "id": "clever",
+            "name": "Clever",
             "text": "",
             "max": 1
            },
            {
-            "id": "vicious",
-            "name": "Vicious",
+            "id": "fierce",
+            "name": "Fierce",
             "text": "",
             "max": 3
            }
@@ -625,7 +625,7 @@
     ],
     "training": [
      {
-      "id": "intelligent"
+      "id": "clever"
      }
     ],
     "stress": {
@@ -639,8 +639,8 @@
    },
    "heritage": [
     {
-     "source": "Elf",
-     "name": "Quick Reactions",
+     "source": "Test Ancestry",
+     "name": "Test Reflexes",
      "text": ""
     }
    ],
@@ -660,7 +660,7 @@
     },
     {
      "id": "e3",
-     "name": "Gifted",
+     "name": "Test Gift",
      "key": "",
      "kind": "buff",
      "until": "rest",
@@ -676,7 +676,7 @@
    ],
    "activeWeapons": [
     {
-     "name": "Longsword",
+     "name": "Test Sword",
      "slot": "Primary",
      "damageType": "phys",
      "trait": "Agility",
@@ -688,7 +688,7 @@
      }
     },
     {
-     "name": "Dagger",
+     "name": "Test Knife",
      "slot": "Secondary",
      "damageType": "phys",
      "trait": "Agility",
@@ -736,7 +736,7 @@
      "level": 1,
      "domain": "Arcana",
      "type": "Ability",
-     "name": "Rune Ward",
+     "name": "Test Ward Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -748,7 +748,7 @@
      "level": 1,
      "domain": "arcana",
      "type": "Ability",
-     "name": "Unleash Chaos",
+     "name": "Test Chaos Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -760,7 +760,7 @@
      "level": 1,
      "domain": "Grace",
      "type": "Ability",
-     "name": "Inspirational Words",
+     "name": "Test Words Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -774,7 +774,7 @@
      "level": 1,
      "domain": "ARCANA",
      "type": "Ability",
-     "name": "Book of Ava",
+     "name": "Test Book Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -786,7 +786,7 @@
      "level": 1,
      "domain": "Grace",
      "type": "Ability",
-     "name": "Deft Maneuvers",
+     "name": "Test Maneuver Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -799,10 +799,10 @@
   "cast0": {
    "name": "Hero",
    "level": 4,
-   "className": "Ranger",
-   "subclass": "Beastbound",
-   "ancestry": "Elf / Human",
-   "community": "Wildborne",
+   "className": "Test Class",
+   "subclass": "Test Beast Path",
+   "ancestry": "Test Ancestry / Test Heritage",
+   "community": "Test Community",
    "proficiency": {
     "slots": 6,
     "total": 6,
@@ -864,12 +864,12 @@
    "features": [
     {
      "source": "Class",
-     "name": "Rally",
+     "name": "Rousing",
      "text": ""
     },
     {
      "source": "Subclass",
-     "name": "Companion",
+     "name": "Test Companion",
      "text": "",
      "automation": {
       "rules": [
@@ -896,14 +896,14 @@
           ],
           "options": [
            {
-            "id": "intelligent",
-            "name": "Intelligent",
+            "id": "clever",
+            "name": "Clever",
             "text": "",
             "max": 1
            },
            {
-            "id": "vicious",
-            "name": "Vicious",
+            "id": "fierce",
+            "name": "Fierce",
             "text": "",
             "max": 3
            }
@@ -936,7 +936,7 @@
     ],
     "training": [
      {
-      "id": "intelligent"
+      "id": "clever"
      }
     ],
     "stress": {
@@ -950,8 +950,8 @@
    },
    "heritage": [
     {
-     "source": "Elf",
-     "name": "Quick Reactions",
+     "source": "Test Ancestry",
+     "name": "Test Reflexes",
      "text": ""
     }
    ],
@@ -971,7 +971,7 @@
     },
     {
      "id": "e3",
-     "name": "Gifted",
+     "name": "Test Gift",
      "key": "",
      "kind": "buff",
      "until": "rest",
@@ -987,7 +987,7 @@
    ],
    "activeWeapons": [
     {
-     "name": "Longsword",
+     "name": "Test Sword",
      "slot": "Primary",
      "damageType": "phys",
      "trait": "Agility",
@@ -999,7 +999,7 @@
      }
     },
     {
-     "name": "Dagger",
+     "name": "Test Knife",
      "slot": "Secondary",
      "damageType": "phys",
      "trait": "Agility",
@@ -1047,7 +1047,7 @@
      "level": 1,
      "domain": "Arcana",
      "type": "Ability",
-     "name": "Rune Ward",
+     "name": "Test Ward Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -1059,7 +1059,7 @@
      "level": 1,
      "domain": "arcana",
      "type": "Ability",
-     "name": "Unleash Chaos",
+     "name": "Test Chaos Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -1071,7 +1071,7 @@
      "level": 1,
      "domain": "Grace",
      "type": "Ability",
-     "name": "Inspirational Words",
+     "name": "Test Words Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -1085,7 +1085,7 @@
      "level": 1,
      "domain": "ARCANA",
      "type": "Ability",
-     "name": "Book of Ava",
+     "name": "Test Book Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -1097,7 +1097,7 @@
      "level": 1,
      "domain": "Grace",
      "type": "Ability",
-     "name": "Deft Maneuvers",
+     "name": "Test Maneuver Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -1110,10 +1110,10 @@
   "replacement": {
    "name": "Shifted",
    "level": 8,
-   "className": "Ranger",
-   "subclass": "Beastbound",
-   "ancestry": "Elf / Human",
-   "community": "Wildborne",
+   "className": "Test Class",
+   "subclass": "Test Beast Path",
+   "ancestry": "Test Ancestry / Test Heritage",
+   "community": "Test Community",
    "proficiency": {
     "slots": 6,
     "total": 6,
@@ -1190,7 +1190,7 @@
    ],
    "activeWeapons": [
     {
-     "name": "Longsword",
+     "name": "Test Sword",
      "slot": "Primary",
      "damageType": "phys",
      "trait": "Agility",
@@ -1202,7 +1202,7 @@
      }
     },
     {
-     "name": "Dagger",
+     "name": "Test Knife",
      "slot": "Secondary",
      "damageType": "phys",
      "trait": "Agility",
@@ -1218,11 +1218,11 @@
   "bare": {
    "name": "Novice",
    "level": 1,
-   "className": "Ranger",
-   "subclass": "Beastbound",
-   "ancestry": "Human",
-   "ancestryFeature": "High Stamina",
-   "community": "Wildborne",
+   "className": "Test Class",
+   "subclass": "Test Beast Path",
+   "ancestry": "Test Heritage",
+   "ancestryFeature": "Test Stamina",
+   "community": "Test Community",
    "proficiency": {
     "slots": 6,
     "total": 6,
@@ -1294,10 +1294,10 @@
   "odd": {
    "name": "Odd",
    "level": 3,
-   "className": "Ranger",
-   "subclass": "Beastbound",
-   "ancestry": "Human",
-   "community": "Wildborne",
+   "className": "Test Class",
+   "subclass": "Test Beast Path",
+   "ancestry": "Test Heritage",
+   "community": "Test Community",
    "proficiency": {
     "slots": 6,
     "total": 6,
@@ -1377,7 +1377,7 @@
    "features": [
     {
      "source": "Subclass",
-     "name": "Companion",
+     "name": "Test Companion",
      "text": "",
      "automation": {
       "rules": [
@@ -1494,10 +1494,10 @@
   "pools": {
    "name": "Pooler",
    "level": 1,
-   "className": "Ranger",
-   "subclass": "Beastbound",
-   "ancestry": "Human",
-   "community": "Wildborne",
+   "className": "Test Class",
+   "subclass": "Test Beast Path",
+   "ancestry": "Test Heritage",
+   "community": "Test Community",
    "proficiency": {
     "slots": 6,
     "total": 6,
@@ -1632,13 +1632,13 @@
     }
    ]
   },
-  "druid": {
-   "name": "Druid",
+  "shifter": {
+   "name": "Test Shifter",
    "level": 1,
-   "className": "Druid",
-   "subclass": "Warden of the Elements",
-   "ancestry": "Human",
-   "community": "Wildborne",
+   "className": "Test Shifter",
+   "subclass": "Test Elemental Path",
+   "ancestry": "Test Heritage",
+   "community": "Test Community",
    "proficiency": {
     "slots": 6,
     "total": 6,
@@ -1698,7 +1698,7 @@
    ],
    "activeWeapons": [
     {
-     "name": "Warhammer",
+     "name": "Test Hammer",
      "slot": "Primary",
      "damageType": "phys",
      "trait": "Strength",
@@ -1709,15 +1709,15 @@
    "effects": [
     {
      "id": "v1-channel",
-     "name": "Channeling: Water",
+     "name": "Test Channel: Water",
      "kind": "buff",
      "until": "rest",
      "group": "channel"
     },
     {
      "id": "v2-aura",
-     "name": "Elemental Aura",
-     "key": "Elemental Aura",
+     "name": "Test Aura",
+     "key": "Test Aura",
      "kind": "buff",
      "until": "manual",
      "group": "aura",
@@ -1728,21 +1728,21 @@
     },
     {
      "id": "v1-other",
-     "name": "Channeling: Fire",
+     "name": "Test Channel: Fire",
      "kind": "buff",
      "until": "rest"
     },
     {
      "id": "v2-untagged",
-     "name": "Channeling: Earth",
-     "key": "Channeling: Earth",
+     "name": "Test Channel: Earth",
+     "key": "Test Channel: Earth",
      "kind": "buff",
      "until": "rest",
      "group": "channel"
     },
     {
      "id": "v1-lunar",
-     "name": "Lunar Phases",
+     "name": "Test Phases",
      "kind": "buff",
      "until": "session",
      "group": "lunar-phases",
@@ -1795,10 +1795,10 @@
   "familiar": {
    "name": "Pet Keeper",
    "level": 4,
-   "className": "Ranger",
-   "subclass": "Beastbound",
-   "ancestry": "Elf / Human",
-   "community": "Wildborne",
+   "className": "Test Class",
+   "subclass": "Test Beast Path",
+   "ancestry": "Test Ancestry / Test Heritage",
+   "community": "Test Community",
    "proficiency": {
     "slots": 6,
     "total": 6,
@@ -1940,8 +1940,8 @@
    },
    "heritage": [
     {
-     "source": "Elf",
-     "name": "Quick Reactions",
+     "source": "Test Ancestry",
+     "name": "Test Reflexes",
      "text": ""
     }
    ],
@@ -1961,7 +1961,7 @@
     },
     {
      "id": "e3",
-     "name": "Gifted",
+     "name": "Test Gift",
      "key": "",
      "kind": "buff",
      "until": "rest",
@@ -1984,7 +1984,7 @@
    ],
    "activeWeapons": [
     {
-     "name": "Longsword",
+     "name": "Test Sword",
      "slot": "Primary",
      "damageType": "phys",
      "trait": "Agility",
@@ -1996,7 +1996,7 @@
      }
     },
     {
-     "name": "Dagger",
+     "name": "Test Knife",
      "slot": "Secondary",
      "damageType": "phys",
      "trait": "Agility",
@@ -2044,7 +2044,7 @@
      "level": 1,
      "domain": "Arcana",
      "type": "Ability",
-     "name": "Rune Ward",
+     "name": "Test Ward Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -2056,7 +2056,7 @@
      "level": 1,
      "domain": "arcana",
      "type": "Ability",
-     "name": "Unleash Chaos",
+     "name": "Test Chaos Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -2068,7 +2068,7 @@
      "level": 1,
      "domain": "Grace",
      "type": "Ability",
-     "name": "Inspirational Words",
+     "name": "Test Words Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -2082,7 +2082,7 @@
      "level": 1,
      "domain": "ARCANA",
      "type": "Ability",
-     "name": "Book of Ava",
+     "name": "Test Book Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -2094,7 +2094,7 @@
      "level": 1,
      "domain": "Grace",
      "type": "Ability",
-     "name": "Deft Maneuvers",
+     "name": "Test Maneuver Card",
      "text": "",
      "recall": 0,
      "catalog": {
@@ -3068,7 +3068,7 @@
    "expr": "source.name",
    "verified": "spec",
    "expect": {
-    "value": "Rally"
+    "value": "Rousing"
    }
   },
   {
@@ -3100,7 +3100,7 @@
    "expr": "character.class",
    "verified": "spec",
    "expect": {
-    "value": "Ranger"
+    "value": "Test Class"
    }
   },
   {
@@ -3108,7 +3108,7 @@
    "expr": "character.subclass",
    "verified": "spec",
    "expect": {
-    "value": "Beastbound"
+    "value": "Test Beast Path"
    }
   },
   {
@@ -3116,7 +3116,7 @@
    "expr": "character.community",
    "verified": "spec",
    "expect": {
-    "value": "Wildborne"
+    "value": "Test Community"
    }
   },
   {
@@ -3124,7 +3124,7 @@
    "expr": "character.ancestry",
    "verified": "spec",
    "expect": {
-    "value": "Elf / Human"
+    "value": "Test Ancestry / Test Heritage"
    }
   },
   {
@@ -3144,7 +3144,7 @@
    "verified": "spec",
    "expect": {
     "value": {
-     "$present": "High Stamina"
+     "$present": "Test Stamina"
     }
    }
   },
@@ -3167,7 +3167,7 @@
   },
   {
    "name": "ancestryFeatures outside the sheet's ancestry choices",
-   "expr": "ancestryFeatures(\"Elf\")",
+   "expr": "ancestryFeatures(\"Test Ancestry\")",
    "verified": "spec",
    "expect": {
     "error": {
@@ -3205,8 +3205,8 @@
    "verified": "spec",
    "expect": {
     "value": [
-     "Elf",
-     "Human"
+     "Test Ancestry",
+     "Test Heritage"
     ]
    }
   },
@@ -3228,7 +3228,7 @@
    "verified": "spec",
    "expect": {
     "value": [
-     "Human"
+     "Test Heritage"
     ]
    }
   },
@@ -4192,7 +4192,7 @@
   },
   {
    "name": "hasFeature class feature",
-   "expr": "hasFeature(\"Rally\")",
+   "expr": "hasFeature(\"Rousing\")",
    "verified": "spec",
    "expect": {
     "value": true
@@ -4200,7 +4200,7 @@
   },
   {
    "name": "hasFeature heritage",
-   "expr": "hasFeature(\"Quick Reactions\")",
+   "expr": "hasFeature(\"Test Reflexes\")",
    "verified": "spec",
    "expect": {
     "value": true
@@ -4208,7 +4208,7 @@
   },
   {
    "name": "hasFeature companion training",
-   "expr": "hasFeature(\"Intelligent\")",
+   "expr": "hasFeature(\"Clever\")",
    "verified": "ts",
    "expect": {
     "value": true
@@ -4216,7 +4216,7 @@
   },
   {
    "name": "hasFeature untrained companion option",
-   "expr": "hasFeature(\"Vicious\")",
+   "expr": "hasFeature(\"Fierce\")",
    "verified": "ts",
    "expect": {
     "value": false
@@ -4243,7 +4243,7 @@
   },
   {
    "name": "hasFeature is case-sensitive",
-   "expr": "hasFeature(\"rally\")",
+   "expr": "hasFeature(\"rousing\")",
    "verified": "spec",
    "expect": {
     "value": false
@@ -4297,7 +4297,7 @@
   },
   {
    "name": "hasEffect empty key uses name",
-   "expr": "hasEffect(\"Gifted\")",
+   "expr": "hasEffect(\"Test Gift\")",
    "verified": "ts",
    "expect": {
     "value": true
@@ -6451,7 +6451,7 @@
   },
   {
    "name": "hasSheetFeature class feature",
-   "expr": "hasSheetFeature(\"Rally\")",
+   "expr": "hasSheetFeature(\"Rousing\")",
    "verified": "spec",
    "expect": {
     "value": true
@@ -6459,7 +6459,7 @@
   },
   {
    "name": "hasSheetFeature ignores heritage",
-   "expr": "hasSheetFeature(\"Quick Reactions\")",
+   "expr": "hasSheetFeature(\"Test Reflexes\")",
    "verified": "spec",
    "expect": {
     "value": false
@@ -6475,7 +6475,7 @@
   },
   {
    "name": "hasSheetFeature is case-sensitive",
-   "expr": "hasSheetFeature(\"rally\")",
+   "expr": "hasSheetFeature(\"rousing\")",
    "verified": "spec",
    "expect": {
     "value": false
@@ -6551,7 +6551,7 @@
   {
    "name": "hasEffectTag stored tag",
    "expr": "hasEffectTag(\"aura\")",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": true
@@ -6560,7 +6560,7 @@
   {
    "name": "hasEffectTag stored pair tag",
    "expr": "hasEffectTag(\"aura:request\")",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": true
@@ -6569,7 +6569,7 @@
   {
    "name": "hasEffectTag ignores a v1 channel effect (task M2)",
    "expr": "hasEffectTag(\"channel\") && hasEffectTag(\"channel:Water\")",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": false
@@ -6578,7 +6578,7 @@
   {
    "name": "hasEffectTag v1 effect outside the channel group",
    "expr": "hasEffectTag(\"channel:Fire\")",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": false
@@ -6587,7 +6587,7 @@
   {
    "name": "hasEffectTag is case-sensitive",
    "expr": "hasEffectTag(\"Aura\")",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": false
@@ -6629,7 +6629,7 @@
    "verified": "spec",
    "expect": {
     "value": {
-     "$present": "Longsword"
+     "$present": "Test Sword"
     }
    }
   },
@@ -6646,7 +6646,7 @@
   {
    "name": "weaponRange keeps the saved text",
    "expr": "coalesce(weaponRange(\"primary\"), \"\")",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": "Very Close"
@@ -6697,7 +6697,7 @@
   {
    "name": "hasEffectTag v2 channel effect without tags derives none",
    "expr": "hasEffectTag(\"channel:Earth\")",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": false
@@ -6731,7 +6731,7 @@
   },
   {
    "name": "companionTraining picks",
-   "expr": "companionTraining(\"intelligent\") * 10 + companionTraining(\"vicious\")",
+   "expr": "companionTraining(\"clever\") * 10 + companionTraining(\"fierce\")",
    "verified": "spec",
    "expect": {
     "value": 10
@@ -6748,7 +6748,7 @@
   },
   {
    "name": "companionTraining without a companion",
-   "expr": "companionTraining(\"intelligent\")",
+   "expr": "companionTraining(\"clever\")",
    "sheet": "bare",
    "verified": "spec",
    "expect": {
@@ -6763,7 +6763,7 @@
     "value": [
      "vulnerable",
      "Shield",
-     "Gifted",
+     "Test Gift",
      "Dm Boon"
     ]
    }
@@ -6811,8 +6811,8 @@
   },
   {
    "name": "effectState of a v1 effect's counter (task K9)",
-   "expr": "effectState(\"Lunar Phases\", \"counter\")",
-   "sheet": "druid",
+   "expr": "effectState(\"Test Phases\", \"counter\")",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": {
@@ -6822,8 +6822,8 @@
   },
   {
    "name": "effectState of a v1 effect reads only its counter",
-   "expr": "present(effectState(\"Lunar Phases\", \"die\"))",
-   "sheet": "druid",
+   "expr": "present(effectState(\"Test Phases\", \"die\"))",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": false
@@ -6832,7 +6832,7 @@
   {
    "name": "effectState of the first v2 effect of the key: its declared initial value",
    "expr": "coalesce(effectState(\"Moon\", \"counter\"), 0) % 6 + 1",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": 4
@@ -6841,7 +6841,7 @@
   {
    "name": "effectState of a state that is not a number",
    "expr": "present(effectState(\"Moon\", \"label\"))",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": false
@@ -6850,7 +6850,7 @@
   {
    "name": "effectState without such an effect",
    "expr": "present(effectState(\"Sun\", \"counter\"))",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": false
@@ -6859,7 +6859,7 @@
   {
    "name": "effectState of a missing effect is absent",
    "expr": "effectState(\"Sun\", \"counter\")",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": {
@@ -6870,7 +6870,7 @@
   {
    "name": "effectState of a state the held effect does not declare is absent",
    "expr": "effectState(\"Moon\", \"phase\")",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "value": {
@@ -6881,7 +6881,7 @@
   {
    "name": "effectState arity",
    "expr": "effectState(\"Moon\")",
-   "sheet": "druid",
+   "sheet": "shifter",
    "verified": "spec",
    "expect": {
     "error": {

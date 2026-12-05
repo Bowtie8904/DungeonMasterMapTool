@@ -1,0 +1,113 @@
+{
+ "id": "test-die-size-powder",
+ "name": "Test Die Size Powder",
+ "rarity": "Common",
+ "text": "Add a die of the size you choose to one action roll this scene.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Inhale",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Die Size Powder",
+       "name": "Test Die Size Powder",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Add a die to one action roll.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-action",
+          "label": "Test Die Size Powder",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "action",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "choose",
+            "prompt": "Die size",
+            "as": "dieSize",
+            "min": 1,
+            "max": 1,
+            "options": [
+             {
+              "id": "4",
+              "label": "d4"
+             },
+             {
+              "id": "6",
+              "label": "d6"
+             },
+             {
+              "id": "8",
+              "label": "d8"
+             },
+             {
+              "id": "10",
+              "label": "d10"
+             }
+            ],
+            "inline": {
+             "default": "4",
+             "ariaLabel": "{sourceAction} die size"
+            }
+           },
+           {
+            "type": "rollModifier",
+            "dice": {
+             "count": 1,
+             "sides": {
+              "expr": "coalesce(first(results.dieSize), \"4\") == \"4\" ? 4 : (coalesce(first(results.dieSize), \"4\") == \"6\" ? 6 : (coalesce(first(results.dieSize), \"4\") == \"8\" ? 8 : (10)))"
+             }
+            }
+           },
+           {
+            "type": "removeEffect",
+            "key": "Test Die Size Powder"
+           }
+          ],
+          "texts": {
+           "option": "Add a die to an action roll",
+           "name": "Test Die Size Powder",
+           "applied": "Test Die Size Powder"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "action",
+           "optionDice": {
+            "count": 1,
+            "sides": 4
+           }
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Inhale",
+     "chatButton": "Inhale",
+     "roll": "Inhale",
+     "reportTitle": "{source} - Inhale"
+    }
+   }
+  ]
+ }
+}

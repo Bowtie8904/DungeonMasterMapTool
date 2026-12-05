@@ -2,6 +2,9 @@ package dmmt.online.automation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -73,7 +76,7 @@ public final class Js {
     }
 
     /**
-     * JavaScript {@code Number(x)} of a saved JSON value (task R2): undefined (absent) is NaN, null and false 0, true 1,
+     * JavaScript {@code Number(x)} of a saved JSON value: undefined (absent) is NaN, null and false 0, true 1,
      * strings parsed as {@code Number(string)} does, a one-element array by its element, anything else NaN.
      */
     public static double toNumber(JsonNode value) {
@@ -92,9 +95,9 @@ public final class Js {
         if (trimmed.isEmpty()) return 0;
         if (trimmed.matches("[+-]?Infinity")) return trimmed.startsWith("-") ? Double.NEGATIVE_INFINITY : Double.POSITIVE_INFINITY;
         try {
-            if (trimmed.matches("0[xX][0-9a-fA-F]+")) return new java.math.BigInteger(trimmed.substring(2), 16).doubleValue();
-            if (trimmed.matches("0[oO][0-7]+")) return new java.math.BigInteger(trimmed.substring(2), 8).doubleValue();
-            if (trimmed.matches("0[bB][01]+")) return new java.math.BigInteger(trimmed.substring(2), 2).doubleValue();
+            if (trimmed.matches("0[xX][0-9a-fA-F]+")) return new BigInteger(trimmed.substring(2), 16).doubleValue();
+            if (trimmed.matches("0[oO][0-7]+")) return new BigInteger(trimmed.substring(2), 8).doubleValue();
+            if (trimmed.matches("0[bB][01]+")) return new BigInteger(trimmed.substring(2), 2).doubleValue();
             if (trimmed.matches("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?")) return Double.parseDouble(trimmed);
         } catch (NumberFormatException ignored) {
             return Double.NaN;
@@ -175,7 +178,7 @@ public final class Js {
         if (!Double.isFinite(value)) return "null";
         if (value == 0) return "0";
         double magnitude = Math.abs(value);
-        java.math.BigDecimal decimal = new java.math.BigDecimal(Double.toString(magnitude)).stripTrailingZeros();
+        BigDecimal decimal = new BigDecimal(Double.toString(magnitude)).stripTrailingZeros();
         if (decimal.precision() == 2) decimal = oneDigit(magnitude, decimal);
         String digits = decimal.unscaledValue().toString();
         int k = digits.length();
@@ -200,12 +203,12 @@ public final class Js {
      * shortest round-tripping digits ({@code 5e-324}). Returns the closest one-digit decimal that still round-trips,
      * or {@code twoDigits} when none does.
      */
-    private static java.math.BigDecimal oneDigit(double magnitude, java.math.BigDecimal twoDigits) {
-        java.math.BigDecimal exact = new java.math.BigDecimal(magnitude);
-        java.math.BigDecimal low = twoDigits.setScale(twoDigits.scale() - 1, java.math.RoundingMode.FLOOR);
-        java.math.BigDecimal high = low.add(java.math.BigDecimal.ONE.scaleByPowerOfTen(-low.scale()));
-        java.math.BigDecimal best = null;
-        for (java.math.BigDecimal candidate : List.of(low, high)) {
+    private static BigDecimal oneDigit(double magnitude, BigDecimal twoDigits) {
+        BigDecimal exact = new BigDecimal(magnitude);
+        BigDecimal low = twoDigits.setScale(twoDigits.scale() - 1, RoundingMode.FLOOR);
+        BigDecimal high = low.add(BigDecimal.ONE.scaleByPowerOfTen(-low.scale()));
+        BigDecimal best = null;
+        for (BigDecimal candidate : List.of(low, high)) {
             if (candidate.signum() == 0 || Double.parseDouble(candidate.toString()) != magnitude) continue;
             if (best == null || candidate.subtract(exact).abs().compareTo(best.subtract(exact).abs()) < 0) best = candidate;
         }

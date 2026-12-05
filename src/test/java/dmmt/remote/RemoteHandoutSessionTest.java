@@ -1,7 +1,7 @@
 package dmmt.remote;
 
-import dmmt.FxTestSupport;
-import dmmt.ui.HandoutWindow;
+import dmmt.handout.HandoutSnapshot;
+import dmmt.testkit.Fx;
 import javafx.scene.image.WritableImage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ class RemoteHandoutSessionTest
     @BeforeAll
     static void startFx() throws Exception
     {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
@@ -33,7 +33,7 @@ class RemoteHandoutSessionTest
     {
         var store = store("clipboard");
         var artwork = new RemoteHandouts.Artwork(store, directory.resolve("clipboard-cache"));
-        var base = new HandoutWindow.Snapshot(List.of(), 90, true, false, null);
+        var base = new HandoutSnapshot(List.of(), 90, true, false, null);
         Path jpeg = directory.resolve("image.jpg");
         var bitmap = new java.awt.image.BufferedImage(20, 10, java.awt.image.BufferedImage.TYPE_INT_RGB);
         javax.imageio.ImageIO.write(bitmap, "jpg", jpeg.toFile());
@@ -68,7 +68,7 @@ class RemoteHandoutSessionTest
         var first = new WritableImage(8, 6);
         first.getPixelWriter().setArgb(3, 2, 0x7fabcdef);
         var second = new WritableImage(2, 3);
-        var source = new HandoutWindow.Snapshot(List.of(first, second), 270, true, true, List.of(1));
+        var source = new HandoutSnapshot(List.of(first, second), 270, true, true, List.of(1));
         var published = publisher.publish(source);
         assertEquals(2, published.board().images().size());
         assertTrue(store.contains(published.board().images().getFirst().sha256()));
@@ -101,7 +101,7 @@ class RemoteHandoutSessionTest
                          }).join().receipt());
             assertEquals(1, f.applied);
             var stale = request(state(authority), RemoteHandouts.Board.empty());
-            f.board.set(new HandoutWindow.Snapshot(f.board.get().images(), 90, false, false, null));
+            f.board.set(new HandoutSnapshot(f.board.get().images(), 90, false, false, null));
             authority.changed();
             f.drain();
             assertEquals(RemotePlayerSession.Status.CONFLICT,
@@ -121,7 +121,7 @@ class RemoteHandoutSessionTest
             var request = request(state(authority), f.imageBoard());
             var waiting = authority.exchange(new RemoteHandouts.Query(request), () -> {
             });
-            f.board.set(new HandoutWindow.Snapshot(List.of(), 180, true, false, null));
+            f.board.set(new HandoutSnapshot(List.of(), 180, true, false, null));
             authority.changed();
             f.drain();
             assertEquals(RemotePlayerSession.Status.CONFLICT, waiting.join().receipt().status());
@@ -159,7 +159,7 @@ class RemoteHandoutSessionTest
             assertEquals(result.join().receipt(), authority.exchange(new RemoteHandouts.Query(request), () -> {
             }).join().receipt());
             assertThrows(java.io.IOException.class, () -> new RemoteHandouts.Artwork(f.store, directory.resolve("pixels"))
-                    .publish(new HandoutWindow.Snapshot(List.of(new WritableImage(16385, 1)), 0, false, false, null)));
+                    .publish(new HandoutSnapshot(List.of(new WritableImage(16385, 1)), 0, false, false, null)));
         }
     }
 
@@ -243,8 +243,8 @@ class RemoteHandoutSessionTest
         final ArrayDeque<Runnable> workers = new ArrayDeque<>();
         final ArrayDeque<Runnable> owners = new ArrayDeque<>();
         final List<String> errors = new ArrayList<>();
-        final AtomicReference<HandoutWindow.Snapshot> board = new AtomicReference<>(
-                new HandoutWindow.Snapshot(List.of(), 0, false, false, null));
+        final AtomicReference<HandoutSnapshot> board = new AtomicReference<>(
+                new HandoutSnapshot(List.of(), 0, false, false, null));
         int applied;
 
         Fixture() throws Exception
@@ -263,7 +263,7 @@ class RemoteHandoutSessionTest
         RemoteHandouts.Board imageBoard() throws Exception
         {
             return new RemoteHandouts.Artwork(store, directory.resolve("publish")).publish(
-                    new HandoutWindow.Snapshot(List.of(new WritableImage(8, 6)), 180, true, true, List.of(0))).board();
+                    new HandoutSnapshot(List.of(new WritableImage(8, 6)), 180, true, true, List.of(0))).board();
         }
 
         void drain()

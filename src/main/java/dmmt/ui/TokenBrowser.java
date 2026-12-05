@@ -1,9 +1,10 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.log.Log;
 import dmmt.model.DmProject.TokenDefinition;
 import dmmt.render.TokenArt;
-import dmmt.remote.RemoteImages;
+import dmmt.fx.RemoteImages;
 import dmmt.remote.RemoteOperations;
 import dmmt.remote.RemoteTokens;
 import dmmt.service.TokenLibraryService;
@@ -558,7 +559,7 @@ public final class TokenBrowser extends VBox
             try
             {
                 java.nio.file.Path source = importFile != null ? importFile
-                        : original.getSourceImage() == null ? null : RemoteTokens.localArtwork(original.getSourceImage());
+                        : original.getSourceImage() == null ? null : TokenArt.localArtwork(original.getSourceImage());
                 return source == null ? null : RemoteImages.read(source, importFile == null, 0);
             }
             catch (IOException error)

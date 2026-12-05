@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -12,12 +13,12 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Describes what the DM's audio engine is playing so browsers can play the same files themselves (3.41.5a).
+ * Describes what the DM's audio engine is playing so browsers can play the same files themselves.
  * Only original library files are referenced, together with the per-track loudness-matching gain in decibels
  * (relative to the original file) that the host would otherwise bake into its prepared playback copy.
  */
 public final class OnlineAudioSync {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final double MAX_GAIN_DB = 24;
     private static final double MIN_GAIN_DB = -48;
 

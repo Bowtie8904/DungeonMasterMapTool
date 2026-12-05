@@ -2,20 +2,20 @@
 // Pure functions over the CharacterSheet so they can be unit-tested without a DOM.
 
 import type { CharacterSheet, InventoryItem } from './data';
-import { DiceRoll, activeFeatures, activeWeapons, derivedStats, evalValue, rollLocal, syncEffectDependencies, syncResources, isTransformationEffect } from './engine';
+import { DiceRoll, activeFeatures, activeWeapons, derivedStats, evalValue, rollLocal, syncEffectDependencies, syncResources, isTransformationEffect, type ModValue } from './engine';
 import { formatDamageReport } from './damage-summary';
 import { notEnoughTrackText, trackCountText } from './texts';
 import { sharedJoin, sharedText } from './text-catalog';
 import { syncDeathState } from './death';
 import { armoredOptionName, markCompanionDamage, resolveBonded } from './companion';
 import { activeCardSources, activeCards } from './copycat';
-import { endEffects } from '../automation-v2/lifecycle';
-import { ruleText } from '../automation-v2/required-texts';
-import type { Automation, EffectDef, ModValue, Resource } from '../automation-v2/v1-types';
+import { endEffects } from './automation/lifecycle';
+import { ruleText } from '../automation/required-texts';
 import {
-  applyV2Consequences, applyV2DamageRules, hasV2Consequences, isV2Automation, spendV2Use, staticDamage, v2Blocker, v2Costs, v2Option, v2PoolLabel, v2Scope,
-  v2SourceMitigations, v2Uses, type AppliedDamage, type V2Mitigation, type V2Scope,
-} from './mitigation-v2';
+  applyMitigationConsequences, applyDamageRules, hasMitigationConsequences, spendMitigationUse, staticDamage, mitigationRuleBlocker, mitigationCosts, mitigationOption, mitigationPoolLabel, mitigationScope,
+  sourceMitigations, mitigationUses, type AppliedDamage, type SourceMitigation, type MitigationScope,
+} from './damage-mitigation';
+import { isAutomation, type Automation } from '../automation/schema';
 
 export type DamageType = 'physical' | 'magic';
 /** 0 = none, 1 = Minor, 2 = Major, 3 = Severe, 4 = massive (twice the Severe threshold). */
@@ -24,7 +24,7 @@ export type SeverityName = 'minor' | 'major' | 'severe' | 'massive';
 
 const SEVERITY_NAMES: Array<SeverityName | undefined> = [undefined, 'minor', 'major', 'severe', 'massive'];
 
-/** Task TX2c: a severity's name ("Major"; texts.json `damage.severity.<name>`). */
+/** A severity's name ("Major"; texts.json `damage.severity.<name>`). */
 export function severityLabel(severity: number): string {
   return sharedText(`damage.severity.${SEVERITY_NAMES[severity] ?? 'none'}`);
 }
@@ -39,7 +39,7 @@ export function severityText(r: Pick<DamageResult, 'negated' | 'incoming' | 'fin
     : sharedText('damage.severityChange', { from: severityLabel(r.incoming), to: severityLabel(r.final) });
 }
 
-export type MitigationCost = Partial<Record<Resource, ModValue>>;
+export type MitigationCost = Partial<Record<string, ModValue>>;
 
 export interface MitigationWhen {
   type?: DamageType;
@@ -74,8 +74,8 @@ export interface MitigationRoll {
 }
 
 /**
- * Task L2a: a v2 option's `damageDice` as the resolution reads it; `countAt` is the count read with the HP the stage counts (v1
- * `count: "hp"`), and `count` is then unused. It throws when the count cannot be evaluated.
+ * An automation option's `damageDice` as the resolution reads it; `countAt` is the count read with the HP the stage counts,
+ * and `count` is then unused. It throws when the count cannot be evaluated.
  */
 export type CountedRoll = MitigationRoll & { countAt?: (markedHp: number) => number };
 
@@ -112,13 +112,12 @@ export interface MitigationOption {
   /** Paid on apply; "@hp" means the HP the damage would mark. */
   cost?: MitigationCost;
   /** Own limit, or "source" to count against the source's `uses`. */
-  uses?: Automation['uses'] | 'source';
+  uses?: { max: number; per: 'shortRest' | 'longRest' | 'rest' | 'scene' | 'session' } | 'source';
   consumeItem?: boolean;
   /** The player picks how many times to apply it; cost and dice scale with the quantity. */
   quantity?: boolean;
   halve?: boolean;
   double?: boolean;
-  effect?: EffectDef;
   excludesEffect?: string;
   reduce?: ModValue;
   negate?: boolean;
@@ -134,13 +133,6 @@ export interface MitigationOption {
   roll?: MitigationRoll;
   /** Rolled on apply and posted with the summary, e.g. Shrug It Off's vault check. */
   followUp?: { dice: string; text: string };
-  /**
-   * Channeling: on apply, stores the damage removed by halving in this effect's `stored` damage option,
-   * adding to an existing effect of the same name.
-   */
-  storeHalvedDamage?: EffectDef;
-  /** Capacitor: on apply, stores this option's rolled reduction as the `stored` roll option value of this effect. */
-  storeRoll?: EffectDef;
   /** Lightning Scarab: on apply, adds the incoming damage to this custom resource pool. */
   storeDamage?: string;
   /** Hope gained on apply, capped at the Hope slots. */
@@ -152,17 +144,17 @@ export interface MitigationOption {
 }
 
 /**
- * Task L2b, set only by an automation v2 rule's declarations (never by v1 data): the option is dropped when the damage marks no
- * HP after replacements (`damageGate marksHp`; v1 drops `clearStress` and Patron Dice options so), the dialog's quantity control
+ * Set only by an automation rule's declarations: the option is dropped when the damage marks no
+ * HP after replacements (`damageGate marksHp`, as for `clearStress` and Patron Dice options), the dialog's quantity control
  * (`requestAmount`: its prompt, cost suffix and highest quantity) and the choice it offers (`choose`).
  */
-export interface V2OptionHints {
+export interface MitigationOptionHints {
   marksHp?: boolean;
-  /** Task TX3c: the confirmation the damage dialog asks before the companion takes the hit (its intercept step's `confirm`). */
+  /** The confirmation the damage dialog asks before the companion takes the hit (its intercept step's `confirm`). */
   interceptConfirm?: string;
   /**
-   * Task L2c: the option keeps its own effect (`damageGate preserveOnHp`/`preserveOnDamage`, v1 `preserveEffect` and
-   * `preserveAfterIncomingDamage`): it is dropped with v1's reasons when no HP is marked or no damage is taken, and the effect's
+   * The option keeps its own effect (`damageGate preserveOnHp`/`preserveOnDamage`): it is dropped with its reason when no HP
+   * is marked or no damage is taken, and the effect's
    * end names it in `unlessOption`.
    */
   preserveOnHp?: boolean;
@@ -173,8 +165,8 @@ export interface V2OptionHints {
   choice?: { prompt: string; ariaLabel?: string; options: { id: string; label: string }[]; defaultId?: string };
 }
 
-/** A mitigation option as the damage resolution reads it: v1's fields and the hints of a v2 rule. */
-export type ListedOption = MitigationOption & V2OptionHints;
+/** A mitigation option as the damage resolution reads it: the option's fields and the hints of its rule. */
+export type ListedOption = MitigationOption & MitigationOptionHints;
 
 export interface AvailableMitigation {
   /** Unique id within the dialog. */
@@ -185,14 +177,14 @@ export interface AvailableMitigation {
   option: ListedOption;
   item?: InventoryItem;
   /**
-   * Task L1: an option of an automation v2 source (a `damage.before` rule). `option` is then the rule in v1's shape evaluated
+   * An option of an automation source (a `damage.before` rule). `option` is then the rule as a `ListedOption` evaluated
    * before the damage is known (labels, activation, costs to show); `computeDamage` evaluates it again against the damage.
    */
-  v2?: V2Mitigation;
+  v2?: SourceMitigation;
 }
 
 export interface DamageInput {
-  /** The recovery the dialog offers (v1 `recoveryChoice`, or the options of a v2 rule's `choose`): "hope" or "stress" for v1. */
+  /** The recovery the dialog offers: "hope" or "stress". */
   recovery?: string;
   damage: number;
   type: DamageType;
@@ -236,40 +228,40 @@ export interface DamageResult {
 /** Every mitigation option the character currently has access to. */
 export function availableMitigations(c: CharacterSheet): AvailableMitigation[] {
   const out: AvailableMitigation[] = [];
-  let scope: V2Scope | undefined;
+  let scope: MitigationScope | undefined;
   const add = (key: string, source: string, a?: Automation, item?: InventoryItem) => {
-    // Task L1: an automation v2 source's damage.before rules are its options, in rule order at the source's place.
-    if (isV2Automation(a)) {
-      scope ??= v2Scope(c);
-      for (const v2 of v2SourceMitigations(scope, a, source)) {
+    // An automation source's damage.before rules are its options, in rule order at the source's place.
+    if (isAutomation(a)) {
+      scope ??= mitigationScope(c);
+      for (const v2 of sourceMitigations(scope, a, source)) {
         const option = v2Listing(scope, v2, source);
-        out.push({ id: `${key}/${option.id}`, key, source, automation: a as unknown as Automation, option, item, v2 });
+        out.push({ id: `${key}/${option.id}`, key, source, automation: a, option, item, v2 });
       }
       return;
     }
-    // Task M2: a v1 source's `mitigation` is no longer offered.
+    // Automation without rules offers no mitigation.
   };
   if (c.activeArmor) add(`armor:${c.activeArmor.name}`, c.activeArmor.name, c.activeArmor.automation);
   for (const w of activeWeapons(c)) add(`weapon:${w.name}`, w.name, w.automation);
   for (const f of [...activeFeatures(c), ...c.heritage]) add(`feat:${f.name}`, f.name, f.automation);
   for (const source of activeCardSources(c)) add(source.key, source.name, source.auto);
   for (const i of c.inventory.filter((x) => x.qty > 0)) add(`item:${i.name}`, i.name, i.automation, i);
-  for (const e of c.effects) add(`effect:${e.id}`, e.name, (e as { automation?: unknown }).automation as Automation | undefined);
+  for (const e of c.effects) add(`effect:${e.id}`, e.name, e.automation);
   return out;
 }
 
 /**
- * A v2 option as the dialog lists it before the damage is known: v1's shape with its costs evaluated for no marked HP (v1 shows
- * an `@hp` cost as nothing there). A rule that cannot be read keeps its label and reports the problem as its blocker.
+ * An automation option as the dialog lists it before the damage is known: a `ListedOption` with its costs evaluated for no
+ * marked HP (a cost per marked HP shows as nothing there). A rule that cannot be read keeps its label and reports the problem as its blocker.
  */
-function v2Listing(scope: V2Scope, v2: V2Mitigation, source: string): ListedOption {
+function v2Listing(scope: MitigationScope, v2: SourceMitigation, source: string): ListedOption {
   // A source that cannot run has no rule to name the row: the row is the problem notice, named by the source.
   if (v2.problem || !v2.rule) return { id: v2.rule?.id ?? 'unavailable', label: v2.rule ? ruleText(v2.rule, 'label') : source,
     texts: v2.rule?.texts ?? { name: source, option: source },
     passive: v2.rule?.trigger.type === 'event' && v2.rule.trigger.activation !== 'optional' || !v2.rule };
   try {
-    const { cost, armorCost } = v2Costs(scope, v2, staticDamage());
-    return { ...v2Option(scope, v2, staticDamage()), ...Object.keys(cost).length && { cost }, ...Object.keys(armorCost).length && { armorCost } };
+    const { cost, armorCost } = mitigationCosts(scope, v2, staticDamage());
+    return { ...mitigationOption(scope, v2, staticDamage()), ...Object.keys(cost).length && { cost }, ...Object.keys(armorCost).length && { armorCost } };
   } catch (error) {
     v2.problem = `${ruleText(v2.rule, 'label')}: ${(error as Error).message}`;
     return { id: v2.rule.id, label: ruleText(v2.rule, 'label'), ...v2.rule.texts && { texts: v2.rule.texts },
@@ -295,9 +287,9 @@ function value(v: ModValue | undefined, c: CharacterSheet, hp = 0): number {
 }
 
 /** Conditions that do not depend on the damage being calculated. */
-export function mitigationBlocker(c: CharacterSheet, m: AvailableMitigation, type: DamageType, damage = 0, scope?: V2Scope): string | null {
+export function mitigationBlocker(c: CharacterSheet, m: AvailableMitigation, type: DamageType, damage = 0, scope?: MitigationScope): string | null {
   if (!m.v2) return sharedText('damage.blocked.notAutomated');
-  return v2Blocker(scope ?? v2Scope(c), m.v2, staticDamage(type, Math.max(0, Math.floor(damage || 0))), m.item);
+  return mitigationRuleBlocker(scope ?? mitigationScope(c), m.v2, staticDamage(type, Math.max(0, Math.floor(damage || 0))), m.item);
 }
 
 /** Highest quantity whose scaled cost the character can pay on its own. */
@@ -329,9 +321,9 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
   const used: Record<string, number[]> = {};
   const inactive: Record<string, string> = {};
   const qty = (m: AvailableMitigation) => m.option.quantity ? Math.max(0, Math.floor(input.quantities?.[m.id] ?? 1)) : 1;
-  // Task L1: v2 options are read from their damage.before rules against this damage (`event.damage`).
-  let scope: V2Scope | undefined;
-  const v2 = () => scope ??= v2Scope(c);
+  // Automation options are read from their damage.before rules against this damage (`event.damage`).
+  let scope: MitigationScope | undefined;
+  const v2 = () => scope ??= mitigationScope(c);
   const entered = Math.max(0, Math.floor(input.damage || 0));
   const event = (markedHp = 0) => ({ ...staticDamage(input.type, entered), markedHp });
   let active = options.filter((m) => m.option.passive || input.selected.has(m.id));
@@ -343,7 +335,7 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
   active = active.flatMap(m => {
     if (!m.v2) return [m];
     try {
-      return [{ ...m, option: v2Option(v2(), m.v2, event(), qty(m)) }];
+      return [{ ...m, option: mitigationOption(v2(), m.v2, event(), qty(m)) }];
     } catch (error) {
       inactive[m.id] = (error as Error).message;
       return [];
@@ -455,7 +447,7 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
   let costProblem: string | null = null;
   const v2CostsOf = (m: AvailableMitigation) => {
     try {
-      return v2Costs(v2(), m.v2!, event(hpBeforeReplace));
+      return mitigationCosts(v2(), m.v2!, event(hpBeforeReplace));
     } catch (error) {
       costProblem ??= `${m.source}: ${(error as Error).message}`;
       return { cost: {}, armorCost: {} };
@@ -480,7 +472,7 @@ export function computeDamage(c: CharacterSheet, options: AvailableMitigation[],
   return result;
 }
 
-/** What a v2 option's consequences see as the resolved damage (`applyV2Consequences`). */
+/** What an automation option's consequences see as the resolved damage (`applyMitigationConsequences`). */
 function appliedDamage(r: DamageResult, m: AvailableMitigation, type: DamageType, markedHpWithout?: number): AppliedDamage {
   return { amount: r.input, severity: r.negated ? 0 : r.final, markedHp: r.hp, type, quantity: r.quantities[m.id] ?? 1,
     ...r.recovery !== undefined && { recovery: r.recovery }, ...r.used[m.id] && { faces: r.used[m.id] },
@@ -488,8 +480,8 @@ function appliedDamage(r: DamageResult, m: AvailableMitigation, type: DamageType
 }
 
 /**
- * Task L3: `event.damage.markedHpWithout` of an applied v2 option whose rule reads it: the HP the damage would mark (after
- * replacements) with every other applied option and the same dice but without this one, as v1's `endEffectIfNoHp` resolves it;
+ * `event.damage.markedHpWithout` of an applied automation option whose rule reads it: the HP the damage would mark (after
+ * replacements) with every other applied option and the same dice but without this one;
  * 0 for a negated damage. Read on the sheet before the damage is applied. Undefined (0 in the scope) for a rule that does not read it.
  */
 function hpWithout(c: CharacterSheet, r: DamageResult, m: AvailableMitigation, type: DamageType, roll: DiceRoll): number | undefined {
@@ -502,25 +494,25 @@ function hpWithout(c: CharacterSheet, r: DamageResult, m: AvailableMitigation, t
 }
 
 /**
- * Task L2a: a consequence of an applied v2 option that cannot be applied (a value that cannot be evaluated), found by applying
+ * A consequence of an applied automation option that cannot be applied (a value that cannot be evaluated), found by applying
  * the consequences to a copy of the sheet, so the dialog shows it before anything is applied.
  */
 function consequenceProblem(c: CharacterSheet, r: DamageResult, type: DamageType): string | null {
-  const applied = r.applied.filter(m => m.v2 && hasV2Consequences(m.v2));
+  const applied = r.applied.filter(m => m.v2 && hasMitigationConsequences(m.v2));
   if (!applied.length) return null;
   const copy = structuredClone(c);
   try {
     // Only whether every value can be evaluated matters on the copy, so its dice show their lowest faces.
-    for (const m of applied) applyV2Consequences(copy, m.v2!, appliedDamage(r, m, type, hpWithout(c, r, m, type, () => 1)), () => 1);
+    for (const m of applied) applyMitigationConsequences(copy, m.v2!, appliedDamage(r, m, type, hpWithout(c, r, m, type, () => 1)), () => 1);
   } catch (error) {
     return (error as Error).message;
   }
   return null;
 }
 
-function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, scope?: V2Scope): string | null {
+function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, scope?: MitigationScope): string | null {
   syncResources(c);
-  const v2 = () => scope ??= v2Scope(c);
+  const v2 = () => scope ??= mitigationScope(c);
   for (const m of r.applied.filter(m => m.option.companionIntercept)) {
     const why = mitigationBlocker(c, m, type);
     if (why) return why;
@@ -532,8 +524,8 @@ function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, sco
   if (c.hp.on + r.hp + (r.costs.hp ?? 0) > c.hp.slots && (r.costs.hp ?? 0) > 0) return notEnoughTrackText('hp');
   for (const [res, n] of Object.entries(r.costs)) {
     if (['hp', 'stress', 'hope', 'armor'].includes(res)) continue;
-    // A v2 option's pool may be shared by a v2 source only (task L1), so its label comes from that declaration.
-    const label = v2PoolLabel(v2(), res);
+    // An automation option's pool may be shared by an automation source only, so its label comes from that declaration.
+    const label = mitigationPoolLabel(v2(), res);
     if (label === undefined) return sharedText('blocked.resourceUnavailable', { resource: res });
     if ((c.resources?.[res] ?? 0) < n) return sharedText('blocked.notEnough', { resource: label });
   }
@@ -542,7 +534,7 @@ function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, sco
     const counters: { key: string; left: () => number }[] = [];
     if (m.v2) {
       try {
-        for (const use of v2Uses(v2(), m.v2)) counters.push({ key: use.key, left: () => Math.max(0, use.max - use.used) });
+        for (const use of mitigationUses(v2(), m.v2)) counters.push({ key: use.key, left: () => Math.max(0, use.max - use.used) });
       } catch (error) {
         return `${m.source}: ${(error as Error).message}`;
       }
@@ -560,7 +552,7 @@ function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, sco
 /** Marks HP and Armor Slots, pays costs, counts uses, consumes items. Returns the chat summary, or null when blocked. */
 export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType, roll: DiceRoll = rollLocal): string | null {
   if (damageBlocker(c, r, type)) return null;
-  // Task L3: the v2 counterpart, read on the sheet before the damage changes it.
+  // `markedHpWithout` of each applied automation option, read on the sheet before the damage changes it.
   const without = new Map(r.applied.flatMap(m => m.v2 ? [[m, hpWithout(c, r, m, type, roll)] as const] : []));
   const armor = r.armorMarked + (r.costs.armor ?? 0);
   const hpMarked = Math.min(r.hp, Math.max(0, c.hp.slots - c.hp.on));
@@ -568,22 +560,22 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
   c.hp.on = Math.min(c.hp.slots, c.hp.on + r.hp + (r.costs.hp ?? 0));
   c.stress.on = Math.min(c.stress.slots, c.stress.on + (r.costs.stress ?? 0));
   c.hope.on = Math.max(0, c.hope.on - (r.costs.hope ?? 0));
-  // Task L2c: a v2 effect kept by its own option gets a receipt, which the host's hp.marked of the saved change reads
+  // An effect kept by its own option gets a receipt, which the host's hp.marked of the saved change reads
   // (HostEffectLifecycle).
   if (r.hp > 0) for (const effect of c.effects)
     if (r.applied.some(m => m.option.preserveOnHp && m.v2?.source?.key === `effect:${effect.id}`))
       effect.hpMaintenance = (effect.hpMaintenance ?? 0) + 1;
-  // A transformation form ends when the last HP is marked; v2 effects end by their own lifecycle (below).
+  // A transformation form ends when the last HP is marked; other effects end by their own lifecycle (below).
   c.effects = c.effects.filter(e => !(isTransformationEffect(e) && c.hp.on >= c.hp.slots));
-  // Task G3a: the v2 effect lifecycle's damage.after and hp.marked events (a negated hit reports amount 0 and severity 0).
-  // Task L2c: the applied options of v2 effects that keep their effect (`presentation.optionId`) are the events' option tags, as
+  // The effect lifecycle's damage.after and hp.marked events (a negated hit reports amount 0 and severity 0).
+  // The applied options of effects that keep their effect (`presentation.optionId`) are the events' option tags, as
   // a roll's selected options are for its events, so an end naming one in `unlessOption` keeps the effect.
   const rollTags = r.applied.flatMap(m => m.v2?.source?.kind === 'effect' && m.v2.rule?.presentation?.optionId !== undefined
     ? [`option:${m.v2.source.key}:${m.v2.rule.presentation.optionId}`] : []);
   const lifecycle = [
     endEffects(c, { event: 'damage.after', data: { damage: { amount: r.negated ? 0 : r.damage, severity: r.negated ? 0 : r.final,
       markedHp: hpMarked, type, armorMarked: armor } }, rollTags }),
-    // v1's count: the HP the damage itself marked, not HP an option's cost marked.
+    // The count: the HP the damage itself marked, not HP an option's cost marked.
     ...hpMarked > 0 ? [endEffects(c, { event: 'hp.marked', data: { marked: { count: hpMarked, damage: true, stress: r.costs.stress ?? 0 } }, rollTags })] : [],
   ];
   syncEffectDependencies(c);
@@ -591,24 +583,24 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
     if (!['hp', 'stress', 'hope', 'armor'].includes(res)) c.resources![res] = Math.max(0, (c.resources![res] ?? 0) - n);
   }
   const notes: string[] = [];
-  // Task L2c: a v2 card's damage.after rules (v1 `conditionalDamageRewards`) apply here, in card order, as v1's rewards.
+  // A card's damage.after rules apply here, in card order.
   const afterDamage = { amount: r.negated ? 0 : r.damage, severity: r.negated ? 0 : r.final, markedHp: hpMarked, type, armorMarked: armor };
   for (const card of activeCards(c))
-    if (isV2Automation(card.automation)) notes.push(...applyV2DamageRules(c, card.automation, card.name, afterDamage, roll));
+    if (isAutomation(card.automation)) notes.push(...applyDamageRules(c, card.automation, card.name, afterDamage, roll));
   for (const m of r.applied) {
-    // Task J2: a v2 option names the trained Armored option and its own source instead of v1's fixed names.
+    // An automation option names the trained Armored option and its own source.
     if (m.option.companionIntercept) notes.push(m.option.companionArmored
       ? sharedText('companion.armoredMarkedFor', { option: armoredOptionName(c), source: m.source })
       : markCompanionDamage(c));
-    // Task L2a: a v2 option's consequence steps (its rule's `choose`, effects, stored rolls and damage, ended effects, follow-up).
-    if (m.v2 && hasV2Consequences(m.v2)) notes.push(...applyV2Consequences(c, m.v2, appliedDamage(r, m, type, without.get(m)), roll));
-    // Task L1: a v2 option spends one use of each counter its rule uses, in its source's saved state.
-    if (m.v2?.source) for (const use of v2Uses(v2Scope(c), m.v2)) spendV2Use(c, m.v2.source, use.counter, use.used, use.per);
+    // An automation option's consequence steps (its rule's `choose`, effects, stored rolls and damage, ended effects, follow-up).
+    if (m.v2 && hasMitigationConsequences(m.v2)) notes.push(...applyMitigationConsequences(c, m.v2, appliedDamage(r, m, type, without.get(m)), roll));
+    // An automation option spends one use of each counter its rule uses, in its source's saved state.
+    if (m.v2?.source) for (const use of mitigationUses(mitigationScope(c), m.v2)) spendMitigationUse(c, m.v2.source, use.counter, use.used, use.per);
     if (m.option.consumeItem && m.item && m.item.qty > 0) m.item.qty--;
   }
   for (const problem of lifecycle.flatMap(result => result.problems))
     notes.push(sharedText('damage.endCheckFailed', { effect: problem.name, problem: problem.message }));
-  // Task G3h: the report lines of the consequences (effect.expired rules) of the effects the damage ended.
+  // The report lines of the consequences (effect.expired rules) of the effects the damage ended.
   notes.push(...lifecycle.flatMap(result => result.reports));
   syncEffectDependencies(c);
   const bonded = resolveBonded(c, roll);
@@ -619,21 +611,21 @@ export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType
 
 const COST_TRACKS = new Set(['hope', 'stress', 'armor', 'hp', 'gold']);
 
-/** Mitigation cost text: a character pool a v2 source shares is named by its declared label (task L1). */
+/** Mitigation cost text: a character pool an automation source shares is named by its declared label. */
 export function mitigationCostText(cost: MitigationCost | Record<string, number> | undefined, c: CharacterSheet): string {
-  let scope: V2Scope | undefined;
+  let scope: MitigationScope | undefined;
   const parts: string[] = [];
   for (const [res, value] of Object.entries(cost ?? {})) {
     if (value === undefined) continue;
     const n = evalValue(value, c);
     if (n) parts.push(COST_TRACKS.has(res) ? trackCountText(res, n)
-      : sharedText('cost.part', { amount: n, resource: v2PoolLabel(scope ??= v2Scope(c), res) ?? res }));
+      : sharedText('cost.part', { amount: n, resource: mitigationPoolLabel(scope ??= mitigationScope(c), res) ?? res }));
   }
   return parts.join(sharedJoin('cost.join'));
 }
 
 /**
- * Task TX2c: a damage report's mitigation line, "Used Unyielding Armor x2 [6, 2]" (texts.json `damage.used`,
+ * A damage report's mitigation line, "Used Unyielding Armor x2 [6, 2]" (texts.json `damage.used`,
  * `damage.mitigationQuantity`, `damage.mitigationFaces`); the host words the line it rebuilds the same way
  * (TextTemplates.mitigationUsed).
  */
@@ -642,7 +634,7 @@ export function mitigationUsedText(label: string, quantity?: number, faces?: rea
   return faces?.length ? sharedText('damage.mitigationFaces', { label: named, dice: faces.join(sharedJoin('damage.facesJoin')) }) : named;
 }
 
-/** Task TX2c: a damage report's Armor line part, "2 Armor Slots (1 marked)" (TextTemplates.armorUsed on the host). */
+/** A damage report's Armor line part, "2 Armor Slots (1 marked)" (TextTemplates.armorUsed on the host). */
 export function armorUsedText(used: number, marked: number): string {
   const armor = trackCountText('armor', used);
   return marked === used ? armor : sharedText('damage.armorMarked', { armor, marked });

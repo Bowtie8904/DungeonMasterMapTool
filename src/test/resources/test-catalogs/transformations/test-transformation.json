@@ -1,0 +1,34 @@
+{
+ "id": "test-transformation",
+ "name": "Test Transformation",
+ "text": "A fictional transformation for tests.",
+ "features": [
+  {
+   "name": "Test Gifted",
+   "text": "+1 to action rolls.",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "automatic",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 1
+       }
+      ],
+      "texts": {
+       "applied": "Test Gifted"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

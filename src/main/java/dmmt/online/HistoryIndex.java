@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import dmmt.service.AtomicFiles;
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -13,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
@@ -27,7 +28,7 @@ import java.util.Objects;
 
 /** Byte offsets retain legacy JSONL ordering without retaining every message's parsed tree. */
 final class HistoryIndex {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final int CACHED_MESSAGES = 128;
 
     record Stamp(long size, FileTime modified, FileTime created, Object key) {
@@ -207,7 +208,7 @@ final class HistoryIndex {
             Path journal = appendJournal(file);
             Path temp = journal.resolveSibling(journal.getFileName() + ".tmp");
             Files.writeString(temp, intent.toString(), StandardCharsets.UTF_8);
-            Files.move(temp, journal, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replace(temp, journal);
         }
         Files.write(file, payload, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         if (journaled) Files.delete(appendJournal(file));
@@ -304,7 +305,7 @@ final class HistoryIndex {
                 if (!found) throw new IOException("Chat message no longer exists.");
                 copy(source, target, copied, stamp.size);
             }
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replace(temp, file);
             lines = updated;
             identities.clear();
             cards.clear();

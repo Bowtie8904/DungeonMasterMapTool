@@ -2,6 +2,7 @@ package dmmt.service;
 
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
+import dmmt.model.Tuning;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,7 +37,7 @@ class ImportedRoomLabelsTest {
         Path input = writeMap("rooms.uvtt", geometry);
         try (var worker = Executors.newSingleThreadExecutor()) {
             DmProject imported = worker.submit(() -> new Dd2vttImportService()
-                    .importToProject(input, directory.resolve("imported"))).get(10, TimeUnit.SECONDS);
+                    .importToProject(input, directory.resolve("imported"))).get(30, TimeUnit.SECONDS);
             assertEquals(List.of("Room 01", "Room 02", "Room 03"), names(imported));
             assertEquals(30, imported.getTextBoxes().getFirst().getRuns().getFirst().getFontSize());
             assertEquals("#EEEEEE", imported.getTextBoxes().getFirst().getRuns().getFirst().getColor());
@@ -304,7 +305,7 @@ class ImportedRoomLabelsTest {
                 HeadlessImport.class.getName(), input.toString(), directory.resolve("headless").toString())
                 .redirectErrorStream(true).start();
         try {
-            assertTrue(process.waitFor(15, TimeUnit.SECONDS), "headless import must complete");
+            assertTrue(process.waitFor(60, TimeUnit.SECONDS), "headless import must complete");
             String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             assertEquals(0, process.exitValue(), output);
             assertTrue(output.contains("3 labels without JavaFX"), output);

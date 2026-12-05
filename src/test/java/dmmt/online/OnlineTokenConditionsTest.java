@@ -2,6 +2,7 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dmmt.model.DmProject;
+import dmmt.model.TokenConditionIcons;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -39,7 +40,7 @@ class OnlineTokenConditionsTest {
             var sheet = MAPPER.createObjectNode();
             sheet.putObject("stress").put("slots", 6).put("on", 6);
             var effects = sheet.putArray("effects");
-            // Task TX4: an unlinked Vulnerable says so with its marker; its shown name is not read.
+            // An unlinked Vulnerable says so with its marker; its shown name is not read.
             var original = MAPPER.createObjectNode().put("id", "outside-source").put("name", linked ? "Vulnerable" : "Verwundbar")
                     .put("kind", "debuff");
             if (linked) OnlineTokenConditions.effect(original, "token",
@@ -58,7 +59,7 @@ class OnlineTokenConditionsTest {
     }
 
     /**
-     * Task TX4: a Vulnerable effect stored before the marker (a hand-added one named Vulnerable) is marked when its sheet loads, so full
+     * A Vulnerable effect stored before the marker (a hand-added one named Vulnerable) is marked when its sheet loads, so full
      * Stress still keeps it as the character's Vulnerable; an effect of another name without the marker is not Vulnerable.
      */
     @Test
@@ -127,16 +128,16 @@ class OnlineTokenConditionsTest {
 
     @Test
     void assignsReservedBuiltInIconsAndValidatesCustomChoices() {
-        assertEquals("cond_invisible", OnlineTokenConditions.iconId("hidden", null));
-        assertEquals("cond_restrained", OnlineTokenConditions.iconId("restrained", null));
-        assertEquals("cond_concentrating", OnlineTokenConditions.iconId("vulnerable", null));
-        assertEquals("cond_bleeding", OnlineTokenConditions.iconId("custom", null));
-        assertEquals("cond_bleeding", OnlineTokenConditions.iconId("custom", "cond_invisible"));
-        assertEquals("cond_blessed", OnlineTokenConditions.iconId("custom", "cond_blessed"));
-        assertEquals(21, OnlineTokenConditions.customIconIds().size());
-        assertFalse(OnlineTokenConditions.customIconIds().contains("cond_invisible"));
-        assertFalse(OnlineTokenConditions.customIconIds().contains("cond_restrained"));
-        assertFalse(OnlineTokenConditions.customIconIds().contains("cond_concentrating"));
+        assertEquals("cond_invisible", TokenConditionIcons.iconId("hidden", null));
+        assertEquals("cond_restrained", TokenConditionIcons.iconId("restrained", null));
+        assertEquals("cond_concentrating", TokenConditionIcons.iconId("vulnerable", null));
+        assertEquals("cond_bleeding", TokenConditionIcons.iconId("custom", null));
+        assertEquals("cond_bleeding", TokenConditionIcons.iconId("custom", "cond_invisible"));
+        assertEquals("cond_blessed", TokenConditionIcons.iconId("custom", "cond_blessed"));
+        assertEquals(21, TokenConditionIcons.customIconIds().size());
+        assertFalse(TokenConditionIcons.customIconIds().contains("cond_invisible"));
+        assertFalse(TokenConditionIcons.customIconIds().contains("cond_restrained"));
+        assertFalse(TokenConditionIcons.customIconIds().contains("cond_concentrating"));
         assertNotNull(OnlineTokenConditions.iconValidationProblem("custom", "cond_invisible"));
         assertNotNull(OnlineTokenConditions.iconValidationProblem("hidden", "cond_blessed"));
         assertNull(OnlineTokenConditions.iconValidationProblem("custom", "cond_blessed"));

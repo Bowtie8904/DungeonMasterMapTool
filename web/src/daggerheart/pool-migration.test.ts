@@ -1,19 +1,19 @@
-// Task N1: shared pools on a sheet. Their values live in the sheet's character-level `resources` map, which v1 reads and
-// writes too, so saved v1 values keep their meaning with no copy, v2 changes reach v1 readers, and several sharing
+// Shared pools on a sheet. Their values live in the sheet's character-level `resources` map, which the sheet's expressions
+// (`@id`) read too, so saved values keep their meaning with no copy, rule changes reach those readers, and several sharing
 // sources share one value. Also visible failures for unusable saved values, Copycat namespaces, and the ownerless core
 // tracks (scars, permanentHp) that stay first-class sheet fields. Contract: docs/AUTOMATION_V2_SCHEMA.md,
 // "Shared and cross-source pools".
 import { describe, expect, it } from 'vitest';
-import { runSheetRule, sheetActor, sheetSources } from '../automation-v2/dispatch';
-import type { RuntimeResult } from '../automation-v2/runtime';
+import { runSheetRule, sheetActor, sheetSources } from './automation/dispatch';
+import type { RuntimeResult } from '../automation/runtime';
 import { automationMigrationProblems, syncAutomationState } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem } from './data';
 import { evalValue, syncResources } from './engine';
-import type { Automation } from '../automation-v2/v1-types';
-import { withTexts } from '../automation-v2/test-texts';
+import type { Automation } from '../automation/schema';
+import { withTexts } from '../test-support/automation-texts';
 
 const auto = (value: unknown) => value as Automation;
-// Task TX2b: the rules carry the texts the sheet showed for them.
+// The rules carry the texts the sheet shows for them.
 const feature = (name: string, automation: unknown): Feature => ({ source: 'Class', name, text: '', automation: auto(withTexts(automation, name, 'Class')) });
 const card = (name: string, extra: Partial<DomainCard> = {}): DomainCard =>
   ({ level: 1, domain: 'Grace', type: 'Ability', name, text: '', recall: 0, ...extra });
@@ -48,17 +48,17 @@ function completed(result: RuntimeResult) {
 }
 
 describe('shared pools live in the sheet\'s resources map', () => {
-  it('keep saved v1 values in place: no source record, no copy', async () => {
+  it('keep saved values in place: no source record, no copy', async () => {
     const c = sheet();
     expect(syncAutomationState(c)).toBeUndefined();
     expect(c.automationState).toBeUndefined();
     expect(c.resources).toEqual({ favor: 2, poison: 4 });
-    // The local ID differs from the pool ID: the value is the pool's, as v1 shared it by that ID.
+    // The local ID differs from the pool ID: the value is the pool's, shared by that ID.
     expect(completed(await runSheetRule(c, key(c, 'Venomancer'), 'spend')).results.left).toBe(3);
     expect(automationMigrationProblems(c)).toEqual([]);
   });
 
-  it('a v2 spend reaches v1 readers and round-trips through save and load', async () => {
+  it('a v2 spend reaches the sheet\'s expressions and round-trips through save and load', async () => {
     const c = normalizeSheet(JSON.parse(JSON.stringify(sheet())), 'Hero');
     const result = completed(await runSheetRule(c, key(c, 'Dark Aegis'), 'spend'));
     expect(result.state.pools).toEqual({ favor: 1, poison: 4 });
@@ -71,7 +71,7 @@ describe('shared pools live in the sheet\'s resources map', () => {
     expect(reloaded.resources).toEqual({ favor: 1, poison: 4 });
   });
 
-  it('stores a v2 pool\'s initial value where v1 reads it, also for a saved null', () => {
+  it('stores a v2 pool\'s initial value in the resources map, also for a saved null', () => {
     const c = sheet();
     c.resources = { poison: null as unknown as number };
     syncAutomationState(c);
@@ -81,7 +81,7 @@ describe('shared pools live in the sheet\'s resources map', () => {
     expect(automationMigrationProblems(c)).toEqual([]);
   });
 
-  it('a pool only an owned card\'s spell shares is not defined, as v1 reads no resources from such spells', async () => {
+  it('a pool only an owned card\'s spell shares is not defined: no resources are read from such spells', async () => {
     const c = emptyCharacter('Hero');
     c.mancer = { done: true };
     c.loadout = [card('Grimoire', { type: 'Grimoire', spells: [{ name: 'Glyph', text: '', automation: auto(shares('glyphs', 'glyphs', 2)) }] } as Partial<DomainCard>)];
@@ -93,7 +93,7 @@ describe('shared pools live in the sheet\'s resources map', () => {
       diagnostics: [{ message: 'Resource unavailable: no active v2 source shares the pool "glyphs"' }] });
   });
 
-  it('the last sharing source in v1\'s resource order defines the pool: a feature after armor', async () => {
+  it('the last sharing source in the resource order defines the pool: a feature after armor', async () => {
     const c = emptyCharacter('Hero');
     c.mancer = { done: true };
     c.activeArmor = { name: 'Warded Mail', score: 4, major: 7, severe: 15, tier: 1,
@@ -101,7 +101,7 @@ describe('shared pools live in the sheet\'s resources map', () => {
     c.features = [feature('Warden', { rules: [passive({ type: 'resource', id: 'ward', label: 'Ward', initial: 1, max: 2, pool: 'ward' })] }),
       feature('Reader', binds('ward', 'ward'))];
     expect(syncAutomationState(c)).toBeUndefined();
-    // Sheet instance order lists features before armor; v1 reads armor first, so the feature's definition wins.
+    // Sheet instance order lists features before armor; the resource order reads armor first, so the feature's definition wins.
     expect(completed(await runSheetRule(c, key(c, 'Reader'), 'read')).results.held).toBe(1);
     syncResources(c);
     expect(c.resources).toEqual({ ward: 1 });

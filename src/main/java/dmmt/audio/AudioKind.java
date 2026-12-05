@@ -2,7 +2,7 @@ package dmmt.audio;
 
 import java.util.Locale;
 
-/** The two kinds of audio in the library: category music and layered sound effect loops (3.35.2). */
+/** The two kinds of audio in the library: category music and layered sound effect loops. */
 public enum AudioKind {
     MUSIC("music", "Music"),
     EFFECT("effect", "Sound effect");

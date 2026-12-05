@@ -1,0 +1,326 @@
+{
+ "id": "test-dice-pool-class",
+ "name": "Test Dice Pool Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional class with a session dice pool.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Aid Dice",
+   "text": "Each session, roll d4s equal to your Spellcast trait; spend a die on a roll, against damage or for Hope.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-roll",
+      "label": "Test roll the aid dice",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "let",
+        "as": "poolCount",
+        "value": {
+         "expr": "max(0, floor((actor.base.spellcast)))"
+        }
+       },
+       {
+        "type": "let",
+        "as": "poolExtra",
+        "value": {
+         "expr": "(hasFeature(\"Test Extra Die\") ? 1 : 0)"
+        }
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": {
+          "expr": "results.poolCount > 0 ? results.poolCount + results.poolExtra : 0"
+         },
+         "sides": 4
+        },
+        "as": "poolRoll"
+       },
+       {
+        "type": "let",
+        "as": "poolKept",
+        "value": {
+         "expr": "highest(results.poolRoll.faces, results.poolCount)"
+        }
+       },
+       {
+        "type": "removeEffect",
+        "key": "Test Aid Dice"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.poolKept"
+        },
+        "item": "poolDie",
+        "index": "poolIndex",
+        "maxIterations": 100,
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Aid Dice",
+           "name": "Test Aid Dice {n} ({value})",
+           "kind": "buff",
+           "duration": "session",
+           "stacking": "stack",
+           "automation": {
+            "rules": [
+             {
+              "id": "trigger-spend",
+              "trigger": {
+               "type": "roll",
+               "phase": "after",
+               "on": "any",
+               "activation": "optional",
+               "audience": "any"
+              },
+              "label": "Test aid die: +{value}",
+              "description": "Test: spend this die on a roll.",
+              "steps": [
+               {
+                "type": "removeEffect",
+                "self": true
+               },
+               {
+                "type": "rollModifier",
+                "value": {
+                 "expr": "params.value"
+                }
+               }
+              ],
+              "texts": {
+               "chatButton": "{label}",
+               "reportTitle": "{source} - {label}"
+              }
+             },
+             {
+              "id": "mitigation-spend",
+              "trigger": {
+               "type": "event",
+               "event": "damage.before",
+               "activation": "optional"
+              },
+              "label": "Test aid die: reduce by {value}",
+              "steps": [
+               {
+                "type": "adjustDamage",
+                "operation": "reduce",
+                "amount": {
+                 "expr": "params.value"
+                }
+               },
+               {
+                "type": "removeEffect",
+                "self": true
+               }
+              ],
+              "texts": {
+               "name": "{source}",
+               "option": "{label}"
+              }
+             },
+             {
+              "id": "action-hope",
+              "trigger": {
+               "type": "action"
+              },
+              "label": "Test spend aid die for {value} Hope",
+              "description": "Test: spend this die for {value} Hope",
+              "texts": {
+               "button": "+",
+               "reportTitle": "Test Aid Dice"
+              },
+              "presentation": {
+               "explicitReport": true
+              },
+              "steps": [
+               {
+                "type": "require",
+                "when": {
+                 "expr": "actor.tracks.hope.current < actor.tracks.hope.max"
+                },
+                "unavailable": "Test: Hope is full"
+               },
+               {
+                "type": "removeEffect",
+                "self": true
+               },
+               {
+                "type": "change",
+                "resource": {
+                 "track": "hope"
+                },
+                "operation": "gain",
+                "amount": {
+                 "expr": "params.value"
+                },
+                "as": "gained"
+               },
+               {
+                "type": "report",
+                "text": "Test spent die {value}: gained {gained} Hope.",
+                "values": {
+                 "value": {
+                  "expr": "params.value"
+                 },
+                 "gained": {
+                  "expr": "results.gained"
+                 }
+                }
+               }
+              ]
+             },
+             {
+              "id": "action-remove",
+              "trigger": {
+               "type": "action"
+              },
+              "label": "Test remove aid die {value}",
+              "description": "Test: remove die {value}",
+              "texts": {
+               "button": "×"
+              },
+              "presentation": {
+               "noReport": true
+              },
+              "steps": [
+               {
+                "type": "removeEffect",
+                "self": true
+               }
+              ]
+             }
+            ]
+           },
+           "bindings": {
+            "n": {
+             "expr": "locals.poolIndex + 1"
+            },
+            "value": {
+             "expr": "locals.poolDie"
+            }
+           }
+          }
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "results.poolCount > 0"
+        },
+        "then": [
+         {
+          "type": "branch",
+          "condition": {
+           "expr": "results.poolExtra != 0"
+          },
+          "then": [
+           {
+            "type": "report",
+            "text": "Test rolled {rolled}, kept {count}: {faces}.",
+            "values": {
+             "rolled": {
+              "expr": "results.poolCount + results.poolExtra"
+             },
+             "count": {
+              "expr": "results.poolCount"
+             },
+             "faces": {
+              "expr": "results.poolRoll.faces"
+             }
+            }
+           }
+          ],
+          "else": [
+           {
+            "type": "report",
+            "text": "Test rolled {rolled}: {faces}.",
+            "values": {
+             "rolled": {
+              "expr": "results.poolCount"
+             },
+             "faces": {
+              "expr": "results.poolRoll.faces"
+             }
+            }
+           }
+          ]
+         },
+         {
+          "type": "report",
+          "text": "Test available: {kept}.",
+          "values": {
+           "kept": {
+            "expr": "results.poolKept"
+           }
+          }
+         }
+        ],
+        "else": [
+         {
+          "type": "report",
+          "text": "Test rolled no dice."
+         },
+         {
+          "type": "report",
+          "text": "Test available: none."
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Test roll",
+       "chatButton": "Test roll the aid dice",
+       "roll": "Test roll the aid dice",
+       "reportTitle": "Test roll the aid dice"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     }
+    ],
+    "presentation": {
+     "dicePools": [
+      {
+       "label": "Test Aid Dice",
+       "effect": "Test Aid Dice",
+       "face": "value"
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

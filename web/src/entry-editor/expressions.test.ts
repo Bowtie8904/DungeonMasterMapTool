@@ -1,11 +1,11 @@
-// Task CE2: the two-way formula patterns. Every formula of the maintained catalogs either maps to a pattern that builds back to
-// exactly the same formula, or stays a custom formula; the coverage is printed. Patterns read as plain words, and a rule offers a
+// The two-way formula patterns. Every formula of the test catalogs (test-formula-patterns-card holds one of every pattern kind)
+// either maps to a pattern that builds back to exactly the same formula, or stays a custom formula. Patterns read as plain words, and a rule offers a
 // pattern exactly where the validator accepts its formula.
 import { describe, expect, it } from 'vitest';
-import { CatalogValidationError } from '../automation-v2/diagnostics';
-import { fillRuleTexts, fillStepTexts } from '../automation-v2/required-texts';
-import { REST_EVENTS, TRIGGER_EVENTS, type Rule, type Trigger, type ValueType } from '../automation-v2/schema';
-import { validateCatalog } from '../automation-v2/validate';
+import { CatalogValidationError } from '../automation/diagnostics';
+import { fillRuleTexts, fillStepTexts } from '../automation/required-texts';
+import { REST_EVENTS, TRIGGER_EVENTS, type Rule, type Trigger, type ValueType } from '../automation/schema';
+import { validateCatalog } from '../automation/validate';
 import { STEPS } from './descriptors';
 import { EVENT_FIELD_WORDS, QUANTITY_WORDS } from './expression-words';
 import {
@@ -14,13 +14,13 @@ import {
   type Namer, type NumberPattern,
 } from './expressions';
 import { describeExpressionDefault } from './summary';
-import { catalogFiles } from './test-catalog';
+import { testCatalogFiles } from '../test-support/test-catalogs';
 import type { RuleContext } from './types';
 
 type Json = Record<string, unknown>;
 
-/** Every `{expr}` of the maintained catalogs with the field holding it. */
-function maintainedFormulas(): { value: { expr: string }; field: string; where: string }[] {
+/** Every `{expr}` of the test catalogs with the field holding it. */
+function catalogFormulas(): { value: { expr: string }; field: string; where: string }[] {
   const found: { value: { expr: string }; field: string; where: string }[] = [];
   const visit = (value: unknown, field: string, where: string): void => {
     if (Array.isArray(value)) return value.forEach(item => visit(item, field, where));
@@ -32,7 +32,7 @@ function maintainedFormulas(): { value: { expr: string }; field: string; where: 
     }
     for (const [key, child] of Object.entries(node)) visit(child, key, where);
   };
-  for (const file of catalogFiles()) visit(file.entry, '', `${file.category}/${file.stem}`);
+  for (const file of testCatalogFiles()) visit(file.entry, '', `${file.category}/${file.stem}`);
   return found;
 }
 
@@ -54,7 +54,7 @@ const kindsIn = (pattern: ConditionPattern | NumberPattern, into: Set<string>): 
   return into;
 };
 
-describe('CE4 the value of the option picked', () => {
+describe('the value of the option picked', () => {
   const cruel = 'coalesce(first(results.trait), "Finesse") == "Finesse" ? actor.stats.traits.Finesse : (actor.stats.traits.Agility)';
 
   it('reads the converter\'s pick-by-option formula, builds it back exactly and words it by the options\' labels', () => {
@@ -71,17 +71,16 @@ describe('CE4 the value of the option picked', () => {
       expect(parseNumber(other).pattern.kind).not.toBe('pick');
   });
 
-  it('takes the maintained pick formulas from custom', () => {
-    const picks = maintainedFormulas().filter(item => parseNumber(item.value).pattern.kind === 'pick');
-    console.log(`CE4 pick pattern: ${picks.length} maintained formulas (${[...new Set(picks.map(item => item.where))].join(', ')})`);
-    expect(picks.length).toBeGreaterThanOrEqual(3);
+  it('takes the catalog pick formulas from custom', () => {
+    const picks = catalogFormulas().filter(item => parseNumber(item.value).pattern.kind === 'pick');
+    expect(picks.map(item => item.where)).toContain('domain-cards/test-formula-patterns-card');
   });
 });
 
-describe('CE2 formula patterns over the maintained catalogs', () => {
-  const formulas = maintainedFormulas();
+describe('formula patterns over the test catalogs', () => {
+  const formulas = catalogFormulas();
 
-  it('maps every maintained formula back to itself exactly, or keeps it as a custom formula', () => {
+  it('maps every catalog formula back to itself exactly, or keeps it as a custom formula', () => {
     const lossy: string[] = [];
     for (const { value, where } of formulas) {
       const condition = parseCondition(value);
@@ -94,42 +93,20 @@ describe('CE2 formula patterns over the maintained catalogs', () => {
       expect(buildCondition(parseCondition(value.expr))).toBe(value.expr);
       expect(buildNumber(parseNumber(value.expr))).toBe(value.expr);
     }
-    expect(formulas.length).toBeGreaterThan(1000);
+    expect(formulas.length).toBeGreaterThan(0);
     expect(lossy).toEqual([]);
   });
 
-  it('reports how many maintained formulas map to patterns, per pattern kind', () => {
-    const top = new Map<string, number>();
-    const inside = new Map<string, number>();
-    const add = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
-    let full = 0;
-    let partial = 0;
+  it('maps a catalog formula to every pattern kind, the patterns nested in groups, comparisons and choices included', () => {
+    const kinds = new Set<string>();
     for (const { value } of formulas) {
       const condition = parseCondition(value).pattern;
-      const pattern: ConditionPattern | NumberPattern = condition.kind !== 'custom' ? condition : parseNumber(value).pattern;
-      add(top, pattern.kind === 'custom' ? 'custom' : `${condition.kind !== 'custom' ? 'condition' : 'number'}:${pattern.kind}`);
-      if (pattern.kind === 'custom') continue;
-      if (hasCustom(pattern)) partial++; else full++;
-      for (const kind of kindsIn(pattern, new Set())) add(inside, kind);
+      kindsIn(condition.kind !== 'custom' ? condition : parseNumber(value).pattern, kinds);
     }
-    // Condition fields hold yes/no formulas; the others hold numbers, but also targets, lists, words and dice filters.
-    const CONDITION_FIELDS = new Set(['condition', 'when', 'while', 'where', 'filter', 'given', 'critical']);
-    const conditionFields = formulas.filter(item => CONDITION_FIELDS.has(item.field));
-    const conditionMapped = conditionFields.filter(item => parseCondition(item.value).pattern.kind !== 'custom').length;
-    const otherFields = formulas.filter(item => !CONDITION_FIELDS.has(item.field));
-    const numberMapped = otherFields.filter(item => parseNumber(item.value).pattern.kind !== 'custom').length;
-    const distinct = new Set(formulas.map(item => item.value.expr));
-    const distinctMapped = [...distinct].filter(expr => parseCondition(expr).pattern.kind !== 'custom' || parseNumber(expr).pattern.kind !== 'custom');
-    const percent = (n: number) => `${(100 * n / formulas.length).toFixed(1)}%`;
-    console.log([
-      `CE2 coverage: ${formulas.length} formulas (${distinct.size} distinct, ${distinctMapped.length} of them mapped)`,
-      `  mapped: ${full + partial} (${percent(full + partial)}), fully ${full} (${percent(full)}), with a custom part ${partial}`,
-      `  condition fields: ${conditionMapped} of ${conditionFields.length} map to a condition pattern`,
-      `  other fields (numbers, targets, lists, words): ${numberMapped} of ${otherFields.length} map to a number pattern`,
-      '  by top-level pattern:', ...[...top].sort((a, b) => b[1] - a[1]).map(([kind, n]) => `    ${kind}: ${n} (${percent(n)})`),
-      '  formulas using each pattern kind:', ...[...inside].sort((a, b) => b[1] - a[1]).map(([kind, n]) => `    ${kind}: ${n}`),
-    ].join('\n'));
-    expect(full + partial).toBeGreaterThan(formulas.length * 0.6);
+    expect([...kinds].sort()).toEqual(expect.arrayContaining(['all', 'always', 'any', 'based', 'choice', 'compare', 'equipped', 'fixed', 'flag',
+      'has', 'outcome', 'pick', 'picked', 'tag', 'text']));
+    // A formula with no pattern stays custom, so `hasCustom` sees a partial one.
+    expect(hasCustom(parseNumber('min(1, 2) + actor.level').pattern)).toBe(true);
   });
 
   it('never rewrites a formula written differently from the pattern\'s own spelling', () => {
@@ -142,7 +119,7 @@ describe('CE2 formula patterns over the maintained catalogs', () => {
   });
 });
 
-describe('CE2 patterns', () => {
+describe('patterns', () => {
   const words = (expr: string) => {
     const condition = parseCondition({ expr }).pattern;
     if (condition.kind !== 'custom') return describeCondition(condition, {}, namer);
@@ -277,7 +254,7 @@ function stepFor(context: RuleContext): Json {
   throw new Error(`No step for ${context}`);
 }
 
-describe('CE2 context-aware choices', () => {
+describe('context-aware choices', () => {
   const place = (context: RuleContext): FormulaPlace => ({ context, resources: ['points'], states: { value: 'number' } });
 
   it.each(Object.keys(TRIGGERS) as RuleContext[])('offers in %s exactly the patterns the validator accepts there', context => {

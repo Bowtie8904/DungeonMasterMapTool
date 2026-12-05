@@ -20,6 +20,6 @@
 
 ## Browser interactions
 
-- After changing web client code or assets, run `npm run build` in `web`, then `mvn process-resources` from the project root before running the Java app: it serves classpath resources from `target\classes`, not `src\main\resources`; restart the host and reload browser pages, and rebuild the package when using a packaged app.
+- After changing web client code or assets, run `mvn process-resources` from the project root before running the Java app (it builds `web` into `web\dist` and copies it to `target\classes\web`; the bundle is not committed); restart the host and reload browser pages, and rebuild the package when using a packaged app.
 - Never use native browser prompts (`alert`, `confirm`, or `prompt`). Use themed, accessible in-app dialogs or inline messages when user input is necessary.
 - Do not add confirmation steps to actions that already have explicit controls or usage limits unless the specification requires one.

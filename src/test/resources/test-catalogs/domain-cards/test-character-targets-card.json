@@ -1,0 +1,100 @@
+{
+ "id": "test-character-targets-card",
+ "name": "Test Character Targets Card",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 1,
+ "text": "Names the characters its steps change in the ways the entry editor's \"Whose\" dropdown reads: you, the picked character and each picked character; and loops over the characters picked and over a custom list.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Character Targets",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "selectTargets",
+      "prompt": "Choose allies",
+      "from": "connectedParty",
+      "includeSelf": false,
+      "min": 1,
+      "max": 2,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 10,
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 1,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     },
+     {
+      "type": "applyEffect",
+      "target": {
+       "expr": "coalesce(first(results.targets), actor)"
+      },
+      "effect": {
+       "key": "Test Bright Mark",
+       "name": "Test Bright Mark",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceSource"
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "stress"
+      },
+      "operation": "clear",
+      "amount": 1
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 2,
+       "sides": 6
+      },
+      "as": "spread"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.spread.dice"
+      },
+      "item": "die",
+      "maxIterations": 10,
+      "steps": [
+       {
+        "type": "report",
+        "text": "A die of the spread."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Test Character Targets",
+     "chatButton": "Test Character Targets",
+     "reportTitle": "Test Character Targets"
+    }
+   }
+  ]
+ }
+}

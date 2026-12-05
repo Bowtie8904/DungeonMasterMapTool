@@ -1,0 +1,6 @@
+{
+ "id": "starting-kit-torch",
+ "name": "Torch",
+ "startingKit": true,
+ "text": "Starting-kit item: every new character from the Character Mancer gets one (startingKit: true)."
+}

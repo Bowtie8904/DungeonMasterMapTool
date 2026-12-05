@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -23,7 +25,7 @@ import java.util.TreeMap;
 import java.util.logging.Logger;
 
 /**
- * Task CE3: how the shipped catalogs reach the catalog folder the host reads, without an app update ever replacing an entry the
+ * How the shipped catalogs reach the catalog folder the host reads, without an app update ever replacing an entry the
  * DM saved.
  *
  * <p>An app image ships the maintained catalogs as {@value #SHIPPED_FOLDER} beside the settings file (read-only for the app;
@@ -39,7 +41,7 @@ import java.util.logging.Logger;
  *       or of unknown origin because no manifest exists yet) is kept and reported in the log and in {@value #REPORT};</li>
  *   <li>{@code _category.json} takes the new shipped order followed by the working folder's own extra entries, and keeps the
  *       DM's envelope fields when they were changed.</li>
- *   <li>the shared texts file {@code texts.json} at the root (task TX2a) follows the entry file rules.</li>
+ *   <li>the shared texts file {@code texts.json} at the root follows the entry file rules.</li>
  * </ul>
  * Entries that are no longer shipped stay in the working folder. When the setting names a folder, that folder is used as it is
  * (the DM maintains it). A working folder that cannot be created (read-only installation) falls back to reading the shipped
@@ -52,7 +54,7 @@ public final class ShippedCatalogs {
     static final String MANIFEST = ".shipped-manifest";
     /** In the working folder: the files the last update kept because they differ from the shipped version. */
     static final String REPORT = ".shipped-update-report.txt";
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final Logger LOG = Logger.getLogger(ShippedCatalogs.class.getName());
     private static final Set<Path> UPDATED = new HashSet<>();
 
@@ -98,113 +100,136 @@ public final class ShippedCatalogs {
             String stamp = stamp(files);
             ObjectNode manifest = readManifest(working);
             if (stamp.equals(manifest.path("stamp").asText(null)) && Files.isDirectory(working)) return Report.none();
-            JsonNode base = manifest.path("files");
+            Progress progress = new Progress(manifest.path("files"));
             JsonNode baseHeaders = manifest.path("headers");
-            ObjectNode nextFiles = MAPPER.createObjectNode();
             ObjectNode nextHeaders = MAPPER.createObjectNode();
-            List<String> added = new ArrayList<>();
-            List<String> updated = new ArrayList<>();
-            List<String> kept = new ArrayList<>();
             Files.createDirectories(working);
             Set<String> categories = new LinkedHashSet<>();
             for (String relative : files.keySet()) if (relative.indexOf('/') > 0) categories.add(relative.substring(0, relative.indexOf('/')));
-            // Task TX2a: the shared texts file at the root updates by the same rules as an entry file.
+            // The shared texts file at the root updates by the same rules as an entry file.
             Path shippedTexts = files.get(TextCatalog.FILE);
-            if (shippedTexts != null) {
-                String relative = TextCatalog.FILE;
-                byte[] bytes = Files.readAllBytes(shippedTexts);
-                String hash = CampaignStore.sha256(bytes);
-                Path target = working.resolve(relative);
-                String conflict = relative + " changed while the catalogs were being updated.";
-                if (!Files.exists(target)) {
-                    if (base.has(relative)) nextFiles.put(relative, hash);
-                    else {
-                        CatalogFiles.createFile(target, bytes, conflict);
-                        nextFiles.put(relative, hash);
-                        added.add(relative);
-                    }
-                } else {
-                    String current = CampaignStore.sha256(Files.readAllBytes(target));
-                    if (current.equals(hash)) nextFiles.put(relative, hash);
-                    else if (current.equals(base.path(relative).asText(null))) {
-                        CatalogFiles.replaceFile(target, current, bytes, conflict, null);
-                        nextFiles.put(relative, hash);
-                        updated.add(relative);
-                    } else {
-                        kept.add(relative + ": kept your version, it differs from the shipped one");
-                        if (base.has(relative)) nextFiles.set(relative, base.get(relative));
-                    }
-                }
-            }
-            for (String category : categories) {
-                Path folder = working.resolve(category);
-                if (!Files.isDirectory(folder) && Files.isRegularFile(working.resolve(category + ".json"))) {
-                    String reason = CatalogFolders.convertLegacy(working, category);
-                    if (reason != null) {
-                        kept.add(category + ".json: not updated, it could not be converted to a folder (" + reason + ")");
-                        continue;
-                    }
-                }
-                Files.createDirectories(folder);
-                Set<String> ids = null;
-                for (var file : files.entrySet()) {
-                    String relative = file.getKey();
-                    if (!relative.startsWith(category + "/") || relative.endsWith("/" + CatalogFolders.CATEGORY_FILE)) continue;
-                    byte[] bytes = Files.readAllBytes(file.getValue());
-                    String hash = CampaignStore.sha256(bytes);
-                    Path target = working.resolve(relative);
-                    String conflict = relative + " changed while the catalogs were being updated.";
-                    if (!Files.exists(target)) {
-                        if (base.has(relative)) {
-                            nextFiles.put(relative, hash);
-                            continue;
-                        }
-                        if (ids == null) ids = ids(folder);
-                        String id = idOf(bytes);
-                        if (id != null && ids.contains(id)) {
-                            kept.add(relative + ": not added, another entry file in " + category + " already uses its id \"" + id + "\"");
-                            continue;
-                        }
-                        CatalogFiles.createFile(target, bytes, conflict);
-                        if (id != null) ids.add(id);
-                        nextFiles.put(relative, hash);
-                        added.add(relative);
-                        continue;
-                    }
-                    String current = CampaignStore.sha256(Files.readAllBytes(target));
-                    if (current.equals(hash)) nextFiles.put(relative, hash);
-                    else if (current.equals(base.path(relative).asText(null))) {
-                        CatalogFiles.replaceFile(target, current, bytes, conflict, null);
-                        nextFiles.put(relative, hash);
-                        updated.add(relative);
-                    } else {
-                        kept.add(relative + ": kept your version, it differs from the shipped one");
-                        if (base.has(relative)) nextFiles.set(relative, base.get(relative));
-                    }
-                }
-                Path header = shipped.resolve(category).resolve(CatalogFolders.CATEGORY_FILE);
-                if (Files.isRegularFile(header))
-                    header(category, Files.readAllBytes(header), folder, baseHeaders.get(category), nextHeaders, updated, kept);
-            }
-            ObjectNode next = MAPPER.createObjectNode().put("format", "dmmap-daggerheart-shipped").put("stamp", stamp)
-                    .put("note", "The shipped catalog version last applied to this folder (task CE3). Delete it only to treat every "
-                            + "differing entry as your own on the next update.");
-            next.set("files", nextFiles);
-            next.set("headers", nextHeaders);
-            CatalogFiles.writeDurably(working.resolve(MANIFEST), MAPPER.writerWithDefaultPrettyPrinter().writeValueAsBytes(next),
-                    Files.exists(working.resolve(MANIFEST)));
-            Path report = working.resolve(REPORT);
-            if (kept.isEmpty()) Files.deleteIfExists(report);
+            if (shippedTexts != null) updateTextsFile(shippedTexts, working, progress);
+            for (String category : categories)
+                updateCategory(category, files, shipped, working, baseHeaders.get(category), nextHeaders, progress);
+            writeManifestAndReport(shipped, working, stamp, progress, nextHeaders);
+            return new Report(List.copyOf(progress.added), List.copyOf(progress.updated), List.copyOf(progress.kept));
+        }
+    }
+
+    /** What an update collects: the manifest's last shipped hashes, the next hashes and the report lists. */
+    private static final class Progress {
+        final JsonNode base;
+        final ObjectNode nextFiles = MAPPER.createObjectNode();
+        final List<String> added = new ArrayList<>();
+        final List<String> updated = new ArrayList<>();
+        final List<String> kept = new ArrayList<>();
+
+        Progress(JsonNode base) {
+            this.base = base;
+        }
+    }
+
+    private static void updateTextsFile(Path shippedTexts, Path working, Progress progress) throws IOException {
+        String relative = TextCatalog.FILE;
+        byte[] bytes = Files.readAllBytes(shippedTexts);
+        String hash = CampaignStore.sha256(bytes);
+        Path target = working.resolve(relative);
+        String conflict = relative + " changed while the catalogs were being updated.";
+        if (!Files.exists(target)) {
+            if (progress.base.has(relative)) progress.nextFiles.put(relative, hash);
             else {
-                String text = "The app update kept these catalog files because they differ from the shipped version (your saved "
-                        + "entries, Customize copies or direct edits). To take a shipped version instead, copy the file from "
-                        + shipped + " over yours.\r\n\r\n" + String.join("\r\n", kept) + "\r\n";
-                CatalogFiles.writeDurably(report, text.getBytes(StandardCharsets.UTF_8), Files.exists(report));
-                LOG.warning("Catalog update kept " + kept.size() + " file" + (kept.size() == 1 ? "" : "s") + " that differ from the shipped "
-                        + "version (listed in " + report + "): " + String.join("; ", kept.subList(0, Math.min(10, kept.size())))
-                        + (kept.size() > 10 ? "; ..." : ""));
+                CatalogFiles.createFile(target, bytes, conflict);
+                progress.nextFiles.put(relative, hash);
+                progress.added.add(relative);
             }
-            return new Report(List.copyOf(added), List.copyOf(updated), List.copyOf(kept));
+        } else {
+            updateExistingFile(target, relative, bytes, hash, conflict, progress);
+        }
+    }
+
+    /** Updates one category folder's entry files and its {@code _category.json}. */
+    private static void updateCategory(String category, Map<String, Path> files, Path shipped, Path working,
+                                       JsonNode baseHeader, ObjectNode nextHeaders, Progress progress) throws IOException {
+        Path folder = working.resolve(category);
+        if (!Files.isDirectory(folder) && Files.isRegularFile(working.resolve(category + ".json"))) {
+            String reason = CatalogFolders.convertLegacy(working, category);
+            if (reason != null) {
+                progress.kept.add(category + ".json: not updated, it could not be converted to a folder (" + reason + ")");
+                return;
+            }
+        }
+        Files.createDirectories(folder);
+        Set<String> ids = null;
+        for (var file : files.entrySet()) {
+            String relative = file.getKey();
+            if (!relative.startsWith(category + "/") || relative.endsWith("/" + CatalogFolders.CATEGORY_FILE)) continue;
+            byte[] bytes = Files.readAllBytes(file.getValue());
+            String hash = CampaignStore.sha256(bytes);
+            Path target = working.resolve(relative);
+            String conflict = relative + " changed while the catalogs were being updated.";
+            if (!Files.exists(target)) {
+                if (progress.base.has(relative)) {
+                    progress.nextFiles.put(relative, hash);
+                    continue;
+                }
+                if (ids == null) ids = ids(folder);
+                String id = idOf(bytes);
+                if (id != null && ids.contains(id)) {
+                    progress.kept.add(relative + ": not added, another entry file in " + category + " already uses its id \"" + id + "\"");
+                    continue;
+                }
+                CatalogFiles.createFile(target, bytes, conflict);
+                if (id != null) ids.add(id);
+                progress.nextFiles.put(relative, hash);
+                progress.added.add(relative);
+                continue;
+            }
+            updateExistingFile(target, relative, bytes, hash, conflict, progress);
+        }
+        Path header = shipped.resolve(category).resolve(CatalogFolders.CATEGORY_FILE);
+        if (Files.isRegularFile(header))
+            header(category, Files.readAllBytes(header), folder, baseHeader, nextHeaders, progress.updated, progress.kept);
+    }
+
+    /**
+     * A working file that exists: it takes the shipped version when it is still the last shipped one, and is kept (and
+     * reported) when it differs from it.
+     */
+    private static void updateExistingFile(Path target, String relative, byte[] bytes, String hash, String conflict,
+                                           Progress progress) throws IOException {
+        String current = CampaignStore.sha256(Files.readAllBytes(target));
+        if (current.equals(hash)) progress.nextFiles.put(relative, hash);
+        else if (current.equals(progress.base.path(relative).asText(null))) {
+            CatalogFiles.replaceFile(target, current, bytes, conflict, null);
+            progress.nextFiles.put(relative, hash);
+            progress.updated.add(relative);
+        } else {
+            progress.kept.add(relative + ": kept your version, it differs from the shipped one");
+            if (progress.base.has(relative)) progress.nextFiles.set(relative, progress.base.get(relative));
+        }
+    }
+
+    /** Records the applied shipped version in {@value #MANIFEST} and lists the kept files in {@value #REPORT}. */
+    private static void writeManifestAndReport(Path shipped, Path working, String stamp, Progress progress,
+                                               ObjectNode nextHeaders) throws IOException {
+        ObjectNode next = MAPPER.createObjectNode().put("format", "dmmap-daggerheart-shipped").put("stamp", stamp)
+                .put("note", "The shipped catalog version last applied to this folder (task CE3). Delete it only to treat every "
+                        + "differing entry as your own on the next update.");
+        next.set("files", progress.nextFiles);
+        next.set("headers", nextHeaders);
+        CatalogFiles.writeDurably(working.resolve(MANIFEST), MAPPER.writerWithDefaultPrettyPrinter().writeValueAsBytes(next),
+                Files.exists(working.resolve(MANIFEST)));
+        Path report = working.resolve(REPORT);
+        List<String> kept = progress.kept;
+        if (kept.isEmpty()) Files.deleteIfExists(report);
+        else {
+            String text = "The app update kept these catalog files because they differ from the shipped version (your saved "
+                    + "entries, Customize copies or direct edits). To take a shipped version instead, copy the file from "
+                    + shipped + " over yours.\r\n\r\n" + String.join("\r\n", kept) + "\r\n";
+            CatalogFiles.writeDurably(report, text.getBytes(StandardCharsets.UTF_8), Files.exists(report));
+            LOG.warning("Catalog update kept " + kept.size() + " file" + (kept.size() == 1 ? "" : "s") + " that differ from the shipped "
+                    + "version (listed in " + report + "): " + String.join("; ", kept.subList(0, Math.min(10, kept.size())))
+                    + (kept.size() > 10 ? "; ..." : ""));
         }
     }
 

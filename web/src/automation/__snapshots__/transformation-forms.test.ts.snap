@@ -1,0 +1,139 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`transformations (a class transformation family) > composes an ordinary form from its declaration 1`] = `
+{
+  "canCast": false,
+  "evasion": 2,
+  "features": [
+    "Test Evolution",
+    "Test Frail Frame",
+    "Test Shape Advantages",
+    "Test Shapechange",
+    "Test Swift Step",
+  ],
+  "label": "Test Shape",
+  "major": 10,
+  "proficiency": 1,
+  "severe": 20,
+  "traits": {
+    "Agility": 1,
+    "Finesse": 0,
+    "Instinct": 0,
+    "Knowledge": 0,
+    "Presence": 0,
+    "Strength": 0,
+  },
+  "weapon": {
+    "damage": "d4",
+    "damageType": "phys",
+    "hands": 2,
+    "name": "Test Shape: Test Swift Form",
+    "range": "Melee",
+    "slot": "Primary",
+    "trait": "Agility",
+  },
+}
+`;
+
+exports[`transformations (a class transformation family) > composes the evolved form, with its own Stress 1`] = `
+{
+  "canCast": false,
+  "evasion": 4,
+  "features": [
+    "Test Evolution",
+    "Test Hobbling Bite",
+    "Test Pack Tactics",
+    "Test Shape Advantages",
+    "Test Shapechange",
+  ],
+  "label": "Test Shape",
+  "major": 10,
+  "proficiency": 1,
+  "severe": 20,
+  "traits": {
+    "Agility": 0,
+    "Finesse": 0,
+    "Instinct": 0,
+    "Knowledge": 0,
+    "Presence": 0,
+    "Strength": 4,
+  },
+  "weapon": {
+    "damage": "d8+1",
+    "damageType": "phys",
+    "hands": 2,
+    "name": "Test Shape: Test Greater Evolved Form (Test Hunter Form)",
+    "range": "Melee",
+    "slot": "Primary",
+    "trait": "Strength",
+  },
+}
+`;
+
+exports[`transformations (a class transformation family) > composes the hybrid form, with its own Stress 1`] = `
+{
+  "canCast": false,
+  "evasion": 3,
+  "features": [
+    "Test Evolution",
+    "Test Frail Frame",
+    "Test Pack Tactics",
+    "Test Shape Advantages",
+    "Test Shapechange",
+  ],
+  "label": "Test Shape",
+  "major": 10,
+  "proficiency": 1,
+  "severe": 20,
+  "traits": {
+    "Agility": 0,
+    "Finesse": 0,
+    "Instinct": 0,
+    "Knowledge": 0,
+    "Presence": 0,
+    "Strength": 2,
+  },
+  "weapon": {
+    "damage": "d10+8",
+    "damageType": "phys",
+    "hands": 2,
+    "name": "Test Shape: Test Hybrid Form",
+    "range": "Melee",
+    "slot": "Primary",
+    "trait": "Strength",
+  },
+}
+`;
+
+exports[`transformations (a class transformation family) > transforms the cloak's wearer into the class catalog's form for the scene 1`] = `
+{
+  "canCast": false,
+  "evasion": 1,
+  "features": [
+    "Test Hobbling Bite",
+    "Test Pack Tactics",
+    "Test Shape Advantages",
+  ],
+  "label": "Test Shape",
+  "major": 2,
+  "proficiency": 1,
+  "severe": 4,
+  "traits": {
+    "Agility": 0,
+    "Finesse": 0,
+    "Instinct": 0,
+    "Knowledge": 0,
+    "Presence": 0,
+    "Strength": 2,
+  },
+  "weapon": {
+    "damage": "d6+1",
+    "damageType": "phys",
+    "hands": 2,
+    "name": "Test Shape: Test Hunter Form",
+    "range": "Melee",
+    "slot": "Primary",
+    "trait": "Strength",
+  },
+}
+`;

@@ -1,0 +1,44 @@
+{
+ "id": "test-linked-lantern",
+ "name": "Test Linked Lantern",
+ "tier": 1,
+ "pairedItem": "test-linked-lantern",
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d4",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Test Light",
+  "text": "Grants light while equipped."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "token-light",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "tokenLight",
+      "preset": "torch",
+      "rangeTiles": 6,
+      "brightness": 1,
+      "flicker": 0.22,
+      "flickerSpeed": 1.4,
+      "color": "#FFB35C",
+      "castsShadows": true,
+      "revealMode": "WHILE_LIT"
+     }
+    ]
+   }
+  ]
+ }
+}

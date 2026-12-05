@@ -1,5 +1,6 @@
 package dmmt.audio;
 
+import dmmt.log.Log;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
@@ -10,7 +11,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
 /**
- * Writes the part of a long recording between two times into a new, standalone audio file (3.35.3).
+ * Writes the part of a long recording between two times into a new, standalone audio file.
  * <p>
  * MP3 ranges are copied frame by frame without decoding, so the clip has exactly the quality of the source and even
  * a two-hour file is cut in well under a second. WAV ranges copy the PCM bytes of the sample range and get a fresh
@@ -18,7 +19,7 @@ import java.nio.file.StandardCopyOption;
  * into place, so an interrupted cut cannot leave a half-written clip in the library.
  */
 public final class AudioClipCutter {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(AudioClipCutter.class);
+    private static final Log LOG = Log.of(AudioClipCutter.class);
     /** Copy buffer; large enough to keep the copy sequential without holding a whole song in memory. */
     private static final int BUFFER = 1 << 16;
 

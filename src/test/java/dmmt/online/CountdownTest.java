@@ -1,8 +1,8 @@
 package dmmt.online;
 
-import dmmt.FxTestSupport;
+import dmmt.model.Tuning;
+import dmmt.testkit.Fx;
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
 import javafx.application.Platform;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -22,7 +22,7 @@ class CountdownTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test

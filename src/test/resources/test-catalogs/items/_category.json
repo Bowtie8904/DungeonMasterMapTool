@@ -1,0 +1,16 @@
+{
+ "format": "dmmap-daggerheart",
+ "version": 2,
+ "category": "items",
+ "label": "Items",
+ "order": [
+  "test-linked-lantern",
+  "test-plain-item",
+  "starting-kit-torch",
+  "starting-kit-rope",
+  "starting-kit-supplies",
+  "test-linked-grant-item",
+  "test-rest-limited-ward",
+  "test-step-zoo-item"
+ ]
+}

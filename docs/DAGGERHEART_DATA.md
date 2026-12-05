@@ -65,28 +65,24 @@ temporary name, read back and compared with the file, then renamed into place) a
 `<category>.json.single-file.bak` (kept; delete it once you are happy). A file that cannot be laid out (not valid JSON, no
 `entries` list, an entry without a text `id`, or two entries with the same `id`) is not converted: it is served as a single
 file as before, the host logs why, and Customize copy refuses to write to it until it is fixed. **If both a folder and a single
-file exist, the folder wins:** the single file is never read and the host logs once that it is ignored (move it aside). To
-convert a folder without starting the app, run `npm run catalogs:split -- "<catalog folder>"` in `web` (same conversion and
-backup; `--no-backup` for a folder under version control). The maintained catalogs were converted with
-`npm run catalogs:split -- --no-backup`.
+file exist, the folder wins:** the single file is never read and the host logs once that it is ignored (move it aside).
 
 Automation is stored in the automation v2 format (`rules` with triggers, conditions and steps; see [automation](#automation-rules)
 below). The [automation v2 contract](AUTOMATION_V2.md) explains the design and the
-[schema reference](AUTOMATION_V2_SCHEMA.md) defines the JSON Schema, validator, runtime and the version-1 converter.
-Catalogs written for earlier versions (`"version": 1`, with `actions`, `rollOptions`, `modifiers`, `uses`... instead of `rules`)
-are converted when they load; automation that cannot be converted exactly runs nowhere and reports a visible diagnostic
-(see [old catalogs and saved data](#old-version-1-catalogs-and-saved-data)).
+[schema reference](AUTOMATION_V2_SCHEMA.md) defines the JSON Schema, validator and runtime. Automation in the earlier
+format (`actions`, `rollOptions`, `modifiers`, `uses`... instead of `rules`) is not supported: it runs nowhere and reports a
+visible diagnostic (see [old version-1 automation](#old-version-1-automation)).
 
 | File | Notable entry fields |
 |---|---|
 | armor | `tier`, `armor {score, major, severe}`, `feature`, `automation`, `starter` |
 | weapons | `weapon {slot, trait, range, damage {dice, bonus, type}, burden}`, `feature`, `automation`, `starter` |
 | domain-cards | `cardType`, `domain`, `level`, `recall`, `text`, `automation`; grimoires also `spells[] {name, text, automation}` |
-| classes | `kind` class/subclass, `domains`, `features[]`; classes: `startingHp`, `startingEvasion`; subclasses: `parent`, `stage`, `spellcastTrait` |
+| classes | `kind` class/subclass, `domains`, `features[]`; classes: `startingHp`, `startingEvasion`, `backgroundFields`, `guide` ([class guide](#class-guide-guide)); subclasses: `parent`, `stage`, `spellcastTrait` |
 | ancestries, communities, transformations | `features[]` |
-| consumables, items | `rarity`, `text`, `automation` |
+| consumables, items | `rarity`, `text`, `automation`; items also `startingKit`, `pairedWeapon`; consumables also `startingPotion` |
 
-`starter: true` (weapons, armor) marks the basic gear the Character Mancer offers.
+`starter: true` (weapons, armor) marks the basic gear the Character Mancer offers. `startingKit: true` (items) marks the starting kit and `startingPotion` (consumables) the starting potions (see [rules that come from data](#rules-that-come-from-data-not-names)).
 
 Items can declare `pairedWeapon: "<weapon entry id>"`; the weapon declares the reciprocal
 `pairedItem: "<item entry id>"`. Each owned item quantity unit has one weapon in active/carried
@@ -125,11 +121,46 @@ The derived `equipmentLight` is separate from a token's manual `light`, follows 
 saved with the map and included in effective lights. These optional additive fields preserve
 existing Online Play and DM Link compatibility versions; older hosts ignore the new settings.
 
-Class-guide keepsakes are matched to `items.json` by name (case-insensitive; curly and straight apostrophes
-are equivalent). Items includes the SRD 2 keepsakes for every guided class, including Assassin, Brawler,
-Warlock and Witch; keep those names when editing so Mancer and Demiplane grants stay catalog-backed.
-The Mancer's suggested equipment uses catalog entries by name, except Brawler's Strike, which comes from
-the class feature's `generatedWeapon` step and requires no other active weapons.
+### Class guide (`guide`)
+
+A class entry (`kind: "class"`) can carry the creation guidance the Character Mancer, the DM's testing build and the
+Demiplane import offer for it. Every field is optional:
+
+```json
+"guide": {
+ "traits": { "Agility": 0, "Strength": -1, "Finesse": 0, "Instinct": 2, "Presence": 1, "Knowledge": 1 },
+ "primary": "casting-dagger",
+ "secondary": "rune-shield",
+ "armor": "mage-robes",
+ "classItems": [ "A small, harmless pet", "a scrying stone" ],
+ "background": [ "Who from your community feared your magical craft? ..." ],
+ "connections": [ "What do you typically come to me for advice about?" ]
+}
+```
+
+- **`traits`**: the suggested trait allocation, by trait name (a trait left out counts as 0). The Mancer preselects it, the
+  testing build starts from it, and the Demiplane import uses it when the build chose "use suggested traits" (without it the
+  import refuses such a build).
+- **`primary`**, **`secondary`**, **`armor`**: the suggested starting weapons and armor as **entry ids** of the weapons and armor
+  catalogs. The Mancer lists the suggestion first and marks it, showing the referenced entry's name; the testing build equips the
+  primary weapon and armor. An id that names no entry suggests nothing. **`primaryGranted: true`** instead suggests the weapon the
+  class's own `generatedWeapon` step grants (the Brawler's Brawler's Strike): the testing build uses it, and the Mancer, which
+  offers only catalog weapons, marks nothing. Use `primary` or `primaryGranted`, not both.
+- **`classItems`**: the class items the Mancer offers, shown with a capital first letter. A chosen item is matched to an
+  items entry by name (case-insensitive; curly and straight apostrophes are equivalent) and granted as that entry, otherwise it
+  is a plain class item; keep the names of the items entries in step so the grant stays catalog-backed.
+- **`background`**, **`connections`**: the question prompts the Mancer fills in. The Demiplane import uses them for questions
+  whose wording the saved build does not include.
+
+Whatever a guide leaves out, and the whole guide of a class without one, comes from the **generic guidance**: the class items
+and questions are the shared texts `guide.classItem`, `guide.background.1`-`3` and `guide.connection.1`-`3` of `texts.json`,
+the suggested traits a fixed allocation in the code (`GENERIC_TRAITS` in `web/src/daggerheart/guide.ts`), which is also the
+Mancer's allocation before a class is chosen. The import never uses the generic guidance.
+
+The host refuses a `guide` that is not a group, has an unknown field, gives a trait that is not one of the six or not a
+whole number, gear that is not an entry id, a `primaryGranted` that is not `true` or `false`, `primaryGranted: true` together
+with `primary`, or lists that are not lists of nonblank texts (`ClassGuideCheck`). It does not check that the gear ids exist,
+since a category is validated on its own.
 
 ## Item artwork
 
@@ -143,7 +174,7 @@ Choose an existing bundled icon from `web\public\item-icons\<author>\<name>.svg`
 Catalog validation checks the path and bundled resource; remove the field or leave it empty for no artwork.
 Only `/item-icons/<author>/<name>.svg` paths with lowercase letters, digits and hyphens are accepted:
 no external URLs, filesystem paths, SVG markup or traversal. To bundle additional icons, copy the
-selected SVGs into that public folder, update its attribution, rebuild `web`, and run `mvn process-resources`.
+selected SVGs into that public folder, update its attribution, and run `mvn process-resources` (it rebuilds `web`).
 Icons are served locally and work offline in both embedded desktop views and player browsers.
 
 Every maintained armor, weapon, item and consumable has an explicitly selected icon. Related weapon
@@ -163,9 +194,7 @@ Contributor credits and the supplied license accompany the bundled icons in
 `web\public\item-icons`; the complete source collection is not bundled.
 
 Sheet edit mode stores one persistent **Manual override** effect (`source: "manual:armor-slots"`,
-including legacy Armor-only effects). Armor uses a normal `armorScore` modifier (after the
-[v2 data migration](#migrating-your-data-to-v2), a v2 effect instance with a passive `modify` of `armorScore`; sheet edit
-mode edits either form in place). Optional `manualChanges`
+including legacy Armor-only effects). Its Armor adjustment is a passive `modify` of `armorScore` in the effect's automation, which sheet edit mode edits in place. Optional `manualChanges`
 records signed accumulated changes keyed by `hp`, `stress`, `proficiency`, `evasion`, and `trait.<Name>`.
 These changes are already applied to the sheet's base fields/tracks: never apply them again as passive
 modifiers. The metadata enables combined display and reversal on removal; returning all adjustments to
@@ -185,8 +214,6 @@ customize-copy dialog (name, descriptions, numbers, dice) and saves the copy as 
 Effect names it creates get a " (New name)" suffix (hidden in the UI) so its buffs stack separately from the base item's.
 It is a snapshot of the base. `GET /api/dm/catalog/{category}` serves those four catalogs to the dialog (the combined
 envelope and its revision, as before).
-The automation v2 conversion of existing copies, `POST /api/dm/catalog/{category}/convert` (task Q2,
-described under "Old (version-1) catalogs and saved data" below), rewrites only the `automation` of `variantOf` copies and keeps a backup.
 Player cookies and character-sheet DM grants cannot authorize any of these; they require the loopback DM-compendium capability.
 
 The compendium and customize-copy dialog explicitly theme all input types, text areas, dropdowns and placeholders,
@@ -262,7 +289,7 @@ endpoints above. It does not have a format of its own.
   replaces: the same line break (CRLF or LF) and indentation unit, `"key": value`, one array item or key per line, `[]` and
   `{}` for empty containers, a final line break. An entry laid out by hand with short objects or arrays on one line is
   therefore re-laid out over more lines, with the same content and key order; every maintained file is already in this
-  layout (`shipped-catalogs.test.ts` and `ShippedCatalogFilesTest` keep it so). The hidden `_editorOriginal` snapshot
+  layout (`production-data-validity.test.ts` and `ProductionDataValidityTest` keep it so). The hidden `_editorOriginal` snapshot
   (the entry's earlier version, which relinks sheets still using an old name or old values) is taken from the file, not
   from the editor: a save keeps an existing snapshot as it is (ten maintained weapon and armor entries carry one), and a
   save that renames an entry without one records the entry as it was before, so characters still carrying the old name
@@ -328,16 +355,17 @@ category name, and `texts.json` is never read as a catalog.
 - A **plural** key `k` is stored as two keys, `k.one` (used for exactly 1) and `k.many` (every other count, including 0).
 - A **join** key holds a separator used verbatim (`", "`, `" or "`); it may be empty and has no placeholders.
 - Every key the code reads must be present and no other key may be. Templates other than joins must not be blank.
-- Some keys are only the converter's defaults (task TX3b): `blocked.notEnoughAvailable`, `blocked.noDiceToRemove`,
-  `blocked.notEnoughDice` and `blocked.entityLimit` are what a converted v1 step's required `unavailable` is filled with; at run
-  time the step's own text is shown. Changing them changes only what later conversions write.
+- Some keys are only defaults the entry editor fills in: `blocked.notEnoughAvailable`, `blocked.noDiceToRemove`,
+  `blocked.notEnoughDice` and `blocked.entityLimit` are what a new step's required `unavailable` is prefilled with; at run
+  time the step's own text is shown.
 - A few keys name entries because the message is not tied to one entry the code can read at that point, e.g. the roll dialog's
   `rollDialog.blocked.oneCombo` ("Choose only one Combo Strike cost") and its update-the-host notices.
 
-The code's key list (kind and allowed placeholders per key) is `TEXT_KEYS` in `web/src/daggerheart/text-catalog.ts` and
-`TextCatalog.KEYS` on the host; both must equal the shared fixture `src/test/resources/daggerheart/texts-keys.json`
-(`text-catalog.test.ts`, `TextCatalogTest`), and `texts-validation-cases.json` pins identical validation messages and lookups on
-both sides. Adding a key means adding it to the fixture, both key lists and `texts.json` together.
+The code's key list (kind and allowed placeholders per key) is the one file `src/main/resources/daggerheart/texts-keys.json`:
+the host reads it from the classpath as `TextCatalog.KEYS`, and `web/src/daggerheart/text-catalog.ts` imports it as
+`TEXT_KEYS`. `production-data-validity.test.ts` and `ProductionDataValidityTest` check the shipped `texts.json` against it, and
+`texts-validation-cases.json` pins identical validation messages and lookups on both sides. Adding a key means adding it
+to `texts-keys.json` and `texts.json` together.
 
 Loading: the host reads `<catalog folder>/texts.json` once when hosting starts and uses that snapshot for the whole session
 (its own phrases and `GET /api/texts`, so the host and every page agree; an edit or another folder counts from the next start); an
@@ -347,19 +375,19 @@ problem. Task TX2c (user decision 2026-12-04): a catalog folder without `texts.j
 replaced. Hosting without any catalog folder still starts, without catalogs and with the shipped texts (the application carries a
 copy of the shipped file, `/daggerheart/texts.json` on its classpath). There is no fallback wording in code. The browser loads the
 same file from `GET /api/texts` (players, the DM's compendium and DM-opened sheets, and the DM chat page; ETag and `no-cache`
-like the catalogs) once when a page connects, before it shows anything (`installHostTexts`, retried with the connection's backoff after a failure), so no roll waits for it; tests and the
-command-line tools install the shipped file (`text-catalog-node.ts`). The shipped file updates like an entry file (see "Shipped
+like the catalogs) once when a page connects, before it shows anything (`installHostTexts`, retried with the connection's backoff after a failure), so no roll waits for it; the
+command-line tools install the shipped file (`text-catalog-node.ts`), tests the test texts (see "Test data" in `docs/DEVELOPMENT.md`). The shipped file updates like an entry file (see "Shipped
 catalogs and app updates"): an unchanged copy takes the new version, an edited one is kept and listed.
 
 ### Catalog validation
 
 The host loads catalog files directly and never rewrites them (the DM's saves and Customize copies, the conversion of an old
-single file to its folder, the shipped-catalog update and the one-time migration are the only exceptions, described here). A file that is not valid JSON, a category
+single file to its folder and the shipped-catalog update are the only exceptions, described here). A file that is not valid JSON, a category
 larger than 8 MB, or an old single file that lacks an `entries` list cannot be used: sheet loads, saves and catalog-backed feature actions fail with an error naming the file and, for
 JSON syntax, its line and column. Fix the file and reload. Other validation problems do not block loading; the host logs
 `Catalog validation warning:` with the category (`items.json`), entry index, ID, name and field path; the entry's file is
 `<category>/<id>.json`. Saving an entry in the app (and Customize copy) rejects the same problems
-before writing. To check every maintained catalog, run `mvn "-Dtest=CatalogFilesTest" test` from the project root.
+before writing. To check every maintained catalog, run `mvn "-Dtest=ProductionDataValidityTest" test` from the project root.
 
 Validation requires the envelope fields above, entry IDs of 1-128 letters, digits, underscores or hyphens, unique IDs,
 and names unique within a category (subclass stages may share a name). It also checks each category's required statistics,
@@ -432,22 +460,12 @@ validation error; this document does not repeat it.
 
 ### Maintaining the maintained catalogs
 
-**The catalog files are the source of truth** (user decision 2026-12-04). The shipped catalogs were converted once from the old
-version-1 files (task R3); since then every entry, its v2 automation included, is edited like any other catalog content, normally
-in the catalog editor ([CATALOG_EDITOR.md](CATALOG_EDITOR.md)), which saves straight into the entry's file. Nothing regenerates or
-overwrites them: the retired `npm run automation:rewrite-catalogs` script and its `--check` are gone.
-
-The v1 originals of the converted sources stay in `src/test/resources/daggerheart/automation-v2/catalog-v1-sources.json` as a
-frozen test fixture only (keyed by category file name such as `classes.json`, entry ID and the source's `_catalogFeatureId` or
-name). The v1 and v1/v2 parity tests restore them (`web/src/automation-v2/v1-archive.ts`, `src/test/java/dmmt/online/V1Catalogs.java`),
-and the converter's regression test checks that converting each still gives its recorded v2 block
-(`catalog-v1-conversions.json`, `web/src/automation-v2/v1-archive.test.ts`; after an intended converter change, rewrite it with
-`V1_CONVERSIONS_OUT=1 npx vitest run src/automation-v2/v1-archive.test.ts`). The converter itself (`convert-v1.ts`) is kept only
-for old v1 data: `npm run automation:migrate-data`, the browser's on-load conversion of stored copies and Customize copies, and
-the loader's conversion mode.
+**The catalog files are the source of truth.** Every entry, its automation included, is edited like any other catalog content,
+normally in the catalog editor ([CATALOG_EDITOR.md](CATALOG_EDITOR.md)), which saves straight into the entry's file. Nothing
+regenerates or overwrites them.
 
 Every shipped file must stay valid, v2 only and in the format the host writes, so an editor save never changes another file.
-`web/src/automation-v2/shipped-catalogs.test.ts` (browser validators, `npm test`) and `ShippedCatalogFilesTest` (host loading and
+`web/src/production-data-validity.test.ts` (browser validators, `npm test`) and `ProductionDataValidityTest` (host loading and
 validation, and the host's own writer, `mvn test`) check that. A file edited by hand must keep that layout: one value per line,
 `"key": value`, `[]` and `{}` for empty containers, the file's indentation unit and line break, and a final line break.
 
@@ -477,7 +495,7 @@ A v2 automation block is `{ "rules": [...], "notes"?, "texts"?, "presentation"? 
   `damage.before` rule `texts.name` and `texts.option`; a watch or `rest.reported` rule `texts.reportTitle`. Write the
   text players should see, literally (the entry's own name rather than `{source}`), e.g. `"reportTitle": "Ranger - Hold
   Them Off"`. An entry-level `texts.reportTitle` is not read. The full table is in AUTOMATION_V2_SCHEMA.md, "Required texts
-  (TX2b)"; converting a v1 entry (`npm run automation:migrate-data`, the loader's conversion mode) writes them for you.
+  (TX2b)"; the entry editor prefills them.
 
   Required texts per rule kind (task TX3b adds `doubled`, `combo` and the step texts):
 
@@ -628,124 +646,55 @@ logs the file, entry ID, name and JSON Pointer of the problem, the sheet shows "
 affected row and refuses to run it, and every other entry keeps working. A v2 block in a version-1 envelope cannot call
 catalog templates.
 
-### Old (version-1) catalogs and saved data
+### Old version-1 automation
 
-Catalogs written for earlier versions (a copy of an old `dmmap-daggerheart` folder, third-party or homebrew files, an
-envelope with `"version": 1`) and saved characters that hold version-1 automation (`modifiers`, `actions`, `rollOptions`,
-`uses`, `resources` and so on) still load, but there is no version-1 interpreter any more. Version-1 automation is converted
-to v2 by the same conservative converter that produced the maintained catalogs
-(`web/src/automation-v2/convert-v1.ts`, described in the [schema reference](AUTOMATION_V2_SCHEMA.md#stored-copies-q1)):
+Automation in the earlier format (`modifiers`, `actions`, `rollOptions`, `uses`, `resources` and so on, without `rules`) is
+not supported any more: nothing converts or runs it. All maintained catalogs and saved data are v2. Where such automation still
+appears, it is kept as it is, runs nowhere and is reported:
 
-- **Catalog files: once, with the data migration.** The host runs only the catalog's own copy of an entry, so a version-1
-  entry in the DM's catalog files runs nowhere, on the host or in the browser, until the DM converts the files once with
-  the [data migration](#migrating-your-data-to-v2). The browser does not convert catalog entries on load. The host logs, when it
-  loads such a file, which entries are affected and the exact command to run; the browser logs each entry with the code
-  `v1-source` ("Version-1 automation in the DM's catalog; it does not run on the host or in the browser. The DM converts it once
-  with npm run automation:migrate-data ...").
-- **Whole entries only.** An entry becomes v2 only when every automation source of it (its own, its `features[]` and its
-  `spells[]`) converts.
-- **Nothing is approximated.** Automation the converter cannot convert exactly, or that is ambiguous, is kept
-  verbatim and **runs nowhere**. The diagnostic is visible: the browser logs the file, entry ID, name and JSON Pointer with the code
-  `v1-source` and the reason, the sheet row shows "Its automation is in the retired version-1 format and could not be
-  converted to v2, so its actions are unavailable. Re-add it from the compendium, or have the DM convert the data once (npm run
-  automation:migrate-data).", and the host reports "<name> still uses version-1 automation, which this host no longer runs.
-  Convert it to automation v2 (npm run automation:migrate-data, or edit its catalog entry)." when an action of it is attempted.
-  The entry's text, stats and every other entry keep working.
-- **Version-2 files stay strict.** A `"version": 2` file may contain only v2 sources; a version-1 source in it fails with
-  `v1-source` and does not run.
-- **Sheet rows.** Rows that follow a catalog entry take the catalog's v2 copy on load. Rows no catalog names (custom
-  sheet cards, Customize copies, a card from a removed catalog) are converted in the browser when the sheet loads, as a
-  whole (a grimoire with all its spells), and saved. Saved state carries over: spent uses become the v2 source's counters,
-  character pools (`resources`) keep their values and active effects keep running with their counters.
-- **Host.** The host converts DM effects saved before the current DM dialog and the Customize copies below, and takes the
-  catalog's v2 copy for sheet rows that follow one. It does not convert anything else on its own: use the data migration
-  below for saved characters and the DM's catalog files.
-- **Customized copies.** When the DM opens the compendium, each version-1 Customize-copy entry (`variantOf`) whose
-  automation converts as a whole is rewritten as v2 in its entry file, once (`POST /api/dm/catalog/{category}/convert`); each
-  entry file is replaced on its own, atomically, after rechecking that file. Two backups are kept beside each converted entry
-  file: `<id>.json.v1-original.bak` holds the file as it was before its first conversion (rename it back to `<id>.json` to
-  restore it), and `<id>.json.v1-copies.bak` lists the old automation of every conversion of that copy. (Catalogs converted
-  before the folder layout keep their `<category>.json.v1-*.bak` backups beside the folder.) A copy that cannot convert keeps its old text and does not run its automation. Maintained entries
-  are never touched.
-- **Hand-edited equipment.** An equipment row whose automation was edited by hand and differs from the catalog entry it is
-  linked to keeps its own copy; if that copy is still version 1 and does not convert, it does not run. Remove the row and add
-  the catalog item again.
+- **Catalog files.** A source without `rules` is reported with the code `v1-source` ("Version-1 automation (no rules) is not
+  supported and does not run. Rewrite its automation as automation v2 (edit its catalog entry, or remove and re-add it on
+  the sheet)"), with the file, entry ID, name and JSON Pointer. The
+  entry's text, stats and every other entry keep working. A Customize copy with such automation cannot be saved.
+- **Sheet rows and stored effects.** The sheet shows "Its automation is in the unsupported version-1 format, so its actions are
+  unavailable. Rewrite its automation as automation v2 (edit its catalog entry, or remove and re-add it on the sheet)." on the
+  row or effect. The host reports the same when an action of such a source is attempted.
 
-### Migrating your data to v2
-
-Converting saved version-1 data is a one-time job, done with a command, so that old characters and your own catalog
-files carry v2 automation instead of relying on conversion at every load. It is also the way to convert what the host does
-not convert by itself (stored effects, rows no catalog names). Run it once after updating, with the app closed. It needs
-Node.js and the project's `web` folder (run `npm ci` there once).
-
-1. **Close the app** (a running host writes sheets while you migrate). If a campaign was open when the app last stopped,
-   open it once and close the app again: the migration refuses a campaign with an unfinished sheet transaction.
-2. **Dry run.** From `web`, run
-   `npm run automation:migrate-data -- "<data folder>" --dry-run`, where `<data folder>` is the folder of the settings
-   file, which holds `dmmap-campaigns` and `dmmap-daggerheart`. If you set `online.campaignsDirectory` or
-   `online.daggerheartDirectory`, add `--campaigns "<folder>"` and `--catalogs "<folder>"`. Nothing is written. The report
-   lists, per character and catalog file, everything that would change and everything that cannot convert, with the reason
-   and whether each character verifies.
-3. **Migrate.** Run the same command without `--dry-run`. It writes only after every check passed.
-4. **Check.** Open each character once and look at it. Run the command again: it must say `Nothing to change.`
-
-What it converts, through the same converter as everything else:
-
-- **Characters** (`dmmap-campaigns/<campaign>/sheets/<actor>.json`): rows no catalog names; rows linked to or named by a
-  catalog entry that is v2, when the row's copy is unchanged or converts to exactly the catalog's copy (they take the
-  catalog copy, as the host does on load); and stored effects: DM effects, the Vitality effect, the sheet edit mode's
-  **Manual override** (its recorded changes stay, its Armor adjustment becomes a v2 modifier) and every other applied
-  effect, with where it came from (`sourceActorId`, and `sourceKey` mapped to the applying row's instance ID). Uses,
-  pools, counters, effect IDs and `automationState` are not edited; the next load reads them into the converted sources.
-- **The DM's catalog files** (`dmmap-daggerheart`): each version-1 Customize copy (`variantOf`) that converts as a whole,
-  exactly as the DM compendium does when it opens, and every other version-1 entry (your homebrew and third-party entries, and
-  outdated copies of maintained entries) that converts as a whole entry. Only those entries' `automation` texts change: in a
-  category folder only those entries' files are backed up and written (an old single file the host has not converted yet is
-  handled as one file). An entry the converter cannot convert is left as it is and listed with the converter's reasons.
-
-**Verification.** Before writing, the command loads every character as the browser does, as stored (with the catalogs as
-they were) and converted (with the converted catalogs), and compares the traits, Evasion, Armor Score, damage thresholds,
-HP/Stress/Hope/Armor slots and totals, Proficiency, loadout size, every source's uses, resources and state, every
-effect's lifetime, DM uses and counter value, and the character pools. It does not compare roll-time effects (what a rule
-adds to a roll, the effects a source applies when used). A character that differs is left unchanged and named in the report
-with the differences. If a character cannot be loaded, if no characters are found, if a campaign folder has sheets but no
-`campaign.json`, if a catalog file to change repeats an entry id, or if the catalog changes alone would change a character,
-nothing is written at all.
-
-**Backups and restore.** Before it changes anything, the command copies every file it will change into
-`<data folder>/automation-v2-migration-backups/automation-v2-<UTC time>/` (choose another folder with `--backups`),
-with a `manifest.json` and the report (`report.txt`). It also refuses to write a file that changed since it read it. To
-undo the migration, close the app and run `npm run automation:migrate-data -- --restore "<that backup folder>"`. It puts
-every file back as it was (it first checks the backup files against the manifest and refuses if one was altered). If a write
-fails during the migration (for example the app still has a file open), the error names the backup folder and this restore
-command. A file changed since the migration (for example by playing) is skipped and named; add `--force` to overwrite it
-with the backup anyway. You can also copy a file back from the backup folder by hand: the manifest lists the original path
-of every backup. `--force` on a migration writes a character whose verification differed.
-
-**What the report can name, and what to do.** A line that says a source "stays v1" means it was left unchanged and, until it
-is converted, does not run.
-
-| Report line | What to do |
-|---|---|
-| `NOT CONVERTED ... cannot convert` | A row, effect or Customize copy uses version-1 automation the converter cannot convert exactly. Rewrite it by hand in v2 (see [Writing an entry](#writing-an-entry)), re-add the item from the compendium, or remove it. |
-| `Applied by "...", which is still v1` / `The v1 source "..." names this effect` | An effect tied to a v1 source stays with it. It converts once that source is converted, or ends at its duration. |
-| `does not identify exactly one source with a v2 instance key` | An effect whose source character or row is gone, appears more than once (same name) or has no instance ID yet (open the character once in the app). Fix that, or remove the effect, or leave it to end at its duration. |
-| `Equipment override of a v2 catalog entry` | Equipment whose mechanics were edited by hand. Remove it and add the catalog item again. |
-| `Linked to ..., which the catalogs no longer hold` | Restore the catalog entry (or remove the row), then rerun. |
-| `Outdated copy of a maintained entry converted` | Your `dmmap-daggerheart` file is older than the shipped one; the entry was converted. Replacing the file with the shipped one (keep your Customize copies, which are appended at its end) also picks up later catalog changes. |
-| `Your own entry (homebrew or external) stays v1 ... cannot convert` | The converter cannot convert that entry exactly (the diagnostics under it say why). Rewrite it as v2 by hand (see [Writing an entry](#writing-an-entry)) or remove it. Until then it does not run. |
-| `VERIFICATION` | Nothing was written for that character. Keep the report and the character file for a bug report; the character keeps loading as before. |
-
+Rebuild such an entry in the entry editor (see [Writing an entry](#writing-an-entry)), re-add the item from the compendium, or
+remove it.
 
 ## Feature mechanics reference
 
 Class, subclass, domain, ancestry, weapon, armor and item mechanics are all expressed with the v2 rules and steps
 described above. The behavior of each area (resources and pools, stances, companions, summons, forms, mitigation,
-posted-roll changes, host-linked workflows and so on) is documented in the [schema reference](AUTOMATION_V2_SCHEMA.md),
-and every automation field of the maintained catalogs is traced to its v2 step in the
-[inventory](AUTOMATION_V2_INVENTORY.md). The maintained catalogs remain the source of truth for individual entries.
-The optional `hello` capabilities the host advertises to browser clients (for example `weaponAutomation` or
-`druidAutomation`) gate the newer host workflows; each one is listed in [Online Play](ONLINE_PLAY.md#host-capabilities-hello).
+posted-roll changes, host-linked workflows and so on) is documented in the [schema reference](AUTOMATION_V2_SCHEMA.md). The maintained catalogs remain the source of truth for individual entries.
+
+### Rules that come from data, not names
+
+The host and the browser never recognise an entry by its name. A special behaviour follows from the entry's data, so a renamed or
+new entry with the same data behaves the same:
+
+- **Card borrowing.** A domain card whose automation has a `borrowCard` step (an action rule's step) is a borrowing card, as
+  Copycat is. Only such a card keeps a borrowed card, and it is never offered as a card to borrow. The step's `maxLevel` caps the
+  cards offered.
+- **Tokens kept on a card** (`emptiesOffLoadout: true` on a `resource` step that shares a `pool`). The host empties the pool when
+  no card in the character's loadout declares it any more: the card was vaulted, or removed while another character's effect
+  still binds the pool. A borrowed copy's pool empties once the card is no longer borrowed. Every effect bound to the emptied
+  pool ends. Invisibility uses it for its tokens.
+- **Transformations that swap the ancestry.** A transformation with a feature that has a `replaceAncestry` step (Shapeshifter's
+  Change Shape) keeps one ancestry feature the player chooses. Creation, the testing build, the Mancer and the sheet ask for that
+  feature because of the step.
+- **Linked damage.** An attack option whose `outgoingDamage` adds `linkedDamage` (Rage Up) names its source on the roll
+  (`linkedDamageSource:<sheet key>`), and the damage roll shows that source.
+- **The starting kit** (`startingKit: true` on an item). The Character Mancer gives every new character one of each flagged
+  item (in the shipped data: Torch, 50 feet of rope, Basic supplies). Renaming, adding or removing a flagged item changes the kit;
+  the Mancer refuses to build a character while no item is flagged. Copies made with "save as new" drop the flag.
+- **The starting potion** (`startingPotion: "health"` or `"stamina"` on a consumable). The Character Mancer's potion choice
+  gives one of the first consumable flagged with that choice (in the shipped data: Minor Health Potion, Minor Stamina Potion);
+  without one, the character gets no potion. Copies made with "save as new" drop the flag.
+- **The class guide** (`guide` on a class entry). The suggested traits, gear, class items and questions of creation come from
+  the class's own entry, with gear referenced by entry id (see [class guide](#class-guide-guide)); a renamed class keeps its
+  guidance, and a class without a guide gets the generic guidance.
 
 ## Saved automation state
 
@@ -753,9 +702,8 @@ Saved sheets carry an opaque per-sheet `instanceId` on top-level feature, herita
 inventory rows, and an `automationState` object with source-namespaced resources, counters, state values, entities
 and modes. Both are assigned and refreshed automatically when a sheet is loaded or saved; catalog entries never
 contain them. An `instanceId` is never reused, so a reacquired item or card starts with fresh state; shared offers,
-transfers and stacking ignore it. A v2 source owns its `automationState` record. Sheets saved before automation v2
-keep their older fields (`usage`, `resources`, `knownStances`, `element`, effect counters and so on); a source's
-record is seeded once from them when the source first runs as v2 (character pools stay in `resources`). If saved
+transfers and stacking ignore it. A source owns its `automationState` record. The sheet's own fields (`usage`, `resources`, `knownStances`, `element`,
+effect counters and so on) seed a source's record once when the source first runs (character pools stay in `resources`). If saved
 `automationState` is invalid or from a newer app version, the sheet shows a load warning and keeps it unchanged.
 HP, Stress, Hope and Armor stay ordinary sheet tracks. The format and the mapping from the older fields are in
 [`AUTOMATION_V2_SCHEMA.md`](AUTOMATION_V2_SCHEMA.md#persisted-automation-state).
@@ -763,10 +711,10 @@ HP, Stress, Hope and Armor stay ordinary sheet tracks. The format and the mappin
 ## Maintenance and validation
 
 Maintain entries and automation directly in the entry files of `dmmap-daggerheart/<category>/`; do not infer conditional rules from prose.
-Keep ids unique within each category and keep the envelope at `"version": 2` with only v2 automation sources (a v1 source in
-a version-2 file fails with diagnostic code `v1-source` and does not run). Every v2 source must validate against the
+Keep ids unique within each category and keep the envelope at `"version": 2` with only v2 automation sources (a source without
+`rules` fails with diagnostic code `v1-source` and does not run). Every v2 source must validate against the
 [schema reference](AUTOMATION_V2_SCHEMA.md); run `npm test` in `web` (the catalog and coverage tests load every
-maintained entry) and `mvn "-Dtest=CatalogFilesTest" test` after a catalog change. The catalog is application content, not
+maintained entry) and `mvn "-Dtest=ProductionDataValidityTest" test` after a catalog change. The catalog is application content, not
 campaign/user data. Changing a catalog's automation or text is not a remote/online compatibility-version change, and no
 application setting is involved.
 

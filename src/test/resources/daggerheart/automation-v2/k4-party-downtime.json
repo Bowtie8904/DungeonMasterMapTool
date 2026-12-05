@@ -1,9 +1,11 @@
 {
- "description": "Written by web/src/automation-v2/k4-party-downtime.test.ts: the converter output of the Slayer mastery's Martial Preparation (a feature whose automation holds the watch rules of its party downtime grant), the grant effect the host applies from them, and the copy K2's LinkedGrants stores on a party sheet, as the browser's rest reads it. Asserted by K4HostTest.",
+ "description": "Written by web/src/automation/party-downtime.test.ts (UPDATE_PARTY_DOWNTIME_FIXTURE=1) from the test catalog feature \"Test Party Drill\" (a feature whose automation holds the watch rules of its party downtime grant), the grant effect the host applies from them, and the copy LinkedGrants stores on a party sheet, as the browser's rest reads it. Asserted by MartialPreparationGrantsTest.",
+ "name": "Test Party Drill",
  "automation": {
   "rules": [
    {
     "id": "party-downtime-grant",
+    "label": "Share the drill",
     "trigger": {
      "type": "watch",
      "condition": {
@@ -12,27 +14,27 @@
      "edge": "enter"
     },
     "condition": {
-     "expr": "!hasEffect(\"Martial Preparation (party)\")"
+     "expr": "!hasEffect(\"Test Party Drill (party)\")"
     },
     "steps": [
      {
       "type": "applyEffect",
       "effect": {
-       "key": "Martial Preparation (party)",
-       "name": "Martial Preparation (party)",
+       "key": "Test Party Drill (party)",
+       "name": "Test Party Drill (party)",
        "kind": "buff",
        "duration": "manual",
        "stacking": "replaceKey",
-       "text": "The Martial Preparation downtime move is shared with the party.",
+       "text": "Test: the drill is shared with the party.",
        "linked": {
         "to": "party",
         "effect": {
-         "key": "Martial Preparation",
-         "name": "Martial Preparation",
+         "key": "Test Shared Drill",
+         "name": "Test Shared Drill",
          "kind": "buff",
          "duration": "manual",
          "stacking": "replaceKey",
-         "text": "Your party can take the Martial Preparation downtime move.",
+         "text": "Test: your party can drill during downtime.",
          "automation": {
           "rules": [
            {
@@ -43,15 +45,15 @@
             "steps": [
              {
               "type": "bindPool",
-              "id": "slayer-dice",
-              "pool": "slayer-dice",
+              "id": "test-drill-dice",
+              "pool": "test-drill-dice",
               "access": "write"
              }
             ]
            },
            {
-            "id": "action-train",
-            "label": "Train together: gain a d6 Slayer Die",
+            "id": "action-drill",
+            "label": "Drill: gain a d6 die",
             "trigger": {
              "type": "action",
              "timing": "downtime",
@@ -61,14 +63,14 @@
              {
               "type": "branch",
               "condition": {
-               "expr": "hasPool(\"slayer-dice\")"
+               "expr": "hasPool(\"test-drill-dice\")"
               },
               "then": [
                {
                 "type": "change",
                 "operation": "gain",
                 "resource": {
-                 "resource": "slayer-dice"
+                 "resource": "test-drill-dice"
                 },
                 "amount": 1
                }
@@ -77,17 +79,17 @@
                {
                 "type": "applyEffect",
                 "effect": {
-                 "key": "Martial Preparation: Slayer Die",
-                 "name": "Martial Preparation: Slayer Die",
+                 "key": "Test Drill Die",
+                 "name": "Test Drill Die",
                  "kind": "buff",
                  "duration": "manual",
                  "stacking": "replaceKey",
-                 "text": "Spend this d6 Slayer Die on one attack or damage roll.",
+                 "text": "Test: spend this d6 on one attack or damage roll.",
                  "automation": {
                   "rules": [
                    {
                     "id": "option-attack",
-                    "label": "Slayer Die",
+                    "label": "Spend the die",
                     "trigger": {
                      "type": "roll",
                      "phase": "before",
@@ -103,17 +105,17 @@
                        "count": 1,
                        "sides": 6
                       },
-                      "diceResource": "slayer-dice"
+                      "diceResource": "test-drill-dice"
                      },
                      {
                       "type": "removeEffect",
-                      "key": "Martial Preparation: Slayer Die"
+                      "key": "Test Drill Die"
                      }
                     ],
                     "texts": {
-                     "name": "Martial Preparation",
-                     "option": "Spend the Slayer Die on an attack or damage roll",
-                     "applied": "Martial Preparation: Slayer Die - Slayer Die"
+                     "name": "Test Drill Die",
+                     "option": "Spend the die",
+                     "applied": "Test Drill Die - Spend the die"
                     },
                     "presentation": {
                      "mergeRollModifier": true,
@@ -125,7 +127,7 @@
                    },
                    {
                     "id": "option-damage",
-                    "label": "Slayer Die",
+                    "label": "Spend the die",
                     "trigger": {
                      "type": "roll",
                      "phase": "before",
@@ -141,17 +143,17 @@
                        "count": 1,
                        "sides": 6
                       },
-                      "diceResource": "slayer-dice"
+                      "diceResource": "test-drill-dice"
                      },
                      {
                       "type": "removeEffect",
-                      "key": "Martial Preparation: Slayer Die"
+                      "key": "Test Drill Die"
                      }
                     ],
                     "texts": {
-                     "name": "Martial Preparation",
-                     "option": "Spend the Slayer Die on an attack or damage roll",
-                     "applied": "Martial Preparation: Slayer Die - Slayer Die"
+                     "name": "Test Drill Die",
+                     "option": "Spend the die",
+                     "applied": "Test Drill Die - Spend the die"
                     },
                     "presentation": {
                      "mergeRollModifier": true,
@@ -169,9 +171,9 @@
              }
             ],
             "texts": {
-             "button": "Train together: gain a d6 Slayer Die",
-             "chatButton": "Train together: gain a d6 Slayer Die",
-             "roll": "Train together: gain a d6 Slayer Die"
+             "button": "Drill: gain a d6 die",
+             "chatButton": "Drill: gain a d6 die",
+             "roll": "Drill: gain a d6 die"
             }
            }
           ]
@@ -181,13 +183,13 @@
       }
      }
     ],
-    "label": "Martial Preparation",
     "texts": {
-     "reportTitle": "Martial Preparation"
+     "reportTitle": "Share the drill"
     }
    },
    {
     "id": "party-downtime-revoke",
+    "label": "Share the drill",
     "trigger": {
      "type": "watch",
      "condition": {
@@ -198,33 +200,32 @@
     "steps": [
      {
       "type": "removeEffect",
-      "key": "Martial Preparation (party)",
+      "key": "Test Party Drill (party)",
       "fromSource": true
      }
     ],
-    "label": "Martial Preparation",
     "texts": {
-     "reportTitle": "Martial Preparation"
+     "reportTitle": "Share the drill"
     }
    }
   ]
  },
  "grant": {
-  "key": "Martial Preparation (party)",
-  "name": "Martial Preparation (party)",
+  "key": "Test Party Drill (party)",
+  "name": "Test Party Drill (party)",
   "kind": "buff",
   "duration": "manual",
   "stacking": "replaceKey",
-  "text": "The Martial Preparation downtime move is shared with the party.",
+  "text": "Test: the drill is shared with the party.",
   "linked": {
    "to": "party",
    "effect": {
-    "key": "Martial Preparation",
-    "name": "Martial Preparation",
+    "key": "Test Shared Drill",
+    "name": "Test Shared Drill",
     "kind": "buff",
     "duration": "manual",
     "stacking": "replaceKey",
-    "text": "Your party can take the Martial Preparation downtime move.",
+    "text": "Test: your party can drill during downtime.",
     "automation": {
      "rules": [
       {
@@ -235,15 +236,15 @@
        "steps": [
         {
          "type": "bindPool",
-         "id": "slayer-dice",
-         "pool": "slayer-dice",
+         "id": "test-drill-dice",
+         "pool": "test-drill-dice",
          "access": "write"
         }
        ]
       },
       {
-       "id": "action-train",
-       "label": "Train together: gain a d6 Slayer Die",
+       "id": "action-drill",
+       "label": "Drill: gain a d6 die",
        "trigger": {
         "type": "action",
         "timing": "downtime",
@@ -253,14 +254,14 @@
         {
          "type": "branch",
          "condition": {
-          "expr": "hasPool(\"slayer-dice\")"
+          "expr": "hasPool(\"test-drill-dice\")"
          },
          "then": [
           {
            "type": "change",
            "operation": "gain",
            "resource": {
-            "resource": "slayer-dice"
+            "resource": "test-drill-dice"
            },
            "amount": 1
           }
@@ -269,17 +270,17 @@
           {
            "type": "applyEffect",
            "effect": {
-            "key": "Martial Preparation: Slayer Die",
-            "name": "Martial Preparation: Slayer Die",
+            "key": "Test Drill Die",
+            "name": "Test Drill Die",
             "kind": "buff",
             "duration": "manual",
             "stacking": "replaceKey",
-            "text": "Spend this d6 Slayer Die on one attack or damage roll.",
+            "text": "Test: spend this d6 on one attack or damage roll.",
             "automation": {
              "rules": [
               {
                "id": "option-attack",
-               "label": "Slayer Die",
+               "label": "Spend the die",
                "trigger": {
                 "type": "roll",
                 "phase": "before",
@@ -295,17 +296,17 @@
                   "count": 1,
                   "sides": 6
                  },
-                 "diceResource": "slayer-dice"
+                 "diceResource": "test-drill-dice"
                 },
                 {
                  "type": "removeEffect",
-                 "key": "Martial Preparation: Slayer Die"
+                 "key": "Test Drill Die"
                 }
                ],
                "texts": {
-                "name": "Martial Preparation",
-                "option": "Spend the Slayer Die on an attack or damage roll",
-                "applied": "Martial Preparation: Slayer Die - Slayer Die"
+                "name": "Test Drill Die",
+                "option": "Spend the die",
+                "applied": "Test Drill Die - Spend the die"
                },
                "presentation": {
                 "mergeRollModifier": true,
@@ -317,7 +318,7 @@
               },
               {
                "id": "option-damage",
-               "label": "Slayer Die",
+               "label": "Spend the die",
                "trigger": {
                 "type": "roll",
                 "phase": "before",
@@ -333,17 +334,17 @@
                   "count": 1,
                   "sides": 6
                  },
-                 "diceResource": "slayer-dice"
+                 "diceResource": "test-drill-dice"
                 },
                 {
                  "type": "removeEffect",
-                 "key": "Martial Preparation: Slayer Die"
+                 "key": "Test Drill Die"
                 }
                ],
                "texts": {
-                "name": "Martial Preparation",
-                "option": "Spend the Slayer Die on an attack or damage roll",
-                "applied": "Martial Preparation: Slayer Die - Slayer Die"
+                "name": "Test Drill Die",
+                "option": "Spend the die",
+                "applied": "Test Drill Die - Spend the die"
                },
                "presentation": {
                 "mergeRollModifier": true,
@@ -361,9 +362,9 @@
         }
        ],
        "texts": {
-        "button": "Train together: gain a d6 Slayer Die",
-        "chatButton": "Train together: gain a d6 Slayer Die",
-        "roll": "Train together: gain a d6 Slayer Die"
+        "button": "Drill: gain a d6 die",
+        "chatButton": "Drill: gain a d6 die",
+        "roll": "Drill: gain a d6 die"
        }
       }
      ]
@@ -372,11 +373,11 @@
   }
  },
  "copy": {
-  "key": "Martial Preparation",
-  "name": "Martial Preparation",
+  "key": "Test Shared Drill",
+  "name": "Test Shared Drill",
   "kind": "buff",
   "stacking": "replaceKey",
-  "text": "Your party can take the Martial Preparation downtime move.",
+  "text": "Test: your party can drill during downtime.",
   "automation": {
    "rules": [
     {
@@ -387,15 +388,15 @@
      "steps": [
       {
        "type": "bindPool",
-       "id": "slayer-dice",
-       "pool": "slayer-dice",
+       "id": "test-drill-dice",
+       "pool": "test-drill-dice",
        "access": "write"
       }
      ]
     },
     {
-     "id": "action-train",
-     "label": "Train together: gain a d6 Slayer Die",
+     "id": "action-drill",
+     "label": "Drill: gain a d6 die",
      "trigger": {
       "type": "action",
       "timing": "downtime",
@@ -405,14 +406,14 @@
       {
        "type": "branch",
        "condition": {
-        "expr": "hasPool(\"slayer-dice\")"
+        "expr": "hasPool(\"test-drill-dice\")"
        },
        "then": [
         {
          "type": "change",
          "operation": "gain",
          "resource": {
-          "resource": "slayer-dice"
+          "resource": "test-drill-dice"
          },
          "amount": 1
         }
@@ -421,17 +422,17 @@
         {
          "type": "applyEffect",
          "effect": {
-          "key": "Martial Preparation: Slayer Die",
-          "name": "Martial Preparation: Slayer Die",
+          "key": "Test Drill Die",
+          "name": "Test Drill Die",
           "kind": "buff",
           "duration": "manual",
           "stacking": "replaceKey",
-          "text": "Spend this d6 Slayer Die on one attack or damage roll.",
+          "text": "Test: spend this d6 on one attack or damage roll.",
           "automation": {
            "rules": [
             {
              "id": "option-attack",
-             "label": "Slayer Die",
+             "label": "Spend the die",
              "trigger": {
               "type": "roll",
               "phase": "before",
@@ -447,17 +448,17 @@
                 "count": 1,
                 "sides": 6
                },
-               "diceResource": "slayer-dice"
+               "diceResource": "test-drill-dice"
               },
               {
                "type": "removeEffect",
-               "key": "Martial Preparation: Slayer Die"
+               "key": "Test Drill Die"
               }
              ],
              "texts": {
-              "name": "Martial Preparation",
-              "option": "Spend the Slayer Die on an attack or damage roll",
-              "applied": "Martial Preparation: Slayer Die - Slayer Die"
+              "name": "Test Drill Die",
+              "option": "Spend the die",
+              "applied": "Test Drill Die - Spend the die"
              },
              "presentation": {
               "mergeRollModifier": true,
@@ -469,7 +470,7 @@
             },
             {
              "id": "option-damage",
-             "label": "Slayer Die",
+             "label": "Spend the die",
              "trigger": {
               "type": "roll",
               "phase": "before",
@@ -485,17 +486,17 @@
                 "count": 1,
                 "sides": 6
                },
-               "diceResource": "slayer-dice"
+               "diceResource": "test-drill-dice"
               },
               {
                "type": "removeEffect",
-               "key": "Martial Preparation: Slayer Die"
+               "key": "Test Drill Die"
               }
              ],
              "texts": {
-              "name": "Martial Preparation",
-              "option": "Spend the Slayer Die on an attack or damage roll",
-              "applied": "Martial Preparation: Slayer Die - Slayer Die"
+              "name": "Test Drill Die",
+              "option": "Spend the die",
+              "applied": "Test Drill Die - Spend the die"
              },
              "presentation": {
               "mergeRollModifier": true,
@@ -513,74 +514,19 @@
       }
      ],
      "texts": {
-      "button": "Train together: gain a d6 Slayer Die",
-      "chatButton": "Train together: gain a d6 Slayer Die",
-      "roll": "Train together: gain a d6 Slayer Die"
+      "button": "Drill: gain a d6 die",
+      "chatButton": "Drill: gain a d6 die",
+      "roll": "Drill: gain a d6 die"
      }
     }
    ]
   },
-  "id": "linked-warrior:grant-1",
+  "id": "linked-holder:grant-1",
   "until": "manual",
-  "source": "Martial Preparation",
-  "sourceActorId": "warrior",
-  "sourceKey": "feat:Martial Preparation",
+  "source": "Test Party Drill",
+  "sourceActorId": "holder",
+  "sourceKey": "feat:Test Party Drill",
   "params": {},
-  "linkedFrom": "warrior:grant-1"
- },
- "v1": {
-  "partyDowntime": true,
-  "actions": [
-   {
-    "id": "train",
-    "label": "Train together: gain a d6 Slayer Die",
-    "texts": {
-     "button": "Train together: gain a d6 Slayer Die",
-     "chatButton": "Train together: gain a d6 Slayer Die",
-     "roll": "Train together: gain a d6 Slayer Die"
-    },
-    "timing": "downtime",
-    "steps": [
-     {
-      "op": "gain",
-      "resource": "slayer-dice",
-      "amount": 1,
-      "fallbackEffect": {
-       "name": "Martial Preparation: Slayer Die",
-       "kind": "buff",
-       "until": "manual",
-       "unique": true,
-       "text": "Spend this d6 Slayer Die on one attack or damage roll.",
-       "rollOptions": [
-        {
-         "id": "attack",
-         "label": "Slayer Die",
-         "roll": "attack",
-         "dice": "1d6",
-         "diceResource": "slayer-dice",
-         "endEffect": "Martial Preparation: Slayer Die",
-         "texts": {
-          "name": "Martial Preparation",
-          "option": "Spend the Slayer Die on an attack or damage roll"
-         }
-        },
-        {
-         "id": "damage",
-         "label": "Slayer Die",
-         "roll": "damage",
-         "dice": "1d6",
-         "diceResource": "slayer-dice",
-         "endEffect": "Martial Preparation: Slayer Die",
-         "texts": {
-          "name": "Martial Preparation",
-          "option": "Spend the Slayer Die on an attack or damage roll"
-         }
-        }
-       ]
-      }
-     }
-    ]
-   }
-  ]
+  "linkedFrom": "holder:grant-1"
  }
 }

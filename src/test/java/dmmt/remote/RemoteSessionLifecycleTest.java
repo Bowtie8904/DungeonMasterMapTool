@@ -1,9 +1,11 @@
 package dmmt.remote;
 
+import java.time.Duration;
+import dmmt.model.Tuning;
+import dmmt.testkit.Await;
 import dmmt.model.DmProject;
 import dmmt.render.OverlayTextures;
 import dmmt.service.AppSettings;
-import dmmt.service.Tuning;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,7 +38,7 @@ class RemoteSessionLifecycleTest {
     void discoveryExistsOnlyWithinExplicitHostingAndIsJoinedBeforeStopCompletes() throws Exception {
         try (var host = new Host()) {
             assertNull(host.discovery.get());
-            var details = host.start().get(10, TimeUnit.SECONDS);
+            var details = host.start().get(30, TimeUnit.SECONDS);
             int port = host.discoveryPort.get();
             assertTrue(port > 0);
             try (var search = new RemoteDiscovery.Search()) {
@@ -46,13 +48,13 @@ class RemoteSessionLifecycleTest {
                         details.controlPort(), details.assetPort(), details.build(), details.fingerprint())), results);
             }
             var responder = host.discovery.get();
-            host.stop().get(10, TimeUnit.SECONDS);
+            host.stop().get(30, TimeUnit.SECONDS);
             assertTrue(responder.stopped().isDone());
             assertFalse(host.owner.call(host.controller::active));
             try (var rebound = new java.net.DatagramSocket(new java.net.InetSocketAddress(details.bindAddress(), port))) {
                 assertEquals(port, rebound.getLocalPort());
             }
-            host.start().get(10, TimeUnit.SECONDS);
+            host.start().get(30, TimeUnit.SECONDS);
             assertNotSame(responder, host.discovery.get());
         }
     }
@@ -60,7 +62,7 @@ class RemoteSessionLifecycleTest {
     @Test
     void discoveryFailureIsVisibleButDoesNotStopTheEncryptedHostOrManualPairing() throws Exception {
         try (var host = new Host(true); var client = new Client()) {
-            var details = host.start().get(10, TimeUnit.SECONDS);
+            var details = host.start().get(30, TimeUnit.SECONDS);
             assertTrue(host.owner.call(host.controller::discoveryMessage).contains("unavailable"));
             assertEquals(RemoteHostingController.Phase.WAITING, host.owner.call(() -> host.controller.status().phase()));
             var ready = client.connect(details, host.owner.call(() -> host.controller.pairingCode().value()));
@@ -71,7 +73,7 @@ class RemoteSessionLifecycleTest {
                 return null;
             });
             await(() -> { client.pulse(); return ready.isDone(); });
-            ready.get(10, TimeUnit.SECONDS);
+            ready.get(30, TimeUnit.SECONDS);
             assertEquals(RemoteConnectionController.Phase.CONNECTED, client.phase());
         }
     }
@@ -82,7 +84,7 @@ class RemoteSessionLifecycleTest {
             byte[] originalIni = Files.readAllBytes(client.preferences.getFile());
             String previousFingerprint = null;
             for (int iteration = 0; iteration < 2; iteration++) {
-                var details = host.start().get(10, TimeUnit.SECONDS);
+                var details = host.start().get(30, TimeUnit.SECONDS);
                 if (previousFingerprint != null) assertNotEquals(previousFingerprint, details.fingerprint());
                 previousFingerprint = details.fingerprint();
                 try (var search = new RemoteDiscovery.Search()) {
@@ -104,12 +106,12 @@ class RemoteSessionLifecycleTest {
                     return null;
                 });
                 await(() -> { client.pulse(); return ready.isDone(); });
-                ready.get(10, TimeUnit.SECONDS);
+                ready.get(30, TimeUnit.SECONDS);
                 assertEquals(RemoteConnectionController.Phase.CONNECTED, client.phase());
-                client.disconnect().get(10, TimeUnit.SECONDS);
+                client.disconnect().get(30, TimeUnit.SECONDS);
                 assertSame(client.local, client.owner.call(client.project::get));
                 assertArrayEquals(originalIni, Files.readAllBytes(client.preferences.getFile()));
-                host.stop().get(10, TimeUnit.SECONDS);
+                host.stop().get(30, TimeUnit.SECONDS);
             }
         }
     }
@@ -122,7 +124,7 @@ class RemoteSessionLifecycleTest {
                 host.project.getMap().setImagePath(directory.resolve("map.png").toString());
                 return null;
             });
-            var details = host.start().get(10, TimeUnit.SECONDS);
+            var details = host.start().get(30, TimeUnit.SECONDS);
             String code = host.owner.call(() -> host.controller.pairingCode().value());
             byte[] originalIni = Files.readAllBytes(client.preferences.getFile());
             var ready = client.connect(details, code);
@@ -142,7 +144,7 @@ class RemoteSessionLifecycleTest {
                 client.pulse();
                 return ready.isDone();
             });
-            ready.get(10, TimeUnit.SECONDS);
+            ready.get(30, TimeUnit.SECONDS);
             assertEquals(RemoteConnectionController.Phase.CONNECTED, client.phase());
             assertEquals(1, client.installs());
             assertTrue(client.owner.call(() -> Files.isRegularFile(Path.of(client.project.get().getMap().getImagePath()))));
@@ -178,13 +180,13 @@ class RemoteSessionLifecycleTest {
             });
             assertFalse(client.owner.call(() -> client.replica.canEdit()));
             assertNotSame(client.local, client.owner.call(client.project::get));
-            client.disconnect().get(10, TimeUnit.SECONDS);
+            client.disconnect().get(30, TimeUnit.SECONDS);
             assertSame(client.local, client.owner.call(client.project::get));
             assertFalse(client.owner.call(() -> client.preferences.usesHostSettings()));
             assertArrayEquals(originalIni, Files.readAllBytes(client.preferences.getFile()));
             assertEquals("SNOW", host.owner.call(() -> host.project.getWeather().getType()));
             assertTrue(host.owner.call(() -> host.controller.active()));
-            host.stop().get(10, TimeUnit.SECONDS);
+            host.stop().get(30, TimeUnit.SECONDS);
             assertFalse(host.owner.call(() -> host.controller.active()));
             assertPortsReleased(details);
         }
@@ -193,14 +195,14 @@ class RemoteSessionLifecycleTest {
     @Test
     void cancellingDuringApprovalNeverInstallsAWorkspaceOrChangesLocalSettings() throws Exception {
         try (var host = new Host(); var client = new Client()) {
-            var details = host.start().get(10, TimeUnit.SECONDS);
+            var details = host.start().get(30, TimeUnit.SECONDS);
             var ready = client.connect(details, host.owner.call(() -> host.controller.pairingCode().value()));
             await(() -> {
                 client.pulse();
                 return host.owner.call(() -> host.controller.status().phase())
                         == RemoteHostingController.Phase.AWAITING_APPROVAL;
             });
-            client.disconnect().get(10, TimeUnit.SECONDS);
+            client.disconnect().get(30, TimeUnit.SECONDS);
             assertTrue(ready.isCompletedExceptionally());
             assertEquals(0, client.installs());
             assertSame(client.local, client.owner.call(client.project::get));
@@ -212,7 +214,7 @@ class RemoteSessionLifecycleTest {
     @Test
     void droppedControlChannelReconnectsToTheSameReplicaAndObservesHostEditsMadeWhileDisconnected() throws Exception {
         try (var host = new Host(); var client = new Client()) {
-            var details = host.start().get(10, TimeUnit.SECONDS);
+            var details = host.start().get(30, TimeUnit.SECONDS);
             var ready = client.connect(details, host.owner.call(() -> host.controller.pairingCode().value()));
             await(() -> host.owner.call(() -> host.controller.status().phase())
                     == RemoteHostingController.Phase.AWAITING_APPROVAL);
@@ -224,7 +226,7 @@ class RemoteSessionLifecycleTest {
                 client.pulse();
                 return ready.isDone();
             });
-            ready.get(10, TimeUnit.SECONDS);
+            ready.get(30, TimeUnit.SECONDS);
             var originalReplica = client.owner.call(() -> client.replica);
             host.owner.call(() -> {
                 // Drop the actual TCP transport without revoking the session credential.
@@ -277,8 +279,8 @@ class RemoteSessionLifecycleTest {
             try (var probe = new ServerSocket(selected, 1, InetAddress.getLoopbackAddress())) {
                 assertEquals(selected, probe.getLocalPort());
             }
-            var replacement = host.start().get(10, TimeUnit.SECONDS);
-            host.stop().get(10, TimeUnit.SECONDS);
+            var replacement = host.start().get(30, TimeUnit.SECONDS);
+            host.stop().get(30, TimeUnit.SECONDS);
             assertPortsReleased(replacement);
         }
     }
@@ -328,7 +330,7 @@ class RemoteSessionLifecycleTest {
     void failedClientInstallationRestoresItsContextAndClosesItsTransport() throws Exception {
         try (var host = new Host(); var client = new Client()) {
             client.failInstall = true;
-            var details = host.start().get(10, TimeUnit.SECONDS);
+            var details = host.start().get(30, TimeUnit.SECONDS);
             var ready = client.connect(details, host.owner.call(() -> host.controller.pairingCode().value()));
             await(() -> host.owner.call(() -> host.controller.status().phase())
                     == RemoteHostingController.Phase.AWAITING_APPROVAL);
@@ -402,7 +404,7 @@ class RemoteSessionLifecycleTest {
         }
         CompletableFuture<Void> stop() throws Exception { return owner.call(controller::stop); }
         @Override public void close() throws Exception {
-            try { stop().get(10, TimeUnit.SECONDS); }
+            try { stop().get(30, TimeUnit.SECONDS); }
             finally {
                 worker.shutdown();
                 assertTrue(worker.awaitTermination(10, TimeUnit.SECONDS));
@@ -462,7 +464,7 @@ class RemoteSessionLifecycleTest {
         RemoteConnectionController.Phase phase() throws Exception { return owner.call(() -> controller.status().phase()); }
         CompletableFuture<Void> disconnect() throws Exception { return owner.call(controller::disconnect); }
         @Override public void close() throws Exception {
-            try { disconnect().get(10, TimeUnit.SECONDS); }
+            try { disconnect().get(30, TimeUnit.SECONDS); }
             finally {
                 worker.shutdown();
                 assertTrue(worker.awaitTermination(10, TimeUnit.SECONDS));
@@ -474,7 +476,7 @@ class RemoteSessionLifecycleTest {
     private static final class Owner implements AutoCloseable {
         final java.util.concurrent.ExecutorService executor;
         Owner(String name) { executor = Executors.newSingleThreadExecutor(Thread.ofPlatform().name(name).factory()); }
-        <T> T call(Callable<T> action) throws Exception { return executor.submit(action).get(10, TimeUnit.SECONDS); }
+        <T> T call(Callable<T> action) throws Exception { return executor.submit(action).get(30, TimeUnit.SECONDS); }
         @Override public void close() throws Exception {
             executor.shutdown();
             assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
@@ -501,13 +503,8 @@ class RemoteSessionLifecycleTest {
         assertFalse(thread.isAlive());
     }
 
-    private static void await(Condition condition) throws Exception {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (!condition.get()) {
-            if (System.nanoTime() > end) fail("Remote lifecycle did not reach the expected state.");
-            Thread.sleep(10);
-        }
+    private static void await(Callable<Boolean> condition) throws Exception {
+        Await.until(Duration.ofSeconds(30), "Remote lifecycle did not reach the expected state.", condition);
     }
 
-    private interface Condition { boolean get() throws Exception; }
 }

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,7 @@ class HelpAllyRulesTest {
     void individualDieRerollsRecomputeTheHighestPoolAndDiscardedDice() {
         ObjectNode roll = MAPPER.createObjectNode().put("total", 22);
         roll.putObject("helpAlly").put("highest", 8).putArray("labels").add("Help from Helper");
-        ObjectNode own = roll.withArray("breakdown").addObject().put("label", "Advantage")
+        ObjectNode own = roll.withArray("breakdown").addObject().put("label", TextCatalog.sharedText("roll.breakdown.advantage"))
                 .put("expression", "1d6").put("total", 0);
         own.putArray("rolls").add(6);
         own.putArray("dropped").add(0);

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,17 +18,15 @@ final class SplendorActions {
                 && roll.path("rolls").path(0).equals(roll.path("rolls").path(1));
     }
 
+    /**
+     * Keeps a card that a locked card move ({@code moveCard {permanent, locked}}, as Resurrection's) put in the vault
+     * ({@code vaultLocked}) there against a save. Other permanently vaulted cards are not guarded here. A saved
+     * {@code resurrectionVaulted} (a field no current code writes) is dropped.
+     */
     static void preserveSave(ObjectNode saved, ObjectNode previous) {
-        // v1's Resurrection marks the sheet (resurrectionVaulted) and keeps its permanently vaulted cards; a v2 locked card move
-        // (moveCard {permanent, locked}, task K8's converted Resurrection) marks only the card (vaultLocked), which stays vaulted alike.
-        // Other permanently vaulted cards (a v2 Vitality) are not guarded here, as v1 did not guard them here.
-        boolean flagged = previous.path("resurrectionVaulted").asBoolean();
-        if (flagged) saved.put("resurrectionVaulted", true);
-        else saved.remove("resurrectionVaulted");
+        saved.remove("resurrectionVaulted");
         for (JsonNode card : previous.path("vault")) {
-            boolean locked = card.path("vaultLocked").asBoolean();
-            if (!locked && !(flagged && (card.path("permanentlyVaulted").asBoolean() || "Resurrection".equals(card.path("name").asText()))))
-                continue;
+            if (!card.path("vaultLocked").asBoolean()) continue;
             String name = card.path("name").asText();
             ObjectNode permanent = card.deepCopy();
             permanent.put("permanentlyVaulted", true);
@@ -36,7 +35,7 @@ final class SplendorActions {
             for (JsonNode row : saved.path("loadout")) inLoadout |= name.equals(row.path("name").asText());
             for (JsonNode row : saved.path("vault"))
                 kept |= name.equals(row.path("name").asText()) && row.path("permanentlyVaulted").asBoolean() && row.path("vaultLocked").asBoolean();
-            if (!flagged && kept && !inLoadout) continue;
+            if (kept && !inLoadout) continue;
             ArrayNode loadout = saved.withArray("loadout"), vault = saved.withArray("vault");
             for (int i = loadout.size() - 1; i >= 0; i--)
                 if (name.equals(loadout.path(i).path("name").asText())) loadout.remove(i);
@@ -46,33 +45,16 @@ final class SplendorActions {
         }
     }
 
-    static void vaultResurrection(ObjectNode sheet) {
-        vaultResurrection(sheet, "card:Resurrection");
-    }
-
-    static void vaultResurrection(ObjectNode sheet, String key) {
-        ArrayNode cards = sheet.withArray("loadout");
-        String source = key.startsWith("card:Copycat/") ? "Copycat" : "Resurrection";
-        for (int i = cards.size() - 1; i >= 0; i--)
-            if (source.equals(cards.path(i).path("name").asText())) {
-                ObjectNode card = (ObjectNode) cards.remove(i);
-                card.put("permanentlyVaulted", true);
-                sheet.withArray("vault").add(card);
-            }
-        sheet.put("resurrectionVaulted", true);
-        sheet.put("compendiumRevision", sheet.path("compendiumRevision").asLong() + 1);
-    }
-
-    /** Task K7: the key prefix of a v2 counter Invigoration lists and restores ({@code v2:<source instance key>/<counter>}). */
+    /** The key prefix of a use counter Invigoration lists and restores ({@code v2:<source instance key>/<counter>}). */
     static final String V2_COUNTER = "v2:";
     private static final List<String> RESTORABLE = List.of("rest", "shortRest", "longRest", "scene", "session");
 
     /**
-     * Task K7 (the R2 carried item, Splendor's listing of v2 use counters): the spent counters of the sheet's v2 sources that reset with
-     * a rest, scene or session, as v1's {@code usage} entries are listed, keyed {@code v2:<source>/<counter>}.
+     * The spent use counters Splendor's restore lists: the counters of the sheet's automation sources that reset with a rest,
+     * scene or session and have a use spent, keyed {@code v2:<source>/<counter>}.
      */
     static List<String> v2CounterKeys(JsonNode sheet) {
-        List<String> keys = new java.util.ArrayList<>();
+        List<String> keys = new ArrayList<>();
         sheet.path("automationState").path("sources").fields().forEachRemaining(source -> source.getValue().path("counters").fields()
                 .forEachRemaining(counter -> {
                     if (counter.getValue().path("used").asInt() >= 1 && RESTORABLE.contains(counter.getValue().path("per").asText()))
@@ -90,7 +72,7 @@ final class SplendorActions {
     }
 
     /**
-     * Task K7: Invigoration's listing of a spent v2 counter: the source's name (as its saved record names it) and the text of its sheet
+     * Invigoration's listing of a spent use counter: the source's name (as its saved record names it) and the text of its sheet
      * row, the uses spent and their maximum (the counter's literal maximum, else the uses spent), or null when it has no spent use.
      */
     static ObjectNode v2LimitedFeature(ObjectNode sheet, String key) {
@@ -110,7 +92,7 @@ final class SplendorActions {
                 .put("max", max).put("per", counter.path("per").asText());
     }
 
-    /** Task Z5: whether a limited use (a v1 usage key or a {@code v2:} counter key) belongs to a DM-managed effect of the sheet. */
+    /** Whether a limited use (a {@code usage} key or a {@code v2:} counter key) belongs to a DM-managed effect of the sheet. */
     static boolean dmManagedUse(JsonNode sheet, String key) {
         String source = key.startsWith(V2_COUNTER) ? key.substring(V2_COUNTER.length()) : key;
         if (!source.startsWith("effect:")) return false;
@@ -124,7 +106,7 @@ final class SplendorActions {
     }
 
     /**
-     * Task Z5: the uses spent of the limited use {@code key} (a v1 {@code usage} key or a {@code v2:} counter key, as the listing
+     * The uses spent of the limited use {@code key} (a {@code usage} key or a {@code v2:} counter key, as the listing
      * names it) on the sheet, or 0 when it has none.
      */
     static int spentUses(JsonNode sheet, String key) {

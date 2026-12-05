@@ -1,7 +1,7 @@
 package dmmt.api;
 
-import dmmt.ui.ControlVisibility;
-import dmmt.ui.ControlKeyImages;
+import dmmt.fx.ControlNames;
+import dmmt.fx.ControlTooltips;
 import dmmt.log.Log;
 import javafx.event.ActionEvent;
 import javafx.event.EventHandler;
@@ -31,9 +31,23 @@ public final class DmControlApi {
     private Supplier<String> menuBaseUrl;
     private Consumer<String> menuCopiedStatus;
     private boolean urlOptionsVisible;
+    private final Host host;
 
-    public DmControlApi(ControlVisibility registry) {
-        registry.registeredNodes().forEach(this::register);
+    /** The DM window's side of the API: the controls it starts with and the artwork of their keys. */
+    public interface Host {
+        /** The DM sidebar's registered nodes by control id. */
+        Map<String, List<Node>> registeredNodes();
+
+        /** PNG bytes of the key image drawn from {@code sources}; see {@link DmControlApi#keyImage(String, String)}. */
+        byte[] keyImage(String id, List<Node> sources, String operation) throws java.io.IOException;
+
+        /** Short tag that changes whenever the key image drawn from {@code sources} would change. */
+        String keyImageFingerprint(String id, List<Node> sources);
+    }
+
+    public DmControlApi(Host host) {
+        this.host = host;
+        host.registeredNodes().forEach(this::register);
     }
 
     /** Adds controls outside the sidebar visibility registry, such as header/status buttons. */
@@ -56,7 +70,7 @@ public final class DmControlApi {
 
     /**
      * Replaces every control whose id is {@code prefix} or starts with {@code prefix + "."}. The audio endpoints
-     * use this: their per-category and per-effect toggles change whenever the library changes (3.35.6).
+     * use this: their per-category and per-effect toggles change whenever the library changes.
      */
     public void replaceGroup(String prefix, Map<String, Node> controls) {
         Objects.requireNonNull(prefix, "prefix");
@@ -120,7 +134,7 @@ public final class DmControlApi {
     }
 
     /**
-     * Describes only the requested ids, in the requested order (3.36.1). Unknown ids are skipped instead of
+     * Describes only the requested ids, in the requested order. Unknown ids are skipped instead of
      * failing, so a deleted music category degrades a single Stream Deck key rather than a whole poll.
      */
     public List<Map<String, Object>> describe(List<String> ids) {
@@ -135,7 +149,7 @@ public final class DmControlApi {
     }
 
     /**
-     * PNG bytes of a control's key image (3.36.1), rendered from the live control so audio entries carry their
+     * PNG bytes of a control's key image, rendered from the live control so audio entries carry their
      * current colour and icon. {@code operation} is {@code null}, {@code "increment"} or {@code "decrement"}.
      */
     public byte[] keyImage(String id, String operation) {
@@ -147,7 +161,7 @@ public final class DmControlApi {
             throw error(400, "Only sliders and spinners have increment and decrement key images.");
         }
         try {
-            return ControlKeyImages.png(id, imageSources(entry), operation);
+            return host.keyImage(id, imageSources(entry), operation);
         } catch (java.io.IOException ex) {
             throw error(500, "Could not render the key image: " + ex.getMessage());
         }
@@ -331,7 +345,7 @@ public final class DmControlApi {
         state.put("tooltip", ControlTooltips.tooltip(entry.id(),
                 node instanceof Control c && c.getTooltip() != null ? c.getTooltip().getText() : null,
                 node.getAccessibleText(), label(entry)));
-        state.put("image", ControlKeyImages.fingerprint(entry.id(), imageSources(entry)));
+        state.put("image", host.keyImageFingerprint(entry.id(), imageSources(entry)));
         state.put("disabled", node.isDisabled());
         if (node instanceof ToggleButton toggle) {
             state.put("type", "toggle");
@@ -501,7 +515,7 @@ public final class DmControlApi {
         return item;
     }
 
-    /** Copies the HTTP key image URL a Stream Deck action uses for its artwork (3.36.1). */
+    /** Copies the HTTP key image URL a Stream Deck action uses for its artwork. */
     private MenuItem copyImageItem(String label, Entry entry, String operation, Supplier<String> baseUrl,
                                    Consumer<String> copiedStatus) {
         MenuItem item = new MenuItem(label);

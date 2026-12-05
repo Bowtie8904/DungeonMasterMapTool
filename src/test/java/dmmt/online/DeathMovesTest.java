@@ -43,8 +43,7 @@ class DeathMovesTest {
         ObjectNode before = sheet.deepCopy();
         var result = DeathMoves.take(sheet, "blaze", dice());
         assertNull(result.dice());
-        assertTrue(result.consequence().contains("critically succeeds"));
-        assertTrue(result.consequence().contains("GM's discretion"));
+        assertEquals(dmmt.online.text.TextCatalog.sharedText("death.text.blaze"), result.consequence());
         assertEquals(before, sheet);
     }
 
@@ -154,8 +153,9 @@ class DeathMovesTest {
             var result = DeathMoves.take(sheet, "risk", dice(roll));
             assertEquals(roll[0], result.dice().rolls().get(0));
             assertEquals(roll[1], result.dice().rolls().get(1));
-            assertTrue(result.consequence().contains(roll[0] == roll[1] ? "clear all Hit Points and Stress"
-                    : roll[0] > roll[1] ? "clear 12 Hit Points and/or Stress" : "cross through the veil of death"));
+            assertTrue(result.consequence().contains(roll[0] == roll[1] ? dmmt.online.text.TextCatalog.sharedText("death.risk.crit")
+                    : roll[0] > roll[1] ? dmmt.online.text.TextCatalog.sharedText("death.risk.hope", java.util.Map.of("amount", 12))
+                    : dmmt.online.text.TextCatalog.sharedText("death.risk.fear")));
             assertEquals(before, sheet);
         }
     }
@@ -176,7 +176,7 @@ class DeathMovesTest {
                 .addObject().put("name", key.substring(key.indexOf(':') + 1)).put("qty", 1);
         ObjectNode automation = entry.putObject("automation");
         ObjectNode metadata = automation.putObject("deathMove").put("kind", kind).put("bonus", 1);
-        // Task TX3c: the declaration's texts, as the maintained catalog declares them for this kind.
+        // The declaration's texts, as the test catalog's source of this kind declares them.
         JsonNode texts = catalogTexts(kind);
         if (texts != null) metadata.set("texts", texts.deepCopy());
         for (String move : moves) metadata.withArray("moves").add(move);
@@ -269,7 +269,7 @@ class DeathMovesTest {
         DeathMoves.take(eggSheet, mapper.createObjectNode().put("move", "egg"), java.util.List.of(egg), dice());
         assertEquals(0, egg.entry().path("qty").asInt());
         assertEquals(6, eggSheet.path("hp").path("on").asInt());
-        assertTrue(eggSheet.path("deathNarrative").asText().contains("avian"));
+        assertEquals(catalogTexts("egg").path("narrative").asText(), eggSheet.path("deathNarrative").asText());
         ObjectNode blade = sheet();
         var battle = source(blade, "card:Battle-Hardened", "battleHardened");
         ((ObjectNode) battle.automation()).putObject("uses").put("max", 1).put("per", "longRest");
@@ -283,11 +283,11 @@ class DeathMovesTest {
         assertEquals(2, valor.path("hp").path("on").asInt());
         assertTrue(valor.path("loadout").isEmpty());
         assertEquals("Unbreakable", valor.path("vault").get(0).path("name").asText());
-        assertTrue(result.consequence().contains("Cleared 4 HP"));
+        assertEquals(catalogTexts("unbreakable").path("result").asText().replace("{amount}", "4"), result.consequence());
         assertEquals(1, valor.path("compendiumRevision").asInt());
     }
 
-    /** Task TX3c: a source move's option, result, effect and refusals are its declaration's texts, never wording in code. */
+    /** A source move's option, result, effect and refusals are its declaration's texts, never wording in code. */
     @Test
     void sourceMovesAreWordedByTheirDeclarations() {
         ObjectNode sheet = sheet();
@@ -314,38 +314,41 @@ class DeathMovesTest {
     }
 
     /**
-     * Task TX3c review: the Spectral Form ended line is worded by its declaration; a catalog that cannot be read (or a source that is
+     * The Spectral Form ended line is worded by its declaration; a catalog that cannot be read (or a source that is
      * gone) leaves the line out and never fails the save that ends the form.
      */
     @Test
     void spectralEndedLineNeverFailsAndNeverFallsBackToCode() {
         ObjectNode sheet = sheet();
         var spectral = source(sheet, "feat:Spectral Form", "spectral");
-        assertEquals("Ada: Spectral Form ended. If inside a solid object, the GM must reposition the token to the nearest open space.",
-                OnlineSessionServer.spectralEndedLine(() -> java.util.List.of(spectral), "Ada"));
-        assertNull(OnlineSessionServer.spectralEndedLine(() -> { throw new java.io.IOException("items.json is not valid JSON"); }, "Ada"));
-        assertNull(OnlineSessionServer.spectralEndedLine(() -> { throw new IllegalStateException("broken"); }, "Ada"));
-        assertNull(OnlineSessionServer.spectralEndedLine(java.util.List::of, "Ada"));
+        assertEquals(catalogTexts("spectral").path("ended").asText().replace("{actor}", "Ada"),
+                SheetCommits.spectralEndedLine(() -> java.util.List.of(spectral), "Ada"));
+        assertNull(SheetCommits.spectralEndedLine(() -> { throw new java.io.IOException("items.json is not valid JSON"); }, "Ada"));
+        assertNull(SheetCommits.spectralEndedLine(() -> { throw new IllegalStateException("broken"); }, "Ada"));
+        assertNull(SheetCommits.spectralEndedLine(java.util.List::of, "Ada"));
     }
 
-    /** Task TX3c: the Won't Stay Dead texts the chat card and recovery dialog show travel with the Risk It All roll. */
+    /** The Won't Stay Dead texts the chat card and recovery dialog show travel with the Risk It All roll. */
     @Test
     void riskItAllCarriesTheAlternativeRecoveryTexts() {
         ObjectNode sheet = sheet();
         ObjectNode roll = riskRoll(sheet, 3, 12);
         JsonNode texts = roll.path("deathResult").path("undyingTexts");
-        assertEquals("Won't Stay Dead", texts.path("title").asText());
-        assertEquals("Confirm Won't Stay Dead", texts.path("confirm").asText());
-        assertTrue(texts.path("description").asText().contains("({before} → {after})"));
+        JsonNode declared = catalogTexts("undying");
+        assertEquals(declared.path("title").asText(), texts.path("title").asText());
+        assertEquals(declared.path("confirm").asText(), texts.path("confirm").asText());
+        // The placeholders travel unfilled: the dialog fills them.
+        assertEquals(declared.path("description").asText(), texts.path("description").asText());
+        assertTrue(texts.path("description").asText().contains("{before}"));
         assertFalse(DeathMoves.take(sheet(), "risk", dice(3, 12)).deathResult().has("undyingTexts"));
     }
 
     /** The Won't Stay Dead source of the last {@link #riskRoll}. */
     private DeathMoves.Source undying;
 
-    /** Task TX3c: the texts of the maintained catalog's death-move declaration of {@code kind}, or null (hopeBonus declares none). */
+    /** The texts of the test catalogs' death-move declaration of {@code kind} (one test source per kind), or null (hopeBonus declares none). */
     static JsonNode catalogTexts(String kind) {
-        try (var files = java.nio.file.Files.walk(Path.of("dmmap-daggerheart"))) {
+        try (var files = java.nio.file.Files.walk(TestCatalogs.ROOT)) {
             for (Path file : files.filter(p -> p.toString().endsWith(".json")).sorted().toList()) {
                 JsonNode found = DeathMoves.declarationTexts(new ObjectMapper().readTree(file.toFile()), kind);
                 if (found != null) return found;

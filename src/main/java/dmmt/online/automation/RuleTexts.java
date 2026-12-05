@@ -2,13 +2,15 @@ package dmmt.online.automation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.text.TextCatalog;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
- * Task TX2b/TX3a (required-texts.ts on the browser): writes a host-built rule's missing required texts
- * ({@link AutomationValidator#requiredRuleTexts}) with exactly what the app showed for them before the texts became required, as
+ * Mirrors required-texts.ts on the browser: writes a host-built rule's missing required texts
+ * ({@link AutomationValidator#requiredRuleTexts}) with the app's standard wording for them, as
  * literal text, so the host's generated effects (DM effects, the Earth aura grant, the Unloaded reload) validate and no reader needs a
  * default. Only the defaults of effect rules (no origin, no entry-level report title) are needed here.
  */
@@ -16,7 +18,7 @@ public final class RuleTexts {
     private RuleTexts() {
     }
 
-    /** "<source> - <action>" without repeats, as v1 generated report titles and applied labels ({@code sourceActionLabel}). */
+    /** "<source> - <action>" without repeats, for report titles and applied labels (the browser's {@code sourceActionLabel}). */
     public static String sourceActionLabel(String origin, String source, String action) {
         List<String> parts = new ArrayList<>();
         for (String raw : new String[]{origin, source, action}) {
@@ -36,14 +38,14 @@ public final class RuleTexts {
     }
 
     /**
-     * Task TX3b: the source's name in a template field, as required-texts.ts writes it: a literal, or the {@code {source}} placeholder
+     * The source's name in a template field, as required-texts.ts writes it: a literal, or the {@code {source}} placeholder
      * for an unnamed source (the host builds no effects with bindings).
      */
     private static String sourceText(String source) {
         return source == null || Js.trim(source).isEmpty() ? "{source}" : literal(source);
     }
 
-    /** The pre-TX2b default of a rule's required {@code field} for a source named {@code source} (no origin). */
+    /** The default of a rule's required {@code field} for a source named {@code source} (no origin). */
     static String defaultText(JsonNode rule, String field, String source) {
         if ("label".equals(field)) return source;
         String label = rule.path("label").isTextual() ? rule.path("label").asText() : source;
@@ -58,7 +60,7 @@ public final class RuleTexts {
             case "name" -> literal(source);
             case "reportTitle" -> literal("claim".equals(rule.path("trigger").path("type").asText()) ? label : sourceActionLabel(null, source, label));
             case "applied" -> literal(SourceAutomation.isPassiveRollModifier(rule) ? source : sourceActionLabel(null, source, label));
-            // Task TX3b: the host's former doubling label (the feature's name) and Combo Dice label.
+            // The doubling label (the feature's name) and the Combo Dice label.
             case "doubled" -> sourceText(source);
             case "combo" -> "Combo Strike rolls";
             default -> throw new IllegalArgumentException("Unknown required text " + field);
@@ -93,19 +95,19 @@ public final class RuleTexts {
     }
 
     /**
-     * Task TX3b ({@code defaultStepText} in required-texts.ts): the pre-TX3b default of a step's required text
-     * ({@link AutomationValidator#requiredStepTexts}): the shared phrase it showed, the source's name for a damage rules label, the
+     * The default of a step's required text ({@code defaultStepText} in required-texts.ts,
+     * {@link AutomationValidator#requiredStepTexts}): the step's shared phrase, the source's name for a damage rules label, the
      * pool ID for a bound pool.
      */
     static String defaultStepText(JsonNode step, String source) {
         return switch (step.path("type").asText()) {
-            case "requestAmount" -> dmmt.online.TextCatalog.sharedText("blocked.notEnoughAvailable",
-                    java.util.Map.of("prompt", step.path("prompt").asText()));
+            case "requestAmount" -> TextCatalog.sharedText("blocked.notEnoughAvailable",
+                    Map.of("prompt", step.path("prompt").asText()));
             // The shared phrase as a template, naming the source by sourceText (filled when shown).
-            case "repostRoll" -> literal(dmmt.online.TextCatalog.sharedText("blocked.noDiceToRemove", java.util.Map.of("source", "\u0000")))
+            case "repostRoll" -> literal(TextCatalog.sharedText("blocked.noDiceToRemove", Map.of("source", "\u0000")))
                     .replace("\u0000", sourceText(source));
-            case "requestChatRoll" -> dmmt.online.TextCatalog.sharedText("blocked.notEnoughDice");
-            case "summonEntities" -> literal(dmmt.online.TextCatalog.sharedText("blocked.entityLimit"));
+            case "requestChatRoll" -> TextCatalog.sharedText("blocked.notEnoughDice");
+            case "summonEntities" -> literal(TextCatalog.sharedText("blocked.entityLimit"));
             case "damageRules" -> sourceText(source);
             case "bindPool" -> step.path("pool").asText();
             default -> null;
@@ -124,7 +126,7 @@ public final class RuleTexts {
                 String text = defaultStepText(step, source);
                 if (text != null) step.put(field, text);
             }
-        for (java.util.Map.Entry<String, JsonNode> field : step.properties())
+        for (Map.Entry<String, JsonNode> field : step.properties())
             if (!"automation".equals(field.getKey())) fillSteps(field.getValue(), source);
     }
 }

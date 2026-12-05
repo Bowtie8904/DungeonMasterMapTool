@@ -1,6 +1,7 @@
 package dmmt.remote;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.NullNode;
 import dmmt.log.Log;
 import dmmt.model.DmProject;
 
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -123,9 +125,9 @@ public final class RemoteWorkspaceAuthority implements RemoteWorkspaceEndpoint, 
                 throw new IllegalArgumentException("Absent targets cannot carry values.");
             }
             expected = expectedPresent
-                    ? (expected == null ? com.fasterxml.jackson.databind.node.NullNode.instance : expected.deepCopy()) : null;
+                    ? (expected == null ? NullNode.instance : expected.deepCopy()) : null;
             replacement = replacementPresent
-                    ? (replacement == null ? com.fasterxml.jackson.databind.node.NullNode.instance : replacement.deepCopy()) : null;
+                    ? (replacement == null ? NullNode.instance : replacement.deepCopy()) : null;
             if (Objects.equals(expected, replacement)) {
                 throw new IllegalArgumentException("A workspace change must change its target.");
             }
@@ -351,12 +353,12 @@ public final class RemoteWorkspaceAuthority implements RemoteWorkspaceEndpoint, 
                 message = "The shared history changed; review the next operation before undoing or redoing.";
             } else if ((request.operation() == Operation.UNDO ? current.undo() : current.redo()) == null) {
                 status = Status.INVALID;
-                message = "There is no shared history operation to " + request.operation().name().toLowerCase(java.util.Locale.ROOT) + ".";
+                message = "There is no shared history operation to " + request.operation().name().toLowerCase(Locale.ROOT) + ".";
             } else {
                 applyHistory.accept(request.operation());
                 observe(codec.capture(currentProject.get()));
                 status = Status.ACCEPTED;
-                message = "Applied shared " + request.operation().name().toLowerCase(java.util.Locale.ROOT) + " on the host.";
+                message = "Applied shared " + request.operation().name().toLowerCase(Locale.ROOT) + " on the host.";
             }
         } else {
             try {

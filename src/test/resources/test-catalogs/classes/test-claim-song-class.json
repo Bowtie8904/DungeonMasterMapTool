@@ -1,0 +1,196 @@
+{
+ "id": "test-claim-song-class",
+ "name": "Test Claim Song Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Grace",
+  "Codex"
+ ],
+ "text": "A fictional class whose songs invite every other player to claim a benefit, with a second use of each song.",
+ "startingHp": 5,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Soothing Song",
+   "text": "Once per long rest, clear a Hit Point; allies within Close range can clear one too.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Soothing Song",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Soothing Song",
+       "chatButton": "Test Soothing Song",
+       "roll": "Test Soothing Song",
+       "reportTitle": "Test reportTitle"
+      },
+      "invite": {
+       "rules": [
+        "action-use-claim-heal"
+       ]
+      }
+     },
+     {
+      "id": "action-use-claim-heal",
+      "label": "Test claim: heal",
+      "trigger": {
+       "type": "claim"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "chatButton": "Test claim: heal",
+       "reportTitle": "Test claim: heal"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Rousing Song",
+   "text": "Once per long rest, gain a Hope; allies within Close range can gain one too.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Rousing Song",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Rousing Song",
+       "chatButton": "Test Rousing Song",
+       "roll": "Test Rousing Song",
+       "reportTitle": "Test reportTitle"
+      },
+      "invite": {
+       "rules": [
+        "action-use-claim-hope"
+       ]
+      }
+     },
+     {
+      "id": "action-use-claim-hope",
+      "label": "Test claim: hope",
+      "trigger": {
+       "type": "claim"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "chatButton": "Test claim: hope",
+       "reportTitle": "Test claim: hope"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Encore",
+   "text": "Each song can be used twice per long rest.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "uses-overrides",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counterMax",
+        "source": "feat:Test Soothing Song",
+        "counter": "source",
+        "max": 2
+       },
+       {
+        "type": "counterMax",
+        "source": "feat:Test Rousing Song",
+        "counter": "source",
+        "max": 2
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

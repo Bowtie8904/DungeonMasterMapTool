@@ -3,6 +3,7 @@
  "image": "/item-icons/delapouite/magic-potion.svg",
  "name": "Minor Stamina Potion",
  "rarity": "Common",
+ "startingPotion": "stamina",
  "text": "Clear 1d4 Stress.",
  "automation": {
   "rules": [

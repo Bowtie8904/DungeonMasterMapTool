@@ -4,10 +4,9 @@ import { derivedStats, syncDerived } from './engine';
 import { sharedPlural } from './text-catalog';
 import { syncAutomationState } from './automation-state';
 import { stanceCatalog } from './creation-declarations';
-import { CLASS_GUIDES } from './guide';
 import { backgroundFields, characterBackgroundFields, syncBackgroundDetails } from './background';
 import {
-  applyLevelUp, buildCharacter, creationAllowances, emptyChoices, levelUpProblems, RulesData,
+  applyLevelUp, buildCharacter, creationAllowances, emptyChoices, findClass, guideTraits, levelUpProblems, RulesData,
   shortSubclass, traitsValid,
 } from './rules';
 
@@ -41,16 +40,11 @@ export class DemiplaneAncestryChoiceRequired extends Error {
 
 const text = (value: unknown): string => typeof value === 'string' ? value : '';
 const normalize = (value: string): string => value.normalize('NFKC').trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").toLowerCase();
-/**
- * Equipment matches its exact name first, then the `aliases` its catalog entry lists (task RD5: the other spellings Demiplane uses).
- * Until the catalog lists its aliases, the one spelling v1 hard-coded ("50ft of rope") still reads "50 feet of rope".
- */
+/** Equipment matches its exact name first, then the `aliases` its catalog entry lists (the other spellings Demiplane uses). */
 const itemMatches = (entries: CompendiumEntry[], name: string): CompendiumEntry[] => {
   const exact = entries.filter(e => normalize(e.name) === normalize(name));
   if (exact.length) return exact;
-  const aliased = entries.filter(e => Array.isArray(e.aliases) && e.aliases.some(alias => typeof alias === 'string' && normalize(alias) === normalize(name)));
-  if (aliased.length || normalize(name) !== '50ft of rope') return aliased;
-  return entries.filter(e => normalize(e.name) === '50 feet of rope');
+  return entries.filter(e => Array.isArray(e.aliases) && e.aliases.some(alias => typeof alias === 'string' && normalize(alias) === normalize(name)));
 };
 const title = (e: DemiplaneSelection): string => text(e.args.name) || text(e.args.customName)
   || e.name.split('/').pop()?.replace(/\.eng$/, '').replace(/-/g, ' ') || e.name;
@@ -198,7 +192,7 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
     ['trait-selection-value-1-second', 1], ['trait-selection-value-neg-1', -1]] as const;
   const useSuggested = scalar('use-suggested-traits');
   if (useSuggested === 1 || useSuggested === true) {
-    const values = CLASS_GUIDES[ch.className]?.traits;
+    const values = guideTraits(findClass(data, ch.className)?.guide);
     if (!values) throw new Error(`Starting traits: the suggested allocation for "${ch.className}" is not supported. Nothing was imported.`);
     TRAIT_ORDER.forEach((name, i) => { ch.traits[name] = values[i]; });
     manualTraits.forEach(([field]) => scalar(field));
@@ -239,8 +233,8 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
       answer: detailText(`${prefix}${i}--answer`),
     }));
   };
-  ch.background = questions('background', CLASS_GUIDES[ch.className]?.background ?? []);
-  ch.connections = questions('connection', CLASS_GUIDES[ch.className]?.connections ?? []);
+  ch.background = questions('background', findClass(data, ch.className)?.guide?.background ?? []);
+  ch.connections = questions('connection', findClass(data, ch.className)?.guide?.connections ?? []);
   ch.description = detailText('character_details_description');
   const description: Record<string, string> = {};
   for (const [field, label] of [
@@ -442,7 +436,7 @@ export function recreateDemiplane(source: DemiplaneCharacter, data: RulesData, i
     if (!Number.isSafeInteger(total)) throw new Error('The saved gold amount is too large to import safely. Nothing was imported.');
     return total;
   }, 0);
-  // v2 catalog sources fold into derived values (track maximums below) only once their rows have instance IDs and state.
+  // Catalog automation sources fold into derived values (track maximums below) only once their rows have instance IDs and state.
   syncAutomationState(c);
   syncDerived(c);
   for (const [field, track, maximum] of [

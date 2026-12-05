@@ -1,0 +1,250 @@
+{
+ "id": "test-ally-mend-card",
+ "name": "Test Ally Mend Card",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 1,
+ "recall": 1,
+ "text": "A fictional mending spell: clear a character's HP or Stress (one shared use per long rest), clear a rolled amount of HP for Hope, or clear an ally's HP after a damage roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-hp",
+    "label": "Clear an HP",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Test: choose a character",
+      "from": "connectedParty",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Clear an HP",
+     "reportTitle": "Test mend: HP"
+    }
+   },
+   {
+    "id": "action-stress",
+    "label": "Clear two Stress",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Test: choose a character",
+      "from": "connectedParty",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 2,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Clear two Stress",
+     "reportTitle": "Test mend: Stress"
+    }
+   },
+   {
+    "id": "action-roll",
+    "label": "Clear rolled HP",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Test: choose a character",
+      "from": "connectedParty",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 4
+        },
+        "as": "heal"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": {
+         "expr": "max(0, results.heal.total)"
+        },
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Clear rolled HP",
+     "reportTitle": "Test mend: rolled HP",
+     "roll": "Test mend roll"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Mend an ally after damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Test: choose a character",
+      "from": "connectedParty",
+      "includeSelf": false,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": 1,
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "chatButton": "Mend an ally after damage",
+     "reportTitle": "Test mend after damage"
+    }
+   }
+  ]
+ }
+}

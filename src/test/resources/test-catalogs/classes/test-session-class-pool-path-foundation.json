@@ -1,0 +1,226 @@
+{
+ "id": "test-session-class-pool-path-foundation",
+ "name": "Test Session Class: Pool Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass whose dice pool replaces the Hope reward.",
+ "parent": "Test Session Class",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Test Reward Pool",
+   "text": "On a roll with Hope, add a d6 to the pool instead of gaining Hope (up to your Proficiency); unspent dice become Hope at the next session.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "test-reward-dice",
+        "label": "Test label",
+        "initial": {
+         "expr": "min(0, max(0, actor.base.proficiency))"
+        },
+        "pool": "test-reward-dice",
+        "max": {
+         "expr": "max(0, actor.base.proficiency)"
+        },
+        "reset": {
+         "per": "session",
+         "to": 0
+        }
+       }
+      ]
+     },
+     {
+      "id": "session-hope-reward-dice",
+      "label": "Test label",
+      "trigger": {
+       "type": "event",
+       "event": "session.started"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": {
+         "expr": "resources[\"test-reward-dice\"]"
+        }
+       }
+      ]
+     },
+     {
+      "id": "hope-reward-pool",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "section": "result"
+      },
+      "condition": {
+       "expr": "!event.roll.critical"
+      },
+      "label": "Test label",
+      "texts": {
+       "chatButton": "Test chatButton",
+       "reportTitle": "Test Reward Pool"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "resources[\"test-reward-dice\"] < max(0, actor.base.proficiency)"
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "rollReward",
+        "instead": true
+       },
+       {
+        "type": "change",
+        "resource": {
+         "resource": "test-reward-dice"
+        },
+        "operation": "gain",
+        "amount": 1
+       },
+       {
+        "type": "report",
+        "text": "Test text"
+       }
+      ]
+     },
+     {
+      "id": "option-reward-attack",
+      "label": "Test label",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Test prompt",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"test-reward-dice\"]"
+        },
+        "maxLimit": 1000,
+        "as": "quantity",
+        "inline": true,
+        "costSuffix": " per token",
+        "bonusSuffix": " per token"
+       },
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": {
+          "expr": "(1) * results.quantity"
+         },
+         "sides": 6
+        },
+        "diceResource": "test-reward-dice"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "test-reward-dice"
+        },
+        "amount": {
+         "expr": "(1) * results.quantity"
+        }
+       }
+      ],
+      "texts": {
+       "option": "Test option",
+       "name": "Test Reward Pool",
+       "applied": "Test applied"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "reward-attack"
+      }
+     },
+     {
+      "id": "option-reward-damage",
+      "label": "Test label",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Test prompt",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"test-reward-dice\"]"
+        },
+        "maxLimit": 1000,
+        "as": "quantity",
+        "inline": true,
+        "costSuffix": " per token",
+        "bonusSuffix": " per token"
+       },
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": {
+          "expr": "(1) * results.quantity"
+         },
+         "sides": 6
+        },
+        "diceResource": "test-reward-dice"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "test-reward-dice"
+        },
+        "amount": {
+         "expr": "(1) * results.quantity"
+        }
+       }
+      ],
+      "texts": {
+       "option": "Test option",
+       "name": "Test Reward Pool",
+       "applied": "Test applied"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "reward-damage"
+      }
+     }
+    ],
+    "presentation": {
+     "resourceLayout": "card"
+    }
+   }
+  }
+ ]
+}

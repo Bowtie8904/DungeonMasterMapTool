@@ -5,5 +5,6 @@
  "aliases": [
   "50ft of rope"
  ],
+ "startingKit": true,
  "text": "A 50-foot length of rope for climbing, securing gear, and other adventuring tasks."
 }

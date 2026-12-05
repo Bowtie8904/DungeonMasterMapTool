@@ -1,14 +1,16 @@
-// Task CE1: a new behaviour shows its required texts (TX2b) and its steps' (TX3b) filled in, prefilled by the generators' own
-// rules, and a maintained behaviour shows its own texts.
+// A new behaviour shows its required texts and its steps' filled in, prefilled by the generators' own
+// rules, and a catalog behaviour (every one of the test catalogs) shows its own texts.
 import { describe, expect, it } from 'vitest';
-import type { Rule, Step } from '../automation-v2/schema';
-import { missingRuleTexts, missingStepTexts, requiredRuleTexts } from '../automation-v2/validate';
+import type { Rule, Step } from '../automation/schema';
+import { missingRuleTexts, missingStepTexts, requiredRuleTexts } from '../automation/validate';
+import { sharedText } from '../daggerheart/text-catalog';
 import { newRule, newStep, prefillRequiredTexts, requiredStepTextFields, requiredTextFields } from './player-texts';
-import { catalogFiles, rulesOf } from './test-catalog';
+import { rulesOf } from '../test-support/catalog-rules';
+import { testCatalogFiles } from '../test-support/test-catalogs';
 
 const names = { source: 'Blazing Shield' };
 
-describe('CE1 required texts for new behaviours', () => {
+describe('required texts for new behaviours', () => {
   it('prefills an action\'s label, button and report title from its name', () => {
     const rule = newRule('action', names, [newStep('spend', names)]);
     expect(rule.id).toMatch(/^[A-Za-z0-9_-]+$/);
@@ -38,7 +40,7 @@ describe('CE1 required texts for new behaviours', () => {
       steps: [{ type: 'branch', condition: true, then: [{ type: 'repostRoll', where: true, count: 1, prompt: 'Remove a die' }] }] };
     const fields = requiredTextFields(skeleton, names);
     expect(fields.filter(field => field.step)).toEqual([expect.objectContaining({ pointer: '/steps/0/then/0/unavailable', step: 'repostRoll',
-      name: 'Why it is unavailable', prefilled: true, value: 'Blazing Shield: no dice are left to remove' })]);
+      name: 'Why it is unavailable', prefilled: true, value: sharedText('blocked.noDiceToRemove', { source: 'Blazing Shield' }) })]);
     expect(fields.filter(field => !field.step).every(field => !field.prefilled)).toBe(true);
     expect(missingStepTexts((prefillRequiredTexts(skeleton, names).steps[0] as { then: Step[] }).then[0])).toEqual([]);
   });
@@ -51,9 +53,9 @@ describe('CE1 required texts for new behaviours', () => {
     expect(requiredStepTextFields(step, names)).toEqual([expect.objectContaining({ pointer: '/unavailable', prefilled: false })]);
   });
 
-  it('shows the maintained texts of every maintained behaviour unchanged', () => {
+  it('shows the catalog texts of every test catalog behaviour unchanged', () => {
     const problems: string[] = [];
-    for (const file of catalogFiles())
+    for (const file of testCatalogFiles())
       for (const { rule } of rulesOf(file))
         for (const field of requiredTextFields(rule as unknown as Rule, { source: String(file.entry.name) }))
           if (field.prefilled || !field.value.trim()) problems.push(`${file.category}/${file.stem} ${String(rule.id)} ${field.pointer}`);

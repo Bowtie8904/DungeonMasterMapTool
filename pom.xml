@@ -23,6 +23,10 @@
         <twelvemonkeys.version>3.12.0</twelvemonkeys.version>
         <jlayer.version>1.0.1.4</jlayer.version>
         <javalin.version>6.7.0</javalin.version>
+        <!-- -Dskip.web skips building the browser client (faster Java-only builds; web/dist must then exist already). -->
+        <skip.web>false</skip.web>
+        <!-- Number of test JVMs (see maven-surefire-plugin below). -->
+        <test.forks>4</test.forks>
     </properties>
 
     <dependencies>
@@ -33,7 +37,7 @@
         </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
-            <artifactId>slf4j-nop</artifactId>
+            <artifactId>slf4j-jdk14</artifactId>
             <version>2.0.16</version>
         </dependency>
         <dependency>
@@ -108,6 +112,12 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>1.4.1</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <version>${junit.version}</version>
@@ -120,7 +130,17 @@
             <resource>
                 <directory>src/main/resources</directory>
             </resource>
-            <!-- Task TX2c: the shipped shared texts file, read by the host when no catalog folder is in use and copied into a
+            <!-- The browser client, built from web/ by the web-build execution below. -->
+            <resource>
+                <directory>web/dist</directory>
+                <targetPath>web</targetPath>
+            </resource>
+            <!-- Condition icons are shared with the browser client; web/public holds the only copy. -->
+            <resource>
+                <directory>web/public/condition-icons</directory>
+                <targetPath>condition-icons</targetPath>
+            </resource>
+            <!-- The shipped shared texts file, read by the host when no catalog folder is in use and copied into a
                  catalog folder that has none (TextCatalog.SHIPPED_RESOURCE). -->
             <resource>
                 <directory>dmmap-daggerheart</directory>
@@ -130,7 +150,44 @@
                 <targetPath>daggerheart</targetPath>
             </resource>
         </resources>
+        <testResources>
+            <testResource>
+                <directory>src/test/resources</directory>
+            </testResource>
+            <!-- Tests only (target/test-classes, never packaged): the test texts shadow the shipped texts on the test classpath,
+                 so a catalog folder a test hosts without texts gets the test texts (TextCatalog.ensureFile). -->
+            <testResource>
+                <directory>src/test/resources/test-catalogs</directory>
+                <includes>
+                    <include>texts.json</include>
+                </includes>
+                <targetPath>daggerheart</targetPath>
+            </testResource>
+        </testResources>
         <plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>web-build</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>exec</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skip.web}</skip>
+                            <!-- Runs npm run build only when web sources changed since the last build. -->
+                            <executable>node</executable>
+                            <workingDirectory>${project.basedir}/web</workingDirectory>
+                            <arguments>
+                                <argument>scripts/build-if-stale.mjs</argument>
+                            </arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -152,6 +209,13 @@
                 <version>3.5.2</version>
                 <configuration>
                     <useModulePath>false</useModulePath>
+                    <!-- Test classes are spread over several JVMs; each JVM still runs one test at a time
+                         (junit-platform.properties). Use -Dtest.forks=1 for a single JVM. -->
+                    <forkCount>${test.forks}</forkCount>
+                    <reuseForks>true</reuseForks>
+                    <systemPropertyVariables>
+                        <java.util.logging.config.file>${project.build.testOutputDirectory}/logging.properties</java.util.logging.config.file>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>
@@ -204,4 +268,41 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- Installs the browser client's dependencies on the first build of a fresh checkout. -->
+        <profile>
+            <id>web-install</id>
+            <activation>
+                <file>
+                    <missing>web/node_modules</missing>
+                </file>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.codehaus.mojo</groupId>
+                        <artifactId>exec-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>web-install</id>
+                                <phase>initialize</phase>
+                                <goals>
+                                    <goal>exec</goal>
+                                </goals>
+                                <configuration>
+                                    <skip>${skip.web}</skip>
+                                    <executable>npm</executable>
+                                    <workingDirectory>${project.basedir}/web</workingDirectory>
+                                    <arguments>
+                                        <argument>ci</argument>
+                                    </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

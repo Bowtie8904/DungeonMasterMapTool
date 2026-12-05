@@ -2,35 +2,36 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-
 import dmmt.online.automation.PassiveStatFold;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Task K2, the host's linked grants ({@code Effect.linked}): while a party sheet holds a v2 effect instance whose
+ * The host's linked grants ({@code Effect.linked}): while a party sheet holds a v2 effect instance whose
  * {@code linked} is {@code {to: "party", effect}}, every party sheet (the holder's included) is given a copy of
- * {@code effect} once. The copy is stored as a G1 batch stores an effect ({@code AutomationBatch.apply}: the definition
+ * {@code effect} once. The copy is stored as an automation batch stores an effect ({@code AutomationBatch.apply}: the definition
  * without {@code duration}, plus {@code id}, {@code until}, {@code source}, {@code sourceActorId}, {@code sourceKey} and
  * empty {@code params}) with {@code linkedFrom} naming the grant ({@code <holder id>:<grant instance id>}); the grant records
  * its recipients in {@code linkedRecipients}, so a recipient that removed its copy is not given it again. A copy whose grant
- * is no longer held is removed. This is v1's {@code WitchEffects.synchronize} for the party-wide kinds (circle, moonbeam),
- * with the effect read from the grant instance instead of code. The party map is the host-linked actor data of the
+ * is no longer held is removed. This covers the party-wide kinds (circle, moonbeam), with the effect read from the grant
+ * instance. The party map is the host-linked actor data of the
  * campaign: every saved player sheet that is not disabled, as {@code normalizeDeathChanges} builds it. See
- * docs/AUTOMATION_V2_SCHEMA.md, "Linked grants and source ends (K2)".
+ * docs/AUTOMATION_V2_SCHEMA.md, "Linked grants and source ends".
  */
 final class LinkedGrants {
     static final String FROM = "linkedFrom";
     static final String RECIPIENTS = "linkedRecipients";
-    /** Task Z1: the marker of an itemHolder grant's inventory row, {@code {sourceActorId, grantId}}. */
+    /** The marker of an itemHolder grant's inventory row, {@code {sourceActorId, grantId}}. */
     static final String ITEM = "linkedItem";
-    /** Task Z1: set on an itemHolder grant once the host created its item (host-owned, like {@link #RECIPIENTS}). */
+    /** Set on an itemHolder grant once the host created its item (host-owned, like {@link #RECIPIENTS}). */
     static final String ITEM_CREATED = "linkedItemCreated";
 
     private LinkedGrants() { }
@@ -54,7 +55,7 @@ final class LinkedGrants {
                 && effect.path("linked").path("effect").isObject();
     }
 
-    /** Task Z1: the key of the grant an item row belongs to ({@code <holder>:<grant id>}), or null for another row. */
+    /** The key of the grant an item row belongs to ({@code <holder>:<grant id>}), or null for another row. */
     private static String itemKey(JsonNode item) {
         JsonNode marker = item.path(ITEM);
         if (!marker.path("sourceActorId").isTextual() || !marker.path("grantId").isTextual()) return null;
@@ -62,14 +63,14 @@ final class LinkedGrants {
     }
 
     /**
-     * Task Z1: a grant's item rows as the host owns them: the marker, name and quantity (fields the browser's normalizer adds or
+     * A grant's item rows as the host owns them: the marker, name and quantity (fields the browser's normalizer adds or
      * rewrites on load, such as {@code instanceId}, are no change of the item).
      */
     private static List<JsonNode> items(JsonNode sheet) {
         List<JsonNode> out = new ArrayList<>();
         for (JsonNode item : sheet.path("inventory")) {
             if (!item.has(ITEM)) continue;
-            ObjectNode owned = com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode();
+            ObjectNode owned = JsonNodeFactory.instance.objectNode();
             owned.set(ITEM, item.get(ITEM).deepCopy());
             owned.set("name", item.path("name").deepCopy());
             owned.set("qty", item.path("qty").deepCopy());
@@ -79,7 +80,7 @@ final class LinkedGrants {
     }
 
     /**
-     * Task Z1 (v1 {@code WitchEffects.validateSave}): a sheet save cannot add, remove or change the item of an itemHolder grant; it
+     * A sheet save cannot add, remove or change the item of an itemHolder grant; it
      * moves only through an inventory transfer, and the host creates and removes it.
      */
     static void validateSave(JsonNode saved, JsonNode previous) {
@@ -113,12 +114,12 @@ final class LinkedGrants {
                     JsonNode effect = effects.get(i);
                     if (!effect.path(FROM).isTextual()) continue;
                     Grant grant = grants.get(effect.path(FROM).asText());
-                    // Task Z1: an item's effect stays only with the item's current holder.
+                    // An item's effect stays only with the item's current holder.
                     if (grant != null && (!grant.item() || id.equals(holders.get(grant.key())))) held.add(grant.key());
                     else effects.remove(i);
                 }
             for (Grant grant : grants.values()) {
-                // Task Z1: whoever holds the item has its effect (v1 reissued it to the holder on every change).
+                // Whoever holds the item has its effect.
                 if (grant.item()) {
                     if (id.equals(holders.get(grant.key())) && !held.contains(grant.key())) sheet.withArray("effects").add(copy(grant));
                     continue;
@@ -132,7 +133,7 @@ final class LinkedGrants {
     }
 
     /**
-     * Task Z1 (v1 {@code WitchEffects.synchronize}'s talisman inventory): each itemHolder grant has one item row in the party,
+     * Each itemHolder grant has one item row in the party,
      * created once on the grant's holder ({@link #ITEM_CREATED}, kept from the stored grant so a stale save cannot recreate it); a
      * row whose grant is no longer held, a second row of a grant and a row whose quantity is not 1 are removed. Returns each
      * grant's item holder by grant key.
@@ -178,7 +179,7 @@ final class LinkedGrants {
     }
 
     /**
-     * Task Z1: where a character's pool is stored for the source that applied an effect ({@code PassiveStatFold.sourcePool}): its key
+     * Where a character's pool is stored for the source that applied an effect ({@code PassiveStatFold.sourcePool}): its key
      * whether the character still holds that source, and the pool's value (its declared initial value when nothing is stored).
      */
     interface SourcePools {
@@ -196,10 +197,10 @@ final class LinkedGrants {
         if (!effect.path("key").isTextual() || !effect.path("sourceActorId").isTextual() || effect.path("sourceActorId").asText().isEmpty())
             return out;
         String applier = effect.path("sourceActorId").asText();
-        // Task Z5: a claimed effect (G3b2) names the inviting character's source as claim:<inviter>:<source key>; its pool is the
+        // A claimed effect names the inviting character's source as claim:<inviter>:<source key>; its pool is the
         // inviting character's pool of that source (Zone of Protection's claimed zone binds the caster's Protection pool).
         String sourceKey = effect.path("sourceKey").asText("");
-        String claimed = OnlineSessionServer.claimSourceKey(applier, "");
+        String claimed = FeatureClaims.claimSourceKey(applier, "");
         if (sourceKey.startsWith(claimed)) sourceKey = sourceKey.substring(claimed.length());
         for (JsonNode rule : effect.path("automation").path("rules")) {
             if (!"passive".equals(rule.path("trigger").path("type").asText()) || rule.has("condition")) continue;
@@ -211,7 +212,7 @@ final class LinkedGrants {
     }
 
     /**
-     * Task Z1 (v1 {@code WitchEffects.synchronize}'s talisman-token spends and {@code InvisibilityEffects.spendSelected}): every drop of
+     * Every drop of
      * a holder's mirror of another character's pool since the stored sheet ({@code previous}) is a spend, applied to that character's
      * pool in {@code party} (changed in place) under the key its applying source keeps it at. A mirror that rose is not a spend (the
      * next {@link #mirrorSourcePools} writes it back). Throws {@link IllegalArgumentException} when the spend no longer fits: the
@@ -247,10 +248,10 @@ final class LinkedGrants {
     }
 
     /**
-     * Task Z1: writes every party sheet's mirrors of other characters' pools: for each v2 effect instance whose automation binds
+     * Writes every party sheet's mirrors of other characters' pools: for each v2 effect instance whose automation binds
      * its applier's pool ({@code bindPool {actor: "source"}}), the applier's pool (its declared initial value when nothing is
-     * stored) while the applier still holds the source that applied the effect, vaulted or not (v1's linked pools ignored a vaulted
-     * card), else 0; mirrors no effect binds any more are removed. A mirror of a character outside the party (disabled) is
+     * stored) while the applier still holds the source that applied the effect, vaulted or not (a vaulted card still counts),
+     * else 0; mirrors no effect binds any more are removed. A mirror of a character outside the party (disabled) is
      * kept as it is.
      */
     static void mirrorSourcePools(Map<String, ObjectNode> party, SourcePools pools) {
@@ -294,9 +295,9 @@ final class LinkedGrants {
         return false;
     }
 
-    /** Task K9: the instance field naming the applier's effect a {@code requiresSourceEffect} instance lasts with. */
+    /** The instance field naming the applier's effect a {@code requiresSourceEffect} instance lasts with. */
     static final String SOURCE_EFFECT_ID = "sourceEffectId";
-    /** Task K9: the invitation's record of the inviting character's current effect of each required key. */
+    /** The invitation's record of the inviting character's current effect of each required key. */
     static final String SOURCE_EFFECTS = "sourceEffects";
 
     /** The key a runtime reads an effect by: its {@code key}, or the name of a v1 effect, which has none. */
@@ -322,13 +323,13 @@ final class LinkedGrants {
     }
 
     /**
-     * Task K9 (v1 {@code attachActionBenefits}'s {@code activationId}): records on a report's {@code actionBenefits} the inviting
+     * Records on a report's {@code actionBenefits} the inviting
      * character's current instance of each effect key the offered claim rules' effects require ({@code requiresSourceEffect}), from
-     * {@code inviter}, the character's sheet after the inviting batch. As v1, an invitation whose required effect the character no
+     * {@code inviter}, the character's sheet after the inviting batch. An invitation whose required effect the character no
      * longer holds fails the batch ("The source effect is no longer active.").
      */
     static void recordSourceEffects(ObjectNode claims, JsonNode inviter) {
-        Set<String> keys = new java.util.LinkedHashSet<>();
+        Set<String> keys = new LinkedHashSet<>();
         requiredKeys(claims.path("sources"), keys, 0);
         if (keys.isEmpty()) return;
         ObjectNode recorded = claims.putObject(SOURCE_EFFECTS);
@@ -340,9 +341,9 @@ final class LinkedGrants {
     }
 
     /**
-     * Task K9: a claim batch's effects that require an effect of the inviting character are tied to the instance the invitation
+     * A claim batch's effects that require an effect of the inviting character are tied to the instance the invitation
      * recorded ({@code sourceEffectId}); a claim whose recorded instance the inviting character ({@code inviter}, its live sheet) no
-     * longer holds is refused with v1's message. Only the effects the claim added ({@code before} is the claimant's sheet before the
+     * longer holds is refused (the circle has ended). Only the effects the claim added ({@code before} is the claimant's sheet before the
      * batch) are stamped.
      */
     static void claimSourceEffects(ObjectNode claimant, JsonNode before, JsonNode claims, JsonNode inviter) {
@@ -362,10 +363,10 @@ final class LinkedGrants {
     }
 
     /**
-     * Task K9 (v1's {@code requiresSourceEffect} pass of {@code normalizeDeathChanges}): removes every v2 effect of {@code party}
+     * Removes every v2 effect of {@code party}
      * (changed in place) with {@code requiresSourceEffect} whose applying character ({@code sourceActorId}) no longer holds the
      * required effect: the instance {@code sourceEffectId} names, or (an effect applied without a recorded instance) any effect of
-     * that key. An effect whose applier is disabled is kept, as v1 kept it; an applier without a party sheet holds nothing.
+     * that key. An effect whose applier is disabled is kept; an applier without a party sheet holds nothing.
      */
     static void reconcileSourceEffects(Map<String, ObjectNode> party, Set<String> disabled) {
         for (ObjectNode sheet : party.values()) {

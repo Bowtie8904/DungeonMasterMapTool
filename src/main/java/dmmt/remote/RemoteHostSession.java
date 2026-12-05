@@ -1,5 +1,6 @@
 package dmmt.remote;
 
+import dmmt.log.Log;
 import dmmt.service.AppSettings;
 import dmmt.service.HostSettingsAuthority;
 
@@ -13,7 +14,7 @@ import java.util.concurrent.Executor;
  * are opened here; the eventual transport must dispatch calls to this owner and protect pairing traffic.
  */
 public final class RemoteHostSession implements AutoCloseable {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteHostSession.class);
+    private static final Log LOG = Log.of(RemoteHostSession.class);
     private final Thread owner = Thread.currentThread();
     private final AppSettings settings;
     private final RemoteSessionAccess access = new RemoteSessionAccess();

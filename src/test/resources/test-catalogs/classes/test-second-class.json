@@ -1,0 +1,59 @@
+{
+ "id": "test-second-class",
+ "name": "Test Second Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Codex",
+  "Sage"
+ ],
+ "text": "A second fictional class, for switching and multiclassing.",
+ "startingHp": 7,
+ "startingEvasion": 9,
+ "features": [
+  {
+   "name": "Test Second Hope Feature",
+   "text": "Spend 3 Hope to clear 1 Stress.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Second Hope Feature",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Second Hope Feature",
+       "chatButton": "Test Second Hope Feature",
+       "roll": "Test Second Hope Feature",
+       "reportTitle": "{source} - Test Second Hope Feature"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Second Class Feature",
+   "text": "A feature without automation.",
+   "type": "class"
+  }
+ ]
+}

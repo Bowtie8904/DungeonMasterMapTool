@@ -1,0 +1,686 @@
+{
+ "fields": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 3,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "mitigation-capacitor",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Spark",
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"magic\""
+      },
+      "unavailable": "Magic damage only"
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 1,
+       "sides": 8
+      },
+      "as": "dice"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.dice.total > 0"
+      },
+      "then": [
+       {
+        "type": "report",
+        "text": "Charge: stored +{stored} for your next magic damage roll.",
+        "values": {
+         "stored": {
+          "expr": "results.dice.total"
+         }
+        }
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Charge",
+         "name": "Charge",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Add the {{charge}}.  Stored: +{stored}.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-stored",
+            "label": "Charge: stored",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": {
+               "expr": "params.stored"
+              }
+             },
+             {
+              "type": "removeEffect",
+              "key": "Charge"
+             }
+            ],
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "stored"
+            },
+            "condition": {
+             "expr": "(event.roll.magic)"
+            },
+            "texts": {
+             "name": "{source}",
+             "option": "{label}",
+             "applied": "{label}"
+            }
+           },
+           {
+            "id": "option-other",
+            "label": "Other",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 1
+             }
+            ],
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "other"
+            },
+            "texts": {
+             "name": "{source}",
+             "option": "{label}",
+             "applied": "{source} - {label}"
+            }
+           }
+          ]
+         },
+         "bindings": {
+          "stored": {
+           "expr": "results.dice.total"
+          }
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Spark"
+    }
+   },
+   {
+    "id": "mitigation-pair",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Pair",
+    "steps": [
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 2,
+       "sides": 4
+      },
+      "as": "dice"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.dice.total > 0"
+      },
+      "then": [
+       {
+        "type": "report",
+        "text": "Pair: stored +{stored} for your next magic damage roll.",
+        "values": {
+         "stored": {
+          "expr": "results.dice.total"
+         }
+        }
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Pair",
+         "name": "Pair",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Banked. Stored: +{stored}.",
+         "automation": {
+          "rules": []
+         },
+         "bindings": {
+          "stored": {
+           "expr": "results.dice.total"
+          }
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Pair"
+    }
+   },
+   {
+    "id": "mitigation-channel",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Channel",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "halve"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Bank\", \"stored\", 0) > 0"
+      },
+      "then": [
+       {
+        "type": "report",
+        "text": "Bank: stored {amount} damage ({total} total) for the next damage roll with {source}.",
+        "values": {
+         "amount": {
+          "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2))"
+         },
+         "total": {
+          "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Bank\", \"stored\", 0)"
+         }
+        }
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Bank",
+         "name": "Bank",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Banked. Stored: {stored} damage.",
+         "automation": {
+          "rules": [
+           {
+            "id": "option-stored",
+            "label": "Bank: stored",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": {
+               "expr": "params.stored"
+              }
+             },
+             {
+              "type": "removeEffect",
+              "key": "Bank"
+             }
+            ],
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "stored"
+            },
+            "texts": {
+             "name": "{source}",
+             "option": "{label}",
+             "applied": "{label}"
+            }
+           }
+          ]
+         },
+         "bindings": {
+          "stored": {
+           "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Bank\", \"stored\", 0)"
+          }
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Channel"
+    }
+   },
+   {
+    "id": "mitigation-aura",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Aura",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "armorSeverity",
+      "amount": 1
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "event.damage.markedHp == 0 && event.damage.markedHpWithout > 0"
+      },
+      "then": [
+       {
+        "type": "removeEffect",
+        "key": "Aura"
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Aura"
+    }
+   },
+   {
+    "id": "mitigation-ward",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Ward",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Ward\")"
+      },
+      "unavailable": "Required effect is no longer active"
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      }
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": 3
+     },
+     {
+      "type": "removeEffect",
+      "key": "Other"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "event.damage.markedHp == 0 && event.damage.markedHpWithout > 0"
+      },
+      "then": [
+       {
+        "type": "removeEffect",
+        "key": "Ward"
+       }
+      ]
+     }
+    ],
+    "condition": {
+     "expr": "hasEffect(\"Ward\")"
+    },
+    "texts": {
+     "name": "{source}",
+     "option": "Ward"
+    }
+   },
+   {
+    "id": "mitigation-shield",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Shield",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "severity",
+      "amount": 1
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "event.damage.markedHp == 0 && event.damage.markedHpWithout > 0"
+      },
+      "then": [
+       {
+        "type": "removeEffect",
+        "key": "Shield"
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Shield"
+    }
+   }
+  ]
+ },
+ "storedRoll": {
+  "name": "Test Spark Armor",
+  "automation": {
+   "rules": [
+    {
+     "id": "limits",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "counter",
+       "id": "source",
+       "max": 1,
+       "per": "scene"
+      }
+     ]
+    },
+    {
+     "id": "mitigation-capacitor",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Spark",
+     "steps": [
+      {
+       "type": "use",
+       "counter": "source"
+      },
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.damage.type == \"magic\""
+       },
+       "unavailable": "Magic damage only"
+      },
+      {
+       "type": "damageDice",
+       "dice": {
+        "count": 1,
+        "sides": 8
+       },
+       "as": "dice"
+      },
+      {
+       "type": "branch",
+       "condition": {
+        "expr": "results.dice.total > 0"
+       },
+       "then": [
+        {
+         "type": "report",
+         "text": "Test Spark Armor: Spark: stored +{stored} for your next magic damage roll.",
+         "values": {
+          "stored": {
+           "expr": "results.dice.total"
+          }
+         }
+        },
+        {
+         "type": "applyEffect",
+         "effect": {
+          "key": "Test Spark Armor: Spark",
+          "name": "Test Spark Armor: Spark",
+          "kind": "buff",
+          "duration": "manual",
+          "stacking": "replaceKey",
+          "text": "Stored for the next magic damage roll: +{stored}.",
+          "automation": {
+           "rules": [
+            {
+             "id": "option-stored",
+             "label": "Spark: stored",
+             "trigger": {
+              "type": "roll",
+              "phase": "before",
+              "on": "damage",
+              "activation": "optional",
+              "audience": "self",
+              "scope": "any",
+              "defaultOn": true
+             },
+             "steps": [
+              {
+               "type": "rollModifier",
+               "value": {
+                "expr": "params.stored"
+               }
+              },
+              {
+               "type": "removeEffect",
+               "key": "Test Spark Armor: Spark"
+              }
+             ],
+             "description": "Your next magic damage roll.",
+             "texts": {
+              "name": "Spark",
+              "option": "Add the stored result to magic damage",
+              "applied": "{source} - Spark: stored"
+             },
+             "presentation": {
+              "mergeRollModifier": true,
+              "optionId": "stored"
+             },
+             "condition": {
+              "expr": "(event.roll.magic)"
+             }
+            }
+           ]
+          },
+          "bindings": {
+           "stored": {
+            "expr": "results.dice.total"
+           }
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "description": "Once per scene; add the stored result to your next magic damage.",
+     "texts": {
+      "name": "Spark",
+      "option": "Reduce magic damage by 1d8 and store it"
+     }
+    }
+   ]
+  }
+ },
+ "storedHalf": {
+  "name": "Test Siphon Blade",
+  "automation": {
+   "rules": [
+    {
+     "id": "mitigation-channeling",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Siphon",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.damage.type == \"magic\""
+       },
+       "unavailable": "Magic damage only"
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": 1
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "halve"
+      },
+      {
+       "type": "branch",
+       "condition": {
+        "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Test Siphon Blade: Siphon\", \"stored\", 0) > 0"
+       },
+       "then": [
+        {
+         "type": "report",
+         "text": "Test Siphon Blade: Siphon: stored {amount} damage ({total} total) for the next damage roll with {source}.",
+         "values": {
+          "amount": {
+           "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2))"
+          },
+          "total": {
+           "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Test Siphon Blade: Siphon\", \"stored\", 0)"
+          }
+         }
+        },
+        {
+         "type": "applyEffect",
+         "effect": {
+          "key": "Test Siphon Blade: Siphon",
+          "name": "Test Siphon Blade: Siphon",
+          "kind": "buff",
+          "duration": "rest",
+          "stacking": "replaceKey",
+          "text": "Stored for the next damage roll with this weapon: {stored} damage.",
+          "automation": {
+           "rules": [
+            {
+             "id": "option-stored",
+             "label": "Siphon: stored damage",
+             "trigger": {
+              "type": "roll",
+              "phase": "before",
+              "on": "damage",
+              "activation": "optional",
+              "audience": "self",
+              "scope": "any",
+              "defaultOn": true
+             },
+             "steps": [
+              {
+               "type": "rollModifier",
+               "value": {
+                "expr": "params.stored"
+               }
+              },
+              {
+               "type": "removeEffect",
+               "key": "Test Siphon Blade: Siphon"
+              }
+             ],
+             "description": "Your next damage roll with this weapon.",
+             "texts": {
+              "name": "Siphon",
+              "option": "Add the stored damage to your damage roll",
+              "applied": "{source} - Siphon: stored damage"
+             },
+             "presentation": {
+              "mergeRollModifier": true,
+              "optionId": "stored"
+             },
+             "condition": {
+              "expr": "(event.roll.ownWeapon && event.roll.weaponName == \"Test Siphon Blade\")"
+             }
+            }
+           ]
+          },
+          "bindings": {
+           "stored": {
+            "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Test Siphon Blade: Siphon\", \"stored\", 0)"
+           }
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "description": "Stored damage lasts until your next rest.",
+     "texts": {
+      "name": "Siphon",
+      "option": "Halve magic damage and store the rest"
+     }
+    }
+   ]
+  }
+ }
+}

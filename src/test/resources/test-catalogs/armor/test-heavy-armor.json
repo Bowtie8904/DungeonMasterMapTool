@@ -1,0 +1,44 @@
+{
+ "id": "test-heavy-armor",
+ "name": "Test Heavy Armor",
+ "tier": 1,
+ "armor": {
+  "score": 4,
+  "major": 8,
+  "severe": 17
+ },
+ "feature": {
+  "name": "Test Heavy",
+  "text": "-2 to Evasion; -1 to Agility"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": -2
+     }
+    ]
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "trait.Agility",
+      "value": -1
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -12,16 +12,17 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
- * Task N1 host batch semantics: the ownerless core tracks {@code scars} and {@code permanentHp} (with the same coupled
+ * The ownerless core tracks {@code scars} and {@code permanentHp} (with the same coupled
  * Hope-slot and HP changes as the browser runtime) and a pool spend that one source makes on another source's record.
  */
 class AutomationBatchPoolsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static ObjectNode sheet() throws Exception {
-        return (ObjectNode) MAPPER.readTree("""
+    private static ObjectNode sheet() {
+        return obj("""
                 {"name": "Hero", "hp": {"slots": 6, "total": 12, "on": 1}, "stress": {"slots": 6, "total": 12, "on": 0},
                  "hope": {"slots": 5, "total": 6, "on": 5}, "armorTrack": {"slots": 3, "total": 12, "on": 0}, "scars": 1,
                  "features": [{"name": "Favor", "instanceId": "feat-1", "automation": {"rules": []}},
@@ -127,7 +128,7 @@ class AutomationBatchPoolsTest {
     }
 
     @Test
-    void fillingTheHpTrackWithPermanentHpEndsASpectralEffectAsV1Does() throws Exception {
+    void fillingTheHpTrackWithPermanentHpEndsASpectralEffect() throws Exception {
         ObjectNode sheet = sheet();
         sheet.putArray("effects").add(MAPPER.readTree("{\"id\": \"ghost\", \"name\": \"Spectral\", \"spectralHp\": 1}"))
                 .add(MAPPER.readTree("{\"id\": \"kept\", \"name\": \"Blessed\"}"));
@@ -138,7 +139,7 @@ class AutomationBatchPoolsTest {
         assertTrue(sheet.path("spectralBlocked").asBoolean());
     }
 
-    // ---- task N2: shared pool writes are checked against the character's v2 declarations ----
+    // ---- Shared pool writes are checked against the character's v2 declarations ----
 
     private static final String SHARE = "{\"rules\": [{\"id\": \"resources\", \"trigger\": {\"type\": \"passive\"}, \"steps\": ["
             + "{\"type\": \"resource\", \"id\": \"favor\", \"label\": \"Favor\", \"initial\": 3, \"max\": 6, \"pool\": \"favor\"},"
@@ -151,7 +152,7 @@ class AutomationBatchPoolsTest {
             + "{\"type\": \"state\", \"id\": \"banishDifficulty\", \"valueType\": \"number\", \"optional\": true},"
             + "{\"type\": \"state\", \"id\": \"count\", \"valueType\": \"number\", \"initial\": 0}]}]}";
 
-    /** Favor shares favor, red and blue (red and blue in one group of at most 4); Dark Aegis write-binds favor and read-binds ward; Focus is v1. */
+    /** Favor shares favor, red and blue (red and blue in one group of at most 4); Dark Aegis write-binds favor and read-binds ward; Focus holds leftover version-1 automation. */
     private static ObjectNode pooled() throws Exception {
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"name": "Hero", "level": 3, "hp": {"slots": 6, "total": 12, "on": 1}, "stress": {"slots": 6, "total": 12, "on": 0},
@@ -210,7 +211,7 @@ class AutomationBatchPoolsTest {
     }
 
     @Test
-    void undeclaredReadOnlyV1OwnedAndForeignNamespaceKeysAreRejected() throws Exception {
+    void undeclaredReadOnlyLegacyOwnedAndForeignNamespaceKeysAreRejected() throws Exception {
         for (String key : List.of("ember", "ward", "focus", "Copycat/Dark Army/favor")) {
             ObjectNode sheet = pooled();
             AutomationBatch.Rejection rejection = rejected(pool(key, "change", "clear", 1, 2, 1), sheet);
@@ -270,8 +271,8 @@ class AutomationBatchPoolsTest {
     }
 
     @Test
-    void aGainOnAPoolAboveItsRoomLowersItAsV1Does() throws Exception {
-        // red 3 + blue 3 exceed the group maximum 4: gaining blue sets min(room 1, 3 + 1) = 1, as v1's runAction does.
+    void aGainOnAPoolAboveItsRoomLowersIt() throws Exception {
+        // red 3 + blue 3 exceed the group maximum 4: gaining blue sets min(room 1, 3 + 1) = 1.
         ObjectNode sheet = pooled();
         sheet.with("resources").put("red", 3).put("blue", 3);
         AutomationBatch.apply(TestBatches.labeled(fromFavor(pool("blue", "change", "gain", 1, 3, 1))), "pc-1", sheets(sheet), 0);
@@ -280,7 +281,7 @@ class AutomationBatchPoolsTest {
 
     @Test
     void fractionalSavedGoldIsADocumentedHostRejection() throws Exception {
-        // v1 accepts fractional coins; the host batch keeps tracks whole and rejects (schema reference, gold track).
+        // The host batch keeps tracks whole and rejects fractional saved gold (schema reference, gold track).
         ObjectNode sheet = pooled();
         sheet.put("gold", 25.5);
         String spend = "{\"type\": \"spend\", \"resource\": {\"resource\": {\"actor\": \"pc-1\", \"track\": \"gold\"}}, \"amount\": 10, \"before\": 25.5, \"after\": 15.5}";

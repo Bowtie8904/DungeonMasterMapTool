@@ -1,28 +1,31 @@
-// Task CE5: the "Test it" tab (docs/CATALOG_EDITOR.md "Test it", mockup Test.html): 1 · the sample character and the test's
+// The "Test it" tab (docs/CATALOG_EDITOR.md "Test it", mockup Test.html): 1 · the sample character and the test's
 // settings, 2 · what the player sees (the entry's sheet rows, the numbers it changes, a roll with its options, the roll's chat
 // buttons, a chat preview) and 3 · the step-by-step list. It always shows the editor's working copy, unsaved changes included,
 // and refuses to run while the checks report an error ("Go to the problem"). The sandbox itself is test-run.ts.
 //
-// The sheet rows, roll option rows and chat buttons are the sheet's own widgets (automation-v2/widgets.ts) filled by the sheet's own
+// The sheet rows, roll option rows and chat buttons are the sheet's own widgets (daggerheart/automation/widgets.ts) filled by the sheet's own
 // surfaces; the chat preview is the chat's own renderer (`renderLogEntry`).
 
+import { button, el } from '../core/dom';
+import { signed } from '../core/util/format';
 import { renderLogEntry, type LogEntry } from '../chat';
-import { rollOptionRow, rollTriggerButton, sourceRow } from '../automation-v2/widgets';
-import type { RollRuleView } from '../automation-v2/surfaces';
+import { rollOptionRow, rollTriggerButton, sourceRow } from '../daggerheart/automation/widgets';
+import type { RollRuleView } from '../daggerheart/automation/surfaces';
 import { derivedStats, traitTotal } from '../daggerheart/engine';
-import { TRAIT_ORDER, signed } from '../daggerheart/data';
+import { TRAIT_ORDER, tierOf } from '../daggerheart/data';
 import { classEntries } from '../daggerheart/rules';
-import type { PostedRoll } from '../daggerheart/v2-sheet';
+import type { PostedRoll } from '../daggerheart/sheet/posted-roll';
 import type { Check } from './checks';
 import { CATEGORY_KIND, SITUATIONS, TEST_WORDS, words, type SituationId } from './editor-words';
 import type { EditorHttp } from './host-api';
 import type { EntryModel } from './model';
+import { afterRollViews, allyRolled, playerView, type RunResult, type TraceEntry } from './test-results';
+import { makeRoll, rollSituation, runAction, runAfterRoll, type OptionPick } from './test-run';
 import {
-  afterRollViews, allyRolled, buildSandbox, defaultSettings, loadTestCatalogs, makeRoll, playerView, rollerOf, rollSituation, runAction,
-  runAfterRoll, sampleOf, type OptionPick, type RunResult, type Sandbox, type TestCatalogs, type TestSettings, type TraceEntry,
-} from './test-run';
+  buildSandbox, defaultSettings, loadTestCatalogs, rollerOf, sampleOf, type Sandbox, type TestCatalogs, type TestSettings,
+} from './test-sandbox';
 import { SAMPLE_CHARACTERS } from './test-samples';
-import { button, el, focusKey, row, select } from './ui';
+import { focusKey, row, select } from './ui';
 
 export interface TestTabContext {
   model: EntryModel;
@@ -172,7 +175,7 @@ export class TestBench {
     const level = focusKey(select(Array.from({ length: 10 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) })), String(settings.level),
       TEST_WORDS.level), 'test#level');
     level.addEventListener('change', () => this.change('level', Number(level.value)));
-    const tier = settings.level <= 1 ? 1 : settings.level <= 4 ? 2 : settings.level <= 7 ? 3 : 4;
+    const tier = tierOf(settings.level);
     const weapons = catalogs.data.weapons.filter(item => item.weapon?.slot === 'primary' && (item.tier ?? 1) <= tier)
       .map(item => item.name).sort((a, b) => a.localeCompare(b));
     const weapon = focusKey(select([{ value: '', label: `${TEST_WORDS.weaponAuto} (${sample.weapon})` },

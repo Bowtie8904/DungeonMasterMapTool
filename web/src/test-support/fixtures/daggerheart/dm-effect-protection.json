@@ -1,0 +1,109 @@
+{
+ "ward": {
+  "key": "Ward",
+  "name": "Ward",
+  "kind": "buff",
+  "stacking": "stack",
+  "automation": {
+   "rules": [
+    {
+     "id": "mitigation-part-0",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Ward",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.damage.type == \"magic\""
+       },
+       "unavailable": "Magic damage only"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "halve"
+      }
+     ],
+     "texts": {
+      "name": "Ward",
+      "option": "Ward"
+     }
+    }
+   ]
+  },
+  "id": "dm-1",
+  "until": "manual",
+  "dmManaged": true
+ },
+ "vigor": {
+  "key": "Vigor",
+  "name": "Vigor",
+  "kind": "buff",
+  "stacking": "stack",
+  "automation": {
+   "rules": [
+    {
+     "id": "modifiers-0",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "grant",
+       "stat": "hp",
+       "amount": 2,
+       "lifetime": "source"
+      }
+     ]
+    },
+    {
+     "id": "modifiers-1",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "grant",
+       "stat": "stress",
+       "amount": -3,
+       "lifetime": "source"
+      }
+     ]
+    }
+   ]
+  },
+  "id": "dm-1",
+  "until": "rest",
+  "dmManaged": true
+ },
+ "vigorHpSlots": {
+  "key": "Vigor",
+  "name": "Vigor",
+  "kind": "buff",
+  "stacking": "stack",
+  "automation": {
+   "rules": [
+    {
+     "id": "modifiers-0",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "grant",
+       "stat": "hp",
+       "amount": 2,
+       "lifetime": "source"
+      }
+     ]
+    }
+   ]
+  },
+  "id": "dm-1",
+  "until": "manual",
+  "dmManaged": true
+ }
+}

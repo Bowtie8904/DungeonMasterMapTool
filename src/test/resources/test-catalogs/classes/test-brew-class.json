@@ -1,0 +1,20 @@
+{
+ "id": "test-brew-class",
+ "name": "Test Brew Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional class whose subclass brews at rest.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Brew Class Feature",
+   "text": "A feature without automation.",
+   "type": "class"
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "channelAction": {
+  "rules": [
+   {
+    "id": "action-channel",
+    "label": "Test Channel Fire",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Channeling: Fire",
+       "name": "Test Channeling: Fire",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "group": "channel"
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Channel Fire",
+     "reportTitle": "{source} - Test Channel Fire"
+    }
+   }
+  ]
+ }
+}

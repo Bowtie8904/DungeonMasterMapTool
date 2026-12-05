@@ -1,9 +1,9 @@
 package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import dmmt.online.automation.HostActor;
 import dmmt.online.automation.Js;
 import dmmt.online.automation.PassiveStatFold;
+import dmmt.online.automation.Rules;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,9 +11,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The browser's derived values on the host (task R2): a port of engine.ts {@code derivedStat}, {@code traitTotal} and
- * {@code unarmoredBase}, with every modifier from the v2 passive fold ({@link PassiveStatFold}) of the same session (task M3:
- * v1 {@code modifiers} are no longer read).
+ * The browser's derived values on the host: a port of engine.ts {@code derivedStat}, {@code traitTotal} and
+ * {@code unarmoredBase}, with every modifier from the v2 passive fold ({@link PassiveStatFold}) of the same session (a
+ * {@code modifiers} field is never read).
  *
  * <p>{@link CharacterSheetRules} computes every host total through this class: Evasion, Armor Score, the damage thresholds,
  * the trait, Spellcast, Proficiency and loadout totals.
@@ -22,7 +22,7 @@ import java.util.Set;
  * number.
  */
 final class BrowserStatRules {
-    /** v2 operation stats folded into each v1 stat ({@code V2_STATS} in engine.ts). */
+    /** The v2 operation stats folded into each sheet stat ({@code V2_STATS} in engine.ts). */
     private static final Map<String, List<String>> V2_STATS = Map.of("hpSlots", List.of("hp"), "stressSlots", List.of("stress"),
             "armorScore", List.of("armorScore", "armor"));
 
@@ -89,9 +89,8 @@ final class BrowserStatRules {
     // ---- statTotal ----
 
     /**
-     * {@code statTotal(c, ...stats)}: the v2 passive fold of the mapped stats. Task M3: v1 {@code modifiers} are no longer read; a
-     * source still in v1 form is a problem of the fold ({@link PassiveStatFold#problems}), so a host total that needs it fails
-     * visibly.
+     * {@code statTotal(c, ...stats)}: the v2 passive fold of the mapped stats. A leftover version-1 source is a problem of the
+     * fold ({@link PassiveStatFold#problems}), so a host total that needs it fails visibly.
      */
     double statTotal(String... stats) {
         List<String> v2 = new ArrayList<>();
@@ -106,13 +105,13 @@ final class BrowserStatRules {
         return Js.truthy(armor) ? armor : null;
     }
 
-    /** {@code activeCards}: the loadout, with Copycat's borrowed card after it while its source actor is enabled. */
+    /** {@code activeCards}: the loadout, each borrowed card after the card that holds it while its source actor is enabled. */
     private List<JsonNode> activeCards() {
         List<JsonNode> out = new ArrayList<>();
         for (JsonNode card : sheet.path("loadout")) {
             out.add(card);
             JsonNode borrowed = card.get("borrowedCard");
-            if ("Copycat".equals(card.path("name").asText(null)) && Js.truthy(borrowed)
+            if (Js.truthy(borrowed)
                     && !disabledActors.contains(borrowed.path("sourceActorId").asText("")))
                 out.add(borrowed.path("card"));
         }
@@ -122,8 +121,8 @@ final class BrowserStatRules {
     private record Unarmored(double score, double major, double severe) { }
 
     /**
-     * A loadout card's unarmored base (task L2c): a v2 card's {@code unarmoredBase} declaration (a step of an unconditional passive
-     * rule, as engine.ts {@code cardUnarmoredBase}). Task M3: a v1 card's {@code unarmoredBase} is no longer read.
+     * A loadout card's unarmored base: a v2 card's {@code unarmoredBase} declaration (a step of an unconditional passive
+     * rule, as engine.ts {@code cardUnarmoredBase}).
      */
     private static JsonNode cardUnarmoredBase(JsonNode automation) {
         for (JsonNode rule : automation.path("rules")) {
@@ -139,7 +138,7 @@ final class BrowserStatRules {
         for (JsonNode card : activeCards()) {
             JsonNode base = cardUnarmoredBase(card.path("automation"));
             if (!Js.truthy(base)) continue;
-            JsonNode thresholds = base.path("thresholdsByTier").get(Js.number(HostActor.tierOf(level())));
+            JsonNode thresholds = base.path("thresholdsByTier").get(Js.number(Rules.tier(level())));
             if (!Js.truthy(thresholds)) return null;
             return new Unarmored(number(base.get("score")) + trait(base.path("trait").asText()),
                     number(thresholds.get(0)), number(thresholds.get(1)));

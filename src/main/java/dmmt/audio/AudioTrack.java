@@ -1,5 +1,6 @@
 package dmmt.audio;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -7,8 +8,9 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.util.Locale;
+import java.util.UUID;
 
-/** One audio file in the library: a music track of a category, or a sound effect (3.35.1). */
+/** One audio file in the library: a music track of a category, or a sound effect. */
 @Data
 @Builder
 @NoArgsConstructor
@@ -21,7 +23,7 @@ public class AudioTrack {
     private String preparationError;
     @Builder.Default
     private volatile long preparationGeneration = 0;
-    @com.fasterxml.jackson.annotation.JsonIgnore
+    @JsonIgnore
     private transient volatile boolean preparationPublishing;
 
     public boolean isReady() {
@@ -33,7 +35,7 @@ public class AudioTrack {
     public static final String DEFAULT_EFFECT_ICON = "mdi2w-waveform";
 
     @Builder.Default
-    private String id = java.util.UUID.randomUUID().toString();
+    private String id = UUID.randomUUID().toString();
     /** Display name; independent of the file name and freely renameable. */
     @Builder.Default
     private String name = "";
@@ -50,22 +52,22 @@ public class AudioTrack {
     private long durationMs = 0;
     /** Name of the imported file without extension, for the library view. */
     private String originalFileName;
-    /** Set on clips cut out of a longer track (3.35.3); informational only, the clip is a standalone file. */
+    /** Set on clips cut out of a longer track; informational only, the clip is a standalone file. */
     private String sourceTrackId;
     private long sourceStartMs;
     private long sourceEndMs;
     @Builder.Default
     private long addedAt = System.currentTimeMillis();
     /**
-     * Colour of a sound effect's overlay button, {@code #RRGGBB}; music tracks use the colour of their category
-     * (3.35.2).
+     * Colour of a sound effect's overlay button, {@code #RRGGBB}; music tracks use the colour of
+     * their category.
      */
     @Builder.Default
     private String color = DEFAULT_EFFECT_COLOR;
     /** Ikonli icon description of a sound effect, see {@link dmmt.ui.AudioIcons}. */
     @Builder.Default
     private String icon = DEFAULT_EFFECT_ICON;
-    /** Hidden sound effects keep working but are left out of the audio overlay (3.35.2). */
+    /** Hidden sound effects keep working but are left out of the audio overlay. */
     @Builder.Default
     private boolean hidden = false;
     /** Whether this sound effect repeats; ignored for music. Missing legacy values default to looping. */

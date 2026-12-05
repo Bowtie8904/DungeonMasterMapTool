@@ -1,4 +1,4 @@
-import { el } from '../login';
+import { el } from '../core/dom';
 import { quickAccessPlacement, quickAccessSidePlacement } from './quick-access';
 import { isKey } from '../keys';
 

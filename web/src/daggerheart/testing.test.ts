@@ -5,15 +5,17 @@ import { loadCharacter } from './persist';
 import { classEntries, RulesData, subclassCard, subclassesOf } from './rules';
 import { applyTestingBuild, defaultTestingBuild, testingBuildProblems } from './testing';
 import { removeVitality } from './vitality';
-import { liveCatalog } from '../catalog-fixtures';
+import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
+import { testCatalog, testRulesData } from '../test-support/test-catalogs';
 
-const load = (name: string) => liveCatalog(name);
-const data: RulesData = {
-  classes: load('classes').entries, ancestries: load('ancestries').entries, communities: load('communities').entries,
-  weapons: load('weapons').entries, armor: load('armor').entries, consumables: load('consumables').entries,
-  cards: load('domain-cards').entries, transformations: load('transformations').entries,
-  items: load('items').entries,
-};
+// The test catalogs: several classes with subclasses (some with all three stages), ancestries, transformations and cards up to level 10.
+const load = (name: string) => testCatalog(name);
+const data: RulesData = testRulesData();
+/** The classes a testing build can take: those with a subclass. */
+const buildable = (d: RulesData = data) => classEntries(d).filter(cls => subclassesOf(d, cls.name).length);
+/** The class's first subclass with a mastery stage (a mastery build then adds all three), else its first subclass. */
+const fullSubclass = (className: string) => subclassesOf(data, className).find(name => subclassCard(data, name, 'mastery'))
+  ?? subclassesOf(data, className)[0];
 const catalogIndex = { categories: ['classes', 'ancestries', 'communities', 'weapons', 'armor', 'consumables', 'domain-cards', 'transformations']
   .map(category => ({ category })) };
 const tester = () => Object.assign(emptyCharacter('Test hero'), { testingCharacter: true });
@@ -46,8 +48,8 @@ describe('DM-marked testing characters', () => {
     const traits = Object.fromEntries(c.traits.map((t, i) => [t.name, [-12, 0, 15, 15, 42, -3][i]]));
     applyTestingBuild(data, c, b, traits);
     expect(Object.fromEntries(c.traits.map(t => [t.name, t.mod]))).toEqual(traits);
-    const next = classEntries(data).find(cls => cls.name !== b.className)!;
-    applyTestingBuild(data, c, { ...b, className: next.name, subclass: subclassesOf(data, next.name)[0] });
+    const next = buildable().find(cls => cls.name !== b.className)!;
+    applyTestingBuild(data, c, { ...b, className: next.name, subclass: fullSubclass(next.name) });
     expect(Object.fromEntries(c.traits.map(t => [t.name, t.mod]))).toEqual(traits);
     expect(c.traits.filter(t => t.spellcast).map(t => t.name)).toEqual([subclassCard(data, c.testingBuild!.subclass, 'foundation')!.spellcastTrait]);
     vi.stubGlobal('fetch', vi.fn(async (url: string) => ({
@@ -79,28 +81,32 @@ describe('DM-marked testing characters', () => {
 
   it('switches every class and activates every accessible card, including level 10 cards', () => {
     const c = tester();
-    for (const cls of classEntries(data)) {
-      const b = { ...defaultTestingBuild(data), className: cls.name, subclass: subclassesOf(data, cls.name)[0] };
+    const levels = new Set<number>();
+    expect(buildable().length).toBeGreaterThan(1);
+    for (const cls of buildable()) {
+      const b = { ...defaultTestingBuild(data), className: cls.name, subclass: fullSubclass(cls.name) };
       applyTestingBuild(data, c, b);
       expect(c.className).toBe(cls.name);
-      expect(c.features.some((f) => f.source.includes('Subclass mastery'))).toBe(true);
+      if (subclassCard(data, b.subclass, 'mastery')) expect(c.features.some((f) => f.source.includes('Subclass mastery'))).toBe(true);
       expect(c.loadout.map((card) => card.name).sort()).toEqual(data.cards.filter((card) => c.domains.includes(card.domain!)).map((card) => card.name).sort());
-      expect(c.loadout.length).toBeGreaterThan(5);
-      expect(c.loadout.some((card) => card.level === 10)).toBe(true);
+      c.loadout.forEach(card => levels.add(card.level));
       expect(c.vault).toEqual([]);
       expect(c.testingCharacter).toBe(true);
     }
+    // A level 10 test card sits in a domain of a test class: the loadout is not limited by level.
+    expect(levels).toContain(10);
   });
 
   it('allows several multiclasses at level 1, replacing obsolete domains and features', () => {
     const c = tester();
     const b = defaultTestingBuild(data);
     b.level = 1;
-    b.multiclasses = classEntries(data).filter((cls) => cls.name !== b.className).slice(0, 3).map((cls) => ({
+    b.multiclasses = buildable().filter((cls) => cls.name !== b.className).slice(0, 3).map((cls) => ({
       className: cls.name, subclass: subclassesOf(data, cls.name)[0], stage: 'mastery', domain: cls.domains![0],
     }));
+    expect(b.multiclasses.length).toBeGreaterThan(0);
     applyTestingBuild(data, c, b);
-    expect(multiclassesOf(c)).toHaveLength(3);
+    expect(multiclassesOf(c)).toHaveLength(b.multiclasses.length);
     for (const m of b.multiclasses) {
       expect(c.domains).toContain(m.domain);
       expect(c.features.some((f) => f.source.includes(`Multiclass ${m.className}`))).toBe(true);
@@ -117,14 +123,13 @@ describe('DM-marked testing characters', () => {
   it('can persist a build containing every class within the host sheet size limit', () => {
     const c = tester();
     const b = defaultTestingBuild(data);
-    b.multiclasses = classEntries(data).filter((cls) => cls.name !== b.className).map((cls) => ({
+    b.multiclasses = buildable().filter((cls) => cls.name !== b.className).map((cls) => ({
       className: cls.name, subclass: subclassesOf(data, cls.name)[0], stage: 'mastery', domain: cls.domains![0],
     }));
     applyTestingBuild(data, c, b);
-    expect(multiclassesOf(c)).toHaveLength(classEntries(data).length - 1);
-    // The host's OnlineSessionServer.MAX_SHEET_BYTES (1 MiB since the final v2 conversions; real level-10 sheets are 60-120 KB).
+    expect(multiclassesOf(c)).toHaveLength(buildable().length - 1);
+    // The host's OnlineSessionServer.MAX_SHEET_BYTES (1 MiB; real level-10 sheets are 60-120 KB).
     expect(Buffer.byteLength(JSON.stringify(c), 'utf8')).toBeLessThan(1024 * 1024);
-    expect(c.loadout.length).toBeGreaterThan(5);
   });
 
   it('rebuilds mixed heritage, transformation, subclass stage and spellcast without losing personal data', () => {
@@ -133,17 +138,19 @@ describe('DM-marked testing characters', () => {
     applyTestingBuild(data, c, b);
     c.notes = 'Keep these notes';
     const equipment = structuredClone(c.activeWeapons);
-    b.className = 'Ranger';
-    b.subclass = 'Ranger: Wayfinder';
+    const next = buildable().find(cls => cls.name !== b.className)!;
+    const [first, second] = data.ancestries.map(ancestry => ancestry.name);
+    b.className = next.name;
+    b.subclass = subclassesOf(data, next.name)[0];
     b.stage = 'foundation';
-    b.ancestry = 'Human';
-    b.ancestry2 = 'Giant';
-    b.community = data.communities[1].name;
-    b.transformation = data.transformations[0].name;
+    b.ancestry = first;
+    b.ancestry2 = second;
+    b.community = data.communities[data.communities.length - 1].name;
+    b.transformation = data.transformations.find(form => !transformationKeepsOneAncestryFeature(data.transformations, form.name))!.name;
     applyTestingBuild(data, c, b);
-    expect(c.ancestry).toBe('Human / Giant');
-    expect(c.heritage.some((f) => f.source === 'Ancestry - Human (first)')).toBe(true);
-    expect(c.heritage.some((f) => f.source === 'Ancestry - Giant (second)')).toBe(true);
+    expect(c.ancestry).toBe(`${first} / ${second}`);
+    expect(c.heritage.some((f) => f.source === `Ancestry - ${first} (first)`)).toBe(true);
+    expect(c.heritage.some((f) => f.source === `Ancestry - ${second} (second)`)).toBe(true);
     expect(c.heritage.some((f) => f.source === `Community - ${b.community}`)).toBe(true);
     expect(c.transformation).toBe(b.transformation);
     expect(c.features.some((f) => /Subclass (specialization|mastery)/.test(f.source))).toBe(false);
@@ -153,19 +160,19 @@ describe('DM-marked testing characters', () => {
     expect(c.vault).toEqual([]);
   });
 
-  // v1 resource pools were retired (task M2): a rebuild now starts the v2 shared pools afresh.
+  // A rebuild removes obsolete resource pools and starts the shared pools afresh.
   it('removes obsolete pools, usage and source effects', () => {
     const d = structuredClone(data);
-    const cls = classEntries(d)[0];
+    const cls = buildable(d)[0];
     cls.features = [{ name: 'Test pool', text: '' }];
     const c = tester();
     const b = defaultTestingBuild(d);
     applyTestingBuild(d, c, b);
     c.resources = { ...c.resources, testingPool: 6 };
     c.effects.push({ id: 'old', name: 'Old pool effect', kind: 'buff', source: 'Test pool - Spend' });
-    c.effects.push({ id: 'locked', name: 'Volatile Toxins', kind: 'debuff', source: 'Test pool', lockedHp: 1, until: 'rest' });
+    c.effects.push({ id: 'locked', name: 'Test Locked Effect', kind: 'debuff', source: 'Test pool', lockedHp: 1, until: 'rest' });
     c.usage['feat:Test pool:action:spend'] = { used: 1, per: 'session' };
-    const next = classEntries(d)[1];
+    const next = buildable(d)[1];
     applyTestingBuild(d, c, { ...b, className: next.name, subclass: subclassesOf(d, next.name)[0] });
     expect(c.resources?.testingPool).toBeUndefined();
     expect(c.usage['feat:Test pool:action:spend']).toBeUndefined();

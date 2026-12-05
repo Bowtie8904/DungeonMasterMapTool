@@ -3,15 +3,18 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.online.text.TextCatalog;
+import dmmt.online.text.TextTemplates;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Task TX2a: machine markers are separate from shown text, and display data never changes a rule's classification. */
+/** Machine markers are separate from shown text, and display data never changes a rule's classification. */
 class TextMarkersTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -30,12 +33,22 @@ class TextMarkersTest {
 
     @Test
     void rebuiltReportLinesMatchTheBrowserWording() {
-        assertEquals("Mira: gained 2 Hope", TextTemplates.trackGainLine("Mira", "hope", 2));
-        assertEquals("Mira: gained 1 gold coin", TextTemplates.trackGainLine("Mira", "gold", 1));
-        assertEquals("1 Armor Slot", TextTemplates.armorUsed(1, 1));
-        assertEquals("2 Armor Slots (1 marked)", TextTemplates.armorUsed(2, 1));
-        assertEquals("Unyielding Armor [6, 2]", TextTemplates.mitigationUsed("Unyielding Armor", null, List.of(6, 2)));
-        assertEquals("Ward x2", TextTemplates.mitigationUsed("Ward", 2, List.of()));
+        assertEquals(gainLine("Mira", 2, "track.hope"), TextTemplates.trackGainLine("Mira", "hope", 2));
+        assertEquals(gainLine("Mira", 1, "track.gold"), TextTemplates.trackGainLine("Mira", "gold", 1));
+        assertEquals(costPart(1, "track.armor"), TextTemplates.armorUsed(1, 1));
+        assertEquals(TextCatalog.sharedText("damage.armorMarked", Map.of("armor", costPart(2, "track.armor"), "marked", 1)), TextTemplates.armorUsed(2, 1));
+        assertEquals(TextCatalog.sharedText("damage.mitigationFaces", Map.of("label", "Unyielding Armor", "dice", "6" + TextCatalog.sharedJoin("damage.facesJoin") + "2")),
+                TextTemplates.mitigationUsed("Unyielding Armor", null, List.of(6, 2)));
+        assertEquals(TextCatalog.sharedText("damage.mitigationQuantity", Map.of("label", "Ward", "qty", 2)), TextTemplates.mitigationUsed("Ward", 2, List.of()));
+    }
+
+    private static String gainLine(String actor, int amount, String nounKey) {
+        String gain = TextCatalog.sharedText("report.gain", Map.of("amount", amount, "resource", TextCatalog.sharedPlural(nounKey, amount, Map.of())));
+        return TextCatalog.sharedText("report.otherActor", Map.of("actor", actor, "line", gain));
+    }
+
+    private static String costPart(int amount, String nounKey) {
+        return TextCatalog.sharedText("cost.part", Map.of("amount", amount, "resource", TextCatalog.sharedPlural(nounKey, amount, Map.of())));
     }
 
     @Test

@@ -1,0 +1,340 @@
+{
+ "quantity and recovery": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "tokens",
+      "label": "Tokens",
+      "initial": 0,
+      "pool": "tokens"
+     }
+    ]
+   },
+   {
+    "id": "mitigation-armor",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Bending plates",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "anyArmorSlots"
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Bending plates"
+    }
+   },
+   {
+    "id": "mitigation-tokens",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Spend protection",
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "How many to spend",
+      "min": 1,
+      "max": 20,
+      "as": "quantity",
+      "inline": true,
+      "costSuffix": " each"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "tokens"
+      },
+      "amount": 1
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "option": "Reduce by 1 per token",
+     "name": "{source}"
+    }
+   },
+   {
+    "id": "mitigation-recovery",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Recover",
+    "steps": [
+     {
+      "type": "choose",
+      "prompt": "Recovery (automatic on Severe damage)",
+      "min": 1,
+      "max": 1,
+      "as": "recovery",
+      "options": [
+       {
+        "id": "hope",
+        "label": "Gain 1 Hope"
+       },
+       {
+        "id": "stress",
+        "label": "Clear 1 Stress"
+       }
+      ],
+      "inline": {
+       "default": {
+        "expr": "actor.tracks.hope.current < actor.tracks.hope.max ? \"hope\" : \"stress\""
+       },
+       "ariaLabel": "Recovery choice"
+      }
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "contains(results.recovery, \"stress\")"
+      },
+      "then": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "stress"
+        },
+        "operation": "clear",
+        "amount": 1,
+        "as": "cleared"
+       },
+       {
+        "type": "report",
+        "text": "Recover: cleared {amount} Stress.",
+        "values": {
+         "amount": {
+          "expr": "results.cleared"
+         }
+        }
+       }
+      ],
+      "else": [
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 1,
+        "as": "gained"
+       },
+       {
+        "type": "report",
+        "text": "Recover: gained {amount} Hope.",
+        "values": {
+         "amount": {
+          "expr": "results.gained"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "type": "report",
+      "text": "Recover: it works."
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Recover"
+    }
+   }
+  ]
+ },
+ "Fear, Stress and hidden roll": {
+  "rules": [
+   {
+    "id": "mitigation-octarine",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Spectrum",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "anyArmorSlots"
+     },
+     {
+      "type": "changeFear",
+      "operation": "gain",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Spectrum"
+    }
+   },
+   {
+    "id": "mitigation-rise",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Spring Back",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "markingHp"
+     },
+     {
+      "type": "damageGate",
+      "gate": "marksHp"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "stress"
+      },
+      "operation": "clear",
+      "amount": 1,
+      "as": "stressCleared"
+     },
+     {
+      "type": "report",
+      "text": "{source}: cleared {cleared} Stress.",
+      "values": {
+       "cleared": {
+        "expr": "results.stressCleared"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Spring Back"
+    }
+   },
+   {
+    "id": "mitigation-hidden",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Hidden Dice",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": {
+        "expr": "actor.base.proficiency"
+       },
+       "sides": 6
+      },
+      "success": 6,
+      "hidden": true
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "saveArmor",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Hidden Dice"
+    }
+   }
+  ]
+ },
+ "reported roll": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "ward",
+      "label": "Ward power",
+      "initial": 1,
+      "pool": "ward"
+     }
+    ]
+   },
+   {
+    "id": "mitigation-ward",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Ward",
+    "steps": [
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 1,
+       "sides": 8
+      },
+      "post": true,
+      "as": "dice"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "contains(results.dice.faces, 8)"
+      },
+      "then": [
+       {
+        "type": "change",
+        "resource": {
+         "resource": "ward"
+        },
+        "operation": "clear",
+        "amount": "all"
+       },
+       {
+        "type": "report",
+        "text": "Ward: every Ward die spent."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Ward"
+    }
+   }
+  ]
+ }
+}

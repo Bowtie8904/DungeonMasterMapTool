@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
@@ -18,7 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
-/** Colour chooser for a music category or a sound effect: a few presets plus a free colour picker (3.35.2). */
+/** Colour chooser for a music category or a sound effect: a few presets plus a free colour picker. */
 final class AudioColorPicker {
     /** Presets that stay readable on the dark overlay background. */
     private static final List<String> PRESETS = List.of(

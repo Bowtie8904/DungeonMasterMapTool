@@ -1,58 +1,57 @@
-// The v1 Druid automation (transformBeastform, assumeBeastform, channelElement, activateAura and the v1 Beastform, channel and
-// aura effects they applied) was retired with the v1 engine (task M2), and v1's Beastform builder with it (task M2c): the served
-// catalog's Beastform forms compose through the v2 `composeForm`, and the archived v1 catalog data is still checked here.
-import { liveCatalogText, v1CatalogText } from '../catalog-fixtures';
+// A class catalog's transformation forms (`form` steps of one group, read by `catalogFormSteps`) compose through `composeForm`. The
+// test class "Test Shapechange Class" declares a family of forms of the group `test-shape`: ordinary forms, an evolved and a hybrid
+// form of tier 3 and of tier 4.
 import { describe, expect, it } from 'vitest';
-import type { CompendiumFile } from './compendium';
-import { emptyCharacter } from './data';
+import { testCatalog, testEntry } from '../test-support/test-catalogs';
+import type { CompendiumEntry } from './compendium';
 import { catalogFormSteps } from './druid';
-import { updateCharacterAutomation } from './persist';
-import { composeForm, type TransformChoice } from '../automation-v2/transform';
+import { composeForm, type TransformChoice } from '../automation/transform';
+import type { FormStep } from '../automation/schema';
 
-const catalog: CompendiumFile = JSON.parse(v1CatalogText('classes'));
-const forms = catalogFormSteps(JSON.parse(liveCatalogText('classes')) as CompendiumFile, 'beastform');
-const build = (choice: TransformChoice) => composeForm(forms, choice, { group: 'beastform', label: 'Beastform', tier: 4 });
-function druid(level = 8) {
-  const c = emptyCharacter('Druid');
-  Object.assign(c, { className: 'Druid', subclass: 'Warden of the Elements', level });
-  c.hp.slots = 6; c.hp.on = 0; c.hope.on = 6; c.stress.slots = 12; c.stress.on = 0; c.proficiency.on = 3;
-  c.features = catalog.entries.filter(e => e.id === 'druid' || e.id.startsWith('druid-warden-of-the-elements'))
-    .flatMap(e => (e.features ?? []).map(f => ({ ...structuredClone(f), source: e.kind === 'class' ? 'Class feature - Druid' : `Subclass ${e.stage} - Warden of the Elements` })));
-  return c;
-}
+const GROUP = 'test-shape';
+const forms = catalogFormSteps(testCatalog('classes'), GROUP);
+/** The form steps the test class declares, as written in its entry. */
+const declared = (testEntry<CompendiumEntry>('classes', 'test-shapechange-class').features ?? [])
+  .flatMap(feature => ((feature.automation as { rules?: Array<{ steps: Array<{ type: string }> }> } | undefined)?.rules ?? []))
+  .flatMap(rule => rule.steps).filter(step => step.type === 'form') as unknown as FormStep[];
+const form = (name: string) => declared.find(step => step.name === name)!;
+const build = (choice: TransformChoice) => composeForm(forms, choice, { group: GROUP, label: 'Test Shape', tier: 4 });
 
-describe('Druid automation', () => {
-  it('contains all 24 categories', () => {
-    expect(forms).toHaveLength(24);
+describe('transformation forms', () => {
+  it('reads every form of the group the class catalog declares', () => {
+    expect(forms.map(step => step.name)).toEqual(declared.map(step => step.name));
+    expect(catalogFormSteps(testCatalog('classes'), 'no-such-group')).toEqual([]);
   });
-  it('builds evolved forms with base features and the specified additive upgrades', () => {
-    const legendary = build({ form: 'Legendary Beast', base: 'Pack Predator' }).effect;
-    expect(legendary.weapon?.damage).toBe('d8+2');
-    const mythic = build({ form: 'Mythic Beast', base: 'Powerful Beast' }).effect;
-    expect(mythic.weapon?.damage).toBe('d12+4');
-    expect(mythic.features?.some(f => f.name === 'Rampage')).toBe(true);
-    expect(() => build({ form: 'Legendary Beast', base: 'Powerful Beast' })).toThrow('ordinary');
+
+  it('builds evolved forms on an ordinary base, with its features and the declared upgrades', () => {
+    const evolved = build({ form: 'Test Evolved Form', base: 'Test Hunter Form' });
+    expect(evolved.effect.weapon?.damage).toBe(form('Test Hunter Form').damage);
+    expect(evolved.effect.features?.map(feature => feature.name)).toEqual(expect.arrayContaining(
+      form('Test Hunter Form').features!.map(feature => feature.name)));
+    // The evolved damage bonus is a damage roll modifier.
+    const bonus = evolved.effect.automation?.rules.flatMap(rule => rule.trigger.type === 'roll' && rule.trigger.on === 'damage' ? rule.steps : []);
+    expect(bonus).toEqual([{ type: 'rollModifier', value: form('Test Evolved Form').evolved!.damage }]);
+    // `increaseDie` raises the base's damage die one size.
+    const greater = build({ form: 'Test Greater Evolved Form', base: 'Test Hunter Form' }).effect;
+    expect(form('Test Greater Evolved Form').evolved!.increaseDie).toBe(true);
+    expect(form('Test Hunter Form').damage).toBe('d6+1');
+    expect(greater.weapon?.damage).toBe('d8+1');
+    // A base above the evolved form's maxTier, or an evolved or hybrid base, is refused.
+    expect(form('Test Winged Form').tier).toBeGreaterThan(form('Test Evolved Form').evolved!.maxTier);
+    expect(() => build({ form: 'Test Evolved Form', base: 'Test Winged Form' })).toThrow();
+    expect(() => build({ form: 'Test Greater Evolved Form', base: 'Test Evolved Form' })).toThrow();
   });
+
   it('validates hybrid counts, ordinary categories and distinct selections', () => {
-    const choice = { form: 'Legendary Hybrid', categories: ['Agile Scout', 'Pack Predator'],
-      advantages: ['deceive', 'locate', 'sneak', 'attack'], features: ['Agile', 'Pack Hunting'] };
-    expect(() => build({ ...choice, features: ['Agile', 'Agile'] })).toThrow('different features');
-    expect(() => build({ ...choice, categories: ['Agile Scout', 'Agile Scout'] })).toThrow('different ordinary');
-    expect(() => build({ ...choice, categories: ['Legendary Beast', 'Pack Predator'] })).toThrow('ordinary');
-  });
-  it('refreshes legacy elemental lists without duplicate names or resetting uses', () => {
-    const c = druid();
-    c.features = c.features.filter(f => !f.name.includes(':'));
-    c.features.push({ name: 'Fire', source: 'Subclass foundation - Warden of the Elements', text: 'Old combined list' });
-    c.usage['feat:Elemental Aura'] = { used: 1, per: 'rest' };
-    updateCharacterAutomation(c, [catalog]); updateCharacterAutomation(c, [catalog]);
-    expect(c.features.filter(f => /^Elemental (Incarnation|Aura|Dominion):/.test(f.name))).toHaveLength(12);
-    expect(c.features.some(f => f.name === 'Fire')).toBe(false);
-    expect(c.usage['feat:Elemental Aura'].used).toBe(1);
-  });
-  it('keeps the archived Unyielding Beastform feature data', () => {
-    const unyielding = catalog.entries.flatMap(e => e.features ?? []).flatMap(f => f.automation?.beastforms ?? [])
-      .find(f => f.name === 'Epic Aquatic Beast')!.features!.find(f => f.name === 'Unyielding')!;
-    expect(unyielding.automation?.mitigation?.[0]).toMatchObject({ passive: true, saveArmor: 1 });
+    const hybrid = form('Test Hybrid Form').hybrid!;
+    expect(hybrid.count).toBe(2);
+    const choice = { form: 'Test Hybrid Form', categories: ['Test Swift Form', 'Test Hunter Form'],
+      advantages: ['leap', 'locate', 'sneak', 'attack'], features: ['Test Swift Step', 'Test Pack Tactics'] };
+    const built = build(choice);
+    expect(built.stress).toBe(hybrid.stress);
+    expect(built.effect.features?.map(feature => feature.name)).toEqual(expect.arrayContaining(choice.features));
+    expect(() => build({ ...choice, features: ['Test Swift Step', 'Test Swift Step'] })).toThrow();
+    expect(() => build({ ...choice, categories: ['Test Swift Form', 'Test Swift Form'] })).toThrow();
+    expect(() => build({ ...choice, categories: ['Test Evolved Form', 'Test Hunter Form'] })).toThrow();
   });
 });

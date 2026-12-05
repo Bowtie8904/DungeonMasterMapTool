@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import javafx.beans.value.ChangeListener;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;

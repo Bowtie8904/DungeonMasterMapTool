@@ -1,8 +1,8 @@
-// Task CE7: linked item and weapon (docs/DAGGERHEART_DATA.md, "Items can declare `pairedWeapon`"). An item's `pairedWeapon` names a
+// Linked item and weapon (docs/DAGGERHEART_DATA.md, "Items can declare `pairedWeapon`"). An item's `pairedWeapon` names a
 // weapon entry and that weapon's `pairedItem` names the item back; characters (compendium.ts `syncPairedEquipment`, the host's
 // PairedEquipment) only use a pair whose two sides agree, and refuse to load a sheet while an item's link is one-way. A weapon
 // pairs with one item and an item with one weapon. Consumables are not paired (only items get the weapon).
-// The Basics tab edits one side; after Save the editor writes the other entries (CE3 endpoints) so both sides agree again.
+// The Basics tab edits one side; after Save the editor writes the other entries (the entry endpoints) so both sides agree again.
 
 import { CATEGORY_KIND, LINK_WORDS, words } from './editor-words';
 import { listEntries, loadEntry, saveEntry, type EditorHttp, type EntryItem } from './host-api';

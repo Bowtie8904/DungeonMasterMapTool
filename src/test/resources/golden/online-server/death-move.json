@@ -1,0 +1,86 @@
+[ {
+  "step" : "options",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "options" : [ {
+      "move" : "blaze",
+      "label" : "death.title.blaze"
+    }, {
+      "move" : "avoid",
+      "label" : "death.title.avoid"
+    }, {
+      "move" : "risk",
+      "label" : "death.title.risk"
+    } ],
+    "bonuses" : [ ],
+    "undying" : false
+  }
+}, {
+  "step" : "blaze of glory",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "ok" : true
+  }
+}, {
+  "step" : "blaze of glory",
+  "player" : [ {
+    "type" : "sheetChanged",
+    "actorId" : "dying",
+    "version" : "<id-1>"
+  }, {
+    "type" : "linkedActors",
+    "full" : true,
+    "actors" : [ {
+      "id" : "dying",
+      "name" : "Aria",
+      "level" : 3,
+      "hp" : {
+        "on" : 6,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "armorTrack" : {
+        "on" : 0,
+        "slots" : 0
+      },
+      "permanentHp" : 0,
+      "effects" : [ ],
+      "lockedHp" : 0,
+      "spentUses" : [ ]
+    } ],
+    "removed" : [ ]
+  }, {
+    "id" : "<id-2>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-3>",
+    "from" : "Aria",
+    "text" : "ACTION USED\ndeath.reportTitle death.title.blaze\nAria\n• report.otherActor Aria death.text.blaze",
+    "deathMoveReport" : true
+  } ],
+  "dm" : [ {
+    "id" : "<id-2>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-3>",
+    "from" : "Aria",
+    "text" : "ACTION USED\ndeath.reportTitle death.title.blaze\nAria\n• report.otherActor Aria death.text.blaze",
+    "deathMoveReport" : true
+  } ]
+}, {
+  "step" : "unknown move",
+  "status" : 400,
+  "contentType" : "application/json",
+  "body" : {
+    "error" : "death.refuse.choose"
+  }
+} ]

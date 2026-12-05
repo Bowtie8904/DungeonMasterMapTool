@@ -1,0 +1,88 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`commits a v2 option that gives Fear, clears Stress or hides its roll through the host 1`] = `
+{
+  "applied": [
+    [
+      "feat:Protection",
+      "octarine",
+    ],
+    [
+      "feat:Protection",
+      "rise",
+    ],
+    [
+      "feat:Protection",
+      "hidden",
+    ],
+  ],
+  "report": "DAMAGE TAKEN
+Mira Ashvale
+9 physical damage · damage.severityChange damage.severity.severe damage.severity.major · 2 HP marked
+• damage.used cost.part 1 track.armor.one
+• damage.used Spectrum
+• damage.used Spring Back
+• damage.used damage.mitigationFaces Hidden Dice 4 [damage.facesJoin] 4
+• Protection: cleared 1 Stress.",
+  "result": {
+    "applied": [],
+    "armorMarked": 1,
+    "armorUsed": 1,
+    "final": 2,
+    "hp": 2,
+    "hpBeforeReplace": 2,
+  },
+  "stress": 1,
+  "text": "damageDialog.titledamageDialog.thresholds 3 6 12damageDialog.amountLabeldamageDialog.type.physicaldamageDialog.type.magicdamageDialog.markArmorSlotsdamageDialog.armorHint 3 3damageDialog.armorSlotsLabeldamageDialog.mitigationLegendProtectiondamageDialog.choiceOption SpectrumProtectiondamageDialog.choiceOption Hidden DicedamageDialog.passive.titledamageDialog.passive.applied Protection Spring BackdamageDialog.preview.damage 9 damage.severityChange damage.severity.severe damage.severity.majordamageDialog.markHp 2damageDialog.armorMarked.one 1dialog.canceldialog.apply",
+}
+`;
+
+exports[`posts the counted dice of a v2 option that reports its roll 1`] = `
+{
+  "done": [
+    [
+      "DAMAGE TAKEN
+Mira Ashvale
+12 physical damage → 4 · damage.severity.major · 2 HP marked
+• damage.used damage.mitigationFaces Ward 8
+• Ward: every Ward die spent.",
+      2,
+      true,
+    ],
+  ],
+  "resources": {
+    "ward": 0,
+  },
+}
+`;
+
+exports[`shows and applies a v2 quantity and recovery option 1`] = `
+{
+  "after": "damageDialog.titledamageDialog.thresholds 3 6 12damageDialog.amountLabeldamageDialog.type.physicaldamageDialog.type.magicRecovery (automatic on Severe damage)Gain 1 HopeClear 1 StressdamageDialog.markArmorSlotsdamageDialog.armorHint 3 3damageDialog.mitigationLegendProtectiondamageDialog.choiceOption Bending platesProtectiondamageDialog.choiceOption damageDialog.withInfo Reduce by 1 per token cost.part 1 Tokens eachHow many to spenddamageDialog.passive.titledamageDialog.passive.applied Protection RecoverdamageDialog.preview.reduced 9 6 damage.severity.severedamageDialog.markHp 3damageDialog.pay cost.part 3 Tokensdialog.canceldialog.apply",
+  "before": "damageDialog.titledamageDialog.thresholds 3 6 12damageDialog.amountLabeldamageDialog.type.physicaldamageDialog.type.magicRecovery (automatic on Severe damage)Gain 1 HopeClear 1 StressdamageDialog.markArmorSlotsdamageDialog.armorHint 3 3damageDialog.mitigationLegendProtectiondamageDialog.choiceOption Bending platesProtectiondamageDialog.choiceOption damageDialog.withInfo Reduce by 1 per token cost.part 1 Tokens eachHow many to spenddamageDialog.passive.titledamageDialog.passive.applied Protection RecoverdamageDialog.preview.reduced 9 8 damage.severity.severedamageDialog.markHp 3damageDialog.pay cost.part 1 Tokensdialog.canceldialog.apply",
+  "done": [
+    [
+      "DAMAGE TAKEN
+Mira Ashvale
+9 physical damage → 6 · damage.severity.severe · 3 HP marked
+• damage.used Bending plates
+• damage.used damage.mitigationQuantity Spend protection 3
+• damage.used Recover
+• damage.paid cost.part 3 Tokens
+• Recover: cleared 1 Stress.
+• Recover: it works.",
+      3,
+      true,
+    ],
+  ],
+  "resources": {
+    "tokens": 2,
+  },
+  "tracks": [
+    5,
+    2,
+    2,
+    0,
+  ],
+}
+`;

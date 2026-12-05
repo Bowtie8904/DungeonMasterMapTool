@@ -4,6 +4,7 @@ import { canMakeDeathMove, syncDeathState } from './death';
 import { applyRest, syncDerived } from './engine';
 import { applyFeatureState } from './persist';
 import { resolveRest } from './rest';
+import { sharedText } from './text-catalog';
 
 function unconscious() {
   const c = emptyCharacter('Aria');
@@ -25,7 +26,6 @@ describe('death moves and scars', () => {
     c.permanentHp = 0;
     expect(canMakeDeathMove(c)).toBe(true);
   });
-  // (The v1 action-healing half of this test was retired with the v1 engine, task M2.)
   it('preserves permanent HP through manual clipping and repeated long rests', () => {
     const c = emptyCharacter('Aria');
     c.hp.on = c.hp.slots = 6; c.permanentHp = 2;
@@ -41,7 +41,7 @@ describe('death moves and scars', () => {
     for (let i = 1; i <= 2; i++) {
       c.hp.on = 6;
       const result = resolveRest(c, 'long', [{ move: 'tend-all' }]);
-      expect(result.lines.join()).toContain('clears 4 HP');
+      expect(result.lines).toContain(sharedText('rest.line.tendAll', { cleared: 4 }));
       expect(c.hp.on).toBe(2);
       expect(c.longRestRevision).toBe(i);
     }
@@ -51,7 +51,6 @@ describe('death moves and scars', () => {
     expect(c.hp.on).toBe(2);
   });
 
-  // (The v1 mitigation gated on Spectral Form was retired with v1 mitigation, task M2.)
   it('ends the Spectral form on further recovery or full HP', () => {
     const c = emptyCharacter('Aria');
     c.hp.on = 5; c.hp.slots = 6;

@@ -1,0 +1,154 @@
+{
+ "id": "test-summon-entities-class",
+ "name": "Test Summon Entities Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Blood",
+  "Splendor"
+ ],
+ "text": "A fictional class that summons entities into four circles, up to its level in all.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Summon Circles",
+   "text": "Mark a Stress to summon entities equal to your tier into your circles.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "test-summon-circle-1",
+        "label": "Test Circle A",
+        "initial": 0,
+        "pool": "test-summon-circle-1",
+        "max": {
+         "expr": "max(0, actor.level)"
+        },
+        "group": "Test summon circles",
+        "groupMax": {
+         "expr": "max(0, actor.level)"
+        }
+       },
+       {
+        "type": "resource",
+        "id": "test-summon-circle-2",
+        "label": "Test Circle B",
+        "initial": 0,
+        "pool": "test-summon-circle-2",
+        "max": {
+         "expr": "max(0, actor.level)"
+        },
+        "group": "Test summon circles",
+        "groupMax": {
+         "expr": "max(0, actor.level)"
+        }
+       },
+       {
+        "type": "resource",
+        "id": "test-summon-circle-3",
+        "label": "Test Circle C",
+        "initial": 0,
+        "pool": "test-summon-circle-3",
+        "max": {
+         "expr": "max(0, actor.level)"
+        },
+        "group": "Test summon circles",
+        "groupMax": {
+         "expr": "max(0, actor.level)"
+        }
+       },
+       {
+        "type": "resource",
+        "id": "test-summon-circle-4",
+        "label": "Test Circle D",
+        "initial": 0,
+        "pool": "test-summon-circle-4",
+        "max": 1,
+        "group": "Test summon circles",
+        "groupMax": {
+         "expr": "max(0, actor.level)"
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-summon",
+      "label": "Call entities",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "summonEntities",
+        "count": {
+         "expr": "actor.tier"
+        },
+        "unavailable": "Test: no room for more entities"
+       }
+      ],
+      "texts": {
+       "button": "Call entities",
+       "reportTitle": "Call entities"
+      }
+     }
+    ],
+    "presentation": {
+     "resourceLayout": "card"
+    }
+   }
+  },
+  {
+   "name": "Test Entity A",
+   "text": "A fictional entity held in circle 1.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "test-summon-circle-1",
+        "pool": "test-summon-circle-1",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "entity",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "entityPool",
+        "resource": "test-summon-circle-1",
+        "name": "Test Wisp"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

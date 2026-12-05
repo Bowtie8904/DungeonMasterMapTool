@@ -1,0 +1,35 @@
+{
+ "id": "test-number-state-card",
+ "name": "Test Number State Card",
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 1,
+ "recall": 0,
+ "text": "Declares an optional number state the player edits on the card.",
+ "automation": {
+  "rules": [
+   {
+    "id": "number-state",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "state",
+      "id": "testDifficulty",
+      "valueType": "number",
+      "optional": true
+     }
+    ]
+   }
+  ],
+  "presentation": {
+   "stateFields": [
+    {
+     "state": "testDifficulty",
+     "label": "Test Difficulty"
+    }
+   ]
+  }
+ }
+}

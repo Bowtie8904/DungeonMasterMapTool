@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class LightingEngineTest {
     @AfterEach
     void resetTuning() {
-        dmmt.service.Tuning.reset();
+        dmmt.model.Tuning.reset();
     }
 
     @Test
@@ -26,11 +26,11 @@ class LightingEngineTest {
         FogMask mask = project.getFog().getMask();
         int cell = cellAt(mask, 600, 500);
         assertTrue(engine.getLiveReveal().get(cell));
-        dmmt.service.Tuning.apply(key -> key.equals("fog.actorSightTiles") ? "10" : null);
+        dmmt.model.Tuning.apply(key -> key.equals("fog.actorSightTiles") ? "10" : null);
         engine.update(project);
         assertFalse(engine.getLiveReveal().get(cell));
-        dmmt.service.Tuning.apply(key -> key.equals("fog.actorSightTiles") ? "1000" : null);
-        org.junit.jupiter.api.Assertions.assertEquals(100, dmmt.service.Tuning.FOG_ACTOR_SIGHT_TILES.get());
+        dmmt.model.Tuning.apply(key -> key.equals("fog.actorSightTiles") ? "1000" : null);
+        org.junit.jupiter.api.Assertions.assertEquals(100, dmmt.model.Tuning.FOG_ACTOR_SIGHT_TILES.get());
         engine.updateReplica(project);
         assertTrue(engine.getLiveReveal().get(cell));
         assertTrue(mask.copyBits().isEmpty());

@@ -1,6 +1,7 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.fx.Icons;
+import dmmt.testkit.Fx;
 import dmmt.remote.*;
 import javafx.application.Platform;
 import javafx.scene.control.*;
@@ -23,17 +24,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class RemoteNetworkAccessWindowTest {
     @TempDir Path directory;
 
-    @BeforeAll static void startFx() throws Exception { FxTestSupport.startJavaFx(); }
+    @BeforeAll static void startFx() throws Exception { Fx.start(); }
 
     @Test
     void configuredPrivateHostingChecksOnlyAfterStartAndNeverElevates() throws Exception {
         try (var fixture = fixture()) {
             fixture.access.status = new RemoteNetworkAccess.Status(true, "Private");
             assertEquals(0, fixture.access.checks);
-            fx(() -> fixture.button("#remote-host-start").fire());
+            Fx.run(() -> fixture.button("#remote-host-start").fire());
             assertEquals(0, fixture.starts);
             fixture.tasks.removeFirst().run();
-            fx(() -> {
+            Fx.run(() -> {
                 assertEquals(1, fixture.starts);
                 assertEquals(1, fixture.access.checks);
                 assertEquals(0, fixture.access.allows);
@@ -45,13 +46,13 @@ class RemoteNetworkAccessWindowTest {
     void permissionRequiresConsentAndCompletesBeforeHostingStarts() throws Exception {
         try (var fixture = fixture()) {
             fixture.startAndChoose("Allow private LAN access");
-            fx(() -> {
+            Fx.run(() -> {
                 assertEquals(0, fixture.starts);
                 assertEquals(0, fixture.access.allows);
                 assertTrue(fixture.button("#remote-host-start").isDisabled());
             });
             fixture.tasks.removeFirst().run();
-            fx(() -> {
+            Fx.run(() -> {
                 assertEquals(1, fixture.access.allows);
                 assertEquals(1, fixture.starts);
             });
@@ -62,13 +63,13 @@ class RemoteNetworkAccessWindowTest {
     void cancellationAndPublicNetworkNeverGrantPermissionImplicitly() throws Exception {
         try (var fixture = fixture()) {
             fixture.startAndChoose("Cancel");
-            fx(() -> {
+            Fx.run(() -> {
                 assertEquals(0, fixture.access.allows);
                 assertEquals(0, fixture.starts);
             });
             fixture.access.status = new RemoteNetworkAccess.Status(true, "Public");
             fixture.startAndChoose("Host without changes");
-            fx(() -> {
+            Fx.run(() -> {
                 assertEquals(0, fixture.access.allows);
                 assertEquals(1, fixture.starts);
             });
@@ -81,7 +82,7 @@ class RemoteNetworkAccessWindowTest {
             fixture.access.failure = new IOException("Administrator permission was cancelled.");
             fixture.startAndChoose("Allow private LAN access");
             fixture.tasks.removeFirst().run();
-            fx(() -> {
+            Fx.run(() -> {
                 assertEquals(0, fixture.starts);
                 assertTrue(((Label) fixture.stage.getScene().lookup("#remote-network-status"))
                         .getText().contains("cancelled"));
@@ -94,12 +95,12 @@ class RemoteNetworkAccessWindowTest {
     void closingSetupPreventsDelayedCheckFromStartingHosting() throws Exception {
         try (var fixture = fixture()) {
             fixture.access.status = new RemoteNetworkAccess.Status(true, "Private");
-            fx(() -> {
+            Fx.run(() -> {
                 fixture.button("#remote-host-start").fire();
                 fixture.window.close();
             });
             fixture.tasks.removeFirst().run();
-            fx(() -> assertEquals(0, fixture.starts));
+            Fx.run(() -> assertEquals(0, fixture.starts));
         }
     }
 
@@ -108,7 +109,7 @@ class RemoteNetworkAccessWindowTest {
         try (var fixture = fixture()) {
             fixture.access.checkFailure = new IOException("System policy prevented the check.");
             fixture.startAndChoose("Host without changes");
-            fx(() -> {
+            Fx.run(() -> {
                 assertEquals(1, fixture.starts);
                 assertEquals(0, fixture.access.allows);
             });
@@ -119,13 +120,13 @@ class RemoteNetworkAccessWindowTest {
     void removalRequiresConfirmationAndNeverStartsHosting() throws Exception {
         try (var fixture = fixture()) {
             Platform.runLater(() -> fixture.button("#remote-network-remove").fire());
-            fx(() -> choose("Cancel"));
-            fx(() -> assertEquals(0, fixture.access.removals));
+            Fx.run(() -> choose("Cancel"));
+            Fx.run(() -> assertEquals(0, fixture.access.removals));
             Platform.runLater(() -> fixture.button("#remote-network-remove").fire());
-            fx(() -> choose("OK"));
-            fx(() -> assertEquals(0, fixture.access.removals));
+            Fx.run(() -> choose("OK"));
+            Fx.run(() -> assertEquals(0, fixture.access.removals));
             fixture.tasks.removeFirst().run();
-            fx(() -> {
+            Fx.run(() -> {
                 assertEquals(1, fixture.access.removals);
                 assertEquals(0, fixture.starts);
             });
@@ -134,7 +135,7 @@ class RemoteNetworkAccessWindowTest {
 
     private Fixture fixture() throws Exception {
         var fixture = new Fixture();
-        fx(() -> {
+        Fx.run(() -> {
             fixture.window = new RemoteSessionPanel(fixture,
                     new RemoteSessionStorage(directory, 1024, 8192, 2048), fixture.tasks::addLast, fixture.access);
             fixture.stage = new Stage();
@@ -146,7 +147,7 @@ class RemoteNetworkAccessWindowTest {
             fixture.window.show();
         });
         fixture.tasks.removeFirst().run();
-        fx(() -> {
+        Fx.run(() -> {
             var root = fixture.stage.getScene().getRoot();
             root.applyCss();
             root.layout();
@@ -164,14 +165,6 @@ class RemoteNetworkAccessWindowTest {
         var type = pane.getButtonTypes().stream().filter(button -> text.equals(button.getText())).findFirst().orElseThrow();
         ((Button) pane.lookupButton(type)).fire();
     }
-
-    private static void fx(CheckedAction action) throws Exception {
-        var task = new FutureTask<Void>(() -> { action.run(); return null; });
-        Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
-    }
-
-    @FunctionalInterface private interface CheckedAction { void run() throws Exception; }
 
     private static final class Access implements RemoteNetworkAccess {
         Status status = new Status(false, "Private");
@@ -199,10 +192,10 @@ class RemoteNetworkAccessWindowTest {
         int starts;
         Button button(String id) { return (Button) stage.getScene().lookup(id); }
         void startAndChoose(String text) throws Exception {
-            fx(() -> button("#remote-host-start").fire());
+            Fx.run(() -> button("#remote-host-start").fire());
             tasks.removeFirst().run();
-            fx(() -> choose(text));
-            fx(() -> { });
+            Fx.run(() -> choose(text));
+            Fx.run(() -> { });
         }
         @Override public RemoteHostingController host() { return null; }
         @Override public RemoteConnectionController client() { return null; }
@@ -215,6 +208,6 @@ class RemoteNetworkAccessWindowTest {
             fail("No client connection expected.");
         }
         @Override public void disconnect() { fail("No client connection expected."); }
-        @Override public void close() throws Exception { fx(() -> { window.close(); stage.close(); }); }
+        @Override public void close() throws Exception { Fx.run(() -> { window.close(); stage.close(); }); }
     }
 }

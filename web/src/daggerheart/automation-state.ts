@@ -1,41 +1,17 @@
-// Generic source-namespaced automation state (automation v2 backlog task B).
-// A v2 source's record receives the slots it declares once from the sheet's own fields (`usage`, `resources`, the known
-// stances, the unarmed trait...) on normalize/save; v1 sources run nowhere (task M2) and get no record.
+// Generic source-namespaced automation state.
+// A source's record receives the slots it declares once from the sheet's own fields (`usage`, `resources`, the known
+// stances, the unarmed trait...) on normalize/save; automation without rules runs nowhere and gets no record.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Persisted automation state".
 
-import type { Reset, Step } from '../automation-v2/schema';
+import { isAutomation, type Reset, type Step } from '../automation/schema';
+import { isLocalId, MAX_ENTITY_STATS, MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, RESERVED_KEYS, type CounterState,
+  type SourceKind, type SourceState, type StateValue } from '../automation/state';
+import { isObject, pointer } from '../core/util/json';
 import type { CharacterSheet } from './data';
 import { companionDeclaration } from './companion';
 
 export const AUTOMATION_STATE_VERSION = 1;
-/** Bound for every map, array and entity list in the persisted state. */
-export const MAX_STATE_ITEMS = 1000;
-export const MAX_STATE_SOURCES = 5000;
-export const MAX_ENTITY_STATS = 64;
-export const MAX_STATE_STRING = 1024;
 export const MAX_SOURCE_KEY = 300;
-
-export type SourceKind = 'feature' | 'heritage' | 'card' | 'spell' | 'borrowed' | 'weapon' | 'armor' | 'item'
-  | 'training' | 'effect' | 'effectFeature';
-export type StateScalar = number | boolean | string;
-export type StateValue = StateScalar | number[] | boolean[] | string[];
-
-export interface CounterState { used: number; per: Reset }
-export interface EntityState { id: string; kind: string; name: string; stats: Record<string, number> }
-export interface ModeState { mode: string; effect?: string }
-
-/** State owned by one source instance. Core tracks (HP, Stress, Hope, Armor) are never stored here. */
-export interface SourceState {
-  /** Informational descriptor refreshed from the sheet; the record key is the identity. */
-  source: { kind: SourceKind; name: string };
-  /** A v1 source's mirror record of an older save: never authoritative, dropped by the next `syncAutomationState` (task M2c). */
-  legacy?: true;
-  resources?: Record<string, number>;
-  counters?: Record<string, CounterState>;
-  state?: Record<string, StateValue>;
-  entities?: EntityState[];
-  modes?: Record<string, ModeState>;
-}
 
 export interface AutomationState {
   version: typeof AUTOMATION_STATE_VERSION;
@@ -50,34 +26,23 @@ export class AutomationStateError extends Error {
   }
 }
 
-const LOCAL_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const INSTANCE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const STAT_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
-const RESERVED = new Set(['__proto__', 'prototype', 'constructor']);
 const RESETS: ReadonlySet<string> = new Set(['rest', 'shortRest', 'longRest', 'scene', 'session']);
 const KINDS: ReadonlySet<string> = new Set(['feature', 'heritage', 'card', 'spell', 'borrowed', 'weapon', 'armor',
   'item', 'training', 'effect', 'effectFeature']);
-const RECORD_KEYS = ['source', 'legacy', 'resources', 'counters', 'state', 'entities', 'modes'] as const;
-/** Saved `usage` key suffixes; the v2 counter IDs they map to follow the v1 converter (see `counterIds`). */
+const RECORD_KEYS = ['source', 'resources', 'counters', 'state', 'entities', 'modes'] as const;
+/** Saved `usage` key suffixes and the counter IDs they map to (see `counterIds`). */
 const LEGACY_COUNTER = /^(.*):(action|roll|mitigation):([^:]*)$/;
 /** Copycat's borrowed-card keys and resource/pool IDs use this fixed prefix (copycat.ts). */
 const BORROWED_PREFIX = 'Copycat';
 
 type Json = Record<string, unknown>;
-const isRecord = (value: unknown): value is Json => value !== null && typeof value === 'object' && !Array.isArray(value);
 const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
 const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
 
-export function isLocalId(value: unknown): value is string {
-  return typeof value === 'string' && LOCAL_ID.test(value) && !RESERVED.has(value);
-}
-
 export function isInstanceId(value: unknown): value is string {
-  return typeof value === 'string' && INSTANCE_ID.test(value) && !RESERVED.has(value);
-}
-
-function pointer(path: string, key: string | number): string {
-  return `${path}/${String(key).replace(/~/g, '~0').replace(/\//g, '~1')}`;
+  return typeof value === 'string' && INSTANCE_ID.test(value) && !RESERVED_KEYS.has(value);
 }
 
 function fail(path: string, detail: string): never {
@@ -85,7 +50,7 @@ function fail(path: string, detail: string): never {
 }
 
 function closed(value: unknown, path: string, required: readonly string[], optional: readonly string[]): Json {
-  if (!isRecord(value)) fail(path, 'must be an object');
+  if (!isObject(value)) fail(path, 'must be an object');
   for (const key of Object.keys(value))
     if (!required.includes(key) && !optional.includes(key)) fail(pointer(path, key), 'is not a supported field');
   for (const key of required) if (!Object.hasOwn(value, key)) fail(pointer(path, key), 'is required');
@@ -93,7 +58,7 @@ function closed(value: unknown, path: string, required: readonly string[], optio
 }
 
 function idMap(value: unknown, path: string, item: (entry: unknown, at: string) => void): void {
-  if (!isRecord(value)) fail(path, 'must be an object');
+  if (!isObject(value)) fail(path, 'must be an object');
   const keys = Object.keys(value);
   if (keys.length > MAX_STATE_ITEMS) fail(path, `must have at most ${MAX_STATE_ITEMS} entries`);
   for (const key of keys) {
@@ -127,7 +92,6 @@ function validateSource(value: unknown, path: string): void {
   if (typeof source.kind !== 'string' || !KINDS.has(source.kind)) fail(`${path}/source/kind`, 'is not a supported source kind');
   if (typeof source.name !== 'string' || source.name.length > MAX_STATE_STRING)
     fail(`${path}/source/name`, `must be a string of at most ${MAX_STATE_STRING} characters`);
-  if (Object.hasOwn(record, 'legacy') && record.legacy !== true) fail(`${path}/legacy`, 'must be true when present');
   if (Object.hasOwn(record, 'resources'))
     idMap(record.resources, `${path}/resources`, (entry, at) => { if (!finite(entry)) fail(at, 'must be a finite number'); });
   if (Object.hasOwn(record, 'counters'))
@@ -151,11 +115,11 @@ function validateSource(value: unknown, path: string): void {
       if (!isLocalId(entity.kind)) fail(`${at}/kind`, 'must be a local ID');
       if (typeof entity.name !== 'string' || !entity.name.trim() || entity.name.length > 240)
         fail(`${at}/name`, 'must be a non-blank label of at most 240 characters');
-      if (!isRecord(entity.stats)) fail(`${at}/stats`, 'must be an object');
+      if (!isObject(entity.stats)) fail(`${at}/stats`, 'must be an object');
       const stats = Object.keys(entity.stats);
       if (stats.length > MAX_ENTITY_STATS) fail(`${at}/stats`, `must have at most ${MAX_ENTITY_STATS} stats`);
       for (const key of stats) {
-        if (!STAT_KEY.test(key) || RESERVED.has(key)) fail(pointer(`${at}/stats`, key), 'must be a binding name');
+        if (!STAT_KEY.test(key) || RESERVED_KEYS.has(key)) fail(pointer(`${at}/stats`, key), 'must be a binding name');
         if (!finite(entity.stats[key])) fail(pointer(`${at}/stats`, key), 'must be a finite number');
       }
     });
@@ -173,11 +137,11 @@ function validateSource(value: unknown, path: string): void {
 export function validateAutomationState(value: unknown): AutomationState {
   const state = closed(value, '', ['version', 'sources'], []);
   if (state.version !== AUTOMATION_STATE_VERSION) fail('/version', `unsupported version ${JSON.stringify(state.version)}; expected ${AUTOMATION_STATE_VERSION}`);
-  if (!isRecord(state.sources)) fail('/sources', 'must be an object');
+  if (!isObject(state.sources)) fail('/sources', 'must be an object');
   const keys = Object.keys(state.sources);
   if (keys.length > MAX_STATE_SOURCES) fail('/sources', `must have at most ${MAX_STATE_SOURCES} sources`);
   for (const key of keys) {
-    if (!key || key.length > MAX_SOURCE_KEY || RESERVED.has(key)) fail(pointer('/sources', key), `must be a source instance key of 1-${MAX_SOURCE_KEY} characters`);
+    if (!key || key.length > MAX_SOURCE_KEY || RESERVED_KEYS.has(key)) fail(pointer('/sources', key), `must be a source instance key of 1-${MAX_SOURCE_KEY} characters`);
     validateSource(state.sources[key], pointer('/sources', key));
   }
   return value as AutomationState;
@@ -193,7 +157,7 @@ export function readAutomationState(c: Pick<CharacterSheet, 'automationState'>):
 export function automationStateProblem(c: Pick<CharacterSheet, 'automationState'>): string | undefined {
   const value: unknown = c.automationState;
   if (value === undefined) return undefined;
-  if (isRecord(value) && Number.isSafeInteger(value.version) && (value.version as number) > AUTOMATION_STATE_VERSION)
+  if (isObject(value) && Number.isSafeInteger(value.version) && (value.version as number) > AUTOMATION_STATE_VERSION)
     return `Saved automation state uses version ${value.version}, but this app supports version ${AUTOMATION_STATE_VERSION}. `
       + 'It is kept unchanged and is not updated; update the app to use it.';
   try {
@@ -224,21 +188,21 @@ function sequenceNumber(id: string): number {
 
 /** Instance IDs that saved state records are keyed by; read even when the state is otherwise invalid or newer. */
 function stateInstanceIds(value: unknown): string[] {
-  return isRecord(value) && isRecord(value.sources) ? Object.keys(value.sources).map(key => key.split('/')[0]) : [];
+  return isObject(value) && isObject(value.sources) ? Object.keys(value.sources).map(key => key.split('/')[0]) : [];
 }
 
 /**
- * Whether a top-level row holding a v2 source (its own automation or a spell's) has no valid `instanceId` yet: the
- * v2 dispatch skips such a source until `assignInstanceIds` runs (task R3: a row just added from the compendium).
+ * Whether a top-level row holding a source (its own automation or a spell's) has no valid `instanceId` yet: the
+ * dispatch skips such a source until `assignInstanceIds` runs.
  */
-export function hasUnassignedV2Row(c: CharacterSheet): boolean {
+export function hasUnassignedSourceRow(c: CharacterSheet): boolean {
   const sheet = c as unknown as Record<RowField, unknown>;
-  const holdsV2 = (card: unknown): boolean => isRecord(card)
-    && (isV2(card.automation) || list(card.spells).some(spell => isRecord(spell) && isV2(spell.automation)));
+  const holdsV2 = (card: unknown): boolean => isObject(card)
+    && (isAutomation(card.automation) || list(card.spells).some(spell => isObject(spell) && isAutomation(spell.automation)));
   // A Copycat card's borrowed card is a source of its own, keyed by the Copycat row's ID.
   return ROW_FIELDS.some(([field]) => (field === 'activeArmor' ? [sheet.activeArmor] : list(sheet[field])).some(row =>
-    isRecord(row) && !isInstanceId(row.instanceId)
-      && (holdsV2(row) || isRecord(row.borrowedCard) && holdsV2(row.borrowedCard.card))));
+    isObject(row) && !isInstanceId(row.instanceId)
+      && (holdsV2(row) || isObject(row.borrowedCard) && holdsV2(row.borrowedCard.card))));
 }
 
 /**
@@ -254,8 +218,8 @@ export function assignInstanceIds(c: CharacterSheet, copyRows = false): void {
   const slots: Array<{ field: RowField; index: number; row: Json; prefix: string }> = [];
   for (const [field, prefix] of ROW_FIELDS) {
     const value = sheet[field];
-    if (field === 'activeArmor') { if (isRecord(value)) slots.push({ field, index: -1, row: value, prefix }); }
-    else list(value).forEach((row, index) => { if (isRecord(row)) slots.push({ field, index, row, prefix }); });
+    if (field === 'activeArmor') { if (isObject(value)) slots.push({ field, index: -1, row: value, prefix }); }
+    else list(value).forEach((row, index) => { if (isObject(row)) slots.push({ field, index, row, prefix }); });
   }
   const used = new Set<string>();
   const pending = slots.filter(slot => {
@@ -332,10 +296,10 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
     out.push({ prefix: '', ...instance });
   };
   const rows = (field: RowField): Json[] => (field === 'activeArmor' ? [sheet.activeArmor] : list(sheet[field]))
-    .filter((row): row is Json => isRecord(row) && isInstanceId(row.instanceId));
+    .filter((row): row is Json => isObject(row) && isInstanceId(row.instanceId));
   const spells = (owner: Json, key: string, legacyCard: string, prefix: string) =>
     list(owner.spells).forEach(spell => {
-      if (isRecord(spell)) push({ key: `${key}/spell:${nameOf(spell)}`, kind: 'spell', name: nameOf(spell),
+      if (isObject(spell)) push({ key: `${key}/spell:${nameOf(spell)}`, kind: 'spell', name: nameOf(spell),
         legacyKey: `${legacyCard}/${nameOf(spell)}`, automation: spell.automation, prefix });
     });
 
@@ -347,7 +311,7 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
     push({ key, kind: 'card', name: nameOf(card), legacyKey: `card:${nameOf(card)}`, automation: card.automation,
       banishDifficulty: card.banishDifficulty });
     spells(card, key, `card:${nameOf(card)}`, '');
-    const borrowed = isRecord(card.borrowedCard) && isRecord(card.borrowedCard.card) ? card.borrowedCard.card : undefined;
+    const borrowed = isObject(card.borrowedCard) && isObject(card.borrowedCard.card) ? card.borrowedCard.card : undefined;
     if (borrowed) {
       const prefix = `${BORROWED_PREFIX}/${nameOf(borrowed)}`;
       push({ key: `${key}/borrowed`, kind: 'borrowed', name: nameOf(borrowed), legacyKey: `card:${prefix}`,
@@ -360,26 +324,26 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
     for (const row of fields.flatMap(field => rows(field)))
       push({ key: row.instanceId as string, kind, name: nameOf(row), legacyKey: `${tag}:${nameOf(row)}`, automation: row.automation });
 
-  // Task J2: the first feature row declaring a companion (v1 `companion` or a v2 `companion` step); its trained options' sources.
-  const owner = rows('features').find(f => isRecord(f.automation) && companionDeclaration(f.automation));
+  // The first feature row declaring a companion; its trained options' sources.
+  const owner = rows('features').find(f => isObject(f.automation) && companionDeclaration(f.automation));
   const declared = owner && companionDeclaration(owner.automation) as unknown;
-  const rules = isRecord(declared) ? declared : undefined;
+  const rules = isObject(declared) ? declared : undefined;
   const trained = new Set<string>();
-  for (const training of list(isRecord(sheet.companion) ? sheet.companion.training : undefined)) {
-    if (!rules || !isRecord(training) || typeof training.id !== 'string' || trained.has(training.id)) continue;
+  for (const training of list(isObject(sheet.companion) ? sheet.companion.training : undefined)) {
+    if (!rules || !isObject(training) || typeof training.id !== 'string' || trained.has(training.id)) continue;
     trained.add(training.id);
-    const option = list(rules.options).find((o): o is Json => isRecord(o) && o.id === training.id);
+    const option = list(rules.options).find((o): o is Json => isObject(o) && o.id === training.id);
     if (option) push({ key: `${owner!.instanceId as string}/training:${training.id}`, kind: 'training', name: nameOf(option),
       legacyKey: `feat:${nameOf(option)}`, automation: option.automation, ...typeof option.text === 'string' && { text: option.text } });
   }
 
   for (const effect of list(sheet.effects)) {
-    if (!isRecord(effect) || typeof effect.id !== 'string' || !effect.id) continue;
+    if (!isObject(effect) || typeof effect.id !== 'string' || !effect.id) continue;
     const key = `effect:${effect.id}`;
     if (keys.has(key)) continue;
     push({ key, kind: 'effect', name: nameOf(effect), legacyKey: key, automation: effect.automation, effect });
     list(effect.features).forEach((feature, i) => {
-      if (isRecord(feature)) push({ key: `${key}/feature:${i}`, kind: 'effectFeature', name: nameOf(feature),
+      if (isObject(feature)) push({ key: `${key}/feature:${i}`, kind: 'effectFeature', name: nameOf(feature),
         legacyKey: `feat:${nameOf(feature)}`, automation: feature.automation, ...typeof feature.text === 'string' && { text: feature.text } });
     });
   }
@@ -389,22 +353,17 @@ export function sourceInstances(c: CharacterSheet): SourceInstance[] {
 // ---------------------------------------------------------------------------------------------------------
 // Seeding from sheet fields
 
-/** Discriminator shared with `automationKind` in automation-v2/catalog.ts: an own `rules` property is v2. */
-function isV2(automation: unknown): automation is Json {
-  return isRecord(automation) && Object.hasOwn(automation, 'rules');
-}
-
 /**
  * Declared slots. `pools` maps each shared resource's local ID to its pool ID: shared pools live in the sheet's
- * character-level `resources` map (task N1), so they are not slots of the source record.
+ * character-level `resources` map, so they are not slots of the source record.
  */
 interface Declared { resources: Set<string>; pools: Map<string, string>; counters: Set<string>; state: Set<string>; modes: Set<string> }
 
-function declarations(automation: Json): Declared {
+function declarations(automation: object): Declared {
   const declared: Declared = { resources: new Set(), pools: new Map(), counters: new Set(), state: new Set(), modes: new Set() };
   const walk = (steps: unknown, top: boolean): void => {
     for (const value of list(steps)) {
-      if (!isRecord(value)) continue;
+      if (!isObject(value)) continue;
       const step = value as Step;
       if (top && step.type === 'resource' && isLocalId(step.id)) {
         if (isLocalId(step.pool)) declared.pools.set(step.id, step.pool);
@@ -415,10 +374,10 @@ function declarations(automation: Json): Declared {
       else if (step.type === 'setMode' && isLocalId(step.group)) declared.modes.add(step.group);
       else if (step.type === 'branch') { walk(step.then, false); walk(step.else, false); }
       else if (step.type === 'forEach') walk(step.steps, false);
-      else if (step.type === 'table') list(step.outcomes).forEach(outcome => { if (isRecord(outcome)) walk(outcome.steps, false); });
+      else if (step.type === 'table') list(step.outcomes).forEach(outcome => { if (isObject(outcome)) walk(outcome.steps, false); });
     }
   };
-  for (const rule of list(automation.rules)) if (isRecord(rule)) walk(rule.steps, true);
+  for (const rule of list((automation as Json).rules)) if (isObject(rule)) walk(rule.steps, true);
   return declared;
 }
 
@@ -443,7 +402,7 @@ function counterIds(entry: UsageCounter): string[] {
   return [`action-${entry.id}`, `trigger-${entry.id}`];
 }
 
-/** The sheet's own fields a v2 source's declared slots are seeded from (a migrated sheet keeps its uses, pools and choices there). */
+/** The sheet's own fields a source's declared slots are seeded from (a migrated sheet keeps its uses, pools and choices there). */
 class SheetFields {
   private readonly counters = new Map<string, UsageCounter[]>();
   private readonly resources: Json;
@@ -451,10 +410,10 @@ class SheetFields {
   constructor(private readonly c: CharacterSheet, instances: SourceInstance[]) {
     const usageKeys = new Set(instances.map(instance => instance.legacyKey));
     const sheet = c as unknown as Json;
-    this.resources = isRecord(sheet.resources) ? sheet.resources : {};
-    const usage = isRecord(sheet.usage) ? sheet.usage : {};
+    this.resources = isObject(sheet.resources) ? sheet.resources : {};
+    const usage = isObject(sheet.usage) ? sheet.usage : {};
     for (const [key, value] of Object.entries(usage)) {
-      if (!isRecord(value) || !Number.isSafeInteger(value.used) || (value.used as number) < 0
+      if (!isObject(value) || !Number.isSafeInteger(value.used) || (value.used as number) < 0
         || typeof value.per !== 'string' || !RESETS.has(value.per)) continue;
       let base = key;
       let entry: UsageCounter = { kind: 'source', id: '', counter: { used: value.used as number, per: value.per as Reset } };
@@ -504,7 +463,7 @@ class SheetFields {
       case 'banishDifficulty': return finite(instance.banishDifficulty) ? instance.banishDifficulty : undefined;
       case 'counter': {
         const effect = instance.effect;
-        return effect && isRecord(effect.counter) && finite(effect.counter.value) ? effect.counter.value : undefined;
+        return effect && isObject(effect.counter) && finite(effect.counter.value) ? effect.counter.value : undefined;
       }
     }
     return undefined;
@@ -520,7 +479,7 @@ function stringArray(value: unknown): string[] | undefined {
     ? [...value as string[]] : undefined;
 }
 
-/** Only the slots a v2 source declares, read from the sheet's fields. */
+/** Only the slots a source declares, read from the sheet's fields. */
 function declaredSlots(fields: SheetFields, instance: SourceInstance, declared: Declared): Slots {
   const slots: Slots = { resources: {}, counters: {}, state: {} };
   const counters = fields.counterMap(instance);
@@ -571,7 +530,7 @@ function seededRecord(instance: SourceInstance, slots: Slots, base: SourceState 
 export type ResetEvent = 'shortRest' | 'longRest' | 'scene' | 'session';
 
 /**
- * The reset periods `event` refreshes, as v1 refreshes `usage`: a rest refreshes `rest`, `shortRest` and `scene` limits and a
+ * The reset periods `event` refreshes, as the sheet refreshes `usage`: a rest refreshes `rest`, `shortRest` and `scene` limits and a
  * long rest also `longRest` ones (`applyRest`); a scene end refreshes `scene` limits and a new session `scene` and `session`
  * ones (the host's `resetPeriod`).
  */
@@ -585,8 +544,8 @@ export function resetPeriods(event: ResetEvent): ReadonlySet<Reset> {
 }
 
 /**
- * Refreshes every saved v2 counter whose reset period is in `periods`, driven by the `per` each counter records: the counter
- * is removed, as v1 removes its `usage` entry, so the source reads it as unused. A v1 mirror record of an older save is left
+ * Refreshes every saved counter whose reset period is in `periods`, driven by the `per` each counter records: the counter
+ * is removed, as its `usage` entry is, so the source reads it as unused. A record without counters is left
  * to the following `syncAutomationState`, which drops it. Invalid or newer saved state is left unchanged. Returns the number
  * of counters refreshed.
  */
@@ -595,7 +554,7 @@ export function resetAutomationCounters(c: Pick<CharacterSheet, 'automationState
   if (!state) return 0;
   let refreshed = 0;
   for (const record of Object.values(state.sources)) {
-    if (record.legacy || !record.counters) continue;
+    if (!record.counters) continue;
     for (const [id, counter] of Object.entries(record.counters)) {
       if (!periods.has(counter.per)) continue;
       delete record.counters[id];
@@ -606,11 +565,11 @@ export function resetAutomationCounters(c: Pick<CharacterSheet, 'automationState
   return refreshed;
 }
 
-/** A v2 source whose saved `resources` value cannot be used. */
+/** A source whose saved `resources` value cannot be used. */
 export interface MigrationProblem { source: string; name: string; message: string }
 
 /**
- * v2 sources whose value in the sheet's `resources` map is present but neither a finite number nor `null` (task N1):
+ * Sources whose value in the sheet's `resources` map is present but neither a finite number nor `null` :
  * a shared pool, which lives in that map, or a local resource whose record does not hold the value yet and would be
  * seeded from it. The value is kept unchanged; callers report these and do not run the source until the saved value is
  * repaired, rather than run it from its initial value. Call after `syncAutomationState`.
@@ -622,12 +581,12 @@ export function automationMigrationProblems(c: CharacterSheet): MigrationProblem
   const fields = new SheetFields(c, instances);
   const problems: MigrationProblem[] = [];
   for (const instance of instances) {
-    if (!isV2(instance.automation)) continue;
+    if (!isAutomation(instance.automation)) continue;
     const record = state?.sources[instance.key];
     const declared = declarations(instance.automation);
     const slots: Array<[string, string]> = [...[...declared.resources].map((id): [string, string] => [id, id]), ...declared.pools];
     for (const [id, saved] of slots) {
-      if (!declared.pools.has(id) && record && !record.legacy && record.resources && Object.hasOwn(record.resources, id)) continue;
+      if (!declared.pools.has(id) && record && record.resources && Object.hasOwn(record.resources, id)) continue;
       const key = `${instance.prefix}${saved}`;
       const invalid = fields.invalidResource(key);
       if (!invalid) continue;
@@ -645,20 +604,20 @@ function describeSaved(value: unknown): string {
 }
 
 /**
- * Task J1: whether an effect-feature instance is a feature of a transformation form whose family declares a feature of its name: the
- * form effect carries `transformation` and `group`, and a `form` of that group a v2 source of the sheet declares has the feature.
+ * Whether an effect-feature instance is a feature of a transformation form whose family declares a feature of its name: the
+ * form effect carries `transformation` and `group`, and a `form` of that group a source of the sheet declares has the feature.
  */
 function formFeatureOf(c: CharacterSheet, instances: readonly SourceInstance[], instance: SourceInstance): boolean {
   const id = /^effect:([^/]+)\/feature:\d+$/.exec(instance.key)?.[1];
   const effect = c.effects.find(item => item.id === id) as unknown as Json | undefined;
-  if (!effect || !isRecord(effect.transformation) || typeof effect.group !== 'string') return false;
+  if (!effect || !isObject(effect.transformation) || typeof effect.group !== 'string') return false;
   const group = effect.group;
-  return instances.some(source => isV2(source.automation) && list(source.automation.rules).some(rule => isRecord(rule)
-    && list(rule.steps).some(step => isRecord(step) && step.type === 'form' && step.group === group
-      && list(step.features).some(feature => isRecord(feature) && feature.name === instance.name))));
+  return instances.some(source => isAutomation(source.automation) && list(source.automation.rules).some(rule => isObject(rule)
+    && list(rule.steps).some(step => isObject(step) && step.type === 'form' && step.group === group
+      && list(step.features).some(feature => isObject(feature) && feature.name === instance.name))));
 }
 
-/** Task J1: a carried record keeps only the resources, counters, state and modes the receiving feature declares. */
+/** A carried record keeps only the resources, counters, state and modes the receiving feature declares. */
 function declaredOnly(record: SourceState, declared: Declared): SourceState {
   const pick = <T>(map: Record<string, T> | undefined, ids: Set<string>) => {
     const kept = Object.fromEntries(Object.entries(map ?? {}).filter(([id]) => ids.has(id)));
@@ -669,9 +628,8 @@ function declaredOnly(record: SourceState, declared: Declared): SourceState {
 }
 
 /**
- * Assigns row instance IDs and refreshes the generic state (task B): v2 sources keep their records and receive absent declared
- * slots once from the sheet's fields. v1 sources run nowhere (task M2) and keep only a non-mirror record they already had; a
- * v1 mirror record (`legacy`) of an older save is dropped. Invalid or newer stored state is left untouched, and so is the
+ * Assigns row instance IDs and refreshes the generic state: sources keep their records and receive absent declared slots once
+ * from the sheet's fields. A source whose automation is not a rule block runs nowhere and keeps only a record it already had. Invalid or newer stored state is left untouched, and so is the
  * whole state when the refresh would need more than `MAX_STATE_SOURCES` records; both return an actionable problem for the
  * caller to show. `copyRows` must be set when rows may be shared with stored input.
  */
@@ -691,34 +649,34 @@ export function syncAutomationState(c: CharacterSheet, options: { copyRows?: boo
   const add = (key: string, record: SourceState | undefined) => {
     if (record) { sources[key] = record; count++; }
   };
-  // Task J1: v1 keys a Beastform feature's usage by its name (`feat:<name>`), so it survives the form: the saved record of a feature of
+  // A Beastform feature's usage is keyed by its name (`feat:<name>`), so it survives the form: the saved record of a feature of
   // an effect that is gone moves to the next feature of that name of a transformation form (`Effect.transformation`) whose family
   // (`group`) declares a feature of that name (a form's once-per-rest action stays spent when the character transforms again). An
   // effect that is not a form never takes such a record, and the record keeps only the slots the new feature declares.
   const present = new Set(instances.map(instance => instance.key));
   const orphans = new Map<string, string>();
   for (const [key, record] of Object.entries(previous))
-    if (!present.has(key) && !record.legacy && record.source.kind === 'effectFeature' && !orphans.has(record.source.name))
+    if (!present.has(key) && record.source.kind === 'effectFeature' && !orphans.has(record.source.name))
       orphans.set(record.source.name, key);
   const moved = new Set<string>();
   for (const instance of instances) {
     let existing = Object.hasOwn(previous, instance.key) ? previous[instance.key] : undefined;
-    const orphan = !existing && instance.kind === 'effectFeature' && isV2(instance.automation) && formFeatureOf(c, instances, instance)
+    const orphan = !existing && instance.kind === 'effectFeature' && isAutomation(instance.automation) && formFeatureOf(c, instances, instance)
       ? orphans.get(instance.name.slice(0, MAX_STATE_STRING)) : undefined;
     if (orphan !== undefined && !moved.has(orphan)) {
       existing = declaredOnly(previous[orphan], declarations(instance.automation as Json));
       moved.add(orphan);
     }
-    const kept = existing && !existing.legacy ? existing : undefined;
+    const kept = existing;
     const overflow: Overflow = (section, needed) => {
       overflowed ??= `Automation state was not updated: ${instance.name.slice(0, 80)} would need ${needed} saved ${section} entries, more than the limit of `
         + `${MAX_STATE_ITEMS}. The previously saved state is kept unchanged; remove unused resources, counters or state from that source, then save again.`;
     };
-    add(instance.key, isV2(instance.automation) ? seededRecord(instance, declaredSlots(fields, instance, declarations(instance.automation)), kept, overflow)
+    add(instance.key, isAutomation(instance.automation) ? seededRecord(instance, declaredSlots(fields, instance, declarations(instance.automation)), kept, overflow)
       : kept);
   }
   for (const [key, record] of Object.entries(previous))
-    if (!present.has(key) && !record.legacy && !moved.has(key)) add(key, record);
+    if (!present.has(key) && !moved.has(key)) add(key, record);
   if (overflowed) return overflowed;
   if (count > MAX_STATE_SOURCES)
     return `Automation state was not updated: ${count} sources need saved state, more than the limit of ${MAX_STATE_SOURCES}. `

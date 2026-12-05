@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Campaign notes regression</title></head>
 <body><div id="app"></div><pre id="result" style="position:fixed;bottom:0;left:250px;z-index:200;background:#111;color:#fff"></pre>
 <script type="module">
-import '../src/style.css';
+import '../src/styles/index.css';
 import { App } from '../src/app.ts';
 
 const checks = [];
@@ -83,10 +83,8 @@ try {
   app.handle(hello);
   app.showSection('notes');
   await frame();
-  assert(requests.length === 0 && app.notes.element.textContent.includes('does not support'), 'older hosts disable notes without requests');
   const labels = [...document.querySelectorAll('.section-rail button')].map(b => b.title);
   assert(labels.join('|') === 'Chat|My actors|Notes|Compendium|Settings', 'Notes is between Actors and Compendium');
-  app.handle({ ...hello, notes: true });
   await wait(() => document.querySelector('.note-group'));
   doubleClick(document.querySelector('.note-group'));
   await wait(() => document.querySelector('.note-win'));

@@ -1,10 +1,9 @@
 // Compendium data (dmmap-daggerheart files served by the host) and helpers that move entries onto a sheet.
 
-import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon } from './data';
-import type { Automation } from '../automation-v2/v1-types';
+import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon, type TraitName } from './data';
+import type { Automation } from '../automation/schema';
 import { dmSheetAuthorization, hostFetch } from '../api';
 import { loadCompendiumFile, type CatalogProblem } from './catalog-loader';
-import { convertStoredRow } from './stored-copies';
 
 export interface CompendiumFeature {
   name: string;
@@ -47,11 +46,32 @@ export interface CompendiumEntry {
   startingEvasion?: number;
   /** Optional narrative fields added to the shared character background fields. */
   backgroundFields?: string[];
+  /** Character creation guidance of a class (resolved by guideFor in rules.ts). */
+  guide?: ClassGuideData;
   spellcastTrait?: string;
   /** Basic gear offered at character creation (weapons and armor). */
   starter?: boolean;
+  /** Part of the starting kit every new character gets (items). */
+  startingKit?: boolean;
+  /** The Character Mancer's starting potion for this potion choice (consumables). */
+  startingPotion?: 'health' | 'stamina';
   /** Other spellings of the name the Demiplane import also accepts for equipment (matched after the exact name). */
   aliases?: string[];
+}
+
+/**
+ * The `guide` of a class entry: suggested traits by name, starting gear by catalog id (`primaryGranted` suggests the weapon the
+ * class's own `generatedWeapon` step grants instead of `primary`), class items and question prompts. Every field is optional.
+ */
+export interface ClassGuideData {
+  traits?: Partial<Record<TraitName, number>>;
+  primary?: string;
+  primaryGranted?: boolean;
+  secondary?: string;
+  armor?: string;
+  classItems?: string[];
+  background?: string[];
+  connections?: string[];
 }
 
 export interface CompendiumFile {
@@ -81,16 +101,15 @@ const catalogs = new WeakMap<CompendiumFetch, Map<string, CatalogCache>>();
 const CATEGORY_URL = '/api/compendium/';
 
 /**
- * Every category file goes through the mixed loader once per download (tasks R1 and M2): v2 sources are validated and run
- * in the v2 runtime. Task M5: these are the DM's catalog files the host serves, and the host runs only their own copy, so a v1
- * source in them is not converted on load (it would run here and be refused by the host): it runs nowhere, on both sides, with
- * the `v1-source` diagnostic `V1_CATALOG_SOURCE` telling the DM to convert the catalog once (npm run automation:migrate-data).
- * A source that is invalid or v1 never fails the rest of the category: the sheet reports it on that source (v2 dispatch), and
- * its attributed diagnostics (category, entry and JSON Pointer) are logged once per download and kept in `compendiumProblems`.
+ * Every category file goes through the catalog loader once per download: sources with `rules` are validated and run in the
+ * runtime. Automation without `rules` runs nowhere, on the host or here, and is reported with the `v1-source` diagnostic. A
+ * source that is invalid or has no rules never fails the rest of the category: the sheet reports it on that source (dispatch),
+ * and its attributed diagnostics (category, entry and JSON Pointer) are logged once per download and kept in
+ * `compendiumProblems`.
  */
 const problems = new Map<string, CatalogProblem[]>();
 function loadedCategory(category: string, body: unknown): CompendiumFile {
-  const loaded = loadCompendiumFile(body, category, { convert: false });
+  const loaded = loadCompendiumFile(body, category);
   if (loaded.problems.length) {
     problems.set(category, loaded.problems);
     console.warn(`Compendium category "${category}": ${loaded.problems.length} automation source(s) cannot run:\n`
@@ -295,22 +314,9 @@ export function addToSheet(c: CharacterSheet, category: string, e: CompendiumEnt
   return null;
 }
 
-/**
- * Task G3g: whether a sheet weapon's v1 automation holds nothing the v2 catalog automation does not already say, so replacing it
- * loses no data: it is absent or empty, or holds only the v1 light keys that the catalog's tokenLight step repeats (an explicit
- * override that differs from the step stays, as v1 kept it).
- */
-export function carriesOnlyCatalogLight(row: Automation | undefined, catalog: Automation): boolean {
-  // Not an object (absent, a string, a list): nothing a v1 row could mean, as on the host.
-  if (!row || typeof row !== 'object' || Array.isArray(row)) return true;
-  const keys = Object.keys(row);
-  if (!keys.length) return true;
-  if (keys.some(key => key !== 'tokenLight' && key !== 'tokenLightSettings')) return false;
-  const rules = (catalog as unknown as { rules: Array<{ trigger?: { type?: string }; steps?: Array<Record<string, unknown>> }> }).rules;
-  const light = rules.filter(rule => rule.trigger?.type === 'passive').flatMap(rule => rule.steps ?? []).find(step => step.type === 'tokenLight');
-  if (!light) return false;
-  if (row.tokenLight !== undefined && row.tokenLight !== light.preset) return false;
-  return Object.entries(row.tokenLightSettings ?? {}).every(([key, value]) => JSON.stringify(light[key]) === JSON.stringify(value));
+/** Whether a sheet row's automation carries nothing (absent, not an object, or an empty object), so the catalog copy replaces it. */
+export function blankAutomation(row: unknown): boolean {
+  return !row || typeof row !== 'object' || Array.isArray(row) || !Object.keys(row).length;
 }
 
 /** Each inventory unit has one weapon; compare both surfaces before repairing a legacy sheet. */
@@ -346,15 +352,12 @@ export function syncPairedEquipment(c: CharacterSheet, previous?: Pick<Character
     }
     for (const weapon of weapons(c)) {
       weapon.pairedItem = itemEntry.id;
-      // A v2 row keeps its own rules.
+      // A row keeps its own rules.
       if (weapon.automation && Object.hasOwn(weapon.automation, "rules")) continue;
-      // Task G3g: a v2 catalog weapon carries its own rules (including the tokenLight rule), never the v1 keys. Task M2: a v1 row
-      // that only repeats the catalog's light takes the catalog copy; any other v1 row converts as a whole (a stored copy), so
-      // paired gear always comes out v2. A row that cannot convert keeps its data and runs nowhere (reported by the sheet).
-      if (weaponEntry.automation && Object.hasOwn(weaponEntry.automation, "rules")) {
-        if (carriesOnlyCatalogLight(weapon.automation, weaponEntry.automation)) weapon.automation = structuredClone(weaponEntry.automation);
-        else convertStoredRow(weapon as unknown as Parameters<typeof convertStoredRow>[0], 'weapons');
-      }
+      // A row without automation takes the catalog copy (including its tokenLight rule). A row whose automation is not a rule
+      // block keeps its data and runs nowhere (the sheet reports it).
+      if (weaponEntry.automation && Object.hasOwn(weaponEntry.automation, "rules") && blankAutomation(weapon.automation))
+        weapon.automation = structuredClone(weaponEntry.automation);
     }
     left = held - target;
     for (const list of [c.carriedWeapons, c.activeWeapons]) {

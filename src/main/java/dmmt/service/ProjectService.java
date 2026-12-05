@@ -12,7 +12,10 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +23,11 @@ import java.util.UUID;
 public class ProjectService
 {
     private static final Log LOG = Log.of(ProjectService.class);
+    /**
+     * Guards reading and replacing map files (single maps and levels). On Windows a file that is open for reading cannot
+     * be replaced, so a save waits for a read in progress instead of failing.
+     */
+    private static final Object MAP_FILES = new Object();
     private final ObjectMapper objectMapper = JsonMappers.create()
                                                          .enable(SerializationFeature.INDENT_OUTPUT)
                                                          .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
@@ -35,7 +43,7 @@ public class ProjectService
     {
         try
         {
-            JsonNode node = objectMapper.readTree(projectFile.toFile()).path("map").path("originalFileName");
+            JsonNode node = objectMapper.readTree(readMapFile(projectFile)).path("map").path("originalFileName");
             return node.isTextual() && !node.asText().isBlank() ? Optional.of(node.asText()) : Optional.empty();
         }
         catch (IOException | RuntimeException ex)
@@ -52,7 +60,7 @@ public class ProjectService
         DmProject project;
         try
         {
-            json = objectMapper.readTree(projectFile.toFile());
+            json = objectMapper.readTree(readMapFile(projectFile));
             project = objectMapper.treeToValue(json, DmProject.class);
         }
         catch (IOException | RuntimeException ex)
@@ -87,11 +95,11 @@ public class ProjectService
     {
         try
         {
-            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+            byte[] digest = MessageDigest.getInstance("SHA-256")
                                                        .digest(objectMapper.writeValueAsBytes(project));
-            return java.util.HexFormat.of().formatHex(digest);
+            return HexFormat.of().formatHex(digest);
         }
-        catch (java.security.NoSuchAlgorithmException ex)
+        catch (NoSuchAlgorithmException ex)
         {
             throw new IllegalStateException(ex);
         }
@@ -132,7 +140,7 @@ public class ProjectService
             DmProject stored = objectMapper.convertValue(project, DmProject.class);
             for (var token : stored.getTokenDefinitions().values())
                 TokenAssets.write(token, projectFile.toAbsolutePath().getParent(), "assets\\tokens");
-            objectMapper.writeValue(projectFile.toFile(), stored);
+            writeMapFile(projectFile, objectMapper.writeValueAsBytes(stored));
         }
         try
         {
@@ -145,11 +153,61 @@ public class ProjectService
     }
 
     /**
-     * Indexes legacy files without migrating their content or copying assets.
+     * Reads a map file fully into memory under {@link #MAP_FILES}; parsing happens afterwards, so a read on a background
+     * thread (the adjacent-level prefetch, previews, the library's tag scan) never holds the file while a save replaces
+     * it.
+     */
+    static byte[] readMapFile(Path mapFile) throws IOException
+    {
+        synchronized (MAP_FILES)
+        {
+            return Files.readAllBytes(mapFile);
+        }
+    }
+
+    /**
+     * Moves {@code source} over the map file {@code target} under {@link #MAP_FILES}, so the move waits for a read in
+     * progress instead of failing.
+     */
+    static void moveMapFile(Path source, Path target) throws IOException
+    {
+        synchronized (MAP_FILES)
+        {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /**
+     * Replaces a map file atomically: the content goes to a temporary file {@code <name>.*.tmp} beside it, which is moved
+     * over the map file under {@link #MAP_FILES}. A reader finds either the old or the new content, never a truncated
+     * file, and a crash mid-save leaves the old file intact.
+     */
+    private static void writeMapFile(Path mapFile, byte[] bytes) throws IOException
+    {
+        Path parent = mapFile.toAbsolutePath().getParent();
+        Files.createDirectories(parent);
+        Path temporary = Files.createTempFile(parent, mapFile.getFileName() + ".", ".tmp");
+        try
+        {
+            Files.write(temporary, bytes);
+            synchronized (MAP_FILES)
+            {
+                AtomicFiles.replace(temporary, mapFile);
+            }
+        }
+        finally
+        {
+            Files.deleteIfExists(temporary);
+        }
+    }
+
+    /**
+     * Returns the map file's id. A legacy file without a valid id gets a new one, stored by replacing the file atomically
+     * ({@link #writeMapFile}); its content is not migrated and no assets are copied.
      */
     public synchronized String ensureId(Path mapFile) throws IOException
     {
-        JsonNode json = objectMapper.readTree(mapFile.toFile());
+        JsonNode json = objectMapper.readTree(readMapFile(mapFile));
         if (!(json instanceof ObjectNode object))
         {
             throw new IOException("The map must contain a JSON object.");
@@ -160,16 +218,7 @@ public class ProjectService
             id = UUID.randomUUID().toString();
             LOG.info("Assigning new id {} to legacy map {}", id, mapFile);
             object.put("id", id);
-            Path staging = mapFile.resolveSibling(mapFile.getFileName() + ".identity");
-            try
-            {
-                objectMapper.writeValue(staging.toFile(), object);
-                Files.move(staging, mapFile, StandardCopyOption.REPLACE_EXISTING);
-            }
-            finally
-            {
-                Files.deleteIfExists(staging);
-            }
+            writeMapFile(mapFile, objectMapper.writeValueAsBytes(object));
         }
         return id;
     }

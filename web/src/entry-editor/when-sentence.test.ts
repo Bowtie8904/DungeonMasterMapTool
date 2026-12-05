@@ -1,7 +1,7 @@
-// Task CE7: the "When" part reads as a sentence with dropdowns in it, one per kind of behaviour; every trigger field stays
+// The "When" part reads as a sentence with dropdowns in it, one per kind of behaviour; every trigger field stays
 // reachable (in the sentence or under "More settings"), and changing a dropdown in the sentence writes the trigger.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installFakeDom, type FakeElement } from '../automation-v2/test-dom';
+import { installFakeDom, type FakeElement } from '../test-support/fake-dom';
 import { automationTab } from './automation-tab';
 import { TRIGGERS } from './descriptors';
 import { EntryModel } from './model';
@@ -26,7 +26,7 @@ function read(node: FakeElement): string {
   return node.children.map(child => typeof child === 'string' ? child : read(child)).join('');
 }
 
-describe('CE7 "When" sentence', () => {
+describe('"When" sentence', () => {
   beforeEach(() => { installFakeDom(); });
   afterEach(() => { vi.unstubAllGlobals(); });
 

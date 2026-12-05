@@ -1,18 +1,20 @@
 package dmmt.remote;
 
+import dmmt.handout.HandoutSnapshot;
 import dmmt.log.Log;
-import dmmt.ui.HandoutWindow;
-
-import java.io.IOException;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.Map;
-import java.util.LinkedHashMap;
-
 import javafx.scene.image.Image;
 
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
@@ -41,7 +43,7 @@ public final class RemoteHandoutLink implements AutoCloseable
     private final RemoteHandouts.Artwork artwork;
     private final Executor worker;
     private final Executor dispatcher;
-    private final Consumer<HandoutWindow.Snapshot> display;
+    private final Consumer<HandoutSnapshot> display;
     private final BiConsumer<Boolean, String> status;
     private final Consumer<String> errors;
     private RemoteHandouts.State displayed;
@@ -51,7 +53,7 @@ public final class RemoteHandoutLink implements AutoCloseable
     private boolean closed;
     private boolean resync;
     private RemoteHandouts.State failedState;
-    private HandoutWindow.Snapshot displayedSnapshot;
+    private HandoutSnapshot displayedSnapshot;
     private boolean baseline;
     private BiConsumer<RemoteHandouts.Library, Map<String, Image>> displayLibrary = (library, images) -> {
     };
@@ -81,7 +83,7 @@ public final class RemoteHandoutLink implements AutoCloseable
     }
 
     public RemoteHandoutLink(Connection connection, RemoteAssetStore store, RemoteHandouts.Artwork artwork,
-                             Executor worker, Executor dispatcher, Consumer<HandoutWindow.Snapshot> display,
+                             Executor worker, Executor dispatcher, Consumer<HandoutSnapshot> display,
                              BiConsumer<Boolean, String> status, Consumer<String> errors)
     {
         this.connection = Objects.requireNonNull(connection);
@@ -147,15 +149,15 @@ public final class RemoteHandoutLink implements AutoCloseable
         tick();
     }
 
-    public void changed(HandoutWindow.Snapshot snapshot)
+    public void changed(HandoutSnapshot snapshot)
     {
         upload(() -> artwork.publish(snapshot));
     }
 
-    public void pasteFiles(java.util.List<java.nio.file.Path> files)
+    public void pasteFiles(List<Path> files)
     {
         requireOwner();
-        var paths = java.util.List.copyOf(files);
+        var paths = List.copyOf(files);
         var base = displayedSnapshot;
         upload(() -> artwork.publish(artwork.appendFiles(base, paths)));
     }
@@ -317,11 +319,11 @@ public final class RemoteHandoutLink implements AutoCloseable
                 }
                 catch (IOException failure)
                 {
-                    throw new java.util.concurrent.CompletionException(failure);
+                    throw new CompletionException(failure);
                 }
             }, worker);
         }
-        catch (java.util.concurrent.RejectedExecutionException rejected)
+        catch (RejectedExecutionException rejected)
         {
             return CompletableFuture.failedFuture(rejected);
         }

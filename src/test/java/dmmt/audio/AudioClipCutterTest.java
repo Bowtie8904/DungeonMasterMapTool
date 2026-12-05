@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Cutting standalone clips out of a long recording (3.35.3). */
+/** Cutting standalone clips out of a long recording. */
 class AudioClipCutterTest {
     @TempDir
     Path dir;

@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** P3 carried items: sheet data errors surface as evaluation diagnostics with code {@code value}, never as crashes. */
+/** Carried items: sheet data errors surface as evaluation diagnostics with code {@code value}, never as crashes. */
 class HostSheetDataErrorsTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -79,8 +79,8 @@ class HostSheetDataErrorsTest {
     void foldReportsMalformedSheetDataAsTheSourceProblem() throws Exception {
         ObjectNode sheet = (ObjectNode) heroSheet().deepCopy();
         sheet.with("hope").remove("on");
-        // The shared hero's Companion declaration (a v2 source without an instance ID here) is not part of this check.
-        for (JsonNode row : sheet.path("features")) if ("Companion".equals(row.path("name").asText())) ((ObjectNode) row).remove("automation");
+        // The shared hero's companion declaration (a v2 source without an instance ID here) is not part of this check.
+        for (JsonNode row : sheet.path("features")) if ("Test Companion".equals(row.path("name").asText())) ((ObjectNode) row).remove("automation");
         ObjectNode feature = sheet.withArray("features").addObject().put("name", "Hopeful").put("instanceId", "feat-900");
         feature.set("automation", JSON.readTree("""
                 {"rules":[{"id":"hope","trigger":{"type":"passive"},

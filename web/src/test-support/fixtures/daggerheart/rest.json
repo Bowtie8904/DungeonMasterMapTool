@@ -1,0 +1,205 @@
+{
+ "unlistedAncestry": {
+  "rules": [
+   {
+    "id": "action-meditate",
+    "label": "Custom ritual",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "button": "Custom ritual"
+    }
+   },
+   {
+    "id": "rest-config",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "extraMoves": 1,
+      "longMovesInShort": true
+     }
+    ]
+   },
+   {
+    "id": "rest-heal",
+    "label": "Custom recovery",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "button": "Custom recovery"
+    }
+   }
+  ]
+ },
+ "homebrew": {
+  "rules": [
+   {
+    "id": "action-first",
+    "label": "First",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "button": "First"
+    }
+   },
+   {
+    "id": "action-second",
+    "label": "Second",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "button": "Second"
+    }
+   },
+   {
+    "id": "action-long",
+    "label": "Long only",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "long"
+     }
+    ],
+    "texts": {
+     "button": "Long only"
+    }
+   }
+  ]
+ },
+ "recoveryRitual": {
+  "rules": [
+   {
+    "id": "action-heal",
+    "label": "Recover",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     }
+    ],
+    "texts": {
+     "button": "Recover"
+    }
+   }
+  ]
+ },
+ "favor": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "favor",
+      "label": "Favor",
+      "initial": 3,
+      "pool": "favor"
+     }
+    ]
+   },
+   {
+    "id": "action-tribute",
+    "label": "Downtime tribute",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "favor"
+      },
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "button": "Downtime tribute"
+    }
+   }
+  ]
+ }
+}

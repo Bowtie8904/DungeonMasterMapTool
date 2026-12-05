@@ -1,0 +1,68 @@
+[ {
+  "step" : "short rest",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "ok" : true
+  }
+}, {
+  "step" : "short rest",
+  "player" : [ {
+    "type" : "sheetChanged",
+    "actorId" : "rester",
+    "version" : "<id-1>"
+  }, {
+    "type" : "linkedActors",
+    "full" : true,
+    "actors" : [ {
+      "id" : "rester",
+      "name" : "Bram",
+      "level" : 1,
+      "hp" : {
+        "on" : 4,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 1,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 2,
+        "slots" : 6
+      },
+      "armorTrack" : {
+        "on" : 0,
+        "slots" : 3
+      },
+      "permanentHp" : 0,
+      "effects" : [ ],
+      "lockedHp" : 0,
+      "spentUses" : [ ]
+    } ],
+    "removed" : [ ]
+  }, {
+    "id" : "<id-2>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-3>",
+    "from" : "Bram",
+    "text" : "Bram takes a short rest.",
+    "actorId" : "rester"
+  } ],
+  "dm" : [ {
+    "id" : "<id-2>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-3>",
+    "from" : "Bram",
+    "text" : "Bram takes a short rest.",
+    "actorId" : "rester"
+  } ]
+}, {
+  "step" : "unknown feature",
+  "status" : 400,
+  "contentType" : "application/json",
+  "body" : {
+    "error" : "Feature not found on the source character."
+  }
+} ]

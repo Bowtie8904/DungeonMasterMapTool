@@ -1,5 +1,7 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
+import dmmt.testkit.Fx;
 import com.sun.jna.Memory;
 import com.sun.jna.Native;
 import com.sun.jna.Pointer;
@@ -13,8 +15,7 @@ import com.sun.jna.platform.win32.WinDef.WPARAM;
 import com.sun.jna.platform.win32.WinNT.HRESULT;
 import com.sun.jna.ptr.PointerByReference;
 import com.sun.jna.win32.StdCallLibrary;
-import dmmt.DungeonMasterMapToolApplication;
-import dmmt.FxTestSupport;
+import dmmt.app.DungeonMasterMapToolApplication;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.layout.StackPane;
@@ -43,7 +44,7 @@ class WindowsPlayerWindowTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
@@ -56,11 +57,14 @@ class WindowsPlayerWindowTest {
             var primaryField = DungeonMasterMapToolApplication.class.getDeclaredField("primaryStage");
             primaryField.setAccessible(true);
             primaryField.set(app, dm);
-            var playerField = DungeonMasterMapToolApplication.class.getDeclaredField("playerStage");
+            var windowField = DungeonMasterMapToolApplication.class.getDeclaredField("playerWindow");
+            windowField.setAccessible(true);
+            Object playerWindow = windowField.get(app);
+            var playerField = playerWindow.getClass().getDeclaredField("playerStage");
             playerField.setAccessible(true);
-            var open = DungeonMasterMapToolApplication.class.getDeclaredMethod("openPlayerWindow");
+            var open = playerWindow.getClass().getDeclaredMethod("openPlayerWindow");
             open.setAccessible(true);
-            var close = DungeonMasterMapToolApplication.class.getDeclaredMethod("closePlayerWindow");
+            var close = playerWindow.getClass().getDeclaredMethod("closePlayerWindow");
             close.setAccessible(true);
             try {
                 dm.show();
@@ -69,8 +73,8 @@ class WindowsPlayerWindowTest {
                 long dmSmall = iconHandle(dmWindow, 0);
                 long dmLarge = iconHandle(dmWindow, 1);
                 for (int i = 0; i < 2; i++) {
-                    open.invoke(app);
-                    Stage player = (Stage) playerField.get(app);
+                    open.invoke(playerWindow);
+                    Stage player = (Stage) playerField.get(playerWindow);
                     HWND window = WindowsPlayerWindow.findWindow(player);
                     assertEquals(WindowsPlayerWindow.PLAYER_APP_ID, readAppId(window));
                     assertNotEquals(0, iconHandle(window, 0), "Native small icon must be installed");
@@ -99,12 +103,12 @@ class WindowsPlayerWindowTest {
                     assertTrue(player.isShowing());
                     assertFalse(player.isIconified());
                     dm.setIconified(false);
-                    close.invoke(app);
+                    close.invoke(playerWindow);
                     assertTrue(cleaned.get());
                 }
                 return null;
             } finally {
-                close.invoke(app);
+                close.invoke(playerWindow);
                 dm.close();
             }
         });

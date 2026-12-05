@@ -1,5 +1,6 @@
 package dmmt.remote;
 
+import dmmt.log.Log;
 import java.io.IOException;
 import java.net.SocketTimeoutException;
 import java.util.Objects;
@@ -14,7 +15,7 @@ import java.util.concurrent.TimeoutException;
 
 /** Bounded worker-to-owner handoff. The executor must serialize on the application's owning thread. */
 public final class RemoteOwnerDispatch {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(RemoteOwnerDispatch.class);
+    private static final Log LOG = Log.of(RemoteOwnerDispatch.class);
     private final Executor executor;
     private final int timeoutMillis;
 

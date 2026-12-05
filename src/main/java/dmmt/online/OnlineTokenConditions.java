@@ -1,25 +1,20 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.model.DmProject;
+import dmmt.model.TokenConditionIcons;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Set;
 
 public final class OnlineTokenConditions {
-    public static final String DEFAULT_CUSTOM_ICON_ID = "cond_bleeding";
-    private static final java.util.List<String> ICON_IDS = java.util.List.of(
-            "cond_bleeding", "cond_blessed", "cond_blinded", "cond_burning", "cond_charmed",
-            "cond_concentrating", "cond_dead", "cond_deafened", "cond_exhaustion", "cond_frightened",
-            "cond_grappled", "cond_hasted", "cond_hidden", "cond_incapacitated", "cond_invisible",
-            "cond_paralyzed", "cond_petrified", "cond_poisoned", "cond_prone", "cond_raging",
-            "cond_restrained", "cond_slowed", "cond_stunned", "cond_unconscious");
-    private static final java.util.Set<String> BUILT_IN_ICON_IDS =
-            java.util.Set.of("cond_invisible", "cond_restrained", "cond_concentrating");
-    private static final java.util.Set<String> CUSTOM_ICON_IDS = ICON_IDS.stream()
-            .filter(iconId -> !BUILT_IN_ICON_IDS.contains(iconId))
-            .collect(java.util.stream.Collectors.toUnmodifiableSet());
     public static final String FULL_STRESS_EFFECT_ID = "full-stress:vulnerable";
     /**
-     * Task TX4: an effect that makes its holder Vulnerable without a token condition (a hand-added one) says so with this field; the
-     * effect's shown name is never read to decide it ({@link #markLegacyVulnerable} reads it for effects stored before only).
+     * An effect that makes its holder Vulnerable without a token condition (a hand-added one) says so with this field; the
+     * effect's shown name is never read to decide it ({@link #markLegacyVulnerable} reads it for older effects only).
      */
     public static final String VULNERABLE_FIELD = "vulnerable";
     public static final String HIDDEN_TEXT = "Any rolls against a Hidden creature have disadvantage. After an adversary moves to where they would see you, you move into their line of sight, or you make an attack, you are no longer Hidden.";
@@ -30,7 +25,7 @@ public final class OnlineTokenConditions {
     }
 
     public static String validationProblem(String type, String name) {
-        if (type == null || !java.util.Set.of("hidden", "restrained", "vulnerable", "custom").contains(type)) {
+        if (type == null || !Set.of("hidden", "restrained", "vulnerable", "custom").contains(type)) {
             return "Choose a supported condition.";
         }
         String normalized = name == null ? "" : name.trim();
@@ -44,24 +39,9 @@ public final class OnlineTokenConditions {
         return null;
     }
 
-    public static java.util.List<String> customIconIds() {
-        return ICON_IDS.stream().filter(CUSTOM_ICON_IDS::contains).toList();
-    }
-
-    public static String iconId(String type, String requestedIconId) {
-        return switch (type == null ? "" : type) {
-            case "hidden" -> "cond_invisible";
-            case "restrained" -> "cond_restrained";
-            case "vulnerable" -> "cond_concentrating";
-            case "custom" -> requestedIconId != null && CUSTOM_ICON_IDS.contains(requestedIconId)
-                    ? requestedIconId : DEFAULT_CUSTOM_ICON_ID;
-            default -> DEFAULT_CUSTOM_ICON_ID;
-        };
-    }
-
     public static String iconValidationProblem(String type, String iconId) {
         if ("custom".equals(type) && iconId != null && !iconId.isBlank()
-                && !CUSTOM_ICON_IDS.contains(iconId)) {
+                && !TokenConditionIcons.isCustom(iconId)) {
             return "Choose an available custom condition icon.";
         }
         String builtInIconId = switch (type == null ? "" : type) {
@@ -102,7 +82,7 @@ public final class OnlineTokenConditions {
         effect.put("kind", "hidden".equals(condition.getType()) ? "buff" : "debuff");
         effect.put("text", description(condition.getType()));
         effect.putObject("onlineCondition").put("tokenId", tokenId).put("id", condition.getId())
-                .put("iconId", iconId(condition.getType(), condition.getIconId()));
+                .put("iconId", TokenConditionIcons.iconId(condition.getType(), condition.getIconId()));
         return effect;
     }
 
@@ -115,7 +95,7 @@ public final class OnlineTokenConditions {
         if (!effects.isMissingNode() && !effects.isArray()) {
             throw new IllegalArgumentException("The character sheet effects must be a list.");
         }
-        if (effects instanceof com.fasterxml.jackson.databind.node.ArrayNode list) {
+        if (effects instanceof ArrayNode list) {
             for (int i = list.size() - 1; i >= 0; i--) {
                 var entry = list.get(i);
                 if (!full && isFullStressEffect(entry)) list.remove(i);
@@ -125,7 +105,7 @@ public final class OnlineTokenConditions {
                 if (isFullStressEffect(entry) || matchesActorEffect(entry, "vulnerable") || entry.path(VULNERABLE_FIELD).asBoolean()) return;
             }
         } else if (!full) return;
-        var list = effects instanceof com.fasterxml.jackson.databind.node.ArrayNode array
+        var list = effects instanceof ArrayNode array
                 ? array : sheet.putArray("effects");
         var entry = effect(sheet.objectNode(), "", new DmProject.TokenCondition("vulnerable", "vulnerable", "Vulnerable"));
         entry.put("id", FULL_STRESS_EFFECT_ID).put("appliedByFullStress", true);
@@ -133,8 +113,8 @@ public final class OnlineTokenConditions {
     }
 
     /**
-     * Task TX4, legacy read (sheets stored before it): an effect named Vulnerable that is neither a token condition nor the full-Stress
-     * one is marked {@link #VULNERABLE_FIELD}, so full Stress keeps it as the character's Vulnerable as before.
+     * Legacy read (older sheets): an effect named Vulnerable that is neither a token condition nor the full-Stress
+     * one is marked {@link #VULNERABLE_FIELD}, so full Stress keeps it as the character's Vulnerable.
      */
     public static void markLegacyVulnerable(ObjectNode sheet) {
         for (var entry : sheet.path("effects"))
@@ -143,23 +123,23 @@ public final class OnlineTokenConditions {
                 effect.put(VULNERABLE_FIELD, true);
     }
 
-    private static boolean isFullStressEffect(com.fasterxml.jackson.databind.JsonNode effect) {
+    private static boolean isFullStressEffect(JsonNode effect) {
         return FULL_STRESS_EFFECT_ID.equals(effect.path("id").asText())
                 || effect.path("appliedByFullStress").asBoolean();
     }
 
-    public static boolean matchesEffect(com.fasterxml.jackson.databind.JsonNode effect, String tokenId, String conditionId) {
+    public static boolean matchesEffect(JsonNode effect, String tokenId, String conditionId) {
         return effect != null && effect.path("onlineCondition").path("tokenId").asText().equals(tokenId)
                 && effect.path("onlineCondition").path("id").asText().equals(conditionId);
     }
 
-    public static boolean matchesActorEffect(com.fasterxml.jackson.databind.JsonNode effect, String conditionId) {
+    public static boolean matchesActorEffect(JsonNode effect, String conditionId) {
         return effect != null && effect.path("onlineCondition").isObject()
                 && effect.path("onlineCondition").path("id").asText().equals(conditionId);
     }
 
-    public static java.util.List<DmProject.TokenCondition> actorConditions(com.fasterxml.jackson.databind.JsonNode sheet) {
-        var conditions = new java.util.LinkedHashMap<String, DmProject.TokenCondition>();
+    public static List<DmProject.TokenCondition> actorConditions(JsonNode sheet) {
+        var conditions = new LinkedHashMap<String, DmProject.TokenCondition>();
         for (var effect : sheet.path("effects")) {
             var link = effect.path("onlineCondition");
             if (!link.isObject()) continue;
@@ -171,8 +151,8 @@ public final class OnlineTokenConditions {
             }
             String iconId = link.path("iconId").asText(null);
             conditions.putIfAbsent(id, new DmProject.TokenCondition(id, type, name,
-                    OnlineTokenConditions.iconId(type, iconId)));
+                    TokenConditionIcons.iconId(type, iconId)));
         }
-        return new java.util.ArrayList<>(conditions.values());
+        return new ArrayList<>(conditions.values());
     }
 }

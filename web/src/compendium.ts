@@ -1,4 +1,4 @@
-import { el } from './login';
+import { el } from './core/dom';
 import { iconButton } from './icons';
 import { itemName } from './item-artwork';
 import { pickActor } from './actor-picker';

@@ -147,6 +147,39 @@ class MultiLevelServiceTest {
         assertEquals(id, library.resolveApiMap(id).orElseThrow().id());
     }
 
+    @Test
+    void manifestSavesSucceedWhileAnotherThreadReadsTheManifest() throws Exception {
+        Path file = createTower().manifestFile();
+        MultiLevelManifest manifest = service.loadManifest(file);
+        var stop = new java.util.concurrent.atomic.AtomicBoolean();
+        var readFailure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+        var reads = new java.util.concurrent.atomic.AtomicInteger();
+        Thread reader = new Thread(() -> {
+            while (!stop.get()) {
+                try {
+                    assertEquals(2, service.loadManifest(file).getLevels().size());
+                    reads.incrementAndGet();
+                } catch (Throwable failure) {
+                    readFailure.set(failure);
+                    return;
+                }
+            }
+        }, "manifest-reader");
+        reader.start();
+        try {
+            for (int i = 0; i < 300; i++) {
+                manifest.setCurrentLevelId(manifest.getLevels().get(i % 2).getId());
+                service.saveManifest(file, manifest);
+            }
+        } finally {
+            stop.set(true);
+            reader.join(10_000);
+        }
+        assertNull(readFailure.get(), () -> "A concurrent manifest read failed: " + readFailure.get());
+        assertTrue(reads.get() > 0);
+        assertEquals(manifest.getLevels().get(1).getId(), service.loadManifest(file).getCurrentLevelId());
+    }
+
     @TempDir
     Path tempDir;
 

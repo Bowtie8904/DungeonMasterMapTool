@@ -1,9 +1,9 @@
-// Task CE4: every word of the entry editor's screens (list, Basics, Automation, checks, saving), in one place so wording changes
-// (CE7) and searches find them. The words for the format itself (steps, fields, triggers) live in descriptors.ts and for formulas in
+// Every word of the entry editor's screens (list, Basics, Automation, checks, saving), in one place so wording changes
+// and searches find them. The words for the format itself (steps, fields, triggers) live in descriptors.ts and for formulas in
 // expression-words.ts. These are editor chrome only: what players see lives in the catalogs and texts.json, never here.
 // `{x}` placeholders are filled by the screens.
 
-import type { Trigger } from '../automation-v2/schema';
+import type { Trigger } from '../automation/schema';
 
 export const EDITOR_WORDS = {
   title: 'Entry editor',
@@ -225,7 +225,7 @@ export const EDITOR_WORDS = {
 } as const;
 
 /**
- * Task CE7: the "When" part read as a sentence with dropdowns in it (mockup Automation.html), one per kind of behaviour. `{field}`
+ * The "When" part read as a sentence with dropdowns in it (mockup Automation.html), one per kind of behaviour. `{field}`
  * is that trigger field's control; fields a sentence does not name, and rare ones, are under "More settings". `options` words a
  * dropdown's choices to fit the sentence (the values are the descriptors'); `toggles` is the text next to a tick box.
  */
@@ -284,13 +284,13 @@ export const BEHAVIOUR_KINDS: ReadonlyArray<{ type: Trigger['type']; name: strin
 ];
 
 /**
- * "+ Add a behaviour" shortcut for a usage limit (user, 2026-12-04; in the approved mockup): an always-on behaviour holding one
+ * "+ Add a behaviour" shortcut for a usage limit: an always-on behaviour holding one
  * "Uses per …" step, once per long rest by default (rest, short rest, long rest, scene and session can be picked).
  */
 export const LIMIT_BEHAVIOUR = { name: 'Limited uses', example: 'e.g. once per long rest, twice per scene, once per session' } as const;
 
 /**
- * Task CE7 (user, 2026-12-04): "+ Add a behaviour" › "Start from a common pattern": a behaviour with its steps already in place
+ * "+ Add a behaviour" › "Start from a common pattern": a behaviour with its steps already in place
  * (presets.ts), named and explained here. Only the presets that would be valid here are offered.
  */
 export const PRESET_WORDS = {
@@ -391,6 +391,8 @@ export const BASICS_FIELDS: Readonly<Record<string, readonly BasicsField[]>> = {
   ],
   items: [
     { path: ['rarity'], label: 'Rarity', kind: 'select', options: RARITIES },
+    { path: ['startingKit'], label: 'Part of the starting kit', kind: 'toggle',
+      help: 'Every new character from the Character Mancer gets one.' },
     { path: ['pairedWeapon'], label: 'Linked weapon', kind: 'link', link: 'weapons',
       help: 'Each one the character owns also gives them this weapon to equip.' },
   ],
@@ -409,7 +411,7 @@ export const BASICS_FIELDS: Readonly<Record<string, readonly BasicsField[]>> = {
   transformations: [],
 };
 
-/** The rolls the "Test it" tab can make, in words (task CE5). */
+/** The rolls the "Test it" tab can make, in words. */
 export type SituationId = 'action' | 'attack' | 'weaponDamage' | 'spellcast' | 'spellDamage' | 'reaction';
 export const SITUATIONS: Readonly<Record<SituationId, string>> = {
   action: 'An action roll',
@@ -421,7 +423,7 @@ export const SITUATIONS: Readonly<Record<SituationId, string>> = {
 };
 
 /**
- * Task CE5: the words of the "Test it" tab and of its step-by-step list. The player texts it shows (buttons, options, reports, roll
+ * The words of the "Test it" tab and of its step-by-step list. The player texts it shows (buttons, options, reports, roll
  * labels) come from the entry and texts.json, as on the sheet; these are the tab's own words.
  */
 export const TEST_WORDS = {
@@ -665,7 +667,7 @@ export function words(template: string, values: Record<string, string | number> 
 }
 
 /**
- * Task CE7: adding, renaming, moving and removing an entry's features and spells (Basics, parts.ts). A new part's name and text are
+ * Adding, renaming, moving and removing an entry's features and spells (Basics, parts.ts). A new part's name and text are
  * written by the GM: nothing here is ever put into the entry.
  */
 export const PART_WORDS = {

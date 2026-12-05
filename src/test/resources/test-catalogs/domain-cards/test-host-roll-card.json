@@ -1,0 +1,107 @@
+{
+ "id": "test-host-roll-card",
+ "name": "Test Host Roll Card",
+ "cardType": "Spell",
+ "domain": "Valor",
+ "level": 4,
+ "recall": 1,
+ "text": "Once per long rest, take any amount of GM Fear; the host rolls a d6 of damage per Fear taken.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Host Roll Card",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Test: Fear taken",
+      "min": 0,
+      "max": {
+       "expr": "gm.fear"
+      },
+      "maxLimit": 1000,
+      "as": "taken",
+      "submit": "Test: take and roll",
+      "unavailable": "Test: not enough Fear"
+     },
+     {
+      "type": "changeFear",
+      "operation": "clear",
+      "amount": {
+       "expr": "results.taken"
+      }
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.taken > 0"
+      },
+      "then": [
+       {
+        "type": "requestChatRoll",
+        "label": "Test host damage",
+        "count": {
+         "expr": "results.taken"
+        },
+        "sides": 6,
+        "damage": "physical",
+        "host": true,
+        "consequence": "Test: took {taken} Fear, {fear} left, damage {result}.",
+        "values": {
+         "taken": {
+          "expr": "results.taken"
+         }
+        }
+       }
+      ],
+      "else": [
+       {
+        "type": "report",
+        "text": "Test: took no Fear, {remaining} left.",
+        "values": {
+         "remaining": {
+          "expr": "gm.fear"
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test: no damage."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Test Host Roll Card",
+     "chatButton": "Test Host Roll Card",
+     "roll": "Test Host Roll Card",
+     "reportTitle": "Test Host Roll Card"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   }
+  ]
+ }
+}

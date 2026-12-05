@@ -1,11 +1,11 @@
-// Task CE7: "Start from a common pattern" (presets.ts) and the "Whose" dropdown of character fields (expressions.ts
+// "Start from a common pattern" (presets.ts) and the "Whose" dropdown of character fields (expressions.ts
 // `parseCharacter`, field-controls.ts `characterControl`): every preset in every category and nesting it is offered in builds a
 // valid behaviour with its texts prefilled, a preset that is not offered really does not validate, character formulas round-trip
-// over the whole maintained catalog, and the user's case (A Soldier's Bond) is built with normal-view controls only.
+// over the test catalogs, and a user's case (Test Bond Card, modelled on a card a user built) is built with normal-view controls only.
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CATEGORIES, type Category, type Rule } from '../automation-v2/schema';
-import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../automation-v2/test-dom';
+import { CATEGORIES, type Category, type Rule } from '../automation/schema';
+import { installFakeDom, openDialog, settle, type FakeDom, type FakeElement } from '../test-support/fake-dom';
 import { entryChecks, validateEntry } from './checks';
 import { buildCharacter, buildCharacterList, parseCharacter, parseCharacterList } from './expressions';
 import { EntryEditor } from './entry-editor';
@@ -13,11 +13,12 @@ import { automationSources, childPointer, EntryModel, getAt, nestedTextNames } f
 import { requiredTextFields } from './player-texts';
 import { addPreset, PRESETS, presetFits, type PresetId } from './presets';
 import { summaryLines, summaryNames } from './summary';
-import { CATALOG_ROOT, catalogFiles, stepsIn, type CatalogFile } from './test-catalog';
+import type { EntryFile as CatalogFile } from '../test-support/catalog-rules';
+import { TEST_CATALOG_ROOT as CATALOG_ROOT, testCatalogFiles as catalogFiles } from '../test-support/test-catalogs';
 import type { EditorHttp } from './host-api';
+import { isObject } from '../core/util/json';
 
 type Json = Record<string, unknown>;
-const isObject = (value: unknown): value is Json => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** The step types of each preset, in order (nested steps of a "For each…" in brackets). */
 const SHAPES: Record<PresetId, unknown[]> = {
@@ -65,7 +66,7 @@ function places(category: Category): Place[] {
   return [top(files[0]), ...bare && bare !== files[0] ? [top(bare)] : [], nestedPlace(withNested)];
 }
 
-describe('CE7 presets', () => {
+describe('presets', () => {
   it('builds a valid behaviour with prefilled texts wherever a preset is offered, and offered only where it validates', () => {
     const offered: Record<string, string[]> = {};
     let built = 0;
@@ -101,8 +102,9 @@ describe('CE7 presets', () => {
       }
     }
     expect(problems).toEqual([]);
-    expect(built).toBeGreaterThan(100);
-    expect(refused).toBeGreaterThan(10);
+    // Both paths run: presets offered and built, and presets refused where they would not validate.
+    expect(built).toBeGreaterThan(0);
+    expect(refused).toBeGreaterThan(0);
     // "Potion or consumable" uses up the item: only an item's or consumable's own behaviours; everything else fits everywhere.
     for (const [label, list] of Object.entries(offered)) {
       const inventory = /^(items|consumables)\//.test(label) && !label.includes('/effect/');
@@ -142,8 +144,8 @@ describe('CE7 presets', () => {
   });
 });
 
-describe('CE7 Whose: character formulas', () => {
-  it('reads and builds back every maintained target and "For each" list exactly; anything else stays custom and untouched', () => {
+describe('Whose: character formulas', () => {
+  it('reads and builds back every catalog target and "For each" list exactly; anything else stays custom and untouched', () => {
     const counts = { you: 0, picked: 0, each: 0, custom: 0, lists: 0, listsPicked: 0, listsCustom: 0 };
     const problems: string[] = [];
     for (const file of catalogFiles()) {
@@ -168,11 +170,12 @@ describe('CE7 Whose: character formulas', () => {
       visit(file.entry, '');
     }
     expect(problems).toEqual([]);
-    expect(counts.each).toBeGreaterThan(30);
-    expect(counts.custom).toBeGreaterThan(0);
-    expect(counts.listsPicked).toBeGreaterThan(30);
+    // Every choice of the dropdown is read from a catalog step (test-character-targets-card); a custom target is in the next test.
+    expect(counts.you).toBeGreaterThan(0);
+    expect(counts.picked).toBeGreaterThan(0);
+    expect(counts.each).toBeGreaterThan(0);
+    expect(counts.listsPicked).toBeGreaterThan(0);
     expect(counts.listsCustom).toBeGreaterThan(0);
-    console.log('CE7 character round trip', JSON.stringify(counts));
   });
 
   it('parses and builds each choice, in both stored forms', () => {
@@ -193,7 +196,7 @@ describe('CE7 Whose: character formulas', () => {
 
 // ------------------------------------------------------------------------------------------------------------ the screens
 
-const SOLDIERS_BOND_FILE = `${CATALOG_ROOT}domain-cards/a-soldiers-bond.json`;
+const SOLDIERS_BOND_FILE = `${CATALOG_ROOT}domain-cards/test-bond-card.json`;
 const SOLDIERS_BOND_TEXT = readFileSync(SOLDIERS_BOND_FILE, 'utf8');
 /**
  * The card as the user started it: the catalog file without its automation. The user built the card's automation with these
@@ -221,7 +224,7 @@ async function choose(node: FakeElement, value: string): Promise<void> { node.va
 const optionLabels = (node: FakeElement) => node.all().filter(item => item.tag === 'option').map(item => item.text());
 const inMoreSettings = (node: FakeElement) => { for (let at: FakeElement | null = node; at; at = at.parent) if (at.tag === 'details') return true; return false; };
 
-describe('CE7 screens', () => {
+describe('screens', () => {
   let dom: FakeDom;
   beforeEach(() => { dom = installFakeDom(); });
   afterEach(() => { vi.unstubAllGlobals(); });
@@ -287,7 +290,7 @@ describe('CE7 screens', () => {
     expect(editor.current!.get(`${rule}/steps/1/steps/0/target`)).toEqual({ expr: 'event.claim.source' });
   });
 
-  it('builds A Soldier\'s Bond with normal-view controls only: once per long rest, pick 1 ally, both gain 3 Hope', async () => {
+  it('builds the Test Bond Card with normal-view controls only: once per long rest, pick 1 ally, both gain 3 Hope', async () => {
     const { editor, root, calls } = await opened(SOLDIERS_BOND);
     await root.buttons().find(button => button.ariaLabel?.startsWith('Add a behaviour: Limited uses.'))!.click();
     await preset(root, 'Help allies')!.click();
@@ -312,8 +315,7 @@ describe('CE7 screens', () => {
     expect(byFocus(root, `${rule}/steps/3/target#who`).value).toBe('you');
     expect((editor as unknown as { expert: boolean }).expert).toBe(false);
 
-    const automation = editor.current!.get('/automation') as Json;
-    const rules = automation.rules as Json[];
+    const automation = editor.current!.get('/automation') as Json;    const rules = automation.rules as Json[];
     expect(rules[0].steps).toEqual([{ type: 'counter', id: 'uses', max: 1, per: 'longRest' }]);
     expect(rules[1].steps).toEqual([
       { type: 'use', counter: 'uses' },
@@ -325,7 +327,6 @@ describe('CE7 screens', () => {
     expect(validateEntry('domain-cards', editor.current!.entry)).toEqual([]);
     expect(errors(editor)).toEqual([]);
     const lines = summaryLines(rules[1], { names: summaryNames(automation) });
-    console.log(`CE7 A Soldier's Bond\n${JSON.stringify(rules[1].texts)} ${String(rules[1].label)}\n${lines.join('\n')}`);
     expect(lines).toEqual([
       'When you use it:',
       '  1. Use it once (1 use per long rest).',
@@ -341,6 +342,5 @@ describe('CE7 screens', () => {
     const saved = getAt(JSON.parse(SOLDIERS_BOND_TEXT), '/automation') as Json;
     const withoutIds = (value: Json) => JSON.parse(JSON.stringify(value, (key, item) => key === 'id' && typeof item === 'string' && /^[0-9a-f-]{36}$/.test(item) ? undefined : item));
     expect(withoutIds(automation)).toEqual(withoutIds(saved));
-    void stepsIn;
   });
 });

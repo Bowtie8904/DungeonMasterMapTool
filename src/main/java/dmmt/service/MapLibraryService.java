@@ -1,8 +1,9 @@
 package dmmt.service;
 
 import dmmt.log.Log;
-import lombok.Getter;
 import dmmt.model.DmProject;
+import dmmt.model.MapTags;
+import lombok.Getter;
 
 import java.io.IOException;
 import java.nio.file.DirectoryStream;
@@ -14,13 +15,14 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.HashSet;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -108,7 +110,7 @@ public class MapLibraryService {
      */
     public record Entry(Kind kind, String name, Path path, Path mapFile, List<Entry> children, List<String> tags) {
         public Entry {
-            tags = List.copyOf(MapTagService.normalize(tags));
+            tags = List.copyOf(MapTags.normalize(tags));
         }
 
         public Entry(Kind kind, String name, Path path, Path mapFile, List<Entry> children) {
@@ -561,7 +563,7 @@ public class MapLibraryService {
             for (var level : manifest.getLevels()) {
                 String oldId = level.getId();
                 level.setId(UUID.randomUUID().toString());
-                if (java.util.Objects.equals(oldId, manifest.getCurrentLevelId())) {
+                if (Objects.equals(oldId, manifest.getCurrentLevelId())) {
                     manifest.setCurrentLevelId(level.getId());
                 }
                 Path levelFile = MultiLevelService.levelFile(mapFile, level);

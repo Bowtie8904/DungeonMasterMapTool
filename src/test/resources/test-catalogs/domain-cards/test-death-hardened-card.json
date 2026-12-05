@@ -1,0 +1,67 @@
+{
+ "id": "test-death-hardened-card",
+ "name": "Test Hardened Card",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 0,
+ "text": "Once per long rest, spend 1 Hope instead of a death move to clear 1 HP (kind battleHardened).",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "battleHardened",
+      "counter": "source",
+      "texts": {
+       "title": "Test Hardened",
+       "description": "Test hardened: spend 1 Hope, clear 1 HP.",
+       "result": "Test hardened: cleared {amount} HP."
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test hardened move",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source",
+      "deferred": true
+     },
+     {
+      "type": "deathMove",
+      "move": "battleHardened"
+     }
+    ],
+    "texts": {
+     "button": "Test hardened move",
+     "reportTitle": "Test Hardened Card - Test hardened move"
+    }
+   }
+  ]
+ }
+}

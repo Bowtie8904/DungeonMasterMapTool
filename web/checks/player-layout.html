@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Player layout browser regression</title></head>
 <body><div id="app"></div><pre id="result" style="position:fixed;bottom:0;left:250px;z-index:100;background:#111;color:#fff"></pre>
 <script type="module">
-import '../src/style.css';
+import '../src/styles/index.css';
 import { App } from '../src/app.ts';
 import { defaultState } from '../src/protocol.ts';
 import { settings } from '../src/settings.ts';
@@ -26,7 +26,7 @@ try {
   const sent = [];
   app.conn.send = command => { sent.push(command); return true; };
   app.handle({ type: 'hello', protocol: 1, playerId: 'alice', playerName: 'Alex', campaignId: 'campaign',
-    sessionName: 'Browser regression', paused: false, drawingTools: true, measurementTools: true, playerWhispers: true });
+    sessionName: 'Browser regression', paused: false });
   const state = { ...defaultState(), mapId: 'map', levelId: 'level', mapName: 'Layout regression',
     images: [{ id: 'map-image', url: 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000"><defs><pattern id="g" width="70" height="70" patternUnits="userSpaceOnUse"><rect width="70" height="70" fill="#303438"/><path d="M70 0H0V70" fill="none" stroke="#42474d"/></pattern></defs><rect width="1000" height="1000" fill="url(#g)"/></svg>'),
       x: 0, y: 0, width: 1000, height: 1000, rotationDeg: 0, zIndex: 0 }],
@@ -114,12 +114,8 @@ try {
   assert(!document.querySelector('.dh-rolldlg'), 'successful roll closes dialog');
   recipient.value = '';
   chatInput.value = '';
-  app.handle({ type: 'hello', protocol: 1, playerId: 'alice', playerName: 'Alex',
-    paused: false, drawingTools: true, measurementTools: true });
-  app.handle({ type: 'roster', players: [{ playerId: 'bob', playerName: 'Bob', connections: 1, pingMs: 30 }] });
-  assert([...recipient.options].map(o => o.textContent).join() === 'Everyone,Gamemaster', 'older hosts cannot receive unsupported player whispers');
   app.handle({ type: 'hello', protocol: 1, playerId: 'alice', playerName: 'Alex', campaignId: 'campaign',
-    sessionName: 'Browser regression', paused: false, drawingTools: true, measurementTools: true, playerWhispers: true });
+    sessionName: 'Browser regression', paused: false });
   click('Chat');
   assert(document.getElementById('player-sidebar').classList.contains('hidden'), 'selected section collapses');
   click('My actors');
@@ -420,10 +416,6 @@ try {
   drawBorderCheck({ ...brush, points: [700, 500] });
   assert(pixelAlpha(538, 500) === 0 && pixelAlpha(738, 500) > 100, 'moving brush invalidates cached border');
   app.view.paintLayers = originalLayers; app.view.paintSoft = originalSoft;
-  app.view.setTool('draw');
-  app.handle({ type: 'hello', protocol: 1, playerId: 'alice', playerName: 'Alex', paused: false });
-  assert(document.querySelector('button[aria-label="Drawing"]').disabled, 'older hosts disable unsupported tools');
-  assert(app.view.tool === 'navigate' && document.getElementById('tool-flyout').classList.contains('hidden'), 'unsupported host cancels an active drawing tool');
   click('Settings');
   const before = settings.volume;
   const master = document.querySelector('input[title="Master volume"]');
@@ -434,7 +426,7 @@ try {
   assert(errors.length === 0, 'no browser runtime errors');
   assert(document.documentElement.scrollWidth <= window.innerWidth, 'layout has no horizontal page overflow');
   app.handle({ type: 'hello', protocol: 1, playerId: 'alice', playerName: 'Alex', campaignId: 'campaign',
-    sessionName: 'Browser regression', paused: false, drawingTools: true, measurementTools: true });
+    sessionName: 'Browser regression', paused: false });
   click('Drawing');
   click('Chat');
   result.textContent = `PASS: ${checks.length} browser checks`;

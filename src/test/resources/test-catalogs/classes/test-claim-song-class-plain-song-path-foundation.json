@@ -1,0 +1,20 @@
+{
+ "id": "test-claim-song-class-plain-song-path-foundation",
+ "name": "Test Claim Song Class: Plain Song Path",
+ "kind": "subclass",
+ "domains": [
+  "Grace",
+  "Codex"
+ ],
+ "text": "A fictional subclass without automation, so the class can be built.",
+ "parent": "Test Claim Song Class",
+ "stage": "foundation",
+ "spellcastTrait": "Presence",
+ "features": [
+  {
+   "name": "Test Plain Song Path Feature",
+   "text": "A feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}

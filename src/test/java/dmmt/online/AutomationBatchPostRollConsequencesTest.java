@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,22 +17,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
- * G2d: the consequences of an after-roll rule (a resource payment, an item, Fear) commit with the change of the posted
- * roll in one G1 batch, as v1's host applies them while it applies the roll trigger. A batch that cannot apply one of
+ * The consequences of an after-roll rule (a resource payment, an item, Fear) commit with the change of the posted
+ * roll in one batch, in the same transaction as the roll change. A batch that cannot apply one of
  * them changes neither the roll nor a sheet nor Fear.
  */
 class AutomationBatchPostRollConsequencesTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static ObjectNode json(String text) {
-        try { return (ObjectNode) MAPPER.readTree(text); }
-        catch (Exception e) { throw new IllegalStateException(e); }
-    }
-
     private static ObjectNode roll() {
-        return json("""
+        return obj("""
                 {"id":7,"ts":70,"type":"roll","kind":"duality","actorId":"hero","fromId":"p1","expression":"1d12+1d12+2",
                  "rolls":[9,4],"total":15,"outcome":"hope","source":"attack,action",
                  "breakdown":[{"label":"Hope die","expression":"1d12","rolls":[9],"total":9},
@@ -40,11 +37,9 @@ class AutomationBatchPostRollConsequencesTest {
     }
 
     private static ObjectNode sheet() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putArray("features").addObject().put("instanceId", "f1").put("name", "Trick");
-        sheet.withArray("inventory").addObject().put("instanceId", "i1").put("name", "Potion").put("qty", 3);
-        sheet.putObject("hope").put("on", 3).put("slots", 6);
-        return sheet;
+        return Sheets.blank().feature("f1", "Trick")
+                .with(sheet -> sheet.withArray("inventory").addObject().put("instanceId", "i1").put("name", "Potion").put("qty", 3))
+                .track("hope", 3, 6).build();
     }
 
     private static final String SPEND = "{\"type\":\"spend\",\"resource\":{\"resource\":{\"actor\":\"hero\",\"track\":\"hope\"}},"
@@ -61,14 +56,14 @@ class AutomationBatchPostRollConsequencesTest {
         ObjectNode sources = request.putObject("sources");
         sources.putObject("f1").putNull("expected").put("kind", "feature").put("name", "Trick");
         sources.putObject("i1").putNull("expected").put("kind", "item").put("name", "Potion");
-        for (String operation : operations) request.withArray("operations").add(json(operation));
+        for (String operation : operations) request.withArray("operations").add(obj(operation));
         ObjectNode reference = request.putObject("roll").put("id", posted.path("id").asLong()).put("ts", posted.path("ts").asLong());
         reference.set("rolls", posted.path("rolls").deepCopy());
         reference.set("total", posted.path("total").deepCopy());
         return request;
     }
 
-    private static final SourceAutomation.V2 RULES = SourceAutomation.of(TestTexts.filled(json("""
+    private static final SourceAutomation.V2 RULES = SourceAutomation.of(TestTexts.filled(obj("""
             {"rules":[{"id":"r","label":"Trick","trigger":{"type":"roll","phase":"after","on":"any","activation":"optional"},
              "steps":[{"type":"rollModifier","value":2}]}]}"""), "Trick")).v2("classes", "Trick");
 
@@ -91,7 +86,7 @@ class AutomationBatchPostRollConsequencesTest {
 
     @Test
     void aStaleItemOrPaymentRejectsTheWholeBatch() {
-        // Task I5: a Fear gain applies to the campaign's live pool (v1's host gave Fear to the pool as it was), so changed Fear no
+        // A Fear gain applies to the campaign's live pool as it is, so changed Fear no
         // longer rejects the batch (AutomationBatchEffectToggleAndFearTest covers it).
         for (String[] operations : new String[][] {
                 {MODIFIER, SPEND, item(5), FEAR}, // the item quantity changed

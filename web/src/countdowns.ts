@@ -1,5 +1,5 @@
 import type { Countdown } from './protocol';
-import { el } from './login';
+import { el } from './core/dom';
 
 /** Player-only display: no editable controls or outgoing commands. */
 export function renderCountdowns(container: HTMLElement, countdowns: readonly Countdown[] = []): void {

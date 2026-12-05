@@ -1,4 +1,4 @@
-import { el } from './login';
+import { el } from './core/dom';
 import type { InventoryItem } from './daggerheart/data';
 
 export interface ItemArtworkSubject {

@@ -1,0 +1,53 @@
+{
+ "id": "test-rest-use-card",
+ "name": "Test Rest Use Card",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 1,
+ "recall": 1,
+ "text": "Once per rest, mark a Stress to use this card.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Rest Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Test Rest Use",
+     "chatButton": "Test Rest Use",
+     "roll": "Test Rest Use",
+     "reportTitle": "{source} - Test Rest Use"
+    }
+   }
+  ]
+ }
+}

@@ -7,7 +7,7 @@ import { emptyChoices, startingCards, suggestedTraits, creationAllowances } from
 import { CLASS_GUIDES } from '../src/daggerheart/guide.ts';
 import { openMancer } from '../src/daggerheart/mancer.ts';
 import { renderSheetView } from '../src/daggerheart/view.ts';
-import '../src/daggerheart/sheet.css';
+import '../src/styles/index.css';
 const result = document.querySelector('#result');
 try {
   const modules = import.meta.glob('../../dmmap-daggerheart/*.json', { eager: true, import: 'default' });

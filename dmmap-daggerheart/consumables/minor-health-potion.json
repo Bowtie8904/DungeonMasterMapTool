@@ -3,6 +3,7 @@
  "image": "/item-icons/delapouite/health-potion.svg",
  "name": "Minor Health Potion",
  "rarity": "Common",
+ "startingPotion": "health",
  "text": "Clear 1d4 HP.",
  "automation": {
   "rules": [

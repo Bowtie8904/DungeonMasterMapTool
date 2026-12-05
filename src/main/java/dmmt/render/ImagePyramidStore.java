@@ -1,8 +1,9 @@
 package dmmt.render;
 
-import dmmt.service.Tuning;
-import dmmt.service.WorkScheduler;
+import dmmt.log.Log;
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
+import dmmt.service.WorkScheduler;
 import javafx.geometry.Point2D;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.image.Image;
@@ -10,27 +11,35 @@ import javafx.scene.transform.Affine;
 import javafx.scene.transform.NonInvertibleTransformException;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.nio.channels.ClosedByInterruptException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import java.util.List;
-import java.util.ArrayList;
-import java.util.function.BooleanSupplier;
+import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingDeque;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 /**
@@ -41,20 +50,20 @@ import java.util.stream.Stream;
  */
 public final class ImagePyramidStore
 {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(ImagePyramidStore.class);
+    private static final Log LOG = Log.of(ImagePyramidStore.class);
     private static ImagePyramidStore shared;
 
     private final Path cacheRoot;
     private final Map<String, MapImage> images = new HashMap<>();
     private final Set<String> failed = new HashSet<>();
-    private final Map<String, java.util.concurrent.Future<?>> preparing = new HashMap<>();
+    private final Map<String, Future<?>> preparing = new HashMap<>();
     private final ConcurrentLinkedQueue<PreparedImage> prepared = new ConcurrentLinkedQueue<>();
     private final LinkedHashMap<TileKey, Image> tiles = new LinkedHashMap<>(128, 0.75f, true);
     private final Set<TileKey> pending = ConcurrentHashMap.newKeySet();
     private final Set<TileKey> broken = new HashSet<>();
     private final ConcurrentLinkedQueue<LoadedTile> loaded = new ConcurrentLinkedQueue<>();
     private final LinkedBlockingDeque<TileKey> loadQueue = new LinkedBlockingDeque<>();
-    private final java.util.concurrent.atomic.AtomicLong changes = new java.util.concurrent.atomic.AtomicLong();
+    private final AtomicLong changes = new AtomicLong();
 
     public static synchronized ImagePyramidStore shared()
     {
@@ -124,7 +133,7 @@ public final class ImagePyramidStore
         {
             return null;
         }
-        java.util.concurrent.Future<?> active = preparing.get(key);
+        Future<?> active = preparing.get(key);
         // A scheduler shutdown cancels queued work; such a task never reports back, so queue it again.
         if (active == null || active.isCancelled())
         {
@@ -141,7 +150,7 @@ public final class ImagePyramidStore
                 changes.incrementAndGet();
                 return null;
                 }));
-            } catch (java.util.concurrent.RejectedExecutionException ex) {
+            } catch (RejectedExecutionException ex) {
                 preparing.remove(key);
                 LOG.warn("Could not queue map image {}", file, ex);
             }
@@ -189,10 +198,10 @@ public final class ImagePyramidStore
                     Files.move(legacy, dir);
                     meta = ImagePyramidBuilder.readMeta(dir);
                 }
-                catch (IOException ignored)
+                catch (IOException e)
                 {
                     // Another instance may have migrated it; rebuilding is safe.
-                    LOG.debug("Could not migrate legacy image cache {}", legacy, ignored);
+                    LOG.debug("Could not migrate legacy image cache {}", legacy, e);
                     meta = ImagePyramidBuilder.readMeta(dir);
                 }
             }
@@ -242,7 +251,7 @@ public final class ImagePyramidStore
     {
         synchronized (image)
         {
-            java.util.concurrent.Future<?> build = image.build;
+            Future<?> build = image.build;
             if (!image.buildNeeded || image.meta != null || (build != null && !build.isDone()))
             {
                 return;
@@ -254,7 +263,7 @@ public final class ImagePyramidStore
                     return null;
                 });
             }
-            catch (java.util.concurrent.RejectedExecutionException ex)
+            catch (RejectedExecutionException ex)
             {
                 image.build = null;
                 LOG.warn("Could not queue image pyramid {}", file, ex);
@@ -289,8 +298,8 @@ public final class ImagePyramidStore
     private static boolean interrupted(Throwable ex)
     {
         return Thread.currentThread().isInterrupted()
-               || ex instanceof java.io.InterruptedIOException
-               || ex instanceof java.nio.channels.ClosedByInterruptException;
+               || ex instanceof InterruptedIOException
+               || ex instanceof ClosedByInterruptException;
     }
 
     /**
@@ -330,7 +339,7 @@ public final class ImagePyramidStore
     private static String buildOptions()
     {
         StringBuilder options = new StringBuilder();
-        for (Tuning.Setting<?> setting : java.util.List.of(Tuning.CACHE_TILE_SIZE, Tuning.CACHE_OVERVIEW_SIZE, Tuning.CACHE_JPEG_QUALITY))
+        for (Tuning.Setting<?> setting : List.of(Tuning.CACHE_TILE_SIZE, Tuning.CACHE_OVERVIEW_SIZE, Tuning.CACHE_JPEG_QUALITY))
         {
             if (!setting.get().equals(setting.defaultValue()))
             {
@@ -346,9 +355,10 @@ public final class ImagePyramidStore
         {
             Files.setLastModifiedTime(dir.resolve(ImagePyramidBuilder.META_FILE), FileTime.from(Instant.now()));
         }
-        catch (IOException ignored)
+        catch (IOException e)
         {
             // Only used for pruning.
+            LOG.debug("Could not touch image cache {}", dir, e);
         }
     }
 
@@ -372,15 +382,15 @@ public final class ImagePyramidStore
                         deleteQuietly(dir);
                     }
                 }
-                catch (IOException ignored)
+                catch (IOException e)
                 {
-                    // Best effort.
+                    LOG.debug("Could not check image cache {} for pruning", dir, e);
                 }
             });
         }
-        catch (IOException ignored)
+        catch (IOException e)
         {
-            // Best effort.
+            LOG.debug("Could not list image caches in {} for pruning", cacheRoot, e);
         }
     }
 
@@ -397,15 +407,15 @@ public final class ImagePyramidStore
                 {
                     Files.deleteIfExists(p);
                 }
-                catch (IOException ignored)
+                catch (IOException e)
                 {
-                    // Best effort.
+                    LOG.debug("Could not delete {}", p, e);
                 }
             });
         }
-        catch (IOException ignored)
+        catch (IOException e)
         {
-            // Best effort.
+            LOG.debug("Could not delete image cache {}", dir, e);
         }
     }
 
@@ -517,7 +527,7 @@ public final class ImagePyramidStore
         {
             if (!placements.equals(placements(project)) || !dmCamera.equals(CameraPosition.of(project.getViews().getDmCamera()))
                     || !playerCamera.equals(CameraPosition.of(project.getViews().getPlayerCamera()))
-                    || !java.util.Objects.equals(dmViewport, dm) || !java.util.Objects.equals(playerViewport, player)
+                    || !Objects.equals(dmViewport, dm) || !Objects.equals(playerViewport, player)
                     || levelBias != (PerformanceMode.isEnabled() ? PerformanceMode.imageLevelBias() : 0)) {
                 return false;
             }
@@ -581,55 +591,9 @@ public final class ImagePyramidStore
             String key = asset.toString();
             try {
                 WorkScheduler.shared().run(WorkScheduler.Kind.IMAGE, () -> {
-                checkCancelled(cancelled);
-                String before = assetStamp(asset);
-                MapImage image = result.images.get(key);
-                if (image == null)
-                {
-                    if (speculative) {
-                        int[] dimensions = ImagePyramidBuilder.requireDimensions(asset);
-                        int level = ImagePyramidBuilder.overviewLevel(dimensions[0], dimensions[1]);
-                        long bytes = 4L * ImagePyramidBuilder.levelSize(dimensions[0], level)
-                                * ImagePyramidBuilder.levelSize(dimensions[1], level);
-                        if (bytes + result.retainedBytes > byteLimit) {
-                            return null;
-                        }
-                    }
-                    image = load(asset, speculative);
-                    result.images.put(key, image);
-                    result.versions.put(key, before);
-                    result.retainedBytes += (long) image.base.getWidth() * (long) image.base.getHeight() * 4;
-                }
-                if (image.meta != null)
-                {
-                    Set<InitialTile> requests = new java.util.LinkedHashSet<>();
-                    requests.addAll(initialTiles(image.meta, layer, project.getViews().getDmCamera(), dm, tileLimit));
-                    requests.addAll(initialTiles(image.meta, layer, project.getViews().getPlayerCamera(), player, tileLimit));
-                    for (InitialTile request : requests)
-                    {
-                        checkCancelled(cancelled);
-                        long tileBytes = 4L * image.meta.tileSize() * image.meta.tileSize();
-                        if (result.tiles.size() >= tileLimit || result.retainedBytes + tileBytes > byteLimit)
-                        {
-                            break;
-                        }
-                        TileKey tileKey = new TileKey(image, request.level(), request.x(), request.y());
-                        if (!result.tileKeys.add(tileKey)) {
-                            continue;
-                        }
-                        Image tile = readTile(tileKey);
-                        if (tile != null)
-                        {
-                            result.tiles.add(new LoadedTile(tileKey, tile));
-                            result.retainedBytes += (long) tile.getWidth() * (long) tile.getHeight() * 4;
-                        }
-                    }
-                }
-                if (!before.equals(assetStamp(asset)))
-                {
-                    throw new IOException("Map image changed during preparation: " + asset);
-                }
-                return null;
+                    prepareImage(result, project, layer, asset, key, dm, player, speculative, cancelled, tileLimit,
+                            byteLimit);
+                    return null;
                 });
             } catch (OutOfMemoryError ex) {
                 throw new IOException("Not enough memory to prepare map image: " + asset, ex);
@@ -637,6 +601,72 @@ public final class ImagePyramidStore
         }
         checkCancelled(cancelled);
         return result;
+    }
+
+    /**
+     * Loads one layer's image into {@code result} (a speculative one only while it fits {@code byteLimit}) with the tiles
+     * both cameras show first; fails when the image file changes meanwhile.
+     */
+    private void prepareImage(PreparedImages result, DmProject project, DmProject.ImageLayer layer, Path asset, String key,
+                              Viewport dm, Viewport player, boolean speculative, BooleanSupplier cancelled, int tileLimit,
+                              long byteLimit) throws IOException
+    {
+        checkCancelled(cancelled);
+        String before = assetStamp(asset);
+        MapImage image = result.images.get(key);
+        if (image == null)
+        {
+            if (speculative) {
+                int[] dimensions = ImagePyramidBuilder.requireDimensions(asset);
+                int level = ImagePyramidBuilder.overviewLevel(dimensions[0], dimensions[1]);
+                long bytes = 4L * ImagePyramidBuilder.levelSize(dimensions[0], level)
+                        * ImagePyramidBuilder.levelSize(dimensions[1], level);
+                if (bytes + result.retainedBytes > byteLimit) {
+                    return;
+                }
+            }
+            image = load(asset, speculative);
+            result.images.put(key, image);
+            result.versions.put(key, before);
+            result.retainedBytes += (long) image.base.getWidth() * (long) image.base.getHeight() * 4;
+        }
+        if (image.meta != null)
+        {
+            prepareInitialTiles(result, project, layer, image, dm, player, cancelled, tileLimit, byteLimit);
+        }
+        if (!before.equals(assetStamp(asset)))
+        {
+            throw new IOException("Map image changed during preparation: " + asset);
+        }
+    }
+
+    /** Reads the tiles of {@code image} that the DM and player cameras show first, within the tile and byte limits. */
+    private void prepareInitialTiles(PreparedImages result, DmProject project, DmProject.ImageLayer layer, MapImage image,
+                                     Viewport dm, Viewport player, BooleanSupplier cancelled, int tileLimit,
+                                     long byteLimit) throws IOException
+    {
+        Set<InitialTile> requests = new LinkedHashSet<>();
+        requests.addAll(initialTiles(image.meta, layer, project.getViews().getDmCamera(), dm, tileLimit));
+        requests.addAll(initialTiles(image.meta, layer, project.getViews().getPlayerCamera(), player, tileLimit));
+        for (InitialTile request : requests)
+        {
+            checkCancelled(cancelled);
+            long tileBytes = 4L * image.meta.tileSize() * image.meta.tileSize();
+            if (result.tiles.size() >= tileLimit || result.retainedBytes + tileBytes > byteLimit)
+            {
+                break;
+            }
+            TileKey tileKey = new TileKey(image, request.level(), request.x(), request.y());
+            if (!result.tileKeys.add(tileKey)) {
+                continue;
+            }
+            Image tile = readTile(tileKey);
+            if (tile != null)
+            {
+                result.tiles.add(new LoadedTile(tileKey, tile));
+                result.retainedBytes += (long) tile.getWidth() * (long) tile.getHeight() * 4;
+            }
+        }
     }
 
     /**
@@ -653,7 +683,7 @@ public final class ImagePyramidStore
 
     private static String assetStamp(Path file) throws IOException
     {
-        var attributes = Files.readAttributes(file, java.nio.file.attribute.BasicFileAttributes.class);
+        var attributes = Files.readAttributes(file, BasicFileAttributes.class);
         return attributes.size() + "|" + attributes.lastModifiedTime() + "|" + attributes.fileKey();
     }
 
@@ -672,11 +702,11 @@ public final class ImagePyramidStore
         }
     }
 
-    private static void checkCancelled(BooleanSupplier cancelled) throws java.io.InterruptedIOException
+    private static void checkCancelled(BooleanSupplier cancelled) throws InterruptedIOException
     {
         if (Thread.currentThread().isInterrupted() || cancelled.getAsBoolean())
         {
-            throw new java.io.InterruptedIOException("Image preparation cancelled");
+            throw new InterruptedIOException("Image preparation cancelled");
         }
     }
 
@@ -801,7 +831,7 @@ public final class ImagePyramidStore
         private final Path dir;
         private volatile ImagePyramidBuilder.Meta meta;
         private volatile boolean buildNeeded;
-        private java.util.concurrent.Future<?> build;
+        private Future<?> build;
 
         private MapImage(Image base, Path dir)
         {

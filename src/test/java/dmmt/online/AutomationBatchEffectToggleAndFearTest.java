@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -14,20 +15,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * G3e: the host commit of the converted v1 {@code toggleEffect}, {@code endEffect}, {@code giveFear} and {@code removeFear}.
+ * The host commit of effect toggles and ends and of Fear given to or taken from the GM.
  * They need no host code of their own: the browser's runtime emits {@code applyEffect}, {@code removeEffect} and
- * {@code changeFear} operations, which the G1 batch applies atomically and validates against the saved sheets and the
- * campaign's Fear, exactly as v1's feature action host applied them (DM-managed effects never end through a player).
+ * {@code changeFear} operations, which the batch applies atomically and validates against the saved sheets and the
+ * campaign's Fear (DM-managed effects never end through a player).
  */
 class AutomationBatchEffectToggleAndFearTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static ObjectNode sheet() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putArray("features").addObject().put("instanceId", "f1").put("name", "Phantom Retreat");
-        sheet.putObject("hope").put("on", 3).put("slots", 6);
-        sheet.putArray("effects");
-        return sheet;
+        return Sheets.blank().feature("f1", "Phantom Retreat").track("hope", 3, 6).emptyList("effects").build();
     }
 
     private static Map<String, ObjectNode> sheets(ObjectNode sheet) {
@@ -104,7 +101,7 @@ class AutomationBatchEffectToggleAndFearTest {
         assertEquals(1, hero.path("effects").size(), "the managed effect is still on the sheet");
     }
 
-    /** The effect another run already removed: the batch is stale and applies nothing (v1's host answered the same way). */
+    /** The effect another run already removed: the batch is stale and applies nothing. */
     @Test
     void aStaleEndOfAnEffectAlreadyGoneConflicts() {
         ObjectNode hero = sheet();
@@ -114,7 +111,7 @@ class AutomationBatchEffectToggleAndFearTest {
         assertEquals(409, status(() -> AutomationBatch.apply(end, "hero", sheets(hero), 0)));
     }
 
-    /** v1's host gave the GM 1 Fear and removed 1 Fear (never below 0); the batch moves the campaign's Fear the same way. */
+    /** The batch gives the GM 1 Fear and removes 1 Fear (never below 0) from the campaign's Fear. */
     @Test
     void givesAndRemovesFearAgainstTheCampaignFear() {
         ObjectNode give = request("trigger-damage");
@@ -129,15 +126,15 @@ class AutomationBatchEffectToggleAndFearTest {
         AutomationBatch.Result removed = AutomationBatch.apply(takeAway, "hero", sheets(sheet()), 5);
         assertEquals(4, removed.fear());
 
-        // The host caps the gain at its Fear maximum, as v1's saveFearReward did.
+        // The host caps the gain at its Fear maximum.
         ObjectNode capped = request("trigger-damage");
         fear(capped, "gain", 12, 12);
         assertEquals(12, AutomationBatch.apply(capped, "hero", sheets(sheet()), 12).fear());
     }
 
     /**
-     * Task I5: Fear that changed since the browser read it applies to the live pool, as v1's host did; removing Fear the pool no
-     * longer holds rejects the whole batch and its payment (v1: "There is no GM Fear to remove.").
+     * Fear that changed since the browser read it applies to the live pool; removing Fear the pool no longer holds rejects the
+     * whole batch and its payment.
      */
     @Test
     void fearChangesApplyToTheLivePoolAndRemovingMissingFearRejectsTheBatch() {

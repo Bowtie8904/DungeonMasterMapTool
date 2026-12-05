@@ -2,11 +2,12 @@ package dmmt.audio;
 
 import java.io.IOException;
 import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
 /**
  * The format and data chunk of a RIFF/WAVE file, read from its header only. Used to determine the length of an
- * imported WAV and to copy a sample range into a new WAV file without decoding (3.35.3).
+ * imported WAV and to copy a sample range into a new WAV file without decoding.
  */
 public record WavFile(int formatCode, int channels, int sampleRate, int bitsPerSample, int blockAlign,
                       long dataOffset, long dataLength, byte[] formatChunk) {
@@ -52,7 +53,7 @@ public record WavFile(int formatCode, int channels, int sampleRate, int bitsPerS
                 raf.seek(position);
                 byte[] head = new byte[8];
                 raf.readFully(head);
-                String id = new String(head, 0, 4, java.nio.charset.StandardCharsets.US_ASCII);
+                String id = new String(head, 0, 4, StandardCharsets.US_ASCII);
                 long size = readIntLe(head, 4) & 0xFFFFFFFFL;
                 long body = position + 8;
                 if ("fmt ".equals(id) && size >= 16) {

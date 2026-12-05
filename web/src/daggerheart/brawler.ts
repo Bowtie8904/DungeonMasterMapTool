@@ -1,16 +1,18 @@
 import { CharacterSheet } from './data';
 import { automationSources } from './engine';
-import { sourceInstances, type SourceState } from './automation-state';
+import { sourceInstances } from './automation-state';
 import { stanceCatalog, type Stance } from './creation-declarations';
+import { type SourceState } from '../automation/state';
+import { sharedPlural } from './text-catalog';
 
-/** The martial stances of the character's sources (their v2 stance declaration, `stanceCatalog`). */
+/** The martial stances of the character's sources (their stance declaration, `stanceCatalog`). */
 export function martialStances(c: CharacterSheet): Stance[] {
   return automationSources(c).flatMap(a => stanceCatalog(a));
 }
 
 /**
- * Saves the character's known stances: the sheet's list (v1, and the seed of a v2 record that does not exist yet) and the
- * `knownStances` state of every v2 source that declares stances, whose record is authoritative once it exists (a later sync
+ * Saves the character's known stances: the sheet's list (the seed of a record that does not exist yet) and the
+ * `knownStances` state of every source that declares stances, whose record is authoritative once it exists (a later sync
  * never overwrites it, so a level-up must write it).
  */
 export function setKnownStances(c: CharacterSheet, names: string[] | undefined): void {
@@ -24,15 +26,10 @@ export function setKnownStances(c: CharacterSheet, names: string[] | undefined):
   }
 }
 
-export function missingStanceChoices(c: CharacterSheet): number {
-  const foundationLevel = c.levelUps?.find(l => l.advancements.some(a => a.multiclass?.subclass === 'Brawler: Martial Artist'))?.level ?? 1;
-  return Math.max(0, 2 + c.level - foundationLevel - (c.knownStances?.length ?? 0));
-}
-
 export function stanceProblems(catalog: Stance[], names: string[], count: number, tier: number, known: string[] = []): string[] {
   return names.length !== count || new Set(names).size !== count
     || names.some(name => known.includes(name) || !catalog.some(s => s.name === name && s.tier <= tier))
-    ? [`Choose ${count} different, unknown stance${count === 1 ? '' : 's'} from tier ${tier} or below.`] : [];
+    ? [sharedPlural('mancer.problem.stances', count, { count, tier })] : [];
 }
 
 export function comboDie(c: CharacterSheet): number {

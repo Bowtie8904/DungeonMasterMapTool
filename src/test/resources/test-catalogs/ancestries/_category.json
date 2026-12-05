@@ -1,0 +1,11 @@
+{
+ "format": "dmmap-daggerheart",
+ "version": 2,
+ "category": "ancestries",
+ "label": "Ancestries",
+ "order": [
+  "test-ancestry",
+  "test-other-ancestry",
+  "test-step-zoo-ancestry"
+ ]
+}

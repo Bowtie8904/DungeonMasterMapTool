@@ -1,12 +1,12 @@
 // Subtle left-side overlay listing the player's active effects, grouped by character.
 
-import { el } from './login';
+import { el } from './core/dom';
 import { rich } from './daggerheart/rich';
 import type { CharacterSheet } from './daggerheart/data';
 import type { ActiveEffect } from './daggerheart/engine';
 import { isManualOverride } from './daggerheart/engine';
 import { isVitalityEffect } from './daggerheart/vitality';
-import { dicePoolEffectKeys, isPoolDie } from './daggerheart/dice-pool-v2';
+import { dicePoolEffectKeys, isPoolDie } from './daggerheart/dice-pool-views';
 
 export interface EffectGroup {
   actorId: string;
@@ -52,7 +52,7 @@ export function renderEffects(
 ): void {
   const blocks: HTMLElement[] = [];
   for (const g of groups) {
-    // Task Z3: the dice of a pool the sheet shows are hidden, as on the sheet's effects page (isPoolDie).
+    // The dice of a pool the sheet shows are hidden, as on the sheet's effects page (isPoolDie).
     const pools = dicePoolEffectKeys(g.character);
     const effects = (g.character.effects ?? []).filter(e => !isPoolDie(e, pools) && !isManualOverride(e) && !isVitalityEffect(e));
     if (!effects.length) continue;

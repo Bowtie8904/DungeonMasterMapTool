@@ -1,0 +1,19 @@
+{
+ "id": "test-class-phase-die-foundation",
+ "name": "Test Class: Phase Die Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "The foundation of the fictional Phase Die Path, so the path can be chosen; its later stage carries the mechanism under test.",
+ "parent": "Test Class",
+ "stage": "foundation",
+ "features": [
+  {
+   "name": "Test Phase Die Path Foundation",
+   "text": "A plain foundation feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}

@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -43,23 +44,23 @@ public interface SheetQueries {
     double cardCount(String domain);
 
     /**
-     * Task G3h ({@code hasPool} in dispatch.ts): whether an active source defines the character pool {@code id}, a v1 resource
+     * {@code hasPool} in dispatch.ts: whether an active source defines the character pool {@code id}, a v1 resource
      * definition or a v2 shared pool ({@link PassiveStatFold#poolKeys}).
      */
     boolean hasPool(String id);
 
-    /** Task I7 ({@code hasEffectTag} in dispatch.ts): whether the sheet holds an effect carrying the tag ({@link #effectTags}). */
+    /** {@code hasEffectTag} in dispatch.ts: whether the sheet holds an effect carrying the tag ({@link #effectTags}). */
     boolean hasEffectTag(String tag);
 
     /**
-     * Task K9 ({@code effectStateOf} in dispatch.ts): the number state {@code state} of the first effect of {@code key} (a v1 effect
+     * {@code effectStateOf} in dispatch.ts: the number state {@code state} of the first effect of {@code key} (a v1 effect
      * by its name) the sheet holds: its saved value ({@code automationState.sources["effect:<id>"].state}), else the literal number
      * {@code initial} of the effect's own unconditional passive {@code state} declaration; for a v1 effect, {@code counter.value} as
      * its {@code counter}. Null otherwise.
      */
     Double effectState(String key, String state);
 
-    /** Task K9: {@link #effectState} of a sheet. */
+    /** {@link #effectState} of a sheet. */
     static Double effectStateOf(JsonNode sheet, String key, String state) {
         JsonNode found = null;
         for (JsonNode effect : sheet.path("effects")) {
@@ -84,28 +85,28 @@ public interface SheetQueries {
         return null;
     }
 
-    /** Task I7: the name of the active weapon in the slot (as {@link #weaponDie} finds it), or null when the slot is empty. */
+    /** The name of the active weapon in the slot (as {@link #weaponDie} finds it), or null when the slot is empty. */
     String weaponName(String slot);
 
-    /** Task I7: the saved range text of the active weapon in the slot, or null when the slot is empty. */
+    /** The saved range text of the active weapon in the slot, or null when the slot is empty. */
     String weaponRange(String slot);
 
-    /** Task J2 ({@code companionAvailable} in dispatch.ts): {@link CompanionDeclarations#available}. */
+    /** {@code companionAvailable} in dispatch.ts: {@link CompanionDeclarations#available}. */
     boolean companionAvailable();
 
-    /** Task J2 ({@code companionTraining} in dispatch.ts): {@link CompanionDeclarations#training}. */
+    /** {@code companionTraining} in dispatch.ts: {@link CompanionDeclarations#training}. */
     double companionTraining(String id);
 
     /**
-     * Task L3 ({@code effectParam} in dispatch.ts): the saved binding {@code name} of the first held effect with the key (its
+     * {@code effectParam} in dispatch.ts: the saved binding {@code name} of the first held effect with the key (its
      * {@code key}, or its name without one, as {@link #hasEffect}): a finite number as a {@code Double}, a {@code Boolean} or a
      * {@code String}; null when no such effect is held or it has no scalar value of that name.
      */
     Object effectParam(String key, String name);
 
     /**
-     * Task I7 ({@code effectTags} in evaluate.ts): a v2 instance's stored {@code tags} (none without them). Task M2: a v1 effect's
-     * name-derived channel tags are retired.
+     * {@code effectTags} in evaluate.ts: a v2 instance's stored {@code tags} (none without them). A v1 effect has no tags,
+     * even where its name names a channel.
      */
     static List<String> effectTags(JsonNode effect) {
         List<String> tags = new ArrayList<>();
@@ -123,7 +124,7 @@ public interface SheetQueries {
      * browser code would crash on fail with a {@code value} error.
      */
     static SheetQueries fromSheet(JsonNode sheet, Set<String> disabledActors) {
-        Set<String> disabled = Set.copyOf(java.util.Objects.requireNonNull(disabledActors,
+        Set<String> disabled = Set.copyOf(Objects.requireNonNull(disabledActors,
                 "disabledActors is required: pass the session's disabled actor IDs (empty only when none are disabled)"));
         return new SheetQueries() {
             @Override
@@ -143,7 +144,7 @@ public interface SheetQueries {
             @Override
             public boolean hasEffect(String key, boolean includeProtected) {
                 for (JsonNode effect : sheet.path("effects")) {
-                    // A DM-managed effect and (task I5) a permanent one are protected, as dispatch.ts marks them.
+                    // A DM-managed effect and a permanent one are protected, as dispatch.ts marks them.
                     if (!includeProtected && (effect.path("dmManaged").asBoolean(false)
                             || "permanent".equals(effect.path("until").asText()))) continue;
                     JsonNode own = effect.get("key");
@@ -275,7 +276,7 @@ public interface SheetQueries {
     private static List<JsonNode> activeFeatures(JsonNode sheet, Set<String> disabled) {
         List<JsonNode> features = new ArrayList<>();
         sheet.path("features").forEach(features::add);
-        // Task J2: the companion rules of the first feature declaring them, v1 or v2 (CompanionDeclarations).
+        // The companion rules of the first feature declaring them, v1 or v2 (CompanionDeclarations).
         JsonNode rules = CompanionDeclarations.rules(sheet);
         if (rules != null) {
             JsonNode companion = sheet.get("companion");
@@ -349,7 +350,7 @@ public interface SheetQueries {
         out.put("subclass", text(sheet.get("subclass"), "subclass"));
         out.put("ancestries", List.copyOf(ancestries));
         out.put("community", text(sheet.get("community"), "community"));
-        // Task I6: the ancestry text (a mixed "A / B") and the one ancestry feature the character keeps, absent while it keeps all.
+        // The ancestry text (a mixed "A / B") and the one ancestry feature the character keeps, absent while it keeps all.
         out.put("ancestry", text(sheet.get("ancestry"), "ancestry"));
         JsonNode feature = sheet.get("ancestryFeature");
         out.put("ancestryFeature", feature == null || feature.isNull() ? HostValues.Opt.ABSENT : HostValues.Opt.of(text(feature, "ancestryFeature")));

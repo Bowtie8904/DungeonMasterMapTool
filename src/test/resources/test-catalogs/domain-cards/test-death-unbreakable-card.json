@@ -1,0 +1,49 @@
+{
+ "id": "test-death-unbreakable-card",
+ "name": "Test Unbreakable Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 0,
+ "text": "Instead of a death move, recover a d6 HP and vault this card (kind unbreakable).",
+ "automation": {
+  "rules": [
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "unbreakable",
+      "texts": {
+       "title": "Test Unbreakable",
+       "description": "Test unbreakable: recover a d6 HP, vault the card.",
+       "result": "Test unbreakable: cleared {amount} HP.",
+       "contribution": "Test Unbreakable",
+       "blocked": "Test unbreakable must be in the loadout."
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test unbreakable move",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "move": "unbreakable"
+     }
+    ],
+    "texts": {
+     "button": "Test unbreakable move",
+     "reportTitle": "Test Unbreakable Card - Test unbreakable move"
+    }
+   }
+  ]
+ }
+}

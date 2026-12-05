@@ -1,0 +1,58 @@
+{
+ "id": "test-vault-swap-card",
+ "name": "Test Vault Swap Card",
+ "cardType": "Ability",
+ "domain": "Sage",
+ "level": 7,
+ "recall": 0,
+ "text": "Once per rest, with four Sage cards in your loadout, swap this card with a card from your vault without paying its Recall Cost.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "action-swap",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-swap",
+    "label": "Swap with the vault",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "loadoutCount(\"Sage\") >= 4"
+      },
+      "unavailable": "Test: needs four Sage cards in the loadout"
+     },
+     {
+      "type": "use",
+      "counter": "action-swap"
+     },
+     {
+      "type": "moveCard",
+      "operation": "swap",
+      "prompt": "Test: choose a vault card."
+     }
+    ],
+    "texts": {
+     "button": "Swap with the vault",
+     "reportTitle": "Swap with the vault"
+    }
+   }
+  ]
+ }
+}

@@ -10,6 +10,32 @@
  "text": "As a warrior, you run into battle without hesitation or caution, knowing you can strike down whatever enemy stands in your path.",
  "startingHp": 6,
  "startingEvasion": 11,
+ "guide": {
+  "traits": {
+   "Agility": 2,
+   "Strength": 1,
+   "Finesse": 0,
+   "Instinct": 1,
+   "Presence": -1,
+   "Knowledge": 0
+  },
+  "primary": "longsword",
+  "armor": "chainmail-armor",
+  "classItems": [
+   "The drawing of a lover",
+   "a sharpening stone"
+  ],
+  "background": [
+   "Who taught you to fight, and why did they stay behind when you left home?",
+   "Somebody defeated you in battle years ago and left you to die. Who was it, and how did they betray you?",
+   "What legendary place have you always wanted to visit, and why is it so special?"
+  ],
+  "connections": [
+   "We knew each other long before this party came together. How?",
+   "What mundane task do you usually help me with off the battlefield?",
+   "What fear am I helping you overcome?"
+  ]
+ },
  "features": [
   {
    "name": "No Mercy",

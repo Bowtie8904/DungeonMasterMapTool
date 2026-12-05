@@ -1,11 +1,11 @@
-// Task CE1: the entry editor's words for the automation v2 format (docs/CATALOG_EDITOR.md, "Step descriptions"): one descriptor
+// The entry editor's words for the automation format (docs/CATALOG_EDITOR.md, "Step descriptions"): one descriptor
 // per trigger, event, step type and shared shape, with every field's plain name, help, kind and choices. The form renderer, the
 // step picker, the "In plain words" summary and the disabled reasons are generated from this table, so this is the one place to
 // change how the editor names things. These words are editor chrome: player-visible texts live in the catalogs (`texts`, step
 // texts) and `dmmap-daggerheart/texts.json`, never here. `coverage.test.ts` fails when the JSON Schema gains a trigger, event,
 // step or field without a descriptor here (or loses one this table still names).
 
-import { REST_EVENTS, TRIGGER_EVENTS, type TriggerEvent } from '../automation-v2/schema';
+import { REST_EVENTS, TRIGGER_EVENTS, type TriggerEvent } from '../automation/schema';
 import type { ChoiceOption, EventDescriptor, FieldDescriptor, FieldKind, FieldTable, Placement, RuleContext, ShapeDescriptor,
   ShapeName, StepDescriptor, StepGroup, TriggerDescriptor } from './types';
 
@@ -61,11 +61,11 @@ export const TRACK_OPTIONS = opts(['hope', 'Hope'], ['stress', 'Stress'], ['hp',
   ['scars', 'Scars', 'Crossed-out Hope slots.'], ['permanentHp', 'permanently marked HP'],
   ['companionStress', 'companion\'s Stress', 'The Stress of the character\'s companion.']);
 
-/** Task CE7: the one-of form of a track whose name is plural ("1 Armor Slot"); the others read the same for one and many. */
+/** The one-of form of a track whose name is plural ("1 Armor Slot"); the others read the same for one and many. */
 export const TRACK_ONE: Readonly<Record<string, string>> = { armor: 'Armor Slot', scars: 'Scar' };
 
 /**
- * Task CE7: nouns of the summary's amounts (`{amount*noun}`), for one and for many: "1 use", "2 uses". An unlabelled shared
+ * Nouns of the summary's amounts (`{amount*noun}`), for one and for many: "1 use", "2 uses". An unlabelled shared
  * pool or resource of this entry counts points of it.
  */
 export const NOUNS: Readonly<Record<string, { one: string; many: string }>> = {
@@ -386,7 +386,7 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
           }),
         },
       })),
-      // Task TX3c: the Elemental Aura: Earth bonus.
+      // The Elemental Aura: Earth bonus.
       partyGrant: advanced(field('Gives the party', 'group', 'While a character has this effect, every party character has a copy of another effect they cannot remove.', {
         fields: {
           effect: field('Effect for the party', 'effect', 'The effect each party character gets, one per character who has this one.', { shape: 'effect' }),
@@ -1141,6 +1141,8 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       pool: advanced(field('Shared pool', 'id', 'Shares the resource with other entries under this name.', { ref: 'pool' })),
       while: advanced(field('Only while', 'condition', 'The shared pool is 0 while this is not true.')),
       display: advanced(field('Shown value', 'number', 'The number the sheet shows instead of the value.')),
+      emptiesOffLoadout: advanced(field('Empties off the loadout', 'toggle',
+        'The shared pool empties when the card leaves the loadout, and effects bound to it end.')),
     },
     defaults: { id: 'points', label: 'Points', initial: 0 },
     summary: 'A resource “{label}” starting at {initial}[ (at most {max})].',
@@ -1279,7 +1281,6 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     example: { category: 'classes', entry: 'ranger-beastbound-mastery' },
     fields: {
       armored: field('Armored', 'toggle', 'The companion uses its armor.'),
-      // Task TX3c.
       confirm: field('Confirmation', 'text', 'What the damage dialog asks the player to confirm before the companion takes the hit.'),
     },
     defaults: {},
@@ -1482,7 +1483,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       move: choice('Opens', 'The death move the action opens.', opts(['risk', 'Risk It All'], ['avoid', 'Avoid Death'], ['spectral', 'spectral form'],
         ['egg', 'egg'], ['battleHardened', 'battle-hardened'], ['unbreakable', 'unbreakable']),
         { placement: place(['action'], 'Only in an action.') }),
-      // Task TX3c: what the death move dialog, the chat and the reports show of this option; which ones are needed depends on the kind.
+      // What the death move dialog, the chat and the reports show of this option; which ones are needed depends on the kind.
       texts: field('What players see', 'group', 'The death move\'s texts. Which ones are needed depends on its kind.', {
         placement: place(['passive'], 'Only in an always-on behaviour.'),
         fields: {
@@ -1584,7 +1585,7 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       dice: field('Damage dice steps', 'list', 'The damage dice it grows through.', { item: 'name' }),
       ranges: field('Range steps', 'list', 'The ranges it grows through.', { item: 'name' }),
       options: field('Training', 'list', 'The training options.', { shape: 'companionOption' }),
-      // Task TX3c: the companion's attack row and the text of its rolls' source.
+      // The companion's attack row and the text of its rolls' source.
       texts: field('What players see', 'group', 'The companion\'s attack row and command texts.', {
         fields: {
           weaponFeature: field('Attack feature name', 'name', 'The feature named on the companion\'s attack row, such as "Companion".'),
@@ -1798,7 +1799,7 @@ export const VALUE_WORDS = {
   state: 'the saved value “{name}”', formula: 'the formula “{expr}”', longFormula: 'a custom formula', custom: 'a custom value',
   list: '{count} values', group: 'several values', steps: '{count} steps', noSteps: 'nothing', none: 'none',
   range: '{min} to {max}',
-  /** Task CE7: a worked-out amount: "Stress equal to your level". */
+  /** A worked-out amount: "Stress equal to your level". */
   equalTo: '{noun} equal to {amount}',
   diceFormula: 'dice worked out by a formula',
   // Things the summary names by their label or describes, never by their internal name.
@@ -1812,7 +1813,7 @@ export const VALUE_WORDS = {
   otherwise: 'Otherwise:', row: 'On {range}:', rowText: '“{text}”', effectWhile: 'While the effect lasts:',
 };
 
-/** Task CE7: last touches of a summary sentence, where a placeholder's words meet the template's ("the effect an effect"). */
+/** Last touches of a summary sentence, where a placeholder's words meet the template's ("the effect an effect"). */
 export const SUMMARY_TIDY: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bthe effect an effect\b/g, 'an effect'],
   [/\(starts at none\)/g, '(starts empty)'],

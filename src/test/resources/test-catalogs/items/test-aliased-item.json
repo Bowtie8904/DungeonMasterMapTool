@@ -1,0 +1,8 @@
+{
+ "id": "test-aliased-item",
+ "name": "Test Aliased Item",
+ "aliases": [
+  "Test Other Spelling"
+ ],
+ "text": "An item an importer also finds by the other spelling its aliases list."
+}

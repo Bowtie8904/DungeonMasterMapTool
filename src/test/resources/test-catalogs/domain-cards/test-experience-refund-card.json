@@ -1,0 +1,30 @@
+{
+ "id": "test-experience-refund-card",
+ "name": "Test Experience Refund",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "When you use an Experience, roll a d6; on a 5 or higher the cost is refunded.",
+ "automation": {
+  "rules": [
+   {
+    "id": "experience-refund",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "experienceRefund",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "diceText": "1d6",
+      "min": 5
+     }
+    ]
+   }
+  ]
+ }
+}

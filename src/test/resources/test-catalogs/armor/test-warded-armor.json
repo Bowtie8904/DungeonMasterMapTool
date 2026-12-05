@@ -1,0 +1,31 @@
+{
+ "id": "test-warded-armor",
+ "name": "Test Warded Armor",
+ "tier": 1,
+ "armor": {
+  "score": 3,
+  "major": 5,
+  "severe": 11
+ },
+ "feature": {
+  "name": "Test Warding",
+  "text": "+1 to Evasion"
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": 1
+     }
+    ]
+   }
+  ]
+ }
+}

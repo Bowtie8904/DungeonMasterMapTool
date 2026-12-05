@@ -1,6 +1,8 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import java.time.Duration;
+import dmmt.fx.Icons;
+import dmmt.testkit.Fx;
 import dmmt.api.DmControlApi;
 import dmmt.model.DmProject.TokenDefinition;
 import dmmt.render.TokenArt;
@@ -38,13 +40,13 @@ class TokenBrowserTest
     @BeforeAll
     static void startFx() throws Exception
     {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
     void sectionSelectorUsesFullWidthAndHighlightsTheActiveChoice() throws Exception
     {
-        onFx(() -> {
+        Fx.run(() -> {
             var browser = new TokenBrowser(new TokenLibraryService(temp), ignored -> {});
             var scene = new Scene(browser);
             scene.getStylesheets().add(Icons.STYLESHEET);
@@ -99,7 +101,7 @@ class TokenBrowserTest
     @Test
     void browserSearchIncludesFolderDescendantsAndControlsRemainAvailableWhenHidden() throws Exception
     {
-        onFx(() -> {
+        Fx.run(() -> {
             TokenLibraryService library = new TokenLibraryService(temp);
             library.createFolder("", "Party");
             library.createFolder("Party", "Heroes");
@@ -135,7 +137,7 @@ class TokenBrowserTest
     @Test
     void adversaryClipboardImportEditsArtworkAndPersistsInItsOwnSearchableSection() throws Exception
     {
-        onFx(() -> {
+        Fx.run(() -> {
             var clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
             var previous = new javafx.scene.input.ClipboardContent();
             for (var format : clipboard.getContentTypes())
@@ -251,7 +253,7 @@ class TokenBrowserTest
         var service = new TokenLibraryService(temp);
         try
         {
-            onFx(() -> {
+            Fx.run(() -> {
                 var clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
                 for (var format : clipboard.getContentTypes())
                     previous.put(format, clipboard.getContent(format));
@@ -279,7 +281,7 @@ class TokenBrowserTest
             var imported = service.load().getEntries().getFirst().getToken();
             assertEquals("#D64545", imported.getColor());
             assertEquals("Artwork import", imported.getAdversary().getName());
-            onFx(() -> {
+            Fx.run(() -> {
                 assertEquals(120, TokenArt.decode(imported.getSourceImage()).getWidth());
                 assertEquals(60, TokenArt.decode(imported.getSourceImage()).getHeight());
                 assertEquals(256, TokenArt.decode(imported.getImage()).getWidth());
@@ -305,7 +307,7 @@ class TokenBrowserTest
         finally
         {
             server.stop(0);
-            onFx(() -> javafx.scene.input.Clipboard.getSystemClipboard().setContent(previous));
+            Fx.run(() -> javafx.scene.input.Clipboard.getSystemClipboard().setContent(previous));
         }
     }
 
@@ -367,13 +369,13 @@ class TokenBrowserTest
                 return CompletableFuture.failedFuture(new AssertionError("Image-free tokens need no download"));
             }
         };
-        onFx(() -> {
+        Fx.run(() -> {
             browser.set(new TokenBrowser(local, ignored -> fail("B must not optimistically update host map definitions")));
             new Scene(browser.get());
             browser.get().beginRemote(connection);
         });
         awaitFx(() -> browser.get().find("host") != null);
-        onFx(() -> {
+        Fx.run(() -> {
             assertNull(browser.get().find("local"));
             var copied = browser.get().find("host");
             copied.setName("Not a library mutation");
@@ -381,7 +383,7 @@ class TokenBrowserTest
             assertFalse(browser.get().find("host").isBorder());
         });
         java.nio.file.Files.writeString(temp.resolve("tokens.json"), "invalid local library: remote mode must never load this");
-        onFx(() -> {
+        Fx.run(() -> {
             Platform.runLater(() -> {
                 var dialog = javafx.stage.Window.getWindows().stream()
                         .filter(window -> window.getScene() != null && window.getScene().lookup("#token-name") != null)
@@ -397,14 +399,14 @@ class TokenBrowserTest
         assertEquals("invalid local library: remote mode must never load this",
                 java.nio.file.Files.readString(temp.resolve("tokens.json")));
         connected.set(false);
-        onFx(() -> {
+        Fx.run(() -> {
             int before = queries.get();
             browser.get().refresh();
             browser.get().tickRemote();
             assertEquals(before, queries.get(), "Disconnected clients must not poll or load local data");
         });
         java.nio.file.Files.write(temp.resolve("tokens.json"), originalFile);
-        onFx(() -> {
+        Fx.run(() -> {
             browser.get().endRemote();
             assertNotNull(browser.get().find("local"));
             assertNull(browser.get().find("host"));
@@ -414,22 +416,13 @@ class TokenBrowserTest
 
     private static void awaitFx(java.util.function.BooleanSupplier condition) throws Exception
     {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
-        var done = new java.util.concurrent.atomic.AtomicBoolean();
-        while (System.nanoTime() < deadline)
-        {
-            onFx(() -> done.set(condition.getAsBoolean()));
-            if (done.get())
-                return;
-            Thread.sleep(20);
-        }
-        fail("The remote token browser did not finish synchronization.");
+        Fx.await(Duration.ofSeconds(30), "The remote token browser did not finish synchronization.", condition);
     }
 
     @Test
     void editorRetainsOriginalForLaterRealignmentAndSavesImageFreeTokens() throws Exception
     {
-        onFx(() -> {
+        Fx.run(() -> {
             WritableImage source = new WritableImage(120, 80);
             for (int y = 0; y < 80; y++)
                 for (int x = 0; x < 120; x++)
@@ -461,7 +454,7 @@ class TokenBrowserTest
     @Test
     void editorShapeAndBorderChangeTheCropPreviewAndSurviveReopening() throws Exception
     {
-        onFx(() -> {
+        Fx.run(() -> {
             WritableImage source = new WritableImage(100, 100);
             for (int y = 0; y < 100; y++)
                 for (int x = 0; x < 100; x++)
@@ -505,7 +498,7 @@ class TokenBrowserTest
     @Test
     void editorCtrlVPastesAnImageAndLeavesOrdinaryTextPasteAlone() throws Exception
     {
-        onFx(() -> {
+        Fx.run(() -> {
             var clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
             var previous = new javafx.scene.input.ClipboardContent();
             for (var format : clipboard.getContentTypes())
@@ -560,26 +553,12 @@ class TokenBrowserTest
         var image = new java.awt.image.BufferedImage(12, 8, java.awt.image.BufferedImage.TYPE_INT_RGB);
         Path file = temp.resolve("token.tiff");
         assertTrue(javax.imageio.ImageIO.write(image, "tiff", file.toFile()));
-        onFx(() -> assertEquals(12, TokenEditor.readImage(file.toFile()).getWidth()));
+        Fx.run(() -> assertEquals(12, TokenEditor.readImage(file.toFile()).getWidth()));
         Path webp = temp.resolve("token.webp");
         java.nio.file.Files.write(webp, java.util.Base64.getDecoder().decode("UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAEAcQERGIiP4HAA=="));
-        onFx(() -> assertEquals(1, TokenEditor.readImage(webp.toFile()).getWidth()));
+        Fx.run(() -> assertEquals(1, TokenEditor.readImage(webp.toFile()).getWidth()));
         java.nio.file.Files.writeString(temp.resolve("invalid.txt"), "not an image");
-        onFx(() -> assertThrows(java.io.IOException.class, () -> TokenEditor.readImage(temp.resolve("invalid.txt").toFile())));
+        Fx.run(() -> assertThrows(java.io.IOException.class, () -> TokenEditor.readImage(temp.resolve("invalid.txt").toFile())));
     }
 
-    private static void onFx(CheckedAction action) throws Exception
-    {
-        FutureTask<Void> task = new FutureTask<>(() -> {
-            action.run();
-            return null;
-        });
-        Platform.runLater(task);
-        task.get(30, TimeUnit.SECONDS);
-    }
-
-    private interface CheckedAction
-    {
-        void run() throws Exception;
-    }
 }

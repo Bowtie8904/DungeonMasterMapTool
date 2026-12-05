@@ -1,0 +1,83 @@
+{
+ "id": "test-effect-weapon-draught",
+ "name": "Test Effect Weapon Draught",
+ "rarity": "Rare",
+ "text": "Drink to make an Instinct attack; the damage is rolled from the effect the drink applies.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-throw",
+    "label": "Test breath attack",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "throw",
+      "trait": "Instinct",
+      "attack": true,
+      "weapon": "action-damage",
+      "weaponEffect": "Test Breath: damage",
+      "as": "actionRoll"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Breath: damage",
+       "name": "Test Breath: damage",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Roll the breath's d20 physical damage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "action-damage",
+          "label": "Roll d20 physical damage",
+          "trigger": {
+           "type": "action"
+          },
+          "steps": [
+           {
+            "type": "requestDamage",
+            "dice": {
+             "count": 1,
+             "sides": 20
+            },
+            "damageType": "physical"
+           },
+           {
+            "type": "removeEffect",
+            "key": "Test Breath: damage"
+           }
+          ],
+          "texts": {
+           "button": "Roll d20 physical damage",
+           "chatButton": "Roll d20 physical damage",
+           "roll": "Roll d20 physical damage",
+           "reportTitle": "{source} - Roll d20 physical damage"
+          },
+          "presentation": {
+           "noReport": true
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test breath attack",
+     "chatButton": "Test breath attack",
+     "roll": "Test breath attack",
+     "reportTitle": "{source} - Test breath attack"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,83 @@
+{
+ "id": "test-spellcast-aid-card",
+ "name": "Test Spellcast Aid Card",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 0,
+ "text": "Help an ally's Spellcast Roll with a d8; once per long rest, swap the Duality Dice of an ally's Spellcast Roll (modelled on Enchanted Aid).",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test aid: d8",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "helpAlly",
+      "die": 8,
+      "spellcastOnly": true
+     }
+    ],
+    "texts": {
+     "button": "Test aid: d8",
+     "chatButton": "Test aid: d8",
+     "roll": "Test aid: d8",
+     "reportTitle": "{source} - Test aid: d8"
+    }
+   },
+   {
+    "id": "trigger-swap",
+    "label": "Test aid: swap Duality dice",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "ally",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "dualityDice",
+      "operation": "swap"
+     }
+    ],
+    "texts": {
+     "chatButton": "Test aid: swap Duality dice",
+     "reportTitle": "{source} - Test aid: swap Duality dice"
+    },
+    "condition": {
+     "expr": "(event.roll.hasDuality && event.roll.hope != event.roll.fear)"
+    }
+   }
+  ]
+ }
+}

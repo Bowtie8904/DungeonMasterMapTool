@@ -1,33 +1,25 @@
 import { SessionInfo } from './protocol';
 import type { CharacterSheet } from './daggerheart/data';
+import { currentSession } from './core/session';
 
-let dmSheetToken: string | undefined;
-export function configureDmSheet(token: string): void {
-  if (dmSheetToken !== token) { sheetVersions.clear(); sheetRepresentations.clear(); }
-  dmSheetToken = token;
-}
-export function dmSheetAuthorization(): string | undefined { return dmSheetToken; }
+/** The bearer token of a DM sheet or DM chat page (`startSession`); unset on player pages, which use the cookie. */
+export function dmSheetAuthorization(): string | undefined { return currentSession().dmSheetToken; }
+/** A request to the host, with the DM page's bearer token instead of cookies when the session has one. */
 export function hostFetch(url: string, options: RequestInit = {}): Promise<Response> {
+  const dmSheetToken = dmSheetAuthorization();
   if (!dmSheetToken) return fetch(url, options);
   const headers = new Headers(options.headers);
   headers.set('Authorization', `Bearer ${dmSheetToken}`);
   return fetch(url, { ...options, credentials: 'omit', headers });
 }
 
-const sheetVersions = new Map<string, string>();
-const sheetRepresentations = new Map<string, { version: string; sheet: Partial<CharacterSheet> }>();
+/** Records the sheet version the host confirmed, and the sheet at that version as the baseline of the next patch save. */
 export function acceptSheetVersion(actorId: string, version?: string, sheet?: Partial<CharacterSheet> | null): void {
-  if (version) sheetVersions.set(actorId, version);
-  if (version && sheet) sheetRepresentations.set(actorId, { version, sheet: structuredClone(sheet) });
+  const session = currentSession();
+  if (version) session.sheetVersions.set(actorId, version);
+  if (version && sheet) session.sheetBaselines.set(actorId, { version, sheet: structuredClone(sheet) });
 }
-export function sheetVersion(actorId: string): string | undefined { return sheetVersions.get(actorId); }
-
-let sheetActionResponses = false;
-let sheetPatches = false;
-let sheetActionRebase = false;
-export function configureSheetActionResponses(enabled: boolean): void { sheetActionResponses = enabled; }
-export function configureSheetPatches(enabled: boolean): void { sheetPatches = enabled; }
-export function configureSheetActionRebase(enabled: boolean): void { sheetActionRebase = enabled; }
+export function sheetVersion(actorId: string): string | undefined { return currentSession().sheetVersions.get(actorId); }
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public retryAfterSeconds?: number) {
@@ -82,8 +74,6 @@ export async function getDemiplaneCharacter(actorId: string, url: string): Promi
     method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ url }),
   });
-  if (res.status === 404 || res.status === 405)
-    throw new ApiError('This host does not support Demiplane import. Ask the DM to update the host.', res.status);
   if (!res.ok) throw await readError(res);
   return res.json();
 }
@@ -96,7 +86,6 @@ export async function domainCardPreference(view?: DomainCardView): Promise<Domai
     credentials: 'same-origin',
     ...(view ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ domainCardView: view }) } : {}),
   });
-  if (res.status === 404) throw new ApiError('Update the host to save domain card view preferences.', 404);
   if (!res.ok) throw await readError(res);
   const data = await res.json() as DomainCardPreference;
   if (typeof data.userId !== 'string' || !['card', 'list'].includes(data.domainCardView))
@@ -133,7 +122,6 @@ export async function tokenArtwork(actorId: string, settings?: TokenArtworkSetti
     credentials: 'same-origin',
     ...(settings ? { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(settings) } : {}),
   });
-  if (res.status === 404 || res.status === 405) throw new ApiError('Update the host to customize character tokens.', res.status);
   if (!res.ok) throw await readError(res);
   const data = await res.json() as TokenArtworkSettings & { artwork?: string };
   if (settings ? typeof data.artwork !== 'string' || !data.artwork
@@ -160,15 +148,16 @@ export async function getSheet(actorId: string): Promise<SheetData> {
   const res = await hostFetch(`/api/sheet/${encodeURIComponent(actorId)}`, { credentials: 'same-origin' });
   if (!res.ok) throw await readError(res);
   const data = (await res.json()) as SheetData;
-  if (!sheetVersions.has(actorId)) acceptSheetVersion(actorId, data.version);
+  if (!currentSession().sheetVersions.has(actorId)) acceptSheetVersion(actorId, data.version);
   return data;
 }
 
 export async function saveSheet(actorId: string, sheet: CharacterSheet, serialized = JSON.stringify(sheet)): Promise<SheetData | void> {
-  const version = sheetVersions.get(actorId);
-  const baseline = sheetRepresentations.get(actorId);
+  const session = currentSession();
+  const version = session.sheetVersions.get(actorId);
+  const baseline = session.sheetBaselines.get(actorId);
   const snapshot = JSON.parse(serialized) as CharacterSheet;
-  const patch = sheetPatches && version && baseline?.version === version;
+  const patch = version && baseline?.version === version;
   const fields: Record<string, unknown> = {};
   const removed: string[] = [];
   if (patch) {
@@ -197,7 +186,7 @@ export interface FeatureRequest {
   helpAlly?: import('./daggerheart/help-ally').HelpAllyRequest;
   expectedSheetVersion?: string;
   incomingDamage?: { sheet: import('./daggerheart/data').CharacterSheet; input: Omit<import('./daggerheart/damage').DamageInput, 'selected'> & { selected: string[] }; result: { armorUsed: number; armorMarked: number; hp: number; hpBeforeReplace: number; final: number; applied: Array<{ key: string; id: string }> }; report: string };
-  transactionalRoll?: import('./daggerheart/view').RollRequest;
+  transactionalRoll?: import('./daggerheart/sheet/sheet-bus').RollRequest;
   rest?: { kind: 'short' | 'long'; picks: import('./daggerheart/rest').RestPick[]; options: import('./daggerheart/rest').RestOptions; sheet: import('./daggerheart/data').CharacterSheet; result: import('./daggerheart/rest').RestResult; report: string };
   actorId: string;
   key: string;
@@ -217,7 +206,7 @@ export interface FeatureRequest {
   dice?: number[];
   expectedDice?: number[];
   roll?: { id: number | string; ts: number };
-  damage?: import('./daggerheart/view').RollRequest;
+  damage?: import('./daggerheart/sheet/sheet-bus').RollRequest;
 }
 
 export interface CommittedSheetState {
@@ -232,12 +221,12 @@ export async function useFeature(request: FeatureRequest): Promise<FeatureRespon
   const body: FeatureRequest = { ...request };
   delete body.expectedSheetVersion;
   const version = request.expectedSheetVersion ?? sheetVersion(request.actorId);
-  if (sheetActionRebase && version && (request.incomingDamage || request.rest))
+  if (version && (request.incomingDamage || request.rest))
     body.expectedSheetVersion = version;
   const res = await hostFetch('/api/feature', {
     method: 'POST',
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', ...(sheetActionResponses ? { 'X-DMMT-Sheet-Response': '1' } : {}) },
+    headers: { 'Content-Type': 'application/json', 'X-DMMT-Sheet-Response': '1' },
     body: JSON.stringify(body),
   });
   if (res.status === 409) {
@@ -276,7 +265,7 @@ export async function takeDeathMove(actorId: string, move: import('./daggerheart
 }
 
 /**
- * Claims a roll's reward. `bonuses` (task F4) names the automation v2 roll reward rules the sheet found applicable to the roll;
+ * Claims a roll's reward. `bonuses` names the automation roll reward rules the sheet found applicable to the roll;
  * the host adds their amounts from its own copy of each rule. An older host ignores the field.
  */
 export async function claimRollReward(actorId: string, roll: { id: number | string; ts: number }, reward?: 'removeFear' | 'favor' | 'slayer',

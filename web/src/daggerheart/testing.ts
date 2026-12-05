@@ -1,3 +1,4 @@
+import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
 import { CharacterSheet, TestingBuild, TestingStage } from './data';
 import { cardFrom, CompendiumEntry } from './compendium';
 import { syncDerived } from './engine';
@@ -37,7 +38,7 @@ export function testingBuildProblems(d: RulesData, b: TestingBuild): string[] {
   }
   if (!b.ancestry || !d.communities.some((e) => e.name === b.community)) problems.push('Choose an ancestry and community.');
   if (b.transformation && !d.transformations.some((e) => e.name === b.transformation)) problems.push('Choose a valid transformation.');
-  if (b.transformation === 'Shapeshifter' && !ancestryFeatureChoices(d.ancestries, b.ancestry2 && b.ancestry2 !== b.ancestry ? `${b.ancestry} / ${b.ancestry2}` : b.ancestry).some((f) => f.name === b.ancestryFeature)) problems.push('Choose the ancestry feature to retain.');
+  if (transformationKeepsOneAncestryFeature(d.transformations, b.transformation) && !ancestryFeatureChoices(d.ancestries, b.ancestry2 && b.ancestry2 !== b.ancestry ? `${b.ancestry} / ${b.ancestry2}` : b.ancestry).some((f) => f.name === b.ancestryFeature)) problems.push('Choose the ancestry feature to retain.');
   return problems;
 }
 
@@ -48,19 +49,19 @@ export function applyTestingBuild(d: RulesData, c: CharacterSheet, build: Testin
   if (traitValues && c.traits.some(t => !Number.isSafeInteger(traitValues[t.name]))) problems.push('Enter a whole number for each trait.');
   if (problems.length) throw new Error(problems.join(' '));
   const b = structuredClone(build);
-  const traits = suggestedTraits(guideFor(b.className));
+  const traits = suggestedTraits(guideFor(d, b.className));
   if (c.testingBuild) for (const trait of c.traits) traits[trait.name] = trait.mod;
   if (traitValues) for (const trait of c.traits) traits[trait.name] = traitValues[trait.name];
   const choices = {
     ...emptyChoices(), ...b, name: c.name, pronouns: c.pronouns,
-    primary: guideFor(b.className).primary, armor: guideFor(b.className).armor,
+    primary: guideFor(d, b.className).primary, armor: guideFor(d, b.className).armor,
     experiences: ['Testing experience', 'Testing background'],
     experienceBonusIndex: 0,
     traits,
   };
   const base = buildCharacter(d, choices, c);
   base.level = b.level;
-  // Task TX4: each row says where it comes from (`origin`); `source` is only shown.
+  // Each row says where it comes from (`origin`); `source` is only shown.
   const addEntry = (entry: CompendiumEntry | undefined, source: string, origin: FeatureOrigin) => {
     if (!entry) return;
     if (entry.automation) base.features.push({ source, origin, name: entry.name, text: entry.text ?? '', automation: entry.automation });
@@ -121,7 +122,7 @@ export function applyTestingBuild(d: RulesData, c: CharacterSheet, build: Testin
   c.stress.slots = base.stress.slots + (c.vitalityEffectRemoved ? 0 : c.vitalityBenefits?.includes('stress') ? 1 : 0);
   c.stress.total = Math.max(c.stress.total, c.stress.slots);
   c.stress.on = Math.min(c.stress.on, c.stress.slots);
-  c.proficiency.on = b.level < 2 ? 1 : b.level < 5 ? 2 : b.level < 8 ? 3 : 4;
+  c.proficiency.on = tierOf(b.level);
   c.traits = base.traits;
   carryInstanceIds(c.features, base.features);
   carryInstanceIds(c.heritage, base.heritage);

@@ -1,0 +1,135 @@
+// Resets and rest-coupled state. Spells with an automatic rest use (test catalog spells and a grimoire's spells modelled on the
+// mechanism) spend their rest use by themselves on the card's own Spellcast roll (a `rest-use` rule) and block the prose Spellcast button while no use is left. The period resets are covered in
+// rest-resets.test.ts and, at the host's scene end and new session, in OnlineServerRestAndDowntimeTest and HostPeriodResetsTest
+// (on the same sheet of test catalog sources).
+import { describe, expect, it } from 'vitest';
+import { testEntry } from '../test-support/test-catalogs';
+import { sheetContext, sheetSources, spellcastCounterSpent } from './automation/dispatch';
+import { runRule, type Interactions } from '../automation/runtime';
+import type { Automation as V2Automation, Rule } from '../automation/schema';
+import type { RollMessage } from '../protocol';
+import { applyPeriodResourceResets } from './automation/dispatch';
+import { applyRest, syncDerived } from './engine';
+import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
+import { emptyCharacter, type CharacterSheet } from './data';
+import { postedRoll } from './sheet/posted-roll';
+import { CANCELLED } from '../automation/runtime';
+
+
+type Entry = { id: string; name: string; domain?: string; text?: string; automation?: unknown; spells?: Array<{ name: string; automation?: unknown }> };
+const entry = (id: string): Entry => testEntry<Entry>('domain-cards', id);
+const rule = (automation: unknown, id: string): Rule => (automation as V2Automation).rules.find(item => item.id === id)!;
+
+let nextId = 1;
+function message(rolls: [number, number], total: number, source: string): RollMessage {
+  const id = 9000 + nextId++;
+  return { id, ts: id * 10, fromId: 'me', from: 'Hero', kind: 'duality', label: 'Spellcast', expression: '1d12+1d12+2', rolls, total, source, actorId: 'hero',
+    breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [rolls[0]], total: rolls[0] }, { label: 'Fear die', expression: '1d12', rolls: [rolls[1]], total: rolls[1] },
+      { label: 'Instinct', expression: '2', rolls: [], total: 2 }] };
+}
+
+function sheetWith(card: Entry): CharacterSheet {
+  const c = emptyCharacter('Hero');
+  c.mancer = { done: true };
+  c.traits = c.traits.map(trait => trait.name === 'Instinct' ? { ...trait, mod: 3, spellcast: true } : trait);
+  c.loadout = [{ name: card.name, domain: card.domain ?? 'Arcana', level: 1, type: 'Spell', recall: 0, text: card.text ?? '', automation: card.automation,
+    ...card.spells && { spells: card.spells } } as CharacterSheet['loadout'][number]];
+  expect(syncAutomationState(c)).toBeUndefined();
+  return c;
+}
+
+/** A Spellcast roll of the card, not a reaction, spends the use on a success (Hope and Fear dice match or the total reaches the
+ * difficulty), or on every attempt for a spell that spends it on the attempt. */
+const expectedSpend = (m: RollMessage, difficulty: number, onAttempt: boolean) => {
+  const tags = m.source!.split(',');
+  const [hope, fear] = m.rolls as number[];
+  return m.kind === 'duality' && tags.includes('spellcast') && !tags.includes('reaction') && (onAttempt || hope === fear || m.total >= difficulty);
+};
+
+/** Runs the card's `rest-use` rule on a posted roll and, when it spent the use, writes the counter into the sheet's saved state. */
+async function runRestUse(automation: unknown, name: string, m: RollMessage): Promise<{ c: CharacterSheet; spent: boolean }> {
+  const c = sheetWith({ id: 'x', name, automation });
+  const source = sheetSources(c).sources[0];
+  const interactions: Interactions = { requestDamage: () => true, requestChatRoll: () => true, requestRoll: () => CANCELLED };
+  const result = await runRule({ ...sheetContext(c, { sources: [source] }), interactions }, source, 'rest-use', { roll: postedRoll(c, m)!.roll });
+  const used = result.status === 'completed' ? result.operations.find(operation => operation.type === 'use') : undefined;
+  if (used?.type === 'use') {
+    const id = String(used.counter);
+    const counter = (automation as V2Automation).rules.flatMap(item => item.steps).find(step => step.type === 'counter' && step.id === id) as { per: 'rest' };
+    const state = c.automationState ??= { version: AUTOMATION_STATE_VERSION, sources: {} };
+    const record = state.sources[source.key] ??= { source: { kind: source.kind, name: source.name } };
+    (record.counters ??= {})[id] = { used: Number(used.used), per: counter.per };
+  }
+  return { c, spent: used !== undefined };
+}
+
+describe('automatic rest use of Spellcast spells', () => {
+  for (const [id, onAttempt] of [['test-rest-use-spell', false], ['test-attempt-rest-use-spell', true]] as const)
+    it(`${id}: the rule spends the use on exactly the ${onAttempt ? 'attempted' : 'successful'} Spellcast rolls of the card`, async () => {
+      const card = entry(id);
+      const name = card.name;
+      const automation = card.automation as V2Automation;
+      const difficulty = (automation.presentation as { spellcastDifficulty: number }).spellcastDifficulty;
+      expect(rule(automation, 'rest-use').trigger).toEqual({ type: 'roll', phase: 'after', on: `source:card:${name}`, activation: 'automatic', audience: 'self', scope: 'any' });
+      expect(automation.presentation).toMatchObject({ spellcastDifficulty: difficulty, spellcastCounter: 'source' });
+      const tag = `card:${name},spellcast,action,trait:Instinct`;
+      const rolls = [message([9, 4], difficulty + 3, tag), message([5, 4], difficulty - 2, tag), message([2, 2], 6, tag), message([9, 4], difficulty + 3, `card:${name},spellcast,reaction,trait:Instinct`),
+        message([8, 5], difficulty, tag)];
+      for (const m of rolls) {
+        const { spent } = await runRestUse(automation, name, m);
+        expect(spent, JSON.stringify(m.rolls) + m.source).toBe(expectedSpend(m, difficulty, onAttempt));
+      }
+    });
+
+  it('blocks the prose Spellcast button while the counter has no use left, and a rest refreshes it', async () => {
+    const card = entry('test-rest-use-spell');
+    const c = sheetWith(card);
+    expect(spellcastCounterSpent(c, card.automation as object)).toBe(false);
+    const { c: spent } = await runRestUse(card.automation, card.name, message([9, 4], 25, `card:${card.name},spellcast,action,trait:Instinct`));
+    expect(spellcastCounterSpent(spent, spent.loadout[0].automation as object)).toBe(true);
+    // Once per long rest: a short rest leaves it spent, a long rest refreshes it (the counter's own period).
+    applyRest(spent, 'short');
+    expect(spellcastCounterSpent(spent, spent.loadout[0].automation as object)).toBe(true);
+    applyRest(spent, 'long');
+    expect(spellcastCounterSpent(spent, spent.loadout[0].automation as object)).toBe(false);
+  });
+
+  it('triggers a grimoire spell by the spell\'s own roll tag', () => {
+    const book = entry('test-rest-use-grimoire');
+    expect(book.spells).toHaveLength(2);
+    for (const spell of book.spells!) expect(rule(spell.automation, 'rest-use').trigger).toMatchObject({ on: `source:card:${spell.name}` });
+  });
+});
+
+describe('group room at a period reset', () => {
+  it('leaves A and B of one group at 2 each when both reset to 2 from A = 5, B = 0 (the host test has the same input)', () => {
+    const resource = (id: string) => ({ type: 'resource', id, label: id.toUpperCase(), initial: 0, max: 5, pool: `g${id}`, group: 'G', groupMax: 5,
+      reset: { per: 'session', to: 2 } });
+    const c = emptyCharacter('Grouper');
+    c.features.push({ source: 'Test', name: 'Pair', text: '', automation: { rules: [{ id: 'resources', trigger: { type: 'passive' },
+      steps: [resource('a'), resource('b')] }] } as unknown as V2Automation });
+    c.resources = { ga: 5, gb: 0 };
+    expect(syncAutomationState(c)).toBeUndefined();
+    applyPeriodResourceResets(c, new Set(['session']), false);
+    syncDerived(c);
+    expect([c.resources.ga, c.resources.gb]).toEqual([2, 2]);
+  });
+});
+
+describe('the blocked Spellcast button of a grimoire spell', () => {
+  it('finds the spell\'s own counter in a card of the loadout, and only the spell that spent its use is blocked', () => {
+    const book = entry('test-rest-use-grimoire');
+    const c = sheetWith(book);
+    const [pass, gate] = c.loadout[0].spells!;
+    expect(spellcastCounterSpent(c, pass.automation as object)).toBe(false);
+    const source = sheetSources(c).sources.find(item => item.name === pass.name)!;
+    expect(source).toBeDefined();
+    const state = c.automationState ??= { version: AUTOMATION_STATE_VERSION, sources: {} };
+    const record = state.sources[source.key] ??= { source: { kind: source.kind, name: source.name } };
+    (record.counters ??= {}).source = { used: 1, per: 'rest' };
+    expect(spellcastCounterSpent(c, pass.automation as object)).toBe(true);
+    expect(spellcastCounterSpent(c, gate.automation as object)).toBe(false);
+    // A source without the field never pays for the lookup and is never blocked.
+    expect(spellcastCounterSpent(c, book.automation as object | undefined)).toBe(false);
+  });
+});

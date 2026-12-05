@@ -1,0 +1,47 @@
+{
+ "id": "test-rest-refill-card",
+ "name": "Test Rest Refill Card",
+ "cardType": "Ability",
+ "domain": "Codex",
+ "level": 1,
+ "recall": 1,
+ "text": "Two token pools that refill at a long rest: one to your Knowledge (at least 1), one to your Presence.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-refill-floor",
+      "label": "Test floor tokens",
+      "initial": 0,
+      "pool": "test-refill-floor",
+      "reset": {
+       "per": "longRest",
+       "to": {
+        "expr": "max(1, actor.stats.traits.Knowledge)"
+       }
+      }
+     },
+     {
+      "type": "resource",
+      "id": "test-refill-presence",
+      "label": "Test presence tokens",
+      "initial": 0,
+      "pool": "test-refill-presence",
+      "reset": {
+       "per": "longRest",
+       "to": {
+        "expr": "max(0, actor.stats.traits.Presence)"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

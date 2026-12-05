@@ -1,8 +1,12 @@
+// The Character Mancer's suggestions and background fields: a class with a `guide` ("Test Guided Class") gets its suggested
+// gear marked, a class without one ("Test Class") falls back to the generic guide and suggests no gear.
 import { afterEach, expect, it, vi } from 'vitest';
 import { COMMON_BACKGROUND_FIELDS, emptyCharacter } from './data';
 import { openLevelUp, openMancer } from './mancer';
-import { buildCharacter, emptyChoices, guideFor, loadRulesData, shortSubclass, startingCards, subclassesOf, suggestedTraits, type RulesData } from './rules';
-import { liveCatalog } from '../catalog-fixtures';
+import { buildCharacter, creationUnarmedWeapon, elementChoices, emptyChoices, subclassCard, guideFor, loadRulesData, shortSubclass, startingCards, subclassesOf, suggestedTraits, type RulesData } from './rules';
+import { testEntry, testRulesData } from '../test-support/test-catalogs';
+import { stanceCatalog } from './creation-declarations';
+import { sharedText } from './text-catalog';
 
 vi.mock('./rules', async importOriginal => ({
   ...await importOriginal<typeof import('./rules')>(),
@@ -36,86 +40,92 @@ class Element {
   click() { this.listeners.click?.({ preventDefault() {} }); }
 }
 
-const load = (name: string) => liveCatalog(name).entries;
-const data: RulesData = {
-  classes: load('classes'), ancestries: load('ancestries'), communities: load('communities'), weapons: load('weapons'),
-  armor: load('armor'), consumables: load('consumables'), cards: load('domain-cards'), transformations: load('transformations'),
-  items: load('items'),
-};
+const data: RulesData = testRulesData();
+const CLASS = 'Test Class';
+const SECOND_CLASS = 'Test Second Class';
+const GUIDED_CLASS = 'Test Guided Class';
+const heading = (body: Element) => body.all().find(node => node.tag === 'h2')?.text();
+const row = (body: Element, name: string) => body.all().find(node => node.tag === 'tr' && node.text().startsWith(name))!;
+const SUGGESTED = 'suggested';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
-async function open(className: string) {
+/** The class's first subclass without an element choice, with its first two tier 1 stances when it declares stances. */
+function subclassChoices(d: RulesData, className: string): { subclass: string; stances?: string[] } {
+  const features = (name: string) => subclassCard(d, name, 'foundation')?.features ?? [];
+  const subclass = subclassesOf(d, className).find(name => !features(name).some(f => elementChoices(f.automation).length))!;
+  const stances = features(subclass).flatMap(f => stanceCatalog(f.automation)).filter(st => st.tier <= 1).slice(0, 2).map(st => st.name);
+  return { subclass, ...(stances.length ? { stances } : {}) };
+}
+
+async function open(className: string, d: RulesData = data) {
   const body = new Element('body');
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), addEventListener() {}, removeEventListener() {} });
-  vi.mocked(loadRulesData).mockResolvedValue(data);
-  const choices = { ...emptyChoices(), className, subclass: subclassesOf(data, className)[0], ancestry: 'Human', community: data.communities[0].name };
+  vi.mocked(loadRulesData).mockResolvedValue(d);
+  const choices = { ...emptyChoices(), className, ...subclassChoices(d, className), ancestry: d.ancestries[0].name, community: d.communities[0].name };
   const character = emptyCharacter('Hero');
   character.mancer = { done: false, choices };
   await openMancer({ ownerDocument: { body } } as unknown as HTMLElement, character, vi.fn());
-  const heading = () => body.all().find(node => node.tag === 'h2')?.text();
   const button = (label: string) => body.all().find(node => node.tag === 'button' && node.text() === label)!;
-  for (let i = 0; i < 10 && heading() !== 'Choose your primary weapon'; i++) button('Next').click();
-  expect(heading()).toBe('Choose your primary weapon');
-  return { body, heading, button };
+  const primaryTitle = sharedText('mancer.step.primary.title');
+  for (let i = 0; i < 10 && heading(body) !== primaryTitle; i++) button('Next').click();
+  expect(heading(body)).toBe(primaryTitle);
+  return { body, heading: () => heading(body), button };
 }
 
-it.each([
-  ['Warlock', 'Scimitar', 'Fighting Cloak'],
-  ['Witch', 'Casting Dagger', 'Rune Shield'],
-])('highlights %s primary and secondary recommendations without selecting them', async (name, primary, secondary) => {
-  const { body, heading, button } = await open(name);
-  const primaryRow = body.all().find(node => node.tag === 'tr' && node.text().startsWith(primary))!;
-  expect(primaryRow.text()).toContain('suggested');
+it('highlights the guide\'s primary, secondary and armor suggestions, named by catalog id, without selecting them', async () => {
+  const guide = data.classes.find(e => e.kind === 'class' && e.name === GUIDED_CLASS)!.guide!;
+  const { body, heading, button } = await open(GUIDED_CLASS);
+  const primaryRow = row(body, testEntry('weapons', guide.primary!).name);
+  expect(primaryRow.text()).toContain(SUGGESTED);
   expect(primaryRow.className).not.toContain('sel');
+  expect(row(body, testEntry('weapons', 'test-two-handed-starter-weapon').name).text()).not.toContain(SUGGESTED);
   primaryRow.click();
   button('Next').click();
-  expect(heading()).toBe('Choose your secondary weapon');
-  const secondaryRow = body.all().find(node => node.tag === 'tr' && node.text().startsWith(secondary))!;
-  expect(secondaryRow.text()).toContain('suggested');
+  expect(heading()).toBe(sharedText('mancer.step.secondary.title'));
+  const secondaryRow = row(body, testEntry('weapons', guide.secondary!).name);
+  expect(secondaryRow.text()).toContain(SUGGESTED);
   expect(secondaryRow.className).not.toContain('sel');
   secondaryRow.click();
   button('Next').click();
-  expect(heading()).toBe('Choose your armor');
-  const armorRow = body.all().find(node => node.tag === 'tr' && node.text().startsWith('Mage Robes'))!;
-  expect(armorRow.text()).toContain('suggested');
+  expect(heading()).toBe(sharedText('mancer.step.armor.title'));
+  expect(row(body, testEntry('armor', guide.armor!).name).text()).toContain(SUGGESTED);
 });
 
-it('does not offer Brawler\'s Strike in creation and requires an ordinary Brawler weapon', async () => {
-  const { body, heading, button } = await open('Brawler');
-  expect(body.text()).not.toContain("Brawler's Strike");
-  body.all().find(node => node.tag === 'tr' && node.text().startsWith('Scimitar'))!.click();
+it('does not offer the generated unarmed weapon in creation and requires an ordinary weapon', async () => {
+  const stanceClass = 'Test Stance Class';
+  const unarmed = creationUnarmedWeapon(data, { ...emptyChoices(), className: stanceClass })!;
+  const { body, heading, button } = await open(stanceClass);
+  expect(body.text()).not.toContain(unarmed.name);
+  row(body, testEntry('weapons', 'test-blade').name).click();
   button('Next').click();
-  expect(heading()).toBe('Choose your secondary weapon');
-  body.all().find(node => node.tag === 'tr' && node.text().startsWith('Fighting Cloak'))!.click();
+  expect(heading()).toBe(sharedText('mancer.step.secondary.title'));
+  row(body, testEntry('weapons', 'test-starter-shield').name).click();
   button('Next').click();
-  expect(heading()).toBe('Choose your armor');
-  expect(body.all().find(node => node.tag === 'tr' && node.text().startsWith('Brigandine Armor'))!.text()).toContain('suggested');
+  expect(heading()).toBe(sharedText('mancer.step.armor.title'));
 });
 
-it('highlights Assassin recommendations and skips the secondary step for the two-handed katana', async () => {
-  const { body, heading, button } = await open('Assassin');
-  const katana = body.all().find(node => node.tag === 'tr' && node.text().startsWith('Katana'))!;
-  expect(katana.text()).toContain('suggested');
-  katana.click();
+it('suggests nothing for a class without a guide and skips the secondary step for a two-handed weapon', async () => {
+  const { body, heading, button } = await open(CLASS);
+  expect(body.text()).not.toContain(SUGGESTED);
+  row(body, testEntry('weapons', 'test-two-handed-starter-weapon').name).click();
   button('Next').click();
-  expect(heading()).toBe('Choose your armor');
-  expect(body.all().find(node => node.tag === 'tr' && node.text().startsWith('Brigandine Armor'))!.text()).toContain('suggested');
+  expect(heading()).toBe(sharedText('mancer.step.armor.title'));
 });
 
 function backgroundWizardSetup() {
   const body = new Element('body');
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), addEventListener() {}, removeEventListener() {} });
   const d = structuredClone(data);
-  d.classes.find(e => e.kind === 'class' && e.name === 'Bard')!.backgroundFields = ['Instrument'];
-  d.classes.find(e => e.kind === 'class' && e.name === 'Warlock')!.backgroundFields = ['instrument', 'Patron', 'Age', 'Sphere of influence'];
+  d.classes.find(e => e.kind === 'class' && e.name === CLASS)!.backgroundFields = ['Instrument'];
+  d.classes.find(e => e.kind === 'class' && e.name === SECOND_CLASS)!.backgroundFields = ['instrument', 'Patron', 'Age', 'Sphere of influence'];
   vi.mocked(loadRulesData).mockResolvedValue(d);
-  const guide = guideFor('Bard');
-  const choices = { ...emptyChoices(), name: 'Hero', className: 'Bard', subclass: subclassesOf(d, 'Bard')[0],
-    ancestry: 'Human', community: d.communities[0].name, traits: suggestedTraits(guide),
-    primary: 'Quarterstaff', armor: guide.armor, experiences: ['Singer', 'Traveler'],
+  const guide = guideFor(d, CLASS);
+  const choices = { ...emptyChoices(), name: 'Hero', className: CLASS, ...subclassChoices(d, CLASS),
+    ancestry: d.ancestries[0].name, community: d.communities[0].name, traits: suggestedTraits(guide),
+    primary: testEntry('weapons', 'test-two-handed-starter-weapon').name, armor: testEntry('armor', 'test-armor').name, experiences: ['Singer', 'Traveler'],
     classItem: guide.classItems[0].charAt(0).toUpperCase() + guide.classItems[0].slice(1),
-    cards: startingCards(d, 'Bard').slice(0, 2).map(e => e.name) };
+    cards: startingCards(d, CLASS).slice(0, 2).map(e => e.name) };
   const character = buildCharacter(d, choices);
   const heading = () => body.all().find(node => node.tag === 'h2')?.text();
   const button = (label: string) => body.all().find(node => node.tag === 'button' && node.text() === label)!;
@@ -134,15 +144,16 @@ it('offers all shared and configured fields in creation and applies optional ans
   character.mancer!.done = false;
   const done = vi.fn();
   await openMancer(host, character, done);
-  for (let i = 0; i < 20 && heading() !== 'Who are you?'; i++) button('Next').click();
-  expect(heading()).toBe('Who are you?');
+  const identity = sharedText('mancer.step.identity.title');
+  for (let i = 0; i < 20 && heading() !== identity; i++) button('Next').click();
+  expect(heading()).toBe(identity);
   const labels = body.all().filter(node => node.tag === 'label').map(node => node.text());
   for (const field of [...COMMON_BACKGROUND_FIELDS, 'Instrument']) expect(labels.some(label => label.startsWith(field))).toBe(true);
   fill('Physique', 'Tall');
   fill('Instrument', 'Lute');
   expect(character.description.Instrument).toBe('');
   button('Next').click();
-  button('Create character').click();
+  button(sharedText('mancer.finish')).click();
   expect(character.description).toMatchObject({ Physique: 'Tall', Instrument: 'Lute', Attitude: '' });
   expect(done).toHaveBeenCalledOnce();
 });
@@ -156,11 +167,11 @@ it('offers only new non-duplicate multiclass fields, keeps edits local, and acce
   await openLevelUp(host, character, done);
   fill('New Experience', 'Witch hunter');
   button('Next').click();
-  body.all().find(node => node.tag === 'button' && node.text().startsWith('Multiclass'))!.click();
+  body.all().find(node => node.tag === 'button' && node.text().startsWith(sharedText('mancer.advance.multiclass.title')))!.click();
   button('Next').click();
-  body.all().find(node => node.tag === 'button' && node.text().startsWith('Warlock'))!.click();
-  button('Dread').click();
-  const subclass = subclassesOf(d, 'Warlock')[0];
+  body.all().find(node => node.tag === 'button' && node.text().startsWith(SECOND_CLASS))!.click();
+  button(d.classes.find(e => e.kind === 'class' && e.name === SECOND_CLASS)!.domains![0]).click();
+  const { subclass } = subclassChoices(d, SECOND_CLASS);
   body.all().find(node => node.tag === 'button' && node.text().startsWith(shortSubclass(subclass)))!.click();
   button('Next').click();
   expect(heading()).toBe('Your new class background');

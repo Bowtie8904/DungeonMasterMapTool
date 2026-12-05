@@ -1,0 +1,114 @@
+{
+ "id": "test-portion-jar",
+ "name": "Test Portion Jar",
+ "rarity": "Common",
+ "text": "A fictional jar of five portions: eat one at a time, or throw the jar for 1d8+4 damage per portion left. The last portion uses the jar up.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-portions",
+      "label": "Test portions left",
+      "initial": 5,
+      "pool": "test-portions",
+      "max": 5
+     }
+    ]
+   },
+   {
+    "id": "action-eat",
+    "label": "Eat a portion",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "test-portions"
+      },
+      "amount": 1
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "resources[\"test-portions\"] <= 0"
+      },
+      "then": [
+       {
+        "type": "change",
+        "resource": {
+         "resource": "test-portions"
+        },
+        "operation": "set",
+        "amount": 5
+       },
+       {
+        "type": "consumeItem",
+        "amount": 1
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Eat a portion",
+     "chatButton": "Eat a portion",
+     "roll": "Eat a portion",
+     "reportTitle": "{source} - Eat a portion"
+    }
+   },
+   {
+    "id": "action-throw",
+    "label": "Throw the jar",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": {
+        "expr": "max(0, resources[\"test-portions\"])"
+       },
+       "sides": 8,
+       "bonus": 4
+      },
+      "fixed": true,
+      "damageType": "physical"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "test-portions"
+      },
+      "operation": "set",
+      "amount": 5
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Throw the jar",
+     "chatButton": "Throw the jar",
+     "roll": "Throw the jar",
+     "reportTitle": "{source} - Throw the jar"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

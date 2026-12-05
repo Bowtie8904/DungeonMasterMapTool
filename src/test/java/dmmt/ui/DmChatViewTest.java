@@ -1,6 +1,8 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import java.time.Duration;
+import dmmt.testkit.Await;
+import dmmt.testkit.Fx;
 import dmmt.online.AssetRegistry;
 import dmmt.online.Campaign;
 import dmmt.online.CampaignStore;
@@ -40,12 +42,12 @@ class DmChatViewTest {
 
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @AfterEach
     void cleanUp() throws Exception {
-        fx(() -> { stages.forEach(Stage::close); return null; });
+        Fx.call(() -> { stages.forEach(Stage::close); return null; });
         servers.forEach(OnlineSessionServer::stop);
     }
 
@@ -79,8 +81,8 @@ class DmChatViewTest {
     void embeddedPageMirrorsTheSecretSettingTracksUnreadWhileHiddenAndSurvivesThePopOut() throws Exception {
         OnlineSessionServer server = host("one");
         List<Boolean> saved = new ArrayList<>();
-        DmChatView chat = fx(() -> new DmChatView(true, saved::add));
-        StackPane dock = fx(() -> {
+        DmChatView chat = Fx.call(() -> new DmChatView(true, saved::add));
+        StackPane dock = Fx.call(() -> {
             StackPane pane = new StackPane(chat);
             stage(pane, 320, 600);
             chat.syncUrl(server.dmChatUrl());
@@ -96,64 +98,68 @@ class DmChatViewTest {
         // Page toggle -> Java setting.
         call(chat, "document.querySelector('.chat-secret-toggle').click(), ''");
         assertEquals(List.of(false), saved);
-        assertFalse(fx(chat::secretRoll), "Adversary rolls read the toggle the page changed");
-        fx(() -> { chat.setSecretRoll(true); return null; });
+        assertFalse(Fx.call(chat::secretRoll), "Adversary rolls read the toggle the page changed");
+        Fx.call(() -> { chat.setSecretRoll(true); return null; });
         assertEquals("true", call(chat, "String(window.dmChat.secretRoll())"));
         assertEquals(List.of(false), saved);
 
+        // The server registers the DM-chat socket, then sends dmChatHello (title) before dmHistory. A message sent
+        // before that arrives only in dmHistory, which is not a live message and never marks unread. The composer
+        // is enabled on the client's socket open, which can come before the server registered it.
+        await(() -> "Chat - one".equals(call(chat, "document.title")), "the server registered the DM-chat socket (dmChatHello)");
         // Flyout closed: the node leaves the scene, the page stays loaded and keeps counting unread.
-        fx(() -> { chat.setShown(false); dock.getChildren().clear(); return null; });
+        Fx.call(() -> { chat.setShown(false); dock.getChildren().clear(); return null; });
         call(chat, "window.__dc4Marker = 'still here', ''");
         server.dmChat("Hello while hidden", null);
-        await(() -> fx(() -> chat.unreadProperty().get()), "unreadChanged(true) reaches Java while the flyout is closed");
-        fx(() -> { dock.getChildren().add(chat); chat.setShown(true); return null; });
-        assertFalse(fx(() -> chat.unreadProperty().get()), "opening the flyout marks read");
+        await(() -> Fx.call(() -> chat.unreadProperty().get()), "unreadChanged(true) reaches Java while the flyout is closed");
+        Fx.call(() -> { dock.getChildren().add(chat); chat.setShown(true); return null; });
+        assertFalse(Fx.call(() -> chat.unreadProperty().get()), "opening the flyout marks read");
         assertEquals("false", call(chat, "String(window.dmChat.isUnread())"));
 
         // Pop-out: re-parent the same view into its own window. WebKit keeps the page (no reload) and renders it.
-        Stage popout = fx(() -> {
+        Stage popout = Fx.call(() -> {
             dock.getChildren().clear();
             VBox box = new VBox(chat);
             return stage(box, 380, 640);
         });
         assertEquals("still here", call(chat, "String(window.__dc4Marker)"), "re-parenting must not reload the page");
         await(() -> call(chat, "document.body.textContent").contains("Hello while hidden"), "log survives");
-        await(() -> fx(() -> distinctColors(chat.webView().snapshot(null, null))) > 8, "re-parented WebView renders content");
-        assertSame(popout.getScene(), fx(chat::getScene));
+        await(() -> Fx.call(() -> distinctColors(chat.webView().snapshot(null, null))) > 8, "re-parented WebView renders content");
+        assertSame(popout.getScene(), Fx.call(chat::getScene));
 
         // Bring it back.
-        fx(() -> { ((VBox) chat.getParent()).getChildren().clear(); dock.getChildren().add(chat); popout.close(); return null; });
+        Fx.call(() -> { ((VBox) chat.getParent()).getChildren().clear(); dock.getChildren().add(chat); popout.close(); return null; });
         assertEquals("still here", call(chat, "String(window.__dc4Marker)"));
-        await(() -> fx(() -> distinctColors(chat.webView().snapshot(null, null))) > 8, "docked again and rendered");
+        await(() -> Fx.call(() -> distinctColors(chat.webView().snapshot(null, null))) > 8, "docked again and rendered");
     }
 
     @Test
     void loadsWithHostingShowsPlaceholderWhenStoppedAndLoadsTheNewSessionUrl() throws Exception {
         OnlineSessionServer first = host("first");
-        DmChatView chat = fx(() -> new DmChatView(false, value -> { }));
-        fx(() -> { stage(new StackPane(chat), 320, 600); return null; });
-        assertFalse(fx(chat::isLoaded));
-        assertTrue(fx(() -> placeholderVisible(chat)), "not hosting: placeholder");
+        DmChatView chat = Fx.call(() -> new DmChatView(false, value -> { }));
+        Fx.call(() -> { stage(new StackPane(chat), 320, 600); return null; });
+        assertFalse(Fx.call(chat::isLoaded));
+        assertTrue(Fx.call(() -> placeholderVisible(chat)), "not hosting: placeholder");
 
         String firstUrl = first.dmChatUrl();
-        fx(() -> { chat.syncUrl(firstUrl); return null; });
+        Fx.call(() -> { chat.syncUrl(firstUrl); return null; });
         await(() -> "true".equals(call(chat, "String(Boolean(window.dmChatHost))")), "first page loads");
-        assertFalse(fx(() -> placeholderVisible(chat)));
+        assertFalse(Fx.call(() -> placeholderVisible(chat)));
         call(chat, "window.__dc4Marker = 1, ''");
-        fx(() -> { chat.syncUrl(firstUrl); return null; });
+        Fx.call(() -> { chat.syncUrl(firstUrl); return null; });
         assertEquals("1", call(chat, "String(window.__dc4Marker)"), "same URL: no reload on every changed()");
 
-        fx(() -> { chat.syncUrl(null); return null; });
-        assertTrue(fx(() -> placeholderVisible(chat)));
-        assertFalse(fx(() -> chat.unreadProperty().get()));
+        Fx.call(() -> { chat.syncUrl(null); return null; });
+        assertTrue(Fx.call(() -> placeholderVisible(chat)));
+        assertFalse(Fx.call(() -> chat.unreadProperty().get()));
         first.stop();
 
         OnlineSessionServer second = host("second");
         String secondUrl = second.dmChatUrl();
         assertNotEquals(firstUrl, secondUrl);
-        fx(() -> { chat.syncUrl(secondUrl); return null; });
+        Fx.call(() -> { chat.syncUrl(secondUrl); return null; });
         await(() -> "true".equals(call(chat, "String(Boolean(window.dmChatHost))")), "new session page loads");
-        assertEquals(secondUrl, fx(chat::url));
+        assertEquals(secondUrl, Fx.call(chat::url));
         second.dmChat("New session", null);
         await(() -> call(chat, "document.body.textContent").contains("New session"), "connected to the new session");
     }
@@ -161,8 +167,8 @@ class DmChatViewTest {
     @Test
     void unreadFollowsTheBridgeAndSecretChangesAreSaved() throws Exception {
         List<Boolean> saved = new ArrayList<>();
-        DmChatView chat = fx(() -> new DmChatView(false, saved::add));
-        fx(() -> {
+        DmChatView chat = Fx.call(() -> new DmChatView(false, saved::add));
+        Fx.call(() -> {
             chat.bridge().unreadChanged(true);
             assertTrue(chat.unreadProperty().get());
             chat.bridge().unreadChanged(false);
@@ -180,10 +186,10 @@ class DmChatViewTest {
     @Test
     void focusInTheChatGuardsMapShortcuts() throws Exception {
         OnlineSessionServer server = host("focus");
-        DmChatView chat = fx(() -> new DmChatView(false, value -> { }));
+        DmChatView chat = Fx.call(() -> new DmChatView(false, value -> { }));
         TextField other = new TextField();
         AtomicInteger shortcuts = new AtomicInteger();
-        Scene scene = fx(() -> {
+        Scene scene = Fx.call(() -> {
             VBox root = new VBox(other, chat);
             Stage stage = stage(root, 400, 600);
             // The same shape as the DM scene's key guards (DungeonMasterMapToolApplication#embeddedContentHasFocus).
@@ -195,11 +201,11 @@ class DmChatViewTest {
             return stage.getScene();
         });
         await(() -> "true".equals(call(chat, "String(Boolean(window.dmChat))")), "page loads");
-        fx(() -> { chat.focusInput(); return null; });
-        await(() -> fx(() -> chat.containsFocus(scene)), "the WebView owns the focus");
+        Fx.call(() -> { chat.focusInput(); return null; });
+        await(() -> Fx.call(() -> chat.containsFocus(scene)), "the WebView owns the focus");
         assertEquals("true", call(chat, "String(document.activeElement === document.querySelector('.dm-chat input[type=text]')"
                 + " || document.activeElement?.tagName === 'INPUT')"));
-        fx(() -> {
+        Fx.call(() -> {
             KeyEvent.fireEvent(scene.getFocusOwner(), new KeyEvent(KeyEvent.KEY_PRESSED, "p", "p", KeyCode.P,
                     false, false, false, false));
             KeyEvent.fireEvent(scene.getFocusOwner(), new KeyEvent(KeyEvent.KEY_PRESSED, "1", "1", KeyCode.DIGIT1,
@@ -208,9 +214,9 @@ class DmChatViewTest {
         });
         assertEquals(0, shortcuts.get(), "keys typed in the chat must not reach map shortcuts");
 
-        fx(() -> { other.requestFocus(); return null; });
-        await(() -> !fx(() -> chat.containsFocus(scene)), "focus moved away");
-        fx(() -> {
+        Fx.call(() -> { other.requestFocus(); return null; });
+        await(() -> !Fx.call(() -> chat.containsFocus(scene)), "focus moved away");
+        Fx.call(() -> {
             KeyEvent.fireEvent(scene.getFocusOwner(), new KeyEvent(KeyEvent.KEY_PRESSED, "p", "p", KeyCode.P,
                     false, false, false, false));
             return null;
@@ -218,20 +224,20 @@ class DmChatViewTest {
         assertEquals(1, shortcuts.get());
 
         // Popped out: the chat is in another scene, so the main scene's guard does not see its focus.
-        Scene popScene = fx(() -> {
+        Scene popScene = Fx.call(() -> {
             ((VBox) chat.getParent()).getChildren().remove(chat);
             return stage(new VBox(chat), 380, 640).getScene();
         });
-        fx(() -> { chat.focusInput(); return null; });
-        await(() -> fx(() -> chat.containsFocus(popScene)), "pop-out focus");
-        assertFalse(fx(() -> chat.containsFocus(scene)));
+        Fx.call(() -> { chat.focusInput(); return null; });
+        await(() -> Fx.call(() -> chat.containsFocus(popScene)), "pop-out focus");
+        assertFalse(Fx.call(() -> chat.containsFocus(scene)));
     }
 
     @Test
     void deleteButtonIsAPlainIconLikeTheNativeChatNotABlueChip() throws Exception {
         OnlineSessionServer server = host("delete");
-        DmChatView chat = fx(() -> new DmChatView(false, value -> { }));
-        fx(() -> { stage(new StackPane(chat), 320, 600); chat.syncUrl(server.dmChatUrl()); return null; });
+        DmChatView chat = Fx.call(() -> new DmChatView(false, value -> { }));
+        Fx.call(() -> { stage(new StackPane(chat), 320, 600); chat.syncUrl(server.dmChatUrl()); return null; });
         await(() -> "true".equals(call(chat, "String(Boolean(window.dmChat))")), "page loads");
         server.dmChat("Delete me", null);
         await(() -> "true".equals(call(chat, "String(document.querySelector('.message-delete') !== null)")), "card with delete");
@@ -247,9 +253,9 @@ class DmChatViewTest {
     @Test
     void enterSendsAndOtherKeysEditTheInputDockedAndPoppedOut() throws Exception {
         OnlineSessionServer server = host("enter");
-        DmChatView chat = fx(() -> new DmChatView(false, value -> { }));
+        DmChatView chat = Fx.call(() -> new DmChatView(false, value -> { }));
         AtomicInteger mapShortcuts = new AtomicInteger();
-        Scene docked = fx(() -> {
+        Scene docked = Fx.call(() -> {
             // Like the rail flyout: the view inside a ScrollPane, under a key filter guarded like the DM scene's.
             javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(new VBox(chat));
             scroll.setFitToWidth(true);
@@ -267,7 +273,7 @@ class DmChatViewTest {
         typeAndSend(chat, docked, "Sent from the flyout");
         assertEquals(0, mapShortcuts.get(), "keys typed in the chat never reach map shortcuts");
 
-        Scene popped = fx(() -> {
+        Scene popped = Fx.call(() -> {
             ((VBox) chat.getParent()).getChildren().remove(chat);
             return stage(new VBox(chat), 380, 640).getScene();
         });
@@ -276,26 +282,26 @@ class DmChatViewTest {
 
     /** Real JavaFX key events through the scene's focus owner (the WebView), as typing does. */
     private void typeAndSend(DmChatView chat, Scene scene, String message) throws Exception {
-        fx(() -> { chat.focusInput(); return null; });
-        await(() -> fx(() -> chat.containsFocus(scene)), "the WebView owns the focus");
+        Fx.call(() -> { chat.focusInput(); return null; });
+        await(() -> Fx.call(() -> chat.containsFocus(scene)), "the WebView owns the focus");
         call(chat, "document.querySelector('.composer input').value = '', ''");
         // Letters including the pause key letter, Backspace, Left, then Ctrl+A so the message replaces everything.
         keys(scene, "a", "p", "BACK_SPACE", "LEFT", "x");
         await(() -> "xa".equals(call(chat, "document.querySelector('.composer input').value")), "letters, Backspace and arrows edit");
-        fx(() -> { press(scene, KeyCode.A, "a", false, true); return null; });
+        Fx.call(() -> { press(scene, KeyCode.A, "a", false, true); return null; });
         keys(scene, message.split(""));
         await(() -> message.equals(call(chat, "document.querySelector('.composer input').value")), "Ctrl+A selects all");
-        fx(() -> { press(scene, KeyCode.ENTER, "\r", false, false); return null; });
+        Fx.call(() -> { press(scene, KeyCode.ENTER, "\r", false, false); return null; });
         await(() -> call(chat, "document.querySelector('.log').textContent").contains(message), "Enter sent dmChat: " + message);
         await(() -> "".equals(call(chat, "document.querySelector('.composer input').value")), "input cleared by dmResult");
         call(chat, "document.querySelector('.composer input').value = 'Shift and Enter', ''");
-        fx(() -> { press(scene, KeyCode.ENTER, "\r", true, false); return null; });
+        Fx.call(() -> { press(scene, KeyCode.ENTER, "\r", true, false); return null; });
         await(() -> call(chat, "document.querySelector('.log').textContent").contains("Shift and Enter"),
                 "Shift+Enter sends, as in the player chat");
     }
 
     private static void keys(Scene scene, String... keys) throws Exception {
-        fx(() -> {
+        Fx.call(() -> {
             for (String key : keys) {
                 switch (key) {
                     case "BACK_SPACE" -> press(scene, KeyCode.BACK_SPACE, "\b", false, false);
@@ -321,9 +327,9 @@ class DmChatViewTest {
     @Test
     void sourcePreviewsShowBesideTheChatOutsideTheWebViewDockedAndPoppedOut() throws Exception {
         OnlineSessionServer server = host("preview");
-        DmChatView chat = fx(() -> new DmChatView(false, value -> { }));
-        javafx.geometry.Rectangle2D screen = fx(() -> javafx.stage.Screen.getPrimary().getVisualBounds());
-        StackPane dock = fx(() -> {
+        DmChatView chat = Fx.call(() -> new DmChatView(false, value -> { }));
+        javafx.geometry.Rectangle2D screen = Fx.call(() -> javafx.stage.Screen.getPrimary().getVisualBounds());
+        StackPane dock = Fx.call(() -> {
             StackPane pane = new StackPane(chat);
             Stage stage = stage(pane, 320, 600);
             // Docked: the rail flyout at the right edge of the screen.
@@ -338,28 +344,28 @@ class DmChatViewTest {
                 + " right: 300, bottom: 230, focus: %s })";
 
         call(chat, "window.dmChatHost.showPreview(" + request.formatted("false") + "), ''");
-        assertFalse(fx(() -> chat.sourcePreview().isShowing()), "the hover delay comes first");
-        await(() -> fx(() -> chat.sourcePreview().isShowing()), "shown after the tooltip delay");
+        assertFalse(Fx.call(() -> chat.sourcePreview().isShowing()), "the hover delay comes first");
+        await(() -> Fx.call(() -> chat.sourcePreview().isShowing()), "shown after the tooltip delay");
         assertLeftOfTheChat(chat, 200);
-        javafx.scene.control.Tooltip tooltip = fx(() -> chat.sourcePreview().tooltip());
-        assertTrue(fx(() -> tooltip.getGraphic().getStyleClass().contains("source-preview")));
-        assertEquals("Rally", fx(() -> ((javafx.scene.control.Label) ((VBox) tooltip.getGraphic()).getChildren().get(1)).getText()));
+        javafx.scene.control.Tooltip tooltip = Fx.call(() -> chat.sourcePreview().tooltip());
+        assertTrue(Fx.call(() -> tooltip.getGraphic().getStyleClass().contains("source-preview")));
+        assertEquals("Rally", Fx.call(() -> ((javafx.scene.control.Label) ((VBox) tooltip.getGraphic()).getChildren().get(1)).getText()));
 
         call(chat, "window.dmChatHost.hidePreview(false), ''");
-        assertTrue(fx(() -> chat.sourcePreview().isShowing()), "hides after a short delay");
-        await(() -> !fx(() -> chat.sourcePreview().isShowing()), "hidden");
+        assertTrue(Fx.call(() -> chat.sourcePreview().isShowing()), "hides after a short delay");
+        await(() -> !Fx.call(() -> chat.sourcePreview().isShowing()), "hidden");
         call(chat, "window.dmChatHost.showPreview(" + request.formatted("true") + "), ''");
-        assertTrue(fx(() -> chat.sourcePreview().isShowing()), "keyboard focus shows at once");
+        assertTrue(Fx.call(() -> chat.sourcePreview().isShowing()), "keyboard focus shows at once");
         call(chat, "window.dmChatHost.hidePreview(true), ''");
-        assertFalse(fx(() -> chat.sourcePreview().isShowing()), "Escape or a click hides at once");
+        assertFalse(Fx.call(() -> chat.sourcePreview().isShowing()), "Escape or a click hides at once");
 
         call(chat, "window.dmChatHost.showPreview(" + request.formatted("true") + "), ''");
-        assertTrue(fx(() -> chat.sourcePreview().isShowing()));
-        fx(() -> { chat.setShown(false); return null; });
-        assertFalse(fx(() -> chat.sourcePreview().isShowing()), "closing the flyout hides it");
+        assertTrue(Fx.call(() -> chat.sourcePreview().isShowing()));
+        Fx.call(() -> { chat.setShown(false); return null; });
+        assertFalse(Fx.call(() -> chat.sourcePreview().isShowing()), "closing the flyout hides it");
 
         // Popped out near the right edge too: the preview follows the pop-out window.
-        Stage popout = fx(() -> {
+        Stage popout = Fx.call(() -> {
             dock.getChildren().clear();
             Stage window = stage(new VBox(chat), 380, 640);
             window.setX(screen.getMaxX() - 400);
@@ -368,20 +374,20 @@ class DmChatViewTest {
             return window;
         });
         call(chat, "window.dmChatHost.showPreview(" + request.formatted("true") + "), ''");
-        assertTrue(fx(() -> chat.sourcePreview().isShowing()));
+        assertTrue(Fx.call(() -> chat.sourcePreview().isShowing()));
         assertLeftOfTheChat(chat, 200);
-        assertSame(popout, fx(tooltip::getOwnerWindow), "owned by the pop-out window");
-        fx(() -> { ((VBox) chat.getParent()).getChildren().clear(); return null; });
-        assertFalse(fx(() -> chat.sourcePreview().isShowing()), "re-parenting hides it");
+        assertSame(popout, Fx.call(tooltip::getOwnerWindow), "owned by the pop-out window");
+        Fx.call(() -> { ((VBox) chat.getParent()).getChildren().clear(); return null; });
+        assertFalse(Fx.call(() -> chat.sourcePreview().isShowing()), "re-parenting hides it");
     }
 
     private static void assertLeftOfTheChat(DmChatView chat, double rowTop) throws Exception {
-        javafx.geometry.Bounds web = fx(() -> chat.webView().localToScreen(chat.webView().getBoundsInLocal()));
-        javafx.scene.control.Tooltip tooltip = fx(() -> chat.sourcePreview().tooltip());
-        double right = fx(() -> tooltip.getAnchorX() + tooltip.getWidth());
+        javafx.geometry.Bounds web = Fx.call(() -> chat.webView().localToScreen(chat.webView().getBoundsInLocal()));
+        javafx.scene.control.Tooltip tooltip = Fx.call(() -> chat.sourcePreview().tooltip());
+        double right = Fx.call(() -> tooltip.getAnchorX() + tooltip.getWidth());
         assertTrue(right <= web.getMinX(), "preview ends at " + right + ", left of the chat at " + web.getMinX());
-        assertTrue(fx(tooltip::getWidth) > 320, "wider than the chat, as the native preview");
-        assertEquals(web.getMinY() + rowTop, fx(tooltip::getAnchorY), 1, "level with the hovered row");
+        assertTrue(Fx.call(tooltip::getWidth) > 320, "wider than the chat, as the native preview");
+        assertEquals(web.getMinY() + rowTop, Fx.call(tooltip::getAnchorY), 1, "level with the hovered row");
     }
 
     private static boolean placeholderVisible(DmChatView chat) {
@@ -400,25 +406,14 @@ class DmChatViewTest {
 
     private static String call(DmChatView chat, String script) {
         try {
-            return fx(() -> String.valueOf(chat.webView().getEngine().executeScript(script)));
+            return Fx.call(() -> String.valueOf(chat.webView().getEngine().executeScript(script)));
         } catch (Exception e) {
             return "";
         }
     }
 
-    private static void await(Check check, String what) throws Exception {
-        for (int attempt = 0; attempt < 150; attempt++) {
-            if (check.ok()) return;
-            Thread.sleep(100);
-        }
-        fail("Timed out: " + what);
+    private static void await(Callable<Boolean> check, String what) throws Exception {
+        Await.until(Duration.ofSeconds(30), "Timed out: " + what, check);
     }
 
-    private interface Check { boolean ok() throws Exception; }
-
-    private static <T> T fx(Callable<T> action) throws Exception {
-        FutureTask<T> task = new FutureTask<>(action);
-        Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
-    }
 }

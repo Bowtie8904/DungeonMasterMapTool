@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import dmmt.testkit.Json;
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -14,22 +16,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
- * Task R2: the host reads of a weapon's converted fields ({@code alternateProfiles}, {@code reloading}, {@code damage},
- * the roll options' {@code damageDie}) through the P4 accessor give the same result for a v1 source and its converted v2
+ * The host reads of a weapon's converted fields ({@code alternateProfiles}, {@code reloading}, {@code damage},
+ * the roll options' {@code damageDie}) through the automation accessor give the same result for a v1 source and its converted v2
  * form (the shapes {@code convert-v1.ts} writes).
  */
 class HostWeaponRulesTest {
     private static final ObjectMapper JSON = new ObjectMapper();
-
-    private static ObjectNode json(String text) {
-        try {
-            return (ObjectNode) JSON.readTree(text);
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
-    }
 
     private static final String V1 = """
             {"damage":{"extraDice":1,"dropLowest":1,"maximumOnes":true},
@@ -47,11 +42,12 @@ class HostWeaponRulesTest {
               "steps":[{"type":"outgoingDamage","damageDie":12}],"texts":{"name":"Crossbow","option":"Big","applied":"Crossbow - Big"}}]}""";
 
     private static ObjectNode sheet(String automation, boolean instance) {
-        return json("""
-                {"name":"Ari","level":1,"proficiency":{"on":2},"traits":[],"hp":{"on":0,"slots":6},"stress":{"on":0,"slots":6},
-                 "hope":{"on":2,"slots":6},"armorTrack":{"on":0,"slots":0},
-                 "activeWeapons":[{"name":"Crossbow",%s"catalog":{"category":"weapons","id":"crossbow"},"automation":%s}]}"""
-                .formatted(instance ? "\"instanceId\":\"w1\"," : "", automation));
+        ObjectNode weapon = Json.obj().put("name", "Crossbow");
+        if (instance) weapon.put("instanceId", "w1");
+        weapon.putObject("catalog").put("category", "weapons").put("id", "crossbow");
+        weapon.set("automation", Json.json(automation));
+        return Sheets.blank().name("Ari").level(1).proficiency(2).emptyList("traits").track("hp", 0, 6).track("stress", 0, 6)
+                .track("hope", 2, 6).track("armorTrack", 0, 0).with(sheet -> sheet.putArray("activeWeapons").add(weapon)).build();
     }
 
     private static PassiveStatFold fold(JsonNode sheet) {
@@ -59,7 +55,7 @@ class HostWeaponRulesTest {
     }
 
     @Test
-    void convertedV2WeaponsReadTheirRulesAndV1WeaponsFailVisibly() {
+    void weaponRulesAreReadAndLegacyWeaponsFailVisibly() {
         for (String automation : List.of(V2)) {
             ObjectNode sheet = sheet(automation, true);
             JsonNode weapon = sheet.path("activeWeapons").get(0);
@@ -76,8 +72,8 @@ class HostWeaponRulesTest {
         assertEquals(List.of(new HostWeaponRules.Pool(1, 1, true, false)),
                 HostWeaponRules.v2DamagePools(v2.path("activeWeapons").get(0), fold(v2)));
         // Another weapon's damage rules are not part of this weapon's pool (passiveDamagePools filters weapon sources).
-        assertEquals(List.of(), HostWeaponRules.v2DamagePools(json("{\"name\":\"Other\",\"instanceId\":\"w2\"}"), fold(v2)));
-        // Task M3: a v1 weapon's fields are no longer read; it fails visibly and adds no v2 pool.
+        assertEquals(List.of(), HostWeaponRules.v2DamagePools(obj("{\"name\":\"Other\",\"instanceId\":\"w2\"}"), fold(v2)));
+        // A v1 weapon's fields are not read; it fails visibly and adds no v2 pool.
         ObjectNode v1 = sheet(V1, true);
         JsonNode v1Weapon = v1.path("activeWeapons").get(0);
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
@@ -88,7 +84,7 @@ class HostWeaponRulesTest {
     }
 
     @Test
-    void conditionsAndExpressionsOfV2WeaponStepsEvaluateOnTheHost() {
+    void conditionsAndExpressionsOfWeaponStepsEvaluateOnTheHost() {
         ObjectNode sheet = sheet("""
                 {"rules":[
                  {"id":"reloading","trigger":{"type":"passive"},"condition":{"expr":"gm.fear > 2"},
@@ -105,7 +101,7 @@ class HostWeaponRulesTest {
     }
 
     @Test
-    void aV2WeaponThatCannotRunContributesNothingAsInTheBrowser() {
+    void aWeaponRuleThatCannotRunContributesNothingAsInTheBrowser() {
         // No instance ID yet: no reload check and no profiles, so the attack proceeds (collectPassive drops the source).
         ObjectNode sheet = sheet(V2, false);
         JsonNode weapon = sheet.path("activeWeapons").get(0);
@@ -114,7 +110,7 @@ class HostWeaponRulesTest {
         // A catalog v2 copy beside a stale stored v1 copy reads neither copy's rule.
         ObjectNode stale = sheet(V1, true);
         JsonNode staleWeapon = stale.path("activeWeapons").get(0);
-        assertNull(HostWeaponRules.reloading(SourceAutomation.resolve(json(V2), staleWeapon.get("automation")), staleWeapon, fold(stale)));
+        assertNull(HostWeaponRules.reloading(SourceAutomation.resolve(obj(V2), staleWeapon.get("automation")), staleWeapon, fold(stale)));
         // An invalid v2 weapon is dropped too.
         ObjectNode invalid = sheet("{\"rules\":[{\"id\":\"r\",\"trigger\":{\"type\":\"passive\"},\"steps\":[{\"type\":\"reloading\",\"dice\":\"1d6\",\"fail\":1}]}]}", true);
         JsonNode invalidWeapon = invalid.path("activeWeapons").get(0);

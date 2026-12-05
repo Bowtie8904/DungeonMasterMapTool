@@ -1,0 +1,47 @@
+{
+ "id": "test-rest-ancestry",
+ "name": "Test Rest Ancestry",
+ "text": "A fictional ancestry with rest features.",
+ "features": [
+  {
+   "name": "Test Extra Move",
+   "text": "One more downtime move in every rest.",
+   "automation": {
+    "rules": [
+     {
+      "id": "rest-config",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "extraMoves": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Long Moves",
+   "text": "You may take long-rest moves in a short rest.",
+   "automation": {
+    "rules": [
+     {
+      "id": "rest-config",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "restConfig",
+        "longMovesInShort": true
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

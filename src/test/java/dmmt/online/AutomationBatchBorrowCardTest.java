@@ -15,8 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Task J3: the {@code borrowCard} batch operation. The batch checks its shape and its source and hands the borrowing to the caller
- * (which holds the campaign and the catalog); the host cases are in {@code OnlineSessionServerTest}.
+ * The {@code borrowCard} batch operation. The batch checks its shape and its source and hands the borrowing to the caller
+ * (which holds the campaign and the catalog); the host cases are in {@code OnlineServerFeaturesTest}.
  */
 class AutomationBatchBorrowCardTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -30,7 +30,7 @@ class AutomationBatchBorrowCardTest {
     private static Map<String, ObjectNode> sheets() throws Exception {
         ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
                 {"hope":{"on":6,"slots":6},"hp":{"on":0,"slots":6},"stress":{"on":0,"slots":6},"effects":[],"resources":{},"usage":{},
-                 "vault":[],"loadout":[{"name":"Copycat","instanceId":"c1","automation":{"rules":[
+                 "vault":[],"loadout":[{"name":"Test Borrowing Card","instanceId":"c1","automation":{"rules":[
                   {"id":"limits","trigger":{"type":"passive"},"steps":[{"type":"counter","id":"source","max":1,"per":"longRest"}]}]}}]}
                 """);
         Map<String, ObjectNode> out = new LinkedHashMap<>();
@@ -46,7 +46,7 @@ class AutomationBatchBorrowCardTest {
     void theOperationIsHandedToTheCallerAndTheBatchOwnOperationsApply() throws Exception {
         Map<String, ObjectNode> sheets = sheets();
         AutomationBatch.Result result = AutomationBatch.apply(request(), "pc-1", sheets, 0);
-        assertEquals(java.util.List.of(new AutomationBatch.Borrowing("c1", "lender", "Flight", 3, 8)), result.borrowings());
+        assertEquals(java.util.List.of(new AutomationBatch.Borrowing("c1", "lender", "Test Lent Card", 3, 8)), result.borrowings());
         assertEquals(4, sheets.get("pc-1").path("hope").path("on").asInt());
         assertEquals(1, sheets.get("pc-1").path("automationState").path("sources").path("c1").path("counters").path("source").path("used").asInt());
         // Nothing is borrowed by the batch itself: the caller installs the card from its own sheets and catalog.

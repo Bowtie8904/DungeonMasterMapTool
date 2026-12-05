@@ -10,6 +10,32 @@
  "text": "As a rogue, you have experience fighting with your blade as well as your wit, preferring to move quickly and fight quietly.",
  "startingHp": 6,
  "startingEvasion": 12,
+ "guide": {
+  "traits": {
+   "Agility": 1,
+   "Strength": -1,
+   "Finesse": 2,
+   "Instinct": 0,
+   "Presence": 1,
+   "Knowledge": 0
+  },
+  "primary": "dagger",
+  "armor": "gambeson-armor",
+  "classItems": [
+   "A set of forgery tools",
+   "a grappling hook"
+  ],
+  "background": [
+   "What did you get caught doing that got you exiled from your home community?",
+   "You used to have a different life, but you've tried to leave it behind. Who from your past is still chasing you?",
+   "Who from your past were you most sad to say goodbye to?"
+  ],
+  "connections": [
+   "What did I recently convince you to do that got us both in trouble?",
+   "What have I discovered about your past that I hold secret from the others?",
+   "Who do you know from my past, and how have they influenced your feelings about me?"
+  ]
+ },
  "features": [
   {
    "name": "Rogue’s Dodge",

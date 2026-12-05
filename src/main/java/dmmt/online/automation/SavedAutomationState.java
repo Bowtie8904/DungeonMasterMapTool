@@ -1,7 +1,9 @@
 package dmmt.online.automation;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -43,19 +45,19 @@ public final class SavedAutomationState {
     private static final Pattern SEQUENCE_ID = Pattern.compile("([a-z]+)-(\\d{1,15})");
     private static final long MAX_SEQUENCE = 1_000_000_000_000_000L;
 
-    private static List<com.fasterxml.jackson.databind.node.ObjectNode> rows(com.fasterxml.jackson.databind.node.ObjectNode sheet) {
-        List<com.fasterxml.jackson.databind.node.ObjectNode> out = new java.util.ArrayList<>();
+    private static List<ObjectNode> rows(ObjectNode sheet) {
+        List<ObjectNode> out = new ArrayList<>();
         for (String[] field : ROW_FIELDS) {
             JsonNode value = sheet.get(field[0]);
             if ("activeArmor".equals(field[0])) {
-                if (value instanceof com.fasterxml.jackson.databind.node.ObjectNode row) out.add(row);
+                if (value instanceof ObjectNode row) out.add(row);
             } else if (value != null && value.isArray())
-                for (JsonNode row : value) if (row instanceof com.fasterxml.jackson.databind.node.ObjectNode object) out.add(object);
+                for (JsonNode row : value) if (row instanceof ObjectNode object) out.add(object);
         }
         return out;
     }
 
-    private static String prefix(com.fasterxml.jackson.databind.node.ObjectNode sheet, com.fasterxml.jackson.databind.node.ObjectNode row) {
+    private static String prefix(ObjectNode sheet, ObjectNode row) {
         for (String[] field : ROW_FIELDS) {
             JsonNode value = sheet.get(field[0]);
             if (value == row) return field[1];
@@ -69,11 +71,11 @@ public final class SavedAutomationState {
     }
 
     /**
-     * Task R3: whether a top-level row holding a v2 source (its own automation or a spell's) has no valid {@code instanceId}
+     * Whether a top-level row holding a v2 source (its own automation or a spell's) has no valid {@code instanceId}
      * yet ({@code hasUnassignedV2Row} in automation-state.ts). Host passive folds skip such a source, so a character saved
      * before its rows had IDs would fail host stat reads once a catalog source it holds is v2.
      */
-    public static boolean hasUnassignedV2Row(com.fasterxml.jackson.databind.node.ObjectNode sheet) {
+    public static boolean hasUnassignedV2Row(ObjectNode sheet) {
         for (var row : rows(sheet)) {
             if (isInstanceId(row.get("instanceId"))) continue;
             if (holdsV2(row)) return true;
@@ -95,9 +97,9 @@ public final class SavedAutomationState {
      * are {@code <prefix>-<n>} numbered from {@code nextInstanceId} and above every number held by a row or a saved state key.
      * The allocation depends only on the sheet, so the host and every browser assign the same IDs to the same saved sheet.
      */
-    public static void assignInstanceIds(com.fasterxml.jackson.databind.node.ObjectNode sheet) {
+    public static void assignInstanceIds(ObjectNode sheet) {
         Set<String> used = new HashSet<>();
-        List<com.fasterxml.jackson.databind.node.ObjectNode> pending = new java.util.ArrayList<>();
+        List<ObjectNode> pending = new ArrayList<>();
         for (var row : rows(sheet)) {
             JsonNode id = row.get("instanceId");
             if (!isInstanceId(id) || used.contains(id.textValue())) pending.add(row);
@@ -142,29 +144,29 @@ public final class SavedAutomationState {
      * {@code usage}. Invalid or newer saved state is left unchanged. Returns the number of spent v2 counters refreshed (legacy
      * mirrors are counted through {@code usage}).
      */
-    public static int resetCounters(com.fasterxml.jackson.databind.node.ObjectNode sheet, Set<String> periods) {
+    public static int resetCounters(ObjectNode sheet, Set<String> periods) {
         return resetCounters(sheet, periods, null);
     }
 
     /**
-     * Task Z2 ({@code refreshUses}): {@link #resetCounters(com.fasterxml.jackson.databind.node.ObjectNode, Set)} except the record
+     * {@code refreshUses}: {@link #resetCounters(com.fasterxml.jackson.databind.node.ObjectNode, Set)} except the record
      * of the source {@code keep} (the source that refreshes the others keeps its own counters), when it is not null.
      */
-    public static int resetCounters(com.fasterxml.jackson.databind.node.ObjectNode sheet, Set<String> periods, String keep) {
+    public static int resetCounters(ObjectNode sheet, Set<String> periods, String keep) {
         JsonNode state = sheet.get("automationState");
         if (state == null || !valid(state)) return 0;
         int refreshed = 0;
         for (String key : Js.keys(state.get("sources"))) {
             if (key.equals(keep)) continue;
             JsonNode record = state.get("sources").get(key);
-            if (!(record.get("counters") instanceof com.fasterxml.jackson.databind.node.ObjectNode counters)) continue;
+            if (!(record.get("counters") instanceof ObjectNode counters)) continue;
             for (String id : Js.keys(counters)) {
                 JsonNode counter = counters.get(id);
                 if (!periods.contains(counter.path("per").asText())) continue;
                 if (counter.path("used").asLong() > 0 && !record.path("legacy").asBoolean()) refreshed++;
                 counters.remove(id);
             }
-            if (counters.isEmpty()) ((com.fasterxml.jackson.databind.node.ObjectNode) record).remove("counters");
+            if (counters.isEmpty()) ((ObjectNode) record).remove("counters");
         }
         return refreshed;
     }

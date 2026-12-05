@@ -1,0 +1,55 @@
+{
+ "id": "test-class-elemental-path-foundation",
+ "name": "Test Class: Elemental Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass whose foundation asks for an element at creation.",
+ "parent": "Test Class",
+ "stage": "foundation",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Test Element Choice",
+   "text": "Choose an element at character creation.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "element-choice",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "state",
+        "id": "element",
+        "valueType": {
+         "enum": [
+          "Air",
+          "Earth",
+          "Fire",
+          "Lightning",
+          "Water"
+         ]
+        },
+        "optional": true
+       }
+      ]
+     }
+    ],
+    "presentation": {
+     "stateFields": [
+      {
+       "state": "element",
+       "label": "Element",
+       "once": true
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

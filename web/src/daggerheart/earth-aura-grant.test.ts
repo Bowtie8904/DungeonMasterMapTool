@@ -1,7 +1,7 @@
-// Task M2: the host's Earth aura grant (task TX3c: PartyGrants' copy of the aura effect's partyGrant) is a v2 effect instance: an
-// optional +1 on Strength rolls in the selection group `earth-aura`. The browser reads it as an ordinary v2 source (no v1 roll option is interpreted any more).
+// The host's Earth aura grant (PartyGrants' copy of the aura effect's partyGrant) is an effect instance: an
+// optional +1 on Strength rolls in the selection group `earth-aura`. The browser reads it as an ordinary automation source.
 import { describe, expect, it } from 'vitest';
-import { sheetSources } from '../automation-v2/dispatch';
+import { sheetSources } from './automation/dispatch';
 import { emptyCharacter } from './data';
 import { syncDerived, type ActiveEffect } from './engine';
 
@@ -13,14 +13,14 @@ const GRANT = {
     trigger: { type: 'roll', phase: 'before', on: 'trait:Strength', activation: 'optional', audience: 'self', scope: 'any' },
     steps: [{ type: 'rollModifier', value: 1 }], description: 'Select only while within Close range of the granting druid.',
     presentation: { mergeRollModifier: true, optionId: 'strength', selectionGroup: 'earth-aura' },
-    // Task TX3a: the row's name and text and the applied label, as they were shown.
+    // The row's name and text and the applied label, as they were shown.
     texts: { name: 'Elemental Aura: Earth - Strength', option: 'Earth aura: +1 Strength (within Close range)',
       applied: 'Elemental Aura: Earth - Strength - Earth aura: +1 Strength (within Close range)' } }] },
   until: 'manual', source: 'Elemental Aura: Earth', sourceActorId: 'druid', partyGrantFrom: 'druid:Elemental Aura: Earth',
   partyGrantDismiss: 'Ends automatically with the granting druid\'s Earth aura; select the roll option only when in range.',
 };
 
-describe('the Earth aura grant (task M2)', () => {
+describe('the Earth aura grant', () => {
   it('is a valid v2 source of an ally sheet with its optional Strength roll rule', () => {
     const c = emptyCharacter('Ally');
     c.effects = [structuredClone(GRANT) as unknown as ActiveEffect];

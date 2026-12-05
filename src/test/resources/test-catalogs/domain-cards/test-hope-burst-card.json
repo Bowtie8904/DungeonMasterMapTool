@@ -1,0 +1,128 @@
+{
+ "id": "test-hope-burst-card",
+ "name": "Test Hope Burst Card",
+ "cardType": "Spell",
+ "domain": "Valor",
+ "level": 6,
+ "recall": 2,
+ "text": "After a successful Spellcast Roll with this card, spend any number of Hope: that many targets react, and both damage results are rolled.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-damage",
+    "label": "Test Hope Burst",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Hope Burst Card",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "section": "result"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Test: Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Test: no Hope to spend",
+      "submit": "Test: spend and roll"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "report",
+      "text": "Test: that many targets react."
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 2,
+       "sides": 20,
+       "bonus": 1
+      },
+      "as": "burstSuccess"
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 3,
+       "sides": 20,
+       "bonus": 2
+      },
+      "as": "burstFailure"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.burstSuccess.dice"
+      },
+      "item": "burstDie",
+      "maxIterations": 20,
+      "steps": [],
+      "collect": {
+       "expr": "locals.burstDie.face"
+      },
+      "as": "burstSuccessFaces"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.burstFailure.dice"
+      },
+      "item": "burstDie",
+      "maxIterations": 20,
+      "steps": [],
+      "collect": {
+       "expr": "locals.burstDie.face"
+      },
+      "as": "burstFailureFaces"
+     },
+     {
+      "type": "report",
+      "text": "Test success: [{faces}] = {total}.",
+      "values": {
+       "faces": {
+        "expr": "results.burstSuccessFaces"
+       },
+       "total": {
+        "expr": "results.burstSuccess.total"
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "Test failure: [{faces}] = {total}.",
+      "values": {
+       "faces": {
+        "expr": "results.burstFailureFaces"
+       },
+       "total": {
+        "expr": "results.burstFailure.total"
+       }
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Test Hope Burst",
+     "reportTitle": "{source} - Test Hope Burst"
+    }
+   }
+  ]
+ }
+}

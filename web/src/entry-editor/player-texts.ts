@@ -1,13 +1,12 @@
-// Task CE1: the required player-visible texts of a behaviour (TX2b) and of its steps (TX3b), shown filled in and prefilled for a
+// The required player-visible texts of a behaviour and of its steps, shown filled in and prefilled for a
 // new behaviour (docs/CATALOG_EDITOR.md, principle 7). Which texts are required and what they are prefilled with are not decided
-// here: `requiredRuleTexts`/`requiredStepTexts` (validate.ts) say which, and the generators' own fill helpers
-// (`fillRuleTexts`/`fillStepTexts`, automation-v2/required-texts.ts) write the values, so the editor prefills exactly what the
-// converter and the data migration write.
+// here: `requiredRuleTexts`/`requiredStepTexts` (validate.ts) say which, and the shared fill helpers
+// (`fillRuleTexts`/`fillStepTexts`, automation/required-texts.ts) write the values.
 
-import { isObject, pointer } from '../automation-v2/diagnostics';
-import { fillRuleTexts, fillStepTexts, type TextNames } from '../automation-v2/required-texts';
-import type { Rule, Step, Trigger } from '../automation-v2/schema';
-import { requiredRuleTexts, requiredStepTexts, stepTextValue } from '../automation-v2/validate';
+import { isObject, pointer } from '../core/util/json';
+import { fillRuleTexts, fillStepTexts, type TextNames } from '../automation/required-texts';
+import type { Rule, Step, Trigger } from '../automation/schema';
+import { requiredRuleTexts, requiredStepTexts, stepTextValue } from '../automation/validate';
 import { randomId } from '../random-id';
 import { SHAPES, STEPS, TRIGGERS } from './descriptors';
 
@@ -44,7 +43,7 @@ function stepFields(original: unknown, filled: unknown, at: string): RequiredTex
   visitSteps(original, at, (step, path) => before.set(path, step));
   visitSteps(filled, at, (step, path) => {
     for (const key of requiredStepTexts(step)) {
-      // Task TX3c: a `texts.<field>` text lives in the step's `texts` object (death moves, the companion).
+      // A `texts.<field>` text lives in the step's `texts` object (death moves, the companion).
       const [head, nested] = key.split('.');
       const outer = STEPS[step.type]?.fields[head];
       const descriptor = nested === undefined ? outer : outer?.fields?.[nested];

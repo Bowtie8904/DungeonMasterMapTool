@@ -1,0 +1,57 @@
+{
+ "id": "test-pool-reader-card",
+ "name": "Test Pool Reader Card",
+ "cardType": "Spell",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 0,
+ "text": "Binds the shared pool test-pool declared by another source and spends from it.",
+ "automation": {
+  "rules": [
+   {
+    "id": "pools",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "bindPool",
+      "id": "tokens",
+      "pool": "test-pool",
+      "access": "write"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Pool Borrow",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "tokens"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Pool Borrow",
+     "chatButton": "Test Pool Borrow",
+     "roll": "Test Pool Borrow",
+     "reportTitle": "{source} - Test Pool Borrow"
+    }
+   }
+  ]
+ }
+}

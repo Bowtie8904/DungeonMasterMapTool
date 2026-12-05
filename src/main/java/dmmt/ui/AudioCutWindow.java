@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.log.Log;
 import dmmt.audio.AudioCategory;
 import dmmt.audio.AudioClipCutter;
@@ -11,7 +12,7 @@ import dmmt.audio.AudioTrack;
 import dmmt.audio.JavaFxAudioOutput;
 import dmmt.audio.LoopCrossfade;
 import dmmt.audio.WaveformPeaks;
-import dmmt.service.Tuning;
+import dmmt.model.Tuning;
 import javafx.animation.AnimationTimer;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.BooleanProperty;
@@ -64,7 +65,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * The waveform window (3.35.3): it shows a long recording, lets the DM listen to any point of it, select a range
+ * The waveform window: it shows a long recording, lets the DM listen to any point of it, select a range
  * and write that range into the library as a standalone clip. Peaks are analysed once in the background and cached.
  */
 public final class AudioCutWindow {
@@ -693,7 +694,7 @@ public final class AudioCutWindow {
     }
 
     /**
-     * The border of the highlighted range under the mouse (3.35.3). Only the editable range has handles, so the
+     * The border of the highlighted range under the mouse. Only the editable range has handles, so the
      * borders of the other detected tracks can never be moved by accident.
      */
     private Edge edgeAt(double x) {
@@ -952,7 +953,7 @@ public final class AudioCutWindow {
     }
 
     /**
-     * Start of the looped range (3.35.3): the selection when there is one, otherwise what the waveform currently
+     * Start of the looped range: the selection when there is one, otherwise what the waveform currently
      * shows, so zooming into a song is enough to hear it repeat.
      */
     private long loopStartMs() {
@@ -1266,7 +1267,7 @@ public final class AudioCutWindow {
     }
 
     /**
-     * Writes the requested clips in the background (3.35.3) and keeps the header progress bar and status line
+     * Writes the requested clips in the background and keeps the header progress bar and status line
      * updated, so long cuts never freeze the window and never look like nothing happened.
      */
     private void runClips(List<ClipRequest> requests) {

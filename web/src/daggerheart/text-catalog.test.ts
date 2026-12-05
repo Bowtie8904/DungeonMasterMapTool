@@ -2,23 +2,23 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { installHostTexts, loadTextCatalog, retryTexts, sharedJoin, TextsLoadError, sharedPlural, sharedText, TEXT_KEYS, textCatalog, TextCatalog, textsFileProblems, TEXTS_ROUTE,
   type TextKeySpec } from './text-catalog';
-import type { TextVars } from './texts';
+import { type TextVars } from '../core/util/text-template';
+import { TEST_TEXTS_FILE } from '../test-support/test-catalogs';
 
 const resource = (name: string) => JSON.parse(readFileSync(new URL(`../../../src/test/resources/daggerheart/${name}`, import.meta.url), 'utf8'));
-const textsFile = () => JSON.parse(readFileSync(new URL('../../../dmmap-daggerheart/texts.json', import.meta.url), 'utf8'));
+/** The test texts, the texts in use in every test (test-setup.ts). */
+const textsFile = () => JSON.parse(readFileSync(TEST_TEXTS_FILE, 'utf8'));
 
 interface Render { text?: string; plural?: string; join?: string; n?: number; vars?: TextVars; expect: string }
 interface Case { name: string; file: unknown; problems: string[]; render?: Render[] }
 
-describe('texts.json (task TX2a)', () => {
-  it('the code knows exactly the keys of the shared key list (TextCatalogTest checks the host against the same file)', () => {
-    const fixture = resource('texts-keys.json') as { keys: Record<string, TextKeySpec> };
-    expect(TEXT_KEYS).toEqual(fixture.keys);
-  });
-
-  it('the shipped texts.json holds exactly the known keys and placeholders', () => {
-    expect(textsFileProblems(textsFile())).toEqual([]);
-    expect(() => TextCatalog.from(textsFile())).not.toThrow();
+describe('texts.json', () => {
+  it('every entry of the key list has a kind and string placeholders (TextCatalog.java refuses a malformed list)', () => {
+    const malformed = Object.entries(TEXT_KEYS).filter(([, spec]) => !['template', 'plural', 'join'].includes(spec.kind)
+      || !Array.isArray(spec.placeholders) || spec.placeholders.some(name => typeof name !== 'string'));
+    expect(malformed).toEqual([]);
+    expect(Object.keys(TEXT_KEYS).length).toBeGreaterThan(0);
+    expect(TEXT_KEYS['widgets.selectDice.count']).toEqual({ kind: 'plural', placeholders: ['count'] });
   });
 
   const shared = resource('texts-validation-cases.json') as { keys: Record<string, TextKeySpec>; cases: Case[] };
@@ -44,12 +44,14 @@ describe('texts.json (task TX2a)', () => {
     expect(() => catalog.join('report.spent')).toThrow('Unknown join text key "report.spent"');
   });
 
-  it('every shared phrase reads the texts in use, which the app loads once per page (task TX2c)', async () => {
+  it('every shared phrase reads the texts in use, which the app loads once per page', async () => {
     const shipped = textCatalog();
-    expect(sharedText('blocked.notEnoughHope')).toBe(textsFile().texts['blocked.notEnoughHope']);
-    expect(sharedPlural('track.armor', 1)).toBe('Armor Slot');
-    expect(sharedJoin('cost.join')).toBe(', ');
-    // Texts already in use (here: the test setup's shipped file) are not fetched again.
+    const texts = textsFile().texts;
+    expect(sharedText('blocked.notEnoughHope')).toBe(texts['blocked.notEnoughHope']);
+    expect(sharedPlural('track.armor', 1)).toBe(texts['track.armor.one']);
+    expect(sharedPlural('track.armor', 2)).toBe(texts['track.armor.many']);
+    expect(sharedJoin('cost.join')).toBe(texts['cost.join']);
+    // Texts already in use (here: the test setup's test texts) are not fetched again.
     const fetcher = vi.fn(async () => new Response('{}'));
     await expect(installHostTexts(fetcher)).resolves.toBe(shipped);
     expect(fetcher).not.toHaveBeenCalled();
@@ -57,7 +59,7 @@ describe('texts.json (task TX2a)', () => {
     expect(() => sharedText('no.such.key')).toThrow('Unknown template text key "no.such.key"');
   });
 
-  it('retries a failed load with the connection backoff until it succeeds, but not a refusal before login (task TX2c)', async () => {
+  it('retries a failed load with the connection backoff until it succeeds, but not a refusal before login', async () => {
     const shipped = textCatalog();
     const failures = [new TextsLoadError('Could not load the shared texts file: HTTP 500', 500), new Error('Failed to fetch')];
     const load = vi.fn(async () => { const failure = failures.shift(); if (failure) throw failure; return shipped; });

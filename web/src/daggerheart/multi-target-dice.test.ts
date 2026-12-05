@@ -1,0 +1,266 @@
+// Multi-target dice (the test card test-dice-run-card): an `outgoingDamage {proficiency: 1, minimumProficiency: 0}` option for the
+// run's first weapon damage roll, whose option tag marks that roll and the weapon dice it scales, and after-roll rules that post the
+// roll again without one chosen weapon die (`repostRoll`), end an exhausted run and end it on request. The host side (RepostedRolls
+// and the batch) is in RepostedRollsTest and OnlineSessionServerTest.
+import { testEntry } from '../test-support/test-catalogs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildBatch } from './automation/batch';
+import { loadCatalog } from '../automation/catalog';
+import { CatalogValidationError } from '../automation/diagnostics';
+import { sheetContext, sheetSources } from './automation/dispatch';
+import { runRule, type RuntimeContext, type RuntimeSource } from '../automation/runtime';
+import type { Automation as V2Automation, Effect, Rule, Step } from '../automation/schema';
+import type { CommitRequest } from './automation/surfaces';
+import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
+import type { RollMessage } from '../protocol';
+import { AUTOMATION_STATE_VERSION, syncAutomationState } from './automation-state';
+import { emptyCharacter, type CharacterSheet, type Weapon } from './data';
+import { derivedStats, unflooredProficiency } from './engine';
+import { postedRoll } from './sheet/posted-roll';
+import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { sharedText } from './text-catalog';
+
+type Entry = { id: string; name: string; automation: V2Automation };
+/** The automation of the test card; a fresh copy on every call. */
+const deathrun = (): V2Automation => testEntry<Entry>('domain-cards', 'test-dice-run-card').automation;
+
+/** The run effect a rule of the card applies. */
+function runEffect(automation: V2Automation, rule = 'action-use'): Effect {
+  const step = automation.rules.find(item => item.id === rule)!.steps.find((item): item is Extract<Step, { type: 'applyEffect' }> => item.type === 'applyEffect');
+  return step!.effect;
+}
+/** The run effect's name (its key). */
+const RUN = runEffect(deathrun()).key;
+/** The continuation's repostRoll step: its prompt, consequence and unavailable text. */
+const repost = () => runEffect(deathrun()).automation!.rules.find(rule => rule.id === 'option-damage-continue')!.steps[0] as
+  Extract<Step, { type: 'repostRoll' }>;
+/** The first roll's option, as its dialog row shows it. */
+const firstRoll = () => runEffect(deathrun()).automation!.rules.find(rule => rule.id === 'option-damage')!;
+
+const TAG = 'option:effect:run:damage';
+const SWORD: Weapon = { name: 'Sword', slot: 'Primary', damageType: 'phys', trait: 'Strength', range: 'Melee', damage: 'd8', hands: 1, tier: 1 };
+
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+/** A run's damage result in chat: the first roll of the run (3 weapon dice tagged with the run's option) plus 2. */
+function result(extra: Partial<RollMessage> = {}): RollMessage {
+  return { id: 5, ts: 50, fromId: 'me', from: 'Hero', kind: 'dice', label: 'Sword damage', expression: '3d8+2', rolls: [6, 2, 7],
+    total: 17, source: `damage,${TAG}`, actorId: 'hero', weapon: 'Sword',
+    breakdown: [{ label: 'Sword damage (Proficiency 3)', expression: '3d8', rolls: [6, 2, 7], total: 15, option: TAG },
+      { label: 'Sword damage bonus', expression: '2', rolls: [], total: 2 }], ...extra } as RollMessage;
+}
+
+describe('runtime: the continuation posts the roll again without the chosen die', () => {
+  const effect = () => runEffect(deathrun());
+  async function run(rule: string, m: RollMessage, counter = 1, pick: string[] = ['1']) {
+    const c = emptyCharacter('Hero');
+    c.activeWeapons.push({ ...SWORD });
+    const automation = effect().automation!;
+    c.effects.push({ id: 'run', key: RUN, name: RUN, kind: 'buff', until: 'manual', automation } as never);
+    expect(syncAutomationState(c)).toBeUndefined();
+    c.automationState = { version: AUTOMATION_STATE_VERSION, sources: { ...c.automationState?.sources,
+      'effect:run': { source: { kind: 'effect', name: RUN }, state: { counter } } } };
+    const source = sheetSources(c).sources.find(item => item.key === 'effect:run')!;
+    const asked: unknown[] = [];
+    const base = sheetContext(c, { sources: [source] });
+    const ctx: RuntimeContext = { ...base, optionTag: (_source, id) => `option:effect:run:${id}`,
+      interactions: { choose: async request => { asked.push(request); return pick; } } };
+    return { result: await runRule(ctx, source, rule, { roll: postedRoll(c, m)!.roll }), asked, source };
+  }
+
+  it('offers the kept weapon dice of a run result and posts the rest, counting the damage roll', async () => {
+    const { result: outcome, asked } = await run('option-damage-continue', result());
+    expect(asked).toEqual([{ prompt: repost().prompt, min: 1, max: 1,
+      options: [{ id: '0', label: 'Die 1: 6' }, { id: '1', label: 'Die 2: 2' }, { id: '2', label: 'Die 3: 7' }] }]);
+    expect(outcome.status === 'completed' && outcome.operations).toEqual([
+      { type: 'repostRoll', source: 'effect:run', from: 'event-roll', dice: [1],
+        consequence: repost().consequence },
+      expect.objectContaining({ type: 'setState', source: 'effect:run', state: 'counter', value: 2 }),
+    ]);
+  });
+
+  it('ends the run with the result that leaves one weapon die, as an exhausted run ends', async () => {
+    const two = result({ rolls: [6, 7], total: 15, expression: '2d8+2',
+      breakdown: [{ label: 'Sword damage (Proficiency 3)', expression: '2d8', rolls: [6, 7], total: 13, option: TAG },
+        { label: 'Sword damage bonus', expression: '2', rolls: [], total: 2 }] } as Partial<RollMessage>);
+    const { result: outcome } = await run('option-damage-continue', two, 2, ['0']);
+    expect(outcome.status === 'completed' && outcome.operations.map(op => op.type)).toEqual(['repostRoll', 'setState', 'removeEffect']);
+    const exhausted = await run('option-damage-exhausted', result({ rolls: [7], total: 9, expression: '1d8+2',
+      breakdown: [{ label: 'Sword damage (Proficiency 3)', expression: '1d8', rolls: [7], total: 7, option: TAG },
+        { label: 'Sword damage bonus', expression: '2', rolls: [], total: 2 }] } as Partial<RollMessage>));
+    expect(exhausted.result.status === 'completed' && exhausted.result.operations.map(op => op.type)).toEqual(['removeEffect']);
+    expect((await run('option-damage-exhausted', result())).result).toMatchObject({ status: 'completed', operations: [] });
+  });
+
+  it('offers nothing on other damage rolls and refuses a last die or a Duality roll', async () => {
+    expect((await run('option-damage-continue', result({ source: 'damage' }))).result.status).toBe('skipped');
+    expect((await run('trigger-end', result({ source: 'damage' }))).result.status).toBe('skipped');
+    const last = await run('option-damage-continue', result({ rolls: [7], total: 9, expression: '1d8+2',
+      breakdown: [{ label: 'W', expression: '1d8', rolls: [7], total: 7, option: TAG }, { label: 'B', expression: '2', rolls: [], total: 2 }] } as Partial<RollMessage>));
+    expect(last.result.status === 'failed' && last.result.diagnostics[0]).toMatchObject({ code: 'unavailable',
+      message: repost().unavailable!.replace('{source}', RUN) });
+    const duality = await run('option-damage-continue', result({ kind: 'duality', source: `action,${TAG}`, rolls: [4, 5, 3], expression: '1d12+1d12+1d8',
+      breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [4], total: 4 }, { label: 'Fear die', expression: '1d12', rolls: [5], total: 5 },
+        { label: 'W', expression: '1d8', rolls: [3], total: 3, option: TAG }] } as Partial<RollMessage>));
+    expect(duality.result.status).not.toBe('completed');
+  });
+
+  it('maps the chosen dice to the faces of the roll in chat for the host batch', async () => {
+    const { result: outcome, source } = await run('option-damage-continue', result(), 1, ['2']);
+    if (outcome.status !== 'completed') throw new Error(outcome.status);
+    const c = emptyCharacter('Hero');
+    const posted = postedRoll(c, result())!;
+    const batch = buildBatch(outcome.state, outcome, { actor: 'self', actors: { self: 'hero' }, rule: 'option-damage-continue',
+      source, roll: posted.ref });
+    expect(batch.operations[0]).toEqual({ type: 'repostRoll', source: 'effect:run', from: 'event-roll', dice: [2],
+      consequence: repost().consequence });
+    expect(batch.roll).toEqual({ id: 5, ts: 50, rolls: [6, 2, 7], total: 17 });
+  });
+});
+
+/** A sheet holding the card's run effect, as the host batch stores an applied effect. */
+function runner(proficiency: number, modifier = 0): CharacterSheet {
+  const c = emptyCharacter('Hero');
+  c.mancer = { done: true };
+  c.proficiency.on = proficiency;
+  if (modifier) c.features = [{ source: 'Class', name: 'Burden', text: '', automation: { rules: [{ id: 'modifiers-0', trigger: { type: 'passive' },
+    steps: [{ type: 'modify', stat: 'proficiency', value: modifier }] }] } as unknown as V2Automation }];
+  c.activeWeapons.push({ ...SWORD });
+  const effect = runEffect(deathrun());
+  c.effects.push({ id: 'run', key: effect.key, name: effect.name, kind: effect.kind, until: 'manual', source: RUN,
+    automation: effect.automation } as never);
+  expect(syncAutomationState(c)).toBeUndefined();
+  return c;
+}
+
+describe('the first roll of a run on the sheet', () => {
+  /** The weapon dice of a run's first roll: the unfloored Proficiency plus one. */
+  const firstRollDice = (c: CharacterSheet) => unflooredProficiency(c) + 1;
+
+  it.each([[2, 0], [1, -1], [3, 1]])('rolls Proficiency + 1 weapon dice (base %i, modifier %i) and tags them for the run', async (base, modifier) => {
+    const { body } = installFakeDom();
+    const c = runner(base, modifier);
+    const rolls: RollRequest[] = [];
+    const commit = vi.fn(async (_request: CommitRequest) => true);
+    const bus = new SheetBus();
+    renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onCommit: commit }) as unknown as FakeElement;
+    await settle();
+    expect(bus.damage?.('Sword')).toBe(true);
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    // The row: the source's name and the option's own text.
+    const row = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().startsWith(RUN) && item.text().includes(firstRoll().texts!.option!))!;
+    expect(row.querySelector('input[type="checkbox"]')!.checked).toBe(true);
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
+    await settle();
+    expect(rolls).toHaveLength(1);
+    const dice = firstRollDice(c);
+    expect(rolls[0].expression).toBe(`${dice}d8`);
+    if (modifier < 0) expect(derivedStats(c).proficiency + 1).not.toBe(dice);
+    expect(rolls[0].source?.split(',')).toEqual(['damage', 'option:effect:run:damage']);
+    expect(rolls[0].contributions?.[0]).toMatchObject({ expression: `${dice}d8`, option: 'option:effect:run:damage' });
+    const operations = commit.mock.calls.flatMap(call => call[0].runs.flatMap(run => run.result.operations));
+    expect(operations).toEqual([expect.objectContaining({ type: 'setState', state: 'counter', value: 1 })]);
+  });
+
+  it('keeps a maximized weapon die as a die of the run (Versatile Fighter)', async () => {
+    const { body } = installFakeDom();
+    const c = runner(2);
+    // A damage roll option "Versatile Fighter" that maximizes one die.
+    c.features = [{ source: 'Class', name: 'Versatile', text: '', automation: { rules: [{ id: 'option-max', label: 'Versatile Fighter',
+      trigger: { type: 'roll', phase: 'before', on: 'damage', activation: 'optional', audience: 'self', scope: 'any' },
+      steps: [{ type: 'rollModifier', value: 0 }, { type: 'outgoingDamage', maximizeDie: true }],
+      presentation: { mergeRollModifier: true, optionId: 'max' },
+      texts: { name: 'Versatile', option: 'Versatile Fighter', applied: 'Versatile - Versatile Fighter' } }] } as unknown as V2Automation }];
+    expect(syncAutomationState(c)).toBeUndefined();
+    const rolls: RollRequest[] = [];
+    const bus = new SheetBus();
+    renderSheetView({ character: c, bus, onRoll: request => { rolls.push(request); return true; }, onCommit: async () => true });
+    await settle();
+    expect(bus.damage?.('Sword')).toBe(true);
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const versatile = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().includes('Versatile'))!;
+    await versatile.querySelector('input[type="checkbox"]')!.toggle(true);
+    await settle();
+    await dialog.buttons(sharedText('rollDialog.go'))[0].click();
+    await settle();
+    expect(rolls[0].contributions?.[0]).toMatchObject({ expression: '2d8+8', option: TAG, maximized: [8] });
+    // The roll in chat as the host keeps it: the maximized die is the run's third weapon die (three targets for Proficiency 2).
+    const m = result({ expression: '2d8+8', rolls: [6, 2], total: 16,
+      breakdown: [{ label: 'Sword damage', expression: '2d8+8', rolls: [6, 2], total: 16, option: TAG, maximized: [8] }] } as Partial<RollMessage>);
+    const posted = postedRoll(c, m)!;
+    expect(posted.roll.dice.map(die => [die.face, die.pool])).toEqual([[6, 'damage'], [2, 'damage'], [8, 'maximized']]);
+    expect(posted.ref.dice).toEqual([0, 1, 2]);
+  });
+
+  it('refuses the run on a half-Proficiency damage roll', async () => {
+    const { body } = installFakeDom();
+    const c = runner(2);
+    const bus = new SheetBus();
+    renderSheetView({ character: c, bus, onRoll: () => true, onCommit: async () => true });
+    await settle();
+    expect(bus.damage?.('Sword', false, undefined, 0, 0, { submit: async () => true })).toBe(true);
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    expect(dialog.querySelector('div.error')!.text()).toBe(sharedText('rollDialog.blocked.halfProficiency', { label: `${RUN} - ${firstRoll().label}` }));
+    const row = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().startsWith(RUN))!;
+    await row.querySelector('input[type="checkbox"]')!.toggle(false);
+    await settle();
+    expect(dialog.querySelector('div.error')!.text()).toBe('');
+  });
+
+  it('offers no first roll once the run has rolled', async () => {
+    const { body } = installFakeDom();
+    const c = runner(2);
+    c.automationState = { version: AUTOMATION_STATE_VERSION, sources: { ...c.automationState?.sources,
+      'effect:run': { source: { kind: 'effect', name: RUN }, state: { counter: 1 } } } };
+    const bus = new SheetBus();
+    renderSheetView({ character: c, bus, onRoll: () => true, onCommit: async () => true });
+    await settle();
+    expect(bus.damage?.('Sword')).toBe(true);
+    await settle();
+    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    expect(dialog.querySelectorAll('div.dh-roll-option-row').some(item => item.text().startsWith(RUN))).toBe(false);
+  });
+});
+
+/** The reuse fixture: a differently named card with other parameters (two dice per target, its own label). */
+describe('reuse of repostRoll by another feature', () => {
+  const chain: V2Automation = { rules: [{ id: 'arc', label: 'Arc to the next target',
+    texts: { chatButton: 'Arc to the next target', roll: 'Arc to the next target' },
+    trigger: { type: 'roll', phase: 'after', on: 'damage', activation: 'optional' }, presentation: { noReport: true },
+    steps: [{ type: 'repostRoll', where: { expr: 'die.kept' }, count: 2, prompt: 'Remove two dice', label: 'Chain Lightning arc',
+      consequence: 'Arcs on with {result} damage.', as: 'left', unavailable: 'Chain Lightning: no dice are left to remove' }, { type: 'report', text: '{left} dice remain.', values: { left: { expr: 'results.left' } } }] } as Rule] };
+
+  it('validates, picks two dice and binds how many remain', async () => {
+    expect(() => loadCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'domain-cards',
+      entries: [{ id: 'chain', name: 'Chain Lightning', automation: chain }] })).not.toThrow();
+    const c = emptyCharacter('Hero');
+    const source: RuntimeSource = { key: 'chain', kind: 'card', id: 'chain', name: 'Chain Lightning', category: 'domain-cards', automation: chain };
+    const ctx: RuntimeContext = { ...sheetContext(c, { sources: [source] }), interactions: { choose: async () => ['0', '2'] } };
+    const m = result({ source: 'damage', expression: '4d10+3', rolls: [9, 1, 4, 6], total: 23,
+      breakdown: [{ label: 'Lightning', expression: '4d10', rolls: [9, 1, 4, 6], total: 20 }, { label: 'Bonus', expression: '3', rolls: [], total: 3 }] } as Partial<RollMessage>);
+    const outcome = await runRule(ctx, source, 'arc', { roll: postedRoll(c, m)!.roll });
+    expect(outcome.status === 'completed' && outcome.operations).toEqual([
+      { type: 'repostRoll', source: 'chain', from: 'event-roll', dice: [0, 2], label: 'Chain Lightning arc', consequence: 'Arcs on with {result} damage.' },
+      { type: 'report', source: 'chain', text: '2 dice remain.' }]);
+  });
+
+  it('is refused outside the rule\'s own after-roll steps', () => {
+    const invalid = (automation: unknown) => {
+      try { loadCatalog({ format: 'dmmap-daggerheart', version: 2, category: 'domain-cards', entries: [{ id: 'x', name: 'X', automation }] }); }
+      catch (error) { return (error as CatalogValidationError).diagnostics[0].message; }
+      return 'valid';
+    };
+    const step = chain.rules[0].steps[0];
+    const { presentation: _report, ...reported } = chain.rules[0];
+    expect(invalid({ rules: [{ ...reported, trigger: { type: 'roll', phase: 'before', on: 'damage', activation: 'optional' } }] }))
+      .toBe('repostRoll requires an after-roll trigger');
+    expect(invalid({ rules: [{ ...chain.rules[0], steps: [{ type: 'call', template: 't', args: {} }] }],
+      templates: undefined }) ).not.toBe('valid');
+    expect(invalid({ rules: [{ ...chain.rules[0], steps: [{ ...step, consequence: 'Arcs {left}' }] }] }))
+      .toBe('A consequence can only contain the {result} placeholder');
+    expect(invalid({ rules: [{ ...chain.rules[0], steps: [{ ...step, count: 0 }] }] })).not.toBe('valid');
+  });
+});

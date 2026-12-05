@@ -7,7 +7,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The circular button layout of the audio overlay (3.35.6). */
+/** The circular button layout of the audio overlay. */
 class RingLayoutTest {
     private static final double ITEM = 86;
     private static final double GAP = 16;

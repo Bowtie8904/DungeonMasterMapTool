@@ -1,0 +1,47 @@
+{
+ "id": "test-hardy-ancestry",
+ "name": "Test Hardy Ancestry",
+ "text": "A fictional ancestry whose features grant Stress and Evasion at creation.",
+ "features": [
+  {
+   "name": "Test Hardy Grit",
+   "text": "Creation grant: one more Stress slot.",
+   "automation": {
+    "rules": [
+     {
+      "id": "creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "stress": 1
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Light Step",
+   "text": "Creation grant: +1 Evasion.",
+   "automation": {
+    "rules": [
+     {
+      "id": "creation",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "creation",
+        "evasion": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

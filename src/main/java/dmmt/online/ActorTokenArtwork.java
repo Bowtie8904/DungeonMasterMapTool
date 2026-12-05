@@ -2,15 +2,17 @@ package dmmt.online;
 
 import dmmt.model.DmProject;
 
-import javax.imageio.ImageIO;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.HashSet;
+import javax.imageio.ImageIO;
 
 public final class ActorTokenArtwork {
     private ActorTokenArtwork() {}
@@ -45,7 +47,7 @@ public final class ActorTokenArtwork {
             g.fillRect(0, 0, edge, edge);
             double side = Math.min(image.getWidth(), image.getHeight()) / art.getZoom();
             double scale = edge / side;
-            var transform = new java.awt.geom.AffineTransform();
+            var transform = new AffineTransform();
             transform.translate(edge / 2.0 - art.getCenterX() * image.getWidth() * scale,
                     edge / 2.0 - art.getCenterY() * image.getHeight() * scale);
             transform.scale(scale, scale);
@@ -68,7 +70,7 @@ public final class ActorTokenArtwork {
      */
     public static boolean synchronize(DmProject project, Campaign campaign, CampaignStore store) {
         boolean changed = false;
-        var resized = new java.util.HashSet<String>();
+        var resized = new HashSet<String>();
         for (var token : project.getTokens()) {
             var actor = OnlineStateBuilder.actorOf(token, campaign);
             if (actor == null || actor.getArtwork() == null || actor.getTokenArtwork() == null) continue;

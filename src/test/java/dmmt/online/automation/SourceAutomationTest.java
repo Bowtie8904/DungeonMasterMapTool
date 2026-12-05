@@ -1,5 +1,6 @@
 package dmmt.online.automation;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.MissingNode;
@@ -15,23 +16,16 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.json;
 
-/** P4: the host automation accessor ({@link SourceAutomation}). */
+/** The host automation accessor ({@link SourceAutomation}). */
 class SourceAutomationTest {
     private static final ObjectMapper JSON = new ObjectMapper();
-
-    private static JsonNode json(String text) {
-        try {
-            return JSON.readTree(text);
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
-    }
 
     private static final JsonNode V1 = json("""
             {"modifiers":[{"stat":"proficiency","value":1}],"reloading":{"dice":"1d6","fail":1}}""");
 
-    // Task TX2b: the rules carry their required texts (TestTexts), as the converter writes them.
+    // The rules carry their required texts (TestTexts), as the converter writes them.
     private static final JsonNode V2 = TestTexts.filled(json("""
             {"rules":[
               {"id":"limits","trigger":{"type":"passive"},"steps":[
@@ -56,7 +50,7 @@ class SourceAutomationTest {
         assertEquals(SourceAutomation.Version.V2, SourceAutomation.of(V2).version());
         assertEquals(SourceAutomation.Origin.STORED, SourceAutomation.of(V1).origin());
 
-        // Task M3: no v1 view at all; a v1 source with fields is legacy and fails visibly, an empty object carries nothing.
+        // No v1 view at all; a v1 source with fields is legacy and fails visibly, an empty object carries nothing.
         assertTrue(SourceAutomation.of(V1).isLegacy());
         assertFalse(SourceAutomation.of(json("{}")).isLegacy());
         assertFalse(SourceAutomation.of(V2).isLegacy());
@@ -70,7 +64,7 @@ class SourceAutomationTest {
     }
 
     @Test
-    void catalogCopyWinsAndAMigratedSourceNeverRevivesTheStoredV1Copy() {
+    void catalogCopyWinsAndAMigratedSourceNeverRevivesTheStoredLegacyCopy() {
         SourceAutomation migrated = SourceAutomation.resolve(V2, V1);
         assertTrue(migrated.isV2());
         assertEquals(SourceAutomation.Origin.CATALOG, migrated.origin());
@@ -87,7 +81,7 @@ class SourceAutomationTest {
     }
 
     @Test
-    void validatesV2BeforeExposingIt() {
+    void validatesTheAutomationBeforeExposingIt() {
         SourceAutomation.Validation valid = SourceAutomation.of(V2).validate("classes", "Stance");
         assertTrue(valid.valid(), valid.problem());
         assertSame(V2, valid.automation().raw());
@@ -162,9 +156,8 @@ class SourceAutomationTest {
     }
 
     private static JsonNode sheet(int level) {
-        return json("""
-                {"name":"Rook","level":%d,"traits":[],"proficiency":{"on":1},"hp":{"on":0,"slots":6},
-                 "stress":{"on":0,"slots":6},"armorTrack":{"on":0,"slots":3},"hope":{"on":2,"slots":6}}""".formatted(level));
+        return Sheets.blank().name("Rook").level(level).emptyList("traits").proficiency(1).track("hp", 0, 6).track("stress", 0, 6)
+                .track("armorTrack", 0, 3).track("hope", 2, 6).build();
     }
 
     @Test

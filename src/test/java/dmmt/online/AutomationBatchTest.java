@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,21 +17,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Batch validation for the sheet's multi-run commits (F1): several chained runs and their client reports in one batch. */
+/** Batch validation for the sheet's multi-run commits: several chained runs and their client reports in one batch. */
 class AutomationBatchTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private static ObjectNode sheet() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putObject("hope").put("on", 5).put("slots", 6);
-        sheet.putObject("hp").put("on", 0).put("slots", 6);
-        sheet.putObject("stress").put("on", 0).put("slots", 6);
-        sheet.putObject("armorTrack").put("on", 0).put("slots", 3);
-        ArrayNode features = sheet.putArray("features");
-        features.addObject().put("instanceId", "f-1").put("name", "Rally");
-        features.addObject().put("instanceId", "f-2").put("name", "Ward");
-        sheet.putArray("effects");
-        return sheet;
+        return Sheets.blank().track("hope", 5, 6).track("hp", 0, 6).track("stress", 0, 6).track("armorTrack", 0, 3)
+                .feature("f-1", "Rally").feature("f-2", "Ward").emptyList("effects").build();
     }
 
     private static Map<String, ObjectNode> sheets() {
@@ -171,7 +164,7 @@ class AutomationBatchTest {
         }
     }
 
-    /** F1 with N2: each run of a multi-run batch writes its own source's declared state as the running source. */
+    /** Each run of a multi-run batch writes its own source's declared state as the running source. */
     @Test
     void eachRunWritesItsOwnSourceStateAsTheRunningSource() {
         String automation = "{\"rules\":[{\"id\":\"decl\",\"trigger\":{\"type\":\"passive\"},\"steps\":[{\"type\":\"state\","
@@ -248,11 +241,11 @@ class AutomationBatchTest {
     }
 
     /**
-     * Task F2: a v2 stance shift from a stance a v1 shift applied. The v1 effect has no key; the browser runtime reads it by
-     * its name, and task B seeded the source's stance mode with its ID, so the host removes it by that name too.
+     * A stance shift from a stance effect without a key (a leftover version-1 effect): the browser runtime reads it by its
+     * name, and the source's stance mode holds that name, so the host removes it by that name too.
      */
     @Test
-    void aModeChangeEndsTheActiveV1StanceEffectByItsName() {
+    void aModeChangeEndsAKeylessStanceEffectByItsName() {
         Map<String, ObjectNode> sheets = sheets();
         ObjectNode hero = sheets.get("hero");
         ((ArrayNode) hero.path("effects")).addObject().put("id", "old").put("name", "Reliable").put("kind", "buff")
@@ -280,7 +273,7 @@ class AutomationBatchTest {
         assertEquals("e-1", hero.path("effects").get(0).path("id").asText());
         assertEquals("Aggressive", hero.path("automationState").path("sources").path("f-1").path("modes").path("stance").path("mode").asText());
 
-        // A v1 effect of the same name still conflicts with a replaceKey effect the runtime did not remove.
+        // A keyless effect of the same name still conflicts with a replaceKey effect the runtime did not remove.
         Map<String, ObjectNode> stale = sheets();
         ((ArrayNode) stale.get("hero").path("effects")).addObject().put("id", "v1").put("name", "Aggressive").put("kind", "buff");
         ObjectNode applyOnly = request.deepCopy();
@@ -290,7 +283,7 @@ class AutomationBatchTest {
         assertEquals(409, assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(TestBatches.labeled(applyOnly), "hero", stale, 0)).status());
     }
 
-    /** G2d: roll data may carry attackOutcome (hope, fear, critical or empty) on a damage roll only, as the browser's checkRollContext requires. */
+    /** Roll data may carry attackOutcome (hope, fear, critical or empty) on a damage roll only, as the browser's checkRollContext requires. */
     @Test
     void rollDataAcceptsAnAttackOutcomeOnlyOnADamageRoll() {
         java.util.function.BiFunction<String, String, ObjectNode> batch = (kind, outcome) -> {

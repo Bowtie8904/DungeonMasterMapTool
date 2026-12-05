@@ -1,8 +1,10 @@
 // Guided wizards: the Character Mancer (creation) and the Level-up guide. One decision per step, remembered on the sheet.
 
-import { el } from '../login';
+import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
+import { signed } from '../core/util/format';
+import { el } from '../core/dom';
 import { noticeDialog } from '../dialogs';
-import { Advancement, AdvancementType, CharacterSheet, CompanionChoices, CompanionTraining, CreationChoices, LevelUpRecord, RangerCompanion, TRAIT_ACTIONS, TRAIT_ORDER, TraitName, signed, tierOf } from './data';
+import { Advancement, AdvancementType, CharacterSheet, CompanionChoices, CompanionTraining, CreationChoices, LevelUpRecord, RangerCompanion, TRAIT_ACTIONS, TRAIT_ORDER, TraitName, tierOf } from './data';
 import { CompendiumEntry } from './compendium';
 import { additionalBackgroundFields, backgroundFields, backgroundValue } from './background';
 import { rich } from './rich';
@@ -130,7 +132,7 @@ function hoverDetail(target: HTMLElement, detail: () => Node): void {
 const badge = (t: string, cls = '') => el('i', { class: `tag ${cls}`.trim() }, t);
 
 /** Side panel content: a title, optional description and a list of features. */
-function detailPanel(title: string, tags: string[], text: string | undefined, features: Array<{ name: string; text: string; type?: string; automation?: import('../automation-v2/v1-types').Automation }> = []): HTMLElement {
+function detailPanel(title: string, tags: string[], text: string | undefined, features: Array<{ name: string; text: string; type?: string; automation?: import('../automation/schema').Automation }> = []): HTMLElement {
   return el(
     'div', { class: 'side' },
     el('h4', {}, title),
@@ -350,7 +352,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
   if (!ch.name) ch.name = c.name;
   const pickClass = (name: string) => {
     if (ch.className === name) return;
-    const g = guideFor(name);
+    const g = guideFor(data, name);
     ch.className = name;
     ch.subclass = '';
     ch.traits = suggestedTraits(g);
@@ -369,13 +371,13 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
   let mixedMode = !!ch.ancestry2 && ch.ancestry2 !== ch.ancestry;
 
   const steps = (): Step[] => {
-    const guide = guideFor(ch.className);
+    const guide = guideFor(data, ch.className);
     const creation = creationAllowances(data, ch);
     const list: Step[] = [];
 
     list.push({
-      key: 'class', title: 'Choose your class', hint: 'Your class sets your starting Hit Points, Evasion, domains and Hope feature. Hover a class to read its features.',
-      problem: () => (ch.className ? null : 'Pick a class to continue.'),
+      key: 'class', title: sharedText('mancer.step.class.title'), hint: sharedText('mancer.step.class.hint'),
+      problem: () => (ch.className ? null : sharedText('mancer.step.class.problem')),
       side: () => { const e = findClass(data, ch.className); return e ? classPanel(e) : null; },
       render: (body, _t, redraw) => {
         const grid = el('div', { class: 'cho-grid' });
@@ -389,8 +391,8 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     });
 
     list.push({
-      key: 'subclass', title: 'Choose your subclass', hint: 'You start with the Foundation of the subclass. Later level-ups unlock the rest.',
-      problem: () => (ch.subclass ? null : 'Pick a subclass to continue.'),
+      key: 'subclass', title: sharedText('mancer.step.subclass.title'), hint: sharedText('mancer.step.subclass.hint'),
+      problem: () => (ch.subclass ? null : sharedText('mancer.step.subclass.problem')),
       side: () => (ch.subclass ? subclassPanel(data, ch.subclass) : null),
       render: (body, _t, redraw) => {
         const grid = el('div', { class: 'cho-grid' });
@@ -405,15 +407,15 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     const companion = creationCompanionRules(data, ch);
     const elements = subclassCard(data, ch.subclass, 'foundation')?.features?.flatMap(f => elementChoices(f.automation)) ?? [];
     if (elements.length) list.push({
-      key: 'element', title: 'Choose your element', hint: 'Your Elementalist magic takes the shape of this element.',
-      problem: () => elements.includes(ch.element ?? '') ? null : 'Choose one element.',
+      key: 'element', title: sharedText('mancer.step.element.title'), hint: sharedText('mancer.step.element.hint'),
+      problem: () => elements.includes(ch.element ?? '') ? null : sharedText('mancer.step.element.problem'),
       render: (body, _touch, redraw) => body.append(el('div', { class: 'cho-grid' }, ...elements.map(element =>
         choice(element, '', ch.element === element, () => { ch.element = element; redraw(); })))),
     });
     if (companion) list.push(...companionSetupSteps(ch.companion ??= emptyCompanionChoices(), companion));
     const stanceCatalog = subclassCard(data, ch.subclass, 'foundation')?.features?.flatMap(f => declaredStances(f.automation)) ?? [];
     if (stanceCatalog.length) list.push({
-      key: 'stances', title: 'Choose two martial stances', hint: 'Choose two different tier 1 stances.',
+      key: 'stances', title: sharedText('mancer.step.stances.title'), hint: sharedText('mancer.step.stances.hint'),
       problem: () => stanceProblems(stanceCatalog, ch.stances ?? [], 2, 1)[0] ?? null,
       render: (body, _touch, redraw) => {
         const selected = ch.stances ??= [];
@@ -426,8 +428,8 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     });
 
     list.push({
-      key: 'ancestry', title: 'Choose your ancestry', hint: 'Each ancestry has two features. You may combine the first feature of one ancestry with the second of another.',
-      problem: () => (!ch.ancestry ? 'Pick an ancestry to continue.' : mixedMode && !ch.ancestry2 ? 'Pick the ancestry for your second feature.' : null),
+      key: 'ancestry', title: sharedText('mancer.step.ancestry.title'), hint: sharedText('mancer.step.ancestry.hint'),
+      problem: () => (!ch.ancestry ? sharedText('mancer.step.ancestry.problem') : mixedMode && !ch.ancestry2 ? sharedText('mancer.step.ancestry.problemSecond') : null),
       side: () => {
         const a = data.ancestries.find((x) => x.name === ch.ancestry);
         const b = mixedMode ? data.ancestries.find((x) => x.name === ch.ancestry2) : undefined;
@@ -440,13 +442,13 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
           first.append(choice(e.name, clip(e.text, 110), ch.ancestry === e.name, () => { ch.ancestry = e.name; redraw(); },
             [el('span', { class: 'meta' }, ...feats.map((f) => badge(f.name, 'feat')))], false, () => ancestryPanel(e)));
         }
-        const toggle = el('button', { type: 'button', class: `chip${mixedMode ? ' on' : ''}` }, mixedMode ? 'Mixed ancestry: on (click to use a single ancestry)' : 'Mixed ancestry: combine two ancestries');
+        const toggle = el('button', { type: 'button', class: `chip${mixedMode ? ' on' : ''}` }, mixedMode ? sharedText('mancer.step.ancestry.mixedOn') : sharedText('mancer.step.ancestry.mixedOff'));
         toggle.addEventListener('click', () => {
           mixedMode = !mixedMode;
           if (!mixedMode) ch.ancestry2 = undefined;
           redraw();
         });
-        body.append(section(mixedMode ? 'First feature from' : 'Ancestry', first), el('div', {}, toggle));
+        body.append(section(mixedMode ? sharedText('mancer.step.ancestry.firstFrom') : 'Ancestry', first), el('div', {}, toggle));
         if (mixedMode) {
           const second = el('div', { class: 'cho-grid' });
           for (const e of data.ancestries) {
@@ -454,14 +456,14 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
             second.append(choice(e.name, f?.name ?? '', ch.ancestry2 === e.name, () => { ch.ancestry2 = e.name; redraw(); }, [], false,
               () => detailPanel(e.name, ['Second feature'], undefined, f ? [f] : [])));
           }
-          body.append(section('Second feature from', second));
+          body.append(section(sharedText('mancer.step.ancestry.secondFrom'), second));
         }
       },
     });
 
     list.push({
-      key: 'community', title: 'Choose your community', hint: 'Your community is where you grew up or live now. It grants one feature.',
-      problem: () => (ch.community ? null : 'Pick a community to continue.'),
+      key: 'community', title: sharedText('mancer.step.community.title'), hint: sharedText('mancer.step.community.hint'),
+      problem: () => (ch.community ? null : sharedText('mancer.step.community.problem')),
       side: () => { const e = data.communities.find((x) => x.name === ch.community); return e ? detailPanel(e.name, [], e.text, e.features ?? []) : null; },
       render: (body, _t, redraw) => {
         const grid = el('div', { class: 'cho-grid' });
@@ -475,12 +477,12 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
 
     if (data.transformations.length) {
       list.push({
-        key: 'transformation', title: 'Transformation (optional)', hint: 'A transformation changes your character with a benefit and a drawback. Only take one if your GM offers it - most heroes choose none.',
-        problem: () => ch.transformation === 'Shapeshifter' && !ancestryFeatureChoices(data.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).some((f) => f.name === ch.ancestryFeature) ? 'Choose the ancestry feature to retain.' : null,
+        key: 'transformation', title: sharedText('mancer.step.transformation.title'), hint: sharedText('mancer.step.transformation.hint'),
+        problem: () => transformationKeepsOneAncestryFeature(data.transformations, ch.transformation) && !ancestryFeatureChoices(data.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).some((f) => f.name === ch.ancestryFeature) ? sharedText('mancer.step.transformation.problem') : null,
         side: () => transformationSide(data, ch.transformation ?? ''),
         render: (body, _t, redraw) => {
           body.append(transformationPicker(data, ch.transformation ?? '', (n) => { ch.transformation = n || undefined; redraw(); }));
-          if (ch.transformation === 'Shapeshifter') {
+          if (transformationKeepsOneAncestryFeature(data.transformations, ch.transformation)) {
             const choice = { ancestry: ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry, feature: ch.ancestryFeature ?? '' };
             body.append(ancestryPicker(data.ancestries, choice, () => { ch.ancestryFeature = choice.feature; redraw(); }));
           }
@@ -489,12 +491,12 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     }
 
     list.push({
-      key: 'traits', title: 'Assign your traits', hint: `Give each value +2, +1, +1, 0, 0 and -1 exactly once. ${ch.className ? `The suggestion for ${ch.className} is pre-filled.` : ''}`,
-      problem: () => (traitsValid(ch.traits) ? null : 'Use +2, +1, +1, 0, 0 and -1 exactly once.'),
+      key: 'traits', title: sharedText('mancer.step.traits.title'), hint: ch.className ? sharedText('mancer.step.traits.hintSuggested', { className: ch.className }) : sharedText('mancer.step.traits.hint'),
+      problem: () => (traitsValid(ch.traits) ? null : sharedText('mancer.step.traits.problem')),
       render: (body, _touch, redraw) => {
         const pool = [...TRAIT_VALUES];
         for (const n of TRAIT_ORDER) { const i = pool.indexOf(ch.traits[n]); if (i >= 0) pool.splice(i, 1); }
-        body.append(el('div', { class: 'dh-wiz-note' }, pool.length ? `Still to place: ${pool.map(signed).join(', ')}` : 'All values placed. Choosing a value that is already used swaps the two traits.'));
+        body.append(el('div', { class: 'dh-wiz-note' }, pool.length ? sharedText('mancer.step.traits.toPlace', { values: pool.map(signed).join(', ') }) : sharedText('mancer.step.traits.placed')));
         const tiles = el('div', { class: 'trait-tiles' });
         for (const n of TRAIT_ORDER) {
           const seg = el('div', { class: 'seg', role: 'group' });
@@ -515,7 +517,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
           }
           tiles.append(el('div', { class: 'trait-tile' }, el('div', { class: 'tt-head' }, el('b', {}, n), el('span', { class: 'tt-val' }, signed(ch.traits[n]))), el('div', { class: 'tt-acts' }, TRAIT_ACTIONS[n]), seg));
         }
-        const suggest = el('button', { type: 'button', class: 'small' }, `Use the ${ch.className || 'class'} suggestion`);
+        const suggest = el('button', { type: 'button', class: 'small' }, sharedText('mancer.step.traits.useSuggestion', { className: ch.className || sharedText('mancer.step.traits.classFallback') }));
         suggest.addEventListener('click', () => { ch.traits = suggestedTraits(guide); redraw(); });
         body.append(tiles, suggest);
       },
@@ -532,8 +534,8 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     const kind = (e: CompendiumEntry) => (e.weapon?.damage.type === 'magic' ? 'Magic' : 'Physical');
 
     list.push({
-      key: 'primary', title: 'Choose your primary weapon', hint: creationIgnoresWeaponBurden(data, ch) ? 'Combat Training ignores weapon burden; you can also equip a secondary weapon.' : 'A two-handed weapon fills both hands; otherwise you will also pick a one-handed secondary weapon next.',
-      problem: () => (weaponOf(ch.primary) ? null : 'Pick a primary weapon.'),
+      key: 'primary', title: sharedText('mancer.step.primary.title'), hint: creationIgnoresWeaponBurden(data, ch) ? sharedText('mancer.step.primary.hintCombatTraining') : sharedText('mancer.step.primary.hint'),
+      problem: () => (weaponOf(ch.primary) ? null : sharedText('mancer.step.primary.problem')),
       side: () => { const e = weaponOf(ch.primary); return e ? gearPanel(e) : null; },
       render: (body, _t, redraw) => {
         const all = starterGear(data.weapons).filter((e) => e.weapon?.slot === 'primary').sort(byName(guide.primary));
@@ -547,8 +549,8 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
 
     if (weaponOf(ch.primary) && !twoHanded()) {
       list.push({
-        key: 'secondary', title: 'Choose your secondary weapon', hint: 'Your off-hand weapon. It is always one-handed.',
-        problem: () => (ch.secondary ? null : 'Pick a secondary weapon.'),
+        key: 'secondary', title: sharedText('mancer.step.secondary.title'), hint: sharedText('mancer.step.secondary.hint'),
+        problem: () => (ch.secondary ? null : sharedText('mancer.step.secondary.problem')),
         side: () => { const e = weaponOf(ch.secondary ?? ''); return e ? gearPanel(e) : null; },
         render: (body, _t, redraw) => {
           const all = starterGear(data.weapons).filter((e) => e.weapon?.slot === 'secondary').sort(byName(guide.secondary ?? ''));
@@ -559,12 +561,12 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     }
 
     list.push({
-      key: 'armor', title: 'Choose your armor', hint: 'Armor sets your Armor Score and your damage thresholds.',
-      problem: () => (ch.armor ? null : 'Pick your armor.'),
+      key: 'armor', title: sharedText('mancer.step.armor.title'), hint: sharedText('mancer.step.armor.hint'),
+      problem: () => (ch.armor ? null : sharedText('mancer.step.armor.problem')),
       side: () => { const e = data.armor.find((x) => x.name === ch.armor); return e ? gearPanel(e) : null; },
       render: (body, _t, redraw) => {
         const items = starterGear(data.armor).sort((a, b) => Number(b.name === guide.armor) - Number(a.name === guide.armor) || (a.armor?.score ?? 0) - (b.armor?.score ?? 0));
-        body.append(gearTable([{ title: 'Starting armor', items }], [
+        body.append(gearTable([{ title: sharedText('mancer.step.armor.group'), items }], [
           { head: 'Armor', cell: (e) => String(e.armor?.score ?? 0) },
           { head: 'Thresholds', cell: (e) => `${e.armor?.major} / ${e.armor?.severe}` },
           { head: 'Feature', cell: (e) => e.feature?.name ?? '-' },
@@ -573,21 +575,20 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     });
 
     list.push({
-      key: 'supplies', title: 'Pick your supplies', hint: 'You also start with a torch, 50 feet of rope, basic supplies and a handful of gold.',
-      problem: () => (!ch.classItem ? 'Pick a class item.' : null),
+      key: 'supplies', title: sharedText('mancer.step.supplies.title'), hint: sharedText('mancer.step.supplies.hint'),
+      problem: () => (!ch.classItem ? sharedText('mancer.step.supplies.problem') : null),
       render: (body, _t, redraw) => {
         const potions = el('div', { class: 'cho-row' },
-          choice('Minor Health Potion', 'Clear 1d4 Hit Points', ch.potion === 'health', () => { ch.potion = 'health'; redraw(); }),
-          choice('Minor Stamina Potion', 'Clear 1d4 Stress', ch.potion === 'stamina', () => { ch.potion = 'stamina'; redraw(); }));
+          choice(sharedText('mancer.step.supplies.healthPotion'), sharedText('mancer.step.supplies.healthPotionText'), ch.potion === 'health', () => { ch.potion = 'health'; redraw(); }),
+          choice(sharedText('mancer.step.supplies.staminaPotion'), sharedText('mancer.step.supplies.staminaPotionText'), ch.potion === 'stamina', () => { ch.potion = 'stamina'; redraw(); }));
         const items = el('div', { class: 'cho-row' });
-        const options = guide.classItems.length ? guide.classItems : ['A keepsake from your past'];
-        for (const i of options) items.append(choice(cap(i), '', ch.classItem === cap(i), () => { ch.classItem = cap(i); redraw(); }));
-        body.append(section('Potion', potions), section('Class item', items));
+        for (const i of guide.classItems) items.append(choice(cap(i), '', ch.classItem === cap(i), () => { ch.classItem = cap(i); redraw(); }));
+        body.append(section(sharedText('mancer.step.supplies.potion'), potions), section(sharedText('mancer.step.supplies.classItem'), items));
       },
     });
 
     list.push({
-      key: 'background', title: 'Your background', hint: 'Answer as much or as little as you like - these are prompts for roleplay. You can change them later.',
+      key: 'background', title: sharedText('mancer.step.background.title'), hint: sharedText('mancer.step.background.hint'),
       problem: () => null,
       render: (body, touch) => {
         for (const q of ch.background) body.append(el('label', { class: 'dh-wiz-q' }, q.question, textInput(q.answer, 'Your answer', (v) => { q.answer = v; }, touch, true)));
@@ -595,7 +596,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     });
 
     list.push({
-      key: 'experiences', title: 'Write two Experiences', hint: 'A short phrase about your history or skills, like "Tavern brawler" or "Raised by wolves". Each gives +2 when it applies to a roll.',
+      key: 'experiences', title: sharedText('mancer.step.experiences.title'), hint: sharedText('mancer.step.experiences.hint'),
       problem: () => experienceProblems(ch.experiences)[0] ?? null,
       render: (body, touch) => {
         for (let i = 0; i < 2; i++) body.append(el('label', { class: 'dh-wiz-q' }, `Experience ${i + 1}`, textInput(ch.experiences[i] ?? '', 'e.g. Silver tongue', (v) => { ch.experiences[i] = v; }, touch)));
@@ -603,8 +604,8 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     });
 
     if (creation.experienceBonus > 0) list.push({
-      key: 'experience-bonus', title: 'Strengthen an Experience',
-      hint: `Your creation features grant a permanent ${signed(creation.experienceBonus)} to one of your Experiences. Choose which one.`,
+      key: 'experience-bonus', title: sharedText('mancer.step.experienceBonus.title'),
+      hint: sharedText('mancer.step.experienceBonus.hint', { bonus: signed(creation.experienceBonus) }),
       problem: () => creationExperienceProblems(data, ch)[0] ?? null,
       render: (body, _touch, redraw) => {
         body.append(el('div', { class: 'cho-row' }, ...ch.experiences.map((name, i) => choice(
@@ -615,14 +616,14 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     });
 
     list.push({
-      key: 'cards', title: `Choose ${creation.domainCards} domain cards`, hint: `Level 1 cards from your available domains (${creation.domains.join(', ')}). Up to five go into your loadout; any others go into your vault.`,
+      key: 'cards', title: sharedText('mancer.step.cards.title', { count: creation.domainCards }), hint: sharedText('mancer.step.cards.hint', { domains: creation.domains.join(', ') }),
       problem: () => creationCardProblems(data, ch)[0] ?? null,
       side: () => { const e = data.cards.find((x) => x.name === ch.cards[ch.cards.length - 1]); return e ? cardPanel(e) : null; },
       render: (body, touch, redraw) => {
         if (!creation.domains.includes(cardFilter.domain)) cardFilter.domain = '';
         const eligible = startingCards(data, ch);
         const unavailable = ch.cards.filter((name) => !eligible.some((e) => e.name === name));
-        for (const name of unavailable) body.append(choice(name, 'No longer available. Remove this selection.', true, () => {
+        for (const name of unavailable) body.append(choice(name, sharedText('mancer.step.cards.unavailable'), true, () => {
           ch.cards.splice(ch.cards.indexOf(name), 1); touch(); redraw();
         }));
         body.append(cardPicker(eligible, ch.cards, creation.domainCards, touch, redraw, cardFilter));
@@ -630,7 +631,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     });
 
     list.push({
-      key: 'connections', title: 'Connect with your party', hint: 'Answer these together with the other players, or just jot down ideas.',
+      key: 'connections', title: sharedText('mancer.step.connections.title'), hint: sharedText('mancer.step.connections.hint'),
       problem: () => null,
       render: (body, touch) => {
         for (const q of ch.connections) body.append(el('label', { class: 'dh-wiz-q' }, q.question, textInput(q.answer, 'Your answer', (v) => { q.answer = v; }, touch, true)));
@@ -638,8 +639,8 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     });
 
     list.push({
-      key: 'identity', title: 'Who are you?', hint: '',
-      problem: () => (ch.name.trim() ? null : 'Give your character a name.'),
+      key: 'identity', title: sharedText('mancer.step.identity.title'), hint: '',
+      problem: () => (ch.name.trim() ? null : sharedText('mancer.step.identity.problem')),
       render: (body, touch) => {
         body.append(
           el('label', { class: 'dh-wiz-q' }, 'Name', textInput(ch.name, 'Character name', (v) => { ch.name = v; }, touch)),
@@ -653,7 +654,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
     });
 
     list.push({
-      key: 'review', title: 'Ready to begin', hint: 'Check your hero. You can go back to change anything before creating the character.',
+      key: 'review', title: sharedText('mancer.step.review.title'), hint: sharedText('mancer.step.review.hint'),
       problem: () => creationProblems(data, ch)[0] ?? null,
       render: (body) => {
         const row = (k: string, v: string) => el('div', { class: 'dh-wiz-row' }, el('span', { class: 'muted' }, k), el('b', {}, v));
@@ -677,12 +678,12 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
   };
 
   runWizard({
-    host, heading: 'Character Mancer', steps, finishLabel: 'Create character',
+    host, heading: sharedText('mancer.heading'), steps, finishLabel: sharedText('mancer.finish'),
     onFinish: () => {
       const built = buildCharacter(data, ch, c);
       for (const k of Object.keys(c)) delete (c as unknown as Record<string, unknown>)[k];
       Object.assign(c, built);
-      // The new sheet replaces the old one whole (no previous state survives): give its rows IDs so v2 sources fold.
+      // The new sheet replaces the old one whole (no previous state survives): give its rows IDs so automation sources fold.
       syncAutomationState(c);
       syncDerived(c);
       onDone();
@@ -703,18 +704,18 @@ function transformationPicker(data: RulesData, current: string, pick: (name: str
 export async function openTransformation(host: HTMLElement, c: CharacterSheet, onDone: () => void): Promise<void> {
   const data = await loadWithNotice(host);
   if (!data) return;
-  if (!data.transformations.length) { await noticeDialog('No transformations are available in the compendium.'); return; }
+  if (!data.transformations.length) { await noticeDialog(sharedText('mancer.transformation.none')); return; }
   let chosen = c.transformation ?? '';
   const ancestry = { ancestry: c.ancestry, feature: c.ancestryFeature ?? '' };
   runWizard({
-    host, heading: 'Transformation', finishLabel: 'Apply',
+    host, heading: sharedText('mancer.transformation.heading'), finishLabel: sharedText('mancer.transformation.apply'),
     steps: () => [{
-      key: 'transformation', title: 'Choose a transformation', hint: 'A character can only have one. It always stays active and does not count against your domain cards.',
-      problem: () => chosen === 'Shapeshifter' && !ancestryFeatureChoices(data.ancestries, c.ancestry).some((f) => f.name === ancestry.feature) ? 'Choose the ancestry feature to retain.' : null,
+      key: 'transformation', title: sharedText('mancer.transformation.title'), hint: sharedText('mancer.transformation.hint'),
+      problem: () => transformationKeepsOneAncestryFeature(data.transformations, chosen) && !ancestryFeatureChoices(data.ancestries, c.ancestry).some((f) => f.name === ancestry.feature) ? sharedText('mancer.step.transformation.problem') : null,
       side: () => transformationSide(data, chosen),
       render: (body, _t, redraw) => {
         body.append(transformationPicker(data, chosen, (n) => { chosen = n; redraw(); }));
-        if (chosen === 'Shapeshifter') body.append(ancestryPicker(data.ancestries, ancestry, redraw));
+        if (transformationKeepsOneAncestryFeature(data.transformations, chosen)) body.append(ancestryPicker(data.ancestries, ancestry, redraw));
       },
     }],
     onFinish: () => { setTransformation(data, c, chosen, ancestry.feature); onDone(); },
@@ -722,7 +723,7 @@ export async function openTransformation(host: HTMLElement, c: CharacterSheet, o
 }
 
 async function loadWithNotice(host: HTMLElement): Promise<RulesData | null> {
-  const note = el('div', { class: 'dh dh-wiz-backdrop' }, el('div', { class: 'dh-wiz small' }, el('p', {}, 'Loading the rules...')));
+  const note = el('div', { class: 'dh dh-wiz-backdrop' }, el('div', { class: 'dh-wiz small' }, el('p', {}, sharedText('mancer.loading'))));
   host.ownerDocument.body.append(note);
   try {
     return await loadRulesData();
@@ -736,18 +737,9 @@ async function loadWithNotice(host: HTMLElement): Promise<RulesData | null> {
 
 // ---- Level up ----
 
-const ADV_INFO: Record<AdvancementType, [string, string]> = {
-  traits: ['Increase two traits', '+1 to two traits that are not marked yet. They become marked.'],
-  hp: ['Add a Hit Point slot', 'One more Hit Point slot.'],
-  stress: ['Add a Stress slot', 'One more Stress slot.'],
-  experiences: ['Strengthen two Experiences', '+1 to two of your Experiences.'],
-  card: ['Take another domain card', 'An extra domain card at your level or lower.'],
-  evasion: ['Raise your Evasion', '+1 Evasion.'],
-  subclass: ['Upgrade your subclass', 'Unlock the next level of your subclass.'],
-  proficiency: ['Raise your Proficiency', '+1 Proficiency (costs 2 points).'],
-  multiclass: ['Multiclass', 'Take a second class\'s domain, feature and subclass Foundation (costs 2 points).'],
-  combo: ['Increase Combo Die', 'Increase your Combo Die by one step (once in this tier).'],
-};
+/** The title and description of a level-up advancement (`mancer.advance.<type>.title` and `.text`). */
+const advInfo = (type: AdvancementType): [string, string] =>
+  [sharedText(`mancer.advance.${type}.title`), sharedText(`mancer.advance.${type}.text`)];
 
 /** Opens the level-up guide for the next level. The sheet is updated in place and the choices are remembered in its level history. */
 export async function openLevelUp(host: HTMLElement, c: CharacterSheet, onDone: () => void): Promise<void> {
@@ -791,7 +783,7 @@ export async function openLevelUp(host: HTMLElement, c: CharacterSheet, onDone: 
           if (count === 0 && left === 0) continue;
           if (t === 'subclass' && !hasNextSubclass()) continue;
           const canAdd = left > 0 && points() + advancementCost(t) <= 2;
-          const [title, text] = ADV_INFO[t];
+          const [title, text] = advInfo(t);
           const info = t === 'subclass' && nextStage() ? `Unlock the ${nextStage()} level of ${c.subclass}.` : text;
           const extra: Array<Node | string> = [el('span', { class: 'meta' }, badge(`${advancementCost(t)} point${advancementCost(t) > 1 ? 's' : ''}`), badge(`${left} left`))];
           const b = choice(title + (count ? ` x${count}` : ''), info, count > 0, () => { rec.advancements.push({ type: t }); redraw(); }, extra, !canAdd && count === 0);
@@ -982,7 +974,7 @@ export async function openLevelUp(host: HTMLElement, c: CharacterSheet, onDone: 
         const row = (k: string, v: string) => el('div', { class: 'dh-wiz-row' }, el('span', { class: 'muted' }, k), el('b', {}, v));
         const rows: HTMLElement[] = [];
         if (ach.experience) rows.push(row('Tier milestone', `+1 Proficiency, new Experience "${rec.experience}"${ach.clearTraits ? ', traits cleared' : ''}`));
-        for (const a of rec.advancements) rows.push(row(ADV_INFO[a.type][0], describe(a)));
+        for (const a of rec.advancements) rows.push(row(advInfo(a.type)[0], describe(a)));
         rows.push(row('Damage thresholds', '+1 (automatic)'));
         if (rec.card) rows.push(row('New domain card', rec.card));
         if (rec.swap?.out && rec.swap.in) rows.push(row('Card swap', `${rec.swap.out} -> ${rec.swap.in}`));

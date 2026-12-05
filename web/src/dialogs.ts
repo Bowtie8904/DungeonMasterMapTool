@@ -1,23 +1,13 @@
-import { el } from './login';
+import { button, el, openDialog } from './core/dom';
 
 function messageDialog(message: string | HTMLElement, title: string, acceptLabel: string, cancellable: boolean): Promise<boolean> {
-  const previous = document.activeElement;
-  const dialog = el('dialog', { class: 'app-message-dialog', ariaLabel: title });
-  const accept = el('button', { type: 'button', class: 'primary' }, acceptLabel);
-  const cancel = el('button', { type: 'button' }, 'Cancel');
   return new Promise(resolve => {
     let accepted = false;
-    accept.addEventListener('click', () => { accepted = true; dialog.close(); });
-    cancel.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => {
-      dialog.remove();
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-      resolve(accepted);
-    }, { once: true });
-    dialog.append(el('h3', {}, title), typeof message === 'string' ? el('p', {}, message) : message,
-      el('div', { class: 'acts' }, ...(cancellable ? [cancel] : []), accept));
-    document.body.append(dialog);
-    dialog.showModal();
+    const accept = button(acceptLabel, () => { accepted = true; dialog.close(); }, { class: 'primary' });
+    const cancel = button('Cancel', () => dialog.close());
+    const dialog = openDialog({ class: 'app-message-dialog', ariaLabel: title, title,
+      body: [typeof message === 'string' ? el('p', {}, message) : message], actions: [...(cancellable ? [cancel] : []), accept],
+      restoreFocus: true, onClose: () => resolve(accepted) });
     (cancellable ? cancel : accept).focus();
   });
 }

@@ -1,0 +1,75 @@
+{
+ "id": "test-buff-draught",
+ "name": "Test Buff Draught",
+ "rarity": "Common",
+ "text": "Your next Strength Roll gets +1.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Drink",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Buff",
+       "name": "Test Buff",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Next Strength Roll gets +1.",
+       "automation": {
+        "rules": [
+         {
+          "id": "prepared-0",
+          "label": "prepared",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "trait:Strength",
+           "activation": "optional",
+           "defaultOn": true
+          },
+          "texts": {
+           "optionNote": "ready",
+           "name": "Test Buff",
+           "option": "prepared",
+           "applied": "Test Buff - prepared"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "prepared-0"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 1
+           },
+           {
+            "type": "removeEffect",
+            "key": "Test Buff"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Drink",
+     "chatButton": "Drink",
+     "roll": "Drink",
+     "reportTitle": "{source} - Drink"
+    }
+   }
+  ]
+ }
+}

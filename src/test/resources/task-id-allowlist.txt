@@ -1,0 +1,5 @@
+# Task IDs left in comments of src/main/java and src/test/java, one line per occurrence: path, then the ID as found.
+# The list only shrinks: rewrite the comment to describe the code, then remove its line. See TaskIdCommentTest and
+# docs/DEVELOPMENT.md, "Code conventions".
+src/test/java/dmmt/app/DmChatWiringTest.java DC4
+src/test/java/dmmt/ui/DmChatViewTest.java DC4

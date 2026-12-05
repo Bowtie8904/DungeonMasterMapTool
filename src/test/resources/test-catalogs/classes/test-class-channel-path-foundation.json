@@ -1,0 +1,375 @@
+{
+ "id": "test-class-channel-path-foundation",
+ "name": "Test Class: Channel Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass whose features apply tagged channel effects, an aura that lasts while a channel is held, and a reach effect worded from the primary weapon.",
+ "parent": "Test Class",
+ "stage": "foundation",
+ "spellcastTrait": "Instinct",
+ "features": [
+  {
+   "name": "Test Fire Channel",
+   "text": "Mark a Stress to channel fire until your next rest or Severe damage.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-channel",
+      "label": "Channel",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Channel: Fire",
+         "name": "Test Channel: Fire",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "group": "channel",
+         "ends": [
+          {
+           "event": "damage.after",
+           "when": {
+            "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+           }
+          }
+         ],
+         "text": "Test effect: fire channel.",
+         "tags": [
+          "channel",
+          "channel:Fire"
+         ]
+        }
+       }
+      ],
+      "texts": {
+       "button": "Channel",
+       "chatButton": "Channel",
+       "roll": "Channel",
+       "reportTitle": "{source} - Channel"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Earth Channel",
+   "text": "Mark a Stress to channel earth until your next rest or Severe damage.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-channel",
+      "label": "Channel",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Channel: Earth",
+         "name": "Test Channel: Earth",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "group": "channel",
+         "ends": [
+          {
+           "event": "damage.after",
+           "when": {
+            "expr": "event.damage.amount > 0 && event.damage.severity >= 3"
+           }
+          }
+         ],
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "thresholds",
+              "value": {
+               "expr": "actor.base.proficiency"
+              }
+             }
+            ]
+           }
+          ]
+         },
+         "tags": [
+          "channel",
+          "channel:Earth"
+         ]
+        }
+       }
+      ],
+      "texts": {
+       "button": "Channel",
+       "chatButton": "Channel",
+       "roll": "Channel",
+       "reportTitle": "{source} - Channel"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Channel Aura",
+   "text": "Once per rest while channeling, raise an aura that lasts while you channel.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Raise",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffectTag(\"channel\")"
+        },
+        "unavailable": "Test text: channel first."
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Aura",
+         "name": "Test Aura",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "group": "aura",
+         "tags": [
+          "aura"
+         ],
+         "while": {
+          "expr": "hasEffectTag(\"channel\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Raise",
+       "chatButton": "Raise",
+       "roll": "Raise",
+       "reportTitle": "{source} - Raise"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Favor Pool",
+   "text": "Start with 3 favor.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "test-favor",
+        "label": "Test favor",
+        "initial": 3,
+        "pool": "test-favor"
+       }
+      ]
+     }
+    ],
+    "presentation": {
+     "resourceLayout": "card"
+    }
+   }
+  },
+  {
+   "name": "Test Reach",
+   "text": "Spend a favor to lengthen the reach of your primary weapon until a successful attack with it.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "test-favor",
+        "pool": "test-favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Lengthen weapon range",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "present(weaponName(\"primary\"))"
+        },
+        "unavailable": "Test text: equip a primary weapon."
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "(lower(coalesce(weaponRange(\"primary\"), \"\")) == \"melee\" ? \"Very Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very close\" ? \"Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"close\" ? \"Far\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"far\" || lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very far\" ? \"Very Far\" : \"\")))) != \"\""
+        },
+        "unavailable": "Test text: no supported range."
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "!hasEffect(\"Test Reach\")"
+        },
+        "unavailable": "Test text: already active."
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "test-favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Reach",
+         "name": "Test Reach",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceSource",
+         "text": "Test text: {weapon} reach {range} (normally {normal}).",
+         "bindings": {
+          "weapon": {
+           "expr": "coalesce(weaponName(\"primary\"), \"\")"
+          },
+          "range": {
+           "expr": "lower(coalesce(weaponRange(\"primary\"), \"\")) == \"melee\" ? \"Very Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very close\" ? \"Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"close\" ? \"Far\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"far\" || lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very far\" ? \"Very Far\" : \"\")))"
+          },
+          "normal": {
+           "expr": "coalesce(weaponRange(\"primary\"), \"\")"
+          }
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test text: {weapon} reach {range} (normally {normal}).",
+        "values": {
+         "weapon": {
+          "expr": "coalesce(weaponName(\"primary\"), \"\")"
+         },
+         "range": {
+          "expr": "lower(coalesce(weaponRange(\"primary\"), \"\")) == \"melee\" ? \"Very Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very close\" ? \"Close\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"close\" ? \"Far\" : (lower(coalesce(weaponRange(\"primary\"), \"\")) == \"far\" || lower(coalesce(weaponRange(\"primary\"), \"\")) == \"very far\" ? \"Very Far\" : \"\")))"
+         },
+         "normal": {
+          "expr": "coalesce(weaponRange(\"primary\"), \"\")"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Lengthen weapon range",
+       "chatButton": "Lengthen weapon range",
+       "roll": "Lengthen weapon range",
+       "reportTitle": "{source} - Lengthen weapon range"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     },
+     {
+      "id": "trigger-end",
+      "label": "End after a successful attack",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "attack",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "primaryWeapon"
+      },
+      "steps": [
+       {
+        "type": "removeEffect",
+        "key": "Test Reach"
+       }
+      ],
+      "texts": {
+       "chatButton": "End after a successful attack",
+       "reportTitle": "{source} - End after a successful attack"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Test Reach\"))"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

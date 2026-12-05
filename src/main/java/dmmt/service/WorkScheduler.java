@@ -1,15 +1,19 @@
 package dmmt.service;
 
 import dmmt.log.Log;
+import dmmt.model.Tuning;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.PriorityBlockingQueue;
@@ -64,7 +68,7 @@ public final class WorkScheduler implements AutoCloseable {
             lanes.put(kind, new Lane(kind, kind == Kind.COPY ? 2 : 1));
         }
         refreshPolicy();
-        LOG.info("Work scheduler started (lanes: {})", java.util.Arrays.toString(Kind.values()));
+        LOG.info("Work scheduler started (lanes: {})", Arrays.toString(Kind.values()));
     }
 
     public synchronized void refreshPolicy() {
@@ -124,7 +128,7 @@ public final class WorkScheduler implements AutoCloseable {
             future = submit(kind, true, work::run);
         } catch (RejectedExecutionException ex) {
             LOG.warn("Background {} queue is full or shutting down", kind, ex);
-            throw new IOException("Background " + kind.name().toLowerCase(java.util.Locale.ROOT)
+            throw new IOException("Background " + kind.name().toLowerCase(Locale.ROOT)
                     + " queue is full or shutting down.", ex);
         }
         try {
@@ -175,7 +179,7 @@ public final class WorkScheduler implements AutoCloseable {
                     } finally {
                         CURRENT_LANE.remove();
                     }
-                }, "dmmt-work-" + kind.name().toLowerCase(java.util.Locale.ROOT));
+                }, "dmmt-work-" + kind.name().toLowerCase(Locale.ROOT));
                 thread.setDaemon(true);
                 thread.setPriority(Thread.NORM_PRIORITY - 1);
                 return thread;
@@ -190,7 +194,7 @@ public final class WorkScheduler implements AutoCloseable {
 
         @Override
         protected <T> RunnableFuture<T> newTaskFor(Runnable runnable, T value) {
-            return newTaskFor(java.util.concurrent.Executors.callable(runnable, value));
+            return newTaskFor(Executors.callable(runnable, value));
         }
 
         @Override

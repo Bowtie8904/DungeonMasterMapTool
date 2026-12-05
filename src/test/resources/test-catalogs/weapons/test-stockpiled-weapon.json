@@ -1,0 +1,43 @@
+{
+ "id": "test-stockpiled-weapon",
+ "name": "Test Stockpiled Weapon",
+ "tier": 2,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Very Close",
+  "damage": {
+   "dice": "1d6",
+   "bonus": 6,
+   "type": "physical"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Stockpiled",
+  "text": "Can also be thrown at Far range."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "alternate-profile-1",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "weaponProfile",
+      "label": "Stockpiled (thrown)",
+      "trait": "Agility",
+      "range": "Far",
+      "damage": {
+       "count": 1,
+       "sides": 6,
+       "bonus": 6
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,230 @@
+{
+ "id": "test-surge-die-card",
+ "name": "Test Surge Die Card",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 0,
+ "text": "A fictional spell: mark a Stress to start a surge die at 1 until your next rest. Add it to your action rolls; it grows by one after each. Past 6 the surge ends and you mark a Stress; a rest ends it with a Stress too.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-surge-die",
+      "label": "Test surge die",
+      "initial": 0,
+      "pool": "test-surge-die",
+      "max": 7,
+      "reset": {
+       "per": "rest"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Start the surge",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "resource": "test-surge-die"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "test-surge-die"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Surge Die",
+       "name": "Test Surge Die",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceSource",
+       "while": {
+        "expr": "(resources[\"test-surge-die\"] > 0) && (resources[\"test-surge-die\"] <= 6)"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "test-surge-die",
+            "pool": "test-surge-die",
+            "access": "write"
+           }
+          ]
+         },
+         {
+          "id": "option-surge",
+          "label": "Surge die",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "action",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": {
+             "expr": "resources[\"test-surge-die\"] * 1"
+            }
+           },
+           {
+            "type": "change",
+            "operation": "gain",
+            "resource": {
+             "resource": "test-surge-die"
+            },
+            "amount": 1
+           }
+          ],
+          "description": "Test text: the die grows by one after each roll.",
+          "texts": {
+           "option": "Test: add the surge die",
+           "applied": "{source} - surge die",
+           "name": "Test Surge Die"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "surge",
+           "optionValue": 0
+          },
+          "condition": {
+           "expr": "(resources[\"test-surge-die\"] > 0)"
+          }
+         },
+         {
+          "id": "surge-exceeded",
+          "label": "Surge exceeded",
+          "trigger": {
+           "type": "event",
+           "event": "effect.expired"
+          },
+          "condition": {
+           "expr": "event.effect.cause == \"lifecycle\" && resources[\"test-surge-die\"] > 6"
+          },
+          "steps": [
+           {
+            "type": "report",
+            "text": "Test text: the surge passed 6 and ends with a Stress."
+           },
+           {
+            "type": "change",
+            "resource": {
+             "track": "stress"
+            },
+            "operation": "mark",
+            "amount": 1
+           },
+           {
+            "type": "change",
+            "resource": {
+             "resource": "test-surge-die"
+            },
+            "operation": "set",
+            "amount": 0
+           }
+          ]
+         },
+         {
+          "id": "surge-rest",
+          "label": "Surge rest",
+          "trigger": {
+           "type": "event",
+           "event": "effect.expired"
+          },
+          "condition": {
+           "expr": "event.effect.cause == \"duration\""
+          },
+          "steps": [
+           {
+            "type": "report",
+            "text": "Test text: the surge ends at a rest with a Stress."
+           },
+           {
+            "type": "change",
+            "resource": {
+             "track": "stress"
+            },
+            "operation": "mark",
+            "amount": 1
+           },
+           {
+            "type": "change",
+            "resource": {
+             "resource": "test-surge-die"
+            },
+            "operation": "set",
+            "amount": 0
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Start the surge",
+     "chatButton": "Start the surge",
+     "roll": "Start the surge",
+     "reportTitle": "{source} - Start the surge"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,104 @@
+{
+ "id": "test-class",
+ "name": "Test Class",
+ "kind": "class",
+ "backgroundFields": [],
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional class for tests.",
+ "startingHp": 6,
+ "startingEvasion": 10,
+ "features": [
+  {
+   "name": "Test Hope Feature",
+   "text": "Spend 3 Hope to clear 2 Armor Slots.",
+   "type": "hope",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Hope Feature",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 3
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 2
+       }
+      ],
+      "texts": {
+       "button": "Test Hope Feature",
+       "chatButton": "Test Hope Feature",
+       "roll": "Test Hope Feature",
+       "reportTitle": "{source} - Test Hope Feature"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Long Rest Feature",
+   "text": "Once per long rest, clear 1 Stress.",
+   "type": "class",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Long Rest Feature",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test Long Rest Feature",
+       "chatButton": "Test Long Rest Feature",
+       "roll": "Test Long Rest Feature",
+       "reportTitle": "{source} - Test Long Rest Feature"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

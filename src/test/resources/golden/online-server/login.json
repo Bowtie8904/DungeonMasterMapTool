@@ -1,0 +1,102 @@
+[ {
+  "step" : "players before login",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "protocol" : 1,
+    "sessionName" : "Game",
+    "campaignName" : "Test",
+    "paused" : false,
+    "maxPlayers" : 4,
+    "players" : [ {
+      "id" : "<id-1>",
+      "name" : "Alice"
+    } ]
+  }
+}, {
+  "step" : "login",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "playerId" : "<id-1>",
+    "playerName" : "Alice"
+  }
+}, {
+  "step" : "session cookie attributes",
+  "attributes" : "; Path=/; HttpOnly; SameSite=Strict"
+}, {
+  "step" : "connect",
+  "player" : [ {
+    "type" : "hello",
+    "protocol" : 1,
+    "playerId" : "<id-1>",
+    "playerName" : "Alice",
+    "accountColor" : "#2979ff",
+    "serverTime" : "<time>",
+    "sessionName" : "Game",
+    "campaignName" : "Test",
+    "paused" : false,
+    "sessionId" : "<id-2>",
+    "campaignId" : "<id-3>",
+    "chatActionReports" : true
+  }, {
+    "type" : "linkedActors",
+    "full" : true,
+    "actors" : [ ],
+    "removed" : [ ]
+  }, {
+    "type" : "handouts",
+    "folders" : [ ],
+    "files" : [ ]
+  }, {
+    "type" : "snapshot",
+    "seq" : 1,
+    "state" : {
+      "mapId" : "m1",
+      "levelId" : "l1",
+      "walls" : [ ],
+      "tokens" : [ {
+        "id" : "t1",
+        "x" : 0.0,
+        "y" : 0
+      } ],
+      "paused" : false,
+      "chatTail" : [ ]
+    }
+  }, {
+    "type" : "measurements",
+    "mapKey" : "m1/l1",
+    "items" : [ ]
+  }, {
+    "type" : "roster",
+    "dmColor" : "#e53935",
+    "players" : [ {
+      "playerId" : "<id-1>",
+      "playerName" : "Alice",
+      "connections" : 1,
+      "pingMs" : -1,
+      "chatIdentity" : "",
+      "color" : "#2979ff",
+      "pronouns" : ""
+    } ]
+  } ]
+}, {
+  "step" : "players after login",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "protocol" : 1,
+    "sessionName" : "Game",
+    "campaignName" : "Test",
+    "paused" : false,
+    "maxPlayers" : 4,
+    "players" : [ ]
+  }
+}, {
+  "step" : "wrong password",
+  "status" : 401,
+  "contentType" : "application/json",
+  "body" : {
+    "error" : "Wrong player or password"
+  }
+} ]

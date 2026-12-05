@@ -10,6 +10,33 @@
  "text": "As a witch, you use detailed knowledge of magical craft to weave spells that bolster your allies and hex your enemies.",
  "startingHp": 6,
  "startingEvasion": 10,
+ "guide": {
+  "traits": {
+   "Agility": 0,
+   "Strength": -1,
+   "Finesse": 0,
+   "Instinct": 2,
+   "Presence": 1,
+   "Knowledge": 1
+  },
+  "primary": "casting-dagger",
+  "secondary": "rune-shield",
+  "armor": "mage-robes",
+  "classItems": [
+   "A small, harmless pet",
+   "a scrying stone"
+  ],
+  "background": [
+   "Who from your community feared your magical craft? What rumor did they spread about you, and what truth did it contain?",
+   "You once used your power to help someone in a dire situation. Who were they, and why did they come to you?",
+   "Your magic once opened a door best left closed. Who or what was on the other side?"
+  ],
+  "connections": [
+   "What unique ritual or practice have I taught you that we now perform together?",
+   "I once appeared to you in a dream and shared a vision of the future. What did I tell you?",
+   "What do you typically come to me for advice about?"
+  ]
+ },
  "features": [
   {
    "name": "Witch’s Charm",

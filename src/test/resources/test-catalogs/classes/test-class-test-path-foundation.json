@@ -1,0 +1,37 @@
+{
+ "id": "test-class-test-path-foundation",
+ "name": "Test Class: Test Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass for tests.",
+ "parent": "Test Class",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Test Thick Skin",
+   "text": "Permanent +1 to damage thresholds.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "thresholds",
+        "value": 1
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   base: '/',
   build: {
-    outDir: '../src/main/resources/web',
+    outDir: 'dist',
     emptyOutDir: true,
     assetsDir: 'assets',
     sourcemap: false,
@@ -19,7 +19,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],
-    // Task TX2c: the shared texts file (dmmap-daggerheart/texts.json) is the texts in use in every test.
+    // Installs the test texts (src/test/resources/test-catalogs/texts.json) as the texts in use; see src/test-setup.ts.
     setupFiles: ['src/test-setup.ts'],
   },
 });

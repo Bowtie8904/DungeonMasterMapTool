@@ -1,0 +1,19 @@
+{
+ "id": "test-class-test-path-mastery",
+ "name": "Test Class: Test Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass for tests.",
+ "parent": "Test Class",
+ "stage": "mastery",
+ "features": [
+  {
+   "name": "Test Mastery Feature",
+   "text": "A feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}

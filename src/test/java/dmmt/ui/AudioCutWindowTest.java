@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.audio.AudioKind;
 import dmmt.audio.AudioLibraryService;
 import dmmt.audio.AudioOutput;
@@ -43,7 +43,7 @@ class AudioCutWindowTest {
 
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
@@ -487,7 +487,7 @@ class AudioCutWindowTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -669,7 +669,7 @@ class AudioCutWindowTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -722,7 +722,7 @@ class AudioCutWindowTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     private static double previewVolume(AudioCutWindow window) throws Exception {

@@ -1,0 +1,129 @@
+{
+ "id": "test-cast-token-card",
+ "name": "Test Cast Token Card",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 1,
+ "text": "Spend any number of tokens on a Spellcast Roll; on a success, deal a d10 of magic damage per spent token.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-cast-tokens",
+      "label": "Test Cast Tokens",
+      "initial": 0,
+      "pool": "test-cast-tokens",
+      "max": {
+       "expr": "max(0, actor.base.spellcast)"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-cast",
+    "label": "Spellcast Roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "resources[\"test-cast-tokens\"] >= 1"
+      },
+      "unavailable": "Test: no tokens to cast with"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Tokens to spend",
+      "min": 1,
+      "max": {
+       "expr": "resources[\"test-cast-tokens\"]"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Test: no tokens to cast with"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "test-cast-tokens"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "requestRoll",
+      "action": "cast",
+      "trait": "spellcast",
+      "as": "actionRoll",
+      "record": {
+       "tokens": {
+        "expr": "results.amount"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Spellcast Roll",
+     "chatButton": "Spellcast Roll",
+     "roll": "Spellcast Roll",
+     "reportTitle": "{source} - Spellcast Roll"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Test token damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Cast Token Card",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "rollRecord(event.roll, \"tokens\") >= 1"
+      },
+      "unavailable": "Test: the cast spent no tokens"
+     },
+     {
+      "type": "requestChatRoll",
+      "label": "Test token damage",
+      "count": {
+       "expr": "rollRecord(event.roll, \"tokens\")"
+      },
+      "sides": 10,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "damage"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "texts": {
+     "chatButton": "Test token damage",
+     "roll": "Test token damage"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

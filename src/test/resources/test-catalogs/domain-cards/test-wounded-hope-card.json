@@ -1,0 +1,62 @@
+{
+ "id": "test-wounded-hope-card",
+ "name": "Test Wounded Hope",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "With 4 or more Blade cards: +1 Evasion per 3 marked HP; gain a Hope when you mark 2 or more HP.",
+ "automation": {
+  "rules": [
+   {
+    "id": "conditionalModifiers-0",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "modify",
+      "stat": "evasion",
+      "value": {
+       "expr": "floor(actor.tracks.hp.marked / 3)"
+      }
+     }
+    ],
+    "condition": {
+     "expr": "(loadoutCount(\"Blade\") >= 4)"
+    }
+   },
+   {
+    "id": "damage-reward-1",
+    "label": "damage-reward-1",
+    "trigger": {
+     "type": "event",
+     "event": "damage.after"
+    },
+    "condition": {
+     "expr": "(event.damage.markedHp >= 2) && (loadoutCount(\"Blade\") >= 4)"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "resource": {
+       "track": "hope"
+      },
+      "operation": "gain",
+      "amount": 1,
+      "as": "hopeGained"
+     },
+     {
+      "type": "report",
+      "text": "{source}: gained {gained} Hope.",
+      "values": {
+       "gained": {
+        "expr": "results.hopeGained"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

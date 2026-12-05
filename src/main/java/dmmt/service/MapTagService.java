@@ -10,20 +10,19 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.log.Log;
 import dmmt.model.DmProject;
+import dmmt.model.MapTags;
 import dmmt.model.MultiLevelManifest;
+import dmmt.model.Tuning;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeSet;
 
 /**
  * Map tags ({@code map.tags} of every ordinary map and multilevel level). A multilevel map has the union of its
@@ -43,57 +42,21 @@ public class MapTagService {
 
     // ---- Normalizing and matching ----
 
-    /** Trimmed, uppercase, non-blank tags without case-insensitive duplicates, in their original order. */
-    public static List<String> normalize(Collection<String> tags) {
-        List<String> result = new ArrayList<>();
-        if (tags == null) {
-            return result;
-        }
-        Set<String> seen = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        for (String tag : tags) {
-            if (tag == null) {
-                continue;
-            }
-            String trimmed = tag.trim();
-            if (!trimmed.isEmpty() && seen.add(trimmed)) {
-                String uppercase = trimmed.toUpperCase(Locale.ROOT);
-                if (!containsTag(result, uppercase)) {
-                    result.add(uppercase);
-                }
-            }
-        }
-        return result;
-    }
-
     static String key(String tag) {
         return tag.trim().toLowerCase(Locale.ROOT);
     }
 
-    /** Whether {@code tags} contains {@code tag}, ignoring case and surrounding spaces. */
-    public static boolean containsTag(Collection<String> tags, String tag) {
-        if (tags == null || tag == null) {
-            return false;
-        }
-        String wanted = tag.trim();
-        for (String existing : tags) {
-            if (existing != null && existing.trim().equalsIgnoreCase(wanted)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /** {@code current} without {@code removals} and with {@code additions} appended (all case-insensitive). */
     public static List<String> change(List<String> current, Collection<String> additions, Collection<String> removals) {
-        List<String> removeList = normalize(removals);
+        List<String> removeList = MapTags.normalize(removals);
         List<String> result = new ArrayList<>();
-        for (String tag : normalize(current)) {
-            if (!containsTag(removeList, tag)) {
+        for (String tag : MapTags.normalize(current)) {
+            if (!MapTags.containsTag(removeList, tag)) {
                 result.add(tag);
             }
         }
-        result.addAll(normalize(additions));
-        return normalize(result);
+        result.addAll(MapTags.normalize(additions));
+        return MapTags.normalize(result);
     }
 
     /** Known tags whose full name occurs in the file name (without extension) of {@code source}, ignoring case. */
@@ -103,7 +66,7 @@ public class MapTagService {
             return matches;
         }
         String fileName = MapLibraryService.stripExtension(source.getFileName().toString()).toLowerCase(Locale.ROOT);
-        for (String tag : normalize(knownTags)) {
+        for (String tag : MapTags.normalize(knownTags)) {
             if (fileName.contains(key(tag))) {
                 matches.add(tag);
             }
@@ -126,7 +89,7 @@ public class MapTagService {
     public List<String> knownTags() throws IOException {
         List<String> all = new ArrayList<>();
         collect(library.scan(), all);
-        List<String> known = normalize(all);
+        List<String> known = MapTags.normalize(all);
         known.sort(String.CASE_INSENSITIVE_ORDER);
         return known;
     }
@@ -142,7 +105,7 @@ public class MapTagService {
     public List<String> importTags() throws IOException {
         List<String> all = new ArrayList<>(knownTags());
         all.addAll(Tuning.IMPORT_AUTO_TAGS.get());
-        List<String> result = normalize(all);
+        List<String> result = MapTags.normalize(all);
         result.sort(String.CASE_INSENSITIVE_ORDER);
         return result;
     }
@@ -161,7 +124,7 @@ public class MapTagService {
             for (Path levelFile : levelFiles(mapFile)) {
                 union.addAll(readMapTags(levelFile));
             }
-            return normalize(union);
+            return MapTags.normalize(union);
         }
         return readMapTags(mapFile);
     }
@@ -177,9 +140,13 @@ public class MapTagService {
         }
     }
 
-    /** Streams just {@code map.tags} of a {@code .dmmap} file without parsing fog, images or anything else. */
+    /**
+     * Streams just {@code map.tags} of a {@code .dmmap} file without parsing fog, images or anything else. The file is
+     * read into memory first ({@link ProjectService#readMapFile}), so a long scan never holds it open while a save
+     * replaces it.
+     */
     private List<String> readMapTags(Path mapFile) throws IOException {
-        try (JsonParser parser = mapper.getFactory().createParser(mapFile.toFile())) {
+        try (JsonParser parser = mapper.getFactory().createParser(ProjectService.readMapFile(mapFile))) {
             if (parser.nextToken() != JsonToken.START_OBJECT) {
                 throw new IOException("\"" + mapFile.getFileName() + "\" is not a map file.");
             }
@@ -214,7 +181,7 @@ public class MapTagService {
                         }
                     }
                 }
-                return normalize(tags);
+                return MapTags.normalize(tags);
             }
             parser.skipChildren();
         }
@@ -246,7 +213,7 @@ public class MapTagService {
             for (Path file : files) {
                 Path normalized = file.toAbsolutePath().normalize();
                 if (!originals.containsKey(normalized)) {
-                    originals.put(normalized, Files.readAllBytes(normalized));
+                    originals.put(normalized, ProjectService.readMapFile(normalized));
                 }
             }
         }
@@ -292,7 +259,7 @@ public class MapTagService {
                 Path restore = tempFile(file);
                 try {
                     Files.write(restore, originals.get(file));
-                    Files.move(restore, file, StandardCopyOption.REPLACE_EXISTING);
+                    ProjectService.moveMapFile(restore, file);
                 } catch (IOException | RuntimeException restoreFailure) {
                     LOG.error("Could not restore {} after a failed tag update", file, restoreFailure);
                     ex.addSuppressed(restoreFailure);
@@ -313,9 +280,12 @@ public class MapTagService {
         }
     }
 
-    /** Replaces {@code target} with {@code prepared}; a seam for tests that simulate a failing disk. */
+    /**
+     * Replaces {@code target} with {@code prepared} under the map file lock ({@link ProjectService#moveMapFile}); a seam
+     * for tests that simulate a failing disk.
+     */
     void moveIntoPlace(Path prepared, Path target) throws IOException {
-        Files.move(prepared, target, StandardCopyOption.REPLACE_EXISTING);
+        ProjectService.moveMapFile(prepared, target);
     }
 
     private static Path tempFile(Path file) {
@@ -345,6 +315,6 @@ public class MapTagService {
                 }
             }
         }
-        return normalize(tags);
+        return MapTags.normalize(tags);
     }
 }

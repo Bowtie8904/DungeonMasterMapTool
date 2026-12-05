@@ -8,12 +8,14 @@ import dmmt.model.DmProject;
 import dmmt.model.MultiLevelManifest;
 
 import java.io.IOException;
+import java.math.BigInteger;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +24,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Multilevel maps: a package {@code <Name>/<Name>.dmlevels} (manifest) with one ordinary map package per level below
@@ -101,6 +105,11 @@ public class MultiLevelService {
         void report(int index, int total, String name);
     }
 
+    /**
+     * Guards reading and replacing manifest files. On Windows a file that is open for reading cannot be replaced, so a
+     * save waits for a read in progress instead of failing.
+     */
+    private static final Object MANIFEST_FILES = new Object();
     private final ObjectMapper mapper = JsonMappers.create()
             .enable(SerializationFeature.INDENT_OUTPUT)
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
@@ -148,8 +157,16 @@ public class MultiLevelService {
         return manifestFile.toAbsolutePath().normalize().getParent();
     }
 
+    /**
+     * Reads the manifest. The file is read into memory under {@link #MANIFEST_FILES} and parsed afterwards, so a read on
+     * a background thread (adjacent-level prefetch, previews) never holds the file while a save replaces it.
+     */
     public MultiLevelManifest loadManifest(Path manifestFile) throws IOException {
-        var json = mapper.readTree(manifestFile.toFile());
+        byte[] bytes;
+        synchronized (MANIFEST_FILES) {
+            bytes = Files.readAllBytes(manifestFile);
+        }
+        var json = mapper.readTree(bytes);
         MultiLevelManifest manifest = mapper.treeToValue(json, MultiLevelManifest.class);
         manifest.setId(json.path("id").isTextual() ? json.path("id").asText() : null);
         if (manifest.getLevels() == null) {
@@ -166,8 +183,12 @@ public class MultiLevelService {
             }
             Files.createDirectories(manifestFile.toAbsolutePath().getParent());
             Path temp = manifestFile.resolveSibling(manifestFile.getFileName() + ".tmp");
-            mapper.writeValue(temp.toFile(), manifest);
-            Files.move(temp, manifestFile, StandardCopyOption.REPLACE_EXISTING);
+            byte[] bytes = mapper.writeValueAsBytes(manifest);
+            synchronized (MANIFEST_FILES) {
+                Files.write(temp, bytes);
+                // An atomic replace: a reader never finds the manifest missing or half written.
+                AtomicFiles.replace(temp, manifestFile);
+            }
         }
     }
 
@@ -1026,46 +1047,46 @@ public class MultiLevelService {
     }
 
     /** Name ending in a number: {@code haus_03}, {@code Inn2}. */
-    private static final java.util.regex.Pattern TRAILING_NUMBER =
-            java.util.regex.Pattern.compile("^(.*?)[\\s\\-.]*(\\d+)$");
+    private static final Pattern TRAILING_NUMBER =
+            Pattern.compile("^(.*?)[\\s\\-.]*(\\d+)$");
     /** Number followed by a digit-free room label: {@code tower upper levels 02 barracks}. */
-    private static final java.util.regex.Pattern LABELLED_NUMBER =
-            java.util.regex.Pattern.compile("^(.+?)[\\s\\-.]+(\\d+)[\\s\\-.]+(\\D*\\p{L}\\D*)$");
+    private static final Pattern LABELLED_NUMBER =
+            Pattern.compile("^(.+?)[\\s\\-.]+(\\d+)[\\s\\-.]+(\\D*\\p{L}\\D*)$");
     /**
      * Name ending in a parenthesized number, the pattern left by renaming several files to the same name at once:
      * {@code kings castle (1)}, {@code kings castle (2)}.
      */
-    private static final java.util.regex.Pattern TRAILING_NUMBER_PAREN =
-            java.util.regex.Pattern.compile("^(.*?)[\\s\\-.]*\\((\\d+)\\)$");
+    private static final Pattern TRAILING_NUMBER_PAREN =
+            Pattern.compile("^(.*?)[\\s\\-.]*\\((\\d+)\\)$");
     /** Parenthesized number followed by a digit-free room label: {@code tower upper levels (2) barracks}. */
-    private static final java.util.regex.Pattern LABELLED_NUMBER_PAREN =
-            java.util.regex.Pattern.compile("^(.+?)[\\s\\-.]+\\((\\d+)\\)[\\s\\-.]+(\\D*\\p{L}\\D*)$");
+    private static final Pattern LABELLED_NUMBER_PAREN =
+            Pattern.compile("^(.+?)[\\s\\-.]+\\((\\d+)\\)[\\s\\-.]+(\\D*\\p{L}\\D*)$");
 
     /** A file name split into level parts: shared {@code prefix}, level {@code number} and optional {@code label}. */
     private record LevelFileName(String prefix, String number, String label) {
-        java.math.BigInteger value() {
-            return new java.math.BigInteger(number);
+        BigInteger value() {
+            return new BigInteger(number);
         }
     }
 
     private static LevelFileName parseLevelFileName(String normalizedName) {
-        java.util.regex.Matcher trailing = TRAILING_NUMBER.matcher(normalizedName);
+        Matcher trailing = TRAILING_NUMBER.matcher(normalizedName);
         if (trailing.matches()) {
             String prefix = trimSeparators(trailing.group(1));
             return prefix.isEmpty() ? null : new LevelFileName(prefix, trailing.group(2), "");
         }
-        java.util.regex.Matcher trailingParen = TRAILING_NUMBER_PAREN.matcher(normalizedName);
+        Matcher trailingParen = TRAILING_NUMBER_PAREN.matcher(normalizedName);
         if (trailingParen.matches()) {
             String prefix = trimSeparators(trailingParen.group(1));
             return prefix.isEmpty() ? null : new LevelFileName(prefix, trailingParen.group(2), "");
         }
-        java.util.regex.Matcher labelled = LABELLED_NUMBER.matcher(normalizedName);
+        Matcher labelled = LABELLED_NUMBER.matcher(normalizedName);
         if (labelled.matches()) {
             String prefix = trimSeparators(labelled.group(1));
             return prefix.isEmpty() ? null
                     : new LevelFileName(prefix, labelled.group(2), trimSeparators(labelled.group(3)));
         }
-        java.util.regex.Matcher labelledParen = LABELLED_NUMBER_PAREN.matcher(normalizedName);
+        Matcher labelledParen = LABELLED_NUMBER_PAREN.matcher(normalizedName);
         if (labelledParen.matches()) {
             String prefix = trimSeparators(labelledParen.group(1));
             return prefix.isEmpty() ? null
@@ -1083,7 +1104,7 @@ public class MultiLevelService {
      */
     public static List<ImportGroup> groupLevelFiles(List<Path> files) {
         Map<String, List<Path>> numbered = new LinkedHashMap<>();
-        Map<Path, LevelFileName> parsed = new java.util.HashMap<>();
+        Map<Path, LevelFileName> parsed = new HashMap<>();
         List<Path> unnumbered = new ArrayList<>();
         for (Path file : files) {
             LevelFileName name = parseLevelFileName(normalizeName(MapLibraryService.stripExtension(file.getFileName().toString())));
@@ -1101,7 +1122,7 @@ public class MultiLevelService {
                 valid.put(entry.getKey(), entry.getValue());
             }
         }
-        Map<String, Path> bases = new java.util.HashMap<>();
+        Map<String, Path> bases = new HashMap<>();
         for (Path file : unnumbered) {
             String name = normalizeName(MapLibraryService.stripExtension(file.getFileName().toString())).toLowerCase(Locale.ROOT);
             if (name.isEmpty()) {
@@ -1115,7 +1136,7 @@ public class MultiLevelService {
                 }
             }
         }
-        Map<Path, String> groupOf = new java.util.HashMap<>();
+        Map<Path, String> groupOf = new HashMap<>();
         valid.forEach((key, members) -> members.forEach(file -> groupOf.put(file, key)));
         bases.forEach((key, file) -> groupOf.put(file, key));
         List<ImportGroup> groups = new ArrayList<>();
@@ -1144,7 +1165,7 @@ public class MultiLevelService {
         LevelFileName lowest = parsed.get(ordered.get(0));
         if (base != null) {
             groupFiles.add(base);
-            java.math.BigInteger below = lowest.value().subtract(java.math.BigInteger.ONE);
+            BigInteger below = lowest.value().subtract(BigInteger.ONE);
             levelNames.add(below.signum() < 0 ? "Base"
                     : "Level " + String.format(Locale.ROOT, "%0" + lowest.number().length() + "d", below));
         }

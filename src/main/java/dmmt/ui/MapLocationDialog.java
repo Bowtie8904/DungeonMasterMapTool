@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.log.Log;
 import dmmt.service.MapLibraryService;
 import dmmt.service.MapLibraryService.Entry;

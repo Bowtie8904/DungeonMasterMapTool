@@ -33,7 +33,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 
-/** Renders the 144x144 key artwork that control devices use for their keys; served over the API (3.36.1). */
+/** Renders the 144x144 key artwork that control devices use for their keys; served over the API. */
 public final class ControlKeyImages {
     public static final int SIZE = 144;
 
@@ -41,7 +41,7 @@ public final class ControlKeyImages {
     }
 
     /**
-     * Renders the key image and returns the PNG bytes (3.36.1). Must run on the JavaFX application thread
+     * Renders the key image and returns the PNG bytes. Must run on the JavaFX application thread
      * because it snapshots live controls.
      */
     public static byte[] png(String id, List<Node> sources, String operation) throws IOException {
@@ -156,7 +156,7 @@ public final class ControlKeyImages {
     /**
      * Short tag identifying the artwork {@link #png} would produce for this control, derived from exactly the two
      * things that determine it: the glyph and its colour. Clients cache key images, so they need a cheap way to
-     * notice that a music category was given a new icon or colour (3.36.1). Must run on the JavaFX thread.
+     * notice that a music category was given a new icon or colour. Must run on the JavaFX thread.
      */
     public static String fingerprint(String id, List<Node> sources) {
         Ikon icon = selectIcon(id, sources);
@@ -173,7 +173,7 @@ public final class ControlKeyImages {
     }
 
     /**
-     * Colour of the exported glyph. Music categories and sound effects carry their own colour (3.35.6); every
+     * Colour of the exported glyph. Music categories and sound effects carry their own colour; every
      * other control keeps the plain white glyph of the standard key image.
      */
     static Color selectColor(List<Node> sources) {

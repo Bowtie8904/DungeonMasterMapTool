@@ -1,5 +1,6 @@
 package dmmt.online.automation;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -14,10 +15,11 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
- * Task I3: the rewritten Elementalist (v1 {@code elementChoice}) on the host. Its choice is the optional enum state
- * {@code element}: the host reads it as an optional value (absent until chosen, as v1's sheet {@code element}), accepts a state
+ * A creation element choice (the Sorcerer's Elementalist; here the test subclass "Test Class: Elemental Path") on the host. Its choice is the optional enum state
+ * {@code element}: the host reads it as an optional value (absent until chosen), accepts a state
  * write of one of the elements from the source's own batch, refuses any other value, and the catalog validates.
  */
 class ElementChoiceStateTest {
@@ -34,20 +36,17 @@ class ElementChoiceStateTest {
     };
 
     private static JsonNode elementalist() throws Exception {
-        for (JsonNode entry : dmmt.online.LiveCatalogs.read("classes").path("entries"))
-            if ("sorcerer-elemental-origin-foundation".equals(entry.path("id").asText()))
-                for (JsonNode feature : entry.path("features"))
-                    if ("Elementalist".equals(feature.path("name").asText())) return feature.path("automation");
-        throw new AssertionError("The Elementalist feature is missing");
+        JsonNode entry = dmmt.online.TestCatalogs.entry("classes", "test-class-elemental-path-foundation");
+        for (JsonNode feature : entry.path("features"))
+            if ("Test Element Choice".equals(feature.path("name").asText())) return feature.path("automation");
+        throw new AssertionError("The element choice feature is missing");
     }
 
     /** The sheet with the rewritten Elementalist plus a probe feature whose Proficiency reads the choice. */
     private static ObjectNode sheet(String saved) throws Exception {
-        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
-                {"name": "Hero", "level": 1, "hp": {"slots": 6, "on": 0}, "stress": {"slots": 6, "on": 0}, "hope": {"slots": 6, "on": 2},
-                 "armorTrack": {"slots": 0, "on": 0}, "proficiency": {"on": 1}, "traits": [], "heritage": [], "loadout": [], "vault": [],
-                 "inventory": [], "effects": [], "features": [],
-                 "automationState": {"version": 1, "sources": {"feat-1": {"source": {"kind": "feature", "name": "Elementalist"}""" + saved + "}}}}");
+        ObjectNode sheet = Sheets.character().name("Hero").build();
+        sheet.set("automationState", obj("{\"version\": 1, \"sources\": {\"feat-1\": {\"source\": {\"kind\": \"feature\", \"name\": \"Elementalist\"}"
+                + saved + "}}}"));
         ObjectNode feature = sheet.withArray("features").addObject().put("name", "Elementalist").put("instanceId", "feat-1");
         // The probe reads the state through the source's own declarations: present(...) is true once a choice is saved.
         ObjectNode automation = elementalist().deepCopy();
@@ -60,7 +59,7 @@ class ElementChoiceStateTest {
     }
 
     @Test
-    void theRewrittenCatalogEntryIsAV2SourceWithTheOptionalEnumState() throws Exception {
+    void theCatalogEntryIsAValidSourceWithTheOptionalEnumState() throws Exception {
         JsonNode automation = elementalist();
         assertTrue(automation.has("rules"));
         JsonNode state = automation.path("rules").get(0).path("steps").get(0);

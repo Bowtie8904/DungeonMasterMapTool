@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import dmmt.log.Log;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Insets;

@@ -1,21 +1,21 @@
 package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import dmmt.model.DmProject;
-import dmmt.service.Tuning;
-
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import dmmt.online.automation.SourceAutomation;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.logging.Logger;
 
 final class ActorEquipmentLights {
     private static final Set<String> SETTINGS = Set.of("rangeTiles", "color", "brightness", "flicker",
             "flickerSpeed", "castsShadows", "revealMode");
 
-    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(ActorEquipmentLights.class.getName());
+    private static final Logger LOG = Logger.getLogger(ActorEquipmentLights.class.getName());
 
     private ActorEquipmentLights() { }
 
@@ -29,7 +29,7 @@ final class ActorEquipmentLights {
         JsonNode settings = null;
         if (sheet != null) for (JsonNode weapon : sheet.path("activeWeapons")) {
             SourceAutomation automation = SourceAutomation.of(weapon.path("automation"));
-            // Task M3: a weapon still in v1 form (a v1 light key) grants no light; it is logged, never read.
+            // A weapon still in v1 form (a v1 light key) grants no light; it is logged, never read.
             if (automation.isLegacy()) {
                 LOG.warning("No token light: " + SourceAutomation.legacyProblem(weapon.path("name").asText("A weapon")));
                 continue;

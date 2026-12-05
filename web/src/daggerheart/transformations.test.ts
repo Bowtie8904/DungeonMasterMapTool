@@ -1,104 +1,105 @@
-import { liveCatalogText } from '../catalog-fixtures';
-import { sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { rollEventContext, rollEventData } from '../automation-v2/roll-event';
-import { rollTriggerViews } from '../automation-v2/surfaces';
+import { testEntry, testRulesData } from '../test-support/test-catalogs';
+import { sheetContext, sheetSources } from './automation/dispatch';
+import { rollEventContext, rollEventData } from '../automation/roll-event';
+import { rollTriggerViews } from './automation/surfaces';
 import { syncAutomationState } from './automation-state';
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter } from './data';
-import type { CompendiumFile } from './compendium';
+import type { CompendiumEntry } from './compendium';
 import { syncResources } from './engine';
 import { creationGrant } from './creation-declarations';
-import { ancestryFeatureChoices, buildCharacter, creationAllowances, emptyChoices, replaceAncestry, setTransformation, type RulesData } from './rules';
+import { ancestryFeatureChoices, buildCharacter, creationAllowances, emptyChoices, replaceAncestry, setTransformation } from './rules';
 
-// Task M2c: every category as served (v2: the Shapeshifter's replaceAncestry, the ancestries' creation declarations).
-const catalog = (name: string): CompendiumFile => JSON.parse(liveCatalogText(name));
-const files = ['classes', 'ancestries', 'communities', 'weapons', 'armor', 'consumables', 'domain-cards', 'transformations', 'items'].map(catalog);
-const entries = (name: string) => files.find((f) => f.category === name)!.entries;
-const data: RulesData = { classes: entries('classes'), ancestries: entries('ancestries'), communities: entries('communities'), weapons: entries('weapons'), armor: entries('armor'), consumables: entries('consumables'), cards: entries('domain-cards'), transformations: entries('transformations'), items: entries('items') };
-function character(name: string) {
-  const c = emptyCharacter(name);
-  c.ancestry = 'Human';
+// The test catalogs: "Test Ancestry Swap" keeps one feature of the ancestry (a `replaceAncestry` transformation), "Test Ancestry"
+// grants a Hit Point at creation through its first feature, "Test Guarded Ancestry" has a thresholds and an Evasion feature, and
+// "Test Form Roll Trigger" holds a form (an effect) that enables its after-roll trigger.
+const data = testRulesData();
+const SWAP = testEntry<CompendiumEntry>('transformations', 'test-ancestry-swap-transformation').name;
+const HP_ANCESTRY = testEntry<CompendiumEntry>('ancestries', 'test-ancestry').name;
+const GUARDED = testEntry<CompendiumEntry>('ancestries', 'test-guarded-ancestry');
+const ROLL_FORM = testEntry<CompendiumEntry>('transformations', 'test-form-roll-trigger-transformation');
+const FORM = ROLL_FORM.features![0].name;
+
+function character(transformation: string) {
+  const c = emptyCharacter('Shifter');
+  c.ancestry = GUARDED.name;
   c.hp.slots = c.stress.slots = 6;
   c.activeArmor = { name: 'Test armor', tier: 1, score: 3, major: 6, severe: 12 };
-  setTransformation(data, c, name);
+  setTransformation(data, c, transformation);
   syncResources(c);
   return c;
 }
 
-// The v1 transformation bonuses, mitigations, actions and triggers were retired (task M2).
 describe('transformation automation', () => {
-  it('requires an explicit Shapeshifter feature and restores ancestry bonuses when removed', () => {
+  it('requires the feature a swapping transformation keeps and restores the ancestry grants when removed', () => {
     const c = character('');
-    replaceAncestry(data.ancestries, c, 'Giant');
-    const giant = ancestryFeatureChoices(data.ancestries, 'Giant');
+    replaceAncestry(data.ancestries, c, HP_ANCESTRY);
+    const features = ancestryFeatureChoices(data.ancestries, HP_ANCESTRY);
     const hp = c.hp.slots;
-    expect(() => setTransformation(data, c, 'Shapeshifter')).toThrow('Choose');
+    expect(() => setTransformation(data, c, SWAP)).toThrow();
     expect(c.transformation).toBeUndefined();
-    const nonHp = giant.find((f) => !creationGrant(f.automation)?.hp)!;
-    setTransformation(data, c, 'Shapeshifter', nonHp.name);
+    const nonHp = features.find((f) => !creationGrant(f.automation)?.hp)!;
+    setTransformation(data, c, SWAP, nonHp.name);
     expect(c.heritage.filter((f) => f.source.startsWith('Ancestry - ')).map((f) => f.name)).toEqual([nonHp.name]);
     expect(c.hp.slots).toBe(hp - 1);
     setTransformation(data, c, '');
-    expect(c.heritage.filter((f) => f.source.startsWith('Ancestry - '))).toHaveLength(2);
+    expect(c.heritage.filter((f) => f.source.startsWith('Ancestry - '))).toHaveLength(features.length);
     expect(c.hp.slots).toBe(hp);
   });
 
   it('applies only the retained ancestry creation grant in the Mancer, including mixed ancestry', () => {
-    const ch = { ...emptyChoices(), className: 'Warrior', subclass: 'Warrior: Call of the Brave', ancestry: 'Giant', transformation: 'Shapeshifter', experiences: ['One', 'Two'] };
-    const features = ancestryFeatureChoices(data.ancestries, 'Giant');
-    expect(() => buildCharacter(data, ch)).toThrow('Choose');
+    const ch = { ...emptyChoices(), className: 'Test Class', subclass: 'Test Class: Test Path', ancestry: HP_ANCESTRY, transformation: SWAP,
+      experiences: ['One', 'Two'] };
+    const features = ancestryFeatureChoices(data.ancestries, HP_ANCESTRY);
+    expect(() => buildCharacter(data, ch)).toThrow();
     const withHp = { ...ch, ancestryFeature: features.find((f) => creationGrant(f.automation)?.hp)!.name };
     expect(creationAllowances(data, withHp).hp).toBe(1);
     const withoutHp = { ...ch, ancestryFeature: features.find((f) => !creationGrant(f.automation)?.hp)!.name };
     expect(creationAllowances(data, withoutHp).hp).toBe(0);
-    expect(ancestryFeatureChoices(data.ancestries, 'Giant / Human')).toHaveLength(2);
+    expect(ancestryFeatureChoices(data.ancestries, `${HP_ANCESTRY} / ${GUARDED.name}`)).toHaveLength(2);
   });
 
   it('drops transformation-owned effects when the transformation is removed', () => {
-    const c = character('Werewolf');
-    c.effects.push({ id: 'wolf', key: 'Wolf Form', name: 'Wolf Form', kind: 'buff', until: 'rest', source: 'Wolf Form' } as never);
+    const c = character(ROLL_FORM.name);
+    c.effects.push({ id: 'form', key: FORM, name: FORM, kind: 'buff', until: 'rest', source: FORM } as never);
     setTransformation(data, c, '');
     expect(c.effects).toHaveLength(0);
   });
 
   it('ends effects from an ancestry feature that is no longer retained', () => {
     const c = character('');
-    replaceAncestry(data.ancestries, c, 'Galapa');
-    expect(c.heritage.some((f) => f.name === 'Retract')).toBe(true);
-    c.effects.push({ id: 'retract', key: 'Retract', name: 'Retract', kind: 'buff', until: 'manual', source: 'Retract' } as never);
-    setTransformation(data, c, 'Shapeshifter', c.heritage.find((f) => f.name !== 'Retract')!.name);
+    replaceAncestry(data.ancestries, c, GUARDED.name);
+    const [kept, dropped] = GUARDED.features!.map(feature => feature.name);
+    expect(c.heritage.some((f) => f.name === dropped)).toBe(true);
+    c.effects.push({ id: 'dropped', key: dropped, name: dropped, kind: 'buff', until: 'manual', source: dropped } as never);
+    setTransformation(data, c, SWAP, kept);
     expect(c.effects).toHaveLength(0);
   });
 });
 
-// Task L2a: the live Werewolf ships as v2; Wolf Form's "mark Stress" roll trigger is the after-roll rule trigger-hope-stress,
-// offered exactly where v1's trigger is (Wolf Form held, a Hope result or a critical).
-describe('live v2 Wolf Form roll trigger', () => {
-  const live = ['classes', 'ancestries', 'communities', 'weapons', 'armor', 'consumables', 'domain-cards', 'transformations', 'items']
-    .map((name): CompendiumFile => JSON.parse(liveCatalogText(name)));
-  const of = (name: string) => live.find((f) => f.category === name)!.entries;
-  const liveData: RulesData = { classes: of('classes'), ancestries: of('ancestries'), communities: of('communities'), weapons: of('weapons'),
-    armor: of('armor'), consumables: of('consumables'), cards: of('domain-cards'), transformations: of('transformations'), items: of('items') };
-  const sheetFor = (rules: RulesData, form: boolean) => {
-    const c = emptyCharacter('Werewolf');
-    c.ancestry = 'Human';
+// A transformation's after-roll trigger (`trigger-hope-stress`) whose condition reads the form effect it applies: offered while the
+// form is held, on a Hope result or a critical.
+describe('a form\'s roll trigger', () => {
+  const sheetFor = (form: boolean) => {
+    const c = emptyCharacter('Shifter');
+    c.ancestry = GUARDED.name;
     c.hp.slots = c.stress.slots = 6;
-    setTransformation(rules, c, 'Werewolf');
-    if (form) c.effects.push({ id: 'form', name: 'Wolf Form', kind: 'buff', until: 'rest', modifiers: [] } as never);
+    setTransformation(data, c, ROLL_FORM.name);
+    if (form) c.effects.push({ id: 'form', name: FORM, kind: 'buff', until: 'rest', modifiers: [] } as never);
     syncAutomationState(c);
     syncResources(c);
     return c;
   };
   it.each([
-    ['without Wolf Form', false, 9, 4], ['on Hope', true, 9, 4], ['on Fear', true, 4, 9], ['on a critical', true, 9, 9],
-  ] as const)('is offered %s exactly when v1 offers it', async (_name, form, hope, fear) => {
-    const v1 = form && hope >= fear ? 1 : 0; // what v1's retired trigger (task M2) offered
-    const c2 = sheetFor(liveData, form);
-    expect(c2.heritage.find((f) => f.name === 'Wolf Form')!.automation).toHaveProperty('rules');
-    const { sources } = sheetSources(c2);
+    ['without the form', false, 9, 4], ['on Hope', true, 9, 4], ['on Fear', true, 4, 9], ['on a critical', true, 9, 9],
+  ] as const)('is offered %s exactly when the form is held and the roll is a Hope result or a critical', async (_name, form, hope, fear) => {
+    const offers = form && hope >= fear ? 1 : 0;
+    const c = sheetFor(form);
+    expect(c.heritage.find((f) => f.name === FORM)!.automation).toHaveProperty('rules');
+    const { sources } = sheetSources(c);
     const posted = rollEventData(rollEventContext({ kind: 'action', tags: ['action'] }), { total: hope + fear, duality: { hope, fear } });
-    const views = (await rollTriggerViews(sheetContext(c2, { sources }), sources, posted, { actor: 'self' }, () => ({ actor: c2.name })))
+    const views = (await rollTriggerViews(sheetContext(c, { sources }), sources, posted, { actor: 'self' }, () => ({ actor: c.name })))
       .filter((view) => view.rule.id === 'trigger-hope-stress');
-    expect(views.length).toBe(v1);
+    expect(views.length).toBe(offers);
   });
 });

@@ -4,6 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.RuleTexts;
+import dmmt.online.text.TextCatalog;
+import dmmt.service.JsonMappers;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -13,11 +16,11 @@ import java.util.Set;
 
 /** One-use assistance; helper dice share a highest-result pool with the acting character's advantage. */
 final class HelpAllyRules {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     static final Set<Integer> DICE = Set.of(4, 6, 8, 10, 12, 20, 100);
-    /** Task K1: the ally's help option of a v2 help effect, and the source of every help effect (v1's names). */
+    /** The ally's help option of a v2 help effect, and the source of every help effect (v1's names). */
     static final String HELP_OPTION = "help";
-    // Task TX2c: the help source's name is the shared help.source text.
+    // The help source's name is the shared help.source text.
 
     private HelpAllyRules() {
     }
@@ -26,14 +29,14 @@ final class HelpAllyRules {
     record Experience(String name, int mod) { }
 
     /**
-     * Task K1 ({@code helpAllyEffect} in convert-v1.ts, which builds the same JSON): the v2 help effect the host gives an ally. One
+     * ({@code helpAllyEffect} in convert-v1.ts, which builds the same JSON): the v2 help effect the host gives an ally. One
      * optional before-roll rule, on by default, on the ally's next action roll (a Spellcast action roll when {@code spellcastOnly};
      * never a reaction or damage roll): a {@code dualityDice helperDie} of {@code die} and the removal of the effect, committed with the
      * roll's options after the roll was sent. The helper's Experiences become an inline choice that costs the ally 1 Hope.
      */
     static ObjectNode v2Effect(String id, String helperId, String helperName, int die, boolean spellcastOnly, List<Experience> experiences) {
         die(MAPPER.valueToTree(die));
-        // Task TX2c: the help effect's texts are shared texts (help.*), as helpAllyEffect in convert-v1.ts writes them.
+        // The help effect's texts are shared texts (help.*), as helpAllyEffect in convert-v1.ts writes them.
         String source = TextCatalog.sharedText("help.source");
         ObjectNode effect = MAPPER.createObjectNode().put("id", id).put("key", id).put("name", TextCatalog.sharedText("help.effect.name", Map.of("actor", helperName)))
                 .put("kind", "buff").put("stacking", "stack").put("until", "manual").put("source", source)
@@ -72,14 +75,14 @@ final class HelpAllyRules {
             }
         }
         steps.addObject().put("type", "removeEffect").put("key", id);
-        // Task TX3a: the row shows the effect's name and "Help an Ally"; a chosen Experience's modifier is labelled by both
+        // The row shows the effect's name and "Help an Ally"; a chosen Experience's modifier is labelled by both
         // (convert-v1.ts helpAllyEffect writes the same texts).
-        dmmt.online.automation.RuleTexts.fillEffect(effect);
+        RuleTexts.fillEffect(effect);
         return effect;
     }
 
     /**
-     * Task K1: the helper's Experiences from their sheet, as v1 read them ({@code name} text and whole {@code mod}); others are skipped.
+     * The helper's Experiences from their sheet ({@code name} text and whole {@code mod}); others are skipped.
      */
     static List<Experience> experiences(JsonNode list) {
         List<Experience> out = new ArrayList<>();
@@ -90,9 +93,9 @@ final class HelpAllyRules {
     }
 
     /**
-     * Task K1: the help record of a roll sent through the ordinary roll path with v2 help (the roll request {@code request} and its
-     * {@code advantagePool}): the help effects' source keys and the contributions of their dice and options, as v1's transactional help
-     * roll recorded them ({@code helpAlly}). The caller sets it on the posted roll and keeps only the highest of the roll's single
+     * The help record of a roll sent through the ordinary roll path with v2 help (the roll request {@code request} and its
+     * {@code advantagePool}): the help effects' source keys and the contributions of their dice and options, in the shape of the
+     * roll's {@code helpAlly} record. The caller sets it on the posted roll and keeps only the highest of the roll's single
      * advantage dice, its own "Advantage" die and the named helper dice ({@link #refreshPool}). Every label must name a contribution of
      * the roll, which must be a Duality action roll. Throws {@link IllegalArgumentException} for an invalid pool.
      */
@@ -132,7 +135,7 @@ final class HelpAllyRules {
     static void refreshPool(ObjectNode roll) {
         if (!roll.has("helpAlly")) return;
         Set<String> labels = new HashSet<>();
-        // Task TX2c: the roll's own advantage die is labelled by the shared roll.breakdown.advantage text the browser writes.
+        // The roll's own advantage die is labelled by the shared roll.breakdown.advantage text the browser writes.
         labels.add(TextCatalog.sharedText("roll.breakdown.advantage"));
         for (JsonNode label : roll.path("helpAlly").path("labels")) labels.add(label.asText());
         List<ObjectNode> pool = new ArrayList<>();

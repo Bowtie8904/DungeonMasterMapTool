@@ -1,7 +1,7 @@
-import { liveCatalogText } from '../catalog-fixtures';
+import { testCatalog } from '../test-support/test-catalogs';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { ResourceView, SourceView } from '../automation-v2/surfaces';
-import { sourceRow } from '../automation-v2/widgets';
+import type { ResourceView, SourceView } from './automation/surfaces';
+import { sourceRow } from './automation/widgets';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { syncDerived } from './engine';
@@ -70,24 +70,33 @@ function stubDom(): void {
   vi.stubGlobal('HTMLTextAreaElement', Element);
 }
 
-function summoner(text: string): CharacterSheet {
-  const catalog: CompendiumFile = JSON.parse(text);
+// "Test Summoning Class" declares a resource per circle, grouped as one header widget; its subclass binds an entity to a circle.
+const catalog: CompendiumFile = testCatalog('classes');
+const CLASS = catalog.entries.find(e => e.id === 'test-summoning-class')!;
+const SUBCLASS = catalog.entries.find(e => e.id === 'test-summoning-class-bound-path-foundation')!;
+type ResourceStep = { type: string; id: string; label: string; group?: string };
+const circles = CLASS.features!.flatMap(feature => (feature.automation as { rules?: Array<{ steps: ResourceStep[] }> } | undefined)?.rules ?? [])
+  .flatMap(rule => rule.steps).filter(step => step.type === 'resource');
+const LEVEL = 3;
+/** The circles holding an entity (value 1); the others are empty. */
+const FILLED = 2;
+
+function summoner(): CharacterSheet {
   const c = emptyCharacter('Summoner');
   c.mancer = { done: true };
-  c.className = 'Summoner';
-  c.subclass = 'Necromancy';
-  c.level = 3;
-  c.features = catalog.entries.filter(e => e.id === 'summoner' || e.id === 'summoner-necromancy-foundation')
+  c.className = CLASS.name;
+  c.subclass = SUBCLASS.name;
+  c.level = LEVEL;
+  c.features = [CLASS, SUBCLASS]
     .flatMap(e => (e.features ?? []).map(f => ({ ...structuredClone(f), text: f.text ?? '', source: `Class feature - ${e.name}` })));
   syncDerived(c);
-  c.resources!['summoner-circle-1'] = 1;
-  c.resources!['summoner-circle-2'] = 1;
+  for (const circle of circles.slice(0, FILLED)) c.resources![circle.id] = 1;
   return c;
 }
 
 const flush = async () => { for (let i = 0; i < 40; i++) await new Promise(resolve => setTimeout(resolve, 0)); };
 const groupsOf = (root: Element) => root.querySelectorAll('div').filter(d => d.className === 'dh-resource-group');
-/** v1's circular widget structure: each `label.dh-resource-slot` holds a visually hidden `span.dh-resource-slot-label` and the input. */
+/** The circular widget structure: each `label.dh-resource-slot` holds a visually hidden `span.dh-resource-slot-label` and the input. */
 const slots = (widget: Element) => widget.children.map(child => {
   const slot = child as Element;
   const [label, input] = slot.children as Element[];
@@ -95,22 +104,25 @@ const slots = (widget: Element) => widget.children.map(child => {
     aria: input.ariaLabel, value: input.value };
 });
 
-// v1's header circles (v1 resources) were retired (task M2); the v2 widget keeps v1's structure, asserted as literals.
-it('renders a v2 Summoner\'s circles in the header as the same circular widget as v1', async () => {
+// A summoning class's header circles are the circular resource widget, its structure asserted as literals.
+it("renders a v2 class's grouped circles in the header as the circular resource widget", async () => {
   stubDom();
-  const v2 = renderSheetView({ character: summoner(liveCatalogText('classes')), onRoll: () => true, onV2Commit: async () => true }) as unknown as Element;
+  const v2 = renderSheetView({ character: summoner(), onRoll: () => true, onCommit: async () => true }) as unknown as Element;
   await flush();
   const v2Widgets = groupsOf(v2);
   expect(v2Widgets).toHaveLength(1);
   const [widget] = v2Widgets;
-  expect(widget.ariaLabel).toBe('Summoning circles');
-  expect(widget.title).toBe('Summoning circles: 2 / 3');
-  expect(slots(widget)).toEqual(['First', 'Second', 'Third', 'Fourth'].map((name, i) => ({ slot: 'label.dh-resource-slot',
-    label: 'span.dh-resource-slot-label', text: `${name} Circle`, input: 'input', aria: `${name} Circle`, value: i < 2 ? '1' : '0' })));
-  // Every circle input sits in a fixed-size circular slot (style.css .dh-resource-slot: 36px, border-radius 50%); none is a
+  const group = circles[0].group!;
+  expect(circles.every(circle => circle.group === group)).toBe(true);
+  expect(widget.ariaLabel).toBe(group);
+  expect(widget.title).toBe(`${group}: ${FILLED} / ${LEVEL}`);
+  expect(slots(widget)).toEqual(circles.map((circle, i) => ({ slot: 'label.dh-resource-slot',
+    label: 'span.dh-resource-slot-label', text: circle.label, input: 'input', aria: circle.label, value: i < FILLED ? '1' : '0' })));
+  // Every circle input sits in a fixed-size circular slot (daggerheart/sheet.css .dh-resource-slot: 36px, border-radius 50%); none is a
   // free label + default-width input, which spilled out of the header.
-  const circleInputs = v2.querySelectorAll('input').filter(i => /Circle$/.test(i.ariaLabel));
-  expect(circleInputs).toHaveLength(4);
+  const labels = circles.map(circle => circle.label);
+  const circleInputs = v2.querySelectorAll('input').filter(i => labels.includes(i.ariaLabel));
+  expect(circleInputs).toHaveLength(circles.length);
   expect(widget.querySelectorAll('input')).toEqual(circleInputs);
 });
 

@@ -1,12 +1,14 @@
 // Character creation and level-up rules (Daggerheart SRD 1.0). Pure functions over the compendium data and the sheet,
 // so the Character Mancer and the Level-up guide stay thin and the rules can be unit-tested without a DOM.
 
+import { keepsOneAncestryFeature, transformationKeepsOneAncestryFeature } from './ancestry-swap';
 import {
   Advancement, AdvancementType, CharacterSheet, CreationChoices, Feature, LevelUpRecord, TRAIT_ORDER, TraitName, emptyCharacter, tierOf,
 } from './data';
-import { CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCategory, weaponFrom, syncPairedEquipment } from './compendium';
+import { ClassGuideData, CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCategory, weaponFrom, syncPairedEquipment } from './compendium';
 import { syncDerived } from './engine';
-import { CLASS_GUIDES, ClassGuide, GENERIC_GUIDE } from './guide';
+import { sharedText } from './text-catalog';
+import { ClassGuide, GENERIC_TRAITS, genericGuide } from './guide';
 import { martialStances, setKnownStances, stanceProblems } from './brawler';
 import { creationGrant, ignoresBurden, stanceCatalog, type Stance } from './creation-declarations';
 import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionDeclaration, companionRules, companionTrainingCount, companionTrainingProblems } from './companion';
@@ -14,8 +16,9 @@ import type { CompanionRules } from './companion';
 import { syncBackgroundDetails } from './background';
 import { carryInstanceIds, syncAutomationState } from './automation-state';
 import { featureOrigin, type FeatureOrigin } from './feature-origin';
-import { grantedWeaponName } from './generated-weapon';
-import type { Automation } from '../automation-v2/v1-types';
+import { grantedWeaponName } from './generated-weapon';
+
+import type { Automation } from '../automation/schema';
 
 export interface RulesData {
   classes: CompendiumEntry[];
@@ -44,7 +47,7 @@ const TRANSFORMATION_SOURCE = 'Transformation - ';
 /** Gives the character one transformation (or none for ''); a character can only have one, so any previous one is replaced. Its features are always active and are not domain cards. */
 export function setTransformation(d: RulesData, c: CharacterSheet, name: string, ancestryFeature = c.ancestryFeature): void {
   const entry = name ? d.transformations.find((e) => e.name === name) : undefined;
-  const single = entry?.features?.some((f) => replacesAncestry(f.automation));
+  const single = keepsOneAncestryFeature(entry);
   if (single && !ancestryFeatureChoices(d.ancestries, c.ancestry).some((f) => f.name === ancestryFeature)) throw new Error('Choose the ancestry feature to retain.');
   if (single || c.ancestryFeature) replaceAncestry(d.ancestries, c, c.ancestry, single ? ancestryFeature : undefined);
   if (c.transformation !== entry?.name) {
@@ -63,13 +66,7 @@ export function setTransformation(d: RulesData, c: CharacterSheet, name: string,
   if (c.mancer?.choices) c.mancer.choices.transformation = entry?.name;
 }
 
-/**
- * Whether a source's automation replaces the character's ancestry keeping one feature: (task I6) a v2 `replaceAncestry` step. A transformation with such a feature keeps one ancestry feature from the start (v1 `setTransformation`).
- */
-export function replacesAncestry(automation: Automation | undefined): boolean {
-  const v2 = (automation as { rules?: unknown } | undefined)?.rules;
-  return Array.isArray(v2) && JSON.stringify(v2).includes('"type":"replaceAncestry"');
-}
+export { replacesAncestry } from './ancestry-swap';
 
 export function ancestryFeatureChoices(entries: CompendiumEntry[], ancestry: string): Feature[] {
   const names = ancestry.split(' / ');
@@ -113,10 +110,30 @@ export const MAX_LEVEL = 10;
 export const MAX_TRACK = 12;
 export const LOADOUT_SIZE = 5;
 
-export function guideFor(className: string): ClassGuide {
-  const guide = CLASS_GUIDES[className];
-  if (!guide) return GENERIC_GUIDE;
-  return { ...guide, traits: guide.traits ?? GENERIC_GUIDE.traits, primary: guide.primary ?? '', armor: guide.armor ?? '' };
+/** The suggested traits of a class entry's guide in TRAIT_ORDER, or undefined when it suggests none. */
+export function guideTraits(guide: ClassGuideData | undefined): number[] | undefined {
+  const traits = guide?.traits;
+  return traits ? TRAIT_ORDER.map((name) => traits[name] ?? 0) : undefined;
+}
+
+/**
+ * The creation guidance of a class: its entry's `guide`, with gear ids resolved to the entries' names and whatever it leaves
+ * out (or a class without a guide entirely) taken from the generic guidance.
+ */
+export function guideFor(d: RulesData, className: string): ClassGuide {
+  const guide = findClass(d, className)?.guide;
+  const generic = genericGuide();
+  const nameOf = (entries: CompendiumEntry[], id: string | undefined) => (id && entries.find((e) => e.id === id)?.name) || '';
+  const primary = guide?.primaryGranted ? creationUnarmedWeapon(d, { ...emptyChoices(), className })?.name ?? '' : nameOf(d.weapons, guide?.primary);
+  return {
+    traits: guideTraits(guide) ?? generic.traits,
+    primary,
+    ...(guide?.secondary ? { secondary: nameOf(d.weapons, guide.secondary) } : {}),
+    armor: nameOf(d.armor, guide?.armor),
+    classItems: guide?.classItems?.length ? guide.classItems : generic.classItems,
+    background: guide?.background ?? generic.background,
+    connections: guide?.connections ?? generic.connections,
+  };
 }
 
 export const classEntries = (d: RulesData) => d.classes.filter((e) => e.kind === 'class').sort((a, b) => a.name.localeCompare(b.name));
@@ -150,12 +167,12 @@ function creationEntries(d: RulesData, ch: CreationChoices): CompendiumEntry[] {
 }
 
 function wholeAncestry(d: RulesData, ch: CreationChoices): CompendiumEntry | undefined {
-  if (ch.transformation === 'Shapeshifter') return undefined;
+  if (transformationKeepsOneAncestryFeature(d.transformations, ch.transformation)) return undefined;
   return !ch.ancestry2 || ch.ancestry2 === ch.ancestry ? d.ancestries.find((e) => e.name === ch.ancestry) : undefined;
 }
 
 function ancestryFeatures(d: RulesData, ch: CreationChoices) {
-  if (ch.transformation === 'Shapeshifter') return ancestryFeatureChoices(d.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).filter((f) => f.name === ch.ancestryFeature);
+  if (transformationKeepsOneAncestryFeature(d.transformations, ch.transformation)) return ancestryFeatureChoices(d.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).filter((f) => f.name === ch.ancestryFeature);
   const first = d.ancestries.find((e) => e.name === ch.ancestry);
   const second = d.ancestries.find((e) => e.name === (ch.ancestry2 || ch.ancestry));
   return [first?.features?.[0], second?.features?.[1]];
@@ -201,7 +218,7 @@ export const starterGear = (list: CompendiumEntry[]) => {
   return flagged.length ? flagged : tier1(list);
 };
 
-/** The weapon the class grants while no other weapon is active (v1 `unarmedWeapon` or v2 `generatedWeapon`, task F4). */
+/** The weapon the class grants while no other weapon is active. */
 export function creationUnarmedWeapon(d: RulesData, ch: CreationChoices): { name: string } | undefined {
   for (const feature of findClass(d, ch.className)?.features ?? []) {
     const name = grantedWeaponName(feature.automation);
@@ -231,36 +248,43 @@ export function traitsValid(t: Record<TraitName, number>): boolean {
 }
 
 export function suggestedTraits(guide: ClassGuide): Record<TraitName, number> {
+  return traitsFrom(guide.traits);
+}
+
+function traitsFrom(values: readonly number[]): Record<TraitName, number> {
   const out = {} as Record<TraitName, number>;
-  TRAIT_ORDER.forEach((n, i) => { out[n] = guide.traits[i] ?? 0; });
+  TRAIT_ORDER.forEach((n, i) => { out[n] = values[i] ?? 0; });
   return out;
 }
 
 export function emptyChoices(): CreationChoices {
   return {
-    className: '', subclass: '', ancestry: '', community: '', traits: suggestedTraits(GENERIC_GUIDE), primary: '', armor: '', potion: 'health',
+    className: '', subclass: '', ancestry: '', community: '', traits: traitsFrom(GENERIC_TRAITS), primary: '', armor: '', potion: 'health',
     classItem: '', experiences: ['', ''], cards: [], background: [], connections: [], name: '', pronouns: '', description: '',
   };
 }
 
-const STARTING_ITEMS = ['Torch', '50 feet of rope', 'Basic supplies'];
+/** The starting kit every new character gets: the Items entries flagged `startingKit: true`. */
+export const startingKitItems = (d: RulesData): CompendiumEntry[] => d.items.filter(e => e.startingKit === true);
+
+/** The starting potion of a Mancer potion choice: the first Consumables entry flagged `startingPotion` with that choice. */
+export const startingPotion = (d: RulesData, choice: CreationChoices['potion']): CompendiumEntry | undefined =>
+  d.consumables.find(e => e.startingPotion === choice);
 
 const foldItemName = (name: string) => name.trim().toLowerCase().replace(/[‘’]/g, "'");
 const sameItemName = (a: string, b: string) => foldItemName(a) === foldItemName(b);
 
 function creationItemProblems(d: RulesData, ch: CreationChoices): string[] {
-  const problems = STARTING_ITEMS.filter(name => d.items.filter(e => e.name === name).length !== 1)
-    .map(name => `Starting item "${name}" must have exactly one entry in the Items compendium. Ask the DM to restore it.`);
+  const problems = startingKitItems(d).length ? [] : [sharedText('mancer.problem.noStartingKit')];
   const name = ch.classItem.trim();
   if (name && d.items.filter(e => sameItemName(e.name, name)).length > 1)
-    problems.push(`Class item "${name}" matches multiple Items compendium entries. Ask the DM to resolve the duplicate names.`);
+    problems.push(sharedText('mancer.problem.classItemDuplicate', { name }));
   return problems;
 }
 
 /**
- * The creation element choices a feature's automation offers (task I3): the values of the v2 source's passive enum state
+ * The creation element choices a feature's automation offers: the values of the source's passive enum state
  * `element`, the state the sheet's `element` field maps to (see the schema reference's reserved state slots), which seeds it.
- * v1 `elementChoice` is read by no live path (task M2c).
  */
 export function elementChoices(automation: unknown): string[] {
   if (!automation || typeof automation !== 'object') return [];
@@ -289,7 +313,7 @@ export function creationProblems(d: RulesData, ch: CreationChoices): string[] {
   const stances = subclassCard(d, ch.subclass, 'foundation')?.features?.flatMap(f => stanceCatalog(f.automation)) ?? [];
   if (stances.length) p.push(...stanceProblems(stances, ch.stances ?? [], 2, 1));
   if (!ch.ancestry || !ch.community) p.push('Choose an ancestry and a community.');
-  if (ch.transformation === 'Shapeshifter' && !ancestryFeatureChoices(d.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).some((f) => f.name === ch.ancestryFeature)) p.push('Choose the ancestry feature to retain.');
+  if (transformationKeepsOneAncestryFeature(d.transformations, ch.transformation) && !ancestryFeatureChoices(d.ancestries, ch.ancestry2 && ch.ancestry2 !== ch.ancestry ? `${ch.ancestry} / ${ch.ancestry2}` : ch.ancestry).some((f) => f.name === ch.ancestryFeature)) p.push('Choose the ancestry feature to retain.');
   if (!traitsValid(ch.traits)) p.push('Assign +2, +1, +1, 0, 0 and -1 to your six traits.');
   const primary = d.weapons.find((e) => e.name === ch.primary);
   const unarmed = creationUnarmedWeapon(d, ch);
@@ -308,7 +332,7 @@ export function creationIgnoresWeaponBurden(d: RulesData, ch: CreationChoices): 
   return findClass(d, ch.className)?.features?.some(f => ignoresBurden(f.automation)) ?? false;
 }
 
-/** A feature row (task TX4: `origin` says where it comes from; `source` is only shown). */
+/** A feature row. */
 function toFeature(source: string, f: { name: string; text: string; type?: string; automation?: Automation }, origin?: FeatureOrigin): Feature {
   const hope = f.type === 'hope';
   const cost = hope ? Number(/spend (\d+) hope/i.exec(f.text)?.[1] ?? 3) : undefined;
@@ -325,7 +349,7 @@ function markSpellcast(c: CharacterSheet, trait?: string): void {
 export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: CharacterSheet): CharacterSheet {
   const itemProblems = creationItemProblems(d, ch);
   if (itemProblems.length) throw new Error(itemProblems.join(' '));
-  if (ch.transformation === 'Shapeshifter' && !ancestryFeatures(d, ch).length) throw new Error('Choose the ancestry feature to retain.');
+  if (transformationKeepsOneAncestryFeature(d.transformations, ch.transformation) && !ancestryFeatures(d, ch).length) throw new Error('Choose the ancestry feature to retain.');
   const cardProblems = creationCardProblems(d, ch);
   if (!prev?.testingCharacter && cardProblems.length) throw new Error(cardProblems.join(' '));
   const experienceSelectionProblems = creationExperienceProblems(d, ch);
@@ -401,10 +425,8 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
   if (armor?.armor) c.activeArmor = armorFrom(armor);
 
   c.gold = 10;
-  for (const name of STARTING_ITEMS) {
-    addToSheet(c, 'items', structuredClone(d.items.find(e => e.name === name)!));
-  }
-  const potion = d.consumables.find((e) => e.name === (ch.potion === 'stamina' ? 'Minor Stamina Potion' : 'Minor Health Potion'));
+  for (const item of startingKitItems(d)) addToSheet(c, 'items', structuredClone(item));
+  const potion = startingPotion(d, ch.potion);
   if (potion) addToSheet(c, 'consumables', potion);
   if (ch.classItem.trim()) {
     const name = ch.classItem.trim();
@@ -429,7 +451,7 @@ export function buildCharacter(d: RulesData, ch: CreationChoices, prev?: Charact
     { format: 'dmmap-daggerheart', version: 1, category: 'items', label: 'Items', entries: d.items },
     { format: 'dmmap-daggerheart', version: 1, category: 'weapons', label: 'Weapons', entries: d.weapons },
   ]);
-  // v2 sources (the catalog entries R3 rewrote) fold into derived values only once their rows have instance IDs and state.
+  // Automation sources fold into derived values only once their rows have instance IDs and state.
   // A rebuild of an existing sheet (`prev`) leaves the rows without IDs: its caller first carries the IDs of retained rows
   // (applyTestingBuild's carryInstanceIds) or replaces the sheet (the Mancer), then syncs against the previous sheet's
   // state and ID sequence. Assigning fresh IDs here would make carried state skip retained rows and let a new row take
@@ -474,7 +496,7 @@ export function subclassStageOf(c: CharacterSheet): Stage {
   return STAGES[Math.min(n, 2)];
 }
 
-/** Whether a feature's automation offers a Combo Strike option: a v2 rule with a Combo `outgoingDamage` step. */
+/** Whether a feature's automation offers a Combo Strike option: a rule with a Combo `outgoingDamage` step. */
 function offersCombo(automation: unknown): boolean {
   const source = automation as { rules?: Array<{ steps?: Array<{ type?: string; combo?: boolean }> }> } | undefined;
   return !!source?.rules?.some(rule => rule.steps?.some(step => step.type === 'outgoingDamage' && step.combo === true));
@@ -637,13 +659,13 @@ export function applyLevelUp(d: RulesData, c: CharacterSheet, rec: LevelUpRecord
   }
   (c.levelUps ??= []).push(structuredClone(rec));
   syncBackgroundDetails(d.classes, c, rec.backgroundDetails);
-  // New v2 rows (cards, features) need instance IDs and state before their passive modifiers fold into derived values.
+  // New automation rows (cards, features) need instance IDs and state before their passive modifiers fold into derived values.
   syncAutomationState(c);
   syncDerived(c);
 }
 
 export function creationCompanionRules(d: RulesData, ch: CreationChoices): CompanionRules | undefined {
-  // Task J2: a v1 `companion` or a v2 `companion` declaration of the foundation card's features.
+  // A `companion` declaration of the foundation card's features.
   for (const feature of subclassCard(d, ch.subclass, 'foundation')?.features ?? []) {
     const rules = companionDeclaration(feature.automation);
     if (rules) return rules;

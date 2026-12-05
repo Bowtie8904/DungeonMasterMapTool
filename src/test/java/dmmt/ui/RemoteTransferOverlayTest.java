@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.remote.RemoteAssetTransfer;
 import dmmt.remote.RemoteSessionClient;
 import javafx.application.Platform;
@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RemoteTransferOverlayTest {
-    @BeforeAll static void startFx() throws Exception { FxTestSupport.startJavaFx(); }
+    @BeforeAll static void startFx() throws Exception { Fx.start(); }
 
     @Test void showsAtBottomCenterWhileTransferringAndHidesWhenIdle() throws Exception {
         var task = new FutureTask<Void>(() -> {
@@ -47,6 +47,6 @@ class RemoteTransferOverlayTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 }

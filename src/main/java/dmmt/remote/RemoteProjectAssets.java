@@ -1,5 +1,6 @@
 package dmmt.remote;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -28,7 +29,7 @@ public final class RemoteProjectAssets
 
     private static final Pattern ASSET_REFERENCE =
             Pattern.compile("^asset:([0-9a-f]{64})$");
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
 
     private final RemoteAssetStore store;
 

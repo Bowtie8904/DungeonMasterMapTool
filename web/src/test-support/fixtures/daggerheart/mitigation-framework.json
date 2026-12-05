@@ -1,0 +1,829 @@
+{
+ "fields": {
+  "automation": {
+   "rules": [
+    {
+     "id": "limits",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "counter",
+       "id": "source",
+       "max": 2,
+       "per": "rest"
+      },
+      {
+       "type": "counter",
+       "id": "mitigation-flat",
+       "max": 1,
+       "per": "scene"
+      }
+     ]
+    },
+    {
+     "id": "resources",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "resource",
+       "id": "focus",
+       "label": "Focus",
+       "initial": 3,
+       "pool": "focus",
+       "max": 5
+      }
+     ]
+    },
+    {
+     "id": "mitigation-halve",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Halve",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.damage.type == \"physical\""
+       },
+       "unavailable": "Physical damage only"
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "halve"
+      }
+     ],
+     "texts": {
+      "option": "{label}: half damage",
+      "name": "{source}"
+     }
+    },
+    {
+     "id": "mitigation-double",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Double",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.damage.type == \"magic\""
+       },
+       "unavailable": "Magic damage only"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "double"
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Double"
+     }
+    },
+    {
+     "id": "mitigation-reduce",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Reduce",
+     "steps": [
+      {
+       "type": "use",
+       "counter": "source"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "reduce",
+       "amount": {
+        "expr": "actor.stats.armorScore"
+       }
+      }
+     ],
+     "description": "Reduce by your Armor Score.",
+     "texts": {
+      "name": "{source}",
+      "option": "Reduce"
+     }
+    },
+    {
+     "id": "mitigation-flat",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "label": "Flat",
+     "steps": [
+      {
+       "type": "use",
+       "counter": "mitigation-flat"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "reduce",
+       "amount": 3
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Flat"
+     }
+    },
+    {
+     "id": "mitigation-thresholds",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Thresholds",
+     "steps": [
+      {
+       "type": "adjustDamage",
+       "operation": "thresholds",
+       "amount": 2
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Thresholds"
+     }
+    },
+    {
+     "id": "mitigation-negate",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Negate",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": 2
+      },
+      {
+       "type": "damageGate",
+       "gate": "severity",
+       "severity": [
+        "severe",
+        "massive"
+       ]
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "negate"
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Negate"
+     }
+    },
+    {
+     "id": "mitigation-severity",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Severity",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": {
+        "expr": "event.damage.markedHp"
+       }
+      },
+      {
+       "type": "damageGate",
+       "gate": "severity",
+       "severity": [
+        "major"
+       ]
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "severity",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Severity"
+     }
+    },
+    {
+     "id": "mitigation-hp",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "HP",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "markingHp"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "hp",
+       "amount": -1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "HP"
+     }
+    },
+    {
+     "id": "mitigation-marked",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Marked",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "minMarkedHp",
+       "amount": 2
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "markedHp",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Marked"
+     }
+    },
+    {
+     "id": "mitigation-replace",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Replace",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 3
+      },
+      {
+       "type": "damageGate",
+       "gate": "lastHp"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "replaceHp"
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Replace"
+     }
+    },
+    {
+     "id": "mitigation-slots",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Slots",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "armorMarked"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "armorSlots",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Slots"
+     }
+    },
+    {
+     "id": "mitigation-any",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Any",
+     "steps": [
+      {
+       "type": "adjustDamage",
+       "operation": "anyArmorSlots"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "armorSeverity",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Any"
+     }
+    },
+    {
+     "id": "mitigation-armorCost",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Armor cost",
+     "steps": [
+      {
+       "type": "adjustDamage",
+       "operation": "armorCost",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Armor cost"
+     }
+    },
+    {
+     "id": "mitigation-block",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Block",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.damage.type == \"magic\""
+       },
+       "unavailable": "Magic damage only"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "blockArmor"
+      }
+     ],
+     "texts": {
+      "name": "{source} ward",
+      "option": "Block"
+     }
+    },
+    {
+     "id": "mitigation-save",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Save",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "lastArmor"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "saveArmor",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Save"
+     }
+    },
+    {
+     "id": "mitigation-instead",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Instead",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "resource": "focus"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageGate",
+       "gate": "noArmorSlot"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "severity",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Instead"
+     }
+    },
+    {
+     "id": "mitigation-final",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Final",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "finalSevere"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "hp",
+       "amount": -1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Final"
+     }
+    },
+    {
+     "id": "mitigation-avoid",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Avoid",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageGate",
+       "gate": "avoidsAll"
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Avoid"
+     }
+    },
+    {
+     "id": "mitigation-free",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Free",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "armor"
+       },
+       "amount": 1
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "reduce",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Free"
+     }
+    },
+    {
+     "id": "mitigation-unmarked",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Unmarked",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "actor.tracks.hp.max - actor.tracks.hp.marked <= 2"
+       },
+       "unavailable": "Only with 2 or fewer HP unmarked"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "negate"
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Unmarked"
+     }
+    },
+    {
+     "id": "mitigation-full",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Full",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "actor.tracks.armor.marked >= actor.tracks.armor.max"
+       },
+       "unavailable": "Only while every Armor Slot is marked"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "severity",
+       "amount": 2
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Full"
+     }
+    },
+    {
+     "id": "mitigation-level",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Level",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "(actor.level) >= 3"
+       },
+       "unavailable": "Requirement not met"
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hp"
+       },
+       "amount": 1
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "reduce",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Level"
+     }
+    },
+    {
+     "id": "mitigation-severe",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Severe only",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "severity",
+       "severity": [
+        "severe"
+       ]
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "double"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "halve"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "reduce",
+       "amount": 4
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "hp",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Severe only"
+     }
+    }
+   ]
+  },
+  "ownTexts": {
+   "mitigation-halve": [
+    "option"
+   ],
+   "mitigation-block": [
+    "name"
+   ]
+  }
+ },
+ "unlimited": {
+  "automation": {
+   "rules": [
+    {
+     "id": "mitigation-free",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Free",
+     "steps": [
+      {
+       "type": "adjustDamage",
+       "operation": "reduce",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Free"
+     }
+    }
+   ]
+  },
+  "ownTexts": {}
+ },
+ "halve": {
+  "rules": [
+   {
+    "id": "mitigation-a",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "A",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "halve"
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "A"
+    }
+   }
+  ]
+ },
+ "negateAndReduce": {
+  "rules": [
+   {
+    "id": "mitigation-b",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "B",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "B"
+    }
+   },
+   {
+    "id": "mitigation-c",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "C",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "C"
+    }
+   }
+  ]
+ },
+ "reduce2": {
+  "rules": [
+   {
+    "id": "mitigation-d",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "D",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": 2
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "D"
+    }
+   }
+  ]
+ },
+ "reduce1": {
+  "rules": [
+   {
+    "id": "mitigation-a",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "A",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "A"
+    }
+   }
+  ]
+ }
+}

@@ -1,4 +1,5 @@
-import { el } from '../login';
+import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
+import { el } from '../core/dom';
 import { CharacterSheet, TestingBuild } from './data';
 import { classEntries, findClass, loadRulesData, MAX_LEVEL, STAGES, subclassesOf } from './rules';
 import { applyTestingBuild, defaultTestingBuild, testingBuildProblems } from './testing';
@@ -74,7 +75,7 @@ export async function openTestingEditor(host: HTMLElement, c: CharacterSheet, on
         field('Mixed ancestry (second feature)', ['', ...data.ancestries.map((e) => e.name)], draft.ancestry2 ?? '', (value) => { draft.ancestry2 = value || undefined; }),
         field('Community', data.communities.map((e) => e.name), draft.community, (value) => { draft.community = value; }),
         field('Transformation', ['', ...data.transformations.map((e) => e.name)], draft.transformation ?? '', (value) => { draft.transformation = value || undefined; }));
-      if (draft.transformation === 'Shapeshifter') {
+      if (transformationKeepsOneAncestryFeature(data.transformations, draft.transformation)) {
         const choice = { ancestry: draft.ancestry2 && draft.ancestry2 !== draft.ancestry ? `${draft.ancestry} / ${draft.ancestry2}` : draft.ancestry, feature: draft.ancestryFeature ?? '' };
         body.append(ancestryPicker(data.ancestries, choice, () => { draft.ancestryFeature = choice.feature; validate(); }));
       }

@@ -1,0 +1,33 @@
+{
+ "id": "test-forage-card",
+ "name": "Test Forage Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 0,
+ "text": "As an additional downtime move, forage for a consumable.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-forage",
+    "label": "Test Forage",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "forage": true
+     }
+    ],
+    "texts": {
+     "button": "Test Forage",
+     "chatButton": "Test Forage",
+     "roll": "Test Forage",
+     "reportTitle": "{source} - Test Forage"
+    }
+   }
+  ]
+ }
+}

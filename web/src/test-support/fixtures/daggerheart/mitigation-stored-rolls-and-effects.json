@@ -1,0 +1,714 @@
+{
+ "fields": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 3,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "stored_damage",
+      "label": "Stored damage",
+      "initial": 0,
+      "pool": "stored_damage"
+     }
+    ]
+   },
+   {
+    "id": "mitigation-shell",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Husk",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Husk\")"
+      },
+      "unavailable": "Required effect is no longer active"
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"physical\""
+      },
+      "unavailable": "Physical damage only"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "halve"
+     }
+    ],
+    "condition": {
+     "expr": "hasEffect(\"Husk\")"
+    },
+    "texts": {
+     "name": "{source}",
+     "option": "Husk"
+    }
+   },
+   {
+    "id": "mitigation-form",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Form",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasEffect(\"Form\")"
+      },
+      "unavailable": "Effect is already active"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "damageGate",
+      "gate": "markingHp"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Form",
+       "name": "Form",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "In {form}.",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "evasion",
+            "value": 1
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Form"
+    }
+   },
+   {
+    "id": "mitigation-backup",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Backup",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Allies\")"
+      },
+      "unavailable": "Required effect is no longer active"
+     },
+     {
+      "type": "damageGate",
+      "gate": "markingHp"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "markedHp",
+      "amount": -1
+     },
+     {
+      "type": "removeEffect",
+      "key": "Allies"
+     }
+    ],
+    "condition": {
+     "expr": "hasEffect(\"Allies\")"
+    },
+    "texts": {
+     "name": "{source}",
+     "option": "Backup"
+    }
+   },
+   {
+    "id": "mitigation-resilient",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Toughened",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "lastArmor"
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "success": 4
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "saveArmor",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Toughened"
+    }
+   },
+   {
+    "id": "mitigation-earth",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Earth",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "markingHp"
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": {
+        "expr": "event.damage.markedHp"
+       },
+       "sides": 6
+      },
+      "success": 4,
+      "each": true
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "markedHp",
+      "amount": -1
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Earth"
+    }
+   },
+   {
+    "id": "mitigation-shrug",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Shake",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": {
+        "expr": "actor.base.proficiency"
+       },
+       "sides": 6
+      },
+      "success": 5
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "severity",
+      "amount": 1
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "as": "followUp"
+     },
+     {
+      "type": "report",
+      "text": "Shake: rolled {total} (on 3 or lower, vault {{it}})",
+      "values": {
+       "total": {
+        "expr": "results.followUp.total"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Shake"
+    }
+   },
+   {
+    "id": "mitigation-capacitor",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Spark",
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"magic\""
+      },
+      "unavailable": "Magic damage only"
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 1,
+       "sides": 8
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Spark"
+    }
+   },
+   {
+    "id": "mitigation-divert",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Divert",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "stored_damage"
+      },
+      "operation": "gain",
+      "amount": {
+       "expr": "event.damage.amount"
+      }
+     },
+     {
+      "type": "report",
+      "text": "Divert: stored {stored} damage ({total} total).",
+      "values": {
+       "stored": {
+        "expr": "event.damage.amount"
+       },
+       "total": {
+        "expr": "resources[\"stored_damage\"]"
+       }
+      }
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 2,
+       "sides": 12,
+       "bonus": 1
+      },
+      "as": "followUp"
+     },
+     {
+      "type": "report",
+      "text": "Divert: rolled {total} (Duality Dice)",
+      "values": {
+       "total": {
+        "expr": "results.followUp.total"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Divert"
+    }
+   },
+   {
+    "id": "mitigation-vitreous",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Glass",
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "armor"
+      },
+      "amount": 2
+     },
+     {
+      "type": "damageGate",
+      "gate": "severity",
+      "severity": [
+       "severe",
+       "massive"
+      ]
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Cracked",
+       "name": "Cracked",
+       "kind": "debuff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "automation": {
+        "rules": [
+         {
+          "id": "modifiers-0",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "modify",
+            "stat": "thresholds",
+            "value": -5
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Glass"
+    }
+   },
+   {
+    "id": "mitigation-dice",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Dice",
+    "steps": [
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 2,
+       "sides": 4
+      }
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": 1
+     },
+     {
+      "type": "removeEffect",
+      "key": "Form"
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Dice"
+    }
+   },
+   {
+    "id": "mitigation-quantityOnce",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Quantity once",
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "event.damage.type == \"magic\""
+      },
+      "unavailable": "Magic damage only"
+     },
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Quantity once"
+    }
+   },
+   {
+    "id": "mitigation-noHp",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "No HP",
+    "steps": [
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 0,
+       "sides": 4
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "No HP"
+    }
+   }
+  ]
+ },
+ "residue": {
+  "rules": [
+   {
+    "id": "mitigation-psychic",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Psychic",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Residue",
+       "name": "Test Residue",
+       "kind": "debuff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Disadvantage.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-residue",
+          "label": "Test Residue",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "reaction",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "dualityDice",
+            "operation": "disadvantage"
+           }
+          ],
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "residue"
+          },
+          "texts": {
+           "name": "Test Residue",
+           "option": "Test Residue",
+           "applied": "Test Residue"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Psychic"
+    }
+   }
+  ]
+ },
+ "twoD4": {
+  "rules": [
+   {
+    "id": "mitigation-a",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "A",
+    "steps": [
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 2,
+       "sides": 4
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "A"
+    }
+   }
+  ]
+ },
+ "backup": {
+  "rules": [
+   {
+    "id": "mitigation-backup",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "automatic"
+    },
+    "label": "Backup",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "negate"
+     },
+     {
+      "type": "removeEffect",
+      "key": "Allies"
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Backup"
+    }
+   }
+  ]
+ },
+ "reduce1": {
+  "rules": [
+   {
+    "id": "mitigation-a",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "A",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "A"
+    }
+   }
+  ]
+ },
+ "followUp": {
+  "rules": [
+   {
+    "id": "mitigation-a",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "A",
+    "steps": [
+     {
+      "type": "adjustDamage",
+      "operation": "reduce",
+      "amount": 1
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "followUp"
+     },
+     {
+      "type": "report",
+      "text": "A: rolled {total} (x)",
+      "values": {
+       "total": {
+        "expr": "results.followUp.total"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "A"
+    }
+   }
+  ]
+ }
+}

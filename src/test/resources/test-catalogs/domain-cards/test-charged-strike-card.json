@@ -1,0 +1,233 @@
+{
+ "id": "test-charged-strike-card",
+ "name": "Test Charged Strike",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 2,
+ "recall": 1,
+ "text": "Once per rest, spend 3 Hope to charge your next weapon attack: it deals double magic damage. Once charged, the option stays active at no cost.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Charged Strike",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Charge",
+       "name": "Test Charge",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Use on the damage roll of your next successful weapon attack.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-damage",
+          "label": "Test Charge: double weapon damage",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "outgoingDamage",
+            "multiplier": 2,
+            "magic": true
+           },
+           {
+            "type": "removeEffect",
+            "key": "Test Charge"
+           }
+          ],
+          "texts": {
+           "option": "Double your weapon damage as magic damage",
+           "name": "Test Charge",
+           "applied": "Test Charge: double weapon damage",
+           "doubled": "Test Charge"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Charged Strike",
+     "chatButton": "Test Charged Strike",
+     "roll": "Test Charged Strike",
+     "reportTitle": "Test Charged Strike"
+    }
+   },
+   {
+    "id": "option-charge",
+    "label": "Test Charged Strike: charge the next attack",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Charge",
+       "name": "Test Charge",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Use on the damage roll of your next successful weapon attack.",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-damage",
+          "label": "Test Charge: double weapon damage",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "outgoingDamage",
+            "multiplier": 2,
+            "magic": true
+           },
+           {
+            "type": "removeEffect",
+            "key": "Test Charge"
+           }
+          ],
+          "texts": {
+           "option": "Double your weapon damage as magic damage",
+           "name": "Test Charge",
+           "applied": "Test Charge: double weapon damage",
+           "doubled": "Test Charge"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "option": "Charge your next weapon attack",
+     "optionNote": "then stays active as an effect",
+     "name": "Test Charged Strike",
+     "applied": "Test Charged Strike: charge the next attack"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "charge"
+    },
+    "condition": {
+     "expr": "(!hasEffect(\"Test Charge\"))"
+    }
+   },
+   {
+    "id": "option-charge-active",
+    "label": "Test Charged Strike: charge the next attack",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     }
+    ],
+    "texts": {
+     "option": "Charge your next weapon attack",
+     "optionNote": "active - no cost",
+     "name": "Test Charged Strike",
+     "applied": "Test Charged Strike: charge the next attack"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "charge"
+    },
+    "condition": {
+     "expr": "(hasEffect(\"Test Charge\"))"
+    }
+   }
+  ]
+ }
+}

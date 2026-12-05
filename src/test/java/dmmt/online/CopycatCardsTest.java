@@ -14,13 +14,17 @@ import static org.junit.jupiter.api.Assertions.*;
 class CopycatCardsTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    /** A card that borrows: its automation has a borrowCard step in an action rule. */
+    private static final String BORROWING_AUTOMATION = """
+            {"rules":[{"id":"use","trigger":{"type":"action"},"steps":[{"type":"borrowCard","prompt":"Choose","maxLevel":8,"as":"copied"}]}]}""";
+
     private ObjectNode borrower() throws Exception {
         return (ObjectNode) JSON.readTree("""
-                {"traits":[{"name":"Presence","mod":2,"spellcast":true}],"loadout":[{"name":"Copycat",
+                {"traits":[{"name":"Presence","mod":2,"spellcast":true}],"loadout":[{"name":"Copycat","automation":%s,
                 "borrowedCard":{"sourceActorId":"source","card":{"name":"Test Card","automation":{"modifiers":[{"stat":"traits","value":1}]}}}}],
                 "vault":[],"effects":[],"resources":{"Copycat/Test Card/tokens":3},"usage":{"card:Copycat":{"used":1,"per":"longRest"},
                 "card:Copycat/Test Card":{"used":1,"per":"longRest"}}}
-                """);
+                """.formatted(BORROWING_AUTOMATION));
     }
 
     @Test
@@ -35,7 +39,7 @@ class CopycatCardsTest {
         ObjectNode copy = CopycatCards.prepare(catalog, borrower());
         assertEquals("Grimoire", copy.path("type").asText());
         assertEquals("Presence", copy.path("spellcast").asText());
-        // Task M2c: v1 resource IDs are no longer renamed (a v2 borrowed source runs scoped by its pool scope).
+        // Leftover version-1 resource IDs are not renamed (a borrowed automation source runs scoped by its pool scope).
         assertEquals("tokens", copy.path("automation").path("resources").get(0).path("id").asText());
         assertEquals("Copycat/Test Card: Bonus", copy.path("automation").path("actions").get(0).path("steps").get(0).path("effect").path("name").asText());
         assertEquals("featureAction:card:Copycat/Test Card:use", copy.path("automation").path("rollTriggers").get(0).path("on").asText());
@@ -44,7 +48,7 @@ class CopycatCardsTest {
     }
 
     @Test
-    void v2SourceSelectorsAreNamespacedLikeTheirV1Form() throws Exception {
+    void sourceSelectorsAreNamespacedWithTheBorrowedCard() throws Exception {
         ObjectNode catalog = (ObjectNode) JSON.readTree("""
                 {"name":"Test Card","cardType":"Ability","level":3,"domain":"Codex","automation":{"rules":[
                  {"id":"a","trigger":{"type":"roll","phase":"after","on":"source:option:card:Test Card:sig"},"steps":[]},
@@ -97,15 +101,28 @@ class CopycatCardsTest {
                 .putObject("card").put("name", "Forged Card");
         CopycatCards.preserveSave(saved, previous);
         assertEquals(previous.path("loadout"), saved.path("loadout"));
-        saved.putArray("loadout").addObject().put("name", "Copycat");
+        saved.putArray("loadout").addObject().put("name", "Copycat").set("automation", JSON.readTree(BORROWING_AUTOMATION));
         CopycatCards.preserveSave(saved, previous);
         assertEquals(previous.path("loadout"), saved.path("loadout"));
         assertEquals(1, saved.path("loadout").size());
     }
 
-    /** Task J3: a v2 effect's group is an ID, so its namespace is an ID too (v1's "Copycat/<card>/<group>" would fail validation). */
+    /** Only a card whose automation has a borrowCard step keeps a borrowed card; its name does not matter. */
     @Test
-    void aV2EffectGroupIsNamespacedAsAnId() throws Exception {
+    void onlyACardWithABorrowCardStepKeepsABorrowedCard() throws Exception {
+        ObjectNode previous = borrower();
+        ((ObjectNode) previous.path("loadout").get(0)).put("name", "Mimic");
+        ObjectNode saved = previous.deepCopy();
+        CopycatCards.preserveSave(saved, previous);
+        assertTrue(saved.path("loadout").get(0).path("borrowedCard").isObject());
+        ((ObjectNode) saved.path("loadout").get(0)).remove("automation");
+        CopycatCards.preserveSave(saved, previous);
+        assertFalse(saved.path("loadout").get(0).has("borrowedCard"));
+    }
+
+    /** An effect's group is an ID, so its namespace is an ID too ("Copycat/<card>/<group>" would fail validation). */
+    @Test
+    void anEffectGroupIsNamespacedAsAnId() throws Exception {
         ObjectNode v2 = (ObjectNode) JSON.readTree("""
                 {"name":"Stance Card","cardType":"Ability","level":3,"domain":"Codex","automation":{"rules":[
                  {"id":"use","label":"Use","trigger":{"type":"action"},"steps":[
@@ -123,12 +140,12 @@ class CopycatCardsTest {
     }
 
     /**
-     * Task J3: every effect group of a borrowed v2 card is namespaced the same way wherever an Effect appears (an applied effect, a
+     * Every effect group of a borrowed v2 card is namespaced the same way wherever an Effect appears (an applied effect, a
      * mode's effect, a linked grant's effect, an effect's own nested rules), while a mode group and a state ID, which belong to the
      * borrowed source's own saved record, keep their names (no maintained card uses effect groups or modes; this card is synthetic).
      */
     @Test
-    void everyV2EffectGroupOfABorrowedCardIsNamespacedConsistentlyAndModeGroupsStay() throws Exception {
+    void everyEffectGroupOfABorrowedCardIsNamespacedConsistentlyAndModeGroupsStay() throws Exception {
         ObjectNode catalog = (ObjectNode) JSON.readTree("""
                 {"name":"Stances","cardType":"Ability","level":3,"domain":"Codex","automation":{"rules":[
                  {"id":"enter","label":"Enter","trigger":{"type":"action"},"steps":[
@@ -152,9 +169,9 @@ class CopycatCardsTest {
         assertEquals(stance, aura.path("linked").path("effect").path("group").asText());
     }
 
-    /** Task J3: ending a borrowed v2 card also removes its saved state, effects and spells' state, and nothing of another row. */
+    /** Ending a borrowed v2 card also removes its saved state, effects and spells' state, and nothing of another row. */
     @Test
-    void clearingAV2BorrowedCardRemovesItsSavedStateAndEffects() throws Exception {
+    void clearingABorrowedCardRemovesItsSavedStateAndEffects() throws Exception {
         ObjectNode sheet = (ObjectNode) JSON.readTree("""
                 {"loadout":[{"name":"Copycat","instanceId":"c1","borrowedCard":{"sourceActorId":"s","card":{"name":"Flight","automation":{"rules":[]}}}}],
                  "effects":[{"id":"e1","name":"Copycat/Flight: Flying","sourceKey":"c1/borrowed"},{"id":"e2","name":"Other","sourceKey":"c1"},

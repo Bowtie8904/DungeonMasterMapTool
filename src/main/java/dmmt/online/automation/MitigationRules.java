@@ -5,11 +5,12 @@ import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Task L1: the host's read of an automation v2 mitigation option. A v2 source's {@code damage.before} rules are its incoming-damage
- * mitigation options (see "Incoming damage and mitigation (L1)" in docs/AUTOMATION_V2_SCHEMA.md). Damage resolution stays code-owned:
+ * The host's read of an automation v2 mitigation option. A v2 source's {@code damage.before} rules are its incoming-damage
+ * mitigation options (see "Incoming damage and mitigation" in docs/AUTOMATION_V2_SCHEMA.md). Damage resolution stays code-owned:
  * the browser resolves the damage, and the host's incoming-damage path (the special options it settles itself) reads each selected
  * option's fields. This turns a v2 rule into exactly the v1 option shape that path reads, so one code path serves both.
  */
@@ -22,7 +23,7 @@ public final class MitigationRules {
      * {@code markingHp}, {@code minMarkedHp}, {@code avoidsAll}, {@code severity}), {@code finalSevere}, {@code insteadOfArmor},
      * {@code cost} from its {@code spend} steps and {@code armorCost} from its {@code adjustDamage armorCost} steps, keyed by core
      * track or character pool ID. Its uses are counted in the source's saved v2 state, so the option has no v1 {@code uses}.
-     * Task L2b adds what the host's damage path reads of the other v1 fields: {@code quantity} ({@code requestAmount}),
+     * It also carries what the host's damage path reads of the other v1 fields: {@code quantity} ({@code requestAmount}),
      * {@code giveFear} ({@code changeFear gain}), {@code clearStress} and {@code gainHope} (a {@code change} of the Stress track
      * clearing or the Hope track gaining a whole number), {@code markStress} ({@code adjustDamage markStress}),
      * {@code recoveryChoice} ({@code choose}; the Hope and Stress changes in its branches are the field's) and {@code hiddenRoll}
@@ -54,7 +55,7 @@ public final class MitigationRules {
                     }
                     case "choose" -> {
                         // The host clears one Stress for "stress" and gains one Hope otherwise (v1's recoveryChoice).
-                        List<String> ids = new java.util.ArrayList<>();
+                        List<String> ids = new ArrayList<>();
                         for (JsonNode choice1 : step.path("options")) ids.add(choice1.path("id").asText());
                         if (!ids.equals(List.of("hope", "stress"))) throw unsupported();
                         option.put("recoveryChoice", true);
@@ -97,8 +98,8 @@ public final class MitigationRules {
                             case "finalSevere" -> option.put("finalSevere", true);
                             case "noArmorSlot" -> option.put("insteadOfArmor", true);
                             case "marksHp" -> marksHp = true;
-                            // Task L2c: an option keeping its effect (v1 preserveEffect, preserveAfterIncomingDamage), which v1's host
-                            // never read either: the browser keeps the effect in the sheet it commits.
+                            // An option keeping its effect (v1 preserveEffect, preserveAfterIncomingDamage), which the host
+                            // does not read: the browser keeps the effect in the sheet it commits.
                             case "preserveOnHp", "preserveOnDamage" -> { }
                             default -> { }
                         }
@@ -126,7 +127,7 @@ public final class MitigationRules {
     }
 
     /**
-     * Task L2c: what a loadout card's {@code damage.after} rule (v1 {@code conditionalDamageRewards}) gives, in the fields v1's
+     * What a loadout card's {@code damage.after} rule (v1 {@code conditionalDamageRewards}) gives, in the fields the host's
      * incoming-damage path settles itself: {@code {gainHope, clearArmor}} from its top-level steps (a whole-number Hope gain, a
      * whole-number Armor clear; report lines are the browser's). The host recomputes Hope from these, so any other step, or an
      * optional rule, is refused instead of being dropped silently.
@@ -154,7 +155,7 @@ public final class MitigationRules {
         if (id == null) throw new IllegalArgumentException("This mitigation uses a cost the host cannot apply.");
         for (SourceAutomation.Declaration declaration : automation.declarations().bindings()) {
             if (!id.equals(declaration.id())) continue;
-            // Task Z1: a binding of the applying character's pool (actor "source") is spent from the holder's mirror, which the committed
+            // A binding of the applying character's pool (actor "source") is spent from the holder's mirror, which the committed
             // sheet lowers; the host's normalization of the same commit applies that drop to the applier's pool (LinkedGrants).
             return declaration.pool();
         }

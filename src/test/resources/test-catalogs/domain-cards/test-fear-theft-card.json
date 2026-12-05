@@ -1,0 +1,107 @@
+{
+ "id": "test-fear-theft-card",
+ "name": "Test Fear Theft Card",
+ "cardType": "Spell",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 0,
+ "text": "Steal GM Fear and have the host roll damage per Fear stolen (changeFear and a host requestChatRoll), modelled on Night Terror.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Fear Theft Card",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Test Fear to steal",
+      "min": 0,
+      "max": {
+       "expr": "gm.fear"
+      },
+      "maxLimit": 1000,
+      "as": "stolen",
+      "submit": "Steal",
+      "unavailable": "Test Fear to steal: not enough available"
+     },
+     {
+      "type": "changeFear",
+      "operation": "clear",
+      "amount": {
+       "expr": "results.stolen"
+      }
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.stolen > 0"
+      },
+      "then": [
+       {
+        "type": "requestChatRoll",
+        "label": "Test theft damage",
+        "count": {
+         "expr": "results.stolen"
+        },
+        "sides": 6,
+        "damage": "physical",
+        "host": true,
+        "consequence": "Test theft: {stolen} stolen, {fear} left, damage {result}.",
+        "values": {
+         "stolen": {
+          "expr": "results.stolen"
+         }
+        }
+       }
+      ],
+      "else": [
+       {
+        "type": "report",
+        "text": "Test theft: none stolen, {remaining} left.",
+        "values": {
+         "remaining": {
+          "expr": "gm.fear"
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test theft: no damage."
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Test Fear Theft Card",
+     "chatButton": "Test Fear Theft Card",
+     "roll": "Test Fear Theft Card",
+     "reportTitle": "Test Fear Theft Card"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,132 @@
+[ {
+  "step" : "batch",
+  "status" : 200,
+  "contentType" : "application/json",
+  "body" : {
+    "ok" : true
+  }
+}, {
+  "step" : "batch",
+  "player" : [ {
+    "type" : "sheetChanged",
+    "actorId" : "batch-hero",
+    "version" : "<id-1>"
+  }, {
+    "type" : "linkedActors",
+    "full" : true,
+    "actors" : [ {
+      "id" : "batch-hero",
+      "name" : "Hero",
+      "level" : 1,
+      "hp" : {
+        "on" : 0,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 0,
+        "slots" : 6
+      },
+      "hope" : {
+        "on" : 4,
+        "slots" : 6
+      },
+      "armorTrack" : {
+        "on" : 0,
+        "slots" : 0
+      },
+      "permanentHp" : 0,
+      "effects" : [ ],
+      "lockedHp" : 0,
+      "spentUses" : [ ]
+    } ],
+    "removed" : [ ]
+  }, {
+    "id" : "<id-2>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-3>",
+    "from" : "Hero",
+    "text" : "ACTION USED\nRally\nHero\n• gained 1 Fear",
+    "actorId" : "batch-hero",
+    "rollSource" : {
+      "name" : "Rally",
+      "text" : "",
+      "source" : "feature-1"
+    },
+    "automationRolls" : [ ]
+  } ],
+  "dm" : [ {
+    "id" : "<id-2>",
+    "type" : "chat",
+    "ts" : "<time>",
+    "fromId" : "<id-3>",
+    "from" : "Hero",
+    "text" : "ACTION USED\nRally\nHero\n• gained 1 Fear",
+    "actorId" : "batch-hero",
+    "rollSource" : {
+      "name" : "Rally",
+      "text" : "",
+      "source" : "feature-1"
+    },
+    "automationRolls" : [ ]
+  } ]
+}, {
+  "step" : "repeated batch with a stale expectation",
+  "status" : 409,
+  "contentType" : "application/json",
+  "body" : {
+    "error" : "The automation source \"Rally\" changed while this workflow was running. Reopen the action and try again.",
+    "sheet" : {
+      "name" : "Hero",
+      "level" : 1,
+      "hope" : {
+        "on" : 4,
+        "slots" : 6
+      },
+      "hp" : {
+        "on" : 0,
+        "slots" : 6
+      },
+      "stress" : {
+        "on" : 0,
+        "slots" : 6
+      },
+      "effects" : [ ],
+      "features" : [ {
+        "instanceId" : "feature-1",
+        "name" : "Rally",
+        "automation" : {
+          "rules" : [ {
+            "id" : "state",
+            "trigger" : {
+              "type" : "passive"
+            },
+            "steps" : [ {
+              "type" : "state",
+              "id" : "usedToday",
+              "valueType" : "boolean",
+              "initial" : false
+            } ]
+          } ]
+        }
+      } ],
+      "automationState" : {
+        "version" : 1,
+        "sources" : {
+          "feature-1" : {
+            "source" : {
+              "kind" : "feature",
+              "name" : "Rally"
+            },
+            "state" : {
+              "usedToday" : true
+            }
+          }
+        }
+      },
+      "spectralBlocked" : false,
+      "featureRevision" : 1
+    },
+    "version" : "<id-1>"
+  }
+} ]

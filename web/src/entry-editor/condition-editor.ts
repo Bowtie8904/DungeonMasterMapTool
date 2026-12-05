@@ -1,20 +1,21 @@
-// Task CE4: "Only if…" as plain rows (docs/CATALOG_EDITOR.md, mockup Conditions.html): "All of these are true" / "Any of these is
-// true", one row per condition (the roll succeeded, you hold an effect, your level is at least 5…) built from the CE2 patterns, and
+// "Only if…" as plain rows (docs/CATALOG_EDITOR.md, mockup Conditions.html): "All of these are true" / "Any of these is
+// true", one row per condition (the roll succeeded, you hold an effect, your level is at least 5…) built from the formula patterns, and
 // a custom formula chip for what no pattern matches, read out in words where possible and editable in expert view. A row the GM did
-// not touch keeps its exact pattern, so the condition is rebuilt character for character (CE2's round-trip guarantee).
+// not touch keeps its exact pattern, so the condition is rebuilt character for character (the patterns' round-trip guarantee).
 
-import { isObject } from '../automation-v2/diagnostics';
+import { button, el } from '../core/dom';
+import { isObject } from '../core/util/json';
 import {
   buildCondition, describeCondition, offeredConditions, OPERATORS, parseCondition,
   type ConditionPattern, type Formula, type FormulaPlace, type Operator, type Quantity, type RollOutcome,
 } from './expressions';
 import { CONDITION_KINDS, EVENT_FIELD_WORDS, OPERATOR_WORDS, OUTCOME_WORDS, TAG_WORDS, TEXT_VALUE_WORDS } from './expression-words';
 import { CONDITION_ROW_WORDS, EDITOR_WORDS, words } from './editor-words';
-import { formulaInput, offeredAt, formulaNames, formulaWords, namer, readableFormula, type FieldContext } from './field-controls';
+import { formulaInput, offeredAt, formulaNames, formulaWords, namer, quantityKey, readableFormula, type FieldContext } from './field-controls';
 import { splitPointer } from './model';
-import { button, el, focusKey, select } from './ui';
+import { focusKey, select } from './ui';
+import { capitalize } from '../core/util/format';
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 type Row = ConditionPattern;
 
 const conditionCache = new Map<string, Row[]>();
@@ -64,7 +65,6 @@ function simpleCompare(row: Row): { of: Quantity; operator: Operator; value: num
   return { of: left.of, operator: row.operator, value: right.value };
 }
 
-const quantityKey = (quantity: Quantity) => JSON.stringify({ ...quantity, wrap: undefined });
 const isNot = (row: Row) => 'not' in row && row.not === true;
 
 /** "is" / "is not" for a row that can be negated. */

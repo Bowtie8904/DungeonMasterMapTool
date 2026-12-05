@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.fx.Icons;
 import javafx.scene.Node;
 import javafx.scene.paint.Color;
 import org.kordamp.ikonli.Ikon;
@@ -40,7 +41,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** The icons a music category or sound effect can be given, and how they are rendered in its colour (3.35.2). */
+/** The icons a music category or sound effect can be given, and how they are rendered in its colour. */
 public final class AudioIcons {
     /** The icon packs that make up the searchable catalogue: the complete bundled Material Design set. */
     private static final List<Class<? extends Ikon>> PACKS = List.of(
@@ -98,7 +99,7 @@ public final class AudioIcons {
 
     /**
      * The part of an Ikonli description a user searches for: {@code mdi2t-tree-outline} becomes
-     * {@code tree-outline}, so typing "tree" finds every tree icon (3.35.2).
+     * {@code tree-outline}, so typing "tree" finds every tree icon.
      */
     static String searchName(Ikon icon) {
         String description = icon.getDescription() == null ? "" : icon.getDescription();
@@ -192,7 +193,7 @@ public final class AudioIcons {
 
     /**
      * Marks an icon that carries a user-chosen category or sound effect colour, so exported control key images
-     * can use that colour instead of plain white (3.35.6).
+     * can use that colour instead of plain white.
      */
     static final String TINTED_CLASS = "audio-tinted";
 
@@ -201,7 +202,7 @@ public final class AudioIcons {
      * gives every icon with that class a fixed {@code -fx-icon-color} and {@code -fx-icon-size}, and an author
      * stylesheet beats the setters, so the category/effect colour would be ignored. An inline style is not an
      * option either - any inline style on a {@code FontIcon} makes the CSS pass re-derive its font from the
-     * inherited family, which replaced every glyph with an empty box (3.35.2).
+     * inherited family, which replaced every glyph with an empty box.
      */
     private static Node tint(Ikon ikon, Color color, int size) {
         if (ikon instanceof AudioCustomIkon custom) {

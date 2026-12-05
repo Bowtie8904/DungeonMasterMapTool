@@ -1,5 +1,5 @@
 {
-  "description": "P3 browser/host stat parity. expect: browser totals (engine.ts traitTotal, unflooredProficiency, derivedStat(c, 'loadoutMax')) and statProblems rows per stat group, plus derived: Evasion, Armor Score and thresholds (task R2). The host gives the same outcome on every case (CharacterSheetRulesParityTest).",
+  "description": "Browser/host stat parity on self-contained, fictional sheets (no catalog is read; frozen since its browser writer is gone). expect: browser totals (engine.ts traitTotal, unflooredProficiency, derivedStat(c, 'loadoutMax')) and statProblems rows per stat group, plus derived: Evasion, Armor Score and thresholds. The host gives the same outcome on every case (CharacterSheetRulesParityTest).",
   "cases": [
     {
       "name": "quiet / all-v2",
@@ -31,11 +31,11 @@
         "levelUps": [],
         "name": "Parity",
         "pronouns": "",
-        "className": "Ranger",
-        "subclass": "Beastbound",
+        "className": "Test Companion Class",
+        "subclass": "Test Companion Path",
         "domains": [],
-        "ancestry": "Elf",
-        "community": "Wildborne",
+        "ancestry": "Test Ancestry",
+        "community": "Test Community",
         "player": "",
         "level": 1,
         "evasion": 10,
@@ -102,7 +102,7 @@
             "features": [
               {
                 "source": "Effect",
-                "name": "Blessed",
+                "name": "Test Blessed Feature",
                 "text": "",
                 "automation": {
                   "rules": [
@@ -201,7 +201,7 @@
         "features": [
           {
             "source": "Class",
-            "name": "Steady Footing",
+            "name": "Test Steady Feature",
             "text": "",
             "automation": {
               "rules": [
@@ -265,7 +265,7 @@
           },
           {
             "source": "Class",
-            "name": "Hopeful",
+            "name": "Test Hopeful Feature",
             "text": "",
             "automation": {
               "rules": [
@@ -423,7 +423,7 @@
                       "options": [
                         {
                           "id": "keen",
-                          "name": "Keen Senses",
+                          "name": "Test Keen Senses",
                           "text": "",
                           "max": 1,
                           "automation": {
@@ -483,8 +483,8 @@
                       ],
                       "texts": {
                         "weaponFeature": "Companion",
-                        "weaponText": "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus.",
-                        "command": "Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner's Proficiency and applicable benefits, including Ranger's Focus. A successful Hope command grants advantage only if the next action builds on the success."
+                        "weaponText": "Test companion weapon text.",
+                        "command": "Test companion command text."
                       }
                     }
                   ]
@@ -497,7 +497,7 @@
         "heritage": [
           {
             "source": "Ancestry",
-            "name": "Quick Reactions",
+            "name": "Test Quick Heritage",
             "text": "",
             "automation": {
               "rules": [
@@ -523,7 +523,7 @@
         ],
         "activeWeapons": [
           {
-            "name": "Rapier",
+            "name": "Test Rapier",
             "slot": "Primary",
             "damageType": "phys",
             "trait": "Presence",
@@ -532,7 +532,7 @@
             "hands": 1,
             "tier": 1,
             "feature": {
-              "name": "Quick",
+              "name": "Test Quick",
               "text": ""
             },
             "automation": {
@@ -691,7 +691,7 @@
             "level": 1,
             "domain": "Blade",
             "type": "Ability",
-            "name": "Battle Focus",
+            "name": "Test Battle Focus",
             "text": "",
             "recall": 0,
             "automation": {
@@ -752,7 +752,7 @@
             "level": 1,
             "domain": "Valor",
             "type": "Ability",
-            "name": "Bare Guard",
+            "name": "Test Bare Guard",
             "text": "",
             "recall": 0,
             "automation": {
@@ -796,7 +796,7 @@
             "level": 1,
             "domain": "Midnight",
             "type": "Ability",
-            "name": "Copycat",
+            "name": "Test Borrowing Card",
             "text": "",
             "recall": 0,
             "borrowedCard": {
@@ -806,7 +806,7 @@
                 "level": 1,
                 "domain": "Grace",
                 "type": "Ability",
-                "name": "Mirror Image",
+                "name": "Test Mirror Image",
                 "text": "",
                 "recall": 0,
                 "automation": {
@@ -876,7 +876,7 @@
         "backgroundQuestions": [],
         "connections": [],
         "companion": {
-          "name": "Fang",
+          "name": "Test Pet",
           "animal": "Wolf",
           "attack": "Bite",
           "damageType": "phys",
@@ -900,7 +900,7 @@
           "range": "Melee"
         },
         "activeArmor": {
-          "name": "Chain Mail",
+          "name": "Test Chain Mail",
           "score": 4,
           "major": 7,
           "severe": 15,
@@ -992,11 +992,11 @@
         "levelUps": [],
         "name": "Parity",
         "pronouns": "",
-        "className": "Ranger",
-        "subclass": "Beastbound",
+        "className": "Test Companion Class",
+        "subclass": "Test Companion Path",
         "domains": [],
-        "ancestry": "Elf",
-        "community": "Wildborne",
+        "ancestry": "Test Ancestry",
+        "community": "Test Community",
         "player": "",
         "level": 4,
         "evasion": 10,
@@ -1118,7 +1118,7 @@
             "features": [
               {
                 "source": "Effect",
-                "name": "Blessed",
+                "name": "Test Blessed Feature",
                 "text": "",
                 "automation": {
                   "rules": [
@@ -1217,7 +1217,7 @@
         "features": [
           {
             "source": "Class",
-            "name": "Steady Footing",
+            "name": "Test Steady Feature",
             "text": "",
             "automation": {
               "rules": [
@@ -1281,7 +1281,7 @@
           },
           {
             "source": "Class",
-            "name": "Hopeful",
+            "name": "Test Hopeful Feature",
             "text": "",
             "automation": {
               "rules": [
@@ -1439,7 +1439,7 @@
                       "options": [
                         {
                           "id": "keen",
-                          "name": "Keen Senses",
+                          "name": "Test Keen Senses",
                           "text": "",
                           "max": 1,
                           "automation": {
@@ -1499,8 +1499,8 @@
                       ],
                       "texts": {
                         "weaponFeature": "Companion",
-                        "weaponText": "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus.",
-                        "command": "Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner's Proficiency and applicable benefits, including Ranger's Focus. A successful Hope command grants advantage only if the next action builds on the success."
+                        "weaponText": "Test companion weapon text.",
+                        "command": "Test companion command text."
                       }
                     }
                   ]
@@ -1513,7 +1513,7 @@
         "heritage": [
           {
             "source": "Ancestry",
-            "name": "Quick Reactions",
+            "name": "Test Quick Heritage",
             "text": "",
             "automation": {
               "rules": [
@@ -1539,7 +1539,7 @@
         ],
         "activeWeapons": [
           {
-            "name": "Rapier",
+            "name": "Test Rapier",
             "slot": "Primary",
             "damageType": "phys",
             "trait": "Presence",
@@ -1548,7 +1548,7 @@
             "hands": 1,
             "tier": 1,
             "feature": {
-              "name": "Quick",
+              "name": "Test Quick",
               "text": ""
             },
             "automation": {
@@ -1707,7 +1707,7 @@
             "level": 1,
             "domain": "Blade",
             "type": "Ability",
-            "name": "Battle Focus",
+            "name": "Test Battle Focus",
             "text": "",
             "recall": 0,
             "automation": {
@@ -1777,7 +1777,7 @@
             "level": 1,
             "domain": "Valor",
             "type": "Ability",
-            "name": "Bare Guard",
+            "name": "Test Bare Guard",
             "text": "",
             "recall": 0,
             "automation": {
@@ -1821,7 +1821,7 @@
             "level": 1,
             "domain": "Midnight",
             "type": "Ability",
-            "name": "Copycat",
+            "name": "Test Borrowing Card",
             "text": "",
             "recall": 0,
             "borrowedCard": {
@@ -1831,7 +1831,7 @@
                 "level": 1,
                 "domain": "Grace",
                 "type": "Ability",
-                "name": "Mirror Image",
+                "name": "Test Mirror Image",
                 "text": "",
                 "recall": 0,
                 "automation": {
@@ -1901,7 +1901,7 @@
         "backgroundQuestions": [],
         "connections": [],
         "companion": {
-          "name": "Fang",
+          "name": "Test Pet",
           "animal": "Wolf",
           "attack": "Bite",
           "damageType": "phys",
@@ -1925,7 +1925,7 @@
           "range": "Melee"
         },
         "activeArmor": {
-          "name": "Chain Mail",
+          "name": "Test Chain Mail",
           "score": 4,
           "major": 7,
           "severe": 15,
@@ -2017,11 +2017,11 @@
         "levelUps": [],
         "name": "Parity",
         "pronouns": "",
-        "className": "Ranger",
-        "subclass": "Beastbound",
+        "className": "Test Companion Class",
+        "subclass": "Test Companion Path",
         "domains": [],
-        "ancestry": "Elf",
-        "community": "Wildborne",
+        "ancestry": "Test Ancestry",
+        "community": "Test Community",
         "player": "",
         "level": 8,
         "evasion": 10,
@@ -2143,7 +2143,7 @@
             "features": [
               {
                 "source": "Effect",
-                "name": "Blessed",
+                "name": "Test Blessed Feature",
                 "text": "",
                 "automation": {
                   "rules": [
@@ -2242,7 +2242,7 @@
         "features": [
           {
             "source": "Class",
-            "name": "Steady Footing",
+            "name": "Test Steady Feature",
             "text": "",
             "automation": {
               "rules": [
@@ -2306,7 +2306,7 @@
           },
           {
             "source": "Class",
-            "name": "Hopeful",
+            "name": "Test Hopeful Feature",
             "text": "",
             "automation": {
               "rules": [
@@ -2464,7 +2464,7 @@
                       "options": [
                         {
                           "id": "keen",
-                          "name": "Keen Senses",
+                          "name": "Test Keen Senses",
                           "text": "",
                           "max": 1,
                           "automation": {
@@ -2524,8 +2524,8 @@
                       ],
                       "texts": {
                         "weaponFeature": "Companion",
-                        "weaponText": "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus.",
-                        "command": "Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner's Proficiency and applicable benefits, including Ranger's Focus. A successful Hope command grants advantage only if the next action builds on the success."
+                        "weaponText": "Test companion weapon text.",
+                        "command": "Test companion command text."
                       }
                     }
                   ]
@@ -2538,7 +2538,7 @@
         "heritage": [
           {
             "source": "Ancestry",
-            "name": "Quick Reactions",
+            "name": "Test Quick Heritage",
             "text": "",
             "automation": {
               "rules": [
@@ -2564,7 +2564,7 @@
         ],
         "activeWeapons": [
           {
-            "name": "Rapier",
+            "name": "Test Rapier",
             "slot": "Primary",
             "damageType": "phys",
             "trait": "Presence",
@@ -2573,7 +2573,7 @@
             "hands": 1,
             "tier": 1,
             "feature": {
-              "name": "Quick",
+              "name": "Test Quick",
               "text": ""
             },
             "automation": {
@@ -2732,7 +2732,7 @@
             "level": 1,
             "domain": "Blade",
             "type": "Ability",
-            "name": "Battle Focus",
+            "name": "Test Battle Focus",
             "text": "",
             "recall": 0,
             "automation": {
@@ -2820,7 +2820,7 @@
             "level": 1,
             "domain": "Valor",
             "type": "Ability",
-            "name": "Bare Guard",
+            "name": "Test Bare Guard",
             "text": "",
             "recall": 0,
             "automation": {
@@ -2864,7 +2864,7 @@
             "level": 1,
             "domain": "Midnight",
             "type": "Ability",
-            "name": "Copycat",
+            "name": "Test Borrowing Card",
             "text": "",
             "recall": 0,
             "borrowedCard": {
@@ -2874,7 +2874,7 @@
                 "level": 1,
                 "domain": "Grace",
                 "type": "Ability",
-                "name": "Mirror Image",
+                "name": "Test Mirror Image",
                 "text": "",
                 "recall": 0,
                 "automation": {
@@ -2944,7 +2944,7 @@
         "backgroundQuestions": [],
         "connections": [],
         "companion": {
-          "name": "Fang",
+          "name": "Test Pet",
           "animal": "Wolf",
           "attack": "Bite",
           "damageType": "phys",
@@ -3022,11 +3022,11 @@
         "levelUps": [],
         "name": "Parity",
         "pronouns": "",
-        "className": "Ranger",
-        "subclass": "Beastbound",
+        "className": "Test Companion Class",
+        "subclass": "Test Companion Path",
         "domains": [],
-        "ancestry": "Elf",
-        "community": "Wildborne",
+        "ancestry": "Test Ancestry",
+        "community": "Test Community",
         "player": "",
         "level": 6,
         "evasion": 10,
@@ -3148,7 +3148,7 @@
             "features": [
               {
                 "source": "Effect",
-                "name": "Blessed",
+                "name": "Test Blessed Feature",
                 "text": "",
                 "automation": {
                   "rules": [
@@ -3247,7 +3247,7 @@
         "features": [
           {
             "source": "Class",
-            "name": "Steady Footing",
+            "name": "Test Steady Feature",
             "text": "",
             "automation": {
               "rules": [
@@ -3311,7 +3311,7 @@
           },
           {
             "source": "Class",
-            "name": "Hopeful",
+            "name": "Test Hopeful Feature",
             "text": "",
             "automation": {
               "rules": [
@@ -3469,7 +3469,7 @@
                       "options": [
                         {
                           "id": "keen",
-                          "name": "Keen Senses",
+                          "name": "Test Keen Senses",
                           "text": "",
                           "max": 1,
                           "automation": {
@@ -3529,8 +3529,8 @@
                       ],
                       "texts": {
                         "weaponFeature": "Companion",
-                        "weaponText": "Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus.",
-                        "command": "Command with a Spellcast Roll. Spend Hope to add an applicable companion Experience. Attacks use the owner's Proficiency and applicable benefits, including Ranger's Focus. A successful Hope command grants advantage only if the next action builds on the success."
+                        "weaponText": "Test companion weapon text.",
+                        "command": "Test companion command text."
                       }
                     }
                   ]
@@ -3543,7 +3543,7 @@
         "heritage": [
           {
             "source": "Ancestry",
-            "name": "Quick Reactions",
+            "name": "Test Quick Heritage",
             "text": "",
             "automation": {
               "rules": [
@@ -3569,7 +3569,7 @@
         ],
         "activeWeapons": [
           {
-            "name": "Rapier",
+            "name": "Test Rapier",
             "slot": "Primary",
             "damageType": "phys",
             "trait": "Presence",
@@ -3578,7 +3578,7 @@
             "hands": 1,
             "tier": 1,
             "feature": {
-              "name": "Quick",
+              "name": "Test Quick",
               "text": ""
             },
             "automation": {
@@ -3737,7 +3737,7 @@
             "level": 1,
             "domain": "Blade",
             "type": "Ability",
-            "name": "Battle Focus",
+            "name": "Test Battle Focus",
             "text": "",
             "recall": 0,
             "automation": {
@@ -3816,7 +3816,7 @@
             "level": 1,
             "domain": "Valor",
             "type": "Ability",
-            "name": "Bare Guard",
+            "name": "Test Bare Guard",
             "text": "",
             "recall": 0,
             "automation": {
@@ -3860,7 +3860,7 @@
             "level": 1,
             "domain": "Midnight",
             "type": "Ability",
-            "name": "Copycat",
+            "name": "Test Borrowing Card",
             "text": "",
             "recall": 0,
             "borrowedCard": {
@@ -3870,7 +3870,7 @@
                 "level": 1,
                 "domain": "Grace",
                 "type": "Ability",
-                "name": "Mirror Image",
+                "name": "Test Mirror Image",
                 "text": "",
                 "recall": 0,
                 "automation": {
@@ -3940,7 +3940,7 @@
         "backgroundQuestions": [],
         "connections": [],
         "companion": {
-          "name": "Fang",
+          "name": "Test Pet",
           "animal": "Wolf",
           "attack": "Bite",
           "damageType": "phys",
@@ -3964,7 +3964,7 @@
           "range": "Melee"
         },
         "activeArmor": {
-          "name": "Chain Mail",
+          "name": "Test Chain Mail",
           "score": 4,
           "major": 7,
           "severe": 15,
@@ -4037,7 +4037,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -4216,7 +4216,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -4313,7 +4313,7 @@
           },
           {
             "source": "Class",
-            "name": "Nimble",
+            "name": "Test Nimble",
             "text": "",
             "automation": {
               "rules": [
@@ -4395,7 +4395,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -4581,7 +4581,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -4767,7 +4767,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -4984,7 +4984,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -5081,7 +5081,7 @@
           },
           {
             "source": "Class",
-            "name": "Echo",
+            "name": "Test Echo",
             "text": "",
             "automation": {
               "rules": [
@@ -5146,7 +5146,7 @@
         "problems": {
           "trait.Knowledge,traits": [
             {
-              "label": "Echo",
+              "label": "Test Echo",
               "problem": "A v2 passive modifier depends on its own total: trait.Knowledge,traits -> trait.Knowledge,traits"
             }
           ]
@@ -5170,7 +5170,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -5377,7 +5377,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -5604,7 +5604,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -5875,7 +5875,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -6102,7 +6102,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -6341,10 +6341,10 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
-        "ancestry": "Elf / Human",
+        "ancestry": "Test Ancestry / Test Other Ancestry",
         "community": "",
         "player": "",
         "level": 3,
@@ -6451,7 +6451,7 @@
                     {
                       "type": "resource",
                       "id": "charge",
-                      "label": "Charge",
+                      "label": "Test Charge",
                       "initial": 3,
                       "max": {
                         "expr": "actor.level"
@@ -6490,7 +6490,7 @@
                       "type": "modify",
                       "stat": "loadoutMax",
                       "value": {
-                        "expr": "contains(character.ancestries, \"Elf\") ? 2 : -1"
+                        "expr": "contains(character.ancestries, \"Test Ancestry\") ? 2 : -1"
                       }
                     }
                   ]
@@ -6558,7 +6558,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -6668,7 +6668,7 @@
                     {
                       "type": "resource",
                       "id": "charge",
-                      "label": "Charge",
+                      "label": "Test Charge",
                       "initial": 3
                     },
                     {
@@ -6774,7 +6774,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -7001,7 +7001,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -7111,7 +7111,7 @@
                     {
                       "type": "resource",
                       "id": "favor",
-                      "label": "Favor",
+                      "label": "Test Favor",
                       "initial": 3,
                       "pool": "favor"
                     }
@@ -7187,7 +7187,7 @@
             "level": 1,
             "domain": "Midnight",
             "type": "Ability",
-            "name": "Copycat",
+            "name": "Test Borrowing Card",
             "text": "",
             "recall": 0,
             "borrowedCard": {
@@ -7197,7 +7197,7 @@
                 "level": 1,
                 "domain": "Grace",
                 "type": "Ability",
-                "name": "Mirror Image",
+                "name": "Test Mirror Image",
                 "text": "",
                 "recall": 0,
                 "automation": {
@@ -7294,7 +7294,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -7404,7 +7404,7 @@
                     {
                       "type": "resource",
                       "id": "favor",
-                      "label": "Favor",
+                      "label": "Test Favor",
                       "initial": 3,
                       "pool": "favor"
                     }
@@ -7444,7 +7444,7 @@
                     {
                       "type": "resource",
                       "id": "tokens",
-                      "label": "Tokens",
+                      "label": "Test Tokens",
                       "initial": 1,
                       "pool": "favor"
                     }
@@ -7528,7 +7528,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -7728,7 +7728,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -7896,7 +7896,7 @@
             "level": 1,
             "domain": "Dread",
             "type": "Ability",
-            "name": "Favor Card",
+            "name": "Test Favor Card",
             "text": "",
             "recall": 0,
             "automation": {
@@ -7910,7 +7910,7 @@
                     {
                       "type": "resource",
                       "id": "favor",
-                      "label": "Favor",
+                      "label": "Test Favor",
                       "initial": 3,
                       "pool": "favor"
                     },
@@ -7988,7 +7988,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -8229,7 +8229,7 @@
         "backgroundQuestions": [],
         "connections": [],
         "activeArmor": {
-          "name": "Warded Mail",
+          "name": "Test Warded Mail",
           "score": 4,
           "major": 7,
           "severe": 15,
@@ -8296,7 +8296,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -8406,7 +8406,7 @@
                     {
                       "type": "resource",
                       "id": "favor",
-                      "label": "Favor",
+                      "label": "Test Favor",
                       "initial": 3,
                       "pool": "favor"
                     }
@@ -8544,7 +8544,7 @@
         "levelUps": [],
         "name": "Problems",
         "pronouns": "",
-        "className": "Wizard",
+        "className": "Test Class",
         "subclass": "",
         "domains": [],
         "ancestry": "",
@@ -8562,7 +8562,7 @@
             "features": [
               {
                 "source": "Effect",
-                "name": "Gifted",
+                "name": "Test Gifted",
                 "text": "",
                 "automation": {
                   "rules": [
@@ -8595,7 +8595,7 @@
             "features": [
               {
                 "source": "Effect",
-                "name": "Self Gifted",
+                "name": "Self Test Gifted",
                 "text": "",
                 "automation": {
                   "rules": [
@@ -8718,7 +8718,7 @@
             "level": 1,
             "domain": "Midnight",
             "type": "Ability",
-            "name": "Copycat",
+            "name": "Test Borrowing Card",
             "text": "",
             "recall": 0,
             "borrowedCard": {
@@ -8728,7 +8728,7 @@
                 "level": 1,
                 "domain": "Grace",
                 "type": "Ability",
-                "name": "Mirror Image",
+                "name": "Test Mirror Image",
                 "text": "",
                 "recall": 0,
                 "automation": {

@@ -178,7 +178,7 @@ public final class RemoteMaps implements RemoteOperations.Endpoint, AutoCloseabl
                     if (names.isEmpty() || names.size() > 512) return failed("Choose between 1 and 512 map sources.");
                     var captured = source.get();
                     long generation = invalidation;
-                    String behavior = dmmt.service.Tuning.IMPORT_DUPLICATE_BEHAVIOR.get();
+                    String behavior = dmmt.model.Tuning.IMPORT_DUPLICATE_BEHAVIOR.get();
                     Map<UUID, Entry> snapshot = entries;
                     return CompletableFuture.supplyAsync(() -> {
                         try {
@@ -376,7 +376,7 @@ public final class RemoteMaps implements RemoteOperations.Endpoint, AutoCloseabl
         catch (IllegalArgumentException missing) { throw new IllegalArgumentException("Check duplicate imports against the host before importing."); }
         var preflight = importPreflights.remove(identity);
         if (preflight == null || !preflight.context().equals(command.context()) || preflight.revision() != command.revision()
-                || !preflight.behavior().equals(dmmt.service.Tuning.IMPORT_DUPLICATE_BEHAVIOR.get()))
+                || !preflight.behavior().equals(dmmt.model.Tuning.IMPORT_DUPLICATE_BEHAVIOR.get()))
             throw new IllegalStateException("The host duplicate-import check expired. Retry the import.");
         Set<String> accepted = new HashSet<>();
         options.path("duplicateAccepted").forEach(n -> accepted.add(n.asText()));

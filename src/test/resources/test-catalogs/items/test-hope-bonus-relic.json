@@ -1,0 +1,26 @@
+{
+ "id": "test-hope-bonus-relic",
+ "name": "Test Hope Relic",
+ "rarity": "Common",
+ "text": "+1 to the Hope Die of Risk It All (kind hopeBonus).",
+ "automation": {
+  "rules": [
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "hopeBonus",
+      "moves": [
+       "risk"
+      ],
+      "bonus": 1
+     }
+    ]
+   }
+  ]
+ }
+}

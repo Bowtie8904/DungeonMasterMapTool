@@ -11,11 +11,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.json;
 
 /**
  * The worked porting example of AUTOMATION_V2_SCHEMA.md ("Host automation accessor"), compiled and exercised so it
  * cannot drift from the accessor's API. {@link #reloading} is the read a port of {@code applyReloading} would use; the
- * host does not call it yet (R2 ports {@code reloading}).
+ * host does not call it yet.
  */
 class ReloadingPortExampleTest {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -25,7 +26,7 @@ class ReloadingPortExampleTest {
 
     /**
      * The reloading rule of a weapon's resolved automation, or null when it has none: the first applicable passive
-     * {@code reloading} step. A source still in v1 form fails visibly (task M3: the host reads no v1 field). An invalid v2 source
+     * {@code reloading} step. A source still in v1 form fails visibly (the host reads no v1 field). An invalid v2 source
      * or an expression that cannot be evaluated throws {@link IllegalArgumentException} naming the weapon and the
      * pointer inside its automation, which the server reports as the request's error.
      */
@@ -81,14 +82,6 @@ class ReloadingPortExampleTest {
 
     // ---- tests ----
 
-    private static JsonNode json(String text) {
-        try {
-            return JSON.readTree(text);
-        } catch (Exception e) {
-            throw new AssertionError(e);
-        }
-    }
-
     private static final HostActor.Stats STATS = new HostActor.Stats() {
         @Override public double proficiency() { return 1; }
         @Override public double spellcast() { return 0; }
@@ -111,7 +104,7 @@ class ReloadingPortExampleTest {
     }
 
     @Test
-    void aV2SourceIsReadAndAV1SourceFailsVisibly() {
+    void anAutomationSourceIsReadAndALegacySourceFailsVisibly() {
         JsonNode v1 = json("{\"reloading\":{\"dice\":\"1d6\",\"fail\":1}}");
         JsonNode v2 = v2("""
                 {"id":"reloading","trigger":{"type":"passive"},"steps":[
@@ -129,7 +122,7 @@ class ReloadingPortExampleTest {
     }
 
     @Test
-    void v2ExpressionsAndConditionsEvaluateOnTheHost() {
+    void expressionsAndConditionsEvaluateOnTheHost() {
         JsonNode v2 = v2("""
                 {"id":"reloading","trigger":{"type":"passive"},"condition":{"expr":"actor.level < 5"},"steps":[
                   {"type":"reloading","dice":{"count":1,"sides":{"expr":"4 + 2 * gm.fear"}},"fail":1}]}""");

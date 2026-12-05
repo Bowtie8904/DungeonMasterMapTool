@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,22 +17,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static dmmt.testkit.Json.obj;
 
 /**
- * G2b: per-roll claims of v2 after-roll rules, the host check of the trigger audience and scope, and the sheet-derived roll
- * identity. Claims follow v1's `featureUses` semantics (once per roll, exclusive groups, repeatable triggers, the
+ * Per-roll claims of after-roll rules, the host check of the trigger audience and scope, and the sheet-derived roll
+ * identity. Claims are kept in the roll's `featureUses` (once per roll, exclusive groups, repeatable triggers, the
  * once-per-effect claim of an actor-wide group); a repeated, duplicate or stale batch is rejected and changes nothing.
  */
 class AutomationBatchClaimsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    private static ObjectNode json(String text) {
-        try { return (ObjectNode) MAPPER.readTree(text); }
-        catch (Exception e) { throw new IllegalStateException(e); }
-    }
-
     private static ObjectNode roll(String actorId) {
-        return json("""
+        return obj("""
                 {"id":7,"ts":70,"type":"roll","kind":"duality","actorId":"%s","fromId":"p1","expression":"1d12+1d12+2",
                  "rolls":[9,4],"total":15,"outcome":"hope","source":"attack,action","weapon":"Blade",
                  "breakdown":[{"label":"Hope die","expression":"1d12","rolls":[9],"total":9},
@@ -40,7 +37,7 @@ class AutomationBatchClaimsTest {
     }
 
     private static SourceAutomation.V2 rules(String... rules) {
-        return SourceAutomation.of(TestTexts.filled(json("{\"rules\":[" + String.join(",", rules) + "]}"), "Trick")).v2("classes", "Trick");
+        return SourceAutomation.of(TestTexts.filled(obj("{\"rules\":[" + String.join(",", rules) + "]}"), "Trick")).v2("classes", "Trick");
     }
 
     private static String rule(String id, String triggerExtra, String steps) {
@@ -54,7 +51,7 @@ class AutomationBatchClaimsTest {
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actor).put("rule", ruleId).put("label", "Trick");
         request.putObject("source").put("key", source).put("name", "Trick");
         request.putObject("sources").putObject(source).putNull("expected").put("kind", "feature").put("name", "Trick");
-        request.putArray("operations").add(json("{\"type\":\"spend\",\"resource\":{\"resource\":{\"actor\":\"" + actor
+        request.putArray("operations").add(obj("{\"type\":\"spend\",\"resource\":{\"resource\":{\"actor\":\"" + actor
                 + "\",\"track\":\"hope\"}},\"amount\":1,\"before\":3,\"after\":2}"));
         ObjectNode reference = request.putObject("roll").put("id", 7).put("ts", 70);
         reference.set("rolls", roll.path("rolls").deepCopy());
@@ -63,11 +60,7 @@ class AutomationBatchClaimsTest {
     }
 
     private static ObjectNode sheet() {
-        ObjectNode sheet = MAPPER.createObjectNode();
-        sheet.putArray("features").addObject().put("instanceId", "f1").put("name", "Trick");
-        sheet.withArray("features").addObject().put("instanceId", "f2").put("name", "Trick");
-        sheet.putObject("hope").put("on", 3).put("slots", 6);
-        return sheet;
+        return Sheets.blank().feature("f1", "Trick").feature("f2", "Trick").track("hope", 3, 6).build();
     }
 
     private static ObjectNode identity(String slot, String source) {
@@ -105,7 +98,7 @@ class AutomationBatchClaimsTest {
                 apply(request("hero", "f1", "s", claimed), "hero", claimed, two, identity(null, null)).path("featureUses").toString());
         assertEquals("[\"hero:v2:f1:r\",\"hero:v2:f2:r\"]",
                 apply(request("hero", "f2", "r", claimed), "hero", claimed, once, identity(null, null)).path("featureUses").toString());
-        // v1 claims (`actor:key:id`) on the same roll are kept and never collide with v2 claims.
+        // Leftover version-1 claims (`actor:key:id`) on the same roll are kept and never collide with these claims.
         ObjectNode mixed = roll("hero");
         mixed.putArray("featureUses").add("hero:feat:Trick:r");
         assertEquals("[\"hero:feat:Trick:r\",\"hero:v2:f1:r\"]",
@@ -149,7 +142,7 @@ class AutomationBatchClaimsTest {
         // An ally rule can change another character's roll in chat (Support Tank rerolls the ally's Hope die).
         SourceAutomation.V2 reroll = rules(rule("r", ally, "[{\"type\":\"dualityDice\",\"operation\":\"reroll\",\"die\":\"hope\"}]"));
         ObjectNode request = request("friend", "f1", "r", heroRoll);
-        request.putArray("operations").add(json("{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"reroll\",\"die\":\"hope\"}"));
+        request.putArray("operations").add(obj("{\"type\":\"dualityDice\",\"source\":\"f1\",\"operation\":\"reroll\",\"die\":\"hope\"}"));
         ObjectNode changed = apply(request, "friend", heroRoll, reroll, identity(null, null));
         assertTrue(changed.path("breakdown").get(0).has("notes"));
     }
@@ -177,47 +170,47 @@ class AutomationBatchClaimsTest {
         ObjectNode sheet = MAPPER.createObjectNode();
         ArrayNode weapons = sheet.putArray("activeWeapons");
         weapons.addObject().put("name", "Blade").put("slot", "Primary").put("range", "Melee").put("damageType", "phy").put("instanceId", "w1")
-                .set("automation", json("{\"rules\":[{\"id\":\"thrown\",\"trigger\":{\"type\":\"passive\"},\"steps\":[{\"type\":\"weaponProfile\","
+                .set("automation", obj("{\"rules\":[{\"id\":\"thrown\",\"trigger\":{\"type\":\"passive\"},\"steps\":[{\"type\":\"weaponProfile\","
                         + "\"label\":\"Thrown\",\"trait\":\"Finesse\",\"range\":\"Close\",\"damageType\":\"magic\",\"damage\":{\"count\":1,\"sides\":6}}]}]}"));
         weapons.addObject().put("name", "Dagger").put("slot", "Secondary").put("range", "Melee").put("damageType", "phy").put("instanceId", "w2");
         sheet.putObject("companion").put("name", "Rook").put("attack", "Bite").put("range", "Melee").put("damageType", "phy");
         sheet.putArray("loadout").addObject().put("name", "Book of Ava").put("domain", "Codex").putObject("catalog").put("id", "book-of-ava");
         ((ObjectNode) sheet.path("loadout").get(0)).putArray("spells").addObject().put("name", "Power Push");
 
-        assertEquals(json("{\"weapon\":{\"name\":\"Blade\",\"range\":\"Melee\",\"damageType\":\"phy\",\"own\":true,\"slot\":\"primary\",\"source\":\"w1\"}}"),
-                RollIdentity.derive(sheet, json("{\"weapon\":\"Blade\",\"source\":\"attack,action\"}"), Set.of()));
-        assertEquals(json("{\"weapon\":{\"name\":\"Blade\",\"range\":\"Close\",\"damageType\":\"magic\",\"own\":true,\"slot\":\"primary\",\"source\":\"w1\"}}"),
-                RollIdentity.derive(sheet, json("{\"weapon\":\"Blade\",\"source\":\"attack,action,weaponProfile:Thrown\"}"), Set.of()));
-        assertEquals("secondary", RollIdentity.derive(sheet, json("{\"weapon\":\"Dagger\",\"source\":\"damage\"}"), Set.of()).path("weapon").path("slot").asText());
-        assertEquals(json("{\"weapon\":{\"name\":\"Rook: Bite\",\"range\":\"Melee\",\"damageType\":\"phy\",\"own\":false}}"),
-                RollIdentity.derive(sheet, json("{\"weapon\":\"Rook: Bite\",\"source\":\"attack,companion\"}"), Set.of()));
-        assertEquals(json("{\"weapon\":{\"name\":\"Power Push\",\"range\":\"\",\"damageType\":\"phys\",\"own\":false},\"spellCard\":{\"id\":\"book-of-ava\",\"domain\":\"Codex\"}}"),
-                RollIdentity.derive(sheet, json("{\"weapon\":\"Power Push\",\"source\":\"damage,spelldamage,card:Power Push\"}"), Set.of()));
+        assertEquals(obj("{\"weapon\":{\"name\":\"Blade\",\"range\":\"Melee\",\"damageType\":\"phy\",\"own\":true,\"slot\":\"primary\",\"source\":\"w1\"}}"),
+                RollIdentity.derive(sheet, obj("{\"weapon\":\"Blade\",\"source\":\"attack,action\"}"), Set.of()));
+        assertEquals(obj("{\"weapon\":{\"name\":\"Blade\",\"range\":\"Close\",\"damageType\":\"magic\",\"own\":true,\"slot\":\"primary\",\"source\":\"w1\"}}"),
+                RollIdentity.derive(sheet, obj("{\"weapon\":\"Blade\",\"source\":\"attack,action,weaponProfile:Thrown\"}"), Set.of()));
+        assertEquals("secondary", RollIdentity.derive(sheet, obj("{\"weapon\":\"Dagger\",\"source\":\"damage\"}"), Set.of()).path("weapon").path("slot").asText());
+        assertEquals(obj("{\"weapon\":{\"name\":\"Rook: Bite\",\"range\":\"Melee\",\"damageType\":\"phy\",\"own\":false}}"),
+                RollIdentity.derive(sheet, obj("{\"weapon\":\"Rook: Bite\",\"source\":\"attack,companion\"}"), Set.of()));
+        assertEquals(obj("{\"weapon\":{\"name\":\"Power Push\",\"range\":\"\",\"damageType\":\"phys\",\"own\":false},\"spellCard\":{\"id\":\"book-of-ava\",\"domain\":\"Codex\"}}"),
+                RollIdentity.derive(sheet, obj("{\"weapon\":\"Power Push\",\"source\":\"damage,spelldamage,card:Power Push\"}"), Set.of()));
         // An own weapon on a spell damage roll has no slot, as RollMeta has no weapon there.
-        assertFalse(RollIdentity.derive(sheet, json("{\"weapon\":\"Blade\",\"source\":\"damage,spelldamage\"}"), Set.of()).path("weapon").has("slot"));
-        assertEquals(json("{}"), RollIdentity.derive(sheet, json("{\"source\":\"action\"}"), Set.of()));
+        assertFalse(RollIdentity.derive(sheet, obj("{\"weapon\":\"Blade\",\"source\":\"damage,spelldamage\"}"), Set.of()).path("weapon").has("slot"));
+        assertEquals(obj("{}"), RollIdentity.derive(sheet, obj("{\"source\":\"action\"}"), Set.of()));
         // A generated weapon on the sheet reports its own range and damage type but is not own (browser `selectedWeapon`).
         ((ArrayNode) sheet.path("activeWeapons")).addObject().put("name", "Claws").put("slot", "Primary").put("range", "Melee")
                 .put("damageType", "magic").put("generated", "feature");
-        assertEquals(json("{\"weapon\":{\"name\":\"Claws\",\"range\":\"Melee\",\"damageType\":\"magic\",\"own\":false}}"),
-                RollIdentity.derive(sheet, json("{\"weapon\":\"Claws\",\"source\":\"attack,action\"}"), Set.of()));
+        assertEquals(obj("{\"weapon\":{\"name\":\"Claws\",\"range\":\"Melee\",\"damageType\":\"magic\",\"own\":false}}"),
+                RollIdentity.derive(sheet, obj("{\"weapon\":\"Claws\",\"source\":\"attack,action\"}"), Set.of()));
         // A Copycat borrowed card counts only while its source actor is enabled (`copiedCardAvailable`).
         ObjectNode copycat = ((ArrayNode) sheet.path("loadout")).addObject().put("name", "Copycat").put("domain", "Midnight");
         copycat.putObject("catalog").put("id", "copycat");
         ObjectNode borrowed = copycat.putObject("borrowedCard").put("sourceActorId", "lender");
         borrowed.putObject("card").put("name", "Rally").put("domain", "Valor").putObject("catalog").put("id", "rally");
-        JsonNode rally = json("{\"source\":\"spellcast,action,card:Copycat/Rally\"}");
+        JsonNode rally = obj("{\"source\":\"spellcast,action,card:Copycat/Rally\"}");
         assertEquals("{\"id\":\"rally\",\"domain\":\"Valor\"}", RollIdentity.derive(sheet, rally, Set.of()).path("spellCard").toString());
         assertFalse(RollIdentity.derive(sheet, rally, Set.of("lender")).has("spellCard"));
     }
 
     /**
-     * A v1 effect has no key; the runtime reads its name as the key (dispatch.ts), so a v2 removal or a `replaceKey` replacement
-     * of a same-named v1 effect (as v1's addEffect replaces it by name) names the effect by its name, and the host now applies it
-     * instead of rejecting it as changed. Intended: it is the v1 replace-by-name behaviour the converter keeps with replaceKey.
+     * An effect without a key (a leftover version-1 effect); the runtime reads its name as the key (dispatch.ts), so a removal
+     * or a `replaceKey` replacement of a same-named keyless effect names the effect by its name, and the host applies it rather
+     * than rejecting it as changed. Intended: replaceKey replaces a keyless effect by name.
      */
     @Test
-    void removesAKeylessV1EffectByItsNameAsTheRuntimeKeysIt() {
+    void removesAKeylessEffectByItsNameAsTheRuntimeKeysIt() {
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "act").put("label", "Trick");
         request.putObject("source").put("key", "f1").put("name", "Trick");
         request.putObject("sources").putObject("f1").putNull("expected").put("kind", "feature").put("name", "Trick");
@@ -238,7 +231,7 @@ class AutomationBatchClaimsTest {
         assertEquals(1, other.get("hero").path("effects").size());
     }
 
-    /** F1 batches carry several runs: each after-roll run claims the roll by its own source and rule, into one featureUses list. */
+    /** Multi-run batches carry several runs: each after-roll run claims the roll by its own source and rule, into one featureUses list. */
     @Test
     void claimsEachAfterRollRunOfAMultiRunBatch() {
         SourceAutomation.V2 rules = rules(rule("hope", ",\"group\":\"g\"", SPEND), rule("fear", ",\"group\":\"g\"", SPEND), rule("other", "", SPEND),
@@ -249,7 +242,7 @@ class AutomationBatchClaimsTest {
             ArrayNode runs = request.putArray("runs");
             int hope = 3;
             for (String id : java.util.stream.Stream.concat(java.util.stream.Stream.of(first), java.util.Arrays.stream(rest)).toList()) {
-                operations.add(json("{\"type\":\"spend\",\"resource\":{\"resource\":{\"actor\":\"hero\",\"track\":\"hope\"}},\"amount\":1,\"before\":"
+                operations.add(obj("{\"type\":\"spend\",\"resource\":{\"resource\":{\"actor\":\"hero\",\"track\":\"hope\"}},\"amount\":1,\"before\":"
                         + hope + ",\"after\":" + (hope - 1) + "}"));
                 hope--;
                 runs.addObject().put("source", "f1").put("rule", id).put("operations", 1);

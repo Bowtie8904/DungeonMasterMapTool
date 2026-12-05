@@ -1,0 +1,57 @@
+{
+ "id": "test-double-damage-class-first-strike-path-foundation",
+ "name": "Test Double Damage Class: First Strike Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass with a doubling damage option.",
+ "parent": "Test Double Damage Class",
+ "stage": "foundation",
+ "spellcastTrait": "Agility",
+ "features": [
+  {
+   "name": "Test Double Damage",
+   "text": "Optionally deal double damage with a damage roll.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "option-double",
+      "label": "Test Double Damage (double)",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "outgoingDamage",
+        "multiplier": 2
+       }
+      ],
+      "description": "Only when the test says so.",
+      "texts": {
+       "option": "Test deal double damage",
+       "name": "Test Double Damage",
+       "applied": "Test Double Damage applied",
+       "doubled": "Test Doubled"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "double"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -1,0 +1,48 @@
+{
+ "id": "test-free-help-card",
+ "name": "Test Free Help Card",
+ "cardType": "Ability",
+ "domain": "Codex",
+ "level": 1,
+ "recall": 1,
+ "text": "Once per session, help an ally without spending Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "session"
+     }
+    ]
+   },
+   {
+    "id": "action-help",
+    "label": "Test free help",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "helpAlly",
+      "die": 6
+     }
+    ],
+    "texts": {
+     "button": "Test free help",
+     "reportTitle": "{source} - Test free help"
+    }
+   }
+  ]
+ }
+}

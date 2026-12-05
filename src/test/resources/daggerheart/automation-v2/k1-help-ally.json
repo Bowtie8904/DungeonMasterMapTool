@@ -1,5 +1,5 @@
 {
-  "description": "Task K1: v1 help effects (HelpAllyRules.effect) and the v2 help effects the host now builds (HelpAllyRules.v2Effect, helpAllyEffect), checked by k1-help-ally.test.ts and K1HelpAllyTest.",
+  "description": "The v2 help effects the host builds (HelpAllyRules.v2Effect) for a standard help, a Spellcast-only help and a help with the helper's Experiences, with fictional helpers. Checked by HelpAllyTest (with the texts in use) and put on sheets by help-ally-effect.test.ts.",
   "cases": [
     {
       "name": "standard help",
@@ -11,51 +11,23 @@
         },
         "die": 6
       },
-      "v1": {
-        "id": "help-1",
-        "name": "Help from Helper",
-        "kind": "buff",
-        "until": "manual",
-        "source": "Help an Ally",
-        "sourceActorId": "helper",
-        "text": "d6 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
-        "helpAlly": {
-          "die": 6
-        },
-        "rollOptions": [
-          {
-            "id": "help",
-            "label": "Help an Ally",
-            "roll": "action",
-            "advantage": "advantage",
-            "helpAllyDie": 6,
-            "defaultOn": true,
-            "hostOwned": true,
-            "description": "Fixed d6 helper die; only the highest advantage result is added. Consumed by this action.",
-            "excludeRolls": [
-              "reaction",
-              "damage"
-            ]
-          }
-        ]
-      },
       "v2": {
         "id": "help-1",
         "key": "help-1",
-        "name": "Help from Helper",
+        "name": "help.effect.name Helper",
         "kind": "buff",
         "stacking": "stack",
         "until": "manual",
-        "source": "Help an Ally",
+        "source": "help.source",
         "sourceActorId": "helper",
         "params": {},
-        "text": "d6 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
+        "text": "help.effect.text 6",
         "automation": {
           "rules": [
             {
               "id": "help",
-              "label": "Help an Ally",
-              "description": "Fixed d6 helper die, determined by the helper's features; only the highest advantage result is added. Consumed by this action.",
+              "label": "help.source",
+              "description": "help.effect.description 6",
               "trigger": {
                 "type": "roll",
                 "phase": "before",
@@ -82,8 +54,8 @@
                 }
               ],
               "texts": {
-                "name": "Help from Helper",
-                "option": "Help an Ally"
+                "name": "help.effect.name Helper",
+                "option": "help.source"
               }
             }
           ]
@@ -91,62 +63,33 @@
       }
     },
     {
-      "name": "Enchanted Aid",
+      "name": "spellcast-only help",
       "grant": {
         "id": "help-2",
         "helper": {
           "id": "sorcerer",
-          "name": "Sorcerer"
+          "name": "Test Spell Helper"
         },
         "die": 8,
         "spellcastOnly": true
       },
-      "v1": {
-        "id": "help-2",
-        "name": "Help from Sorcerer",
-        "kind": "buff",
-        "until": "manual",
-        "source": "Help an Ally",
-        "sourceActorId": "sorcerer",
-        "text": "d8 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
-        "helpAlly": {
-          "die": 8,
-          "spellcastOnly": true
-        },
-        "rollOptions": [
-          {
-            "id": "help",
-            "label": "Help an Ally",
-            "roll": "spellcast",
-            "advantage": "advantage",
-            "helpAllyDie": 8,
-            "defaultOn": true,
-            "hostOwned": true,
-            "description": "Fixed d8 helper die; only the highest advantage result is added. Consumed by this action.",
-            "excludeRolls": [
-              "reaction",
-              "damage"
-            ]
-          }
-        ]
-      },
       "v2": {
         "id": "help-2",
         "key": "help-2",
-        "name": "Help from Sorcerer",
+        "name": "help.effect.name Test Spell Helper",
         "kind": "buff",
         "stacking": "stack",
         "until": "manual",
-        "source": "Help an Ally",
+        "source": "help.source",
         "sourceActorId": "sorcerer",
         "params": {},
-        "text": "d8 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
+        "text": "help.effect.text 8",
         "automation": {
           "rules": [
             {
               "id": "help",
-              "label": "Help an Ally",
-              "description": "Fixed d8 helper die, determined by the helper's features; only the highest advantage result is added. Consumed by this action.",
+              "label": "help.source",
+              "description": "help.effect.description 8",
               "trigger": {
                 "type": "roll",
                 "phase": "before",
@@ -173,8 +116,8 @@
                 }
               ],
               "texts": {
-                "name": "Help from Sorcerer",
-                "option": "Help an Ally"
+                "name": "help.effect.name Test Spell Helper",
+                "option": "help.source"
               }
             }
           ]
@@ -182,12 +125,12 @@
       }
     },
     {
-      "name": "Tactician help",
+      "name": "help with Experiences",
       "grant": {
         "id": "help-3",
         "helper": {
           "id": "tactician",
-          "name": "Tactician"
+          "name": "Test Tactic Helper"
         },
         "die": 10,
         "experiences": [
@@ -201,81 +144,23 @@
           }
         ]
       },
-      "v1": {
-        "id": "help-3",
-        "name": "Help from Tactician",
-        "kind": "buff",
-        "until": "manual",
-        "source": "Help an Ally",
-        "sourceActorId": "tactician",
-        "text": "d10 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
-        "helpAlly": {
-          "die": 10
-        },
-        "rollOptions": [
-          {
-            "id": "help",
-            "label": "Help an Ally",
-            "roll": "action",
-            "advantage": "advantage",
-            "helpAllyDie": 10,
-            "defaultOn": true,
-            "hostOwned": true,
-            "description": "Fixed d10 helper die; only the highest advantage result is added. Consumed by this action.",
-            "excludeRolls": [
-              "reaction",
-              "damage"
-            ]
-          },
-          {
-            "id": "experience-0",
-            "label": "Tactician: Teamwork",
-            "roll": "action",
-            "value": 2,
-            "hostOwned": true,
-            "exclusive": "tactician-experience",
-            "cost": {
-              "hope": 1
-            },
-            "excludeRolls": [
-              "reaction",
-              "damage"
-            ]
-          },
-          {
-            "id": "experience-1",
-            "label": "Tactician: Cautious",
-            "roll": "action",
-            "value": -1,
-            "hostOwned": true,
-            "exclusive": "tactician-experience",
-            "cost": {
-              "hope": 1
-            },
-            "excludeRolls": [
-              "reaction",
-              "damage"
-            ]
-          }
-        ]
-      },
       "v2": {
         "id": "help-3",
         "key": "help-3",
-        "name": "Help from Tactician",
+        "name": "help.effect.name Test Tactic Helper",
         "kind": "buff",
         "stacking": "stack",
         "until": "manual",
-        "source": "Help an Ally",
+        "source": "help.source",
         "sourceActorId": "tactician",
         "params": {},
-        "text": "d10 advantage on your next action roll, determined by the helper's features. Only the highest advantage die counts.",
+        "text": "help.effect.text 10",
         "automation": {
           "rules": [
             {
               "id": "help",
-              "label": "Help an Ally",
-              "description": "Fixed d10 helper die, determined by the helper's features; only the highest advantage result is added. Consumed by this action.",
+              "label": "help.source",
+              "description": "help.effect.description 10",
               "trigger": {
                 "type": "roll",
                 "phase": "before",
@@ -293,27 +178,27 @@
               "steps": [
                 {
                   "type": "choose",
-                  "prompt": "Helper Experience",
+                  "prompt": "help.experience.prompt",
                   "min": 1,
                   "max": 1,
                   "as": "experience",
                   "options": [
                     {
                       "id": "none",
-                      "label": "No Experience"
+                      "label": "help.experience.none"
                     },
                     {
                       "id": "experience-0",
-                      "label": "Tactician: Teamwork (+2)"
+                      "label": "help.experience.option Teamwork +2"
                     },
                     {
                       "id": "experience-1",
-                      "label": "Tactician: Cautious (-1)"
+                      "label": "help.experience.option Cautious -1"
                     }
                   ],
                   "inline": {
                     "default": "none",
-                    "ariaLabel": "Helper Experience"
+                    "ariaLabel": "help.experience.prompt"
                   }
                 },
                 {
@@ -360,9 +245,9 @@
                 }
               ],
               "texts": {
-                "name": "Help from Tactician",
-                "option": "Help an Ally",
-                "applied": "Help from Tactician - Help an Ally"
+                "name": "help.effect.name Test Tactic Helper",
+                "option": "help.source",
+                "applied": "help.effect.name Test Tactic Helper - help.source"
               }
             }
           ]

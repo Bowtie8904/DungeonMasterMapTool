@@ -1,0 +1,127 @@
+{
+ "id": "test-critical-token-card",
+ "name": "Test Critical Token Card",
+ "cardType": "Ability",
+ "domain": "Sage",
+ "level": 9,
+ "recall": 2,
+ "text": "On a critical Spellcast Roll of a Sage spell, gain a token; spend tokens on a Spellcast Roll for +1 each.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-critical-tokens",
+      "label": "Test label",
+      "initial": 0,
+      "pool": "test-critical-tokens",
+      "reset": {
+       "per": "longRest",
+       "to": {
+        "expr": "max(0, cardCount(\"sage\"))"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "trigger-bonus",
+    "label": "Test label",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "repeatable": true
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "(resources[\"test-critical-tokens\"]) >= 1"
+      },
+      "unavailable": "Test unavailable"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Test prompt",
+      "min": 1,
+      "max": {
+       "expr": "resources[\"test-critical-tokens\"]"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Test unavailable"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "test-critical-tokens"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "report",
+      "text": "Test text {amount} {selected}",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       },
+       "selected": {
+        "expr": "results.amount == 1 ? \"Test Critical Token Card token\" : \"Test Critical Token Card tokens\""
+       }
+      }
+     },
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "results.amount"
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test chatButton",
+     "reportTitle": "Test reportTitle"
+    }
+   },
+   {
+    "id": "trigger-crit",
+    "label": "Test label",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "spellcast",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "test-critical-tokens"
+      },
+      "amount": 1
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.hasDuality && event.roll.critical) && (event.roll.spellDomain == \"Sage\")"
+    },
+    "texts": {
+     "chatButton": "Test chatButton",
+     "reportTitle": "Test reportTitle"
+    }
+   }
+  ]
+ }
+}

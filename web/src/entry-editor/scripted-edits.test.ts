@@ -1,20 +1,21 @@
-// Task CE6: scripted edits on real maintained entries, through the editor model's own calls (the ones the controls make). For each
+// Scripted edits on the test catalogs' entries, through the editor model's own calls (the ones the controls make). For each
 // common step type (`COMMON_STEPS`) and each trigger kind: change a number, change a text, toggle an option, remove the step and
-// move it, on real entries that use it; add it to a fresh behaviour of every kind that accepts it. Every result must pass the real
+// move it, on catalog entries that use it (test-common-steps-card holds each in several behaviours); add it to a fresh behaviour of every kind that accepts it. Every result must pass the real
 // validator, and only what was targeted may change: the whole entry is compared with the original edited by hand
 // (same keys, same order, same values elsewhere), plus the JSON Pointers that differ.
 import { describe, expect, it } from 'vitest';
-import { CATEGORIES, type Category, type Trigger } from '../automation-v2/schema';
+import { CATEGORIES, type Category, type Trigger } from '../automation/schema';
 import { entryChecks, validateEntry } from './checks';
 import { COMMON_STEPS, SHAPES, STEPS, TRIGGERS } from './descriptors';
 import { placeOf, stepUnavailable } from './contexts';
 import {
   addRule, addStep, childPointer, EntryModel, getAt, textNamesFor,
 } from './model';
-import { catalogFiles, type CatalogFile } from './test-catalog';
+import type { EntryFile as CatalogFile } from '../test-support/catalog-rules';
+import { testCatalogFiles as catalogFiles } from '../test-support/test-catalogs';
+import { isObject } from '../core/util/json';
 
 type Json = Record<string, unknown>;
-const isObject = (value: unknown): value is Json => value !== null && typeof value === 'object' && !Array.isArray(value);
 const TRIGGER_KINDS = Object.keys(TRIGGERS) as Array<Trigger['type']>;
 
 /** The pointers of the leaves that differ between two JSON values (a changed array length counts as the array). */
@@ -132,8 +133,8 @@ function verifyEdit(problems: string[], item: Occurrence, label: string, edit: (
   check(problems, where, m.dirty(), 'not marked as changed');
 }
 
-describe('scripted edits of the common step types, on real entries', () => {
-  it('has maintained entries for every common step type', () => {
+describe('scripted edits of the common step types, on catalog entries', () => {
+  it('has catalog entries for every common step type', () => {
     for (const type of COMMON_STEPS) expect(all.some(item => item.step.type === type), type).toBe(true);
   });
 
@@ -192,7 +193,9 @@ describe('scripted edits of the common step types, on real entries', () => {
             verifyEdit(problems, item, `text ${text[0]}`, m => m.set(pointer, value), expectedSet(original, pointer, value), [pointer]);
           }
           // An option is switched (a present switch flips; a "true-only" one is removed when it was on).
-          const toggle = fieldsOf(item, ['toggle']).find(([, value]) => typeof value === 'boolean');
+          // removeEffect's `self` is not an option but a form: without it the step needs a `key` (schema), so it is not switched.
+          const toggle = fieldsOf(item, ['toggle'])
+            .find(([key, value]) => typeof value === 'boolean' && !(type === 'removeEffect' && key === 'self'));
           count(`${type}/${kind}/toggle`, !!toggle);
           if (toggle) {
             const pointer = childPointer(item.pointer, toggle[0]);
@@ -247,12 +250,12 @@ describe('scripted edits of the common step types, on real entries', () => {
             verified++;
             verifyEdit(problems, item, action, apply, expected);
           }
-          // A kind where every maintained use is depended on (or alone in its list) has nothing to verify; the checks were asserted above.
+          // A kind where every catalog use is depended on (or alone in its list) has nothing to verify; the checks were asserted above.
           count(`${type}/${kind}/${action}`, verified > 0);
           verifiedByAction[action] += verified;
         }
       }
-      // (Every maintained use counter is declared for something that reads it; removing a fresh one is covered below.)
+      // (Every catalog use counter is declared for something that reads it; removing a fresh one is covered below.)
       if (type !== 'counter') expect(verifiedByAction.remove, `${type}: removes verified`).toBeGreaterThan(0);
       expect(verifiedByAction.move, `${type}: moves verified`).toBeGreaterThan(0);
       expect(problems).toEqual([]);
@@ -291,7 +294,7 @@ describe('scripted edits of behaviours, per trigger kind', () => {
     it(`edits "${kind}" behaviours: text, trigger setting, Only if, move and remove`, () => {
       const problems: string[] = [];
       const list = rules.filter(item => item.kind === kind);
-      expect(list.length, `${kind}: maintained behaviours`).toBeGreaterThan(0);
+      expect(list.length, `${kind}: catalog behaviours`).toBeGreaterThan(0);
       const picked = [0, Math.floor(list.length / 3), Math.floor(list.length * 2 / 3), list.length - 1].map(index => list[index]);
       const done = new Set<string>();
       for (const item of picked) {
@@ -346,7 +349,7 @@ describe('scripted edits of behaviours, per trigger kind', () => {
 });
 
 describe('adding steps and behaviours', () => {
-  /** A real entry of a category (the first one with automation). */
+  /** A catalog entry of a category (the first one with automation). */
   const entryOf = (category: Category): CatalogFile => catalogFiles().find(file => file.category === category && isObject(file.entry.automation))
     ?? catalogFiles().find(file => file.category === category)!;
 
@@ -417,7 +420,7 @@ describe('adding steps and behaviours', () => {
   });
 
   it('starts a new "Only continue if" step with a message, so the entry validates the moment it is added', () => {
-    // Regression (CE6): the step's defaults had an empty message, which the validator refuses, so the first thing a GM saw was an error.
+    // Regression: the step's defaults had an empty message, which the validator refuses, so the first thing a GM saw was an error.
     const file = catalogFiles().find(item => item.category === 'domain-cards')!;
     const m = model(file);
     const names = textNamesFor(m, '');

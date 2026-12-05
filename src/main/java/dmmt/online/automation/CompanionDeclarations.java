@@ -3,12 +3,12 @@ package dmmt.online.automation;
 import com.fasterxml.jackson.databind.JsonNode;
 
 /**
- * Task J2 (companion lifecycle): host reads of a source's companion declarations, mirroring {@code companionDeclaration},
+ * Host reads of a source's companion declarations, mirroring {@code companionDeclaration},
  * {@code companionTrainingCount}, {@code companionRules}, {@code companionAvailable} and the option capabilities in
  * companion.ts. A source declares the companion as a v2 {@code companion} step of an unconditional passive rule;
  * {@code companionTraining} likewise. A v2 option names its capabilities ({@code stat: "hope"}, {@code armored},
- * {@code rescue}). Task M3: v1 {@code automation.companion} and {@code companionTraining} are no longer read. See
- * "Companion lifecycle (J2)" in docs/AUTOMATION_V2_SCHEMA.md.
+ * {@code rescue}). Automation fields {@code companion} and {@code companionTraining} outside v2 rules are never read. See
+ * "Companion lifecycle" in docs/AUTOMATION_V2_SCHEMA.md.
  */
 public final class CompanionDeclarations {
     private CompanionDeclarations() { }
@@ -59,7 +59,7 @@ public final class CompanionDeclarations {
 
     /**
      * Whether the companion was trained in an option with the capability {@code armored} or {@code rescue}: a trained option of
-     * the declared v2 rules must name it (task M3: v1's training IDs no longer decide); false without rules.
+     * the declared v2 rules must name it; false without rules.
      */
     public static boolean trainedCapability(JsonNode sheet, String capability) {
         JsonNode rules = rules(sheet);

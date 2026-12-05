@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rollLocal } from './engine';
 
-// The v1 Seraph automation (Prayer Dice pools, Sparing Touch uses, Spirit Weapon/Wings of Light options) is
-// retired (task M2); only the core die sampling it relied on remains here.
+// The core die sampling of the Seraph's automation; prayer-dice-pool.test.ts covers the Prayer Dice.
 afterEach(() => vi.restoreAllMocks());
 
 describe('Seraph catalog automation', () => {

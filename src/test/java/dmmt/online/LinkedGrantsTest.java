@@ -1,12 +1,12 @@
 package dmmt.online;
 
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
-import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,32 +16,27 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Task K2, the host halves: {@link LinkedGrants} (v2 {@code Effect.linked}) for the circle and moonbeam grants (v1's retired
- * {@code WitchEffects}' linked effects are the fixture's {@code v1Linked}, checked against the v2 copies by the browser test), and the applying actor's damage producer of {@code actor: "source"} ends against v1's
- * {@code endOnSourceSevere} removal. The fixture is written by k2-linked-grants.test.ts (the converter's output).
+ * The host half of {@link LinkedGrants} (v2 {@code Effect.linked}): the party grant of the test feature "Test Linked Grant"
+ * ({@code test-class-linked-path-foundation}) gives every party member a copy, and the copies follow the grant.
  */
 class LinkedGrantsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final String FEATURE = "Test Linked Grant";
 
-    private static JsonNode fixture() throws Exception {
-        try (InputStream in = LinkedGrantsTest.class.getResourceAsStream("/daggerheart/automation-v2/k2-linked-grants.json")) {
-            return MAPPER.readTree(in);
-        }
+    /** A sheet the stat rules can read (as DmCustomEffectInstancesTest's). */
+    private static ObjectNode sheet() {
+        return Sheets.character().level(2).put("evasion", 10).track("hp", 0, 6, 12).track("stress", 0, 6, 12).build();
     }
 
-    /** A sheet the stat rules can read (as DmCustomEffectsV2Test's). */
-    private static ObjectNode sheet() throws Exception {
-        return (ObjectNode) MAPPER.readTree(("{'name':'Ash','level':2,'evasion':10,'proficiency':{'on':1},'traits':[],'hp':{'on':0,'slots':6,'total':12},"
-                + "'stress':{'on':0,'slots':6,'total':12},'armorTrack':{'on':0,'slots':0},'hope':{'on':2,'slots':6},'features':[],'heritage':[],"
-                + "'loadout':[],'vault':[],'activeWeapons':[],'carriedWeapons':[],'inventory':[],'resources':{},'effects':[]}").replace('\'', '"'));
+    /** The grant effect the test feature's action applies. */
+    private static JsonNode grant() {
+        for (JsonNode feature : TestCatalogs.entry("classes", "test-class-linked-path-foundation").path("features"))
+            if (FEATURE.equals(feature.path("name").asText()))
+                return feature.path("automation").path("rules").get(0).path("steps").get(0).path("effect");
+        throw new IllegalArgumentException(FEATURE);
     }
 
-    private static JsonNode grant(String kind) throws Exception {
-        for (JsonNode grant : fixture().path("grants")) if (kind.equals(grant.path("kind").asText())) return grant;
-        throw new IllegalArgumentException(kind);
-    }
-
-    /** The v2 grant effect as the G1 batch stores it on its holder (AutomationBatch.apply). */
+    /** The v2 grant effect as the batch stores it on its holder (AutomationBatch.apply). */
     private static ObjectNode v2Instance(JsonNode definition, String id, String holder, String source) {
         ObjectNode effect = definition.deepCopy();
         effect.put("id", id).put("until", definition.path("duration").asText());
@@ -51,11 +46,9 @@ class LinkedGrantsTest {
         return effect;
     }
 
-    private static ObjectNode v2Holder(String kind) throws Exception {
-        JsonNode grant = grant(kind);
+    private static ObjectNode v2Holder() {
         ObjectNode holder = sheet();
-        holder.withArray("effects").add(v2Instance(grant.path("v2"), "grant", "witch", grant.path("feature").asText()));
-        holder.withObject("/resources").put("circle-of-power", 2);
+        holder.withArray("effects").add(v2Instance(grant(), "grant", "holder", FEATURE));
         return holder;
     }
 
@@ -73,7 +66,7 @@ class LinkedGrantsTest {
 
     private static Map<String, ObjectNode> party(ObjectNode holder) throws Exception {
         Map<String, ObjectNode> party = new LinkedHashMap<>();
-        party.put("witch", holder);
+        party.put("holder", holder);
         party.put("ally", sheet());
         party.put("offline", sheet());
         return party;
@@ -81,43 +74,44 @@ class LinkedGrantsTest {
 
     @Test
     void aRecipientThatRemovedItsCopyIsNotGivenItAgainAndANewMemberIs() throws Exception {
-        Map<String, ObjectNode> party = party(v2Holder("circle"));
+        Map<String, ObjectNode> party = party(v2Holder());
         LinkedGrants.synchronize(party, copy(party));
         Map<String, ObjectNode> previous = copy(party);
         ((ArrayNode) party.get("ally").path("effects")).removeAll();
         // A stale saved grant that lost its recipients keeps the host's list.
-        ((ObjectNode) party.get("witch").path("effects").get(0)).remove(LinkedGrants.RECIPIENTS);
+        ((ObjectNode) party.get("holder").path("effects").get(0)).remove(LinkedGrants.RECIPIENTS);
         party.put("newcomer", sheet());
         LinkedGrants.synchronize(party, previous);
         assertTrue(copies(party.get("ally")).isEmpty());
         assertEquals(1, copies(party.get("newcomer")).size());
-        assertEquals(1, copies(party.get("witch")).size());
-        assertEquals(MAPPER.valueToTree(List.of("witch", "ally", "offline", "newcomer")),
-                party.get("witch").path("effects").get(0).path(LinkedGrants.RECIPIENTS));
+        assertEquals(1, copies(party.get("holder")).size());
+        assertEquals(MAPPER.valueToTree(List.of("holder", "ally", "offline", "newcomer")),
+                party.get("holder").path("effects").get(0).path(LinkedGrants.RECIPIENTS));
     }
 
     @Test
-    void copiesEndWithTheirGrantAndANewActivationGrantsAgainAsV1() throws Exception {
-        Map<String, ObjectNode> party = party(v2Holder("circle"));
+    void copiesEndWithTheirGrantAndANewActivationGrantsAgain() throws Exception {
+        Map<String, ObjectNode> party = party(v2Holder());
         LinkedGrants.synchronize(party, copy(party));
         // The holder casts again: replaceKey stacking replaced the grant instance with a new one.
         Map<String, ObjectNode> previous = copy(party);
-        ArrayNode effects = (ArrayNode) party.get("witch").path("effects");
+        ArrayNode effects = (ArrayNode) party.get("holder").path("effects");
         for (int i = effects.size() - 1; i >= 0; i--) if (!effects.get(i).has(LinkedGrants.FROM)) effects.remove(i);
-        effects.add(v2Instance(grant("circle").path("v2"), "again", "witch", "Circle of Power"));
+        effects.add(v2Instance(grant(), "again", "holder", FEATURE));
         ((ArrayNode) party.get("ally").path("effects")).removeAll();
         LinkedGrants.synchronize(party, previous);
         for (ObjectNode sheet : party.values()) {
-            assertEquals(List.of("witch:again"), copies(sheet).stream().map(effect -> effect.path(LinkedGrants.FROM).asText()).toList());
+            assertEquals(List.of("holder:again"), copies(sheet).stream().map(effect -> effect.path(LinkedGrants.FROM).asText()).toList());
         }
-        // The grant ends (its pool emptied, a rest or a manual removal): every copy goes, as v1.
+        // The grant ends (a rest or a manual removal): every copy goes.
         previous = copy(party);
         for (int i = effects.size() - 1; i >= 0; i--) if (!effects.get(i).has(LinkedGrants.FROM)) effects.remove(i);
         LinkedGrants.synchronize(party, previous);
         for (ObjectNode sheet : party.values()) assertTrue(copies(sheet).isEmpty());
-        // LinkedGrants ignores v1 markers.
+        // LinkedGrants ignores an effect without a v2 linked grant (a leftover v1 grant marker).
         ObjectNode v1Holder = sheet();
-        v1Holder.withArray("effects").add(grant("moonbeam").path("v1").deepCopy());
+        v1Holder.withArray("effects").addObject().put("name", "Test Old Grant").put("kind", "buff").put("until", "scene")
+                .put("witchGrant", "moonbeam");
         Map<String, ObjectNode> v1Party = party(v1Holder);
         LinkedGrants.synchronize(v1Party, copy(v1Party));
         for (ObjectNode sheet : v1Party.values()) assertTrue(copies(sheet).isEmpty());
@@ -127,18 +121,18 @@ class LinkedGrantsTest {
     void theBatchStoresALinkedGrantAndRefusesALinkedEffectThatGrantsAnother() {
         Map<String, ObjectNode> sheets = new LinkedHashMap<>();
         ObjectNode hero = MAPPER.createObjectNode();
-        hero.putArray("features").addObject().put("instanceId", "f-1").put("name", "Moonbeam");
+        hero.putArray("features").addObject().put("instanceId", "f-1").put("name", "Test Linked Grant");
         hero.putArray("effects");
         sheets.put("hero", hero);
         java.util.function.Function<Boolean, ObjectNode> request = nested -> {
-            ObjectNode body = MAPPER.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "action-use").put("label", "Moonbeam");
-            body.putObject("source").put("key", "f-1").put("name", "Moonbeam");
-            body.putObject("sources").putObject("f-1").putNull("expected").put("kind", "feature").put("name", "Moonbeam");
+            ObjectNode body = MAPPER.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "action-use").put("label", FEATURE);
+            body.putObject("source").put("key", "f-1").put("name", FEATURE);
+            body.putObject("sources").putObject("f-1").putNull("expected").put("kind", "feature").put("name", FEATURE);
             ObjectNode apply = body.putArray("operations").addObject().put("type", "applyEffect").put("holder", "hero").put("id", "g-1").put("source", "f-1");
-            ObjectNode effect = apply.putObject("effect").put("key", "Moonbeam source").put("name", "Moonbeam source").put("kind", "buff")
+            ObjectNode effect = apply.putObject("effect").put("key", FEATURE).put("name", FEATURE).put("kind", "buff")
                     .put("duration", "scene").put("stacking", "replaceKey");
-            ObjectNode linked = effect.putObject("linked").put("to", "party").putObject("effect").put("key", "Moonbeam benefits")
-                    .put("name", "Moonbeam benefits").put("kind", "buff").put("duration", "scene").put("stacking", "replaceKey");
+            ObjectNode linked = effect.putObject("linked").put("to", "party").putObject("effect").put("key", "Test Linked Benefits")
+                    .put("name", "Test Linked Benefits").put("kind", "buff").put("duration", "scene").put("stacking", "replaceKey");
             if (nested) linked.putObject("linked").put("to", "party").set("effect", linked.deepCopy());
             apply.putObject("params");
             return body;

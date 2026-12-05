@@ -1,6 +1,7 @@
 package dmmt.service;
 
 import dmmt.model.DmProject;
+import dmmt.model.Tuning;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -12,6 +13,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProjectServiceTest {
@@ -45,6 +47,24 @@ class ProjectServiceTest {
     }
 
     @Test
+    void ensureIdStoresANewIdOnceAndLeavesOnlyTheMapFile() throws IOException {
+        Path folder = tempDir.resolve("legacy-id");
+        Path file = folder.resolve("legacy.dmmap");
+        Files.createDirectories(folder);
+        Files.writeString(file, "{\"map\":{\"originalFileName\":\"cave.dd2vtt\"}}");
+        ProjectService service = new ProjectService();
+
+        String id = service.ensureId(file);
+
+        assertTrue(ProjectService.isValidId(id));
+        assertEquals(id, service.ensureId(file));
+        assertEquals("cave.dd2vtt", service.readOriginalFileName(file).orElseThrow());
+        try (var files = Files.list(folder)) {
+            assertEquals(java.util.List.of(file), files.toList());
+        }
+    }
+
+    @Test
     void legacyStoredAmbienceIsIgnoredAndRemovedWhenMapIsSaved() throws IOException {
         Path file = tempDir.resolve("legacy-audio.dmmap");
         Files.writeString(file, """
@@ -56,6 +76,44 @@ class ProjectServiceTest {
         service.save(file, project);
 
         assertFalse(Files.readString(file).contains("\"audio\""));
+    }
+
+    @Test
+    void levelSavesSucceedWhileAnotherThreadLoadsTheLevel() throws Exception {
+        ProjectService service = new ProjectService();
+        Path file = tempDir.resolve("tower").resolve("ground").resolve("level.dmmap");
+        DmProject project = DmProject.builder().build();
+        service.save(file, project);
+        var stop = new java.util.concurrent.atomic.AtomicBoolean();
+        var readFailure = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+        var reads = new java.util.concurrent.atomic.AtomicInteger();
+        Thread reader = new Thread(() -> {
+            while (!stop.get()) {
+                try {
+                    assertEquals(project.getId(), service.load(file).getId());
+                    reads.incrementAndGet();
+                } catch (Throwable failure) {
+                    readFailure.set(failure);
+                    return;
+                }
+            }
+        }, "level-reader");
+        reader.start();
+        try {
+            for (int i = 0; i < 300; i++) {
+                project.getWeather().setIntensity(i % 2 == 0 ? 0.25 : 0.75);
+                service.save(file, project);
+            }
+        } finally {
+            stop.set(true);
+            reader.join(10_000);
+        }
+        assertNull(readFailure.get(), () -> "A concurrent level load failed: " + readFailure.get());
+        assertTrue(reads.get() > 0);
+        assertEquals(0.75, service.load(file).getWeather().getIntensity());
+        try (var files = Files.list(file.getParent())) {
+            assertEquals(java.util.List.of(), files.filter(f -> f.toString().endsWith(".tmp")).toList());
+        }
     }
 
     @TempDir

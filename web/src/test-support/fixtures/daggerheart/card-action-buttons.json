@@ -1,0 +1,59 @@
+{
+ "hopeSpend": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Stare Down",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 3
+     }
+    ],
+    "texts": {
+     "button": "Stare Down",
+     "chatButton": "Stare Down",
+     "roll": "Stare Down",
+     "reportTitle": "{source} - Stare Down"
+    }
+   }
+  ]
+ },
+ "quietWard": {
+  "rules": [
+   {
+    "id": "action-cast",
+    "label": "Cast",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "cast",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Cast",
+     "reportTitle": "{source} - Cast",
+     "roll": "Cast"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

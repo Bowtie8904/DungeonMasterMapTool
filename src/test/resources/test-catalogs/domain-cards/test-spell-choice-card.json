@@ -1,0 +1,195 @@
+{
+ "id": "test-spell-choice-card",
+ "name": "Test Spell Choice Card",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 1,
+ "recall": 1,
+ "text": "Test instructions shared by every spell of this card. Test closing sentence of the shared instructions.",
+ "spells": [
+  {
+   "name": "Test Gale",
+   "text": "Test Gale deals 2d6+1 magic damage."
+  },
+  {
+   "name": "Test Squall",
+   "text": "Test Squall deals 2d8+2 magic damage."
+  },
+  {
+   "name": "Test Drizzle",
+   "text": "Test Drizzle deals 1d10+3 magic damage."
+  }
+ ],
+ "automation": {
+  "rules": [
+   {
+    "id": "action-gale",
+    "label": "Test Gale: Spellcast roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "gale",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test Gale: Spellcast roll",
+     "chatButton": "Test Gale: Spellcast roll",
+     "roll": "Test Gale: Spellcast roll",
+     "reportTitle": "{source} - Test Gale: Spellcast roll"
+    }
+   },
+   {
+    "id": "action-squall",
+    "label": "Test Squall: Spellcast roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "squall",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test Squall: Spellcast roll",
+     "chatButton": "Test Squall: Spellcast roll",
+     "roll": "Test Squall: Spellcast roll",
+     "reportTitle": "{source} - Test Squall: Spellcast roll"
+    }
+   },
+   {
+    "id": "action-drizzle",
+    "label": "Test Drizzle: Spellcast roll",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "drizzle",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test Drizzle: Spellcast roll",
+     "chatButton": "Test Drizzle: Spellcast roll",
+     "roll": "Test Drizzle: Spellcast roll",
+     "reportTitle": "{source} - Test Drizzle: Spellcast roll"
+    }
+   },
+   {
+    "id": "trigger-gale",
+    "label": "Test Gale damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Test Spell Choice Card:gale",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Test Gale damage",
+      "count": 2,
+      "sides": 6,
+      "bonus": 1,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "gale"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Test Gale damage",
+     "roll": "Test Gale damage"
+    }
+   },
+   {
+    "id": "trigger-squall",
+    "label": "Test Squall damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Test Spell Choice Card:squall",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Test Squall damage",
+      "count": 2,
+      "sides": 8,
+      "bonus": 2,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "squall"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Test Squall damage",
+     "roll": "Test Squall damage"
+    }
+   },
+   {
+    "id": "trigger-drizzle",
+    "label": "Test Drizzle damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Test Spell Choice Card:drizzle",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Test Drizzle damage",
+      "count": 1,
+      "sides": 10,
+      "bonus": 3,
+      "damage": "magic",
+      "consequence": "magic damage. ",
+      "action": "drizzle"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Test Drizzle damage",
+     "roll": "Test Drizzle damage"
+    }
+   }
+  ],
+  "presentation": {
+   "hideProseControls": true
+  }
+ }
+}

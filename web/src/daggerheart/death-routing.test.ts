@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { pips } from './view';
+import { sharedText } from './text-catalog';
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('permanent pips', () => {
-  // The v1 death-action routing test was retired with the v1 engine (task M2); rd4-death.test.ts runs the live v2 actions.
+  // death-moves.test.ts covers the death-move actions.
   it('locks distinct permanent marks and permits only nonpermanent HP pip recovery', () => {
     class Element {
       disabled = false;
@@ -26,7 +27,7 @@ describe('permanent pips', () => {
     for (const permanent of box.children.slice(0, 2)) {
       expect(permanent.disabled).toBe(true);
       expect(permanent.className).toContain('permanent-hp');
-      expect(permanent.title).toContain('cannot be healed');
+      expect(permanent.title).toBe(sharedText('sheet.pips.permanentHp'));
       permanent.listeners.get('click')!();
       expect(track.on).toBe(6);
     }

@@ -14,7 +14,7 @@ final class WarriorAutomation {
 
     /**
      * The label of the breakdown note naming the pool a contribution's dice belong to ({@code DICE_RESOURCE_NOTE} in surfaces.ts).
-     * Task TX2a: a machine marker (protocol), not a configurable text.
+     * A machine marker (protocol), not a configurable text.
      */
     static final String DICE_RESOURCE_NOTE = "Dice resource";
 

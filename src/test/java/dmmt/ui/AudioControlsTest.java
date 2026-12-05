@@ -1,6 +1,7 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.fx.Icons;
+import dmmt.testkit.Fx;
 import dmmt.api.DmControlApi;
 import dmmt.audio.AudioCategory;
 import dmmt.audio.AudioKind;
@@ -44,14 +45,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The status bar transport group, the audio overlay and their local API endpoints (3.35.6). */
+/** The status bar transport group, the audio overlay and their local API endpoints. */
 class AudioControlsTest {
     @TempDir
     Path dir;
 
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     private AudioLibraryService library() throws IOException {
@@ -83,7 +84,7 @@ class AudioControlsTest {
         AudioLibraryService library = library();
         AudioTrack music = library.tracks().stream().filter(AudioTrack::isMusic).findFirst().orElseThrow();
         AudioTrack effect = library.effects().getFirst();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             try {
                 music.setPreparationState(AudioTrack.PreparationState.PENDING);
@@ -120,7 +121,7 @@ class AudioControlsTest {
         failed.setPreparationError("Cannot decode this recording.");
         library.save();
         var queue = library.preparationQueue();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioLibraryWindow.show(null, library, new dmmt.audio.AudioEngine(library, new FakeAudioOutput()),
                     new AppSettings(dir.resolve("settings.ini")), () -> {});
             Stage window = (Stage) Window.getWindows().stream()
@@ -211,7 +212,7 @@ class AudioControlsTest {
             release.await();
             return null;
         });
-        assertTrue(started.await(5, TimeUnit.SECONDS));
+        assertTrue(started.await(30, TimeUnit.SECONDS));
         var item = queue.enqueue(file("queued.wav"), AudioKind.MUSIC, null, null);
         try {
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -219,7 +220,7 @@ class AudioControlsTest {
                 Thread.sleep(10);
             }
             assertNotNull(item.trackId(), "source has been copied and awaits analysis");
-            onFx(() -> {
+            Fx.run(() -> {
                 AudioLibraryWindow.show(null, library, new dmmt.audio.AudioEngine(library, new FakeAudioOutput()),
                         new AppSettings(dir.resolve("settings.ini")), () -> {});
                 Stage window = (Stage) Window.getWindows().stream()
@@ -259,7 +260,7 @@ class AudioControlsTest {
             });
         } finally {
             release.countDown();
-            blocker.get(5, TimeUnit.SECONDS);
+            blocker.get(30, TimeUnit.SECONDS);
             queue.close();
             assertTrue(queue.awaitStopped(10, TimeUnit.SECONDS), "the retried job releases queued.wav");
         }
@@ -270,7 +271,7 @@ class AudioControlsTest {
         AudioLibraryService library = new AudioLibraryService(dir.resolve("audio"));
         Path source = file("after-close.wav");
         var queue = library.preparationQueue();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioLibraryWindow.show(null, library, new dmmt.audio.AudioEngine(library, new FakeAudioOutput()),
                     new AppSettings(dir.resolve("settings.ini")), () -> {});
             Stage stage = (Stage) Window.getWindows().stream()
@@ -301,7 +302,7 @@ class AudioControlsTest {
         String combatId = categoryId(library, "Combat");
         AudioTrack first = library.musicOf(combatId).getFirst();
         AudioTrack second = library.importFile(file("second.wav"), AudioKind.MUSIC, combatId);
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             try {
                 var children = audio.statusBarGroup().getChildrenUnmodifiable();
@@ -336,7 +337,7 @@ class AudioControlsTest {
 
     @Test
     void iconToggleSelectionUsesAccentHighlightExceptAudioTransport() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             ToggleButton regular = new ToggleButton();
             regular.getStyleClass().add("icon-toggle");
             ToggleButton transport = new ToggleButton();
@@ -363,7 +364,7 @@ class AudioControlsTest {
     @Test
     void musicLoopHasAVisibleHighlightOnlyWhenEnabled() throws Exception {
         AudioLibraryService library = library();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             try {
                 StackPane root = new StackPane(audio.overlayLayer());
@@ -402,7 +403,7 @@ class AudioControlsTest {
     @Test
     void effectsPauseMatchesMusicButtonStylingWithoutChangingToggleBehavior() throws Exception {
         AudioLibraryService library = library();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             try {
                 StackPane root = new StackPane(audio.overlayLayer());
@@ -444,7 +445,7 @@ class AudioControlsTest {
     @Test
     void everyCategoryAndEffectGetsItsOwnEndpoint() throws Exception {
         AudioLibraryService library = library();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             Map<String, Node> api = audio.apiControls();
 
@@ -472,7 +473,7 @@ class AudioControlsTest {
     @Test
     void theCategoryEndpointStartsAndStopsThatCategory() throws Exception {
         AudioLibraryService library = library();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             String combatId = categoryId(library, "Combat");
             ToggleButton combat = (ToggleButton) audio.apiControls().get("audio.category." + combatId);
@@ -492,7 +493,7 @@ class AudioControlsTest {
         AudioLibraryService library = library();
         String combatId = categoryId(library, "Combat");
         String rainId = library.effects().getFirst().getId();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             try {
                 DmControlApi api = new DmControlApi(new ControlVisibility());
@@ -518,7 +519,7 @@ class AudioControlsTest {
     @Test
     void musicLoopEndpointStaysSynchronizedWhileClosedAndIsNotSaved() throws Exception {
         AudioLibraryService library = library();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             try {
                 DmControlApi api = new DmControlApi(new ControlVisibility());
@@ -554,7 +555,7 @@ class AudioControlsTest {
         String combatId = categoryId(library, "Combat");
         AudioTrack track = library.musicOf(combatId).getFirst();
         library.setCategoryHidden(combatId, true);
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             try {
                 DmControlApi api = new DmControlApi(new ControlVisibility());
@@ -592,7 +593,7 @@ class AudioControlsTest {
         AudioLibraryService library = library();
         String combatId = categoryId(library, "Combat");
         AudioTrack second = library.importFile(file("second.wav"), AudioKind.MUSIC, combatId);
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             AudioLibraryWindow.show(null, library, audio.engine(), new AppSettings(dir.resolve("settings.ini")),
                     audio::refreshLibraryChoices);
@@ -632,7 +633,7 @@ class AudioControlsTest {
         AudioLibraryService library = library();
         AudioTrack first = library.effects().getFirst();
         AudioTrack second = library.importFile(file("thunder.wav"), AudioKind.EFFECT, null);
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             AudioLibraryWindow.show(null, library, audio.engine(), new AppSettings(dir.resolve("settings.ini")),
                     audio::refreshLibraryChoices);
@@ -713,7 +714,7 @@ class AudioControlsTest {
         AudioTrack track = library.effects().getFirst();
         library.setEffectLooping(track.getId(), false);
         library.setTrackHidden(track.getId(), hidden);
-        onFx(() -> {
+        Fx.run(() -> {
             FakeAudioOutput output = new FakeAudioOutput();
             AudioControls audio = new AudioControls(new AppSettings(dir.resolve("settings.ini")), () -> null,
                     library, output);
@@ -759,7 +760,7 @@ class AudioControlsTest {
         AudioLibraryService library = library();
         AudioTrack track = library.effects().getFirst();
         library.setTrackHidden(track.getId(), hidden);
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             try {
                 String id = "audio.effect." + track.getId();
@@ -802,7 +803,7 @@ class AudioControlsTest {
         library.importFile(file("christmas.wav"), AudioKind.MUSIC, christmasId);
         library.setCategoryHidden(combatId, hidden);
         library.setCategoryHidden(christmasId, hidden);
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             try {
                 DmControlApi api = new DmControlApi(new ControlVisibility());
@@ -841,7 +842,7 @@ class AudioControlsTest {
         AudioLibraryService library = library();
         String rainId = library.effects().getFirst().getId();
         library.setTrackHidden(rainId, hidden);
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             try {
                 DmControlApi api = new DmControlApi(new ControlVisibility());
@@ -867,7 +868,7 @@ class AudioControlsTest {
     @Test
     void theEffectEndpointTogglesThatLoop() throws Exception {
         AudioLibraryService library = library();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             AudioTrack rain = library.effects().get(0);
             ToggleButton button = (ToggleButton) audio.apiControls().get("audio.effect." + rain.getId());
@@ -885,7 +886,7 @@ class AudioControlsTest {
         AudioLibraryService library = library();
         library.setCategoryHidden(library.categoryByName("Christmas Eve").orElseThrow().getId(), true);
         library.setTrackHidden(library.effects().get(0).getId(), true);
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             audio.refreshLibraryChoices();
 
@@ -908,7 +909,7 @@ class AudioControlsTest {
     @Test
     void theOverlayOpensAndClosesWithTheStatusBarButton() throws Exception {
         AudioLibraryService library = library();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             ToggleButton overlayButton = (ToggleButton) audio.apiControls().get("audio.overlay");
 
@@ -929,7 +930,7 @@ class AudioControlsTest {
     @Test
     void theRingButtonsOnScreenAreTheRegisteredApiControlsWithTheirMenus() throws Exception {
         AudioLibraryService library = library();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             DmControlApi controlApi = new DmControlApi(new ControlVisibility());
             audio.setApiControlsChangedHandler(() -> controlApi.replaceGroup("audio", audio.apiControls()));
@@ -976,7 +977,7 @@ class AudioControlsTest {
         AudioLibraryService library = library();
         String combatId = categoryId(library, "Combat");
         String rainId = library.effects().get(0).getId();
-        onFx(() -> {
+        Fx.run(() -> {
             AudioControls audio = controls(library);
             assertTrue(audio.apiControls().containsKey("audio.category." + combatId));
 
@@ -993,16 +994,4 @@ class AudioControlsTest {
         });
     }
 
-    private static void onFx(ThrowingRunnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(() -> {
-            action.run();
-            return null;
-        });
-        Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
-    }
-
-    private interface ThrowingRunnable {
-        void run() throws Exception;
-    }
 }

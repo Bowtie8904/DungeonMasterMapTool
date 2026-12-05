@@ -1,6 +1,7 @@
 package dmmt.ui;
 
 import dmmt.audio.AudioCategory;
+import dmmt.fx.Icons;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
@@ -16,7 +17,7 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
 
 import java.util.function.Consumer;
 
-/** A small grid of the icons a music category or a sound effect can use (3.35.2). */
+/** A small grid of the icons a music category or a sound effect can use. */
 final class AudioIconPicker {
     private AudioIconPicker() {
     }

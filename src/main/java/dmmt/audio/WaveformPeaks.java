@@ -1,22 +1,28 @@
 package dmmt.audio;
 
+import dmmt.log.Log;
 import javazoom.jl.decoder.Bitstream;
 import javazoom.jl.decoder.Decoder;
 import javazoom.jl.decoder.Header;
 import javazoom.jl.decoder.SampleBuffer;
 
 import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.function.DoubleConsumer;
-
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
@@ -24,11 +30,11 @@ import javax.sound.sampled.UnsupportedAudioFileException;
 
 /**
  * Minimum/maximum sample value, RMS level and a timbre fingerprint per time bucket of an audio file - the data
- * behind the waveform and the song detection of the cut window (3.35.3). Computing peaks decodes the whole file
+ * behind the waveform and the song detection of the cut window. Computing peaks decodes the whole file
  * once, which is why the result is cached on disk and why callers must do it on a background thread.
  */
 public final class WaveformPeaks {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(WaveformPeaks.class);
+    private static final Log LOG = Log.of(WaveformPeaks.class);
     private static final String MAGIC = "DMPK3";
     /** Level reported for digital silence, so dB values stay finite. */
     private static final double SILENCE_FLOOR_DB = -100;
@@ -433,9 +439,9 @@ public final class WaveformPeaks {
         return sum / (float) channels / 32768f;
     }
 
-    private static void checkInterrupted() throws java.io.InterruptedIOException {
+    private static void checkInterrupted() throws InterruptedIOException {
         if (Thread.currentThread().isInterrupted()) {
-            throw new java.io.InterruptedIOException("Waveform analysis was interrupted.");
+            throw new InterruptedIOException("Waveform analysis was interrupted.");
         }
     }
 
@@ -538,7 +544,7 @@ public final class WaveformPeaks {
         List<Range> silences;
         if (options.automaticThreshold()) {
             double[] sorted = levels.clone();
-            java.util.Arrays.sort(sorted);
+            Arrays.sort(sorted);
             double music = percentile(sorted, MUSIC_PERCENTILE);
             double base = music - Math.max(1, options.dropDb());
             double ceiling = Math.max(base, music - MIN_HEADROOM_DB);
@@ -561,9 +567,9 @@ public final class WaveformPeaks {
         List<Long> borders = options.detectChanges()
                 ? changeBorders(options.changeWindowSeconds(), options.changeSensitivity(), options.minTrackSeconds())
                 : List.of();
-        java.util.Optional<Loop> loop = options.detectChanges() && options.detectLoops()
+        Optional<Loop> loop = options.detectChanges() && options.detectLoops()
                 ? detectLoop(options.changeWindowSeconds(), options.minTrackSeconds())
-                : java.util.Optional.empty();
+                : Optional.empty();
         if (loop.isPresent()) {
             borders = withLoopBorders(borders, loop.get(), options);
         }
@@ -608,7 +614,7 @@ public final class WaveformPeaks {
     /** The silence level below which this file is considered quiet, derived from its own music level. */
     public double automaticSilenceDb(double dropDb) {
         double[] sorted = frameLevels();
-        java.util.Arrays.sort(sorted);
+        Arrays.sort(sorted);
         return percentile(sorted, MUSIC_PERCENTILE) - Math.max(1, dropDb);
     }
 
@@ -675,7 +681,7 @@ public final class WaveformPeaks {
      * Drops proposals that are a verbatim repetition of the one before them. Hour-long ambience uploads are often a
      * single piece looped ten times; without this the detection would propose ten identical clips.
      */
-    private List<Range> withoutRepeats(List<Range> tracks, java.util.Optional<Loop> loop) {
+    private List<Range> withoutRepeats(List<Range> tracks, Optional<Loop> loop) {
         List<Range> pass = loop.map(found -> withoutLoopRepetitions(tracks, found)).orElse(tracks);
         List<Range> unique = new ArrayList<>();
         for (int i = 0; i < pass.size(); i++) {
@@ -753,13 +759,13 @@ public final class WaveformPeaks {
             return List.of();
         }
         double[] sorted = novelty.clone();
-        java.util.Arrays.sort(sorted);
+        Arrays.sort(sorted);
         double median = percentile(sorted, 0.5);
         double[] deviations = new double[novelty.length];
         for (int i = 0; i < novelty.length; i++) {
             deviations[i] = Math.abs(novelty[i] - median);
         }
-        java.util.Arrays.sort(deviations);
+        Arrays.sort(deviations);
         double spread = 1.4826 * percentile(deviations, 0.5);
         if (spread <= 1e-9) {
             return List.of();
@@ -793,12 +799,12 @@ public final class WaveformPeaks {
      * instead read off the fingerprint self-similarity, which has a sharp spike at the loop length and at every
      * multiple of it.
      */
-    public java.util.OptionalDouble loopPeriodSeconds(double minTrackSeconds) {
+    public OptionalDouble loopPeriodSeconds(double minTrackSeconds) {
         int count = features.length;
         int minLag = (int) Math.max(5, Math.round(Math.max(1, minTrackSeconds)));
         int maxLag = Math.min(LOOP_MAX_SECONDS, count / LOOP_MIN_REPEATS);
         if (maxLag < minLag + LOOP_TREND_LAGS) {
-            return java.util.OptionalDouble.empty();
+            return OptionalDouble.empty();
         }
         double[] similarity = new double[maxLag + 1];
         for (int lag = minLag; lag <= maxLag; lag++) {
@@ -818,10 +824,10 @@ public final class WaveformPeaks {
         for (int lag = minLag; lag <= maxLag; lag++) {
             deviations[lag - minLag] = Math.abs(residual[lag]);
         }
-        java.util.Arrays.sort(deviations);
+        Arrays.sort(deviations);
         double spread = 1.4826 * percentile(deviations, 0.5);
         if (spread <= 1e-9) {
-            return java.util.OptionalDouble.empty();
+            return OptionalDouble.empty();
         }
         List<Integer> candidates = new ArrayList<>();
         for (int lag = minLag + 1; lag < maxLag; lag++) {
@@ -837,10 +843,10 @@ public final class WaveformPeaks {
                 confirmed = candidates.stream().anyMatch(other -> Math.abs(other - at) <= LOOP_TOLERANCE);
             }
             if (confirmed) {
-                return java.util.OptionalDouble.of(candidate);
+                return OptionalDouble.of(candidate);
             }
         }
-        return java.util.OptionalDouble.empty();
+        return OptionalDouble.empty();
     }
 
     /**
@@ -850,15 +856,15 @@ public final class WaveformPeaks {
      * loop sounds the same at every phase, so searching for the phase only drifted the borders off it. The period
      * is refined against the novelty curve so the borders land on the audible seam rather than on a whole second.
      */
-    public java.util.Optional<Loop> detectLoop(double windowSeconds, double minTrackSeconds) {
-        java.util.OptionalDouble found = loopPeriodSeconds(minTrackSeconds);
+    public Optional<Loop> detectLoop(double windowSeconds, double minTrackSeconds) {
+        OptionalDouble found = loopPeriodSeconds(minTrackSeconds);
         if (found.isEmpty()) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
         int lag = (int) Math.round(found.getAsDouble());
         int[] region = loopRegion(lag);
         if (region == null) {
-            return java.util.Optional.empty();
+            return Optional.empty();
         }
         double start = region[0];
         double end = region[1];
@@ -888,7 +894,7 @@ public final class WaveformPeaks {
                 borders.add(millis);
             }
         }
-        return java.util.Optional.of(new Loop(Math.round(start * FEATURE_MS),
+        return Optional.of(new Loop(Math.round(start * FEATURE_MS),
                 Math.min(durationMs, Math.round(end * FEATURE_MS)), period, List.copyOf(borders)));
     }
 
@@ -941,8 +947,8 @@ public final class WaveformPeaks {
     }
 
     private static double median(double[] values, int from, int to) {
-        double[] window = java.util.Arrays.copyOfRange(values, from, to);
-        java.util.Arrays.sort(window);
+        double[] window = Arrays.copyOfRange(values, from, to);
+        Arrays.sort(window);
         return percentile(window, 0.5);
     }
 
@@ -1021,8 +1027,8 @@ public final class WaveformPeaks {
         if (start >= end) {
             return SILENCE_FLOOR_DB;
         }
-        double[] window = java.util.Arrays.copyOfRange(levels, start, end);
-        java.util.Arrays.sort(window);
+        double[] window = Arrays.copyOfRange(levels, start, end);
+        Arrays.sort(window);
         return percentile(window, fraction);
     }
 
@@ -1043,7 +1049,7 @@ public final class WaveformPeaks {
         }
         try (DataInputStream in = new DataInputStream(new BufferedInputStream(Files.newInputStream(cacheFile)))) {
             byte[] magic = in.readNBytes(MAGIC.length());
-            if (!MAGIC.equals(new String(magic, java.nio.charset.StandardCharsets.US_ASCII))) {
+            if (!MAGIC.equals(new String(magic, StandardCharsets.US_ASCII))) {
                 return null;
             }
             int frame = in.readInt();
@@ -1080,8 +1086,8 @@ public final class WaveformPeaks {
         Path temp = cacheFile.resolveSibling(cacheFile.getFileName() + ".tmp");
         try {
             Files.createDirectories(cacheFile.getParent());
-            try (DataOutputStream out = new DataOutputStream(new java.io.BufferedOutputStream(Files.newOutputStream(temp)))) {
-                out.write(MAGIC.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(Files.newOutputStream(temp)))) {
+                out.write(MAGIC.getBytes(StandardCharsets.US_ASCII));
                 out.writeInt(frameMs);
                 out.writeInt(buckets());
                 out.writeInt(features.length);

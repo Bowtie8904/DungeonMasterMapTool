@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emptyCharacter } from './data';
 import { openDeathDialog, openDeathRecovery, openScarsDialog } from './death-view';
 import type { RollMessage } from '../protocol';
+import { sharedText } from './text-catalog';
 
 class Element {
   className = '';
@@ -46,9 +47,9 @@ describe('death-move dialogs', () => {
     const select = box.all('select')[0];
     select.value = 'risk';
     select.fire('change');
-    expect(box.text).toContain('Apply recovery manually on older hosts');
+    expect(box.text).toContain(sharedText('death.text.risk'));
     expect(take).not.toHaveBeenCalled();
-    const confirm = box.all('button').find(b => b.text === 'Confirm death move')!;
+    const confirm = box.all('button').find(b => b.text === sharedText('death.dialog.confirm'))!;
     const pending = confirm.fire('click');
     expect(confirm.disabled).toBe(true);
     await pending;
@@ -67,10 +68,10 @@ describe('death-move dialogs', () => {
     openDeathDialog(r, c, take);
     const box = r as unknown as Element;
     c.hp.on--;
-    await box.all('button').find(b => b.text === 'Confirm death move')!.fire('click');
+    await box.all('button').find(b => b.text === sharedText('death.dialog.confirm'))!.fire('click');
     expect(take).not.toHaveBeenCalled();
-    expect(box.text).toContain('requires all HP');
-    box.all('button').find(b => b.text === 'Cancel')!.fire('click');
+    expect(box.text).toContain(sharedText('death.dialog.notAllowed'));
+    box.all('button').find(b => b.text === sharedText('dialog.cancel'))!.fire('click');
     expect(box.all('div')[0].removed).toBe(true);
   });
 
@@ -82,8 +83,8 @@ describe('death-move dialogs', () => {
     openScarsDialog(r, c, changed);
     const box = r as unknown as Element;
     const amount = box.all('input')[0];
-    const apply = box.all('button').find(b => b.text === 'Apply GM-approved change')!;
-    expect(box.text).toContain('Heal one only at the GM');
+    const apply = box.all('button').find(b => b.text === sharedText('scarsDialog.save'))!;
+    expect(box.text).toContain(sharedText('scarsDialog.heal'));
     for (const value of ['', '-1', '1.5', '7']) {
       amount.value = value;
       apply.fire('click');
@@ -105,14 +106,14 @@ describe('death-move dialogs', () => {
     const load = vi.fn().mockResolvedValue({
       options: [{ move: 'risk', label: 'Risk It All' }, { move: 'spectral', label: 'Spectral Form', disabled: 'Blocked for this trigger',
         description: 'Become spectral.' }],
-      // Task TX3c: the bonuses' field labels and the Mask's confirmation come from their declarations, sent by the host.
+      // The bonuses' field labels and the Mask's confirmation come from their declarations, sent by the host.
       bonuses: [{ key: 'blessed', label: 'Blessed', kind: 'hopeSpend', moves: ['risk'], field: 'Optional Hope spend (Blessed)' },
         { key: 'mask', label: 'Mask', kind: 'mask', moves: ['risk'], bonus: 1, field: 'Spend one Mask token (+1 Hope)',
           confirm: 'I confirm I am wearing the mask', confirmMissing: 'Confirm you are wearing the mask before spending a token.' }], undying: true,
     });
     openDeathDialog(r, c, take, load);
     const box = r as unknown as Element;
-    const confirm = box.all('button').find(b => b.text === 'Confirm death move')!;
+    const confirm = box.all('button').find(b => b.text === sharedText('death.dialog.confirm'))!;
     expect(confirm.disabled).toBe(true);
     await Promise.resolve();
     const [spend, mask, wearing] = box.all('input');
@@ -137,11 +138,11 @@ describe('death-move dialogs', () => {
     await Promise.resolve();
     const box = r as unknown as Element;
     expect(box.text).toContain('Already used for this trigger');
-    await box.all('button').find(b => b.text === 'Confirm death move')!.fire('click');
+    await box.all('button').find(b => b.text === sharedText('death.dialog.confirm'))!.fire('click');
     expect(take).not.toHaveBeenCalled();
     const old = root();
     openDeathDialog(old, c, take, undefined, 'egg');
-    expect((old as unknown as Element).text).toContain('does not support expanded');
+    expect((old as unknown as Element).text).toContain(sharedText('death.dialog.hostNoSupport'));
   });
 
   it('bounds recovery by budget and nonpermanent marks and sends critical amounts', async () => {
@@ -156,7 +157,7 @@ describe('death-move dialogs', () => {
     const box = r as unknown as Element;
     const [hp, , stress] = box.all('input');
     hp.value = '5'; stress.value = '1';
-    const apply = box.all('button').find(b => b.text === 'Apply recovery')!;
+    const apply = box.all('button').find(b => b.text === sharedText('death.recoveryDialog.apply'))!;
     await apply.fire('click');
     expect(submit).not.toHaveBeenCalled();
     hp.value = '3'; stress.value = '3';
@@ -168,7 +169,7 @@ describe('death-move dialogs', () => {
     const critical = root();
     roll.deathResult!.outcome = 'crit';
     openDeathRecovery(critical, c, roll, submit);
-    await (critical as unknown as Element).all('button').find(b => b.text === 'Clear all HP and Stress')!.fire('click');
+    await (critical as unknown as Element).all('button').find(b => b.text === sharedText('death.recoveryDialog.clearAll'))!.fire('click');
     expect(submit).toHaveBeenLastCalledWith({ hp: 4, stress: 3 });
   });
 
@@ -177,15 +178,16 @@ describe('death-move dialogs', () => {
     const c = emptyCharacter('Aria');
     c.hp.on = c.hp.slots = 6;
     const submit = vi.fn().mockRejectedValue(new Error('Already resolved'));
-    openDeathRecovery(r, c, { deathResult: { outcome: 'fear', undying: true, claimed: false } } as RollMessage, submit);
+    openDeathRecovery(r, c, { deathResult: { outcome: 'fear', undying: true, claimed: false,
+      undyingTexts: { title: 'Stay', confirm: 'Confirm Stay', description: 'Permanently mark one HP ({before} to {after}).' } } } as RollMessage, submit);
     const box = r as unknown as Element;
-    expect(box.text).toContain('can never be healed');
-    await box.all('button').find(b => b.text === "Confirm Won't Stay Dead")!.fire('click');
+    expect(box.text).toContain('Permanently mark one HP (0 to 1).');
+    await box.all('button').find(b => b.text === 'Confirm Stay')!.fire('click');
     expect(submit).toHaveBeenCalledWith({ undying: true });
     expect(box.text).toContain('Already resolved');
   });
 
-  it('words the alternative recovery by the texts its source declares, sent with the roll (task TX3c)', async () => {
+  it('words the alternative recovery by the texts its source declares, sent with the roll', async () => {
     const r = root();
     const c = emptyCharacter('Aria');
     c.hp.on = c.hp.slots = 6;
@@ -200,7 +202,7 @@ describe('death-move dialogs', () => {
     expect(submit).toHaveBeenCalledWith({ undying: true });
   });
 
-  it('shows a source move\'s description from the host\'s options (task TX3c)', async () => {
+  it('shows a source move\'s description from the host\'s options', async () => {
     const r = root();
     const c = emptyCharacter('Aria');
     c.hp.on = c.hp.slots = 6;

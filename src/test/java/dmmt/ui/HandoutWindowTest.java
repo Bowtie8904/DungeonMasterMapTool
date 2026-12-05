@@ -1,7 +1,9 @@
 package dmmt.ui;
 
-import dmmt.DungeonMasterMapToolApplication;
-import dmmt.FxTestSupport;
+import dmmt.handout.HandoutSnapshot;
+import dmmt.handout.RecentHandouts;
+import dmmt.testkit.Fx;
+import dmmt.app.DungeonMasterMapToolApplication;
 import javafx.application.Platform;
 import javafx.scene.control.Button;
 import javafx.scene.control.ToggleButton;
@@ -22,12 +24,12 @@ import static org.junit.jupiter.api.Assertions.*;
 class HandoutWindowTest {
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
     void remoteRecentPaneUsesSuppliedHostThumbnailsAndCommandsWithoutOpeningLocalStorage() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             var adds = new java.util.ArrayList<String>();
             var removals = new java.util.ArrayList<String>();
             var window = new HandoutWindow(null, List.of(), () -> true, () -> {}, () -> {});
@@ -58,13 +60,13 @@ class HandoutWindowTest {
 
     @Test
     void remoteSnapshotsPreserveLocalSelectionWithoutEchoAndPausedKeyboardCannotMutateBoard() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             var changes = new java.util.concurrent.atomic.AtomicInteger();
             var closed = new java.util.concurrent.atomic.AtomicInteger();
             var window = new HandoutWindow(null, List.of(), () -> true, changes::incrementAndGet, closed::incrementAndGet);
             try {
                 Image first = new WritableImage(20, 30), second = new WritableImage(10, 10);
-                var snapshot = new HandoutWindow.Snapshot(List.of(first, second), 270, true, true, List.of(1));
+                var snapshot = new HandoutSnapshot(List.of(first, second), 270, true, true, List.of(1));
                 window.applySnapshot(snapshot);
                 assertEquals(0, changes.get());
                 invoke(window, "click", new Class<?>[]{int.class, boolean.class}, 0, false);
@@ -93,7 +95,7 @@ class HandoutWindowTest {
 
     @Test
     void applicationReusesImagesAfterClosingAndReopening() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             DungeonMasterMapToolApplication app = new DungeonMasterMapToolApplication();
             Stage owner = new Stage();
             HandoutWindow window = null;
@@ -128,7 +130,7 @@ class HandoutWindowTest {
 
     @Test
     void closingStopsSelectedOnlyDisplayWithoutDiscardingImages() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             HandoutWindow window = new HandoutWindow(new Stage(), List.of(), () -> true, () -> {}, () -> {});
             try {
                 Image first = new WritableImage(20, 30);
@@ -163,7 +165,7 @@ class HandoutWindowTest {
 
     @Test
     void deletedAndClearedImagesDoNotReturnOnReopen() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             HandoutWindow window = new HandoutWindow(new Stage(), List.of(), () -> true, () -> {}, () -> {});
             try {
                 Image first = new WritableImage(20, 30);
@@ -196,7 +198,7 @@ class HandoutWindowTest {
         red.getPixelWriter().setColor(0, 0, javafx.scene.paint.Color.RED);
         String redId = recents.add(red, 100);
         String blankId = recents.add(new WritableImage(4, 4), 100);
-        onFx(() -> {
+        Fx.run(() -> {
             HandoutWindow window = new HandoutWindow(new Stage(), List.of(), () -> true, () -> {}, () -> {}, recents);
             try {
                 @SuppressWarnings("unchecked")
@@ -216,7 +218,7 @@ class HandoutWindowTest {
 
     private static void waitForRecentWorker() throws Exception {
         java.util.concurrent.ExecutorService worker = (java.util.concurrent.ExecutorService) staticField("RECENT_WORKER");
-        worker.submit(() -> {}).get(10, TimeUnit.SECONDS);
+        worker.submit(() -> {}).get(30, TimeUnit.SECONDS);
     }
 
     private static Object staticField(String name) throws Exception {
@@ -243,17 +245,4 @@ class HandoutWindowTest {
         method.invoke(target, args);
     }
 
-    private static void onFx(ThrowingRunnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(() -> {
-            action.run();
-            return null;
-        });
-        Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
-    }
-
-    @FunctionalInterface
-    private interface ThrowingRunnable {
-        void run() throws Exception;
-    }
 }

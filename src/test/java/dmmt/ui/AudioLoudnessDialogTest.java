@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.audio.AudioKind;
 import dmmt.audio.AudioEngine;
 import dmmt.audio.AudioLibraryService;
@@ -36,7 +36,7 @@ class AudioLoudnessDialogTest {
 
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
@@ -45,7 +45,7 @@ class AudioLoudnessDialogTest {
         AudioLoudnessDialog dialog = fixture.dialog();
         AudioLibraryService library = fixture.library();
         AudioTrack track = fixture.track();
-        onFx(() -> {
+        Fx.call(() -> {
             TextField value = (TextField) dialog.dialog().getDialogPane().lookup("#audioLoudnessValue");
             value.setText("-12.5");
             ((Button) dialog.dialog().getDialogPane().lookup("#audioLoudnessApply")).fire();
@@ -56,7 +56,7 @@ class AudioLoudnessDialogTest {
         assertEquals(-12.5, new AudioLibraryService(library.root()).track(track.getId())
                 .orElseThrow().getGainOverrideDb());
         assertEquals(1, fixture.changes().get());
-        onFx(() -> {
+        Fx.call(() -> {
             ((Button) dialog.dialog().getDialogPane().lookup("#audioLoudnessAutomatic")).fire();
             return null;
         });
@@ -71,7 +71,7 @@ class AudioLoudnessDialogTest {
     @Test
     void invalidAndOutOfRangeInputDoesNotChangeTheSavedGain() throws Exception {
         Fixture fixture = fixture();
-        onFx(() -> {
+        Fx.call(() -> {
             AudioLoudnessDialog dialog = fixture.dialog();
             TextField value = (TextField) dialog.dialog().getDialogPane().lookup("#audioLoudnessValue");
             Button apply = (Button) dialog.dialog().getDialogPane().lookup("#audioLoudnessApply");
@@ -117,7 +117,7 @@ class AudioLoudnessDialogTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        task.get(30, TimeUnit.SECONDS);
     }
 
     @Test
@@ -125,7 +125,7 @@ class AudioLoudnessDialogTest {
         Fixture fixture = fixture(1.0);
         assertTrue(fixture.track().maximumGainDb() < 0);
         Path originalPlayback = fixture.library().playbackFileOf(fixture.track());
-        onFx(() -> {
+        Fx.call(() -> {
             TextField value = (TextField) fixture.dialog().dialog().getDialogPane().lookup("#audioLoudnessValue");
             value.setText("6");
             Button apply = (Button) fixture.dialog().dialog().getDialogPane().lookup("#audioLoudnessApply");
@@ -136,7 +136,7 @@ class AudioLoudnessDialogTest {
         assertTrue(fixture.completed().tryAcquire(10, TimeUnit.SECONDS));
         assertEquals(6.0, fixture.track().getGainOverrideDb());
         assertFalse(originalPlayback.equals(fixture.library().playbackFileOf(fixture.track())));
-        onFx(() -> {
+        Fx.call(() -> {
             assertFalse(((Button) fixture.dialog().dialog().getDialogPane().lookup("#audioLoudnessApply"))
                     .isDisabled());
             return null;
@@ -152,7 +152,7 @@ class AudioLoudnessDialogTest {
         TestAudioFiles.writeWav(file, 1000, 44100, amplitude);
         AudioLibraryService library = new AudioLibraryService(dir.resolve("audio"));
         AudioTrack track = library.importFile(file, AudioKind.EFFECT, null);
-        return onFx(() -> {
+        return Fx.call(() -> {
             AtomicInteger changes = new AtomicInteger();
             Semaphore completed = new Semaphore(0);
             AudioLoudnessDialog dialog = new AudioLoudnessDialog(null, library, track,
@@ -162,12 +162,6 @@ class AudioLoudnessDialogTest {
                     }, () -> { });
             return new Fixture(dialog, library, track, changes, completed);
         });
-    }
-
-    private static <T> T onFx(Callable<T> action) throws Exception {
-        FutureTask<T> task = new FutureTask<>(action);
-        Platform.runLater(task);
-        return task.get(10, TimeUnit.SECONDS);
     }
 
     private record Fixture(AudioLoudnessDialog dialog, AudioLibraryService library, AudioTrack track,

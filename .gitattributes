@@ -1,0 +1,17 @@
+# The repository stores text with LF line endings; each checkout uses the platform's own (core.autocrlf).
+* text=auto
+
+# Vitest writes snapshots with LF; a CRLF checkout makes every test run rewrite them.
+*.snap text eol=lf
+
+# Windows scripts must keep CRLF in every checkout.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets: never convert, never diff as text.
+*.png binary
+*.ico binary
+*.jpg binary
+*.webp binary
+*.pdf binary
+*.jar binary

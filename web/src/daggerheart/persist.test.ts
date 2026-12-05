@@ -172,7 +172,7 @@ describe('chat inventory synchronization', () => {
     expect(c.inventoryRevision).toBe(1);
     expect(onError).not.toHaveBeenCalled();
   });
-  it('runs the watch listener after the flush resolved, from the merged base after a conflict (task G3h)', async () => {
+  it('runs the watch listener after the flush resolved, from the merged base after a conflict', async () => {
     vi.stubGlobal('window', globalThis);
     vi.stubGlobal('document', { addEventListener: vi.fn(), dispatchEvent: vi.fn() });
     vi.stubGlobal('CustomEvent', class { constructor(public type: string, public options: unknown) {} });
@@ -248,8 +248,8 @@ describe('chat inventory synchronization', () => {
     const c = mockCharacter();
     c.inventory = [{ name: 'Custom recipe', type: 'gear', qty: 1, custom: true }];
     updateCharacterAutomation(c, [{
-      format: 'dmmap-daggerheart', version: 1, label: 'Items', category: 'items', entries: [{ id: 'recipe', name: 'Custom recipe', automation: {
-        actions: [{ id: 'craft', label: 'Craft', timing: 'downtime' }], rest: { extraMoves: 1 },
+      format: 'dmmap-daggerheart', version: 2, label: 'Items', category: 'items', entries: [{ id: 'recipe', name: 'Custom recipe', automation: {
+        rules: [{ id: 'rest', trigger: { type: 'passive' }, steps: [{ type: 'restConfig', extraMoves: 1 }] }],
       } }],
     }]);
     expect(c.inventory[0].automation).toBeUndefined();

@@ -1,9 +1,12 @@
-// Task CE1: the "In plain words" summary reads every maintained behaviour without throwing and without leaking JSON or
-// `undefined`, and representative entries read as snapshots.
+// The "In plain words" summary reads every behaviour of the test catalogs (the test-step-zoo entries hold every step type) without
+// throwing and without leaking JSON or `undefined`, and representative test entries read as snapshots.
 import { describe, expect, it } from 'vitest';
 import { STEPS } from './descriptors';
 import { describeTrigger, ruleSentence, summarizeRule, summarizeSteps, summaryLines, summaryNames, type SummaryLine } from './summary';
-import { catalogFiles, rulesOf, type CatalogFile } from './test-catalog';
+import { rulesOf, type EntryFile } from '../test-support/catalog-rules';
+import { testCatalogFiles } from '../test-support/test-catalogs';
+
+const catalogFiles = testCatalogFiles;
 
 const LEAKS = [/undefined/, /\[object/, /NaN/, /\{"/, /^\s*$/];
 
@@ -11,7 +14,7 @@ const LEAKS = [/undefined/, /\[object/, /NaN/, /\{"/, /^\s*$/];
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)+$/;
 
 /** The internal ids an entry declares (counters, resources, pools, saved values, behaviours, effect keys, modes, creature kinds) and its display labels. */
-function idsAndLabels(file: CatalogFile): { ids: Set<string>; labels: Set<string> } {
+function idsAndLabels(file: EntryFile): { ids: Set<string>; labels: Set<string> } {
   const ids = new Set<string>();
   const labels = new Set<string>();
   const visit = (value: unknown, key?: string): void => {
@@ -36,8 +39,8 @@ function idsAndLabels(file: CatalogFile): { ids: Set<string>; labels: Set<string
 
 const flatten = (lines: SummaryLine[]): SummaryLine[] => lines.flatMap(line => [line, ...flatten(line.children ?? [])]);
 
-describe('CE1 plain-words summary', () => {
-  it('summarizes every maintained behaviour without throwing, JSON or undefined', () => {
+describe('plain-words summary', () => {
+  it('summarizes every test catalog behaviour without throwing, JSON or undefined', () => {
     const problems: string[] = [];
     let rules = 0;
     for (const file of catalogFiles())
@@ -54,11 +57,11 @@ describe('CE1 plain-words summary', () => {
         for (const line of [...lines, ruleSentence(rule)])
           if (LEAKS.some(pattern => pattern.test(line))) problems.push(`${where}: "${line}"`);
       }
-    expect(rules).toBeGreaterThan(2000);
+    expect(rules).toBeGreaterThan(Object.keys(STEPS).length);
     expect(problems).toEqual([]);
   });
 
-  it('words every maintained step with its own sentence, not just the step name', () => {
+  it('words every step of the test catalogs (every step type) with its own sentence, not just the step name', () => {
     const fallbacks = new Map<string, string>();
     for (const file of catalogFiles())
       for (const { rule } of rulesOf(file))
@@ -96,7 +99,7 @@ describe('CE1 plain-words summary', () => {
       '  1. Use it once (1 use per long rest).', '  2. Spend 1 “Favor”.', '  3. Set “Element” to ice.', '  4. Remove an effect.']);
   });
 
-  it('reads amounts with their nouns in the right number, and names the character who changes first (task CE7)', () => {
+  it('reads amounts with their nouns in the right number, and names the character who changes first', () => {
     const automation = { rules: [{ id: 'decl', trigger: { type: 'passive' }, steps: [
       { type: 'counter', id: 'uses', max: 2, per: 'rest' }, { type: 'bindPool', id: 'pool', pool: 'favor', access: 'write' }] }] };
     const names = summaryNames(automation);
@@ -136,7 +139,7 @@ describe('CE1 plain-words summary', () => {
     expect(summaryLines(rule)).toEqual(['Before you make an attack roll, you may choose to:', '  1. Spend 1 Hope.', '  2. Add 1d6 to the roll.']);
     expect(ruleSentence(rule)).toBe('Before you make an attack roll, you may choose to: Spend 1 Hope. Add 1d6 to the roll.');
     expect(summarizeRule({ ...rule, condition: { expr: 'results.x' } }).condition).toBe('only if an earlier step\'s result');
-    // Task CE2: a formula with a pattern reads in words, a short custom one is quoted.
+    // A formula with a pattern reads in words, a short custom one is quoted.
     expect(summarizeRule({ ...rule, condition: { expr: 'actor.tier >= 2 && !hasEffect("Wolf Form")' } }).condition)
       .toBe('only if your tier is at least 2 and you do not hold “Wolf Form”');
     expect(summarizeRule({ ...rule, condition: { expr: 'min(1, 2) > 0' } }).condition).toBe('only if the formula “min(1, 2) > 0”');
@@ -144,9 +147,8 @@ describe('CE1 plain-words summary', () => {
       .toBe('After an ally makes the roll of “Fireball”, you may choose to');
   });
 
-  const REPRESENTATIVE = ['ancestries/aetheris', 'ancestries/firbolg', 'ancestries/clank', 'armor/reservoir-plate', 'classes/brawler-martial-artist-foundation',
-    'classes/druid', 'consumables/boomberry', 'domain-cards/deathrun', 'domain-cards/wild-surge', 'domain-cards/vitality', 'items/airblade-charm',
-    'weapons/torch', 'communities/duneborne'];
+  const REPRESENTATIVE = ['ancestries/test-ancestry', 'ancestries/test-step-zoo-ancestry', 'classes/test-class-elemental-path-foundation',
+    'consumables/test-buff-draught', 'domain-cards/test-pool-card', 'domain-cards/test-step-zoo-card', 'items/test-step-zoo-item', 'weapons/test-linked-lantern'];
   it.each(REPRESENTATIVE)('summarizes %s', name => {
     const file = catalogFiles().find(item => `${item.category}/${item.stem}` === name)!;
     const text = rulesOf(file).filter(found => !found.nested).map(({ rule, automation }) => summaryLines(rule, { names: summaryNames(automation) }).join('\n')).join('\n\n');

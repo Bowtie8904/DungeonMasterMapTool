@@ -1,0 +1,115 @@
+{
+ "id": "test-spellcast-damage-card",
+ "name": "Test Spellcast Damage Card",
+ "cardType": "Spell",
+ "domain": "Codex",
+ "level": 2,
+ "recall": 1,
+ "text": "Spend 1 Hope to summon a test spirit. It attacks with a Spellcast Roll; on a success it deals d6 magic damage per point of your Spellcast trait and dissipates.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Spirit",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Spirit",
+       "name": "Test Spirit",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "One summoned test spirit."
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Spirit",
+     "chatButton": "Test Spirit",
+     "roll": "Test Spirit",
+     "reportTitle": "{source} - Test Spirit"
+    }
+   },
+   {
+    "id": "action-attack",
+    "label": "Test Spirit Attack",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "hasEffect(\"Test Spirit\")"
+      },
+      "unavailable": "No test spirit is summoned"
+     },
+     {
+      "type": "requestRoll",
+      "action": "attack",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test Spirit Attack",
+     "chatButton": "Test Spirit Attack",
+     "roll": "Test Spirit Attack",
+     "reportTitle": "{source} - Test Spirit Attack"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Test Spirit Damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Test Spellcast Damage Card:attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "damageType": "magic",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      },
+      "spellcastCount": true
+     },
+     {
+      "type": "removeEffect",
+      "key": "Test Spirit"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "hasEffect(\"Test Spirit\") && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Test Spirit Damage",
+     "roll": "Test Spirit Damage"
+    }
+   }
+  ]
+ }
+}

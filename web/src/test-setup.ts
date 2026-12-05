@@ -1,4 +1,6 @@
-// Task TX2c: every test reads the shared phrases from the shipped texts file, as the app reads them from the host.
+// Every test reads the shared phrases from the test texts (src/test/resources/test-catalogs/texts.json), never from the shipped
+// texts of the production catalogs, so a change of the shipped wording never breaks a test.
 import { installTextsFile } from './daggerheart/text-catalog-node';
+import { TEST_TEXTS_FILE } from './test-support/test-catalogs';
 
-installTextsFile();
+installTextsFile(TEST_TEXTS_FILE);

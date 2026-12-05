@@ -1,0 +1,17 @@
+{
+ "id": "test-two-handed-starter-weapon",
+ "name": "Test Two-Handed Starter Weapon",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d10",
+   "bonus": 0,
+   "type": "physical"
+  },
+  "burden": "Two-Handed"
+ },
+ "starter": true
+}

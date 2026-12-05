@@ -1,10 +1,12 @@
 package dmmt.remote;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.log.Log;
 import dmmt.service.HostSettingsAuthority;
 
 import java.io.IOException;
 import java.net.SocketTimeoutException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -373,7 +375,7 @@ public final class RemoteSessionServer implements AutoCloseable {
                         }
                         case WORKSPACE_STATE -> {
                             var query = RemoteWire.payload(message, RemoteProtocol.WorkspaceQuery.class);
-                            var unavailable = new java.util.concurrent.atomic.AtomicReference<RemoteFailure>();
+                            var unavailable = new AtomicReference<RemoteFailure>();
                             var state = onOwner(() -> {
                                 session.authorizeConnection(connectionLease);
                                 requireWorkspace();
@@ -394,7 +396,7 @@ public final class RemoteSessionServer implements AutoCloseable {
                         }
                         case WORKSPACE_EDIT -> {
                             var edit = RemoteWire.payload(message, RemoteWorkspaceAuthority.Request.class);
-                            Map<String, com.fasterxml.jackson.databind.JsonNode> replacements = new java.util.LinkedHashMap<>();
+                            Map<String, JsonNode> replacements = new LinkedHashMap<>();
                             for (var change : edit.changes()) {
                                 if (change.replacement() != null) {
                                     replacements.put(change.target(), change.replacement());

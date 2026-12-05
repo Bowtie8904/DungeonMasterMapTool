@@ -1,0 +1,23 @@
+{
+ "id": "test-shared-instructions-spells-card",
+ "name": "Test Shared Instructions Spells Card",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 3,
+ "recall": 1,
+ "text": "Choose one of the following test spells and make a Spellcast Roll; its shared instructions come before the spells.",
+ "spells": [
+  {
+   "name": "Test First Spell",
+   "text": "Deal 1d8 magic damage."
+  },
+  {
+   "name": "Test Second Spell",
+   "text": "Deal 1d10 magic damage."
+  },
+  {
+   "name": "Test Third Spell",
+   "text": "Deal 1d12 magic damage."
+  }
+ ]
+}

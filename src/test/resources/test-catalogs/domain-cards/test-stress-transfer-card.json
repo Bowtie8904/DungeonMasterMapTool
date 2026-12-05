@@ -1,0 +1,152 @@
+{
+ "id": "test-stress-transfer-card",
+ "name": "Test Stress Transfer Card",
+ "cardType": "Spell",
+ "domain": "Grace",
+ "level": 6,
+ "recall": 0,
+ "text": "Once per rest, an ally can move their marked Stress to you; you gain a Hope for each Stress received.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Stress Transfer Card",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "let",
+      "as": "reportAmount",
+      "value": 0
+     },
+     {
+      "type": "report",
+      "text": "Test text",
+      "values": {
+       "amount": {
+        "expr": "max(0, results.reportAmount)"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Stress Transfer Card",
+     "chatButton": "Test Stress Transfer Card",
+     "roll": "Test Stress Transfer Card",
+     "reportTitle": "Test Stress Transfer Card"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-transfer"
+     ]
+    }
+   },
+   {
+    "id": "action-use-claim-transfer",
+    "label": "Test label",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.stress.marked >= 1 && event.claim.source.tracks.stress.available >= 1"
+      },
+      "unavailable": "Test unavailable"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Test prompt",
+      "min": 1,
+      "max": {
+       "expr": "min(actor.tracks.stress.marked, event.claim.source.tracks.stress.available)"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Test unavailable"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "stress"
+      },
+      "operation": "clear",
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "stress"
+      },
+      "operation": "mark",
+      "amount": {
+       "expr": "results.amount"
+      },
+      "target": {
+       "expr": "event.claim.source"
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "track": "hope"
+      },
+      "operation": "gain",
+      "amount": {
+       "expr": "results.amount"
+      },
+      "target": {
+       "expr": "event.claim.source"
+      },
+      "as": "hope"
+     },
+     {
+      "type": "report",
+      "text": "Test: {amount} Stress moved from {from} to {to}; {to} gained {hope} Hope.",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       },
+       "from": {
+        "expr": "actor.name"
+       },
+       "to": {
+        "expr": "event.claim.source.name"
+       },
+       "hope": {
+        "expr": "results.hope"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test chatButton",
+     "reportTitle": "Test reportTitle"
+    }
+   }
+  ]
+ }
+}

@@ -21,7 +21,7 @@ import java.util.stream.StreamSupport;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Task C1: the catalog folder layout's naming, order, assembly and the conversion of old single files. */
+/** The catalog folder layout's naming, order, assembly and the conversion of old single files. */
 class CatalogFoldersTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     @TempDir Path temp;
@@ -67,7 +67,7 @@ class CatalogFoldersTest {
             files = list.map(path -> path.getFileName().toString()).sorted(String.CASE_INSENSITIVE_ORDER).toList();
         }
         assertEquals(List.of("_category.json", "_category_.json", "a_b_c.json", "con_.json", "Torch-2.json", "torch.json", "zz.json"), files);
-        assertEquals(MAPPER.readTree(text), LiveCatalogs.read(temp, "items"), "same fields, same entries in the same order");
+        assertEquals(MAPPER.readTree(text), TestCatalogs.read(temp, "items"), "same fields, same entries in the same order");
         assertEquals(text, Files.readString(temp.resolve("items.json" + CatalogFolders.LEGACY_BACKUP)), "the old file is kept");
         assertFalse(Files.exists(temp.resolve("items.json")));
         assertTrue(Files.readString(folder.resolve("zz.json")).contains("2.50"), "an entry keeps its own text");
@@ -135,22 +135,24 @@ class CatalogFoldersTest {
         }
     }
 
-    /** Task C1 equality: every maintained category served from its folder is a valid, complete combined envelope. */
+    /** Every category served from its folder (the test catalogs) is a valid, complete combined envelope. */
     @Test
-    void everyMaintainedCategoryIsServedAsOneCombinedEnvelope() throws Exception {
-        HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(LiveCatalogs.LIVE);
+    void everyCategoryIsServedAsOneCombinedEnvelope() throws Exception {
+        Path root = TestCatalogs.copyAll(temp.resolve("catalogs"));
+        HostCatalog.Snapshot snapshot = new HostCatalog().snapshot(root);
         assertEquals(CatalogFiles.CATEGORIES, snapshot.categories());
-        int entries = 0;
         for (String category : CatalogFiles.CATEGORIES) {
             JsonNode served = MAPPER.readTree(snapshot.bytes(category));
             assertEquals(snapshot.document(category), served, category);
             assertEquals(category, served.path("category").asText());
             assertEquals(2, served.path("version").asInt());
             assertFalse(served.has(CatalogFolders.ORDER));
-            assertEquals(CatalogFiles.read(LiveCatalogs.LIVE, category).revision(), snapshot.revision(category), category);
-            entries += served.path("entries").size();
+            assertEquals(CatalogFiles.read(root, category).revision(), snapshot.revision(category), category);
+            // Every entry file of the folder is served.
+            try (var files = Files.list(root.resolve(category))) {
+                long entryFiles = files.filter(path -> path.toString().endsWith(".json") && !path.getFileName().toString().equals("_category.json")).count();
+                assertEquals(entryFiles, served.path("entries").size(), category);
+            }
         }
-        // Catalog files are the source of truth (2026-12-04): entries are added; none of the 1,232 R3 shipped may go missing.
-        assertTrue(entries >= 1232, "entries: " + entries);
     }
 }

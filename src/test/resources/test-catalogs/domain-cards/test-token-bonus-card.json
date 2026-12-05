@@ -1,0 +1,82 @@
+{
+ "id": "test-token-bonus-card",
+ "name": "Test Token Bonus",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "Before an action roll, spend any number of test tokens for +1 each.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-tokens",
+      "label": "Test tokens",
+      "initial": 0,
+      "pool": "test-tokens",
+      "max": {
+       "expr": "max(0, actor.level)"
+      }
+     }
+    ]
+   },
+   {
+    "id": "option-tokens",
+    "label": "Spend test tokens",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "action",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestAmount",
+      "prompt": "Test tokens",
+      "min": 1,
+      "max": {
+       "expr": "resources[\"test-tokens\"]"
+      },
+      "maxLimit": 1000,
+      "as": "quantity",
+      "inline": true,
+      "costSuffix": " per token",
+      "bonusSuffix": " per token"
+     },
+     {
+      "type": "rollModifier",
+      "value": {
+       "expr": "results.quantity"
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "test-tokens"
+      },
+      "amount": {
+       "expr": "results.quantity"
+      }
+     }
+    ],
+    "texts": {
+     "option": "Spend test tokens for a bonus",
+     "name": "Test Token Bonus",
+     "applied": "Test Token Bonus - Spend test tokens"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "tokens"
+    }
+   }
+  ]
+ }
+}

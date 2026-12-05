@@ -1,0 +1,100 @@
+Cycle detected: Slice lighting -> \
+                Slice render -> \
+                Slice lighting\
+  1. Dependencies of Slice lighting\
+    - Method <dmmt.lighting.IndoorLighting.hasIndoorDarkness(dmmt.lighting.TimeOfDayPreset)> calls method <dmmt.render.PerformanceMode.indoorDarkness()> in (IndoorLighting.java:35)\
+    - Method <dmmt.lighting.IndoorLighting.daylightAt(double, double)> calls method <dmmt.render.PerformanceMode.daylightThroughOpenings()> in (IndoorLighting.java:45)\
+    - Method <dmmt.lighting.IndoorLighting.lightActive(dmmt.lighting.TimeOfDayPreset, double, double)> calls method <dmmt.render.PerformanceMode.indoorDarkness()> in (IndoorLighting.java:60)\
+    - Method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> calls method <dmmt.render.PerformanceMode.daylightThroughOpenings()> in (IndoorLighting.java:71)\
+  2. Dependencies of Slice render\
+    - Constructor <dmmt.render.BrightCorePass$BrightCoreKey.<init>(long, long, long, long, long, long, long, long, long, long, boolean, dmmt.lighting.TimeOfDayPreset, java.util.List)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
+    - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine, dmmt.render.RenderSettings)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
+    - Constructor <dmmt.render.LightingPass$EnvironmentKey.<init>(dmmt.render.CanvasMapRenderer$LightViewKey, dmmt.lighting.IndoorLighting, long, boolean, boolean)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Field <dmmt.render.BrightCorePass$BrightCoreKey.preset> has type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Field <dmmt.render.CanvasMapRenderer.lightingEngine> has type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
+    - Field <dmmt.render.LightBuffer.polygons> has generic type <java.util.Map<dmmt.lighting.VisibilityService$Polygon, dmmt.render.LightingPass$ScreenPolygon>> with type argument depending on <dmmt.lighting.VisibilityService$Polygon> in (LightBuffer.java:0)\
+    - Field <dmmt.render.LightingPass$EnvironmentKey.indoors> has type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.BrightCorePass$BrightCoreKey.preset()> has return type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.BrightCorePass.drawCores(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset, double, double, boolean, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.BrightCorePass.lightKeys(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset, boolean, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.LightingPass$EnvironmentKey.indoors()> has return type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.composeLightImages(dmmt.render.LightBuffer, dmmt.lighting.TimeOfDayPreset, double, double, boolean, double, int, int, boolean)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.ensureLightComposite(dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.lighting.TimeOfDayPreset, double, double)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.keyLights(long, dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.keyLights(long, dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.lightRasters(dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, double, int, int, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.lightRasters(dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, double, int, int, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.settingsKey(double, double, dmmt.lighting.IndoorLighting, boolean, double, dmmt.lighting.TimeOfDayPreset, double, double, double, double, dmmt.model.DmProject$CameraState, double)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.settingsKey(double, double, dmmt.lighting.IndoorLighting, boolean, double, dmmt.lighting.TimeOfDayPreset, double, double, double, double, dmmt.model.DmProject$CameraState, double)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    (87 further dependencies have been omitted...)
+Cycle detected: Slice lighting -> \
+                Slice service -> \
+                Slice render -> \
+                Slice lighting\
+  1. Dependencies of Slice lighting\
+    - Field <dmmt.lighting.LightingEngine.fogService> has type <dmmt.service.FogService> in (LightingEngine.java:0)\
+    - Constructor <dmmt.lighting.LightingEngine.<init>()> calls constructor <dmmt.service.FogService.<init>()> in (LightingEngine.java:25)\
+    - Method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> calls method <dmmt.service.RoomFillService.geometrySignature(dmmt.model.FogMask, java.util.List, java.util.List)> in (IndoorLighting.java:68)\
+    - Method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> calls method <dmmt.service.RoomFillService.buildBarrier(dmmt.model.FogMask, java.util.List, java.util.List)> in (IndoorLighting.java:83)\
+    - Method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> calls method <dmmt.service.RoomFillService.enclosedCells(dmmt.model.FogMask, java.util.BitSet)> in (IndoorLighting.java:84)\
+    - Method <dmmt.lighting.LightingEngine.update(dmmt.model.DmProject, boolean)> calls method <dmmt.service.FogService.ensureMask(dmmt.model.DmProject)> in (LightingEngine.java:87)\
+  2. Dependencies of Slice service\
+    - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
+    - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:56)\
+    - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:84)\
+    - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:824)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1043)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1288)\
+  3. Dependencies of Slice render\
+    - Constructor <dmmt.render.BrightCorePass$BrightCoreKey.<init>(long, long, long, long, long, long, long, long, long, long, boolean, dmmt.lighting.TimeOfDayPreset, java.util.List)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
+    - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine, dmmt.render.RenderSettings)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
+    - Constructor <dmmt.render.LightingPass$EnvironmentKey.<init>(dmmt.render.CanvasMapRenderer$LightViewKey, dmmt.lighting.IndoorLighting, long, boolean, boolean)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Field <dmmt.render.BrightCorePass$BrightCoreKey.preset> has type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Field <dmmt.render.CanvasMapRenderer.lightingEngine> has type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
+    - Field <dmmt.render.LightBuffer.polygons> has generic type <java.util.Map<dmmt.lighting.VisibilityService$Polygon, dmmt.render.LightingPass$ScreenPolygon>> with type argument depending on <dmmt.lighting.VisibilityService$Polygon> in (LightBuffer.java:0)\
+    - Field <dmmt.render.LightingPass$EnvironmentKey.indoors> has type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.BrightCorePass$BrightCoreKey.preset()> has return type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.BrightCorePass.drawCores(javafx.scene.canvas.GraphicsContext, dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset, double, double, boolean, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.BrightCorePass.lightKeys(dmmt.model.DmProject, dmmt.lighting.TimeOfDayPreset, boolean, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
+    - Method <dmmt.render.LightingPass$EnvironmentKey.indoors()> has return type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.composeLightImages(dmmt.render.LightBuffer, dmmt.lighting.TimeOfDayPreset, double, double, boolean, double, int, int, boolean)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.ensureLightComposite(dmmt.model.DmProject, double, double, dmmt.model.DmProject$CameraState, boolean, dmmt.lighting.TimeOfDayPreset, double, double)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.keyLights(long, dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.keyLights(long, dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, long, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.lightRasters(dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, double, int, int, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.lightRasters(dmmt.render.LightBuffer, java.util.List, [D, dmmt.lighting.TimeOfDayPreset, dmmt.lighting.IndoorLighting, double, int, int, double, double, dmmt.model.DmProject$CameraState)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.settingsKey(double, double, dmmt.lighting.IndoorLighting, boolean, double, dmmt.lighting.TimeOfDayPreset, double, double, double, double, dmmt.model.DmProject$CameraState, double)> has parameter of type <dmmt.lighting.IndoorLighting> in (LightingPass.java:0)\
+    - Method <dmmt.render.LightingPass.settingsKey(double, double, dmmt.lighting.IndoorLighting, boolean, double, dmmt.lighting.TimeOfDayPreset, double, double, double, double, dmmt.model.DmProject$CameraState, double)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (LightingPass.java:0)\
+    (87 further dependencies have been omitted...)
+Cycle detected: Slice render -> \
+                Slice service -> \
+                Slice render\
+  1. Dependencies of Slice render\
+    - Method <dmmt.render.TokenArt.storeImage(javafx.scene.image.Image)> calls method <dmmt.service.TokenAssets.store([B)> in (TokenArt.java:62)\
+    - Constructor <dmmt.render.ImagePyramidStore.<init>(java.nio.file.Path)> calls method <dmmt.service.WorkScheduler.shared()> in (ImagePyramidStore.java:85)\
+    - Constructor <dmmt.render.ImagePyramidStore.<init>(java.nio.file.Path)> calls method <dmmt.service.WorkScheduler.submit(dmmt.service.WorkScheduler$Kind, boolean, java.util.concurrent.Callable)> in (ImagePyramidStore.java:85)\
+    - Constructor <dmmt.render.ImagePyramidStore.<init>(java.nio.file.Path)> gets field <dmmt.service.WorkScheduler$Kind.IMAGE> in (ImagePyramidStore.java:85)\
+    - Method <dmmt.render.FogPass.fogDownsample()> calls method <dmmt.service.FogService.getCellsPerGrid()> in (FogPass.java:140)\
+    - Method <dmmt.render.FogPass.fogDownsample()> calls method <dmmt.service.FogService.minCellsPerGrid()> in (FogPass.java:140)\
+    - Method <dmmt.render.ImagePyramidStore.get(java.nio.file.Path)> calls method <dmmt.service.WorkScheduler.shared()> in (ImagePyramidStore.java:141)\
+    - Method <dmmt.render.ImagePyramidStore.get(java.nio.file.Path)> calls method <dmmt.service.WorkScheduler.submit(dmmt.service.WorkScheduler$Kind, boolean, java.util.concurrent.Callable)> in (ImagePyramidStore.java:141)\
+    - Method <dmmt.render.ImagePyramidStore.get(java.nio.file.Path)> gets field <dmmt.service.WorkScheduler$Kind.IMAGE> in (ImagePyramidStore.java:141)\
+    - Method <dmmt.render.FogPass.fogSoftRadius(int)> calls method <dmmt.service.FogService.getCellsPerGrid()> in (FogPass.java:146)\
+    - Method <dmmt.render.ImagePyramidBuilder.build(java.nio.file.Path, java.nio.file.Path)> calls method <dmmt.service.WorkScheduler.run(dmmt.service.WorkScheduler$Kind, dmmt.service.WorkScheduler$IoCallable)> in (ImagePyramidBuilder.java:218)\
+    - Method <dmmt.render.ImagePyramidBuilder.build(java.nio.file.Path, java.nio.file.Path)> calls method <dmmt.service.WorkScheduler.shared()> in (ImagePyramidBuilder.java:218)\
+    - Method <dmmt.render.ImagePyramidBuilder.build(java.nio.file.Path, java.nio.file.Path)> gets field <dmmt.service.WorkScheduler$Kind.IMAGE> in (ImagePyramidBuilder.java:218)\
+    - Method <dmmt.render.ImagePyramidStore.schedulePyramid(java.nio.file.Path, dmmt.render.ImagePyramidStore$MapImage)> calls method <dmmt.service.WorkScheduler.shared()> in (ImagePyramidStore.java:261)\
+    - Method <dmmt.render.ImagePyramidStore.schedulePyramid(java.nio.file.Path, dmmt.render.ImagePyramidStore$MapImage)> calls method <dmmt.service.WorkScheduler.submit(dmmt.service.WorkScheduler$Kind, boolean, java.util.concurrent.Callable)> in (ImagePyramidStore.java:261)\
+    - Method <dmmt.render.ImagePyramidStore.schedulePyramid(java.nio.file.Path, dmmt.render.ImagePyramidStore$MapImage)> gets field <dmmt.service.WorkScheduler$Kind.IMAGE> in (ImagePyramidStore.java:261)\
+    - Method <dmmt.render.ImagePyramidStore.prepareProject(dmmt.model.DmProject, java.nio.file.Path, dmmt.render.ImagePyramidStore$Viewport, dmmt.render.ImagePyramidStore$Viewport, boolean, java.util.function.BooleanSupplier)> calls method <dmmt.service.WorkScheduler.run(dmmt.service.WorkScheduler$Kind, dmmt.service.WorkScheduler$IoCallable)> in (ImagePyramidStore.java:593)\
+    - Method <dmmt.render.ImagePyramidStore.prepareProject(dmmt.model.DmProject, java.nio.file.Path, dmmt.render.ImagePyramidStore$Viewport, dmmt.render.ImagePyramidStore$Viewport, boolean, java.util.function.BooleanSupplier)> calls method <dmmt.service.WorkScheduler.shared()> in (ImagePyramidStore.java:593)\
+    - Method <dmmt.render.ImagePyramidStore.prepareProject(dmmt.model.DmProject, java.nio.file.Path, dmmt.render.ImagePyramidStore$Viewport, dmmt.render.ImagePyramidStore$Viewport, boolean, java.util.function.BooleanSupplier)> gets field <dmmt.service.WorkScheduler$Kind.IMAGE> in (ImagePyramidStore.java:593)\
+  2. Dependencies of Slice service\
+    - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
+    - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:56)\
+    - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:84)\
+    - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:824)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1043)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1288)

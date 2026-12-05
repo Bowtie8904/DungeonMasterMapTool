@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.text.TextCatalog;
+import dmmt.service.JsonMappers;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -24,11 +26,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 /**
- * The catalog folder layout (task C1): one folder per category with one file per entry.
+ * The catalog folder layout: one folder per category with one file per entry.
  *
  * <pre>
  *   &lt;catalog root&gt;/&lt;category&gt;/_category.json   optional: the envelope fields and "order"
@@ -41,7 +44,7 @@ import java.util.regex.Pattern;
  * unlisted entry file by name, case-insensitively, then exactly. A new entry file's stem comes from its id ({@link #stem}).
  * An old single file is converted to its folder on first read, with a backup ({@link #convertLegacy}); when a folder and a
  * single file of the same category both exist, the folder wins and the file is reported, never read. The Node tooling
- * implements the same rules (web/src/automation-v2/catalog-folders.ts); both are pinned by the shared fixture
+ * implements the same rules (web/src/automation/catalog-folders.ts); both are pinned by the shared fixture
  * {@code src/test/resources/daggerheart/catalog-entry-file-names.json}.
  */
 final class CatalogFolders {
@@ -55,7 +58,7 @@ final class CatalogFolders {
     private static final Pattern UNSAFE = Pattern.compile("[^A-Za-z0-9_-]");
     private static final Pattern RESERVED = Pattern.compile("(?i)con|prn|aux|nul|com[0-9]|lpt[0-9]");
     private static final int MAX_STEM = 100;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final ObjectReader STRICT = MAPPER.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final Logger LOG = Logger.getLogger(CatalogFolders.class.getName());
     private static final Map<String, String> LABELS = Map.of("ancestries", "Ancestries", "armor", "Armor", "classes", "Classes",
@@ -65,7 +68,7 @@ final class CatalogFolders {
     private CatalogFolders() { }
 
     /**
-     * A category name a folder or old single file may have. Task TX2a: not {@code texts}, whose {@code texts.json} at the catalog
+     * A category name a folder or old single file may have; not {@code texts}, whose {@code texts.json} at the catalog
      * root is the shared texts file (TextCatalog).
      */
     static boolean isCategoryName(String name) {
@@ -337,8 +340,9 @@ final class CatalogFolders {
         if (!Files.exists(path)) return;
         try (var files = Files.walk(path)) {
             for (Path item : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(item);
-        } catch (IOException ignored) {
+        } catch (IOException e) {
             // A leftover hidden staging folder is never read as a category.
+            LOG.log(Level.FINE, "Could not delete " + path, e);
         }
     }
 }

@@ -1,7 +1,7 @@
 {
- "description": "G3c cross-actor transfers. `converted` is the v2 automation the converter produces for Share the Burden (asserted by g3c-transfer.test.ts); `cases` hold the claim batches the claimant's sheet sends for it. OnlineSessionServerTest runs v1's claimActionBenefit and these batches through the real host and compares the sheets.",
+ "description": "Cross-actor transfers. `converted` is the automation of the test card Test Stress Transfer Card (src/test/resources/test-catalogs; asserted by claim-transfers.test.ts); `cases` hold the claim batches the claimant's sheet sends for it. Rewrite with UPDATE_CLAIM_TRANSFERS_FIXTURE=1.",
  "converted": {
-  "id": "share-the-burden",
+  "id": "test-stress-transfer-card",
   "automation": {
    "rules": [
     {
@@ -20,7 +20,7 @@
     },
     {
      "id": "action-use",
-     "label": "Share the Burden",
+     "label": "Test Stress Transfer Card",
      "trigger": {
       "type": "action"
      },
@@ -36,7 +36,7 @@
       },
       {
        "type": "report",
-       "text": "One willing creature within Melee range can transfer marked Stress to you. Gain 1 Hope for each Stress received.",
+       "text": "Test text",
        "values": {
         "amount": {
          "expr": "max(0, results.reportAmount)"
@@ -45,10 +45,10 @@
       }
      ],
      "texts": {
-      "button": "Share the Burden",
-      "chatButton": "Share the Burden",
-      "roll": "Share the Burden",
-      "reportTitle": "Share the Burden"
+      "button": "Test Stress Transfer Card",
+      "chatButton": "Test Stress Transfer Card",
+      "roll": "Test Stress Transfer Card",
+      "reportTitle": "Test Stress Transfer Card"
      },
      "invite": {
       "rules": [
@@ -58,7 +58,7 @@
     },
     {
      "id": "action-use-claim-transfer",
-     "label": "Transfer Stress",
+     "label": "Test label",
      "trigger": {
       "type": "claim",
       "exclusive": true
@@ -69,18 +69,18 @@
        "when": {
         "expr": "actor.tracks.stress.marked >= 1 && event.claim.source.tracks.stress.available >= 1"
        },
-       "unavailable": "There is no Stress to transfer."
+       "unavailable": "Test unavailable"
       },
       {
        "type": "requestAmount",
-       "prompt": "Stress to transfer",
+       "prompt": "Test prompt",
        "min": 1,
        "max": {
         "expr": "min(actor.tracks.stress.marked, event.claim.source.tracks.stress.available)"
        },
        "maxLimit": 1000,
        "as": "amount",
-       "unavailable": "Stress to transfer: not enough available"
+       "unavailable": "Test unavailable"
       },
       {
        "type": "change",
@@ -121,7 +121,7 @@
       },
       {
        "type": "report",
-       "text": "Transferred {amount} Stress from {from} to {to}; {to} gained {hope} Hope.",
+       "text": "Test: {amount} Stress moved from {from} to {to}; {to} gained {hope} Hope.",
        "values": {
         "amount": {
          "expr": "results.amount"
@@ -139,8 +139,8 @@
       }
      ],
      "texts": {
-      "chatButton": "Transfer Stress",
-      "reportTitle": "Transfer Stress"
+      "chatButton": "Test chatButton",
+      "reportTitle": "Test reportTitle"
      }
     }
    ]
@@ -148,7 +148,7 @@
  },
  "cases": [
   {
-   "name": "share-the-burden",
+   "name": "stress-transfer",
    "claimant": {
     "hope": 2,
     "stress": 3
@@ -168,15 +168,15 @@
     "version": 1,
     "actorId": "ally",
     "source": {
-     "key": "claim:caster:burden-v2",
-     "name": "Share the Burden"
+     "key": "claim:caster:transfer",
+     "name": "Test Stress Transfer Card"
     },
     "rule": "action-use-claim-transfer",
     "sources": {
-     "claim:caster:burden-v2": {
+     "claim:caster:transfer": {
       "expected": null,
       "kind": "card",
-      "name": "Share the Burden"
+      "name": "Test Stress Transfer Card"
      }
     },
     "operations": [
@@ -224,9 +224,9 @@
      },
      {
       "type": "report",
-      "source": "claim:caster:burden-v2",
-      "text": "Transferred 2 Stress from Ally to Caster; Caster gained 2 Hope.",
-      "template": "Transferred {amount} Stress from {from} to {to}; {to} gained {hope} Hope.",
+      "source": "claim:caster:transfer",
+      "text": "Test: 2 Stress moved from Ally to Caster; Caster gained 2 Hope.",
+      "template": "Test: {amount} Stress moved from {from} to {to}; {to} gained {hope} Hope.",
       "values": {
        "amount": "2",
        "from": "Ally",
@@ -238,18 +238,18 @@
       }
      }
     ],
-    "label": "Transfer Stress",
+    "label": "Test label",
     "reports": [
      {
-      "title": "Transfer Stress",
+      "title": "Test reportTitle",
       "lines": [
-       "cleared 2 Stress",
-       "Caster: marked 2 Stress",
-       "Caster: gained 2 Hope",
-       "Transferred 2 Stress from Ally to Caster; Caster gained 2 Hope."
+       "report.clear 2 track.stress.many",
+       "report.otherActor Caster report.mark 2 track.stress.many",
+       "report.otherActor Caster report.gain 2 track.hope.many",
+       "Test: 2 Stress moved from Ally to Caster; Caster gained 2 Hope."
       ],
       "rollSource": {
-       "name": "Transfer Stress",
+       "name": "Test label",
        "text": "",
        "source": ""
       }
@@ -262,11 +262,11 @@
      },
      "benefit": "action-use-claim-transfer"
     },
-    "requestId": "claim-share-the-burden-0"
+    "requestId": "claim-stress-transfer-0"
    }
   },
   {
-   "name": "share-the-burden-hope-capped",
+   "name": "stress-transfer-hope-capped",
    "claimant": {
     "hope": 2,
     "stress": 3
@@ -286,15 +286,15 @@
     "version": 1,
     "actorId": "ally",
     "source": {
-     "key": "claim:caster:burden-v2",
-     "name": "Share the Burden"
+     "key": "claim:caster:transfer",
+     "name": "Test Stress Transfer Card"
     },
     "rule": "action-use-claim-transfer",
     "sources": {
-     "claim:caster:burden-v2": {
+     "claim:caster:transfer": {
       "expected": null,
       "kind": "card",
-      "name": "Share the Burden"
+      "name": "Test Stress Transfer Card"
      }
     },
     "operations": [
@@ -342,9 +342,9 @@
      },
      {
       "type": "report",
-      "source": "claim:caster:burden-v2",
-      "text": "Transferred 2 Stress from Ally to Caster; Caster gained 1 Hope.",
-      "template": "Transferred {amount} Stress from {from} to {to}; {to} gained {hope} Hope.",
+      "source": "claim:caster:transfer",
+      "text": "Test: 2 Stress moved from Ally to Caster; Caster gained 1 Hope.",
+      "template": "Test: {amount} Stress moved from {from} to {to}; {to} gained {hope} Hope.",
       "values": {
        "amount": "2",
        "from": "Ally",
@@ -356,18 +356,18 @@
       }
      }
     ],
-    "label": "Transfer Stress",
+    "label": "Test label",
     "reports": [
      {
-      "title": "Transfer Stress",
+      "title": "Test reportTitle",
       "lines": [
-       "cleared 2 Stress",
-       "Caster: marked 2 Stress",
-       "Caster: gained 1 Hope",
-       "Transferred 2 Stress from Ally to Caster; Caster gained 1 Hope."
+       "report.clear 2 track.stress.many",
+       "report.otherActor Caster report.mark 2 track.stress.many",
+       "report.otherActor Caster report.gain 1 track.hope.one",
+       "Test: 2 Stress moved from Ally to Caster; Caster gained 1 Hope."
       ],
       "rollSource": {
-       "name": "Transfer Stress",
+       "name": "Test label",
        "text": "",
        "source": ""
       }
@@ -380,7 +380,7 @@
      },
      "benefit": "action-use-claim-transfer"
     },
-    "requestId": "claim-share-the-burden-hope-capped-0"
+    "requestId": "claim-stress-transfer-hope-capped-0"
    }
   }
  ]

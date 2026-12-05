@@ -62,7 +62,7 @@ class MoveValidatorTest {
     }
 
     @Test
-    void v1AndConvertedV2EffectsBlockMovementTheSame() throws Exception {
+    void legacyAndRuleBasedEffectsBlockMovementTheSame() throws Exception {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         com.fasterxml.jackson.databind.JsonNode fixture;
         try (var in = MoveValidatorTest.class.getResourceAsStream("/daggerheart/automation-v2/g3f-token-parity.json")) {
@@ -76,7 +76,7 @@ class MoveValidatorTest {
         assertNull(blockReason(plain.path("v1")));
         assertNull(blockReason(instance(plain.path("v2"))));
 
-        // One blocking effect among others, and a v2 effect that blocks only through its own marker step.
+        // One blocking effect among others, and an effect that blocks only through its own marker step.
         var sheet = mapper.createObjectNode();
         var effects = sheet.putArray("effects");
         effects.add(instance(plain.path("v2")));
@@ -87,7 +87,7 @@ class MoveValidatorTest {
     }
 
     @Test
-    void anInvalidOrUnmarkedV2EffectDoesNotBlock() throws Exception {
+    void anInvalidOrUnmarkedEffectDoesNotBlock() throws Exception {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         var unmarked = instance(mapper.readTree("""
                 {"key":"Glow","name":"Glow","kind":"buff","automation":{"rules":[{"id":"mod","trigger":{"type":"passive"},

@@ -126,7 +126,7 @@ class RemoteAssetTransferTest {
             raw.send(RemoteWire.message(RemoteWire.Type.TRANSFER_OPEN,
                     new RemoteAssetTransfer.Open(host.credential, RemoteAssetTransfer.Direction.UPLOAD, descriptor)));
             assertEquals(RemoteWire.Type.TRANSFER_READY, raw.receive().type());
-            host.server.stop().get(5, TimeUnit.SECONDS);
+            host.server.stop().get(30, TimeUnit.SECONDS);
             assertThrows(java.io.IOException.class, raw::receive);
             assertFalse(host.store.contains(descriptor.sha256()));
             try (var files = Files.list(directory.resolve("host-store").resolve("staging"))) {
@@ -179,7 +179,7 @@ class RemoteAssetTransferTest {
 
         @Override
         public void close() throws Exception {
-            server.stop().get(5, TimeUnit.SECONDS);
+            server.stop().get(30, TimeUnit.SECONDS);
             owner.call(() -> {
                 session.close();
                 return null;

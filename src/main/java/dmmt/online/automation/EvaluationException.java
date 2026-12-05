@@ -2,7 +2,7 @@ package dmmt.online.automation;
 
 /**
  * A runtime evaluation failure with a stable code, mirroring {@code EvaluationError} in
- * web/src/automation-v2/evaluate.ts. The message carries the 1-based column when the failing node is known. Codes are
+ * web/src/automation/evaluate.ts. The message carries the 1-based column when the failing node is known. Codes are
  * the TypeScript ones ({@code expression}, {@code reference}, {@code type}, {@code value}, {@code range},
  * {@code number}, {@code limit}, {@code arity}, {@code function}) plus {@code unsupported} for expressions outside the
  * host evaluation subset (see {@link HostSubset}).

@@ -2,6 +2,7 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import java.util.Locale;
 import java.util.Set;
 
 /** Session-only world-space annotation. Distances are expressed in map grid tiles, not system-specific feet/metres. */
@@ -49,12 +50,12 @@ public record OnlineMeasurement(String id, String ownerId, String kind, double x
     public String label(double pixelsPerCell) {
         double p = Math.max(0.01, pixelsPerCell);
         double length = Math.hypot(x2 - x1, y2 - y1) / p;
-        String range = daggerheartRange(Double.parseDouble(String.format(java.util.Locale.ROOT, "%.1f", length)));
+        String range = daggerheartRange(Double.parseDouble(String.format(Locale.ROOT, "%.1f", length)));
         if ("rect".equals(kind)) {
-            return String.format(java.util.Locale.ROOT, "%.1f x %.1f tiles \u00B7 %s", Math.abs(x2 - x1) / p,
+            return String.format(Locale.ROOT, "%.1f x %.1f tiles \u00B7 %s", Math.abs(x2 - x1) / p,
                     Math.abs(y2 - y1) / p, range);
         }
-        return String.format(java.util.Locale.ROOT, "%s%.1f tiles \u00B7 %s", "radius".equals(kind) ? "r = " : "",
+        return String.format(Locale.ROOT, "%s%.1f tiles \u00B7 %s", "radius".equals(kind) ? "r = " : "",
                 length, range);
     }
 

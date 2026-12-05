@@ -1,0 +1,49 @@
+{
+ "id": "test-countdown-card",
+ "name": "Test Countdown Card",
+ "cardType": "Spell",
+ "domain": "Valor",
+ "level": 4,
+ "recall": 1,
+ "text": "Mark a Stress to start a countdown named after you.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Countdown Card",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "startCountdown",
+      "name": "Test Countdown of {actor}",
+      "values": {
+       "actor": {
+        "expr": "actor.name"
+       }
+      },
+      "start": 5
+     },
+     {
+      "type": "report",
+      "text": "Test: the countdown note."
+     }
+    ],
+    "texts": {
+     "button": "Test Countdown Card",
+     "chatButton": "Test Countdown Card",
+     "roll": "Test Countdown Card",
+     "reportTitle": "Test Countdown Card"
+    }
+   }
+  ]
+ }
+}

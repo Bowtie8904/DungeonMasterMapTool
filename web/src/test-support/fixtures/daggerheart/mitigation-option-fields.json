@@ -1,0 +1,1633 @@
+{
+ "fields": {
+  "automation": {
+   "rules": [
+    {
+     "id": "resources",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "resource",
+       "id": "tokens",
+       "label": "Charge tokens",
+       "initial": 0,
+       "pool": "tokens",
+       "max": 6
+      },
+      {
+       "type": "resource",
+       "id": "plain",
+       "label": "Plain",
+       "initial": 0,
+       "pool": "plain"
+      },
+      {
+       "type": "resource",
+       "id": "ward",
+       "label": "Ward power",
+       "initial": 1,
+       "pool": "ward"
+      }
+     ]
+    },
+    {
+     "id": "mitigation-report",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Echo {x}",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "armorMarked"
+      },
+      {
+       "type": "report",
+       "text": "Echo {{x}}: the attacker marks a {{Stress}}."
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Echo {{x}}"
+     }
+    },
+    {
+     "id": "mitigation-hope",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Divine",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "armorMarked"
+      },
+      {
+       "type": "change",
+       "resource": {
+        "track": "hope"
+       },
+       "operation": "gain",
+       "amount": 2,
+       "as": "hopeGained"
+      },
+      {
+       "type": "report",
+       "text": "Divine: gained {gained} Hope.",
+       "values": {
+        "gained": {
+         "expr": "results.hopeGained"
+        }
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Divine"
+     }
+    },
+    {
+     "id": "mitigation-fear",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Flicker",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "armorMarked"
+      },
+      {
+       "type": "damageGate",
+       "gate": "avoidsAll"
+      },
+      {
+       "type": "changeFear",
+       "operation": "gain",
+       "amount": 1
+      },
+      {
+       "type": "change",
+       "resource": {
+        "track": "hope"
+       },
+       "operation": "gain",
+       "amount": 1,
+       "as": "hopeGained"
+      },
+      {
+       "type": "report",
+       "text": "Flicker: gained {gained} Hope.",
+       "values": {
+        "gained": {
+         "expr": "results.hopeGained"
+        }
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Flicker"
+     }
+    },
+    {
+     "id": "mitigation-bulky",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Bulky",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "finalSevere"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "markStress",
+       "amount": 2
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Bulky"
+     }
+    },
+    {
+     "id": "mitigation-rise",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Rise",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "markingHp"
+      },
+      {
+       "type": "damageGate",
+       "gate": "marksHp"
+      },
+      {
+       "type": "change",
+       "resource": {
+        "track": "stress"
+       },
+       "operation": "clear",
+       "amount": 2,
+       "as": "stressCleared"
+      },
+      {
+       "type": "report",
+       "text": "{source}: cleared {cleared} Stress.",
+       "values": {
+        "cleared": {
+         "expr": "results.stressCleared"
+        }
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Rise"
+     }
+    },
+    {
+     "id": "mitigation-charge",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Charge",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.damage.type == \"magic\""
+       },
+       "unavailable": "Magic damage only"
+      },
+      {
+       "type": "damageGate",
+       "gate": "markingHp"
+      },
+      {
+       "type": "branch",
+       "condition": {
+        "expr": "event.damage.markedHp > 0"
+       },
+       "then": [
+        {
+         "type": "change",
+         "resource": {
+          "resource": "tokens"
+         },
+         "operation": "gain",
+         "amount": {
+          "expr": "event.damage.markedHp * 2"
+         },
+         "as": "tokens"
+        },
+        {
+         "type": "report",
+         "text": "{source}: gained {tokens} {noun}.",
+         "values": {
+          "tokens": {
+           "expr": "results.tokens"
+          },
+          "noun": {
+           "expr": "results.tokens == 1 ? \"Charge token\" : \"Charge tokens\""
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Charge"
+     }
+    },
+    {
+     "id": "mitigation-plain",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "label": "Plain",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": 1
+      },
+      {
+       "type": "branch",
+       "condition": {
+        "expr": "event.damage.markedHp > 0"
+       },
+       "then": [
+        {
+         "type": "change",
+         "resource": {
+          "resource": "plain"
+         },
+         "operation": "gain",
+         "amount": 3,
+         "as": "tokens"
+        },
+        {
+         "type": "report",
+         "text": "{source}: gained {tokens} Plain.",
+         "values": {
+          "tokens": {
+           "expr": "results.tokens"
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Plain"
+     }
+    },
+    {
+     "id": "mitigation-recover",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Recover",
+     "steps": [
+      {
+       "type": "choose",
+       "prompt": "Recovery (automatic on Severe damage)",
+       "min": 1,
+       "max": 1,
+       "as": "recovery",
+       "options": [
+        {
+         "id": "hope",
+         "label": "Gain 1 Hope"
+        },
+        {
+         "id": "stress",
+         "label": "Clear 1 Stress"
+        }
+       ],
+       "inline": {
+        "default": {
+         "expr": "actor.tracks.hope.current < actor.tracks.hope.max ? \"hope\" : \"stress\""
+        },
+        "ariaLabel": "Recovery choice"
+       }
+      },
+      {
+       "type": "damageGate",
+       "gate": "severity",
+       "severity": [
+        "severe",
+        "massive"
+       ]
+      },
+      {
+       "type": "damageGate",
+       "gate": "finalSevere"
+      },
+      {
+       "type": "branch",
+       "condition": {
+        "expr": "contains(results.recovery, \"stress\")"
+       },
+       "then": [
+        {
+         "type": "change",
+         "resource": {
+          "track": "stress"
+         },
+         "operation": "clear",
+         "amount": 1,
+         "as": "cleared"
+        },
+        {
+         "type": "report",
+         "text": "Recover: cleared {amount} Stress.",
+         "values": {
+          "amount": {
+           "expr": "results.cleared"
+          }
+         }
+        }
+       ],
+       "else": [
+        {
+         "type": "change",
+         "resource": {
+          "track": "hope"
+         },
+         "operation": "gain",
+         "amount": 1,
+         "as": "gained"
+        },
+        {
+         "type": "report",
+         "text": "Recover: gained {amount} Hope.",
+         "values": {
+          "amount": {
+           "expr": "results.gained"
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Recover"
+     }
+    },
+    {
+     "id": "mitigation-retaliate",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Retaliate",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageGate",
+       "gate": "markingHp"
+      },
+      {
+       "type": "report",
+       "text": "Retaliate: the attacker marks {hp} HP.",
+       "values": {
+        "hp": {
+         "expr": "event.damage.markedHp"
+        }
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Retaliate"
+     }
+    },
+    {
+     "id": "mitigation-vengeance",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Vengeance",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageGate",
+       "gate": "markingHp"
+      },
+      {
+       "type": "damageGate",
+       "gate": "marksHp"
+      },
+      {
+       "type": "roll",
+       "dice": {
+        "count": {
+         "expr": "event.damage.markedHp"
+        },
+        "sides": {
+         "expr": "actor.level >= 5 ? 8 : 6"
+        }
+       },
+       "as": "vengeanceRoll"
+      },
+      {
+       "type": "forEach",
+       "collection": {
+        "expr": "results.vengeanceRoll.dice"
+       },
+       "item": "die",
+       "maxIterations": 1000,
+       "steps": [],
+       "collect": {
+        "expr": "locals.die.face"
+       },
+       "as": "vengeanceFaces"
+      },
+      {
+       "type": "forEach",
+       "collection": {
+        "expr": "results.vengeanceRoll.dice"
+       },
+       "item": "die",
+       "maxIterations": 1000,
+       "steps": [],
+       "collect": {
+        "expr": "locals.die.face >= 4 ? 1 : 0"
+       },
+       "as": "vengeanceHits"
+      },
+      {
+       "type": "report",
+       "text": "Vengeance: rolled {hp}d{sides} [{faces}] for {hp} HP marked; the attacker marks {hits} HP (one per 4+).",
+       "values": {
+        "hp": {
+         "expr": "event.damage.markedHp"
+        },
+        "sides": {
+         "expr": "actor.level >= 5 ? 8 : 6"
+        },
+        "faces": {
+         "expr": "results.vengeanceFaces"
+        },
+        "hits": {
+         "expr": "sum(results.vengeanceHits)"
+        }
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Vengeance"
+     }
+    },
+    {
+     "id": "mitigation-swarm",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Swarm",
+     "steps": [
+      {
+       "type": "requestAmount",
+       "prompt": "How many to spend",
+       "min": 1,
+       "max": 20,
+       "as": "quantity",
+       "inline": true,
+       "costSuffix": " each"
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "resource": "plain"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageDice",
+       "dice": {
+        "count": {
+         "expr": "results.quantity"
+        },
+        "sides": 8
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Swarm"
+     }
+    },
+    {
+     "id": "mitigation-scale",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Scale",
+     "steps": [
+      {
+       "type": "requestAmount",
+       "prompt": "How many to spend",
+       "min": 1,
+       "max": 20,
+       "as": "quantity",
+       "inline": true,
+       "costSuffix": " each"
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": 1
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "reduce",
+       "amount": 2
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Scale"
+     }
+    },
+    {
+     "id": "mitigation-severe",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Severe scale",
+     "steps": [
+      {
+       "type": "requestAmount",
+       "prompt": "How many to spend",
+       "min": 1,
+       "max": 20,
+       "as": "quantity",
+       "inline": true,
+       "costSuffix": " each"
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageGate",
+       "gate": "armorMarked"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "severity",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Severe scale"
+     }
+    },
+    {
+     "id": "mitigation-ward",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Ward",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageDice",
+       "dice": {
+        "count": 1,
+        "sides": 8
+       },
+       "post": true,
+       "as": "dice"
+      },
+      {
+       "type": "branch",
+       "condition": {
+        "expr": "contains(results.dice.faces, 8)"
+       },
+       "then": [
+        {
+         "type": "change",
+         "resource": {
+          "resource": "ward"
+         },
+         "operation": "clear",
+         "amount": "all"
+        },
+        {
+         "type": "report",
+         "text": "Ward: every Ward die spent."
+        }
+       ]
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Ward"
+     }
+    },
+    {
+     "id": "mitigation-domain",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Domain",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "loadoutCount(\"Splendor\") >= 2"
+       },
+       "unavailable": "Requires more matching domain cards in the active loadout"
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": {
+        "expr": "event.damage.markedHp"
+       }
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "replaceHp"
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Domain"
+     }
+    },
+    {
+     "id": "mitigation-hidden",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "label": "Hidden",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "armorMarked"
+      },
+      {
+       "type": "damageDice",
+       "dice": {
+        "count": {
+         "expr": "actor.base.proficiency"
+        },
+        "sides": 6
+       },
+       "success": 6,
+       "hidden": true
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "saveArmor",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Hidden"
+     }
+    },
+    {
+     "id": "mitigation-zeroes",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Zeroes",
+     "steps": [],
+     "texts": {
+      "name": "{source}",
+      "option": "Zeroes"
+     }
+    }
+   ]
+  },
+  "pools": [
+   "tokens",
+   "plain",
+   "ward"
+  ]
+ },
+ "fieldsOnArmor": {
+  "automation": {
+   "rules": [
+    {
+     "id": "resources",
+     "trigger": {
+      "type": "passive"
+     },
+     "steps": [
+      {
+       "type": "resource",
+       "id": "tokens",
+       "label": "Charge tokens",
+       "initial": 0,
+       "pool": "tokens",
+       "max": 6
+      },
+      {
+       "type": "resource",
+       "id": "plain",
+       "label": "Plain",
+       "initial": 0,
+       "pool": "plain"
+      },
+      {
+       "type": "resource",
+       "id": "ward",
+       "label": "Ward power",
+       "initial": 1,
+       "pool": "ward"
+      }
+     ]
+    },
+    {
+     "id": "mitigation-report",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Echo {x}",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "armorMarked"
+      },
+      {
+       "type": "report",
+       "text": "Echo {{x}}: the attacker marks a {{Stress}}."
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Echo {{x}}"
+     }
+    },
+    {
+     "id": "mitigation-hope",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Divine",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "armorMarked"
+      },
+      {
+       "type": "change",
+       "resource": {
+        "track": "hope"
+       },
+       "operation": "gain",
+       "amount": 2,
+       "as": "hopeGained"
+      },
+      {
+       "type": "report",
+       "text": "Divine: gained {gained} Hope.",
+       "values": {
+        "gained": {
+         "expr": "results.hopeGained"
+        }
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Divine"
+     }
+    },
+    {
+     "id": "mitigation-fear",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Flicker",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "armorMarked"
+      },
+      {
+       "type": "damageGate",
+       "gate": "avoidsAll"
+      },
+      {
+       "type": "changeFear",
+       "operation": "gain",
+       "amount": 1
+      },
+      {
+       "type": "change",
+       "resource": {
+        "track": "hope"
+       },
+       "operation": "gain",
+       "amount": 1,
+       "as": "hopeGained"
+      },
+      {
+       "type": "report",
+       "text": "Flicker: gained {gained} Hope.",
+       "values": {
+        "gained": {
+         "expr": "results.hopeGained"
+        }
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Flicker"
+     }
+    },
+    {
+     "id": "mitigation-bulky",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Bulky",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "finalSevere"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "markStress",
+       "amount": 2
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Bulky"
+     }
+    },
+    {
+     "id": "mitigation-rise",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Rise",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "markingHp"
+      },
+      {
+       "type": "damageGate",
+       "gate": "marksHp"
+      },
+      {
+       "type": "change",
+       "resource": {
+        "track": "stress"
+       },
+       "operation": "clear",
+       "amount": 2,
+       "as": "stressCleared"
+      },
+      {
+       "type": "report",
+       "text": "{source}: cleared {cleared} Stress.",
+       "values": {
+        "cleared": {
+         "expr": "results.stressCleared"
+        }
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Rise"
+     }
+    },
+    {
+     "id": "mitigation-charge",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Charge",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "event.damage.type == \"magic\""
+       },
+       "unavailable": "Magic damage only"
+      },
+      {
+       "type": "damageGate",
+       "gate": "markingHp"
+      },
+      {
+       "type": "branch",
+       "condition": {
+        "expr": "event.damage.markedHp > 0"
+       },
+       "then": [
+        {
+         "type": "change",
+         "resource": {
+          "resource": "tokens"
+         },
+         "operation": "gain",
+         "amount": {
+          "expr": "event.damage.markedHp * 2"
+         },
+         "as": "tokens"
+        },
+        {
+         "type": "report",
+         "text": "{source}: gained {tokens} {noun}.",
+         "values": {
+          "tokens": {
+           "expr": "results.tokens"
+          },
+          "noun": {
+           "expr": "results.tokens == 1 ? \"Charge token\" : \"Charge tokens\""
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Charge"
+     }
+    },
+    {
+     "id": "mitigation-plain",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "label": "Plain",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": 1
+      },
+      {
+       "type": "branch",
+       "condition": {
+        "expr": "event.damage.markedHp > 0"
+       },
+       "then": [
+        {
+         "type": "change",
+         "resource": {
+          "resource": "plain"
+         },
+         "operation": "gain",
+         "amount": 3,
+         "as": "tokens"
+        },
+        {
+         "type": "report",
+         "text": "{source}: gained {tokens} Plain.",
+         "values": {
+          "tokens": {
+           "expr": "results.tokens"
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Plain"
+     }
+    },
+    {
+     "id": "mitigation-recover",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Recover",
+     "steps": [
+      {
+       "type": "choose",
+       "prompt": "Recovery (automatic on Severe damage)",
+       "min": 1,
+       "max": 1,
+       "as": "recovery",
+       "options": [
+        {
+         "id": "hope",
+         "label": "Gain 1 Hope"
+        },
+        {
+         "id": "stress",
+         "label": "Clear 1 Stress"
+        }
+       ],
+       "inline": {
+        "default": {
+         "expr": "actor.tracks.hope.current < actor.tracks.hope.max ? \"hope\" : \"stress\""
+        },
+        "ariaLabel": "Recovery choice"
+       }
+      },
+      {
+       "type": "damageGate",
+       "gate": "severity",
+       "severity": [
+        "severe",
+        "massive"
+       ]
+      },
+      {
+       "type": "damageGate",
+       "gate": "finalSevere"
+      },
+      {
+       "type": "branch",
+       "condition": {
+        "expr": "contains(results.recovery, \"stress\")"
+       },
+       "then": [
+        {
+         "type": "change",
+         "resource": {
+          "track": "stress"
+         },
+         "operation": "clear",
+         "amount": 1,
+         "as": "cleared"
+        },
+        {
+         "type": "report",
+         "text": "Recover: cleared {amount} Stress.",
+         "values": {
+          "amount": {
+           "expr": "results.cleared"
+          }
+         }
+        }
+       ],
+       "else": [
+        {
+         "type": "change",
+         "resource": {
+          "track": "hope"
+         },
+         "operation": "gain",
+         "amount": 1,
+         "as": "gained"
+        },
+        {
+         "type": "report",
+         "text": "Recover: gained {amount} Hope.",
+         "values": {
+          "amount": {
+           "expr": "results.gained"
+          }
+         }
+        }
+       ]
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Recover"
+     }
+    },
+    {
+     "id": "mitigation-retaliate",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Retaliate",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageGate",
+       "gate": "markingHp"
+      },
+      {
+       "type": "report",
+       "text": "Retaliate: the attacker marks {hp} HP.",
+       "values": {
+        "hp": {
+         "expr": "event.damage.markedHp"
+        }
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Retaliate"
+     }
+    },
+    {
+     "id": "mitigation-vengeance",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Vengeance",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageGate",
+       "gate": "markingHp"
+      },
+      {
+       "type": "damageGate",
+       "gate": "marksHp"
+      },
+      {
+       "type": "roll",
+       "dice": {
+        "count": {
+         "expr": "event.damage.markedHp"
+        },
+        "sides": {
+         "expr": "actor.level >= 5 ? 8 : 6"
+        }
+       },
+       "as": "vengeanceRoll"
+      },
+      {
+       "type": "forEach",
+       "collection": {
+        "expr": "results.vengeanceRoll.dice"
+       },
+       "item": "die",
+       "maxIterations": 1000,
+       "steps": [],
+       "collect": {
+        "expr": "locals.die.face"
+       },
+       "as": "vengeanceFaces"
+      },
+      {
+       "type": "forEach",
+       "collection": {
+        "expr": "results.vengeanceRoll.dice"
+       },
+       "item": "die",
+       "maxIterations": 1000,
+       "steps": [],
+       "collect": {
+        "expr": "locals.die.face >= 4 ? 1 : 0"
+       },
+       "as": "vengeanceHits"
+      },
+      {
+       "type": "report",
+       "text": "Vengeance: rolled {hp}d{sides} [{faces}] for {hp} HP marked; the attacker marks {hits} HP (one per 4+).",
+       "values": {
+        "hp": {
+         "expr": "event.damage.markedHp"
+        },
+        "sides": {
+         "expr": "actor.level >= 5 ? 8 : 6"
+        },
+        "faces": {
+         "expr": "results.vengeanceFaces"
+        },
+        "hits": {
+         "expr": "sum(results.vengeanceHits)"
+        }
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Vengeance"
+     }
+    },
+    {
+     "id": "mitigation-swarm",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Swarm",
+     "steps": [
+      {
+       "type": "requestAmount",
+       "prompt": "How many to spend",
+       "min": 1,
+       "max": 20,
+       "as": "quantity",
+       "inline": true,
+       "costSuffix": " each"
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "resource": "plain"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageDice",
+       "dice": {
+        "count": {
+         "expr": "results.quantity"
+        },
+        "sides": 8
+       }
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Swarm"
+     }
+    },
+    {
+     "id": "mitigation-scale",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Scale",
+     "steps": [
+      {
+       "type": "requestAmount",
+       "prompt": "How many to spend",
+       "min": 1,
+       "max": 20,
+       "as": "quantity",
+       "inline": true,
+       "costSuffix": " each"
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": 1
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "reduce",
+       "amount": 2
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Scale"
+     }
+    },
+    {
+     "id": "mitigation-severe",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Severe scale",
+     "steps": [
+      {
+       "type": "requestAmount",
+       "prompt": "How many to spend",
+       "min": 1,
+       "max": 20,
+       "as": "quantity",
+       "inline": true,
+       "costSuffix": " each"
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageGate",
+       "gate": "armorMarked"
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "severity",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Severe scale"
+     }
+    },
+    {
+     "id": "mitigation-ward",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Ward",
+     "steps": [
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      },
+      {
+       "type": "damageDice",
+       "dice": {
+        "count": 1,
+        "sides": 8
+       },
+       "post": true,
+       "as": "dice"
+      },
+      {
+       "type": "branch",
+       "condition": {
+        "expr": "contains(results.dice.faces, 8)"
+       },
+       "then": [
+        {
+         "type": "change",
+         "resource": {
+          "resource": "ward"
+         },
+         "operation": "clear",
+         "amount": "all"
+        },
+        {
+         "type": "report",
+         "text": "Ward: every Ward die spent."
+        }
+       ]
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Ward"
+     }
+    },
+    {
+     "id": "mitigation-domain",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Domain",
+     "steps": [
+      {
+       "type": "require",
+       "when": {
+        "expr": "loadoutCount(\"Splendor\") >= 2"
+       },
+       "unavailable": "Requires more matching domain cards in the active loadout"
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "stress"
+       },
+       "amount": {
+        "expr": "event.damage.markedHp"
+       }
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "replaceHp"
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Domain"
+     }
+    },
+    {
+     "id": "mitigation-hidden",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional",
+      "defaultOn": true
+     },
+     "label": "Hidden",
+     "steps": [
+      {
+       "type": "damageGate",
+       "gate": "armorMarked"
+      },
+      {
+       "type": "damageDice",
+       "dice": {
+        "count": {
+         "expr": "actor.base.proficiency"
+        },
+        "sides": 6
+       },
+       "success": 6,
+       "hidden": true
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "saveArmor",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Hidden"
+     }
+    },
+    {
+     "id": "mitigation-zeroes",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Zeroes",
+     "steps": [],
+     "texts": {
+      "name": "{source}",
+      "option": "Zeroes"
+     }
+    }
+   ]
+  },
+  "pools": [
+   "tokens",
+   "plain",
+   "ward"
+  ]
+ },
+ "item": {
+  "automation": {
+   "rules": [
+    {
+     "id": "mitigation-mirror",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "optional"
+     },
+     "label": "Mirror",
+     "steps": [
+      {
+       "type": "consumeItem",
+       "amount": 1
+      },
+      {
+       "type": "spend",
+       "resource": {
+        "track": "hope"
+       },
+       "amount": 1
+      },
+      {
+       "type": "adjustDamage",
+       "operation": "negate"
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Mirror"
+     }
+    },
+    {
+     "id": "mitigation-plain",
+     "trigger": {
+      "type": "event",
+      "event": "damage.before",
+      "activation": "automatic"
+     },
+     "label": "Plain",
+     "steps": [
+      {
+       "type": "adjustDamage",
+       "operation": "reduce",
+       "amount": 1
+      }
+     ],
+     "texts": {
+      "name": "{source}",
+      "option": "Plain"
+     }
+    }
+   ]
+  },
+  "pools": []
+ }
+}

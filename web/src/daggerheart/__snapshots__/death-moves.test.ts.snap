@@ -1,0 +1,174 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a death potion on primitives > a marked slot's second die is the 12: the sheet and report lines 1`] = `
+{
+  "lines": [
+    "test: slot 1 12",
+  ],
+  "sheet": {
+    "effects": [
+      "Test Untouchable",
+    ],
+    "hope": 2,
+    "hp": 0,
+    "scars": 0,
+    "slots": 6,
+    "stress": 0,
+  },
+}
+`;
+
+exports[`a death potion on primitives > no Hope slots are left: the sheet and report lines 1`] = `
+{
+  "lines": [
+    "test: no slots",
+  ],
+  "sheet": {
+    "effects": [],
+    "hope": 0,
+    "hp": 0,
+    "scars": 6,
+    "slots": 0,
+    "stress": 0,
+  },
+}
+`;
+
+exports[`a death potion on primitives > no slot rolls a 12: the sheet and report lines 1`] = `
+{
+  "lines": [
+    "test: slot 1 1",
+    "test: slot 2 2",
+    "test: slot 3 3",
+    "test: slot 4 4",
+    "test: slot 5 5",
+    "test: slot 6 6",
+    "test: 6 scars",
+  ],
+  "sheet": {
+    "effects": [],
+    "hope": 0,
+    "hp": 2,
+    "scars": 6,
+    "slots": 0,
+    "stress": 0,
+  },
+}
+`;
+
+exports[`a death potion on primitives > scars leave fewer slots to roll: the sheet and report lines 1`] = `
+{
+  "lines": [
+    "test: slot 1 12",
+  ],
+  "sheet": {
+    "effects": [
+      "Test Untouchable",
+    ],
+    "hope": 1,
+    "hp": 0,
+    "scars": 4,
+    "slots": 2,
+    "stress": 0,
+  },
+}
+`;
+
+exports[`a death potion on primitives > the first slot rolls a 12: the sheet and report lines 1`] = `
+{
+  "lines": [
+    "test: slot 1 12",
+  ],
+  "sheet": {
+    "effects": [
+      "Test Untouchable",
+    ],
+    "hope": 6,
+    "hp": 0,
+    "scars": 0,
+    "slots": 6,
+    "stress": 0,
+  },
+}
+`;
+
+exports[`a death potion on primitives > the healing floor keeps permanently marked HP: the sheet and report lines 1`] = `
+{
+  "lines": [
+    "test: slot 1 11",
+    "test: slot 2 12",
+    "test: 1 scars",
+  ],
+  "sheet": {
+    "effects": [
+      "Test Untouchable",
+    ],
+    "hope": 0,
+    "hp": 2,
+    "scars": 1,
+    "slots": 5,
+    "stress": 0,
+  },
+}
+`;
+
+exports[`a death potion on primitives > the third slot rolls a 12 after a marked slot: the sheet and report lines 1`] = `
+{
+  "lines": [
+    "test: slot 1 5",
+    "test: slot 2 7",
+    "test: slot 3 12",
+    "test: 2 scars",
+  ],
+  "sheet": {
+    "effects": [
+      "Test Untouchable",
+    ],
+    "hope": 1,
+    "hp": 0,
+    "scars": 2,
+    "slots": 4,
+    "stress": 0,
+  },
+}
+`;
+
+exports[`death-move actions > with a pending Risk It All recovery: the button, its blocker and the dialog's move 1`] = `
+{
+  "chosen": undefined,
+  "disabled": true,
+  "title": "death.blocked.pending",
+}
+`;
+
+exports[`death-move actions > with an HP unmarked: the button, its blocker and the dialog's move 1`] = `
+{
+  "chosen": undefined,
+  "disabled": true,
+  "title": "death.blocked.pending",
+}
+`;
+
+exports[`death-move actions > with every HP marked: the button, its blocker and the dialog's move 1`] = `
+{
+  "chosen": "battleHardened",
+  "disabled": false,
+  "title": "",
+}
+`;
+
+exports[`death-move actions > with every HP permanently marked: the button, its blocker and the dialog's move 1`] = `
+{
+  "chosen": undefined,
+  "disabled": true,
+  "title": "death.blocked.crossed",
+}
+`;
+
+exports[`death-move actions > with the source's use spent: the button, its blocker and the dialog's move 1`] = `
+{
+  "chosen": undefined,
+  "disabled": true,
+  "title": "blocked.noUses.longRest",
+}
+`;

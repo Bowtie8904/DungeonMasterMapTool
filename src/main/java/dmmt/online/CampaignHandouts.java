@@ -2,17 +2,16 @@ package dmmt.online;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import dmmt.log.Log;
+import dmmt.service.AtomicFiles;
+import dmmt.service.JsonMappers;
 
-import javax.imageio.ImageIO;
-import javax.imageio.ImageReader;
-import javax.imageio.stream.ImageInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -22,7 +21,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 
 /**
  * The campaign's handout library: folders and image files the DM manages and shares with players.
@@ -31,10 +34,11 @@ import java.util.function.Consumer;
  * files the DM granted to them (or to everyone); all changes are made by the DM.
  */
 public final class CampaignHandouts {
+    private static final Log LOG = Log.of(CampaignHandouts.class);
     public static final int MAX_IMAGE_BYTES = 25 * 1024 * 1024;
     public static final int MAX_FOLDER_DEPTH = 12;
     public static final int MAX_FILES = 2000;
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public static final class FileEntry {
@@ -87,7 +91,7 @@ public final class CampaignHandouts {
     private final Path root;
     private final String campaignId;
     private Index index;
-    private final java.util.concurrent.CopyOnWriteArrayList<Consumer<String>> listeners = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private final CopyOnWriteArrayList<Consumer<String>> listeners = new CopyOnWriteArrayList<>();
 
     public CampaignHandouts(Path campaignsRoot, String campaignId) {
         if (!CampaignStore.safeId(campaignId)) throw new Rejected(400, "Invalid campaign.");
@@ -179,7 +183,7 @@ public final class CampaignHandouts {
         Path temp = Files.createTempFile(root, ".index-", ".tmp");
         try {
             MAPPER.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), index);
-            Files.move(temp, indexFile(), StandardCopyOption.REPLACE_EXISTING);
+            AtomicFiles.replace(temp, indexFile());
         } finally {
             Files.deleteIfExists(temp);
         }
@@ -189,8 +193,9 @@ public final class CampaignHandouts {
         for (Consumer<String> listener : listeners) {
             try {
                 listener.accept(showId);
-            } catch (RuntimeException ignored) {
-                // a failing listener must not undo a change that is already saved
+            } catch (RuntimeException e) {
+                // A failing listener must not undo a change that is already saved.
+                LOG.warn("A handout listener failed", e);
             }
         }
     }

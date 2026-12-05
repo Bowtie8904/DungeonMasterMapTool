@@ -1,17 +1,18 @@
-// Task CE4: the editor's checks (docs/CATALOG_EDITOR.md, principle 6). The game's own validator runs on the entry after every change
+// The editor's checks (docs/CATALOG_EDITOR.md, principle 6). The game's own validator runs on the entry after every change
 // (the same `validateCatalog` the sheet and the host use, on a catalog holding just this entry); its JSON Pointer diagnostics, and
-// the host's when it refuses a save (CE3, entry-relative), are mapped to the behaviour and step they point at and said in plain
+// the host's when it refuses a save (entry-relative), are mapped to the behaviour and step they point at and said in plain
 // words. The technical message is kept for the expert view. Errors block Save; warnings do not.
 
-import { CatalogValidationError, isObject, type Diagnostic } from '../automation-v2/diagnostics';
-import type { Rule } from '../automation-v2/schema';
-import { validateCatalog } from '../automation-v2/validate';
+import { isObject } from '../core/util/json';
+import { CatalogValidationError, type Diagnostic } from '../automation/diagnostics';
+import type { Rule } from '../automation/schema';
+import { validateCatalog } from '../automation/validate';
 import { SHAPES, STEPS } from './descriptors';
 import { CHECK_PLACES, CHECK_WORDS, EDITOR_WORDS, PART_WORDS, words } from './editor-words';
 import { automationSources, childPointer, duplicateRule, EntryModel, getAt, pointerKeys, sourceOf, splitPointer, type Json } from './model';
 import { partProblems } from './parts';
 import { requiredTextFields } from './player-texts';
-import type { TextNames } from '../automation-v2/required-texts';
+import type { TextNames } from '../automation/required-texts';
 import type { FieldDescriptor } from './types';
 
 export interface CheckFix { label: string; pointer: string; value: Json }
@@ -156,7 +157,7 @@ function warnings(entry: Record<string, unknown>): Check[] {
   return found;
 }
 
-/** Task CE7: a feature or spell needs the name and the text players see (a new one starts without them). */
+/** A feature or spell needs the name and the text players see (a new one starts without them). */
 function partChecks(category: string, entry: Record<string, unknown>): Check[] {
   return partProblems(category, entry).map(problem => {
     const part = getAt(entry, problem.part);
@@ -184,7 +185,7 @@ export function entryChecks(category: string, entry: Record<string, unknown>, na
   return [...errors, ...warnings(entry)];
 }
 
-/** The host's save diagnostics (CE3: `{entryId, entryName, path, message}`, paths inside the entry) as checks. */
+/** The host's save diagnostics (`{entryId, entryName, path, message}`, paths inside the entry) as checks. */
 export function hostChecks(entry: Record<string, unknown>, diagnostics: unknown, names?: (source: string) => TextNames): Check[] {
   if (!Array.isArray(diagnostics)) return [];
   return diagnostics.filter(isObject).map(item => describeDiagnostic(entry, {

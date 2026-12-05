@@ -1,0 +1,72 @@
+{
+ "id": "test-death-mask",
+ "name": "Test Death Mask",
+ "rarity": "Common",
+ "text": "Spend a mask token for +1 Hope on a death move (kind mask, the death-mask pool).",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "death-mask",
+      "label": "Test mask tokens",
+      "initial": 0,
+      "pool": "death-mask",
+      "max": 4
+     }
+    ]
+   },
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "mask",
+      "moves": [
+       "risk",
+       "avoid"
+      ],
+      "bonus": 1,
+      "texts": {
+       "field": "Test mask token (+1 Hope)",
+       "confirm": "Test mask worn",
+       "confirmMissing": "Confirm the test mask is worn.",
+       "blocked": "No test mask tokens."
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-gain-token",
+    "label": "Gain test mask token",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "death-mask"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Gain test mask token",
+     "chatButton": "Gain test mask token",
+     "roll": "Gain test mask token",
+     "reportTitle": "{source} - Gain test mask token"
+    }
+   }
+  ]
+ }
+}

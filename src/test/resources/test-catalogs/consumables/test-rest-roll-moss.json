@@ -1,0 +1,82 @@
+{
+ "id": "test-rest-roll-moss",
+ "name": "Test Rest Roll Moss",
+ "rarity": "Common",
+ "text": "In a rest, consume to clear 1d10 HP or 1d10 Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-hp",
+    "label": "Test Moss hp",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 10
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Moss hp"
+    }
+   },
+   {
+    "id": "rest-stress",
+    "label": "Test Moss stress",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 10
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Moss stress"
+    }
+   }
+  ]
+ }
+}

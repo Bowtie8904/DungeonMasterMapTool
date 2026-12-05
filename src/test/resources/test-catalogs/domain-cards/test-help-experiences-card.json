@@ -1,0 +1,24 @@
+{
+ "id": "test-help-experiences-card",
+ "name": "Test Help Experiences Card",
+ "cardType": "Ability",
+ "domain": "Codex",
+ "level": 1,
+ "recall": 0,
+ "text": "When you help an ally, they may add one of your Experiences (a helpExperiences declaration, modelled on Tactician).",
+ "automation": {
+  "rules": [
+   {
+    "id": "help-experiences",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "helpExperiences"
+     }
+    ]
+   }
+  ]
+ }
+}

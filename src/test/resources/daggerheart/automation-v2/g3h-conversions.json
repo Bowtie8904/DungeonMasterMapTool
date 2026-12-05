@@ -1,5 +1,5 @@
 {
-  "vowkeepers-panoply": {
+  "test-vow-armor": {
     "rules": [
       {
         "id": "equip-effect",
@@ -11,18 +11,18 @@
           "edge": "enter"
         },
         "condition": {
-          "expr": "!hasEffect(\"Oathbound\")"
+          "expr": "!hasEffect(\"Test Vow\")"
         },
         "steps": [
           {
             "type": "applyEffect",
             "effect": {
-              "key": "Oathbound",
-              "name": "Oathbound",
+              "key": "Test Vow",
+              "name": "Test Vow",
               "kind": "buff",
               "duration": "manual",
               "stacking": "stack",
-              "text": "+2 Evasion while pursuing your vow. Use Break vow when you break it.",
+              "text": "Test: +2 Evasion until you use the break action.",
               "automation": {
                 "rules": [
                   {
@@ -43,9 +43,9 @@
             }
           }
         ],
-        "label": "Vowkeeper’s Panoply",
+        "label": "Test Vow Armor",
         "texts": {
-          "reportTitle": "Vowkeeper’s Panoply"
+          "reportTitle": "Test Vow Armor"
         }
       },
       {
@@ -60,18 +60,18 @@
         "steps": [
           {
             "type": "removeEffect",
-            "key": "Oathbound",
+            "key": "Test Vow",
             "fromSource": true
           }
         ],
-        "label": "Vowkeeper’s Panoply",
+        "label": "Test Vow Armor",
         "texts": {
-          "reportTitle": "Vowkeeper’s Panoply"
+          "reportTitle": "Test Vow Armor"
         }
       },
       {
         "id": "action-break",
-        "label": "Break vow",
+        "label": "Test break",
         "trigger": {
           "type": "action",
           "timing": "action",
@@ -81,7 +81,7 @@
           {
             "type": "require",
             "when": {
-              "expr": "hasEffect(\"Oathbound\")"
+              "expr": "hasEffect(\"Test Vow\")"
             },
             "unavailable": "Required effect is not active"
           },
@@ -97,19 +97,19 @@
           },
           {
             "type": "removeEffect",
-            "key": "Oathbound"
+            "key": "Test Vow"
           }
         ],
         "texts": {
-          "button": "Break vow",
-          "chatButton": "Break vow",
-          "roll": "Break vow",
-          "reportTitle": "{source} - Break vow"
+          "button": "Test break",
+          "chatButton": "Test break",
+          "roll": "Test break",
+          "reportTitle": "{source} - Test break"
         }
       }
     ]
   },
-  "seraph-divine-wielder-specialization": {
+  "test-counter-max-feature": {
     "rules": [
       {
         "id": "uses-overrides",
@@ -119,7 +119,7 @@
         "steps": [
           {
             "type": "counterMax",
-            "source": "feat:Sparing Touch",
+            "source": "feat:Test Touch",
             "counter": "source",
             "max": 2
           }
@@ -127,7 +127,7 @@
       }
     ]
   },
-  "wild-surge": {
+  "test-surge": {
     "rules": [
       {
         "id": "limits",
@@ -151,10 +151,10 @@
         "steps": [
           {
             "type": "resource",
-            "id": "wild-surge",
-            "label": "Wild Surge die",
+            "id": "test-surge",
+            "label": "Test Surge die",
             "initial": 0,
-            "pool": "wild-surge",
+            "pool": "test-surge",
             "max": 7,
             "reset": {
               "per": "rest"
@@ -164,7 +164,7 @@
       },
       {
         "id": "action-use",
-        "label": "Wild Surge",
+        "label": "Test Surge",
         "trigger": {
           "type": "action",
           "timing": "action",
@@ -186,7 +186,7 @@
             "type": "change",
             "operation": "clear",
             "resource": {
-              "resource": "wild-surge"
+              "resource": "test-surge"
             },
             "amount": "all"
           },
@@ -194,20 +194,20 @@
             "type": "change",
             "operation": "gain",
             "resource": {
-              "resource": "wild-surge"
+              "resource": "test-surge"
             },
             "amount": 1
           },
           {
             "type": "applyEffect",
             "effect": {
-              "key": "Wild Surge",
-              "name": "Wild Surge",
+              "key": "Test Surge",
+              "name": "Test Surge",
               "kind": "buff",
               "duration": "rest",
               "stacking": "replaceSource",
               "while": {
-                "expr": "(resources[\"wild-surge\"] > 0) && (resources[\"wild-surge\"] <= 6)"
+                "expr": "(resources[\"test-surge\"] > 0) && (resources[\"test-surge\"] <= 6)"
               },
               "automation": {
                 "rules": [
@@ -219,15 +219,15 @@
                     "steps": [
                       {
                         "type": "bindPool",
-                        "id": "wild-surge",
-                        "pool": "wild-surge",
+                        "id": "test-surge",
+                        "pool": "test-surge",
                         "access": "write"
                       }
                     ]
                   },
                   {
                     "id": "option-surge",
-                    "label": "Wild Surge die",
+                    "label": "Test Surge die",
                     "trigger": {
                       "type": "roll",
                       "phase": "before",
@@ -241,23 +241,23 @@
                       {
                         "type": "rollModifier",
                         "value": {
-                          "expr": "resources[\"wild-surge\"] * 1"
+                          "expr": "resources[\"test-surge\"] * 1"
                         }
                       },
                       {
                         "type": "change",
                         "operation": "gain",
                         "resource": {
-                          "resource": "wild-surge"
+                          "resource": "test-surge"
                         },
                         "amount": 1
                       }
                     ],
-                    "description": "Increase the die by one after each roll.",
+                    "description": "Test: the die grows after each roll.",
                     "texts": {
-                      "option": "Add the Wild Surge Die to your action roll",
-                      "applied": "{source} - Wild Surge die",
-                      "name": "Wild Surge"
+                      "option": "Test: add the surge die to your action roll",
+                      "applied": "{source} - Test Surge die",
+                      "name": "Test Surge"
                     },
                     "presentation": {
                       "mergeRollModifier": true,
@@ -265,7 +265,7 @@
                       "optionValue": 0
                     },
                     "condition": {
-                      "expr": "(resources[\"wild-surge\"] > 0)"
+                      "expr": "(resources[\"test-surge\"] > 0)"
                     }
                   },
                   {
@@ -275,12 +275,12 @@
                       "event": "effect.expired"
                     },
                     "condition": {
-                      "expr": "event.effect.cause == \"lifecycle\" && resources[\"wild-surge\"] > 6"
+                      "expr": "event.effect.cause == \"lifecycle\" && resources[\"test-surge\"] > 6"
                     },
                     "steps": [
                       {
                         "type": "report",
-                        "text": "Wild Surge exceeded 6: the form ends and you mark an additional Stress."
+                        "text": "Test: the surge passed 6; mark a Stress."
                       },
                       {
                         "type": "change",
@@ -293,13 +293,13 @@
                       {
                         "type": "change",
                         "resource": {
-                          "resource": "wild-surge"
+                          "resource": "test-surge"
                         },
                         "operation": "set",
                         "amount": 0
                       }
                     ],
-                    "label": "Wild Surge"
+                    "label": "Test Surge"
                   },
                   {
                     "id": "surge-rest",
@@ -313,7 +313,7 @@
                     "steps": [
                       {
                         "type": "report",
-                        "text": "Wild Surge ends at rest: mark an additional Stress."
+                        "text": "Test: the surge ends at rest; mark a Stress."
                       },
                       {
                         "type": "change",
@@ -326,13 +326,13 @@
                       {
                         "type": "change",
                         "resource": {
-                          "resource": "wild-surge"
+                          "resource": "test-surge"
                         },
                         "operation": "set",
                         "amount": 0
                       }
                     ],
-                    "label": "Wild Surge"
+                    "label": "Test Surge"
                   }
                 ]
               }
@@ -340,10 +340,10 @@
           }
         ],
         "texts": {
-          "button": "Wild Surge",
-          "chatButton": "Wild Surge",
-          "roll": "Wild Surge",
-          "reportTitle": "Wild Surge"
+          "button": "Test Surge",
+          "chatButton": "Test Surge",
+          "roll": "Test Surge",
+          "reportTitle": "Test Surge"
         }
       }
     ]

@@ -1,0 +1,161 @@
+{
+ "Keyed": {
+  "rules": [
+   {
+    "id": "modifiers-0",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Finesse",
+     "activation": "automatic",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 2
+     }
+    ],
+    "texts": {
+     "applied": "Keyed"
+    }
+   },
+   {
+    "id": "modifiers-1",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Strength",
+     "activation": "automatic",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 5
+     }
+    ],
+    "texts": {
+     "applied": "Keyed"
+    }
+   },
+   {
+    "id": "modifiers-2",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "trait:Knowledge",
+     "activation": "automatic",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": -1
+     }
+    ],
+    "texts": {
+     "applied": "Keyed"
+    }
+   }
+  ]
+ },
+ "Other Swap": {
+  "rules": [
+   {
+    "id": "option-swap2",
+    "label": "Other swap",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "defaultOn": true
+    },
+    "steps": [
+     {
+      "type": "choose",
+      "prompt": "Weapon trait",
+      "as": "trait",
+      "min": 1,
+      "max": 1,
+      "options": [
+       {
+        "id": "Agility",
+        "label": "Agility",
+        "detail": {
+         "expr": "actor.stats.traits.Agility"
+        }
+       },
+       {
+        "id": "Strength",
+        "label": "Strength",
+        "detail": {
+         "expr": "actor.stats.traits.Strength"
+        }
+       },
+       {
+        "id": "Finesse",
+        "label": "Finesse",
+        "detail": {
+         "expr": "actor.stats.traits.Finesse"
+        }
+       },
+       {
+        "id": "Instinct",
+        "label": "Instinct",
+        "detail": {
+         "expr": "actor.stats.traits.Instinct"
+        }
+       },
+       {
+        "id": "Presence",
+        "label": "Presence",
+        "detail": {
+         "expr": "actor.stats.traits.Presence"
+        }
+       },
+       {
+        "id": "Knowledge",
+        "label": "Knowledge",
+        "detail": {
+         "expr": "actor.stats.traits.Knowledge"
+        }
+       }
+      ],
+      "inline": {
+       "default": {
+        "expr": "(actor.stats.traits.Agility >= actor.stats.traits.Strength && actor.stats.traits.Agility >= actor.stats.traits.Finesse && actor.stats.traits.Agility >= actor.stats.traits.Instinct && actor.stats.traits.Agility >= actor.stats.traits.Presence && actor.stats.traits.Agility >= actor.stats.traits.Knowledge) ? \"Agility\" : ((actor.stats.traits.Strength > actor.stats.traits.Agility && actor.stats.traits.Strength >= actor.stats.traits.Finesse && actor.stats.traits.Strength >= actor.stats.traits.Instinct && actor.stats.traits.Strength >= actor.stats.traits.Presence && actor.stats.traits.Strength >= actor.stats.traits.Knowledge) ? \"Strength\" : ((actor.stats.traits.Finesse > actor.stats.traits.Agility && actor.stats.traits.Finesse > actor.stats.traits.Strength && actor.stats.traits.Finesse >= actor.stats.traits.Instinct && actor.stats.traits.Finesse >= actor.stats.traits.Presence && actor.stats.traits.Finesse >= actor.stats.traits.Knowledge) ? \"Finesse\" : ((actor.stats.traits.Instinct > actor.stats.traits.Agility && actor.stats.traits.Instinct > actor.stats.traits.Strength && actor.stats.traits.Instinct > actor.stats.traits.Finesse && actor.stats.traits.Instinct >= actor.stats.traits.Presence && actor.stats.traits.Instinct >= actor.stats.traits.Knowledge) ? \"Instinct\" : ((actor.stats.traits.Presence > actor.stats.traits.Agility && actor.stats.traits.Presence > actor.stats.traits.Strength && actor.stats.traits.Presence > actor.stats.traits.Finesse && actor.stats.traits.Presence > actor.stats.traits.Instinct && actor.stats.traits.Presence >= actor.stats.traits.Knowledge) ? \"Presence\" : (\"Knowledge\")))))"
+       },
+       "ariaLabel": "Weapon trait"
+      }
+     },
+     {
+      "type": "rollTrait",
+      "trait": {
+       "expr": "coalesce(first(results.trait), \"Agility\")"
+      }
+     },
+     {
+      "type": "rollModifier",
+      "value": 0
+     }
+    ],
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "swap2"
+    },
+    "condition": {
+     "expr": "(event.roll.weapon && !contains(event.roll.tags, \"spelldamage\")) && (event.roll.weapon && contains(event.roll.tags, \"attack\"))"
+    },
+    "texts": {
+     "name": "Other Swap",
+     "option": "Other swap",
+     "applied": "Other Swap - Other swap"
+    }
+   }
+  ]
+ }
+}

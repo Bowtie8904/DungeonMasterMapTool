@@ -1,6 +1,6 @@
 import { notesRequest } from './api';
 import { bringToFront, makeDraggable, trackStacking } from './daggerheart/window';
-import { el } from './login';
+import { el, openDialog } from './core/dom';
 import { openPopout } from './popout';
 import { folderSvg } from './handouts';
 import { isKey } from './keys';
@@ -37,7 +37,6 @@ export function noteChildren(entries: NoteEntry[], parent: string): NoteEntry[] 
 
 function ask(title: string, action: string, value?: string): Promise<string | null> {
   return new Promise(resolve => {
-    const dialog = el('dialog', { class: 'inventory-picker notes-dialog', ariaLabel: title });
     const input = value === undefined ? null : el('input', { type: 'text', value, maxLength: 96, required: true, ariaLabel: 'Name' });
     const cancel = el('button', { type: 'button' }, 'Cancel');
     const ok = el('button', { type: 'submit', class: 'primary' }, action);
@@ -45,10 +44,7 @@ function ask(title: string, action: string, value?: string): Promise<string | nu
     let result: string | null = null;
     form.addEventListener('submit', event => { event.preventDefault(); result = input?.value.trim() ?? ''; dialog.close(); });
     cancel.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('close', () => { dialog.remove(); resolve(result); }, { once: true });
-    dialog.append(form);
-    document.body.append(dialog);
-    dialog.showModal();
+    const dialog = openDialog({ class: 'inventory-picker notes-dialog', ariaLabel: title, body: [form], onClose: () => resolve(result) });
     input?.select();
   });
 }
@@ -253,7 +249,7 @@ export class NotesPanel {
 
   private menuKey = (event: KeyboardEvent) => { if (isKey(event, 'Escape')) this.dismissMenu(); };
 
-  setSession(supported: boolean, campaign: string, player: string): void {
+  setSession(campaign: string, player: string): void {
     const key = `dmmt.notes.size.${campaign}.${player}`;
     if (this.key && this.key !== key) {
       this.windows.forEach(w => w.destroy()); this.windows.clear();
@@ -261,11 +257,9 @@ export class NotesPanel {
     }
     this.generation++;
     this.key = key;
-    this.enabled = supported;
-    this.buttons.forEach(b => b.disabled = !supported);
-    this.message.textContent = supported ? 'Private notes are visible only to you. Group Notes is shared with every campaign player.'
-      : 'This host does not support campaign notes. Update the host to enable them.';
-    this.tree.classList.toggle('hidden', !supported);
+    this.enabled = true;
+    this.buttons.forEach(b => b.disabled = false);
+    this.message.textContent = 'Private notes are visible only to you. Group Notes is shared with every campaign player.';
   }
 
   async open(): Promise<void> {

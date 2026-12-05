@@ -2,6 +2,7 @@ package dmmt.online.automation;
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -11,7 +12,7 @@ import java.util.function.Supplier;
  * Read model of the acting actor, mirroring {@code ActorSnapshot} and {@code actorRecord} in evaluate.ts (without
  * effects, which the host answers through {@link SheetQueries#hasEffect}). {@code stats} are derived totals supplied
  * by the caller and read lazily one value at a time, so a passive modifier can read another derived stat without
- * computing every stat (task P3 computes them).
+ * computing every stat (the caller's fold computes them).
  */
 public record HostActor(String id, String name, double level, double tier, boolean hasSpellcast, double baseProficiency, double baseSpellcast,
                         Map<String, Double> baseTraits, Stats stats, Track hp, Track stress, Track armor,
@@ -35,7 +36,7 @@ public record HostActor(String id, String name, double level, double tier, boole
         double trait(String name);
     }
 
-    /** A marked track. {@code scars} and {@code permanentHp} (task N1) are suppliers, read only when an expression reads them. */
+    /** A marked track. {@code scars} and {@code permanentHp} are suppliers, read only when an expression reads them. */
     public record Track(double marked, double max) { }
 
     /** The actor's fields as a runtime record ({@code actorRecord}). */
@@ -66,9 +67,9 @@ public record HostActor(String id, String name, double level, double tier, boole
         tracks.put("hope", () -> HostValues.record(hope));
         tracks.put("scars", () -> marked(scars.get()));
         tracks.put("permanentHp", () -> marked(permanentHp.get()));
-        // The character's coins (task N2): an amount without a maximum.
+        // The character's coins: an amount without a maximum.
         tracks.put("gold", () -> HostValues.record(Map.of("current", gold.get())));
-        // Task J2: the companion's Stress, only while a source declares a companion and the companion exists.
+        // The companion's Stress, only while a source declares a companion and the companion exists.
         tracks.put("companionStress", () -> marked(companionStress.get()));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id);
@@ -79,7 +80,7 @@ public record HostActor(String id, String name, double level, double tier, boole
         out.put("base", HostValues.record(base));
         out.put("stats", HostValues.lazy(derived));
         out.put("tracks", HostValues.lazy(tracks));
-        // Task K7: the keys of the effects the actor holds, as `actorRecord` lists them.
+        // The keys of the effects the actor holds, as `actorRecord` lists them.
         out.put("effectKeys", List.copyOf(effectKeys.get()));
         return HostValues.record(out);
     }
@@ -108,7 +109,7 @@ public record HostActor(String id, String name, double level, double tier, boole
         for (JsonNode trait : sheet.path("traits")) {
             if (Js.truthy(trait.get("spellcast"))) {
                 // As dispatch.ts: a missing or empty spellcast trait name is falsy, so the base spellcast is 0, but the actor
-                // has a Spellcast trait whenever the name is not undefined (`spellcast !== undefined`, task R2).
+                // has a Spellcast trait whenever the name is not undefined (`spellcast !== undefined`).
                 hasSpellcast = trait.has("name");
                 if (Js.truthy(trait.get("name"))) spellcast = SheetQueries.text(trait.get("name"), "traits[].name");
                 break;
@@ -117,7 +118,7 @@ public record HostActor(String id, String name, double level, double tier, boole
         Map<String, Double> traits = new LinkedHashMap<>();
         for (String trait : TRAITS) traits.put(trait, baseTrait(sheet, trait));
         double level = number(sheet, "level");
-        return new HostActor(id, SheetQueries.text(sheet.get("name"), "name"), level, tierOf(level), hasSpellcast,
+        return new HostActor(id, SheetQueries.text(sheet.get("name"), "name"), level, Rules.tier(level), hasSpellcast,
                 number(sheet.path("proficiency"), "proficiency.on", "on"), spellcast == null ? 0 : baseTrait(sheet, spellcast),
                 traits, stats, track(sheet, "hp"), track(sheet, "stress"), track(sheet, "armorTrack"),
                 number(sheet.path("hope"), "hope.on", "on"), number(sheet.path("hope"), "hope.slots", "slots"),
@@ -125,15 +126,15 @@ public record HostActor(String id, String name, double level, double tier, boole
                 // an absent saved count is 0 ("?? 0" in the sheet code).
                 () -> new Track(count(sheet, "scars", id), hopeTotal(sheet)),
                 () -> new Track(count(sheet, "permanentHp", id), number(sheet.path("hp"), "hp.slots", "slots")),
-                // Gold (task N2): an absent or null saved amount is 0, as the sheet code reads it.
+                // Gold: an absent or null saved amount is 0, as the sheet code reads it.
                 () -> count(sheet, "gold", id),
                 () -> companionStress(sheet, id),
                 () -> effectKeys(sheet));
     }
 
-    /** Task K7: the key of each effect of the sheet (a v1 effect's name), as dispatch.ts lists the snapshot's effects. */
+    /** The key of each effect of the sheet (its name when it has no key), as dispatch.ts lists the snapshot's effects. */
     public static List<String> effectKeys(JsonNode sheet) {
-        List<String> keys = new java.util.ArrayList<>();
+        List<String> keys = new ArrayList<>();
         for (JsonNode effect : sheet.path("effects")) {
             JsonNode key = effect.get("key");
             keys.add(key != null && key.isTextual() && !key.textValue().isEmpty() ? key.textValue() : effect.path("name").asText(""));
@@ -142,7 +143,7 @@ public record HostActor(String id, String name, double level, double tier, boole
     }
 
     /**
-     * Task J2 (dispatch.ts {@code companionStress}): the companion's marked Stress and Stress slots while a source declares a
+     * As dispatch.ts {@code companionStress}: the companion's marked Stress and Stress slots while a source declares a
      * companion and the companion exists; otherwise reading the track fails as an absent optional track.
      */
     public static Track companionStress(JsonNode sheet, String id) {
@@ -150,14 +151,6 @@ public record HostActor(String id, String name, double level, double tier, boole
         if (CompanionDeclarations.rules(sheet) == null || !Js.truthy(sheet.get("companion")) || !Js.truthy(stress))
             throw new EvaluationException("reference", "The companionStress track of actor \"" + id + "\" is not available");
         return new Track(number(stress, "companion.stress.on", "on"), number(stress, "companion.stress.slots", "slots"));
-    }
-
-    /** {@code tierOf} in data.ts. */
-    public static double tierOf(double level) {
-        if (level <= 1) return 1;
-        if (level <= 4) return 2;
-        if (level <= 7) return 3;
-        return 4;
     }
 
     /** The first trait row with this name's {@code mod}, or 0 when there is none ({@code ?? 0}). */

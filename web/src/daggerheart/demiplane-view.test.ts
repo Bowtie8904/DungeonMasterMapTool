@@ -6,6 +6,7 @@ import { emptyCharacter } from './data';
 import { DemiplaneAncestryChoiceRequired, recreateDemiplane } from './demiplane';
 import { openDemiplaneImport } from './demiplane-view';
 import { loadRulesData } from './rules';
+import { sharedText } from './text-catalog';
 
 vi.mock('../api', () => ({ getDemiplaneCharacter: vi.fn() }));
 vi.mock('../dialogs', () => ({ noticeDialog: vi.fn().mockResolvedValue(true) }));
@@ -80,7 +81,7 @@ it('opens only a link dialog and reports import issues only after the save compl
   expect(escape).toHaveBeenCalled();
   finish();
   await vi.waitFor(() => expect(noticeDialog).toHaveBeenCalled());
-  expect(vi.mocked(noticeDialog).mock.calls[0][0]).toContain('level 5 and saved');
+  expect(vi.mocked(noticeDialog).mock.calls[0][0]).toContain(sharedText('demiplane.dialog.imported', { name: c.name, level: 5 }));
   const report = vi.mocked(noticeDialog).mock.calls[0][0];
   expect(report).toContain('Item quantities');
   expect(report).toContain('Missing Spell');
@@ -102,7 +103,7 @@ it('passes the public portrait to the save handler and reports a post-save artwo
   await vi.waitFor(() => expect(noticeDialog).toHaveBeenCalled());
   expect(save).toHaveBeenCalledWith(character, portrait);
   expect(vi.mocked(noticeDialog).mock.calls[0][0]).toContain('Portrait could not be saved.');
-  expect(vi.mocked(noticeDialog).mock.calls[0][1]).toBe('Character imported - review needed');
+  expect(vi.mocked(noticeDialog).mock.calls[0][1]).toBe(sharedText('demiplane.dialog.reviewTitle'));
 });
 
 it('keeps link and errors visible after a failed save and never shows success', async () => {
@@ -133,7 +134,8 @@ it('shows only success when there are no user-facing warnings', async () => {
   const { submit } = open(vi.fn().mockResolvedValue(undefined));
   submit();
   await vi.waitFor(() => expect(noticeDialog).toHaveBeenCalled());
-  expect(noticeDialog).toHaveBeenCalledWith('Hero was imported at level 1 and saved.', 'Character imported');
+  expect(noticeDialog).toHaveBeenCalledWith(sharedText('demiplane.dialog.imported', { name: 'Hero', level: 1 }),
+    sharedText('demiplane.dialog.importedTitle'));
 });
 
 it('asks for ambiguous ancestries one at a time without refetching or saving before resolution', async () => {

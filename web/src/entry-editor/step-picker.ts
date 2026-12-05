@@ -1,6 +1,6 @@
-// Task CE4: the "Add a step" picker (mockup AddStep.html): families on the left ("Most used" first), the steps of a family as cards,
+// The "Add a step" picker (mockup AddStep.html): families on the left ("Most used" first), the steps of a family as cards,
 // a step that does not fit this behaviour greyed out with the reason on its card, and a details pane with the step's help, what the
-// GM sets and an example from the catalog. Which steps fit comes from the descriptors' placements (`stepUnavailable`, CE1), which
+// GM sets and an example from the catalog. Which steps fit comes from the descriptors' placements (`stepUnavailable`), which
 // mirror the validator's context rules.
 
 import { isKey } from '../chat';
@@ -8,7 +8,7 @@ import { stepUnavailable, type StepPlace } from './contexts';
 import { COMMON_STEPS, STEP_GROUPS, STEPS } from './descriptors';
 import { EDITOR_WORDS, words } from './editor-words';
 import type { StepGroup } from './types';
-import { button, el } from './ui';
+import { button, el } from '../core/dom';
 
 export interface PickerStep { type: string; name: string; help: string; reason?: string }
 export interface PickerFamily { id: 'common' | StepGroup; name: string; steps: PickerStep[] }

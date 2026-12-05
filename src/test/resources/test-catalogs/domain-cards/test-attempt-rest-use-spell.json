@@ -1,0 +1,58 @@
+{
+ "id": "test-attempt-rest-use-spell",
+ "name": "Test Attempt Rest Use Spell",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 0,
+ "text": "Make a Spellcast Roll (12). Once per rest, whatever the result, something happens.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "rest-use",
+    "label": "Test Attempt Rest Use Spell",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Attempt Rest Use Spell",
+     "activation": "automatic",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "event.roll.hasDuality && contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\")"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "texts": {
+     "chatButton": "Test Attempt Rest Use Spell"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 12,
+   "spellcastCounter": "source"
+  }
+ }
+}

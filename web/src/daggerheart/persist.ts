@@ -1,6 +1,8 @@
 // Loads and saves a character sheet on the host (one JSON file per actor).
 
+import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
 import { featureOrigin } from './feature-origin';
+import { isObject } from '../core/util/json';
 import { acceptSheetVersion, getSheet, InventoryConflict, saveSheet, sheetVersion, useFeature, type CommittedSheetState, type FeatureRequest } from '../api';
 import { CharacterSheet, emptyCharacter, multiclassesOf, normalizeSheet } from './data';
 import { CompendiumFile, fetchCompendiumCategory, fetchCompendiumIndex, syncPairedEquipment } from './compendium';
@@ -10,7 +12,6 @@ import { loadRulesData } from './rules';
 import { prepareBorrowedCard } from './copycat';
 import { syncBackgroundDetails } from './background';
 import { syncAutomationState } from './automation-state';
-import { convertStoredCopies } from './stored-copies';
 import { companionDeclaration } from './companion';
 import { stanceCatalog } from './creation-declarations';
 import { grantedFeatures } from './feature-groups';
@@ -20,16 +21,15 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   syncPairedEquipment(c, undefined, files);
   const entries = (category: string) => files.find((f) => f.category === category)?.entries ?? [];
   if (files.some(file => file.category === 'classes')) syncBackgroundDetails(entries('classes'), c);
-  const equipment = (category: string, items: Array<{ name: string; automation?: import('../automation-v2/v1-types').Automation }>) => {
+  const equipment = (category: string, items: Array<{ name: string; automation?: import('../automation/schema').Automation }>) => {
     for (const item of items) {
       const entry = entries(category).find((e) => e.name === item.name);
       if (entry && !('catalog' in item)) item.automation = entry.automation;
     }
   };
   // Class, heritage, transformation and domain card rules are shared content and follow the compendium on every load.
-  // Equipment keeps its own (GM-authored) mechanics; only a missing image is taken from the compendium. Task M2: v1 rest and
-  // damage-mitigation metadata is no longer merged into v1 rows.
-  const restMetadata = (category: string, items: Array<{ name: string; image?: string; automation?: import('../automation-v2/v1-types').Automation }>) => {
+  // Equipment keeps its own (GM-authored) mechanics; only a missing image is taken from the compendium.
+  const restMetadata = (category: string, items: Array<{ name: string; image?: string; automation?: import('../automation/schema').Automation }>) => {
     for (const item of items) {
       if ('catalog' in item) continue;
       const entry = entries(category).find((e) => e.name === item.name);
@@ -42,7 +42,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   restMetadata('consumables', c.inventory.filter((i) => !i.custom && i.type === 'consumable'));
   equipment('domain-cards', [...c.loadout, ...c.vault]);
   for (const card of [...c.loadout, ...c.vault]) {
-    if (card.name !== 'Copycat' || !card.borrowedCard) continue;
+    if (!card.borrowedCard) continue;
     const entry = entries('domain-cards').find(entry => entry.name === card.borrowedCard!.card.name);
     if (entry) card.borrowedCard.card = prepareBorrowedCard({ ...card.borrowedCard.card, automation: entry.automation, spells: entry.spells });
   }
@@ -53,10 +53,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
   }
   const classes = new Set([c.className, ...multiclassesOf(c).map((m) => m.className)]);
   const subclasses = new Set([c.subclass, ...multiclassesOf(c).map((m) => m.subclass.replace(/^[^:]+:\s*/, ''))]);
-  // Old elemental cards had one "Fire" feature containing all four elements.
-  // Task TX4: rows are matched to their entries by their origins, never by their shown source text.
-  c.features = c.features.filter(f => { const origin = featureOrigin(f);
-    return !(f.name === 'Fire' && (origin?.kind === 'subclass' ? origin.name : origin?.subclass) === 'Warden of the Elements'); });
+  // Rows are matched to their entries by their origins, never by their shown source text.
   for (const f of [...c.features, ...c.heritage]) {
     if (f.catalog) continue;
     const origin = featureOrigin(f);
@@ -71,13 +68,7 @@ export function updateCharacterAutomation(c: CharacterSheet, files: CompendiumFi
     const feature = candidates.flatMap((e) => e.features ?? []).find((a) => a.name === f.name);
     if (feature) {
       f.automation = feature.automation;
-      if (f.name === 'Battle-Bonded' && !feature.automation) {
-        c.effects = c.effects.filter(e => e.name !== 'Battle-Bonded (one attack)');
-      }
-      const witchChart = ['Commune', 'Lunar Phases'].includes(feature.name)
-        && candidates.some(e => (e.id === 'witch' || e.parent === 'Witch') && e.features?.includes(feature));
-      if (stanceCatalog(feature.automation).length || feature.automation?.grantsFeatures || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
-      if (stanceCatalog(feature.automation).length || grantedFeatures(feature.automation).names.length || companionDeclaration(feature.automation) || witchChart) f.text = feature.text;
+      if (stanceCatalog(feature.automation).length || grantedFeatures(feature.automation).names.length || companionDeclaration(feature.automation)) f.text = feature.text;
       for (const name of grantedFeatures(feature.automation).names) {
         const granted = candidates.flatMap(e => e.features ?? []).find(item => item.name === name);
         if (!granted) continue;
@@ -116,7 +107,7 @@ export interface FeatureSheetState {
   effects?: CharacterSheet['effects'];
   usage?: CharacterSheet['usage'];
   resources?: CharacterSheet['resources'];
-  /** v2 sources' saved state (their use counters among it), host-authoritative like `usage`. */
+  /** Automation sources' saved state (their use counters among it), host-authoritative like `usage`. */
   automationState?: CharacterSheet['automationState'];
 }
 
@@ -147,9 +138,6 @@ export async function refreshCharacterAutomation(c: CharacterSheet): Promise<voi
   const index = await fetchCompendiumIndex();
   const files = await Promise.all(index.map((entry) => fetchCompendiumCategory(entry.category)));
   updateCharacterAutomation(c, files);
-  // Task Q1: stored copies no catalog names (so the host reads them as stored) convert on load; the load's own save persists
-  // them before any host action or batch reads them (both flush first). Needs every category, so it runs only here.
-  convertStoredCopies(c, files);
 }
 
 export async function loadCharacter(actorId: string, actorName: string, onWarning?: (message: string) => void): Promise<CharacterSheet> {
@@ -163,7 +151,7 @@ export async function loadCharacter(actorId: string, actorName: string, onWarnin
     else {
       const data = await loadRulesData();
       const build = c.testingBuild ?? defaultTestingBuild(data);
-      if (build.transformation !== 'Shapeshifter' || build.ancestryFeature) applyTestingBuild(data, c, build);
+      if (!transformationKeepsOneAncestryFeature(data.transformations, build.transformation) || build.ancestryFeature) applyTestingBuild(data, c, build);
     }
   } else if (res.sheet) {
     try { await refreshCharacterAutomation(c); }
@@ -209,27 +197,24 @@ const hostAuthoritativeFields = new Set([
 ]);
 
 function sameValue(a: unknown, b: unknown): boolean { return canonical(a) === canonical(b); }
-function record(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 function sheetItemKey(value: unknown): string | undefined {
-  if (!record(value)) return undefined;
+  if (!isObject(value)) return undefined;
   if (typeof value.id === 'string') return `id:${value.id}`;
-  if (record(value.catalog) && typeof value.catalog.id === 'string') return `catalog:${value.catalog.id}`;
+  if (isObject(value.catalog) && typeof value.catalog.id === 'string') return `catalog:${value.catalog.id}`;
   if (typeof value.name === 'string') {
     return `name:${value.name}\u0000${typeof value.source === 'string' ? value.source : ''}\u0000${typeof value.type === 'string' ? value.type : ''}\u0000${value.custom === true}`;
   }
   return undefined;
 }
 function keyedArray(value: unknown): value is Record<string, unknown>[] {
-  return Array.isArray(value) && value.every(record) && value.every(item => sheetItemKey(item) !== undefined)
+  return Array.isArray(value) && value.every(isObject) && value.every(item => sheetItemKey(item) !== undefined)
     && new Set(value.map(sheetItemKey)).size === value.length;
 }
 function mergeSheetValue(base: unknown, local: unknown, host: unknown, preferHost: boolean): unknown {
   if (sameValue(local, base)) return host;
   if (sameValue(host, base)) return local;
   if (sameValue(local, host)) return local;
-  if (record(base) && record(local) && record(host)) {
+  if (isObject(base) && isObject(local) && isObject(host)) {
     const merged: Record<string, unknown> = {};
     for (const key of new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(host)])) {
       const value = mergeSheetValue(base[key], local[key], host[key], preferHost || hostAuthoritativeFields.has(key));
@@ -285,7 +270,7 @@ export type SheetSave = (() => void) & {
   accept: (state: CommittedSheetState) => boolean;
   action: (request: FeatureRequest, rebase?: (sheet: CharacterSheet) => FeatureRequest) => Promise<void>;
   /**
-   * Task G3h: sets the one listener called after each successful save of a local change with the sheet as it was last saved or
+   * Sets the one listener called after each successful save of a local change with the sheet as it was last saved or
    * accepted from the host (the browser's watch rule producer compares it with the current sheet). Undefined clears it.
    */
   onSaved?: (listener: ((previous: CharacterSheet) => void) | undefined) => void;
@@ -424,7 +409,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     syncState();
     const initial = JSON.stringify(c);
     if (initial === last) return;
-    // Task G3h: the state the saved change starts from, for the browser's watch rules; a merged conflict moves it to the host's
+    // The state the saved change starts from, for the browser's watch rules; a merged conflict moves it to the host's
     // sheet the change was merged onto, so an edge the host already saw is not crossed twice.
     let previous = last || baseline;
     const operation = async () => {
@@ -468,7 +453,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     };
     saving = operation();
     try { await saving; } finally { saving = undefined; }
-    // Task G3h: the browser's watch rules see the saved change (the listener runs them and commits through the host). They run
+    // The browser's watch rules see the saved change (the listener runs them and commits through the host). They run
     // in a later task, after this flush resolved, so nothing awaiting the flush (a roll) waits for them.
     const listener = savedListener;
     const saved = last;

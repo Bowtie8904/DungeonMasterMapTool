@@ -2,7 +2,7 @@ import type { CharacterSheet } from './data';
 import type { ActiveEffect } from './engine';
 
 /**
- * Task I5: a v2 effect with the `permanent` lifetime. It never expires and no rule removes it (the runtime and the host read it
+ * An effect with the `permanent` lifetime. It never expires and no rule removes it (the runtime and the host read it
  * as protected); only sheet edit mode removes it, which reverses the permanent slot grants recorded on it.
  */
 export function isPermanentEffect(effect: ActiveEffect): boolean {
@@ -10,8 +10,7 @@ export function isPermanentEffect(effect: ActiveEffect): boolean {
 }
 
 /**
- * Removes a permanent effect in sheet edit mode and reverses its recorded permanent grants, as v1's `removeVitality` reverses
- * Vitality: each grant takes its slots back (never below 0, marks capped by the slots) and lowers the track's total by what the
+ * Removes a permanent effect in sheet edit mode and reverses its recorded permanent grants: each grant takes its slots back (never below 0, marks capped by the slots) and lowers the track's total by what the
  * grant raised it, never below the slots. Returns false, changing nothing, outside edit mode or for another effect. The sheet is
  * saved like any edit; the host trusts the save (the game is played among friends), so the save path gains no check.
  */
@@ -29,8 +28,8 @@ export function removePermanentEffect(c: CharacterSheet, effect: ActiveEffect, e
     track.total = Math.max(track.slots, track.total - total);
   }
   c.effects = c.effects.filter(item => item !== effect);
-  // A converted Vitality effect keeps v1's marker (convertV1VitalityEffect): record its removal as v1's removeVitality does, so that
-  // no migrateVitality re-creates it and the host's Vitality save check accepts the reversal.
+  // The Vitality instance carries the `vitality` marker: record its removal so that no migrateVitality re-creates it and the
+  // host's Vitality save check accepts the reversal.
   if (effect.vitality === true) {
     c.vitalityEffectRemoved = true;
     c.vitalityRemoval = { effectId: effect.id, editMode: true };

@@ -1,0 +1,40 @@
+{
+ "id": "test-long-rest-sap",
+ "name": "Test Long Rest Sap",
+ "rarity": "Common",
+ "text": "Drink in a long rest to clear all Stress on waking.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-sleep",
+    "label": "Test Sap Sleep",
+    "trigger": {
+     "type": "event",
+     "event": "rest.completed",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "long"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": "all"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Sap Sleep"
+    }
+   }
+  ]
+ }
+}

@@ -1,10 +1,11 @@
 package dmmt.online;
 
+import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-
+import dmmt.online.protocol.ServerMessage;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,7 +13,7 @@ import java.util.Map;
 
 /** Ephemeral, untrusted presentation hints. Never used to authorize an action or persisted. */
 final class ChatActionReports {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
+    private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     record Ref(long id, long ts) {}
     private record Viewer(String playerId, String name, LinkedHashMap<Ref, ArrayNode> reports) {}
     private final Map<String, Viewer> viewers = new LinkedHashMap<>();
@@ -82,8 +83,6 @@ final class ChatActionReports {
     }
 
     private ObjectNode event(Ref ref) {
-        ObjectNode event = MAPPER.createObjectNode().put("type", "chatActions").put("id", ref.id()).put("ts", ref.ts());
-        event.set("players", summary(ref));
-        return event;
+        return SessionService.messageTree(new ServerMessage.ChatActions(ref.id(), ref.ts(), summary(ref)));
     }
 }

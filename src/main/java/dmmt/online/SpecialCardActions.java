@@ -7,14 +7,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The Vitality record and save checks of the host. Task M5: v1's special card actions (Vitality, Mass Disguise, Night Terror)
- * run in the v2 runtime (task I5); their v1 host code is the frozen test reference {@code V1SpecialCardActions}.
+ * The Vitality record and save checks of the host. The special card actions themselves (Vitality, Mass Disguise, Night Terror)
+ * run as automation batches ({@link AutomationBatch}).
  */
 final class SpecialCardActions {
     /**
      * Records the permanent Vitality benefits of a sheet that holds {@code vitalityBenefits} but no Vitality effect (its HP/Stress
-     * slots were already granted; they are only recorded, never granted again). Task M5: the record is the v2 permanent effect
-     * instance, exactly as the browser's {@code migrateVitality} (vitality.ts) builds it through {@code convertV1VitalityEffect}:
+     * slots were already granted; they are only recorded, never granted again). The record is the permanent effect instance,
+     * exactly as the browser's {@code migrateVitality} (vitality.ts) builds it:
      * the +2 thresholds benefit is a passive {@code modify}, the granted slots are {@code permanentGrants} (pinned by
      * {@code vitality-migration.json}).
      */
@@ -67,9 +67,9 @@ final class SpecialCardActions {
                     || !oldEffect.path("id").equals(removal.path("effectId")) || incomingEffect != null)
                 throw new IllegalArgumentException("Remove Vitality in sheet edit mode on the latest sheet.");
             for (String stat : List.of("hp", "stress")) {
-                int adjustment = oldEffect.path("manualChanges").path(stat).asInt();
-                int totalChange = oldEffect.path("vitalityTotalChanges").path(stat).asInt();
-                // Task I5: a converted Vitality effect (v2, until "permanent") records its slots as permanentGrants.
+                int adjustment = 0;
+                int totalChange = 0;
+                // The Vitality instance (until "permanent") records the slots it granted as permanentGrants.
                 for (JsonNode grant : oldEffect.path("permanentGrants"))
                     if (stat.equals(grant.path("stat").asText())) {
                         adjustment += grant.path("slots").asInt();
@@ -97,19 +97,6 @@ final class SpecialCardActions {
         }
         if (previous.has("vitalityBenefits")) sheet.set("vitalityBenefits", previous.get("vitalityBenefits").deepCopy());
         else sheet.remove("vitalityBenefits");
-        if (!testing && previous.path("vitalityBenefits").size() > 0) {
-            var loadout = sheet.withArray("loadout");
-            for (int i = loadout.size() - 1; i >= 0; i--)
-                if ("Vitality".equals(loadout.get(i).path("name").asText())) {
-                    loadout.remove(i);
-                }
-            if (previous.path("vault").isArray()) {
-                var vault = sheet.withArray("vault");
-                for (int i = vault.size() - 1; i >= 0; i--)
-                    if ("Vitality".equals(vault.get(i).path("name").asText())) vault.remove(i);
-                for (JsonNode card : previous.path("vault")) if ("Vitality".equals(card.path("name").asText())) vault.add(card.deepCopy());
-            }
-        }
     }
 
     private SpecialCardActions() {}

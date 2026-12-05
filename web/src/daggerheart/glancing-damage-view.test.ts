@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { emptyCharacter, type Weapon } from './data';
 import { rollBonus } from './engine';
 import { openRollDialog, type RollRequest } from './view';
+import { sharedText } from './text-catalog';
 
 class Element {
   className = '';
@@ -31,8 +32,7 @@ class Element {
 
 afterEach(() => vi.unstubAllGlobals());
 
-// Glancing Blow's weapon damage at half live Proficiency. The v1 roll-option costs, the pending v1 Glancing Blow action and v1
-// prepared damage modifiers this file also covered are retired (task M2).
+// Glancing Blow's weapon damage at half live Proficiency.
 function setup(submit: (request: RollRequest) => Promise<boolean>) {
   const c = emptyCharacter('Fighter');
   c.proficiency.on = 5;
@@ -43,10 +43,9 @@ function setup(submit: (request: RollRequest) => Promise<boolean>) {
   vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag), addEventListener: () => {}, removeEventListener: () => {} });
   const host = { ownerDocument: { body } } as unknown as HTMLElement;
   const sent = vi.fn();
-  openRollDialog(host, c, 'Blade damage', [], rollBonus(c, ['damage'], weapon, false), submit, sent,
-    ['damage'], weapon, () => true, undefined, false,
-    () => true, undefined, () => true, 0, () => true, () => true, undefined, () => true, true);
-  return { c, body, sent, go: body.all(e => e.tag === 'button' && e.text === 'Roll to chat')[0] };
+  openRollDialog({ host, character: c, label: 'Blade damage', trait: [], bonus: rollBonus(c, ['damage'], weapon, false), onRoll: submit,
+    onSent: sent, targets: ['damage'], weapon, halfProficiency: true });
+  return { c, body, sent, go: body.all(e => e.tag === 'button' && e.text === sharedText('rollDialog.go'))[0] };
 }
 
 it('rolls the weapon damage at half live proficiency rounded up', async () => {

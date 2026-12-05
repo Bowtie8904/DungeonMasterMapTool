@@ -21,6 +21,17 @@ jobs:
           java-version: '25'
           cache: maven
 
+      # Maven builds the browser client (web/) during generate-resources.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Browser client tests
+        run: npm --prefix web ci && npm --prefix web test
+
       - name: Build and test
         run: mvn --batch-mode --no-transfer-progress verify
 
@@ -80,6 +91,13 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
 
       - name: Build jar
         run: mvn --batch-mode --no-transfer-progress package -DskipTests

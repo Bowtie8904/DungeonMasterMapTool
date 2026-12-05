@@ -15,12 +15,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import static dmmt.online.automation.CatalogValidationException.reject;
 
 /**
  * Host-side validation of mixed v1/v2 catalog envelopes, mirroring {@code loadCatalogSources} in
- * web/src/automation-v2/catalog.ts.
+ * web/src/automation/catalog.ts.
  *
  * <p>Automation is discriminated per explicit source: an {@code automation} object with its own {@code rules} is v2,
  * anything else is v1. A version-1 envelope may mix both; a version-2 envelope rejects v1 sources with
@@ -41,7 +42,7 @@ public final class CatalogSources {
 
     /** Optional validation inputs, as {@code ValidationOptions} in schema.ts. */
     /**
-     * {@code params} (task L3, {@code ValidationOptions.params}): the scalar types ({@code number}, {@code string},
+     * {@code params} ({@code ValidationOptions.params}): the scalar types ({@code number}, {@code string},
      * {@code boolean}) of a held effect instance's saved bindings, which every source automation of the catalog reads as
      * {@code params}.
      */
@@ -256,7 +257,7 @@ public final class CatalogSources {
      * {@code inScope} accepts; the scan continues past findings outside the scope. Syntax errors are left to the
      * caller's parser.
      */
-    public static void checkText(String text, java.util.function.Predicate<String> inScope) {
+    public static void checkText(String text, Predicate<String> inScope) {
         try (JsonParser parser = MAPPER.getFactory().createParser(text)) {
             if (parser.nextToken() == null) return;
             scanScoped(parser, "", 0, inScope);
@@ -267,7 +268,7 @@ public final class CatalogSources {
         }
     }
 
-    private static void scanScoped(JsonParser parser, String path, int depth, java.util.function.Predicate<String> inScope) throws IOException {
+    private static void scanScoped(JsonParser parser, String path, int depth, Predicate<String> inScope) throws IOException {
         if (depth > 64 && inScope.test(path)) throw reject(path, "limit", "JSON nesting exceeds 64");
         JsonToken token = parser.currentToken();
         if (token == JsonToken.START_OBJECT) {

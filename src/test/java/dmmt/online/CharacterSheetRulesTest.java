@@ -22,7 +22,7 @@ class CharacterSheetRulesTest {
                 {"name":"Pack","instanceId":"armor-1","automation":{"rules":[{"id":"capacity","trigger":{"type":"passive"},
                  "steps":[{"type":"modify","stat":"loadoutMax","value":1}]}]}}"""));
         assertNull(CharacterSheetRules.problem(sheet, mapper.createObjectNode(), false, 0, java.util.Set.of()));
-        // Task M3: the same bonus as a v1 modifier is no longer read; the save check names the v1 source instead.
+        // The same bonus as a v1 modifier is no longer read; the save check names the v1 source instead.
         ((com.fasterxml.jackson.databind.node.ObjectNode) sheet).set("activeArmor", mapper.readTree("""
                 {"name":"Pack","automation":{"modifiers":[{"stat":"loadoutMax","value":1}]}}"""));
         String problem = CharacterSheetRules.problem(sheet, mapper.createObjectNode(), false, 0, java.util.Set.of());

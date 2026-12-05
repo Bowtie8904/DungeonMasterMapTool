@@ -3,8 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Standalone tool pop-out regression</title></head>
 <body><div id="compendium" style="height:40vh"></div><div id="sheet" style="height:40vh"></div><div id="note" style="height:50vh"></div><pre id="result"></pre>
 <script type="module">
-import '../src/style.css';
-import '../src/daggerheart/sheet.css';
+import '../src/styles/index.css';
 import { startToolPopout, addFromPopout } from '../src/compendium-popout.ts';
 import { CompendiumPanel } from '../src/compendium.ts';
 import { renderSharedCard } from '../src/shared-cards.ts';
@@ -22,7 +21,7 @@ const originalFetch = window.fetch;
 const originalSocket = window.WebSocket;
 const originalOpen = window.open;
 const sockets = [];
-const hello = { type: 'hello', protocol: 1, playerId: 'alice', playerName: 'Alice', campaignId: 'popout-check', notes: true, compendiumChat: true };
+const hello = { type: 'hello', protocol: 1, playerId: 'alice', playerName: 'Alice', campaignId: 'popout-check' };
 const state = defaultState();
 state.actors = [{ id: 'mara', name: 'Mara', ownerId: 'alice' }, { id: 'bob', name: 'Bob', ownerId: 'bob' }];
 let savedSheet = emptyCharacter('Mara');
@@ -119,11 +118,6 @@ try {
     && !links[0].actorId && !links[0].offerQuantity, 'chat links reference compendium data without an actor or transfer offer');
   assert(!cmpRoot.querySelector('.cmp-detail-row'), 'chat action does not expand the row');
   await wait(() => !cmpRoot.querySelector('button[aria-label="Link Potion of Testing in chat"]').disabled);
-  sockets[0].emit({ ...hello, compendiumChat: false });
-  cmpRoot.querySelector('button[aria-label="Link Potion of Testing in chat"]').click();
-  await wait(() => cmpRoot.textContent.includes('Update the host'));
-  assert(links.length === 1, 'older hosts report unsupported chat links without sending a request');
-  sockets[0].emit(hello);
   sockets[0].readyState = 3;
   await wait(() => !cmpRoot.querySelector('button[aria-label="Link Potion of Testing in chat"]').disabled);
   cmpRoot.querySelector('button[aria-label="Link Potion of Testing in chat"]').click();

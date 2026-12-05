@@ -2,6 +2,7 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.text.TextCatalog;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -12,7 +13,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Task CE3: an app update brings the working catalog folder up to the shipped catalogs without replacing the DM's entries. */
+/** An app update brings the working catalog folder up to the shipped catalogs without replacing the DM's entries. */
 class ShippedCatalogsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     @TempDir Path temp;
@@ -133,7 +134,7 @@ class ShippedCatalogsTest {
         assertTrue(Files.isRegularFile(working.resolve("items/torch.json")));
     }
 
-    /** Task TX2a: the shared texts file at the root ships and updates like an entry file, and is never read as a catalog. */
+    /** The shared texts file at the root ships and updates like an entry file, and is never read as a catalog. */
     @Test
     void theSharedTextsFileShipsAndUpdatesLikeAnEntryFile() throws Exception {
         String v1 = "{\"format\":\"dmmap-daggerheart-texts\",\"version\":1,\"texts\":{}}\n";

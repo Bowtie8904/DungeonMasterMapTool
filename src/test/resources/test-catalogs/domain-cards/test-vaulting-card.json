@@ -1,0 +1,74 @@
+{
+ "id": "test-vaulting-card",
+ "name": "Test Vaulting Card",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 10,
+ "recall": 2,
+ "text": "After a successful Spellcast Roll (20), roll a d6: on 5 or lower this card is vaulted for good.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-resurrect",
+    "label": "Test label",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Vaulting Card",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "as": "resurrectionDie"
+     },
+     {
+      "type": "report",
+      "text": "Test text {die}",
+      "values": {
+       "die": {
+        "expr": "results.resurrectionDie.total"
+       }
+      }
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "results.resurrectionDie.total <= 5"
+      },
+      "then": [
+       {
+        "type": "moveCard",
+        "operation": "vault",
+        "permanent": true,
+        "locked": true
+       }
+      ],
+      "else": [
+       {
+        "type": "report",
+        "text": "Test text"
+       }
+      ]
+     }
+    ],
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 20)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "texts": {
+     "chatButton": "Test chatButton",
+     "reportTitle": "Test reportTitle"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 20
+  }
+ }
+}

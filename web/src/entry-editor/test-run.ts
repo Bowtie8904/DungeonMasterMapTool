@@ -1,368 +1,44 @@
-// Task CE5: the "Test it" sandbox (docs/CATALOG_EDITOR.md, "Test it"). The working copy of the entry, unsaved edits included, is
-// loaded the way the app loads a served catalog (`loadCompendiumFile`), put on a sample character built from the real catalogs
-// (`applyTestingBuild`, then placed where the entry belongs: a card in the loadout, a weapon or armor equipped, an item in the
-// inventory, or the class, subclass, ancestry, community or transformation the character is built with) and run through the real
-// runtime and sheet surfaces: `sheetSources`/`sheetContext` (dispatch.ts), `sourceView`, `rollOptionViews`, `rollTriggerViews`,
-// `ruleBlocker`, `runRule`, `commitRuns`/`actionReport`, `rollModifierParts`, `foldBeforeRoll` (surfaces.ts), `postedRoll` and
-// `chatReport` (v2-sheet.ts). Nothing goes to the host: what a run would commit stays in this sandbox (the next run starts from it
-// until the test is reset), its chat report and rolls become chat entries for `renderLogEntry`, and the dice are the GM's fixed faces
-// ("roll as") or local random ones. What only the host does during play (applying a change to a roll in chat, event rules, claims)
-// is said in a note instead of being imitated.
-//
-// Every run also gives a trace in plain words (TEST_WORDS): the condition, the questions asked and answered, the dice, each change
-// with before and after numbers, and why a run stopped. Ids and JSON appear only in each line's `technical` part (expert view).
+// Runs in the "Test it" sandbox (docs/CATALOG_EDITOR.md, "Test it"): action buttons, rolls with their options, and after-roll
+// buttons, through the real runtime and sheet surfaces: `sheetSources`/`sheetContext` (dispatch.ts), `ruleBlocker`, `runRule`,
+// `commitRuns`/`actionReport`, `rollModifierParts`, `foldBeforeRoll` (surfaces.ts), `postedRoll` (sheet/posted-roll.ts) and
+// `chatReport` (sheet/automation-context.ts).
+// Nothing goes to the host: what a run would commit stays in the sandbox (the next run starts from it until the test is reset), its
+// chat report and rolls become chat entries for `renderLogEntry`, and the dice are the GM's fixed faces ("roll as") or local random
+// ones. What only the host does during play (applying a change to a roll in chat, event rules, claims) is said in a note instead of
+// being imitated.
 
-import { loadCompendiumFile } from '../daggerheart/catalog-loader';
-import { armorFrom, addToSheet, cardFrom, weaponFrom, type CompendiumEntry, type CompendiumFile } from '../daggerheart/compendium';
-import { emptyCharacter, type CharacterSheet, type TraitName, type Weapon } from '../daggerheart/data';
-import { sourceInstances as sheetInstances, syncAutomationState } from '../daggerheart/automation-state';
 import { sharedText } from '../daggerheart/text-catalog';
 import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
-import { activeWeapons, damageContributions, derivedStats, rollBonus, syncDerived, traitContributions, traitTotal } from '../daggerheart/engine';
-import { applyTestingBuild } from '../daggerheart/testing';
-import { ancestryFeatureChoices, classEntries, findClass, subclassesOf, type RulesData } from '../daggerheart/rules';
-import { canCastDomain, catalogFormSteps, domainCastBlocker } from '../daggerheart/druid';
-import { deathActionBlocker } from '../daggerheart/death';
+import { activeWeapons, damageContributions, highestTrait, rollBonus, traitContributions } from '../daggerheart/engine';
 import { formatActionReport } from '../daggerheart/action-summary';
-import { trackNoun } from '../daggerheart/texts';
-import { TRAIT_ORDER } from '../daggerheart/data';
+import { TRAIT_ORDER, type CharacterSheet, type TraitName, type Weapon } from '../daggerheart/data';
+import { chatReport, requestedRollTrait, silentRun, sourceLabels, automationRollSource } from '../daggerheart/sheet/automation-context';
+import { deathMoveStep, helpStep } from '../daggerheart/sheet/sheet-actions';
+import { postedRoll, type PostedRoll } from '../daggerheart/sheet/posted-roll';
+import type { RollContextData } from '../automation/evaluate';
+import { dialogInteractions } from '../daggerheart/automation/interactions';
 import {
-  chatReport, deathMoveStep, helpStep, postedRoll, requestedRollTrait, silentRun, sourceLabels, v2OptionTag, v2RollSource,
-  type PostedRoll,
-} from '../daggerheart/v2-sheet';
-import { sheetActor, sheetContext, sheetSources } from '../automation-v2/dispatch';
-import { isObject } from '../automation-v2/diagnostics';
-import type { JsonValue, RollContextData } from '../automation-v2/evaluate';
-import { dialogInteractions } from '../automation-v2/interactions';
+  CANCELLED, runRule, type Interactions, type Operation, type RollMeta, type RuntimeContext,
+} from '../automation/runtime';
 import {
-  CANCELLED, counterUses, cryptoDie, poolDefinitionByKey, rollMatches, ruleCondition, runRule, sourcePoolLabel, type Interactions, type Operation,
-  type RollMeta, type RuntimeContext, type RuntimeDiagnostic, type RuntimeSource, type WorkflowState,
-} from '../automation-v2/runtime';
-import {
-  commitRuns, declarations, emptyBeforeRollFold, foldBeforeRoll, isPostedRollChange, passiveDamagePools, rollModifierParts,
-  rollOptionViews, rollTriggerViews, ruleBlocker, ruleRollTitle, sourceView, stepAt, type Completed, type RollRuleView,
-  type SourceView,
-} from '../automation-v2/surfaces';
-import { ruleText } from '../automation-v2/required-texts';
-import { formatText } from '../daggerheart/texts';
-import type { Rule } from '../automation-v2/schema';
-import { isRollRewardRule } from '../automation-v2/validate';
-import { buildCondition, parseCondition } from './expressions';
+  commitRuns, emptyBeforeRollFold, foldBeforeRoll, isPostedRollChange, passiveDamagePools, rollModifierParts, rollOptionViews,
+  ruleBlocker, ruleRollTitle, type Completed, type RollRuleView,
+} from '../daggerheart/automation/surfaces';
+import { ruleText } from '../automation/required-texts';
+import { formatText } from '../core/util/text-template';
+import { signed } from '../core/util/format';
+import type { Rule } from '../automation/schema';
 import type { LogEntry } from '../chat';
 import type { ChatMessage, RollContribution, RollDetail, RollMessage, RollSource } from '../protocol';
 import { randomId } from '../random-id';
-import type { EditorHttp } from './host-api';
-import { describeTrigger, summarizeRule, summarizeSteps, summaryNames } from './summary';
-import { STEPS } from './descriptors';
 import { SITUATIONS, TEST_WORDS, words, type SituationId } from './editor-words';
-import { allyOf, SAMPLE_CHARACTERS, SAMPLE_IDS, SAMPLE_SETUP, stageForLevel, type SampleCharacter } from './test-samples';
-
-// ------------------------------------------------------------------------------------------------------------ catalogs
-
-/** The categories a sample character is built from (transformations are optional in a data folder). */
-const CATALOG_CATEGORIES = ['classes', 'ancestries', 'communities', 'weapons', 'armor', 'consumables', 'domain-cards', 'items',
-  'transformations'] as const;
-
-export interface TestCatalogs {
-  data: RulesData;
-  /** The served category files, loaded as the app loads them. */
-  files: Record<string, CompendiumFile>;
-}
-
-/** Loads the catalogs a sample character is built from, through the editor's own requests (reads only). */
-export async function loadTestCatalogs(http: EditorHttp): Promise<TestCatalogs> {
-  const files: Record<string, CompendiumFile> = {};
-  await Promise.all(CATALOG_CATEGORIES.map(async category => {
-    const result = await http('GET', `/api/compendium/${encodeURIComponent(category)}`);
-    if (result.status !== 200) {
-      if (category === 'transformations') { files[category] = { entries: [] } as unknown as CompendiumFile; return; }
-      throw new Error(words(TEST_WORDS.catalogFailed, { status: result.status }));
-    }
-    files[category] = loadCompendiumFile(result.body, category, { convert: false }).file;
-  }));
-  const entries = (category: string) => files[category]?.entries ?? [];
-  return { files, data: {
-    classes: entries('classes'), ancestries: entries('ancestries'), communities: entries('communities'), weapons: entries('weapons'),
-    armor: entries('armor'), consumables: entries('consumables'), cards: entries('domain-cards'), items: entries('items'),
-    transformations: entries('transformations'),
-  } };
-}
-
-// ------------------------------------------------------------------------------------------------------------ settings
-
-/** What the GM chose on the left of the tab. */
-export interface TestSettings {
-  sample: string;
-  /** A class other than the sample's ('' keeps the sample's, or the class the entry needs). */
-  className: string;
-  level: number;
-  hope: number;
-  stress: number;
-  hp: number;
-  armorMarked: number;
-  /** The equipped primary weapon by name ('' keeps the sample's). */
-  weapon: string;
-  fear: number;
-  /** Fixed dice faces, used in order ("4 6"); after them dice are random. */
-  dice: string;
-  /** `auto`: every question gets its first answer; `ask`: the player's own dialogs ask. */
-  answers: 'auto' | 'ask';
-  /** The Difficulty of a test roll ('' unknown). */
-  difficulty: string;
-  situation: SituationId;
-  /**
-   * Who makes the roll in chat when the entry reacts to both the character's own rolls and other characters' rolls ("Who rolls").
-   * '' is the default: the character itself, or the ally when the entry only reacts to other characters' rolls (`rollerOf`).
-   */
-  roller: '' | Roller;
-}
-
-/** Who makes a test roll: the sample character holding the entry, or its ally (`allyOf`). */
-export type Roller = 'self' | 'ally';
-
-export function defaultSettings(sample: SampleCharacter = SAMPLE_CHARACTERS[0]): TestSettings {
-  return { sample: sample.id, className: '', level: sample.level, hope: SAMPLE_SETUP.hope, stress: SAMPLE_SETUP.stress,
-    hp: SAMPLE_SETUP.hp, armorMarked: SAMPLE_SETUP.armorMarked, weapon: '', fear: SAMPLE_SETUP.fear, dice: '', answers: 'auto',
-    difficulty: String(SAMPLE_SETUP.difficulty), situation: 'action', roller: '' };
-}
-
-export const sampleOf = (id: string): SampleCharacter => SAMPLE_CHARACTERS.find(item => item.id === id) ?? SAMPLE_CHARACTERS[0];
-
-// ------------------------------------------------------------------------------------------------------------ the sandbox
-
-/** One automation of the entry on the sample: the runtime source and where its automation lies in the entry. */
-export interface OwnSource { source: RuntimeSource; pointer: string; name: string }
-
-export interface Sandbox {
-  catalogs: TestCatalogs;
-  category: string;
-  /** The working copy as the app loads it. */
-  entry: CompendiumEntry;
-  settings: TestSettings;
-  /** The sample with the entry, and the same sample with the entry's automation left out (for before/after numbers). */
-  character: CharacterSheet;
-  without: CharacterSheet;
-  /** Where the entry was put, in words. */
-  placement: string;
-  sources: RuntimeSource[];
-  own: OwnSource[];
-  /** Automations of the entry that cannot run, in words (and their technical reason). */
-  problems: Array<{ text: string; technical: string }>;
-  /** Parts of the entry that are not on the sample (a spell of another card, a class's Hope feature...). */
-  missing: string[];
-  /** What earlier runs of this test changed (the sandbox's own commit); undefined before the first run. */
-  state?: WorkflowState;
-  /** The ally whose rolls the entry's behaviours for other characters' rolls are tried on (another sample, without the entry). */
-  ally: CharacterSheet;
-  /** Whether the entry's roll behaviours react to the character's own rolls, and to other characters' rolls. */
-  audiences: { own: boolean; others: boolean };
-}
-
-/** Which rolls the roll behaviours of `own` react to: `self` and `any` the character's own, `ally`, `otherPlayer` and `any` others'. */
-function rollAudiences(own: readonly OwnSource[]): Sandbox['audiences'] {
-  const audiences = { own: false, others: false };
-  for (const item of own) for (const rule of item.source.automation.rules) {
-    if (rule.trigger.type !== 'roll') continue;
-    const audience = rule.trigger.audience ?? 'self';
-    if (audience === 'self' || audience === 'any') audiences.own = true;
-    if (audience !== 'self') audiences.others = true;
-  }
-  return audiences;
-}
-
-/**
- * Who makes the test roll: the ally when the entry only reacts to other characters' rolls, the GM's choice ("Who rolls") when it
- * reacts to both, else the character itself.
- */
-export function rollerOf(box: Pick<Sandbox, 'audiences' | 'settings'>): Roller {
-  const { own, others } = box.audiences;
-  if (others && !own) return 'ally';
-  return others && box.settings.roller === 'ally' ? 'ally' : 'self';
-}
-
-const clone = <T>(value: T): T => structuredClone(value);
-
-/** The entry with every automation left out (the "before" character of the passive numbers). */
-function withoutAutomation(entry: CompendiumEntry): CompendiumEntry {
-  const copy = clone(entry) as unknown as Record<string, unknown>;
-  const strip = (value: unknown): void => {
-    if (!isObject(value)) return;
-    delete value.automation;
-    for (const key of ['features', 'spells']) if (Array.isArray(value[key])) (value[key] as unknown[]).forEach(strip);
-  };
-  strip(copy);
-  return copy as unknown as CompendiumEntry;
-}
-
-/** The catalogs with the entry under test in place of the catalog's own copy (or added, for a new entry). */
-function substitute(data: RulesData, category: string, entry: CompendiumEntry): RulesData {
-  const field: keyof RulesData | undefined = category === 'domain-cards' ? 'cards' : (['classes', 'ancestries', 'communities',
-    'weapons', 'armor', 'consumables', 'items', 'transformations'] as const).find(item => item === category);
-  if (!field) return data;
-  const list = data[field].filter(item => item.id !== entry.id);
-  return { ...data, [field]: [...list, entry] };
-}
-
-const link = (category: string, id: string) => ({ category, id, values: {} });
-
-function byName<T extends { name: string }>(list: readonly T[], name: string, fallback: (item: T) => boolean): T | undefined {
-  return list.find(item => item.name === name) ?? list.find(fallback);
-}
-
-/** The class the sample is built with: the entry's own class, a class with the card's domain, the GM's choice or the sample's. */
-function chosenClass(data: RulesData, category: string, entry: CompendiumEntry, settings: TestSettings, sample: SampleCharacter): string {
-  if (category === 'classes') return entry.kind === 'subclass' ? entry.parent ?? sample.className : entry.name;
-  if (settings.className && findClass(data, settings.className)) return settings.className;
-  if (category === 'domain-cards' && entry.domain) {
-    const own = findClass(data, sample.className);
-    if (own?.domains?.includes(entry.domain)) return sample.className;
-    const fitting = classEntries(data).find(item => item.domains?.includes(entry.domain!));
-    if (fitting) return fitting.name;
-  }
-  return findClass(data, sample.className) ? sample.className : classEntries(data)[0]?.name ?? sample.className;
-}
-
-/** Builds one sample sheet with `entry` placed on it. Throws with a plain message when the catalogs cannot build it. */
-function buildSheet(catalogs: TestCatalogs, category: string, entry: CompendiumEntry, settings: TestSettings): { sheet: CharacterSheet; placement: string } {
-  const sample = sampleOf(settings.sample);
-  const data = substitute(catalogs.data, category, entry);
-  const className = chosenClass(data, category, entry, settings, sample);
-  const subclasses = subclassesOf(data, className);
-  const subclass = category === 'classes' && entry.kind === 'subclass' ? entry.name
-    : subclasses.includes(sample.subclass) ? sample.subclass : subclasses[0] ?? '';
-  const level = Math.min(10, Math.max(1, Math.round(settings.level) || 1));
-  const stage = category === 'classes' && entry.kind === 'subclass' && entry.stage ? entry.stage as 'foundation' : stageForLevel(level);
-  const ancestry = category === 'ancestries' ? entry.name : byName(data.ancestries, sample.ancestry, () => true)?.name ?? '';
-  const community = category === 'communities' ? entry.name : byName(data.communities, sample.community, () => true)?.name ?? '';
-  const c: CharacterSheet = Object.assign(emptyCharacter(sample.name), { testingCharacter: true });
-  try {
-    applyTestingBuild(data, c, { className, subclass, stage, level, ancestry, community, multiclasses: [],
-      ...category === 'transformations' && { transformation: entry.name,
-        // A transformation that replaces the ancestry keeps one of its features: the first.
-        ancestryFeature: ancestryFeatureChoices(data.ancestries, ancestry)[0]?.name } });
-  } catch (error) {
-    throw new Error(words(TEST_WORDS.buildFailed, { message: (error as Error).message }));
-  }
-  // A player's sheet, not a GM testing character: only the entry under test is in the loadout.
-  delete c.testingCharacter;
-  delete c.testingBuild;
-  c.loadout = [];
-  c.vault = [];
-  const tier = level <= 1 ? 1 : level <= 4 ? 2 : level <= 7 ? 3 : 4;
-  const weapon = byName(data.weapons, settings.weapon || sample.weapon,
-    item => item.weapon?.slot === 'primary' && (item.tier ?? 1) <= tier);
-  if (weapon?.weapon) c.activeWeapons = [{ ...weaponFrom(weapon), catalog: link('weapons', weapon.id) }];
-  const armor = byName(data.armor, sample.armor, item => (item.tier ?? 1) <= tier && !!item.armor);
-  if (armor?.armor) c.activeArmor = { ...armorFrom(armor), catalog: link('armor', armor.id) };
-  let placement: string;
-  switch (category) {
-    case 'domain-cards':
-      if (entry.domain && !c.domains.includes(entry.domain)) c.domains.push(entry.domain);
-      c.loadout.push({ ...cardFrom(entry, c), catalog: link(category, entry.id) });
-      placement = TEST_WORDS.placedCard;
-      break;
-    case 'weapons': {
-      if (!entry.weapon) { placement = TEST_WORDS.placedNothing; break; }
-      const made = weaponFrom(entry);
-      const placed: Weapon = { ...made, catalog: made.catalog ?? link(category, entry.id) };
-      const primary = c.activeWeapons.find(item => item.slot === 'Primary' && item.hands === 1);
-      c.activeWeapons = placed.slot === 'Secondary' ? [...primary ? [primary] : [], placed] : [placed];
-      placement = TEST_WORDS.placedWeapon;
-      break;
-    }
-    case 'armor':
-      if (entry.armor) c.activeArmor = { ...armorFrom(entry), catalog: link(category, entry.id) };
-      placement = entry.armor ? TEST_WORDS.placedArmor : TEST_WORDS.placedNothing;
-      break;
-    case 'items': case 'consumables': {
-      addToSheet(c, category, entry);
-      const item = c.inventory.find(row => row.name === entry.name && !row.custom);
-      if (item) {
-        item.catalog = link(category, entry.id);
-        if (category === 'consumables') item.qty = SAMPLE_SETUP.consumableQuantity;
-      }
-      placement = category === 'consumables' ? words(TEST_WORDS.placedConsumable, { count: SAMPLE_SETUP.consumableQuantity }) : TEST_WORDS.placedItem;
-      break;
-    }
-    case 'classes': placement = entry.kind === 'subclass' ? TEST_WORDS.placedSubclass : TEST_WORDS.placedClass; break;
-    case 'ancestries': placement = TEST_WORDS.placedAncestry; break;
-    case 'communities': placement = TEST_WORDS.placedCommunity; break;
-    case 'transformations': placement = TEST_WORDS.placedTransformation; break;
-    default: placement = TEST_WORDS.placedNothing;
-  }
-  c.level = level;
-  c.hope.on = Math.max(0, Math.min(c.hope.slots, Math.round(settings.hope)));
-  c.stress.on = Math.max(0, Math.min(c.stress.slots, Math.round(settings.stress)));
-  c.hp.on = Math.max(0, Math.min(c.hp.slots, Math.round(settings.hp)));
-  syncAutomationState(c);
-  syncDerived(c);
-  c.armorTrack.on = Math.max(0, Math.min(c.armorTrack.slots, Math.round(settings.armorMarked)));
-  return { sheet: c, placement };
-}
-
-/** The automation holders of an entry with their pointers: the entry itself, its features, its spells. */
-function holders(entry: CompendiumEntry): Array<{ name: string; pointer: string; automation: unknown }> {
-  const raw = entry as unknown as Record<string, unknown>;
-  const found: Array<{ name: string; pointer: string; automation: unknown }> = [];
-  if (raw.automation !== undefined) found.push({ name: entry.name, pointer: '/automation', automation: raw.automation });
-  for (const key of ['features', 'spells']) {
-    const list = raw[key];
-    if (Array.isArray(list)) list.forEach((item, i) => {
-      if (isObject(item) && item.automation !== undefined)
-        found.push({ name: typeof item.name === 'string' ? item.name : '', pointer: `/${key}/${i}/automation`, automation: item.automation });
-    });
-  }
-  return found;
-}
-
-/**
- * Builds the sandbox for the working copy `working` of an entry of `category`: the sample with the entry placed, its runtime
- * sources and the entry's own ones. Throws with a plain message when the sample cannot be built.
- */
-export function buildSandbox(catalogs: TestCatalogs, category: string, working: Record<string, unknown>, settings: TestSettings): Sandbox {
-  const loaded = loadCompendiumFile({ format: 'dmmap-daggerheart', version: 2, category, entries: [clone(working)] }, category, { convert: false });
-  const entry = loaded.file.entries[0];
-  if (!entry) throw new Error(TEST_WORDS.notLoaded);
-  const { sheet, placement } = buildSheet(catalogs, category, entry, settings);
-  const { sheet: without } = buildSheet(catalogs, category, withoutAutomation(entry), settings);
-  const { sources, problems } = sheetSources(sheet);
-  const instances = sheetInstances(sheet);
-  const own: OwnSource[] = [];
-  const ownProblems: Sandbox['problems'] = [];
-  const missing: string[] = [];
-  for (const holder of holders(entry)) {
-    const text = JSON.stringify(holder.automation);
-    const keys = instances.filter(instance => instance.name === holder.name && JSON.stringify(instance.automation) === text).map(instance => instance.key);
-    if (!keys.length) { missing.push(holder.name); continue; }
-    for (const key of keys) {
-      const source = sources.find(item => item.key === key);
-      if (source) { if (!own.some(item => item.source.key === key)) own.push({ source, pointer: holder.pointer, name: holder.name }); continue; }
-      const problem = problems.find(item => item.source === key);
-      if (problem) ownProblems.push({ text: words(TEST_WORDS.sourceProblem, { name: holder.name }), technical: problem.message });
-    }
-  }
-  // The ally is a plain sample (no category: the entry is not placed on it).
-  const { sheet: ally } = buildSheet(catalogs, '', entry, defaultSettings(allyOf(settings.sample)));
-  return { catalogs, category, entry, settings, character: sheet, without, placement, sources, own, problems: ownProblems, missing,
-    ally, audiences: rollAudiences(own) };
-}
-
-// ------------------------------------------------------------------------------------------------------------ dice
-
-/** The sandbox's dice: the GM's fixed faces in order, then random ones. Every die is remembered for the trace. */
-export class TestDice {
-  private readonly fixed: number[];
-  readonly rolled: Array<{ sides: number; face: number; fixed: boolean }> = [];
-  constructor(text: string) {
-    this.fixed = (text.match(/\d+/g) ?? []).map(Number).filter(n => Number.isInteger(n) && n > 0);
-  }
-  roll(sides: number): number {
-    const next = this.fixed.shift();
-    const face = next === undefined ? cryptoDie(sides) : Math.min(sides, Math.max(1, next));
-    this.rolled.push({ sides, face, fixed: next !== undefined });
-    return face;
-  }
-}
+import { SAMPLE_IDS } from './test-samples';
+import {
+  clone, labelsOf, rollerOf, sandboxContext, TestDice, type OwnSource, type Roller, type Sandbox, type TestSettings,
+} from './test-sandbox';
+import {
+  afterRollReasons, afterRollViews, conditionTrace, diceTrace, failure, operationTrace, type RunResult, type TraceEntry,
+} from './test-results';
 
 const TERM = /([+-]?)\s*(?:(\d*)d(\d+)(?:k([hl])(\d+))?|(\d+))/gi;
 
@@ -380,221 +56,6 @@ function rollExpression(expression: string, dice: TestDice): { rolls: number[]; 
     total += sign * kept.reduce((sum, face) => sum + face, 0);
   }
   return { rolls, total };
-}
-
-// ------------------------------------------------------------------------------------------------------------ trace
-
-/** One line of the step-by-step list. `technical` (ids, JSON, the runtime's own message) shows only in expert view. */
-export interface TraceEntry {
-  text: string;
-  tone: 'ok' | 'stop' | 'info' | 'ask';
-  technical?: string;
-  /** The step (or behaviour) the line is about, to open it in the Automation tab: pointers inside the entry. */
-  place?: { source: string; rule?: string; step?: string };
-}
-
-export interface RunResult {
-  status: 'completed' | 'skipped' | 'cancelled' | 'failed' | 'blocked';
-  trace: TraceEntry[];
-  chat: LogEntry[];
-  /** The roll this run posted, whose after-roll behaviours can be tried next. */
-  posted?: PostedRoll;
-  /**
-   * The roll in chat as an after-roll run changed it (its new Hope or Fear, which the host sets in play): the chat preview shows
-   * this card in place of the one with the same id, and `posted` is the changed roll.
-   */
-  rollUpdate?: RollMessage;
-}
-
-/** How a resource of a change or spend is called in words; never an id (an unnamed one is "a resource of this entry"). */
-function resourceWords(ctx: RuntimeContext, json: JsonValue | undefined, amount: number): string {
-  const target = isObject(json) && isObject(json.resource) ? json.resource as Record<string, unknown> : undefined;
-  if (!target) return TEST_WORDS.someResource;
-  if (typeof target.track === 'string') return trackNoun(target.track, amount);
-  const sources = Object.values(ctx.sources ?? {});
-  if (typeof target.pool === 'string') {
-    const definition = poolDefinitionByKey(sources, target.pool);
-    const label = definition ? declarations(definition.source.automation).resources.find(item => item.id === definition.resource)?.label
-      : target.pool.startsWith('source:') ? sourcePoolLabel(sources, target.pool) : undefined;
-    return label && label !== target.pool ? label : TEST_WORDS.sharedPool;
-  }
-  const owner = typeof target.source === 'string' ? ctx.sources?.[target.source] : undefined;
-  return owner && declarations(owner.automation).resources.find(item => item.id === target.resource)?.label || TEST_WORDS.someResource;
-}
-
-const num = (value: JsonValue | undefined): number | undefined => typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-const signed = (n: number) => n >= 0 ? `+${n}` : String(n);
-
-function diceWords(value: JsonValue | undefined): string {
-  if (!isObject(value)) return '';
-  const count = num(value.count as JsonValue), sides = num(value.sides as JsonValue), bonus = num(value.bonus as JsonValue);
-  if (count === undefined || sides === undefined) return '';
-  return `${value.subtract === true ? '-' : '+'}${count}d${sides}${bonus ? signed(bonus) : ''}`;
-}
-
-function rollTotal(value: JsonValue | undefined): number | undefined {
-  if (!isObject(value)) return undefined;
-  const inner = isObject(value.roll) ? value.roll : value;
-  return num(inner.total as JsonValue);
-}
-
-/** One runtime operation in plain words. */
-export function operationWords(ctx: RuntimeContext, op: Operation): string {
-  const amount = num(op.amount) ?? 0;
-  const between = (before: JsonValue | undefined, after: JsonValue | undefined) =>
-    num(before) !== undefined && num(after) !== undefined ? words(TEST_WORDS.op.between, { before: num(before)!, after: num(after)! }) : '';
-  switch (op.type) {
-    case 'spend': return words(TEST_WORDS.op.spend, { amount, resource: resourceWords(ctx, op.resource, amount), between: between(op.before, op.after) });
-    case 'change': {
-      const resource = resourceWords(ctx, op.resource, amount);
-      const key = op.operation === 'set' ? 'set' : op.operation === 'gain' ? 'gain' : op.operation === 'mark' ? 'mark' : 'clear';
-      return words(TEST_WORDS.op[key], { amount: op.operation === 'set' ? num(op.after) ?? 0 : amount, resource, between: between(op.before, op.after) });
-    }
-    case 'changeFear': return words(TEST_WORDS.op.fear, { between: between(op.before, op.after) });
-    case 'use': return words(TEST_WORDS.op.use, { used: num(op.used) ?? 0, max: num(op.max) ?? 0 });
-    case 'consumeItem': return words(TEST_WORDS.op.consume, { amount, between: between(op.before, op.after) });
-    case 'applyEffect': {
-      const effect = isObject(op.effect) ? op.effect : {};
-      return words(TEST_WORDS.op.applyEffect, { effect: typeof effect.name === 'string' ? effect.name : TEST_WORDS.anEffect });
-    }
-    case 'removeEffect': return TEST_WORDS.op.removeEffect;
-    case 'setState': return op.clear === true ? TEST_WORDS.op.clearState : TEST_WORDS.op.setState;
-    case 'rollModifier': {
-      const value = num(op.value);
-      const text = `${value ? signed(value) : ''}${diceWords(op.dice as JsonValue)}`;
-      return text ? words(TEST_WORDS.op.rollModifier, { amount: text }) : TEST_WORDS.op.rollModifierNone;
-    }
-    case 'rollDifficulty': return words(TEST_WORDS.op.difficulty, { value: num(op.value) ?? 0 });
-    case 'rollTrait': return words(TEST_WORDS.op.trait, { trait: String(op.trait) });
-    case 'rollOutcome': return op.outcome === 'fear' ? TEST_WORDS.op.withFear : TEST_WORDS.op.withHope;
-    case 'report': return typeof op.text === 'string' ? words(TEST_WORDS.op.report, { text: op.text }) : TEST_WORDS.op.reportEmpty;
-    case 'roll': case 'chatRoll': case 'damageRoll': case 'table': case 'editDice':
-      return words(TEST_WORDS.op.rolled, { total: rollTotal(op.roll) ?? 0 });
-    case 'requestRoll': return TEST_WORDS.op.requestRoll;
-    case 'requestChatRoll': case 'hostRoll': return TEST_WORDS.op.chatRoll;
-    case 'requestDamage': return TEST_WORDS.op.damage;
-    case 'modify': return words(TEST_WORDS.op.modify, { amount: signed(num(op.value) ?? 0) });
-    default: {
-      const name = Object.hasOwn(STEPS, op.type) ? STEPS[op.type].name : TEST_WORDS.op.other;
-      return words(TEST_WORDS.op.generic, { name });
-    }
-  }
-}
-
-/** The plain-words reason of a failed run, and the step it stopped at. */
-function failure(own: OwnSource, rule: Rule, diagnostic: RuntimeDiagnostic | undefined): TraceEntry {
-  const path = diagnostic?.path ?? '';
-  const step = stepAt(own.source.automation, path);
-  const ruleIndex = own.source.automation.rules.indexOf(rule);
-  const top = /^\/rules\/\d+\/steps\/(\d+)/.exec(path);
-  const summary = step ? summarizeSteps([step], { names: summaryNames(own.source.automation) })[0]?.text.replace(/.$/, '') : undefined;
-  const code = diagnostic?.code ?? '';
-  const reason = code === 'unavailable' || code === 'inventory' ? diagnostic!.message
-    : Object.hasOwn(TEST_WORDS.fail, code) ? TEST_WORDS.fail[code as keyof typeof TEST_WORDS.fail] : TEST_WORDS.fail.other;
-  const text = step && top ? words(TEST_WORDS.stoppedAtStep, { n: Number(top[1]) + 1, step: summary ?? '', reason })
-    : words(TEST_WORDS.stopped, { reason });
-  const rulePointer = ruleIndex >= 0 ? `${own.pointer}/rules/${ruleIndex}` : undefined;
-  return { text, tone: 'stop', ...diagnostic && { technical: `${diagnostic.code} at ${path || '/'}: ${diagnostic.message}` },
-    ...rulePointer && { place: { source: own.pointer, rule: rulePointer, ...top && { step: `${own.pointer}${top[0]}` } } } };
-}
-
-function operationTrace(ctx: RuntimeContext, operations: readonly Operation[], trace: TraceEntry[]): void {
-  for (const op of operations) trace.push({ text: operationWords(ctx, op), tone: 'ok', technical: JSON.stringify(op) });
-}
-
-function diceTrace(dice: TestDice, from: number, trace: TraceEntry[]): void {
-  for (const die of dice.rolled.slice(from))
-    trace.push({ text: words(die.fixed ? TEST_WORDS.dieFixed : TEST_WORDS.dieRandom, { sides: die.sides, face: die.face }), tone: 'info' });
-}
-
-// ------------------------------------------------------------------------------------------------------------ context
-
-/** The runtime context of the sample, as the sheet builds it (v2-sheet.ts), starting from what earlier test runs left. */
-export function sandboxContext(box: Sandbox, interactions?: Interactions, dice?: TestDice): RuntimeContext {
-  const c = box.character;
-  // The sample's party: its ally, connected, so "pick an ally" steps have someone to pick (the real sheet's linked party members).
-  const ally = { [SAMPLE_IDS.ally]: sheetActor(box.ally, SAMPLE_IDS.ally) };
-  const party = [{ id: SAMPLE_IDS.ally, name: box.ally.name, connected: true }];
-  const base = sheetContext(c, { sources: box.sources, fear: { value: box.settings.fear, max: 12 }, interactions, actors: ally, party,
-    ...dice && { rollDie: (sides: number) => dice.roll(sides) }, createId: randomId, ancestries: box.catalogs.data.ancestries });
-  return { ...base, ...box.state && { state: clone(box.state) },
-    optionTag: (source, optionId) => v2OptionTag(c, source, optionId),
-    // Forms come from the loaded class catalog (the sheet asks the host for it).
-    catalogForms: group => catalogFormSteps(box.catalogs.files.classes, group),
-    rollAvailability: request => {
-      if (request.trait === 'spellcast' && !canCastDomain(c)) return domainCastBlocker(c) ?? undefined;
-      try { requestedRollTrait(c, request.trait); return undefined; } catch (error) { return (error as Error).message; }
-    },
-    deathMoveAvailability: () => deathActionBlocker(c) };
-}
-
-const labelsOf = (box: Sandbox) => (source: RuntimeSource) => sourceLabels(box.character, source);
-
-// ------------------------------------------------------------------------------------------------------------ player view
-
-export interface PassiveChange { label: string; before: number; after: number }
-export interface BehaviourNote { text: string; place: { source: string; rule: string } }
-
-export interface PlayerView {
-  rows: Array<{ own: OwnSource; label: string; view?: SourceView; problem?: { text: string; technical: string } }>;
-  /** Sheet numbers the entry's passive behaviours change (only the changed ones). */
-  passive: PassiveChange[];
-  /** Behaviours the sheet does not show as a button or roll option, said in words (when they run, and that the host does it). */
-  notes: BehaviourNote[];
-}
-
-function sheetNumbers(c: CharacterSheet): Array<[string, number]> {
-  const stats = derivedStats(c);
-  return [
-    [TEST_WORDS.stats.evasion, stats.evasion], [TEST_WORDS.stats.armorSlots, stats.armorSlots], [TEST_WORDS.stats.major, stats.major],
-    [TEST_WORDS.stats.severe, stats.severe], [TEST_WORDS.stats.proficiency, stats.proficiency], [TEST_WORDS.stats.loadoutMax, stats.loadoutMax],
-    [TEST_WORDS.stats.hp, c.hp.slots], [TEST_WORDS.stats.stress, c.stress.slots], [TEST_WORDS.stats.hope, c.hope.slots],
-    ...TRAIT_ORDER.map(trait => [trait as string, traitTotal(c, trait)] as [string, number]),
-  ];
-}
-
-/** Why a behaviour of the entry is not a button or option here, or undefined when it is one. */
-function noteFor(rule: Rule): keyof typeof TEST_WORDS.notes | undefined {
-  const trigger = rule.trigger;
-  switch (trigger.type) {
-    case 'action':
-      if (trigger.visibility === 'chat') return 'chatAction';
-      if ((trigger.timing ?? 'action') !== 'action') return 'restAction';
-      return rule.presentation?.hidden ? 'hiddenAction' : undefined;
-    case 'passive': return undefined;
-    // A roll dialog lists only the roller's own sheet: an option for another character's roll is never offered.
-    case 'roll': return trigger.phase === 'before' && (trigger.audience === 'ally' || trigger.audience === 'otherPlayer') ? 'beforeOthers' : undefined;
-    case 'event': return 'event';
-    case 'watch': return 'watch';
-    case 'claim': return 'claim';
-    default: return 'other';
-  }
-}
-
-/** What the sheet shows for the entry: its rows (buttons, resources, uses), the numbers it changes, and notes. */
-export async function playerView(box: Sandbox): Promise<PlayerView> {
-  const ctx = sandboxContext(box);
-  const rows: PlayerView['rows'] = [];
-  for (const own of box.own) {
-    const label = own.source.label ?? own.source.name;
-    try {
-      rows.push({ own, label, view: await sourceView(ctx, own.source, sourceLabels(box.character, own.source)) });
-    } catch (error) {
-      rows.push({ own, label, problem: { text: words(TEST_WORDS.viewProblem, { name: own.name }), technical: (error as Error).message } });
-    }
-  }
-  const before = new Map(sheetNumbers(box.without));
-  const passive = sheetNumbers(box.character).filter(([label, after]) => before.get(label) !== after)
-    .map(([label, after]) => ({ label, before: before.get(label) ?? 0, after }));
-  const notes: BehaviourNote[] = [];
-  for (const own of box.own) own.source.automation.rules.forEach((rule, i) => {
-    const kind = noteFor(rule);
-    if (!kind) return;
-    const when = describeTrigger(rule.trigger, { names: summaryNames(own.source.automation) });
-    notes.push({ text: words(TEST_WORDS.notes[kind], { name: ruleText(rule, 'label'), when }),
-      place: { source: own.pointer, rule: `${own.pointer}/rules/${i}` } });
-  });
-  return { rows, passive, notes };
 }
 
 // ------------------------------------------------------------------------------------------------------------ interactions
@@ -657,7 +118,7 @@ function dualityParts(c: CharacterSheet, trait: TraitName | undefined, hopeSides
 }
 
 /** Fills the chat and the posted roll of a requested Duality roll (`requestRoll`), and returns its roll data. */
-function requestedRoll(env: RunEnv, request: import('../automation-v2/runtime').RollRequest) {
+function requestedRoll(env: RunEnv, request: import('../automation/runtime').RollRequest) {
   const c = env.box.character;
   let trait: TraitName | undefined;
   try { trait = requestedRollTrait(c, request.trait); } catch { trait = undefined; }
@@ -757,25 +218,11 @@ function difficultyOf(settings: TestSettings): number | undefined {
 }
 
 // ------------------------------------------------------------------------------------------------------------ runs
-
-/** The condition line of a run's trace: offered because…, or not offered. Undefined for a rule without a condition. */
-function conditionTrace(ctx: RuntimeContext, own: OwnSource, rule: Rule, event?: Record<string, unknown>): TraceEntry | undefined {
-  if (rule.condition === undefined) return undefined;
-  const summary = summarizeRuleCondition(own, rule);
-  const result = ruleCondition(ctx, own.source, rule, event);
-  if (!result.ok) return { text: words(TEST_WORDS.conditionError, { condition: summary }), tone: 'stop', technical: result.diagnostic.message };
-  return { text: words(result.value ? TEST_WORDS.conditionMet : TEST_WORDS.conditionNotMet, { condition: summary }), tone: result.value ? 'ok' : 'stop' };
-}
-
-function summarizeRuleCondition(own: OwnSource, rule: Rule): string {
-  return summarizeRule(rule, { names: summaryNames(own.source.automation) }).condition ?? TEST_WORDS.someCondition;
-}
-
 /** The chat report of a completed run, as the sheet posts it (`chatReport`, `formatActionReport`). */
 function reportEntry(box: Sandbox, own: OwnSource, rule: Rule, result: Completed, runs: ReturnType<typeof commitRuns>): LogEntry | undefined {
   const report = runs[0]?.report;
   if (!report || silentRun(rule, report)) return undefined;
-  const rollSource = v2RollSource(box.character, own.source);
+  const rollSource = automationRollSource(box.character, own.source);
   const posted = chatReport(box.character, report, rollSource, { source: own.source, rule, maxClaims: result.inviteMaxClaims });
   const rolls = result.operations.filter(op => ['roll', 'chatRoll', 'damageRoll', 'table', 'editDice', 'requestRoll'].includes(op.type)
     && op.roll !== undefined) as unknown as Array<Record<string, unknown>>;
@@ -815,7 +262,7 @@ export async function runAction(box: Sandbox, own: OwnSource, rule: Rule): Promi
   const label = ruleText(rule, 'label');
   const labels = sourceLabels(box.character, own.source);
   env.rollTitle = ruleRollTitle(own.source, rule, labels);
-  env.rollSource = v2RollSource(box.character, own.source);
+  env.rollSource = automationRollSource(box.character, own.source);
   env.trace.push({ text: words(TEST_WORDS.pressed, { label }), tone: 'info' });
   if (helpStep(rule)) { env.trace.push({ text: TEST_WORDS.helpAllyHost, tone: 'stop' }); return { status: 'blocked', trace: env.trace, chat: [] }; }
   if (deathMoveStep(rule)) { env.trace.push({ text: TEST_WORDS.deathMoveHost, tone: 'stop' }); return { status: 'blocked', trace: env.trace, chat: [] }; }
@@ -889,10 +336,6 @@ export interface RollSituation {
 
 const DUALITY: ReadonlySet<SituationId> = new Set(['action', 'attack', 'spellcast', 'reaction']);
 
-function highestTrait(c: CharacterSheet): TraitName {
-  return TRAIT_ORDER.reduce((best, name) => traitTotal(c, name) > traitTotal(c, best) ? name : best);
-}
-
 /** The roll of a situation ("an attack roll with the equipped weapon"), and the entry's options for it. */
 export async function rollSituation(box: Sandbox, situation: SituationId): Promise<RollSituation> {
   const roller = rollerOf(box);
@@ -905,7 +348,7 @@ export async function rollSituation(box: Sandbox, situation: SituationId): Promi
     : [situation === 'reaction' ? 'reaction' : 'action', `trait:${trait}`, ...situation === 'attack' ? ['attack'] : [],
       ...situation === 'spellcast' ? ['spellcast', ...card] : []];
   const rollSource = box.category === 'domain-cards' && (situation === 'spellcast' || situation === 'spellDamage') && box.own[0]
-    ? v2RollSource(c, box.own[0].source) : undefined;
+    ? automationRollSource(c, box.own[0].source) : undefined;
   const { roll, meta } = sheetRollEventFor(c, tags, weapon, rollSource, situation === 'weaponDamage' ? 'hope' : undefined);
   const ctx = sandboxContext(box);
   const views = await rollOptionViews(ctx, box.own.map(item => item.source), roll, meta, labelsOf(box));
@@ -994,7 +437,7 @@ export async function makeRoll(box: Sandbox, situation: RollSituation, picks: re
       env.trace.push({ text: words(TEST_WORDS.blocked, { reason: problem }), tone: 'stop' });
       return { status: 'blocked', trace: env.trace, chat: env.chat };
     }
-    const rollSource = v2RollSource(c, own.source);
+    const rollSource = automationRollSource(c, own.source);
     parts.push(...rollModifierParts(view, result.operations, labels).map(part => ({ ...part, ...rollSource && { rollSource } })));
     staged = result.state;
   }
@@ -1064,95 +507,6 @@ async function finishRoll(env: RunEnv, posted: PostedRoll | undefined): Promise<
   return { status: 'completed', trace: env.trace, chat: env.chat, ...posted && { posted } };
 }
 
-/** The entry's after-roll behaviours for a roll in chat, as its chat card offers them (automatic ones run by themselves). */
-export async function afterRollViews(box: Sandbox, posted: PostedRoll): Promise<RollRuleView[]> {
-  return rollTriggerViews(sandboxContext(box), box.own.map(item => item.source), posted.roll, posted.meta, labelsOf(box));
-}
-
-/** Whether a roll in chat was made by the ally (not the sample holding the entry). */
-export const allyRolled = (posted: PostedRoll): boolean => posted.message.actorId === SAMPLE_IDS.ally;
-
-/**
- * Why each optional after-roll behaviour of the entry is, or is not, a button on the roll in chat, in plain words: offered (on an
- * ally's roll: and where it shows in play), shown but blocked, or not offered because of the kind of roll, who made it, which part
- * of its condition does not hold, or its uses. The chat card itself only shows the buttons, as in play.
- */
-export async function afterRollReasons(box: Sandbox, posted: PostedRoll): Promise<TraceEntry[]> {
-  const ctx = sandboxContext(box);
-  const views = await afterRollViews(box, posted);
-  const out: TraceEntry[] = [];
-  const holder = box.character.name;
-  const allyRoll = allyRolled(posted);
-  const roller = allyRoll ? box.ally.name : holder;
-  for (const own of box.own) own.source.automation.rules.forEach((rule, i) => {
-    const trigger = rule.trigger;
-    if (trigger.type !== 'roll' || trigger.phase !== 'after' || trigger.activation === 'automatic' || isRollRewardRule(rule)) return;
-    if (rule.presentation?.hidden) return;
-    const name = ruleText(rule, 'label');
-    const place = { source: own.pointer, rule: `${own.pointer}/rules/${i}` };
-    const view = views.find(item => item.source.key === own.source.key && item.rule.id === rule.id);
-    if (view) {
-      out.push(view.blocker ? { text: words(TEST_WORDS.afterBlocked, { name, reason: view.blocker }), tone: 'stop', place }
-        : { text: allyRoll ? words(TEST_WORDS.afterOfferedAlly, { name, holder, ally: box.ally.name }) : words(TEST_WORDS.afterOffered, { name }),
-          tone: 'ok', place });
-      return;
-    }
-    const when = summarizeRule(rule, { names: summaryNames(own.source.automation) }).when;
-    const audience = trigger.audience ?? 'self';
-    if (!rollMatches({ ...trigger, audience: 'any', scope: 'any' }, posted.roll, posted.meta, ctx.actor, own.source.key)
-      || !rollMatches({ ...trigger, audience: 'any' }, posted.roll, posted.meta, ctx.actor, own.source.key)) {
-      out.push({ text: words(TEST_WORDS.notOfferedKind, { name, when }), tone: 'info', place });
-      return;
-    }
-    if (!rollMatches(trigger, posted.roll, posted.meta, ctx.actor, own.source.key)) {
-      // With both kinds of behaviours, "Who rolls" picks the other roller.
-      const hint = !(box.audiences.others && box.audiences.own) ? ''
-        : audience === 'self' ? words(TEST_WORDS.notOfferedPickSelf, { name: words(TEST_WORDS.rollerSelf, { name: holder }) })
-        : words(TEST_WORDS.notOfferedPickAlly, { ally: words(TEST_WORDS.rollerAlly, { name: box.ally.name }) });
-      out.push({ text: words(TEST_WORDS.notOfferedRoller, { name, when, roller }) + hint, tone: 'stop', place });
-      return;
-    }
-    const failed = conditionParts(ctx, own, rule, { roll: posted.roll });
-    if (failed.length) {
-      out.push(...failed.map((part): TraceEntry => ({ text: words(part.error ? TEST_WORDS.notOfferedConditionError : TEST_WORDS.notOfferedCondition,
-        { name, condition: part.text }), tone: 'stop', place, ...part.technical && { technical: part.technical } })));
-      return;
-    }
-    const use = rule.steps.find(step => step.type === 'use') as { counter?: string } | undefined;
-    const uses = use?.counter ? counterUses(ctx, own.source, use.counter) : undefined;
-    out.push({ text: words(uses?.ok && uses.used >= uses.max ? TEST_WORDS.notOfferedUsedUp : TEST_WORDS.notOfferedNothing, { name }),
-      tone: 'stop', place });
-  });
-  return out;
-}
-
-/**
- * The parts of a rule's condition that do not hold, in plain words (CE2): each part of an "all of" condition on its own, else the
- * whole condition. A part the game cannot evaluate is listed with `error`.
- */
-function conditionParts(ctx: RuntimeContext, own: OwnSource, rule: Rule, event: Record<string, unknown>):
-  Array<{ text: string; error?: true; technical?: string }> {
-  if (rule.condition === undefined) return [];
-  const whole = ruleCondition(ctx, own.source, rule, event);
-  if (whole.ok && whole.value) return [];
-  const formula = parseCondition(rule.condition);
-  const parts = formula.pattern.kind === 'all' && !formula.pattern.wrap
-    ? formula.pattern.items.map(item => buildCondition({ pattern: item, form: formula.form === 'plain' ? 'expr' : formula.form }))
-    : [rule.condition];
-  const failed: Array<{ text: string; error?: true; technical?: string }> = [];
-  for (const condition of parts) {
-    const part = { ...rule, condition } as Rule;
-    const result = ruleCondition(ctx, own.source, part, event);
-    if (result.ok && result.value) continue;
-    const text = summarizeRuleCondition(own, part);
-    failed.push(result.ok ? { text } : { text, error: true, technical: result.diagnostic.message });
-  }
-  if (failed.length) return failed;
-  // The parts hold one by one but not together (should not happen): the whole condition.
-  return [{ text: summarizeRuleCondition(own, rule),
-    ...!whole.ok && { error: true as const, technical: whole.diagnostic.message } }];
-}
-
 async function automaticAfterRoll(env: RunEnv, posted: PostedRoll): Promise<void> {
   for (const view of await afterRollViews(env.box, posted)) {
     if (view.activation !== 'automatic' || view.blocker) continue;
@@ -1169,9 +523,8 @@ export async function runAfterRoll(box: Sandbox, posted: PostedRoll, view: RollR
   const own = box.own.find(item => item.source.key === view.source.key);
   if (!own) return { status: 'failed', trace: [{ text: TEST_WORDS.changed, tone: 'stop' }], chat: [] };
   env.rollTitle = ruleRollTitle(own.source, view.rule, sourceLabels(box.character, own.source));
-  env.rollSource = v2RollSource(box.character, own.source);
+  env.rollSource = automationRollSource(box.character, own.source);
   env.trace.push({ text: words(TEST_WORDS.pressed, { label: view.name }), tone: 'info' });
   const ctx = sandboxContext(box, sandboxInteractions(env, view.name), env.dice);
   return finishRun(env, ctx, own, view.rule, { roll: posted.roll }, posted);
 }
-

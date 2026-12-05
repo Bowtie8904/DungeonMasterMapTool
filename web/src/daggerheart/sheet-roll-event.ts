@@ -1,11 +1,11 @@
-// The before-roll `event.roll` of a roll made from a character sheet (backlog tasks D1 and O2). It lives apart from
-// the sheet UI so the engine's roll bonuses (passive v2 roll modifiers) and the roll dialog describe a roll the
+// The before-roll `event.roll` of a roll made from a character sheet. It lives apart from
+// the sheet UI so the engine's roll bonuses (passive roll modifiers) and the roll dialog describe a roll the
 // same way. Contract: docs/AUTOMATION_V2_SCHEMA.md, "Expressions".
 
 import type { RollSource } from '../protocol';
-import type { RollContextData } from '../automation-v2/evaluate';
-import { rollEventContext, rollKind, type SelectedWeapon } from '../automation-v2/roll-event';
-import type { RollMeta } from '../automation-v2/runtime';
+import type { RollContextData } from '../automation/evaluate';
+import { rollEventContext, rollKind, type SelectedWeapon } from '../automation/roll-event';
+import type { RollMeta } from '../automation/runtime';
 import { activeCards } from './copycat';
 import type { CharacterSheet, Weapon } from './data';
 

@@ -1,8 +1,8 @@
 package dmmt.remote;
 
-import dmmt.FxTestSupport;
-import dmmt.ui.HandoutWindow;
-import dmmt.ui.RecentHandouts;
+import dmmt.handout.HandoutSnapshot;
+import dmmt.handout.RecentHandouts;
+import dmmt.testkit.Fx;
 import javafx.scene.image.WritableImage;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -25,7 +25,7 @@ class RemoteHandoutLibraryTest
     @BeforeAll
     static void startFx() throws Exception
     {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @Test
@@ -34,7 +34,7 @@ class RemoteHandoutLibraryTest
         try (var f = new Fixture())
         {
             f.drain();
-            var board = f.artwork.publish(new HandoutWindow.Snapshot(
+            var board = f.artwork.publish(new HandoutSnapshot(
                     List.of(new WritableImage(200, 100)), 90, true, false, null)).board();
             var paste = f.request(RemoteHandouts.Operation.BOARD, null, board);
             var pending = f.host.exchange(new RemoteHandouts.Query(paste), () -> {
@@ -116,7 +116,7 @@ class RemoteHandoutLibraryTest
         {
             f.drain();
             var image = new WritableImage(20, 10);
-            var board = f.artwork.publish(new HandoutWindow.Snapshot(List.of(image), 0, false, false, null)).board();
+            var board = f.artwork.publish(new HandoutSnapshot(List.of(image), 0, false, false, null)).board();
             var paste = f.host.exchange(new RemoteHandouts.Query(f.request(RemoteHandouts.Operation.BOARD, null, board)), () -> {
             });
             f.drain();
@@ -144,7 +144,7 @@ class RemoteHandoutLibraryTest
         try (var f = new Fixture())
         {
             f.drain();
-            var board = f.artwork.publish(new HandoutWindow.Snapshot(List.of(new WritableImage(5, 5)), 0, false, false, null)).board();
+            var board = f.artwork.publish(new HandoutSnapshot(List.of(new WritableImage(5, 5)), 0, false, false, null)).board();
             var request = f.request(RemoteHandouts.Operation.BOARD, null, board);
             var pending = f.host.exchange(new RemoteHandouts.Query(request), () -> {
             });
@@ -182,7 +182,7 @@ class RemoteHandoutLibraryTest
         try (var f = new Fixture())
         {
             f.drain();
-            var board = f.artwork.publish(new HandoutWindow.Snapshot(List.of(new WritableImage(5, 5)), 0, false, false, null)).board();
+            var board = f.artwork.publish(new HandoutSnapshot(List.of(new WritableImage(5, 5)), 0, false, false, null)).board();
             var request = f.request(RemoteHandouts.Operation.BOARD, null, board);
             var pending = f.host.exchange(new RemoteHandouts.Query(request), () -> {
             });
@@ -214,7 +214,7 @@ class RemoteHandoutLibraryTest
         {
             f.drain();
             assertThrows(IllegalArgumentException.class, () -> f.recents.file("..\\private"));
-            var descriptor = f.artwork.publish(new HandoutWindow.Snapshot(
+            var descriptor = f.artwork.publish(new HandoutSnapshot(
                     List.of(new WritableImage(200, 200)), 0, false, false, null)).board().images().getFirst();
             assertThrows(java.io.IOException.class, () -> f.artwork.loadThumbnail(descriptor));
             assertThrows(IllegalArgumentException.class, () -> new RemoteHandouts.Recent("../private", descriptor, descriptor));
@@ -236,8 +236,8 @@ class RemoteHandoutLibraryTest
         final RecentHandouts recents = new RecentHandouts(directory.resolve("recents"));
         final RemoteAssetStore assets = new RemoteAssetStore(directory.resolve("assets"), 1_048_576, 16_777_216, 1_048_576);
         final RemoteHandouts.Artwork artwork = new RemoteHandouts.Artwork(assets, directory.resolve("artwork"));
-        final AtomicReference<HandoutWindow.Snapshot> snapshot = new AtomicReference<>(
-                new HandoutWindow.Snapshot(List.of(), 0, false, false, null));
+        final AtomicReference<HandoutSnapshot> snapshot = new AtomicReference<>(
+                new HandoutSnapshot(List.of(), 0, false, false, null));
         int max = 100, applied;
         final RemoteHandoutSession host = new RemoteHandoutSession(snapshot::get, value -> {
             applied++;

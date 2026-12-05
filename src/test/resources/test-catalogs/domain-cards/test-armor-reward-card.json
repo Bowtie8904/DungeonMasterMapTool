@@ -1,0 +1,44 @@
+{
+ "id": "test-armor-reward-card",
+ "name": "Test Armor Reward Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 1,
+ "text": "When you mark Hit Points without marking an Armor Slot, clear an Armor Slot.",
+ "automation": {
+  "rules": [
+   {
+    "id": "damage-reward",
+    "label": "Test armor reward",
+    "trigger": {
+     "type": "event",
+     "event": "damage.after"
+    },
+    "condition": {
+     "expr": "(event.damage.markedHp >= 1) && (event.damage.armorMarked == 0)"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "resource": {
+       "track": "armor"
+      },
+      "operation": "clear",
+      "amount": 1,
+      "as": "armorCleared"
+     },
+     {
+      "type": "report",
+      "text": "{source}: cleared {cleared} Armor.",
+      "values": {
+       "cleared": {
+        "expr": "results.armorCleared"
+       }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

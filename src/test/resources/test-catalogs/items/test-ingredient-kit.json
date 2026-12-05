@@ -1,0 +1,50 @@
+{
+ "id": "test-ingredient-kit",
+ "name": "Test Ingredient Kit",
+ "rarity": "Common",
+ "text": "As a downtime move, roll 1d4+Instinct results on a d6 table.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-ingredients",
+    "label": "Test Ingredients",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "table": {
+       "dice": {
+        "count": 1,
+        "sides": 6
+       },
+       "outcomes": [
+        "Test One",
+        "Test Two",
+        "Test Three",
+        "Test Four",
+        "Test Five",
+        "Test Six"
+       ],
+       "repeat": {
+        "count": 1,
+        "sides": 4,
+        "bonus": {
+         "expr": "actor.base.traits.Instinct"
+        }
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Ingredients",
+     "chatButton": "Test Ingredients",
+     "roll": "Test Ingredients",
+     "reportTitle": "{source} - Test Ingredients"
+    }
+   }
+  ]
+ }
+}

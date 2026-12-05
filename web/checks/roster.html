@@ -3,7 +3,7 @@
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Connected players browser regression</title></head>
 <body><div id="app"></div><pre id="result"></pre>
 <script type="module">
-import '../src/style.css';
+import '../src/styles/index.css';
 import { App } from '../src/app.ts';
 
 const result = document.getElementById('result');
@@ -13,7 +13,7 @@ let app;
 try {
   app = new App(document.getElementById('app'), () => {});
   app.handle({ type: 'hello', protocol: 1, playerId: 'alice', playerName: 'Alex',
-    campaignId: 'campaign', paused: false, playerWhispers: true });
+    campaignId: 'campaign', paused: false });
   app.handle({ type: 'roster', dmColor: '#e53935', players: [
     { playerId: 'alice', playerName: 'Alex', chatIdentity: 'Rook', pronouns: 'they/them', connections: 1, pingMs: 24 },
     { playerId: 'bob', playerName: 'Bob', chatIdentity: 'Mori', connections: 2, pingMs: -1 },

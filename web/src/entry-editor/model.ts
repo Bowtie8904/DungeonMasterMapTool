@@ -1,12 +1,12 @@
-// Task CE4: the entry editor's model (docs/CATALOG_EDITOR.md, "Editor model"). The editor works on the entry's JSON directly: every
+// The entry editor's model (docs/CATALOG_EDITOR.md, "Editor model"). The editor works on the entry's JSON directly: every
 // control reads and writes one JSON Pointer inside it. A write replaces only the value it addresses (an existing key keeps its place
 // in its object, a new key goes last), so everything the GM did not touch stays exactly as it was loaded: same keys, same order,
 // same values, formulas included. Nothing here formats or normalises JSON.
 
-import { isObject } from '../automation-v2/diagnostics';
-import { catalogTextNames, type TextNames } from '../automation-v2/required-texts';
-import type { Rule, Step, Trigger } from '../automation-v2/schema';
-import { fillRuleTexts } from '../automation-v2/required-texts';
+import { isObject } from '../core/util/json';
+import { catalogTextNames, type TextNames } from '../automation/required-texts';
+import type { Rule, Step, Trigger } from '../automation/schema';
+import { fillRuleTexts } from '../automation/required-texts';
 import { SHAPES, STEPS } from './descriptors';
 import type { FieldDescriptor, FieldTable } from './types';
 import { newRule, newStep } from './player-texts';
@@ -88,7 +88,7 @@ export interface ModelChange {
 
 /**
  * One entry being edited: the entry as loaded (`original`, never changed) and the working copy every control edits. `revision`
- * is the entry file's revision the editing started from (CE3); Save sends it back.
+ * is the entry file's revision the editing started from; Save sends it back.
  */
 export class EntryModel {
   readonly category: string;
@@ -245,7 +245,7 @@ export function sourceOf(pointer: string): string | undefined {
   return match?.[0];
 }
 
-/** The names a source's texts are prefilled with (the converter's own rule, `catalogTextNames`). */
+/** The names a source's texts are prefilled with (`catalogTextNames`). */
 export function textNamesFor(model: EntryModel, source: AutomationSource | string): TextNames {
   const owner = typeof source === 'string' ? source : source.owner;
   const holder = owner ? model.get(owner) : model.entry;
@@ -456,7 +456,7 @@ export function addStep(model: EntryModel, listPointer: string, index: number | 
     const counters = declaredIds(model.get(sourceOf(listPointer) ?? '/automation'), 'counter');
     if (counters.length === 1) step.counter = counters[0];
   }
-  // Task CE7: a result name is read by later steps of the same behaviour, so it is unique there (another behaviour's steps
+  // A result name is read by later steps of the same behaviour, so it is unique there (another behaviour's steps
   // cannot read it), and stays a valid name for formulas (`targets2`, not `targets-2`).
   const owner = ruleOfStep(`${listPointer}/`);
   const results = resultNames(owner ? model.get(owner) : model.entry);

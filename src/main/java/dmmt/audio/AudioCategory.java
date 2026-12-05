@@ -1,12 +1,13 @@
 package dmmt.audio;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/** One music category (Adventure, Combat, Tavern, ...) with its colour and icon (3.35.2). */
+/** One music category (Adventure, Combat, Tavern, ...) with its colour and icon. */
 @Data
 @Builder
 @NoArgsConstructor
@@ -21,7 +22,7 @@ public class AudioCategory {
     public static final String DEFAULT_ICON = "mdi2m-music-note";
 
     @Builder.Default
-    private String id = java.util.UUID.randomUUID().toString();
+    private String id = UUID.randomUUID().toString();
     @Builder.Default
     private String name = "New category";
     /** {@code #RRGGBB}; the icon is tinted with it everywhere. */
@@ -30,7 +31,7 @@ public class AudioCategory {
     /** Ikonli icon description, e.g. {@code mdi2s-sword-cross}. */
     @Builder.Default
     private String icon = DEFAULT_ICON;
-    /** Hidden categories keep working but are left out of the audio overlay (3.35.2). */
+    /** Hidden categories keep working but are left out of the audio overlay. */
     @Builder.Default
     private boolean hidden = false;
 

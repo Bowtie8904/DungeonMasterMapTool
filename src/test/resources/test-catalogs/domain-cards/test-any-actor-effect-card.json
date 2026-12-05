@@ -1,0 +1,68 @@
+{
+ "id": "test-any-actor-effect-card",
+ "name": "Test Any Actor Effect",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 1,
+ "text": "Spend a Hope: any character or token gets the effect until the scene ends or you cast this again.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Any Actor Effect",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Test prompt",
+      "from": "anyActor",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Any Actor Effect",
+         "name": "Test Any Actor Effect",
+         "kind": "buff",
+         "duration": "scene",
+         "stacking": "replaceSourceEverywhere",
+         "text": "Test text"
+        },
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "button": "Test Any Actor Effect",
+     "chatButton": "Test Any Actor Effect",
+     "roll": "Test Any Actor Effect",
+     "reportTitle": "Test Any Actor Effect"
+    }
+   }
+  ]
+ }
+}

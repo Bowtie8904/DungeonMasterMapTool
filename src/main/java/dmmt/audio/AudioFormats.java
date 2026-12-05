@@ -1,13 +1,14 @@
 package dmmt.audio;
 
+import dmmt.log.Log;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 
-/** Which audio files the library accepts (MP3 and WAV, 3.35.1) and how long they are. */
+/** Which audio files the library accepts (MP3 and WAV) and how long they are. */
 public final class AudioFormats {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(AudioFormats.class);
+    private static final Log LOG = Log.of(AudioFormats.class);
     public static final List<String> EXTENSIONS = List.of("mp3", "wav");
     /** Description and glob patterns for file choosers. */
     public static final String FILTER_DESCRIPTION = "Audio files (*.mp3, *.wav)";

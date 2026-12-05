@@ -1,10 +1,11 @@
 package dmmt.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.log.Log;
 import dmmt.model.DaggerheartAdversary;
-import dmmt.model.DmProject;
 import dmmt.model.DmProject.TokenDefinition;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import dmmt.model.DmProject;
 import lombok.Data;
 
 import java.io.IOException;
@@ -12,6 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -82,7 +85,7 @@ public final class TokenLibraryService
             Files.move(staging, file, StandardCopyOption.REPLACE_EXISTING);
             revision++;
             LOG.debug("Saved token library {} ({} token(s))", file, stored.entries.size());
-            var referenced = new java.util.HashSet<Path>();
+            var referenced = new HashSet<Path>();
             for (Entry entry : stored.entries)
             {
                 if (entry.token.getSourceImage() != null)
@@ -220,11 +223,11 @@ public final class TokenLibraryService
 
     public byte[] embedLatest(Path mapFile) throws IOException
     {
-        var json = mapper.readTree(mapFile.toFile());
-        if (json instanceof com.fasterxml.jackson.databind.node.ObjectNode object
+        var json = mapper.readTree(ProjectService.readMapFile(mapFile));
+        if (json instanceof ObjectNode object
                 && object.path("tokenDefinitions").isObject() && !object.path("tokenDefinitions").isEmpty())
         {
-            var definitions = (com.fasterxml.jackson.databind.node.ObjectNode)object.get("tokenDefinitions");
+            var definitions = (ObjectNode)object.get("tokenDefinitions");
             var fields = definitions.fields();
             while (fields.hasNext())
             {
@@ -326,6 +329,6 @@ public final class TokenLibraryService
     public static boolean matches(String name, String folder, String query)
     {
         String text = (name + " " + folder.replace('/', ' ')).toLowerCase(Locale.ROOT);
-        return java.util.Arrays.stream(query.toLowerCase(Locale.ROOT).trim().split("\\s+")).allMatch(text::contains);
+        return Arrays.stream(query.toLowerCase(Locale.ROOT).trim().split("\\s+")).allMatch(text::contains);
     }
 }

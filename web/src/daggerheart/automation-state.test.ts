@@ -1,18 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSheet, saveSheet } from '../api';
-import { v1CatalogText } from '../catalog-fixtures';
-import {
-  AUTOMATION_STATE_VERSION, AutomationStateError, MAX_STATE_ITEMS, MAX_STATE_SOURCES, assignInstanceIds, automationStateProblem, carryInstanceIds,
-  readAutomationState, sourceInstances, syncAutomationState, validateAutomationState, type AutomationState, type SourceState,
-} from './automation-state';
+import { testEntry } from '../test-support/test-catalogs';
+import { AUTOMATION_STATE_VERSION, AutomationStateError, assignInstanceIds, automationStateProblem, carryInstanceIds,
+  readAutomationState, sourceInstances, syncAutomationState, validateAutomationState, type AutomationState } from './automation-state';
 import { emptyCharacter, normalizeSheet, type CharacterSheet, type DomainCard, type Feature, type InventoryItem, type Weapon } from './data';
 import type { ActiveEffect } from './engine';
 import { autosave, loadCharacter } from './persist';
 import { syncGeneratedWeapon as syncBrawler } from './generated-weapon';
 import type { CompendiumEntry } from './compendium';
 import { replaceAncestry, setTransformation, type RulesData } from './rules';
-import { convertV1Automation } from '../automation-v2/convert-v1';
-import type { Automation } from '../automation-v2/v1-types';
+import type { Automation, Reset } from '../automation/schema';
+import { MAX_STATE_ITEMS, MAX_STATE_SOURCES, type SourceState } from '../automation/state';
 
 vi.mock('../api', async () => {
   const actual = await vi.importActual<typeof import('../api')>('../api');
@@ -35,13 +33,13 @@ const byName = (c: CharacterSheet, name: string): [string, SourceState] =>
 const id = (rows: Array<{ name: string; instanceId?: string }>, name: string, nth = 0) =>
   rows.filter(row => row.name === name)[nth].instanceId!;
 
-/** A v2 source declaring the given counters, resources and state slots (the shapes the converter declares). */
+/** An automation source declaring the given counters, resources and state slots. */
 const declares = (slots: { counters?: string[]; resources?: string[]; state?: string[] }) => auto({ rules: [{ id: 'slots',
   trigger: { type: 'passive' }, steps: [...(slots.counters ?? []).map(id => ({ type: 'counter', id, max: 1, per: 'rest' })),
     ...(slots.resources ?? []).map(id => ({ type: 'resource', id })), ...(slots.state ?? []).map(id => ({ type: 'state', id }))] }] });
 
 /**
- * A saved sheet whose v2 sources declare the slots the sheet's own fields seed (`usage`, `resources`, the known stances, the unarmed
+ * A saved sheet whose automation sources declare the slots the sheet's own fields seed (`usage`, `resources`, the known stances, the unarmed
  * trait, the element, Vitality's benefits, a card's banish difficulty, an effect's counter): a migrated sheet keeps them there.
  */
 function legacySheet(): CharacterSheet {
@@ -142,7 +140,7 @@ describe('persisted automation state shape and round trip', () => {
     const migrated = legacySheet();
     syncAutomationState(migrated);
     for (const record of Object.values(sources(migrated))) {
-      const order = ['source', 'legacy', 'resources', 'counters', 'state', 'entities', 'modes'].filter(key => key in record);
+      const order = ['source', 'resources', 'counters', 'state', 'entities', 'modes'].filter(key => key in record);
       expect(Object.keys(record)).toEqual(order);
       for (const section of ['resources', 'counters', 'state', 'modes'] as const)
         if (record[section]) expect(Object.keys(record[section]!)).toEqual(Object.keys(record[section]!).sort());
@@ -333,30 +331,25 @@ describe('seeding v2 sources from the sheet fields', () => {
     expect(c.automationState).toBeUndefined();
   });
 
-  it('keeps a spent catalog roll-trigger use attached to its converted v1-to-v2 trigger counter', () => {
-    const catalog = JSON.parse(v1CatalogText('items')) as
-      { entries: Array<{ name: string; automation?: unknown }> };
-    const index = catalog.entries.findIndex(entry => entry.name === 'Red Nose of Hope');
-    const legacy = catalog.entries[index].automation as Automation;
-    // The item's advantage roll option has no lossless conversion yet; convert its real roll trigger on its own.
-    const converted = convertV1Automation({ rollTriggers: legacy.rollTriggers }, 'items', `/entries/${index}/automation`);
-    const rules = converted.rules as Array<{ id: string; steps: unknown[] }>;
-    expect(rules.find(rule => rule.id === 'limits')!.steps)
-      .toContainEqual({ type: 'counter', id: 'trigger-hope', max: 1, per: 'longRest' });
-    expect(rules.find(rule => rule.id === 'trigger-hope')!.steps).toContainEqual({ type: 'use', counter: 'trigger-hope' });
+  it('keeps a spent catalog roll-trigger use attached to its trigger counter', () => {
+    // A roll trigger `trigger-<id>` using the counter of the same id, which a passive rule declares.
+    const entry = testEntry<{ name: string; automation: Automation }>('items', 'test-roll-trigger-use-item');
+    const rules = entry.automation.rules as unknown as Array<{ id: string; steps: Array<{ type: string; id?: string; per?: Reset }> }>;
+    const counter = rules.flatMap(rule => rule.steps).find(step => step.type === 'counter')!;
+    expect(rules.find(rule => rule.id === counter.id)!.steps).toContainEqual({ type: 'use', counter: counter.id });
+    const spent = { [counter.id!]: { used: 1, per: counter.per } };
     const c = blank();
-    c.inventory = [{ name: 'Red Nose of Hope', type: 'gear', qty: 1, automation: converted as unknown as Automation }];
-    // The usage v1 recorded for the spent trigger (v1 roll triggers retired, task M2).
-    c.usage = { 'item:Red Nose of Hope:action:hope': { used: 1, per: 'longRest' } };
+    c.inventory = [{ name: entry.name, type: 'gear', qty: 1, automation: entry.automation }];
+    // The usage key recorded for the spent trigger (`<kind>:<name>:action:<id>` for the rule `trigger-<id>`).
+    c.usage = { [`item:${entry.name}:action:${counter.id!.slice('trigger-'.length)}`]: { used: 1, per: counter.per! } };
     syncAutomationState(c);
     const key = c.inventory[0].instanceId!;
-    expect(sources(c)[key]).toEqual({ source: { kind: 'item', name: 'Red Nose of Hope' },
-      counters: { 'trigger-hope': { used: 1, per: 'longRest' } } });
+    expect(sources(c)[key]).toEqual({ source: { kind: 'item', name: entry.name }, counters: spent });
 
     c.usage = {};
     const reloaded = normalizeSheet(JSON.parse(JSON.stringify(c)), 'Hero');
     expect(reloaded.inventory[0].instanceId).toBe(key);
-    expect(sources(reloaded)[key].counters).toEqual({ 'trigger-hope': { used: 1, per: 'longRest' } });
+    expect(sources(reloaded)[key].counters).toEqual(spent);
   });
 
   it('maps reserved sheet fields to the state slots the owning source declares', () => {
@@ -368,18 +361,6 @@ describe('seeding v2 sources from the sheet fields', () => {
     expect(byName(c, 'Vitality')[1].state).toEqual({ vitalityBenefits: ['hp', 'stress'] });
     expect(byName(c, 'Banish')[1].state).toEqual({ banishDifficulty: 14 });
     expect(sources(c)['effect:lunar'].state).toEqual({ counter: 4 });
-  });
-
-  it('gives a v1 source no record: v1 sources run nowhere (task M2c)', () => {
-    const c = blank();
-    c.features = [feature('Battle Stance', { stances: [{ name: 'Reliable', tier: 1, effect: { name: 'Reliable', kind: 'buff' } }] }),
-      feature('Rally', { resources: [{ id: 'rally', label: 'Rally' }], actions: [{ id: 'roll', label: 'Roll' }] })];
-    c.knownStances = ['Reliable'];
-    c.resources = { rally: 3 };
-    c.usage = { 'feat:Rally': { used: 1, per: 'session' } };
-    c.effects = [effect({ id: 'p1', name: 'Prayer die', dicePool: 'prayer', counter: { value: 3, max: 4 } })];
-    syncAutomationState(c);
-    expect(c.automationState).toBeUndefined();
   });
 
   it('maps companion training and effect resources/features without touching the sheet fields', () => {
@@ -473,7 +454,7 @@ describe('isolation between sources and source instances', () => {
 });
 
 describe('record retention and v2 seeding', () => {
-  it('drops v1 mirror records of an older save, retains absent non-mirror records, and keeps v1 non-mirror records', () => {
+  it('retains saved records of absent sources and keeps an existing record unchanged', () => {
     const c = blank();
     c.features = [feature('Rally')];
     c.usage = { 'feat:Rally': { used: 1, per: 'rest' } };
@@ -481,7 +462,6 @@ describe('record retention and v2 seeding', () => {
     const rally = c.features[0].instanceId!;
     c.automationState = { version: 1, sources: {
       'effect:gone': { source: { kind: 'effect', name: 'Gone' }, state: { counter: 2 } },
-      'feat-00000000': { source: { kind: 'feature', name: 'Removed' }, legacy: true, counters: { source: { used: 1, per: 'rest' } } },
       [rally]: { source: { kind: 'feature', name: 'Renamed' }, counters: { source: { used: 0, per: 'scene' } } },
     } };
     syncAutomationState(c);
@@ -513,14 +493,12 @@ describe('record retention and v2 seeding', () => {
       modes: { stance: { mode: 'Reliable', effect: 'st' } } });
   });
 
-  it('replaces a legacy-flagged record when its source becomes v2 and creates no empty v2 record', () => {
+  it('seeds a declared slot and creates no empty record for a source without slots', () => {
     const c = blank();
     c.features = [feature('Elemental', { rules: [{ steps: [{ type: 'state', id: 'element' }] }] }), feature('Quiet', { rules: [] })];
     c.element = 'Fire';
     assignInstanceIds(c);
     const key = c.features[0].instanceId!;
-    c.automationState = { version: 1, sources: { [key]: { source: { kind: 'feature', name: 'Elemental' }, legacy: true,
-      state: { element: 'Air', unarmedTrait: 'Strength' } } } };
     syncAutomationState(c);
     expect(sources(c)).toEqual({ [key]: { source: { kind: 'feature', name: 'Elemental' }, state: { element: 'Fire' } } });
   });
@@ -617,7 +595,7 @@ describe('state source limit', () => {
     expect(JSON.stringify(c.automationState)).toBe(json);
     expect(normalizeSheet(JSON.parse(JSON.stringify(c)), 'Hero').automationState).toEqual(before);
 
-    // A removed source's saved v2 record is retained (it is not a mirror), so the record goes too.
+    // A removed source's saved automation record is retained (it is not a mirror), so the record goes too.
     c.effects.splice(1, 1);
     delete sources(c)['effect:tick-1'];
     expect(syncAutomationState(c)).toBeUndefined();

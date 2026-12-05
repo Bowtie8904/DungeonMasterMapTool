@@ -1,0 +1,226 @@
+{
+ "id": "test-claim-opens-action-card",
+ "name": "Test Claim Opens Action",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "Mark a Stress to let an ally throw you; the ally then makes the attack.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-launch",
+    "label": "Invite an Ally",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Invite an Ally",
+     "chatButton": "Invite an Ally",
+     "roll": "Test Claim Opens Action (invite)",
+     "reportTitle": "Test Claim Opens Action (invite)"
+    },
+    "invite": {
+     "rules": [
+      "action-launch-claim-agility",
+      "action-launch-claim-strength"
+     ],
+     "allowSourceOwner": true
+    }
+   },
+   {
+    "id": "action-launch-claim-agility",
+    "label": "Test Thrown Strike: throw with Agility",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true,
+     "opens": {
+      "effect": "Test Thrown Strike",
+      "feature": 0,
+      "rule": "action-attack"
+     }
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Thrown Strike",
+       "name": "Test Thrown Strike",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceSource",
+       "features": [
+        {
+         "name": "Test Thrown Strike",
+         "text": "Throw your ally at a target within Close range.",
+         "automation": {
+          "rules": [
+           {
+            "id": "action-attack",
+            "label": "Test throw (Agility)",
+            "trigger": {
+             "type": "action"
+            },
+            "steps": [
+             {
+              "type": "requestRoll",
+              "action": "attack",
+              "trait": "Agility",
+              "attack": true,
+              "weapon": "action-damage",
+              "as": "actionRoll"
+             }
+            ],
+            "texts": {
+             "button": "Test throw (Agility)",
+             "chatButton": "Test throw (Agility)",
+             "roll": "Test throw (Agility)",
+             "reportTitle": "Test throw (Agility)"
+            }
+           },
+           {
+            "id": "action-damage",
+            "label": "Test throw damage",
+            "trigger": {
+             "type": "action"
+            },
+            "steps": [
+             {
+              "type": "requestDamage",
+              "dice": {
+               "count": 1,
+               "sides": 10,
+               "bonus": 1
+              },
+              "damageType": "physical"
+             },
+             {
+              "type": "removeEffect",
+              "key": "Test Thrown Strike"
+             }
+            ],
+            "texts": {
+             "button": "Damage",
+             "chatButton": "Test throw damage",
+             "roll": "Test throw damage"
+            },
+            "presentation": {
+             "noReport": true
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test Thrown Strike: throw with Agility",
+     "reportTitle": "Test Thrown Strike: throw with Agility"
+    }
+   },
+   {
+    "id": "action-launch-claim-strength",
+    "label": "Test Thrown Strike: throw with Strength",
+    "trigger": {
+     "type": "claim",
+     "exclusive": true,
+     "opens": {
+      "effect": "Test Thrown Strike",
+      "feature": 0,
+      "rule": "action-attack"
+     }
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Thrown Strike",
+       "name": "Test Thrown Strike",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceSource",
+       "features": [
+        {
+         "name": "Test Thrown Strike",
+         "text": "Throw your ally at a target within Close range.",
+         "automation": {
+          "rules": [
+           {
+            "id": "action-attack",
+            "label": "Test throw (Strength)",
+            "trigger": {
+             "type": "action"
+            },
+            "steps": [
+             {
+              "type": "requestRoll",
+              "action": "attack",
+              "trait": "Strength",
+              "attack": true,
+              "weapon": "action-damage",
+              "as": "actionRoll"
+             }
+            ],
+            "texts": {
+             "button": "Test throw (Strength)",
+             "chatButton": "Test throw (Strength)",
+             "roll": "Test throw (Strength)",
+             "reportTitle": "Test throw (Strength)"
+            }
+           },
+           {
+            "id": "action-damage",
+            "label": "Test throw damage",
+            "trigger": {
+             "type": "action"
+            },
+            "steps": [
+             {
+              "type": "requestDamage",
+              "dice": {
+               "count": 1,
+               "sides": 10,
+               "bonus": 1
+              },
+              "damageType": "physical"
+             },
+             {
+              "type": "removeEffect",
+              "key": "Test Thrown Strike"
+             }
+            ],
+            "texts": {
+             "button": "Damage",
+             "chatButton": "Test throw damage",
+             "roll": "Test throw damage"
+            },
+            "presentation": {
+             "noReport": true
+            }
+           }
+          ]
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test Thrown Strike: throw with Strength",
+     "reportTitle": "Test Thrown Strike: throw with Strength"
+    }
+   }
+  ]
+ }
+}

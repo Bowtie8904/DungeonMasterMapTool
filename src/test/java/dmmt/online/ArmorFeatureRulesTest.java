@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import dmmt.testkit.Json;
+import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -10,11 +12,11 @@ import static org.junit.jupiter.api.Assertions.*;
 class ArmorFeatureRulesTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    private static ObjectNode sheet(String armor, String automation, int armorOn, int hope) throws Exception {
-        return (ObjectNode) JSON.readTree("""
-                {"hope":{"on":%d,"slots":6},"armorTrack":{"on":%d,"slots":4},"effects":[],
-                 "activeArmor":{"name":"%s","automation":%s}}
-                """.formatted(hope, armorOn, armor, automation));
+    private static ObjectNode sheet(String armor, String automation, int armorOn, int hope) {
+        ObjectNode activeArmor = Json.obj().put("name", armor);
+        activeArmor.set("automation", Json.json(automation));
+        return Sheets.blank().track("hope", hope, 6).track("armorTrack", armorOn, 4).emptyList("effects")
+                .set("activeArmor", activeArmor).build();
     }
 
     private static long named(JsonNode sheet, String name) {

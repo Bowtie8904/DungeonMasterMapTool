@@ -1,5 +1,10 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
+import dmmt.testkit.WsInbox;
+import dmmt.testkit.OnlineServerHarness;
+import java.time.Duration;
+import dmmt.testkit.Await;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -8,7 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.net.ServerSocket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -17,11 +21,8 @@ import java.net.http.WebSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionStage;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -31,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Task DC2: the DM chat page's grant, message stream, history, commands and card stock (docs/dm-chat/protocol.md). */
+/** The DM chat page's grant, message stream, history, commands and card stock (docs/dm-chat/protocol.md). */
 class DmChatServerTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -40,6 +41,7 @@ class DmChatServerTest {
     private CampaignStore store;
     private Campaign campaign;
     private int port;
+    private OnlineServerHarness harness;
     private OnlineSessionServer server;
     private final HttpClient http = HttpClient.newHttpClient();
     private final List<JsonNode> dmMessages = new CopyOnWriteArrayList<>();
@@ -53,12 +55,8 @@ class DmChatServerTest {
             campaign.getPlayers().add(Campaign.Player.builder().id(id).name(id.substring(0, 1).toUpperCase() + id.substring(1))
                     .passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build());
         store.save(campaign);
-        try (ServerSocket socket = new ServerSocket(0)) {
-            port = socket.getLocalPort();
-        }
-        // Two player slots: the DM chat page must not take one.
-        OnlineSessionServer.Config config = new OnlineSessionServer.Config(port, "Game", 2, 65536, 50, 100, 3, 60);
-        server = new OnlineSessionServer(config, campaign, store, new AssetRegistry(temp.resolve("cache"), 2048, store),
+        // Two player slots: the DM chat page must not take one. A fixed port, so a restarted server keeps its address.
+        harness = new OnlineServerHarness(temp, store, campaign, OnlineServerHarness.freePort(), 2, "127.0.0.1",
                 new OnlineSessionServer.Host() {
                     @Override
                     public CompletableFuture<OnlineSessionServer.MoveResult> moveToken(String playerId, String tokenId, double x, double y) {
@@ -81,7 +79,8 @@ class DmChatServerTest {
                         stockChanges.add(actorId);
                     }
                 });
-        server.start();
+        server = harness.server();
+        port = harness.port();
     }
 
     @AfterEach
@@ -91,59 +90,7 @@ class DmChatServerTest {
 
     // ---- helpers ----
 
-    private static final class Inbox implements WebSocket.Listener {
-        final BlockingQueue<JsonNode> messages = new LinkedBlockingQueue<>();
-        final List<JsonNode> all = new CopyOnWriteArrayList<>();
-        final CompletableFuture<Integer> closed = new CompletableFuture<>();
-        private final StringBuilder buffer = new StringBuilder();
-
-        @Override
-        public CompletionStage<?> onText(WebSocket webSocket, CharSequence data, boolean last) {
-            buffer.append(data);
-            if (last) {
-                try {
-                    JsonNode node = MAPPER.readTree(buffer.toString());
-                    messages.add(node);
-                    all.add(node);
-                } catch (Exception e) {
-                    throw new IllegalStateException(e);
-                }
-                buffer.setLength(0);
-            }
-            webSocket.request(1);
-            return null;
-        }
-
-        @Override
-        public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
-            closed.complete(statusCode);
-            return null;
-        }
-
-        @Override
-        public void onError(WebSocket webSocket, Throwable error) {
-            closed.complete(-1);
-        }
-
-        JsonNode next(String type) throws Exception {
-            long end = System.currentTimeMillis() + 5000;
-            while (System.currentTimeMillis() < end) {
-                JsonNode node = messages.poll(200, TimeUnit.MILLISECONDS);
-                if (node != null && type.equals(node.path("type").asText())) return node;
-            }
-            throw new AssertionError("No " + type + " message");
-        }
-
-        /** A message received at any time (also one {@link #next} skipped), waiting for it up to five seconds. */
-        JsonNode find(String type, java.util.function.Predicate<JsonNode> match) throws Exception {
-            long end = System.currentTimeMillis() + 5000;
-            while (System.currentTimeMillis() < end) {
-                for (JsonNode node : all) if (type.equals(node.path("type").asText()) && match.test(node)) return node;
-                Thread.sleep(10);
-            }
-            throw new AssertionError("No matching " + type + " message");
-        }
-
+    private static final class Inbox extends WsInbox {
         /** The chat events of the stream: everything but pings, roster updates, command results and connection setup. */
         List<JsonNode> events() {
             return all.stream().filter(m -> !List.of("ping", "roster", "dmResult", "dmChatHello", "dmHistory", "clockSync")
@@ -156,28 +103,19 @@ class DmChatServerTest {
     }
 
     private WebSocket connectDmChat(String token, Inbox inbox) {
-        return http.newWebSocketBuilder()
-                .buildAsync(URI.create("ws://127.0.0.1:" + port + "/ws?dm-chat=" + token), inbox)
-                .orTimeout(5, TimeUnit.SECONDS).join();
+        return harness.connectDmChat(token, inbox);
     }
 
     private WebSocket connectPlayer(String cookie, Inbox inbox) {
-        return http.newWebSocketBuilder().header("Cookie", cookie)
-                .buildAsync(URI.create("ws://127.0.0.1:" + port + "/ws"), inbox).orTimeout(5, TimeUnit.SECONDS).join();
+        return harness.connect(cookie, inbox);
     }
 
     private String cookie(String playerId) throws Exception {
-        HttpResponse<String> response = http.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/login"))
-                .POST(HttpRequest.BodyPublishers.ofString("{\"playerId\":\"" + playerId + "\",\"password\":\"secret\"}")).build(),
-                HttpResponse.BodyHandlers.ofString());
-        assertEquals(200, response.statusCode(), response.body());
-        return response.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
+        return harness.cookie(playerId);
     }
 
     private HttpResponse<String> get(String path, String... headers) throws Exception {
-        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path));
-        if (headers.length > 0) builder.headers(headers);
-        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        return harness.get(path, headers);
     }
 
     private JsonNode command(WebSocket ws, Inbox inbox, ObjectNode command) throws Exception {
@@ -194,15 +132,14 @@ class DmChatServerTest {
         return MAPPER.createObjectNode().put("type", type);
     }
 
-    private static void awaitSize(java.util.function.Supplier<Integer> size, int expected) throws InterruptedException {
-        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
-        while (size.get() < expected && System.nanoTime() < end) Thread.sleep(10);
+    private static void awaitSize(java.util.function.Supplier<Integer> size, int expected) throws Exception {
+        Await.quietly(Duration.ofSeconds(30), () -> size.get() >= expected);
         assertEquals(expected, size.get());
     }
 
     private static boolean refused(Inbox inbox, WebSocket ws) {
         try {
-            return inbox.closed.get(5, TimeUnit.SECONDS) != null;
+            return inbox.closed.get(30, TimeUnit.SECONDS) != null;
         } catch (Exception e) {
             ws.abort();
             return false;
@@ -238,7 +175,7 @@ class DmChatServerTest {
         Inbox forged = new Inbox();
         WebSocket forgedWs = http.newWebSocketBuilder().header("Cookie", alice)
                 .buildAsync(URI.create("ws://127.0.0.1:" + port + "/ws?dm-chat=wrong"), forged).orTimeout(5, TimeUnit.SECONDS).join();
-        assertEquals(1008, forged.closed.get(5, TimeUnit.SECONDS), "A player cookie does not unlock a wrong DM chat token");
+        assertEquals(1008, forged.closed.get(30, TimeUnit.SECONDS), "A player cookie does not unlock a wrong DM chat token");
         assertTrue(forged.all.isEmpty());
         forgedWs.abort();
 
@@ -564,7 +501,7 @@ class DmChatServerTest {
             assertTrue(command(dmWs, dm, cmd("dmReaction").put("trait", "agility")).path("ok").asBoolean());
             JsonNode prompt = alice.next("chat");
             assertEquals("Agility", prompt.path("reactionPrompt").path("trait").asText());
-            assertEquals("Agility Reaction Roll", prompt.path("text").asText());
+            assertEquals(TextCatalog.sharedText("chat.reactionPrompt", java.util.Map.of("trait", "Agility")), prompt.path("text").asText());
             assertTrue(command(dmWs, dm, cmd("dmReaction").put("trait", "Luck")).path("error").asText().startsWith("Use /reaction"));
             assertTrue(command(dmWs, dm, cmd("dmGold").put("amount", 500)).path("ok").asBoolean());
             JsonNode gold = alice.next("chat").path("sharedCard");

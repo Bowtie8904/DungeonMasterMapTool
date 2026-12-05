@@ -1,0 +1,26 @@
+{
+ "id": "test-step-zoo-item",
+ "name": "Test Step Zoo Item",
+ "text": "The item-only steps, for the entry editor tests.",
+ "automation": {
+  "rules": [
+   {
+    "id": "zoo-consumeItem",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "label": "Test Step Zoo",
+    "texts": {
+     "button": "Test Step Zoo",
+     "reportTitle": "Test Step Zoo"
+    }
+   }
+  ]
+ }
+}

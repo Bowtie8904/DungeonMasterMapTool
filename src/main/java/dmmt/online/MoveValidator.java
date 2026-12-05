@@ -4,10 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.model.DmProject;
 import dmmt.online.automation.SourceAutomation;
+import java.util.logging.Logger;
 
 /** Host-side rules for a player-requested token move: ownership, visibility, walls and closed doors. */
 public final class MoveValidator {
-    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(MoveValidator.class.getName());
+    private static final Logger LOG = Logger.getLogger(MoveValidator.class.getName());
 
     private MoveValidator() {
     }
@@ -25,7 +26,7 @@ public final class MoveValidator {
 
     /**
      * Whether a stored effect instance stops its holder's player moves: a v2 effect's passive {@code tokenMovement {blocked: true}}
-     * step (task G3f), or the {@code blocksMovement} marker of an instance the host's own code creates without automation (Avoid
+     * step, or the {@code blocksMovement} marker of an instance the host's own code creates without automation (Avoid
      * Death's Unconscious, {@code DeathMoves}). An invalid v2 effect is reported and does not block.
      */
     private static boolean blocksMovement(JsonNode effect) {

@@ -4,14 +4,18 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.logging.Logger;
 
 /**
- * Task TX3c ({@code Effect.partyGrant}; before, {@code DruidEffects.synchronizeEarth} built the Elemental Aura: Earth grant in code
- * and found the druid's aura by effect name): while a party sheet holds an effect instance with a {@code partyGrant {effect,
+ * Party grants as data ({@code Effect.partyGrant}, used by the Elemental Aura: Earth grant; the druid's aura is found by
+ * the grant, not by effect name): while a party sheet holds an effect instance with a {@code partyGrant {effect,
  * dismiss}}, every party sheet (the holder's included) holds one copy of {@code effect} per holder and grant, which its owner
  * cannot remove ({@code partyGrantDismiss} is the reason the effects list shows); a copy whose grant is no longer held is
  * removed, and a missing copy is given again. Copies are marked {@code partyGrantFrom: "<holder id>:<grant effect key>"} and name
@@ -24,15 +28,15 @@ final class PartyGrants {
     /** The instance field the effects list shows as the reason a copy cannot be removed. */
     static final String DISMISS = "partyGrantDismiss";
     /**
-     * Pre-TX3c copies the host built in code (DruidEffects.earthGrant): replaced by a data-built copy on the first synchronization
+     * Copies an older host built in code (marked with this field): replaced by a data-built copy on the first synchronization
      * at which their druid's aura carries its {@code partyGrant} (hydration gives it one from the catalog, {@link #migrateStored});
      * until then they are kept as they are (still unremovable on the sheet).
      */
     private static final String LEGACY_MARKER = "earthAuraGrant";
 
-    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(PartyGrants.class.getName());
-    /** Pre-TX3c copies already logged as kept (one log line each per run). */
-    private static final java.util.Set<String> LOGGED_LEGACY = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static final Logger LOG = Logger.getLogger(PartyGrants.class.getName());
+    /** Legacy copies already logged as kept (one log line each per run). */
+    private static final Set<String> LOGGED_LEGACY = ConcurrentHashMap.newKeySet();
 
     private PartyGrants() {}
 
@@ -52,11 +56,11 @@ final class PartyGrants {
         for (ObjectNode sheet : party.values()) {
             if (grants.isEmpty() && !holdsCopy(sheet)) continue;
             ArrayNode effects = sheet.withArray("effects");
-            java.util.Set<String> held = new java.util.HashSet<>();
+            Set<String> held = new HashSet<>();
             for (int i = effects.size() - 1; i >= 0; i--) {
                 JsonNode effect = effects.get(i);
                 if (effect.path(LEGACY_MARKER).asBoolean()) {
-                    // A pre-TX3c copy is replaced only once its druid's aura carries the grant as data (otherwise it is kept as is).
+                    // A legacy copy is replaced only once its druid's aura carries the grant as data (otherwise it is kept as is).
                     String holder = effect.path("sourceActorId").asText();
                     if (grants.values().stream().anyMatch(grant -> grant.holder().equals(holder))) effects.remove(i);
                     else if (LOGGED_LEGACY.add(holder + ":" + effect.path("id").asText()))
@@ -93,7 +97,7 @@ final class PartyGrants {
 
     /**
      * One-time hydration of a stored effect instance applied before its definition declared {@code partyGrant} (a druid's aura
-     * applied before TX3c): the grant is copied from the definition in its source's catalog copy ({@code catalogByName}, the
+     * stored without it): the grant is copied from the definition in its source's catalog copy ({@code catalogByName}, the
      * applying source's name as the death moves find theirs), matched by the effect's key. Deterministic; the stored file converges
      * on its next save.
      */

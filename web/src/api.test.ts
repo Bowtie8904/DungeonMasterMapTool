@@ -1,15 +1,15 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { acceptSheetVersion, applyDeathRecovery, configureDmSheet, configureSheetActionRebase, configureSheetActionResponses, configureSheetPatches, getDeathOptions, logout, saveSheet, takeDeathMove, tokenArtwork, uploadArtwork, useFeature } from './api';
+import { acceptSheetVersion, applyDeathRecovery, getDeathOptions, logout, saveSheet, takeDeathMove, tokenArtwork, uploadArtwork, useFeature } from './api';
+import { startSession } from './core/session';
 import { emptyCharacter } from './daggerheart/data';
 
-afterEach(() => { configureSheetPatches(false); configureSheetActionResponses(false); configureSheetActionRebase(false); vi.unstubAllGlobals(); });
+afterEach(() => { vi.unstubAllGlobals(); });
 
-it('sends versioned top-level patches only with a known accepted baseline and capability', async () => {
+it('sends versioned top-level patches only with a known accepted baseline', async () => {
   const c = emptyCharacter('Hero');
   c.otherDetails = 'delete me';
   c.notes = 'Unchanged character background. '.repeat(4000);
   acceptSheetVersion('patch-actor', '"one"', c);
-  configureSheetPatches(true);
   const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response(JSON.stringify({ version: '"two"' })));
   vi.stubGlobal('fetch', fetch);
   c.hp.on = 1;
@@ -27,25 +27,19 @@ it('sends versioned top-level patches only with a known accepted baseline and ca
   await saveSheet('unknown-patch-baseline', c);
   expect(new Headers(fetch.mock.calls[2][1].headers).has('X-DMMT-Sheet-Patch')).toBe(false);
   expect(JSON.parse(String(fetch.mock.calls[2][1].body)).name).toBe('Hero');
-  configureSheetPatches(false);
-  await saveSheet('patch-actor', c);
-  expect(new Headers(fetch.mock.calls[3][1].headers).has('X-DMMT-Sheet-Patch')).toBe(false);
 });
 
-it('requests committed feature sheets only from capable hosts and retains empty legacy success', async () => {
+it('requests committed feature sheets and retains an empty success', async () => {
   const state = { actorId: 'hero', version: '"done"', sheet: emptyCharacter('Hero'), testingCharacter: false };
   const fetch = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ ok: true, sheetState: state })));
   vi.stubGlobal('fetch', fetch);
-  configureSheetActionResponses(true);
   expect((await useFeature({ actorId: 'hero', key: '', actionId: 'use' }))?.sheetState).toEqual(state);
   expect(new Headers(fetch.mock.calls[0][1]?.headers).get('X-DMMT-Sheet-Response')).toBe('1');
-  configureSheetActionResponses(false);
   fetch.mockResolvedValueOnce(new Response(null, { status: 204 }));
   expect(await useFeature({ actorId: 'hero', key: '', actionId: 'use' })).toBeUndefined();
-  expect(new Headers(fetch.mock.calls[1][1]?.headers).has('X-DMMT-Sheet-Response')).toBe(false);
 });
 
-it('versions rest and damage actions only when the host advertises safe rebasing', async () => {
+it('versions rest and damage actions with the accepted sheet version', async () => {
   const c = emptyCharacter('Hero');
   acceptSheetVersion('rebase-actor', '"baseline"', c);
   const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response(null, { status: 204 }));
@@ -53,10 +47,7 @@ it('versions rest and damage actions only when the host advertises safe rebasing
   const request = { actorId: 'rebase-actor', key: '', actionId: 'rest',
     rest: { kind: 'short' as const, picks: [], options: {}, sheet: c, result: { lines: [] }, report: 'Rested.' } };
   await useFeature(request);
-  expect(JSON.parse(String(fetch.mock.calls[0][1].body)).expectedSheetVersion).toBeUndefined();
-  configureSheetActionRebase(true);
-  await useFeature(request);
-  expect(JSON.parse(String(fetch.mock.calls[1][1].body)).expectedSheetVersion).toBe('"baseline"');
+  expect(JSON.parse(String(fetch.mock.calls[0][1].body)).expectedSheetVersion).toBe('"baseline"');
   const latest = { ...c, gold: 9 };
   fetch.mockResolvedValueOnce(new Response(JSON.stringify({ error: 'stale', sheet: latest, version: '"latest"' }), { status: 409 }));
   await expect(useFeature(request)).rejects.toMatchObject({ sheet: latest, version: '"latest"' });
@@ -74,12 +65,10 @@ it('loads token editor settings and saves a crop without replacing its source', 
   expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual(settings);
 });
 
-it('reports unsupported hosts, read-only actors and malformed token responses', async () => {
+it('reports read-only actors and malformed token responses', async () => {
   vi.stubGlobal('fetch', vi.fn()
-    .mockResolvedValueOnce(new Response('{}', { status: 404 }))
     .mockResolvedValueOnce(new Response(JSON.stringify({ error: 'Actor is disabled' }), { status: 403 }))
     .mockResolvedValueOnce(new Response('{}')));
-  await expect(tokenArtwork('actor')).rejects.toThrow('Update the host');
   await expect(tokenArtwork('actor')).rejects.toThrow('Actor is disabled');
   await expect(tokenArtwork('actor')).rejects.toThrow('invalid character token settings');
 });
@@ -132,13 +121,13 @@ it('returns the uploaded portrait URL and authenticates actor-scoped DM sheet up
   expect(await uploadArtwork('a b', image)).toBe('/a/portrait.png');
   expect(fetch.mock.calls[0][0]).toBe('/api/actors/a%20b/artwork');
   expect(fetch.mock.calls[0][1].body).toBe(image);
-  configureDmSheet('sheet-test');
+  startSession({ dmSheetToken: 'sheet-test' });
   try {
     fetch.mockResolvedValueOnce(new Response(JSON.stringify({ artwork: '/a/next.png' })));
     expect(await uploadArtwork('hero', image)).toBe('/a/next.png');
     expect(fetch.mock.calls[1][1].credentials).toBe('omit');
     expect(fetch.mock.calls[1][1].headers.get('Authorization')).toBe('Bearer sheet-test');
-  } finally { configureDmSheet(''); }
+  } finally { startSession(); }
 });
 
 it('surfaces portrait upload rejection and invalid response data', async () => {

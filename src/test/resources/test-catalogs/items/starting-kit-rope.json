@@ -1,0 +1,6 @@
+{
+ "id": "starting-kit-rope",
+ "name": "50 feet of rope",
+ "startingKit": true,
+ "text": "Starting-kit item: every new character from the Character Mancer gets one (startingKit: true)."
+}

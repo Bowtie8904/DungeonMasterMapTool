@@ -1,8 +1,9 @@
-import { liveCatalogText } from '../catalog-fixtures';
+import { testEntry } from '../test-support/test-catalogs';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { CompendiumFile } from './compendium';
+import type { CompendiumEntry } from './compendium';
 import { emptyCharacter } from './data';
 import { renderSheetView, SheetBus } from './view';
+import { sharedText } from './text-catalog';
 
 class Element {
   className = '';
@@ -39,7 +40,8 @@ class Element {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it('refreshes Conjure Shield Evasion and tooltip sources when manual Hope crosses 2 in either direction', () => {
+// "Test Shield Caster Class"'s feature "Test Hope Shield" adds Proficiency to Evasion while the character has at least 2 Hope (a passive with a track condition).
+it('refreshes a Hope-conditioned Evasion bonus and its tooltip source when manual Hope crosses 2 in either direction', () => {
   const created: Element[] = [];
   vi.stubGlobal('document', {
     createElement: (tag: string) => { const element = new Element(tag); created.push(element); return element; },
@@ -49,16 +51,16 @@ it('refreshes Conjure Shield Evasion and tooltip sources when manual Hope crosse
 
   vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
   vi.stubGlobal('requestAnimationFrame', () => {});
-  const catalog: CompendiumFile = JSON.parse(liveCatalogText('classes'));
-  const shield = catalog.entries.find(e => e.id === 'wizard-school-of-war-specialization')!.features!
-    .find(f => f.name === 'Conjure Shield')!;
-  const c = emptyCharacter('Wizard');
-  c.className = 'Wizard';
+  const entry = testEntry<CompendiumEntry>('classes', 'test-shield-caster-class');
+  const shield = entry.features![0];
+  const c = emptyCharacter('Shield');
+  c.className = entry.name;
   c.mancer = { done: true };
   c.evasion = 11;
   c.proficiency.on = 3;
   c.hope.on = 2;
-  c.features = [{ ...structuredClone(shield), source: 'Subclass specialization - School of War' }];
+  c.features = [{ ...structuredClone(shield), text: shield.text ?? '', source: `Class feature - ${entry.name}` }];
+  const evasionText = (value: number) => `${sharedText('sheet.vital.evasion')}${value}`;
   const onChange = vi.fn();
   const miniStrips: Element[] = [];
   const root = renderSheetView({ character: c, onRoll: () => false, onChange,
@@ -68,23 +70,23 @@ it('refreshes Conjure Shield Evasion and tooltip sources when manual Hope crosse
     const target = root.all().find(e => e.ariaLabel === `hope ${n}`)!;
     target.listeners.get('click')!({ target });
   };
-  const tooltipSources = () => created.filter(e => e.className === 'stat-tooltip').find(e => e.text.includes('Total'))!.text;
-  expect(evasion().text).toBe('Evasion14');
-  expect(tooltipSources()).toContain('Conjure Shield');
+  const tooltipSources = () => created.filter(e => e.className === 'stat-tooltip').find(e => e.text.includes(sharedText('sheet.vitals.total')))!.text;
+  expect(evasion().text).toBe(evasionText(14));
+  expect(tooltipSources()).toContain(shield.name);
   created.length = 0;
   clickHope(2);
   expect(c.hope.on).toBe(1);
-  expect(evasion().text).toBe('Evasion11');
-  expect(miniStrips.at(-1)?.text).toContain('Evasion11');
+  expect(evasion().text).toBe(evasionText(11));
+  expect(miniStrips.at(-1)?.text).toContain(evasionText(11));
   expect(onChange).toHaveBeenCalledTimes(2);
-  expect(tooltipSources()).not.toContain('Conjure Shield');
+  expect(tooltipSources()).not.toContain(shield.name);
   created.length = 0;
   clickHope(2);
   expect(c.hope.on).toBe(2);
-  expect(evasion().text).toBe('Evasion14');
-  expect(miniStrips.at(-1)?.text).toContain('Evasion14');
+  expect(evasion().text).toBe(evasionText(14));
+  expect(miniStrips.at(-1)?.text).toContain(evasionText(14));
   expect(onChange).toHaveBeenCalledTimes(3);
-  expect(tooltipSources()).toContain('Conjure Shield');
+  expect(tooltipSources()).toContain(shield.name);
 });
 
 it('updates sheet controls and minimized trait rolls when read-only is toggled', async () => {

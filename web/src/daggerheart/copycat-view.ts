@@ -1,12 +1,12 @@
-import { el } from '../login';
+import { el, openDialog } from '../core/dom';
 import type { CharacterSheet } from './data';
 import { copycatCost, fetchCopycatCandidates, type CopycatCandidate } from './copycat';
 import { rich } from './rich';
 import { sharedText } from './text-catalog';
 
-/** Task J3: the card the player picks for a v2 `borrowCard` step, from the host's list of other characters' cards of level `maxLevel` or lower. */
+/** The card the player picks for a `borrowCard` step, from the host's list of other characters' cards of level `maxLevel` or lower. */
 export async function pickCopycatCard(c: CharacterSheet, actorId: string, maxLevel: number): Promise<CopycatCandidate | undefined> {
-  const candidates = (await fetchCopycatCandidates(actorId)).filter(candidate => candidate.card.level <= maxLevel);
+  const candidates = await fetchCopycatCandidates(actorId, maxLevel);
   let picked: CopycatCandidate | undefined;
   await chooseCopycatCard(c, candidates, async candidate => { picked = candidate; });
   return picked;
@@ -14,7 +14,6 @@ export async function pickCopycatCard(c: CharacterSheet, actorId: string, maxLev
 
 export function chooseCopycatCard(c: CharacterSheet, candidates: CopycatCandidate[], submit: (candidate: CopycatCandidate) => Promise<void>): Promise<void> {
   return new Promise(resolve => {
-    const dialog = el('dialog', { class: 'dh dh-rolldlg dh-copycat-dialog', ariaLabel: sharedText('copycat.ariaLabel') });
     const error = el('div', { class: 'error', role: 'alert' });
     const list = el('div', { class: 'list dh-copycat-list' });
     const search = el('input', { type: 'search', placeholder: sharedText('copycat.searchPlaceholder'), ariaLabel: sharedText('copycat.searchAria') });
@@ -52,12 +51,10 @@ export function chooseCopycatCard(c: CharacterSheet, candidates: CopycatCandidat
     list.append(none);
     if (!candidates.length) list.append(el('p', { class: 'muted' }, sharedText('copycat.none')));
     cancel.addEventListener('click', () => dialog.close());
-    dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-    dialog.addEventListener('close', () => { dialog.remove(); resolve(); }, { once: true });
-    dialog.append(el('h4', {}, sharedText('copycat.title')), el('p', { class: 'muted' }, sharedText('copycat.text')),
-      search, list, error, el('div', { class: 'acts' }, cancel));
     paint();
-    document.body.append(dialog);
-    dialog.showModal();
+    const dialog = openDialog({ class: 'dh dh-rolldlg dh-copycat-dialog', ariaLabel: sharedText('copycat.ariaLabel'), heading: 'h4',
+      title: sharedText('copycat.title'), body: [el('p', { class: 'muted' }, sharedText('copycat.text')), search, list, error],
+      actions: [cancel], onClose: resolve });
+    dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
   });
 }

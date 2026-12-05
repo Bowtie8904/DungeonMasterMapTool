@@ -6,13 +6,19 @@ import dmmt.log.Log;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** Client owner-thread queue; only the exact uncertain in-flight mutation survives a connection loss. */
 public final class RemoteOperationLink implements RemoteOperations.Connection, AutoCloseable {
@@ -27,34 +33,34 @@ public final class RemoteOperationLink implements RemoteOperations.Connection, A
     private final Path cache;
     private final Executor worker, owner;
     private final ArrayDeque<Queued> queue = new ArrayDeque<>();
-    private final java.util.Map<String, String> transferLabels = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, String> transferLabels = new ConcurrentHashMap<>();
     private Queued active;
     private RemoteOperations.Command command;
     private UUID session;
     private long sequence;
     private boolean sending, closed, uncertain;
     private long nextAttempt;
-    private java.util.function.Consumer<Throwable> errorHandler = failure -> { };
-    private java.util.function.Function<Path, Runnable> uploadObserver = file -> () -> { };
-    private java.util.function.Supplier<java.util.List<RemoteSessionClient.TransferProgress>> progressSource =
-            () -> java.util.List.of();
+    private Consumer<Throwable> errorHandler = failure -> { };
+    private Function<Path, Runnable> uploadObserver = file -> () -> { };
+    private Supplier<List<RemoteSessionClient.TransferProgress>> progressSource =
+            () -> List.of();
 
     /** Supplies live asset transfer progress for download popups. */
-    public void setProgressSource(java.util.function.Supplier<java.util.List<RemoteSessionClient.TransferProgress>> source) {
+    public void setProgressSource(Supplier<List<RemoteSessionClient.TransferProgress>> source) {
         progressSource = Objects.requireNonNull(source);
     }
 
-    @Override public java.util.List<RemoteSessionClient.TransferProgress> transferProgress() {
+    @Override public List<RemoteSessionClient.TransferProgress> transferProgress() {
         return progressSource.get();
     }
 
     /** Called on the owner thread when an upload starts; the returned handle runs when it completes. */
-    public void setUploadObserver(java.util.function.Function<Path, Runnable> observer) {
+    public void setUploadObserver(Function<Path, Runnable> observer) {
         requireOwner();
         uploadObserver = Objects.requireNonNull(observer);
     }
 
-    public void setErrorHandler(java.util.function.Consumer<Throwable> handler) {
+    public void setErrorHandler(Consumer<Throwable> handler) {
         requireOwner();
         errorHandler = Objects.requireNonNull(handler);
     }
@@ -180,7 +186,7 @@ public final class RemoteOperationLink implements RemoteOperations.Connection, A
         var done = uploadObserver.apply(file);
         return CompletableFuture.supplyAsync(() -> {
             try { return store.publishRequiredAsset(file); }
-            catch (IOException failure) { throw new java.util.concurrent.CompletionException(failure); }
+            catch (IOException failure) { throw new CompletionException(failure); }
         }, worker).thenComposeAsync(asset -> {
             if (!connected()) return CompletableFuture.failedFuture(new IOException("Host disconnected before upload."));
             if (file.getFileName() != null) transferLabels.put(asset.sha256(), file.getFileName().toString());
@@ -205,7 +211,7 @@ public final class RemoteOperationLink implements RemoteOperations.Connection, A
         if (!connected()) return CompletableFuture.failedFuture(new IOException("Host asset download requires a connected workspace."));
         return transfer.apply(RemoteAssetTransfer.Direction.DOWNLOAD, asset).thenApplyAsync(accepted -> {
             try { return store.materialize(accepted.sha256(), cache, "bin"); }
-            catch (IOException failure) { throw new java.util.concurrent.CompletionException(failure); }
+            catch (IOException failure) { throw new CompletionException(failure); }
         }, worker).thenApplyAsync(Function.identity(), owner);
     }
 

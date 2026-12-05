@@ -1,13 +1,11 @@
 import { CharacterSheet, TraitName } from './data';
 import type { CompendiumFile } from './compendium';
 import { isTransformationEffect, transformationLabel } from './engine';
-import { formSteps } from '../automation-v2/runtime';
-import type { Automation as V2Automation, FormStep } from '../automation-v2/schema';
+import { sharedText } from './text-catalog';
+import { formSteps } from '../automation/runtime';
+import { isAutomation, type FormStep } from '../automation/schema';
 
-const isV2 = (automation: unknown): automation is V2Automation =>
-  typeof automation === 'object' && automation !== null && Object.hasOwn(automation, 'rules');
-
-/** The player's choice of a transformation form (the form dialog's result, read by the v2 `transform` step). */
+/** The player's choice of a transformation form (the form dialog's result, read by the `transform` step). */
 export interface BeastformChoice {
   form: string;
   base?: string;
@@ -18,22 +16,22 @@ export interface BeastformChoice {
 }
 
 /**
- * Task J1: the forms of `group` the class catalog declares, for a v2 `transform` with `catalog` (v1 `catalogBeastforms`): the `form`
- * steps of v2 class features. A v1 class feature runs nowhere (task M2) and declares no form (task M2c).
+ * The forms of `group` the class catalog declares, for a `transform` with `catalog`: the `form`
+ * steps of class features. Automation without rules declares no form.
  */
 export function catalogFormSteps(classes: CompendiumFile, group: string): FormStep[] {
   return classes.entries.flatMap(e => (e.features ?? []).flatMap(f => {
     const automation = f.automation as unknown;
-    return isV2(automation) ? formSteps(automation, 'form').filter(step => step.group === group) : [];
+    return isAutomation(automation) ? formSteps(automation, 'form').filter(step => step.group === group) : [];
   }));
 }
 
-/** False while the character holds a transformation form (task J1, a v2 `transformation`). */
+/** False while the character holds a transformation form. */
 export function canCastDomain(c: CharacterSheet): boolean {
   return !c.effects.some(isTransformationEffect);
 }
 
-/** The blocker of a domain spell while transformed: "Cannot cast domain spells in <label>" (v1: "in Beastform"). */
+/** The blocker of a domain spell while transformed (`sheet.blocked.transformedDomainSpell`, naming the form). */
 export function domainCastBlocker(c: CharacterSheet): string | null {
-  return canCastDomain(c) ? null : `Cannot cast domain spells in ${transformationLabel(c)}`;
+  return canCastDomain(c) ? null : sharedText('sheet.blocked.transformedDomainSpell', { form: transformationLabel(c) ?? '' });
 }

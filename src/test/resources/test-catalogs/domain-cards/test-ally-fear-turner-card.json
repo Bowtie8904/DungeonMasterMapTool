@@ -1,0 +1,76 @@
+{
+ "id": "test-ally-fear-turner-card",
+ "name": "Test Ally Fear Turner",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 2,
+ "recall": 1,
+ "text": "Once per long rest when an ally rolls with Fear, you can change it into a roll with Hope instead.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Ally Fear Turner",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Test Ally Fear Turner",
+     "chatButton": "Test Ally Fear Turner",
+     "roll": "Test Ally Fear Turner",
+     "reportTitle": "Test Ally Fear Turner"
+    }
+   },
+   {
+    "id": "trigger-hope",
+    "label": "Test Fear Turner: change Fear into Hope",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "action",
+     "activation": "optional",
+     "audience": "ally",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "rollOutcome",
+      "outcome": "hope"
+     }
+    ],
+    "description": "An ally rolled with Fear.",
+    "texts": {
+     "chatButton": "Test Fear Turner: change Fear into Hope",
+     "reportTitle": "Test Fear Turner: change Fear into Hope"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (event.roll.hasDuality && !event.roll.critical)"
+    }
+   }
+  ]
+ }
+}

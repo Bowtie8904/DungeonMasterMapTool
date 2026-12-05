@@ -1,8 +1,27 @@
 package dmmt.render;
 
-import dmmt.service.Tuning;
+import dmmt.log.Log;
+import dmmt.model.Tuning;
 import dmmt.service.WorkScheduler;
 
+import java.awt.image.BufferedImage;
+import java.awt.image.ComponentColorModel;
+import java.awt.image.ComponentSampleModel;
+import java.awt.image.DataBuffer;
+import java.awt.image.DataBufferByte;
+import java.awt.image.DataBufferInt;
+import java.awt.image.Raster;
+import java.awt.image.SinglePixelPackedSampleModel;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InterruptedIOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Iterator;
+import java.util.Properties;
+import java.util.Set;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -10,20 +29,6 @@ import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
-import java.awt.image.BufferedImage;
-import java.awt.image.ComponentColorModel;
-import java.awt.image.ComponentSampleModel;
-import java.awt.image.DataBufferByte;
-import java.awt.image.DataBufferInt;
-import java.awt.image.Raster;
-import java.awt.image.SinglePixelPackedSampleModel;
-import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.Iterator;
-import java.util.Properties;
 
 /**
  * Builds a multi-resolution tile pyramid for images that are too large for a single GPU texture.
@@ -34,7 +39,7 @@ import java.util.Properties;
  */
 public final class ImagePyramidBuilder
 {
-    private static final dmmt.log.Log LOG = dmmt.log.Log.of(ImagePyramidBuilder.class);
+    private static final Log LOG = Log.of(ImagePyramidBuilder.class);
     static final int FORMAT_VERSION = 1;
     static final String META_FILE = "pyramid.properties";
 
@@ -196,7 +201,7 @@ public final class ImagePyramidBuilder
                     props.getProperty("format"));
             if (meta.width() <= 0 || meta.height() <= 0 || meta.tileSize() <= 0
                     || meta.overviewLevel() < 0 || meta.overviewLevel() > 30
-                    || !java.util.Set.of("png", "jpg").contains(meta.format())) {
+                    || !Set.of("png", "jpg").contains(meta.format())) {
                 return null;
             }
             return meta;
@@ -252,7 +257,7 @@ public final class ImagePyramidBuilder
             props.store(out, "DMMT image pyramid");
         }
         checkInterrupted();
-        Files.move(tmp, dir.resolve(META_FILE), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Files.move(tmp, dir.resolve(META_FILE), StandardCopyOption.REPLACE_EXISTING);
         return meta;
     }
 
@@ -301,11 +306,11 @@ public final class ImagePyramidBuilder
         return new ArrayRows(next, nw, nh);
     }
 
-    private static void checkInterrupted() throws java.io.InterruptedIOException
+    private static void checkInterrupted() throws InterruptedIOException
     {
         if (Thread.currentThread().isInterrupted())
         {
-            throw new java.io.InterruptedIOException("Image preparation cancelled");
+            throw new InterruptedIOException("Image preparation cancelled");
         }
     }
 
@@ -408,7 +413,7 @@ public final class ImagePyramidBuilder
                     && !cm.isAlphaPremultiplied()
                     && (sm.getNumBands() == 3 || sm.getNumBands() == 4)
                     && sm.getNumBands() == cm.getNumComponents()
-                    && raster.getTransferType() == java.awt.image.DataBuffer.TYPE_BYTE)
+                    && raster.getTransferType() == DataBuffer.TYPE_BYTE)
             {
                 byte[] data = bytes.getData();
                 int[] offsets = sm.getBandOffsets();

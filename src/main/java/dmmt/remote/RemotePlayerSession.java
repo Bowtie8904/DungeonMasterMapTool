@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -239,7 +240,7 @@ public final class RemotePlayerSession
         state();
         if (pings.size() == MAX_PINGS)
             pings.removeFirst();
-        pings.addLast(new TimedPing(point, System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(
+        pings.addLast(new TimedPing(point, System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(
                 Math.clamp(durationMillis, 1, MAX_PING_MILLIS))));
     }
 
@@ -255,7 +256,7 @@ public final class RemotePlayerSession
         long now = System.nanoTime();
         List<Ping> outgoing = pings.stream().filter(p -> p.expiresNanos() > now)
                                    .map(p -> new Ping(p.point(), Math.max(1,
-                                                                          java.util.concurrent.TimeUnit.NANOSECONDS.toMillis(p.expiresNanos() - now)))).toList();
+                                                                          TimeUnit.NANOSECONDS.toMillis(p.expiresNanos() - now)))).toList();
         pings.clear();
         return new Update(after, receipt, new Pointer(after.contextId(), laser.get(), outgoing));
     }

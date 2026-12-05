@@ -1,6 +1,6 @@
 package dmmt.ui;
 
-import dmmt.FxTestSupport;
+import dmmt.testkit.Fx;
 import dmmt.api.DmControlApi;
 import dmmt.api.LocalApiServer;
 import dmmt.service.MapLibraryService;
@@ -37,18 +37,12 @@ class MapBrowserApiTest {
 
     @BeforeAll
     static void startJavaFx() throws Exception {
-        FxTestSupport.startJavaFx();
-    }
-
-    private static void onFx(Runnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(action, null);
-        Platform.runLater(task);
-        task.get(10, TimeUnit.SECONDS);
+        Fx.start();
     }
 
     private MapBrowser browser() {
-        MapBrowser.Host host = (MapBrowser.Host) Proxy.newProxyInstance(getClass().getClassLoader(),
-                new Class<?>[]{MapBrowser.Host.class}, (proxy, method, args) -> null);
+        MapBrowserHost host = (MapBrowserHost) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{MapBrowserHost.class}, (proxy, method, args) -> null);
         return new MapBrowser(new MapLibraryService(dir, new ProjectService()), host,
                 new RecentMaps(new AppSettings(dir.resolve("settings.ini"))));
     }
@@ -59,21 +53,21 @@ class MapBrowserApiTest {
     }
 
     private MenuItem copyItem(MapBrowser browser, Entry entry) {
-        return browser.buildMenu(entry).getItems().stream()
+        return browser.contextMenu.buildMenu(entry).getItems().stream()
                 .filter(item -> "Copy API URL".equals(item.getText())).findFirst().orElseThrow();
     }
 
     @Test
     void copiesMapAndMultilevelUrlsOnlyWhenHookIsInstalled() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             MapBrowser browser = browser();
-            assertTrue(browser.buildMenu(entry(".dmmap")).getItems().stream()
+            assertTrue(browser.contextMenu.buildMenu(entry(".dmmap")).getItems().stream()
                     .noneMatch(item -> "Copy API URL".equals(item.getText())));
             browser.setApiUrlProvider(file -> {
                 assertTrue(file.equals(entry(".dmmap").mapFile()) || file.equals(entry(".dmlevels").mapFile()));
                 return "http://127.0.0.1:8123/api/maps/" + file.getFileName();
             });
-            assertTrue(browser.buildMenu(entry(".dmmap")).getItems().stream()
+            assertTrue(browser.contextMenu.buildMenu(entry(".dmmap")).getItems().stream()
                     .noneMatch(item -> "Copy API URL".equals(item.getText())));
             browser.setApiUrlOptionsVisible(true);
             for (String extension : List.of(".dmmap", ".dmlevels")) {
@@ -85,14 +79,14 @@ class MapBrowserApiTest {
                         Clipboard.getSystemClipboard().getString());
             }
             browser.setApiUrlOptionsVisible(false);
-            assertTrue(browser.buildMenu(entry(".dmmap")).getItems().stream()
+            assertTrue(browser.contextMenu.buildMenu(entry(".dmmap")).getItems().stream()
                     .noneMatch(item -> "Copy API URL".equals(item.getText())));
         });
     }
 
     @Test
     void providerFailureShowsAnErrorAndDoesNotReplaceClipboard() throws Exception {
-        onFx(() -> {
+        Fx.run(() -> {
             MapBrowser browser = browser();
             ClipboardContent previous = new ClipboardContent();
             previous.putString("keep this");
@@ -130,11 +124,11 @@ class MapBrowserApiTest {
     void previousMapIsDiscoverableWithArtworkAndSwitchesThroughTheHost() throws Exception {
         Path a = Files.writeString(dir.resolve("First.dmmap"), "{}");
         Path b = Files.writeString(dir.resolve("Second.dmlevels"), "{}");
-        onFx(() -> {
+        Fx.run(() -> {
             AtomicReference<Path> current = new AtomicReference<>();
             AtomicReference<Path> requested = new AtomicReference<>();
-            MapBrowser.Host host = (MapBrowser.Host) Proxy.newProxyInstance(getClass().getClassLoader(),
-                    new Class<?>[]{MapBrowser.Host.class}, (proxy, method, args) -> {
+            MapBrowserHost host = (MapBrowserHost) Proxy.newProxyInstance(getClass().getClassLoader(),
+                    new Class<?>[]{MapBrowserHost.class}, (proxy, method, args) -> {
                         if (method.getName().equals("currentMapFile")) {
                             return current.get();
                         }

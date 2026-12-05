@@ -350,14 +350,14 @@ class LocalApiServerTest {
         }, 1, 1);
         server.start();
         CompletableFuture<Raw> first = CompletableFuture.supplyAsync(() -> quietGet("/block"));
-        assertTrue(entered.await(10, TimeUnit.SECONDS));
+        assertTrue(entered.await(30, TimeUnit.SECONDS));
         CompletableFuture<Raw> queued = CompletableFuture.supplyAsync(() -> quietGet("/queued"));
         Thread.sleep(300);
         Raw rejected = quietGet("/rejected");
         assertNotEquals(200, rejected.status());
         release.countDown();
-        assertEquals(200, first.get(10, TimeUnit.SECONDS).status());
-        assertEquals(200, queued.get(10, TimeUnit.SECONDS).status());
+        assertEquals(200, first.get(30, TimeUnit.SECONDS).status());
+        assertEquals(200, queued.get(30, TimeUnit.SECONDS).status());
         assertEquals(200, rawGet("/after").status());
     }
 

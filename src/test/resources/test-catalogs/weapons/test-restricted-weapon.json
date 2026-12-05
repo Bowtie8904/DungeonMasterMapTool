@@ -1,0 +1,37 @@
+{
+ "id": "test-restricted-weapon",
+ "name": "Test Restricted Weapon",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Presence",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 1,
+   "type": "magic"
+  },
+  "burden": "One-Handed"
+ },
+ "feature": {
+  "name": "Test Restriction",
+  "text": "Usable only with Presence 0 or lower."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "weapon-restriction",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "weaponRestriction",
+      "trait": "Presence",
+      "max": 0
+     }
+    ]
+   }
+  ]
+ }
+}

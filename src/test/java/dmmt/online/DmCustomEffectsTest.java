@@ -4,8 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
-import java.util.Set;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -47,34 +45,13 @@ class DmCustomEffectsTest {
         assertFalse(sheet.has("capacityApplied"));
     }
 
-    /** Task M5: a stored v1 effect's hpSlots/stressSlots modifiers are not folded into capacity, as in the browser (v2 only). */
-    @Test
-    void storedV1EffectModifiersDoNotChangeCapacity() {
-        ObjectNode definition = mapper.createObjectNode().put("name", "Vigor").put("kind", "buff");
-        definition.putArray("parts").addObject().put("type", "stat").put("target", "hpSlots").put("value", 2);
-        ObjectNode sheet = mapper.createObjectNode();
-        sheet.putObject("hp").put("total", 12).put("slots", 6).put("on", 6);
-        sheet.putObject("stress").put("total", 12).put("slots", 6).put("on", 0);
-        sheet.putArray("effects").add(DmCustomEffects.v1Shape(definition));
-        sheet.withArray("effects").addObject().put("id", "s").put("name", "Strain")
-                .putArray("modifiers").addObject().put("stat", "stressSlots").put("value", 1);
-        DmCustomEffects.reconcileCapacity(sheet, kind -> 0);
-        assertEquals(6, sheet.path("hp").path("slots").asInt());
-        assertEquals(6, sheet.path("stress").path("slots").asInt());
-        assertFalse(sheet.has("capacityApplied"));
-    }
-
     @Test
     void createsDamageMitigationWithTheSelectedType() {
         ObjectNode definition = mapper.createObjectNode().put("name", "Ward").put("kind", "buff");
         definition.putArray("parts").addObject().put("type", "mitigation").put("target", "magic").put("mode", "halve");
-        var option = DmCustomEffects.v1Shape(definition).path("mitigation").get(0);
-        assertTrue(option.path("passive").asBoolean());
-        assertTrue(option.path("halve").asBoolean());
-        assertEquals("magic", option.path("when").path("type").asText());
-        // Task L3: the DM dialog now creates it as the v2 effect's own damage.before rule.
         var rule = DmCustomEffects.create(definition).path("automation").path("rules").get(0);
         assertEquals("damage.before", rule.path("trigger").path("event").asText());
+        assertEquals("event.damage.type == \"magic\"", rule.path("steps").get(0).path("when").path("expr").asText());
         assertEquals("halve", rule.path("steps").get(1).path("operation").asText());
     }
 
@@ -83,10 +60,7 @@ class DmCustomEffectsTest {
         ObjectNode definition = mapper.createObjectNode().put("name", "Hex").put("kind", "debuff");
         ObjectNode part = definition.putArray("parts").addObject().put("type", "roll")
                 .put("target", "attack").put("value", -1).put("dice", "-d6");
-        var modifier = DmCustomEffects.v1Shape(definition).path("modifiers").get(0);
-        assertEquals(-1, modifier.path("value").asInt());
-        assertEquals("-1d6", modifier.path("dice").asText());
-        // Task M3b: the penalty die is a subtracted rollModifier die of an automatic before-roll rule.
+        // The penalty die (-d6, read as -1d6) is a subtracted rollModifier die of an automatic before-roll rule.
         var rule = DmCustomEffects.create(definition).path("automation").path("rules").get(0);
         assertEquals("before", rule.path("trigger").path("phase").asText());
         var step = rule.path("steps").get(0);

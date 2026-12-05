@@ -1,4 +1,5 @@
 import { hostFetch } from '../api';
+import { currentSession } from '../core/session';
 import type { CharacterSheet, DomainCard, Spell } from './data';
 
 export interface CopycatCandidate {
@@ -9,16 +10,24 @@ export interface CopycatCandidate {
 
 export const copycatCost = (level: number): number => Math.ceil(level / 2);
 
-let disabledActors = new Set<string>();
-export function setDisabledCopycatSources(ids: Iterable<string>): void { disabledActors = new Set(ids); }
-export function actorAutomationAvailable(id?: string): boolean { return !id || !disabledActors.has(id); }
+/** Whether the actor's automation may run: not when the DM disabled it (`SheetSession.disabledActors`). */
+export function actorAutomationAvailable(id?: string): boolean { return !id || !currentSession().disabledActors.has(id); }
+/** Whether a borrowed card's source actor is enabled, so the card still works. */
 export function copiedCardAvailable(card: DomainCard): boolean {
-  return !!card.borrowedCard && !disabledActors.has(card.borrowedCard.sourceActorId);
+  return !!card.borrowedCard && !currentSession().disabledActors.has(card.borrowedCard.sourceActorId);
+}
+
+/**
+ * Whether a card borrows other cards (Copycat): its automation has a `borrowCard` step, which the validator allows only
+ * directly in an action rule. Only such a card keeps a `borrowedCard`.
+ */
+export function borrowsCards(card: Pick<DomainCard, 'automation'>): boolean {
+  return !!card.automation?.rules?.some(rule => rule.trigger?.type === 'action' && rule.steps?.some(step => step.type === 'borrowCard'));
 }
 
 /** Borrowed cards contribute rules, but never occupy a slot or count toward Touched. */
 export function activeCards(c: CharacterSheet): DomainCard[] {
-  return c.loadout.flatMap(card => card.name === 'Copycat' && card.borrowedCard && copiedCardAvailable(card)
+  return c.loadout.flatMap(card => card.borrowedCard && copiedCardAvailable(card)
     ? [card, card.borrowedCard.card] : [card]);
 }
 
@@ -26,7 +35,7 @@ export function activeCardSources(c: CharacterSheet): Array<{ key: string; name:
   return c.loadout.flatMap(card => {
     const sources = [{ key: `card:${card.name}`, name: card.name, auto: card.automation },
       ...(card.spells ?? []).map(spell => ({ key: `card:${card.name}/${spell.name}`, name: spell.name, auto: spell.automation }))];
-    if (card.name === 'Copycat' && card.borrowedCard && copiedCardAvailable(card)) {
+    if (card.borrowedCard && copiedCardAvailable(card)) {
       const borrowed = card.borrowedCard.card;
       sources.push({ key: `card:Copycat/${borrowed.name}`, name: borrowed.name, auto: borrowed.automation },
         ...(borrowed.spells ?? []).map(spell => ({ key: `card:Copycat/${borrowed.name}/${spell.name}`, name: spell.name, auto: spell.automation })));
@@ -36,19 +45,19 @@ export function activeCardSources(c: CharacterSheet): Array<{ key: string; name:
 }
 
 /**
- * A v2 effect's `group` is an ID, so its borrowed-card namespace cannot contain the "/" a v1 group gets (task J3): it becomes
+ * An effect's `group` is an ID, so its borrowed-card namespace cannot contain a "/": it becomes
  * `Copycat_<card>_<group>` (characters other than letters, digits, "_" and "-" replaced by "_", at most 128), as the host's
  * `CopycatCards.borrowedGroup`. Only the effect's own field is rewritten.
  */
 export const borrowedGroup = (prefix: string, group: string): string => `${prefix}_${group}`.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 128);
 
-/** Whether `key` is the v2 source key of the Copycat row `copycat`'s borrowed card or of one of its spells. */
-export const borrowedV2Key = (copycat: DomainCard, key: string): boolean =>
+/** Whether `key` is the source key of the Copycat row `copycat`'s borrowed card or of one of its spells. */
+export const isBorrowedCardKey = (copycat: DomainCard, key: string): boolean =>
   !!copycat.instanceId && (key === `${copycat.instanceId}/borrowed` || key.startsWith(`${copycat.instanceId}/borrowed/`));
 
 /**
- * Keep the borrowed card's effects, roll tags and v2 effect groups separate from owned cards. Its resources and pools need no
- * renaming: a v2 borrowed source runs scoped by its `poolScope` (dispatch.ts).
+ * Keep the borrowed card's effects, roll tags and effect groups separate from owned cards. Its resources and pools need no
+ * renaming: a borrowed source runs scoped by its `poolScope` (dispatch.ts).
  */
 export function prepareBorrowedCard(card: DomainCard): DomainCard {
   const borrowed = structuredClone(card);
@@ -75,7 +84,7 @@ export function prepareBorrowedCard(card: DomainCard): DomainCard {
   borrowed.spells?.forEach(spell => discover(spell.automation));
   const rewrite = (value: unknown): unknown => {
     if (typeof value === 'string') {
-      // A v2 roll selector (`source:<selector>`, task N2) names the source tag.
+      // A roll selector (`source:<selector>`) names the source tag.
       if (value.startsWith('source:')) return `source:${rewrite(value.slice('source:'.length)) as string}`;
       for (const [from, to] of replacements) if (from.startsWith('card:')) {
         for (const kind of ['featureAction', 'option']) if (value.startsWith(`${kind}:${from}:`))
@@ -105,27 +114,31 @@ export function clearBorrowedCard(c: CharacterSheet, card: DomainCard): void {
   const prefix = `Copycat/${borrowed.card.name}`;
   const key = `card:${prefix}`;
   c.effects = c.effects.filter(effect => !effect.name.startsWith(`${prefix}: `)
-    && !effect.source?.startsWith(prefix) && !effect.sourceKey?.startsWith(key) && !(effect.sourceKey && borrowedV2Key(card, effect.sourceKey)));
+    && !effect.source?.startsWith(prefix) && !effect.sourceKey?.startsWith(key) && !(effect.sourceKey && isBorrowedCardKey(card, effect.sourceKey)));
   for (const resource of Object.keys(c.resources ?? {})) if (resource.startsWith(`${prefix}/`)) delete c.resources![resource];
   for (const usage of Object.keys(c.usage)) if (usage === key || usage.startsWith(`${key}/`) || usage.startsWith(`${key}:`)) delete c.usage[usage];
-  // Task J3: a v2 borrowed card's saved state (counters, state, entities) goes with it, so the next card starts fresh.
-  if (c.automationState) for (const sourceKey of Object.keys(c.automationState.sources)) if (borrowedV2Key(card, sourceKey)) delete c.automationState.sources[sourceKey];
+  // A borrowed card's saved state (counters, state, entities) goes with it, so the next card starts fresh.
+  if (c.automationState) for (const sourceKey of Object.keys(c.automationState.sources)) if (isBorrowedCardKey(card, sourceKey)) delete c.automationState.sources[sourceKey];
   delete card.borrowedCard;
 }
 
-export function uniqueCopycatCandidates(candidates: CopycatCandidate[], actorId: string): CopycatCandidate[] {
+/**
+ * The cards another character can lend, each once, by ascending level: printed level 1 to `maxLevel` (the `borrowCard`
+ * step's), never a card that borrows cards itself.
+ */
+export function uniqueCopycatCandidates(candidates: CopycatCandidate[], actorId: string, maxLevel: number): CopycatCandidate[] {
   const cards = new Map<string, CopycatCandidate>();
   for (const candidate of candidates) {
-    if (candidate.actorId === actorId || candidate.card.name === 'Copycat'
-        || !Number.isInteger(candidate.card.level) || candidate.card.level < 1 || candidate.card.level > 8) continue;
+    if (candidate.actorId === actorId || borrowsCards(candidate.card)
+        || !Number.isInteger(candidate.card.level) || candidate.card.level < 1 || candidate.card.level > maxLevel) continue;
     if (!cards.has(candidate.card.name)) cards.set(candidate.card.name, candidate);
   }
   return [...cards.values()].sort((a, b) => a.card.level - b.card.level || a.card.name.localeCompare(b.card.name));
 }
 
-export async function fetchCopycatCandidates(actorId: string): Promise<CopycatCandidate[]> {
+export async function fetchCopycatCandidates(actorId: string, maxLevel: number): Promise<CopycatCandidate[]> {
   const response = await hostFetch(`/api/copycat/${encodeURIComponent(actorId)}`, { credentials: 'same-origin' });
   const body = await response.json();
   if (!response.ok) throw new Error(body.error ?? 'Could not load Copycat cards.');
-  return uniqueCopycatCandidates(body.cards ?? [], actorId);
+  return uniqueCopycatCandidates(body.cards ?? [], actorId, maxLevel);
 }

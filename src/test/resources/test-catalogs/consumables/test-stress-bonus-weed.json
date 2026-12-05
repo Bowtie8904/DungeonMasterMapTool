@@ -1,0 +1,34 @@
+{
+ "id": "test-stress-bonus-weed",
+ "name": "Test Stress Bonus Weed",
+ "rarity": "Common",
+ "text": "With Clear Stress in a short rest, clear 1 more Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "rest-smoke",
+    "label": "Test Weed Smoke",
+    "trigger": {
+     "type": "event",
+     "event": "rest.move",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "short",
+      "move": "stress",
+      "bonus": 1
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Test Weed Smoke"
+    }
+   }
+  ]
+ }
+}

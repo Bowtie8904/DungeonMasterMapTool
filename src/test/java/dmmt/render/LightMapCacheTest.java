@@ -1,9 +1,10 @@
 package dmmt.render;
 
-import dmmt.FxTestSupport;
+import dmmt.model.Tuning;
+import dmmt.testkit.Fx;
+import java.time.Duration;
 import dmmt.lighting.LightingEngine;
 import dmmt.model.DmProject;
-import dmmt.service.Tuning;
 import javafx.application.Platform;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class LightMapCacheTest {
     @BeforeAll
     static void startFx() throws Exception {
-        FxTestSupport.startJavaFx();
+        Fx.start();
     }
 
     @AfterEach
@@ -34,7 +35,7 @@ class LightMapCacheTest {
 
     @Test
     void staticSamplesAndPolygonsSurviveDynamicLightChangesAndInvalidateWithTheirInputs() throws Exception {
-        onFx(() -> {
+        Fx.run(Duration.ofMinutes(2), () -> {
             CanvasMapRenderer.setLightFlickerEnabled(false);
             DmProject project = project();
             LightingEngine engine = new LightingEngine();
@@ -96,7 +97,7 @@ class LightMapCacheTest {
 
     @Test
     void openingsStormSettingsAndPerformanceModeInvalidateStaticSamples() throws Exception {
-        onFx(() -> {
+        Fx.run(Duration.ofMinutes(2), () -> {
             CanvasMapRenderer.setLightFlickerEnabled(false);
             DmProject project = project();
             project.getWalls().addAll(java.util.List.of(
@@ -141,7 +142,7 @@ class LightMapCacheTest {
 
     @Test
     void serialAndParallelLightingProduceIdenticalPixels() throws Exception {
-        onFx(() -> {
+        Fx.run(Duration.ofMinutes(2), () -> {
             CanvasMapRenderer.setLightFlickerEnabled(false);
             Tuning.apply(key -> key.equals("lighting.lightMapMaxPixels") ? "200000" : null);
             DmProject project = project();
@@ -168,7 +169,7 @@ class LightMapCacheTest {
     @Test
     void benchmarkLightingSchedulingWhenRequested() throws Exception {
         if (!Boolean.getBoolean("dmmt.lightingBenchmark")) return;
-        onFx(() -> {
+        Fx.run(Duration.ofMinutes(2), () -> {
             CanvasMapRenderer.setLightFlickerEnabled(false);
             for (int lightCount : new int[]{0, 1, 19}) {
                 DmProject project = project();
@@ -250,12 +251,4 @@ class LightMapCacheTest {
         }
     }
 
-    private static void onFx(Runnable action) throws Exception {
-        FutureTask<Void> task = new FutureTask<>(() -> {
-            action.run();
-            return null;
-        });
-        Platform.runLater(task);
-        task.get(120, TimeUnit.SECONDS);
-    }
 }
