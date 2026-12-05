@@ -630,13 +630,14 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     /**
      * The effects of a brew (a downtime action of the rest dialog) hold the same lock: the instance the browser's rest
      * stores carries {@code lockedHp}, so healing and manual removal are refused and either rest
-     * releases it, with the trait effect's saved params validated for the host's folds.
+     * releases it, with the trait effect's saved params validated for the host's folds. The effects are Test Brew's, stored as
+     * the rest stores them after a brew of +2 Agility, -2 Strength and two benefits (which add the lock).
      */
     @Test
     void aBrewedEffectKeepsItsLockedHpUntilEitherRest() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("mutant").name("Mutant").ownerId(playerId()).build());
         String cookie = cookie();
-        JsonNode brewed = MAPPER.readTree(java.nio.file.Path.of("src/test/resources/daggerheart/automation-v2/j5-mutagens-sheets.json").toFile()).path("v2");
+        JsonNode brewed = brewedSheet();
         for (boolean longRest : List.of(false, true)) {
             ObjectNode sheet = communitySheet(COMMUNITY);
             sheet.put("permanentHp", 1);
@@ -669,6 +670,31 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
             assertEquals(1, afterRest.path("hp").path("on").asInt());
             assertEquals(0, afterRest.path("effects").size());
         }
+    }
+
+    /** The effects a brew of Test Brew stores: the trait effect with its saved params, two benefits and the HP lock. */
+    private static JsonNode brewedSheet() {
+        JsonNode feature = TestCatalogs.entry("classes", "test-brew-class-brew-path-foundation").path("features").path(0);
+        List<JsonNode> effects = new java.util.ArrayList<>();
+        for (JsonNode step : feature.path("automation").path("rules").path(0).path("steps")) {
+            if ("applyEffect".equals(step.path("type").asText())) effects.add(step.path("effect"));
+            for (JsonNode nested : step.path("then")) if ("applyEffect".equals(nested.path("type").asText())) effects.add(nested.path("effect"));
+        }
+        ObjectNode sheet = MAPPER.createObjectNode();
+        ArrayNode stored = sheet.putArray("effects");
+        for (JsonNode effect : effects) {
+            String key = effect.path("key").asText();
+            boolean trait = effect.has("bindings");
+            if (!trait && !key.endsWith("Severe Brew") && !key.endsWith("Major Brew") && !effect.has("lockedHp")) continue;
+            ObjectNode instance = ((ObjectNode) effect.deepCopy()).put("id", "effect-" + stored.size()).put("until", effect.path("duration").asText())
+                    .put("source", feature.path("name").asText()).put("sourceKey", "feat-3");
+            instance.remove(List.of("duration", "bindings"));
+            ObjectNode params = instance.putObject("params");
+            if (trait) params.put("increase", "Agility").put("decrease", "Strength").put("bonus", 2);
+            stored.add(instance);
+        }
+        assertEquals(4, stored.size());
+        return sheet;
     }
 
     private ObjectNode benefitRequest(String actorId, JsonNode message, String benefit) {
