@@ -25,6 +25,9 @@
      "audience": "self",
      "scope": "any"
     },
+    "condition": {
+     "expr": "hasEffectTag(\"tag-team\")"
+    },
     "steps": [
      {
       "type": "rollModifier",

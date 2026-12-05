@@ -21,30 +21,18 @@
     ]
    },
    {
-    "id": "action-use",
-    "label": "Use",
+    "id": "tag-team",
     "trigger": {
-     "type": "action"
+     "type": "passive"
     },
     "steps": [
      {
-      "type": "spend",
-      "resource": {
-       "track": "hope"
-      },
-      "amount": 5
-     },
-     {
-      "type": "use",
+      "type": "tagTeamWay",
+      "hope": 5,
+      "partners": 2,
       "counter": "source"
      }
-    ],
-    "texts": {
-     "button": "Use",
-     "chatButton": "Use",
-     "roll": "Use",
-     "reportTitle": "{source} - Use"
-    }
+    ]
    }
   ]
  }

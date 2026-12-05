@@ -1682,6 +1682,33 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     summary: 'Help with {+amount} Evasion ({counter}).',
     placement: place(['passive'], 'Only directly in an always-on behaviour without an "Only if" condition.', { unconditional: true, topLevel: true }),
   },
+  tagTeamBonus: {
+    name: 'Tag Team bonus', group: 'class', help: 'More Tag Team Rolls per session, or a lower Hope cost for allies who start one with this character.',
+    example: { category: 'classes', entry: 'warrior-call-of-the-brave-mastery' },
+    fields: {
+      extraUses: field('Extra Tag Team Rolls', 'whole', 'More Tag Team Rolls the character can start each session.'),
+      partnerHope: field('Hope for allies', 'whole', 'The Hope an ally pays to start a Tag Team Roll with this character.'),
+    },
+    defaults: { extraUses: 1 },
+    summary: 'Tag Team Rolls[: {extraUses} more per session][, allies pay {partnerHope} Hope].',
+    variants: [{ when: ['extraUses', 'partnerHope'], summary: 'Tag Team Rolls: {extraUses} more per session, allies pay {partnerHope} Hope.' }],
+    placement: place(['passive'], 'Only directly in an always-on behaviour without an "Only if" condition.', { unconditional: true, topLevel: true }),
+  },
+  tagTeamWay: {
+    name: 'Tag Team way', group: 'equipment', help: 'Another way to start a Tag Team Roll: its own Hope cost and partner count, using one of these uses.',
+    example: { category: 'items', entry: 'belt-of-unity' },
+    fields: {
+      hope: field('Hope', 'whole', 'The Hope it costs.'),
+      partners: field('Partners', 'whole', 'How many other characters join (1 or 2).'),
+      counter: field('Uses', 'id', 'The uses it spends.', { ref: 'counter' }),
+      sessionLimit: field('Counts against the session limit', 'toggle', 'Unticked on an existing way: it does not count against the Tag Team Rolls per session.'),
+      pair: field('Pair', 'id', 'Every partner must hold a Tag Team way with this same pair.'),
+    },
+    defaults: { hope: 3, partners: 1, counter: 'source' },
+    summary: 'Start a Tag Team Roll for {hope} Hope, partners: {partners} ({counter})[{sessionLimit|sessionLimit}][, paired by {pair}].',
+    phrases: { sessionLimit: { false: ', not counting against the session limit' } },
+    placement: place(['passive'], 'Only directly in an always-on behaviour without an "Only if" condition.', { unconditional: true, topLevel: true }),
+  },
   creation: {
     name: 'Character creation bonus', group: 'class', help: 'Extra HP, Stress, Evasion, domain cards or Experience bonus at character creation.',
     example: { category: 'ancestries', entry: 'clank' },

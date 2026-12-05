@@ -42,7 +42,7 @@ import java.util.zip.Inflater;
 final class MapPublisher extends SessionService {
     private static final List<String> DIFF_CATEGORIES = List.of("images", "walls", "doors", "lights", "lighting",
             "weather", "dmFog", "fogGrid", "actors", "grid", "overlays", "texts", "view", "pings", "indoor",
-            "effectTextures", "penWidthCells", "fear", "countdowns");
+            "effectTextures", "penWidthCells", "fear", "countdowns", "tagTeams");
     private static final int MAX_FOG_BYTES = 4 * 1024 * 1024;
 
     // Volatile: written under the shared lock, read anywhere.
@@ -206,7 +206,7 @@ final class MapPublisher extends SessionService {
         }
     }
 
-    /** Applies a campaign-wide change (fear, countdowns) to every published map. */
+    /** Applies a campaign-wide change (fear, countdowns, Tag Team Rolls) to every published map. */
     void patchAllMaps(Consumer<ObjectNode> patch) {
         synchronized (lock) {
             for (MapChannel channel : List.copyOf(channels.values())) {

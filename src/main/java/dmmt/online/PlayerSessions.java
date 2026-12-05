@@ -455,10 +455,11 @@ final class PlayerSessions extends SessionService {
                         || path.equals("/api/copycat/" + grant.actorId())
                         || path.equals("/api/splendor/" + grant.actorId())
                         || path.equals("/api/death-move/" + grant.actorId())
+                        || path.equals("/api/tag-team/options") && grant.actorId().equals(ctx.queryParam("actorId"))
                         || path.startsWith("/api/compendium") || path.equals("/api/texts") || path.startsWith("/a/") || path.startsWith("/t/"))
                     return grant.ownerId();
                 if (List.of("/api/feature", "/api/death-move", "/api/death-recovery", "/api/damage-taken",
-                        "/api/chat-cards", "/api/roll-reward", "/api/automation/batch").contains(path)) {
+                        "/api/chat-cards", "/api/roll-reward", "/api/automation/batch", "/api/tag-team").contains(path)) {
                     try {
                         JsonNode body = MAPPER.readTree(ctx.body());
                         if (body != null && grant.actorId().equals(body.path("actorId").asText())) return grant.ownerId();
@@ -483,7 +484,7 @@ final class PlayerSessions extends SessionService {
         if ("PUT".equals(ctx.method().name()) && (path.startsWith("/api/sheet/") || path.startsWith("/api/actors/"))) {
             actorId = ctx.pathParam("id");
         } else if (List.of("/api/feature", "/api/death-move", "/api/death-recovery", "/api/damage-taken",
-                "/api/chat-cards", "/api/roll-reward", "/api/automation/batch").contains(path)
+                "/api/chat-cards", "/api/roll-reward", "/api/automation/batch", "/api/tag-team").contains(path)
                 || path.startsWith("/api/chat-cards/") && path.endsWith("/grab")) {
             try {
                 JsonNode request = MAPPER.readTree(ctx.body());

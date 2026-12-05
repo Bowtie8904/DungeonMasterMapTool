@@ -1389,6 +1389,35 @@
     ]
    },
    {
+    "id": "zoo-tagTeamBonus",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "tagTeamBonus",
+      "extraUses": 1,
+      "partnerHope": 2
+     }
+    ]
+   },
+   {
+    "id": "zoo-tagTeamWay",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "tagTeamWay",
+      "hope": 5,
+      "partners": 2,
+      "counter": "uses",
+      "sessionLimit": false,
+      "pair": "zoo"
+     }
+    ]
+   },
+   {
     "id": "zoo-experienceRefund",
     "trigger": {
      "type": "passive"

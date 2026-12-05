@@ -145,6 +145,8 @@ final class SceneService extends SessionService {
             commits().commitFeatureSheets(changed, message, true);
             for (var entry : changed.entrySet()) commits().sendFeatureState(c.actor(entry.getKey()), entry.getValue());
             chat().deliver(message, null, false);
+            // The Tag Team Rolls end with the scene (their effects last until its end); nothing is refunded.
+            tagTeams().clearTeams();
             return null;
         } catch (IOException | RuntimeException e) {
             return "Could not reset " + (session ? "the session" : "the scene") + ": " + e.getMessage();

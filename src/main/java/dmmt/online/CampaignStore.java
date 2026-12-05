@@ -447,6 +447,25 @@ public final class CampaignStore {
         saveSheetsAndResults(campaignId, sheets, replacement, messages, fear, null, null, countdowns);
     }
 
+    /**
+     * Journals the sheet changes, new results and Fear (null: unchanged) of a Tag Team Roll action with the session's open Tag Team
+     * Rolls as one transaction.
+     */
+    public synchronized void saveSheetsAndTagTeams(String campaignId, Map<String, ObjectNode> sheets, List<ObjectNode> messages,
+                                                   Integer fear, JsonNode tagTeams) throws IOException {
+        recoverSheetTransfer(campaignId);
+        ObjectNode transaction = MAPPER.createObjectNode();
+        for (var entry : sheets.entrySet()) {
+            normalizeSheet(campaignId, entry.getKey(), entry.getValue());
+            transaction.set(entry.getKey(), entry.getValue());
+        }
+        if (messages.size() == 1) transaction.set("$message", messages.getFirst());
+        else if (!messages.isEmpty()) transaction.set("$messages", MAPPER.valueToTree(messages));
+        if (fear != null) transaction.put("$fear", fear);
+        transaction.set("$tagTeams", tagTeams);
+        writeSheetTransaction(campaignId, transaction);
+    }
+
     private void saveSheetsAndResults(String campaignId, Map<String, ObjectNode> sheets,
                                       ObjectNode replacement, List<ObjectNode> messages, Integer fear) throws IOException {
         saveSheetsAndResults(campaignId, sheets, replacement, messages, fear, null, null);
@@ -494,7 +513,7 @@ public final class CampaignStore {
         var fields = transaction.fields();
         while (fields.hasNext()) {
             var entry = fields.next();
-            if (List.of("$roll", "$message", "$messages", "$fear", "$actorName", "$countdowns").contains(entry.getKey())) continue;
+            if (List.of("$roll", "$message", "$messages", "$fear", "$actorName", "$countdowns", "$tagTeams").contains(entry.getKey())) continue;
             writeSheet(campaignId, entry.getKey(), entry.getValue().toString());
         }
         if (transaction.get("$roll") instanceof ObjectNode roll)
@@ -505,11 +524,12 @@ public final class CampaignStore {
             if (!(entry instanceof ObjectNode message)) throw new IOException("Invalid journaled chat result.");
             writeHistoryEntryRaw(campaignId, message.path("id").asLong(), message.path("ts").asLong(), message, true);
         }
-        if (transaction.has("$fear") || transaction.has("$actorName") || transaction.has("$countdowns")) {
+        if (transaction.has("$fear") || transaction.has("$actorName") || transaction.has("$countdowns") || transaction.has("$tagTeams")) {
             Path file = dir(campaignId).resolve("campaign.json");
             ObjectNode saved = (ObjectNode) MAPPER.readTree(file.toFile());
             if (transaction.has("$fear")) saved.put("fear", transaction.path("$fear").asInt());
             if (transaction.has("$countdowns")) saved.set("countdowns", transaction.path("$countdowns"));
+            if (transaction.has("$tagTeams")) saved.set("tagTeams", transaction.path("$tagTeams"));
             if (transaction.has("$actorName")) {
                 JsonNode rename = transaction.path("$actorName");
                 boolean found = false;

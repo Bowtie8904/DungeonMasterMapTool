@@ -29,7 +29,7 @@ final class Contexts {
     static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
             "counterMax", "entityPool", "form", "formWaiver", "companion", "companionTraining", "helpDie", "helpExperiences", "helpEvasion",
-            "unarmoredBase", "creation", "ignoreWeaponBurden");
+            "tagTeamBonus", "tagTeamWay", "unarmoredBase", "creation", "ignoreWeaponBurden");
     static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
     /** Steps a claim rule may run: only the claimant's own tracks and effects change. */
     static final Set<String> CLAIM_STEPS = Set.of("spend", "change", "applyEffect", "removeEffect", "report", "roll", "let",
@@ -56,6 +56,7 @@ final class Contexts {
     static final String ARMOR_CLEARED_CONTEXT = "An armor.cleared rule runs only from armor, not from an effect";
     static final String ARMOR_CLEARED_STEPS = "An armor.cleared rule makes only literal changes of the holder's HP, Stress or Hope (an Armor change would clear Armor again)";
     static final String HELP_MARKER_CONTEXT = "helpExperiences and helpEvasion must be directly in an unconditional passive rule";
+    static final String TAG_TEAM_CONTEXT = "tagTeamBonus and tagTeamWay must be directly in an unconditional passive rule";
     static final String HELP_ALLY_CONTEXT = "helpAlly must be directly in an action rule, at most once";
     static final String FORM_CONTEXT = "form and formWaiver must be directly in an unconditional passive rule";
     static final String TRANSFORM_CONTEXT = "transform requires an action rule";

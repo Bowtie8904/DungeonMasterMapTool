@@ -13,7 +13,24 @@
   {
    "name": "Camaraderie",
    "text": "Your unwavering bravery is a rallying point for your allies. You can initiate a Tag Team Roll one additional time per session. Additionally, when an ally initiates a Tag Team Roll with you, they only need to spend 2 Hope to do so.",
-   "type": "subclass"
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "tag-team",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "tagTeamBonus",
+        "extraUses": 1,
+        "partnerHope": 2
+       }
+      ]
+     }
+    ]
+   }
   }
  ]
 }

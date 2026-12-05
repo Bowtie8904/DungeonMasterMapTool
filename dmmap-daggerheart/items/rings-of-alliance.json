@@ -21,23 +21,20 @@
     ]
    },
    {
-    "id": "action-use",
-    "label": "Use",
+    "id": "tag-team",
     "trigger": {
-     "type": "action"
+     "type": "passive"
     },
     "steps": [
      {
-      "type": "use",
-      "counter": "source"
+      "type": "tagTeamWay",
+      "hope": 0,
+      "partners": 1,
+      "counter": "source",
+      "sessionLimit": false,
+      "pair": "rings-of-alliance"
      }
-    ],
-    "texts": {
-     "button": "Use",
-     "chatButton": "Use",
-     "roll": "Use",
-     "reportTitle": "{source} - Use"
-    }
+    ]
    }
   ]
  }

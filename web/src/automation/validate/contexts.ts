@@ -41,6 +41,8 @@ export const ARMOR_CLEARED_CONTEXT = 'An armor.cleared rule runs only from armor
 export const ARMOR_CLEARED_STEPS = 'An armor.cleared rule makes only literal changes of the holder\'s HP, Stress or Hope (an Armor change would clear Armor again)';
 /** Help an Ally markers the host reads from the source without running a rule. */
 export const HELP_MARKER_CONTEXT = 'helpExperiences and helpEvasion must be directly in an unconditional passive rule';
+/** Tag Team markers the host reads from the source without running a rule. */
+export const TAG_TEAM_CONTEXT = 'tagTeamBonus and tagTeamWay must be directly in an unconditional passive rule';
 export const HELP_ALLY_CONTEXT = 'helpAlly must be directly in an action rule, at most once';
 /** The context messages of a misplaced form declaration and transformation. */
 export const FORM_CONTEXT = 'form and formWaiver must be directly in an unconditional passive rule';
