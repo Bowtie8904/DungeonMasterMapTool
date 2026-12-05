@@ -68,6 +68,9 @@ describe('daggerheart data', () => {
       rollSource: { name: 'Blessing', text: '', source: 'Active effect' } }]);
     const trait = traitContributions(c, 'Agility');
     expect(trait.map(s => Number(s.expression))).toEqual([2, -1]);
+    // The trait modifier row names its source on hover, like the roll bonus rows above.
+    expect(trait[0].rollSource).toBeUndefined();
+    expect(trait[1]).toMatchObject({ label: c.activeArmor!.name, rollSource: { name: c.activeArmor!.name } });
     expect(trait.reduce((n, s) => n + Number(s.expression), 0)).toBe(traitTotal(c, 'Agility'));
     const damage = damageContributions(c, c.activeWeapons[0], rollBonus(c, ['damage']));
     expect(damage[0]).toMatchObject({ label: sharedText('damage.breakdown.proficiency', { label: sharedText('damage.rollLabel', { label: 'Test Bow' }), proficiency: 2 }),

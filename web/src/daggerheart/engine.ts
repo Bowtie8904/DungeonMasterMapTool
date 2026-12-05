@@ -248,14 +248,14 @@ export function withDerivedValues<T>(c: CharacterSheet, fn: (scope: DerivedScope
  * Each active source's contribution to the given stats: its passive `modify`/`grant` operations. A source that cannot be
  * evaluated contributes nothing and carries the problem.
  */
-function sourceStats(c: CharacterSheet, stats: readonly string[]): StatSource[] {
+function sourceStats(c: CharacterSheet, stats: readonly string[]): Array<StatSource & { key: string }> {
   const sources = namedSources(c);
   const v2 = sources.flatMap(s => isAutomation(s.auto) ? [s.auto] : []);
   const folded = v2.length ? withDerivedValues(c, scope => (scope.fold ??= passiveFoldSession(c))
     .values(v2, stats.flatMap(stat => V2_STATS[stat] ?? [stat]))) : undefined;
   return sources.map(s => {
     const v2Value = isAutomation(s.auto) ? folded?.get(s.auto) : undefined;
-    return { label: s.name, value: v2Value?.value ?? 0, ...(v2Value?.problem ? { problem: v2Value.problem } : {}) };
+    return { key: s.key, label: s.name, value: v2Value?.value ?? 0, ...(v2Value?.problem ? { problem: v2Value.problem } : {}) };
   });
 }
 
@@ -784,7 +784,11 @@ export function experienceRefundResult(name: string, rule: { dice: string; min: 
 export function traitContributions(c: CharacterSheet, name: TraitName): RollContribution[] {
   return [
     { label: `${name} trait`, expression: String(c.traits.find((t) => t.name === name)?.mod ?? 0) },
-    ...statSources(c, `trait.${name}`, 'traits').map((s) => ({ label: s.label.slice(0, 120), expression: String(s.value) })),
+    // Each modifying source names itself on hover in the chat breakdown, as roll bonus rows do.
+    ...withDerivedValues(c, () => sourceStats(c, [`trait.${name}`, 'traits'])).filter(s => s.value).map((s) => {
+      const rollSource = rollSourceFor(c, s.key);
+      return { label: s.label.slice(0, 120), expression: String(s.value), ...(rollSource && { rollSource }) };
+    }),
   ];
 }
 
