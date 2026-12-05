@@ -55,6 +55,7 @@ final class PipelineSteps {
                 entry("counterMax", PipelineSteps::counterMax), entry("entityPool", PipelineSteps::entityPool),
                 entry("helpDie", StepChecks.NO_CHECKS), entry("helpExperiences", PipelineSteps::helpMarker),
                 entry("helpEvasion", PipelineSteps::helpMarker), entry("form", PipelineSteps::form),
+                entry("tagTeamBonus", PipelineSteps::tagTeamMarker), entry("tagTeamWay", PipelineSteps::tagTeamMarker),
                 entry("formWaiver", PipelineSteps::formWaiver), entry("companion", PipelineSteps::companion),
                 entry("companionTraining", PipelineSteps::companionTraining),
                 entry("companionIntercept", PipelineSteps::companionIntercept), entry("unarmoredBase", PipelineSteps::unarmoredBase),
@@ -269,6 +270,11 @@ final class PipelineSteps {
 
     private static ValueType helpMarker(Checker v, JsonNode step, String at, Context context, StepPlace place) {
         if (!directlyPassive(context, place)) throw reject(at, "context", HELP_MARKER_CONTEXT);
+        return null;
+    }
+
+    private static ValueType tagTeamMarker(Checker v, JsonNode step, String at, Context context, StepPlace place) {
+        if (!directlyPassive(context, place)) throw reject(at, "context", TAG_TEAM_CONTEXT);
         return null;
     }
 

@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.Rules;
 import dmmt.online.automation.SourceAutomation;
+import dmmt.online.text.TextCatalog;
 import dmmt.online.text.TextTemplates;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -58,6 +59,8 @@ final class FeatureSteps extends SessionService {
                     throw new IllegalArgumentException("Only the original roller can claim this character's reward.");
                 if (!"duality".equals(roll.path("kind").asText()) || !roll.path("rewardClaimed").isBoolean())
                     throw new IllegalArgumentException("This roll does not support reward claims.");
+                // A Tag Team roll's Hope is claimed on its team (TagTeamService).
+                if (TagTeamRules.isTagTeamRoll(roll)) throw new IllegalArgumentException(TextCatalog.sharedText("tagTeam.error.reward"));
                 if (List.of(roll.path("source").asText("").split(",")).contains("reaction"))
                     throw new IllegalArgumentException("Reaction rolls do not grant Hope or clear Stress.");
                 if (roll.path("rewardClaimed").asBoolean())

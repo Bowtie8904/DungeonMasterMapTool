@@ -4,7 +4,8 @@
 /** Declarations and settings that belong in passive rules; a passive run skips them unevaluated. */
 export const PASSIVE_ONLY_STEPS: ReadonlySet<string> = new Set(['resource', 'bindPool', 'counter', 'state', 'modify', 'experienceRefund',
   'damageRules', 'weaponProfile', 'generatedWeapon', 'weaponRestriction', 'reloading', 'attach', 'restConfig', 'deathMove', 'tokenLight',
-  'tokenMovement', 'counterMax', 'entityPool', 'helpDie', 'helpExperiences', 'helpEvasion', 'form', 'formWaiver']);
+  'tokenMovement', 'counterMax', 'entityPool', 'helpDie', 'helpExperiences', 'helpEvasion', 'tagTeamBonus', 'tagTeamWay', 'form',
+  'formWaiver']);
 
 /**
  * Declarations the host and the sheet read from a source without running its rules. The validator confines them to passive rules

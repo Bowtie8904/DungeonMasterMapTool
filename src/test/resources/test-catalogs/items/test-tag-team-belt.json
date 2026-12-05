@@ -1,0 +1,38 @@
+{
+ "id": "test-tag-team-belt",
+ "name": "Test Tag Team Belt",
+ "rarity": "Legendary",
+ "text": "Once per session, spend 5 Hope to start a Tag Team Roll with two partners.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "session"
+     }
+    ]
+   },
+   {
+    "id": "tag-team",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "tagTeamWay",
+      "hope": 5,
+      "partners": 2,
+      "counter": "source"
+     }
+    ]
+   }
+  ]
+ }
+}

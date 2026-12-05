@@ -55,7 +55,7 @@ export const STEP_HANDLERS: StepHandlers = {
   rollReward: emitDeclaration, reloading: emitDeclaration, weaponRestriction: emitDeclaration, attach: emitDeclaration,
   tokenLight: emitDeclaration, tokenMovement: emitDeclaration, counterMax: emitDeclaration, entityPool: emitDeclaration,
   helpDie: emitDeclaration, helpExperiences: emitDeclaration, helpEvasion: emitDeclaration, form: emitDeclaration,
-  formWaiver: emitDeclaration,
+  formWaiver: emitDeclaration, tagTeamBonus: emitDeclaration, tagTeamWay: emitDeclaration,
   // Declarations only the sheet or the host reads; no run supports them
   companion: unsupportedStep, companionTraining: unsupportedStep, companionIntercept: unsupportedStep,
   unarmoredBase: unsupportedStep, creation: unsupportedStep, ignoreWeaponBurden: unsupportedStep,
