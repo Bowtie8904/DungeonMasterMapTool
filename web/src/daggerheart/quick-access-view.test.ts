@@ -48,6 +48,7 @@ class Element {
   append(...children: Array<Element | string>): void { this.children.push(...children); }
   replaceChildren(...children: Array<Element | string>): void { this.children = children; }
   setAttribute(name: string, value: string): void { this.attributes[name] = value; }
+  removeAttribute(name: string): void { delete this.attributes[name]; }
   addEventListener(event: string, handler: (event: Event) => void): void { this.listeners.set(event, handler); }
   querySelector(): null { return null; }
   querySelectorAll(selector: string): Element[] { return this.all().slice(1).filter(node => selector.split(', ').includes(node.tag) || node.matches(selector)); }

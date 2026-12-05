@@ -1,4 +1,5 @@
 import { el } from '../core/dom';
+import { closeButton } from '../icons';
 import { quickAccessPlacement, quickAccessSidePlacement } from './quick-access';
 import { isKey } from '../keys';
 
@@ -21,8 +22,7 @@ export class QuickAccessTray {
     this.button.setAttribute('aria-controls', id);
     this.button.setAttribute('aria-expanded', 'false');
     this.button.addEventListener('click', () => this.toggle());
-    const close = el('button', { type: 'button', ariaLabel: 'Close Quick Access' }, '\u00d7');
-    close.addEventListener('click', () => this.close(true));
+    const close = closeButton(() => this.close(true));
     this.element = el('div', { id, class: 'dh quick-access-tray', role: 'region', ariaLabel: 'Quick Access' },
       el('div', { class: 'quick-title' }, el('strong', {}, 'Quick Access'), close), this.content);
     this.element.hidden = true;
@@ -110,12 +110,12 @@ export class QuickAccessTray {
   }
 
   private readonly outside = (event: Event) => {
-    if ((event.target as Element).closest('dialog, .dh-rolldlg-backdrop, .dh-wiz-backdrop')) return;
+    if ((event.target as Element).closest('dialog[open]')) return;
     if (!this.element.contains(event.target as Node) && !this.anchor.contains(event.target as Node)) this.close();
   };
 
   private readonly keydown = (event: KeyboardEvent) => {
-    if (isKey(event, 'Escape') && !event.defaultPrevented && !(event.target as Element).closest('dialog, .dh-rolldlg-backdrop, .dh-wiz-backdrop')) {
+    if (isKey(event, 'Escape') && !event.defaultPrevented && !(event.target as Element).closest('dialog[open]')) {
       event.preventDefault();
       this.close(true);
     }

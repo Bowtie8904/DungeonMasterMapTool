@@ -74,7 +74,7 @@ function posted(request: RollRequest, extra: Partial<RollMessage> = {}): RollMes
     ...extra } as RollMessage;
 }
 
-const backdrop = (body: FakeElement) => body.querySelector('div.dh-rolldlg-backdrop');
+const backdrop = (body: FakeElement) => body.querySelector('dialog.dh-roll-dialog');
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

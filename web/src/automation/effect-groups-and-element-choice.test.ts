@@ -16,6 +16,7 @@ import { runRule, type RuntimeSource } from './runtime';
 import type { Automation, Effect } from './schema';
 import { stateFieldEdit, stateFieldViews } from '../daggerheart/automation/surfaces';
 import { FakeElement, installFakeDom } from '../test-support/fake-dom';
+import { chosenLabels, optionLabels, pickChoice } from '../test-support/choice';
 import { stateField } from '../daggerheart/automation/widgets';
 import FIXTURES from '../test-support/fixtures/automation/effect-groups-and-element-choice.json';
 
@@ -114,7 +115,7 @@ describe('element choice: creation, the saved choice and the sheet field', () =>
     expect(line.text()).toBe(sharedText('widgets.stateField.once', { label: FIELD.label, value: c.element! }));
   });
 
-  it('lets a sheet without a choice set it once from a select, committing a setState', async () => {
+  it('lets a sheet without a choice set it once from a picker, committing a setState', async () => {
     const c = create(CHOSEN).build();
     delete c.element;
     const { view, source, ctx } = await field(c);
@@ -122,14 +123,11 @@ describe('element choice: creation, the saved choice and the sheet field', () =>
     installFakeDom();
     const edits: Array<string | number | undefined> = [];
     const [label] = stateField(view, async (_view, value) => { edits.push(value); return undefined; }) as unknown as FakeElement[];
-    const select = label.querySelector('select')!;
-    expect(select.children.map(option => (option as FakeElement).text()))
-      .toEqual([sharedText('widgets.stateField.choose', { label: FIELD.label.toLowerCase() }), ...ELEMENTS]);
-    select.value = '';
-    await select.dispatch('change');
+    // The elements as the shared picker, nothing chosen yet.
+    const picker = label.querySelector('.choice')!;
+    expect([optionLabels(picker), chosenLabels(picker)]).toEqual([ELEMENTS, []]);
     expect(edits).toEqual([]);
-    select.value = OTHER;
-    await select.dispatch('change');
+    await pickChoice(picker, OTHER);
     expect(edits).toEqual([OTHER]);
     const edit = stateFieldEdit(source, view, OTHER);
     const result = await runRule(ctx, edit.source, edit.rule.id);

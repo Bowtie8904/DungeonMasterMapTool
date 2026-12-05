@@ -26,6 +26,28 @@ class BoneValorRulesTest {
         assertThrows(IllegalArgumentException.class, () -> BoneValorRules.validateRest(before, before.deepCopy(), request));
     }
 
+    /** The same downtime move may be chosen twice in one rest, including Prepare alone and with others. */
+    @Test
+    void theSameDowntimeMoveMayBeChosenTwice() throws Exception {
+        ObjectNode before = (ObjectNode) JSON.readTree("""
+                {"className":"Guardian","shortRestsInRow":0,"hp":{"on":4,"slots":6},"stress":{"on":3,"slots":6},
+                 "armorTrack":{"on":0,"slots":3},"hope":{"on":2,"slots":6}}
+                """);
+        ObjectNode shortNext = before.deepCopy().put("shortRestsInRow", 1);
+        assertDoesNotThrow(() -> BoneValorRules.validateRest(before, shortNext, JSON.readTree("""
+                {"kind":"short","picks":[{"move":"stress"},{"move":"stress"}]}
+                """)));
+        ObjectNode prepared = shortNext.deepCopy();
+        prepared.withObject("/hope").put("on", 5);
+        assertDoesNotThrow(() -> BoneValorRules.validateRest(before, prepared, JSON.readTree("""
+                {"kind":"short","picks":[{"move":"prepare"},{"move":"prepare-group"}]}
+                """)));
+        ObjectNode longNext = before.deepCopy().put("shortRestsInRow", 0);
+        assertDoesNotThrow(() -> BoneValorRules.validateRest(before, longNext, JSON.readTree("""
+                {"kind":"long","picks":[{"move":"tend-all"},{"move":"tend-all","ally":"other-actor"}]}
+                """)));
+    }
+
     /** A v2 source's passive restConfig longMovesInShort allows one long-rest move in a short rest, as v1's rest field. */
     @Test
     void longMovesInShortAllowsOneLongRestMove() throws Exception {

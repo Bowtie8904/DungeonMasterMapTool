@@ -2,6 +2,7 @@
 import { CharacterSheet, tierOf } from './data';
 import { DiceRoll, RestKind, applyRest, armorOverflowHope, rollLocal, syncDerived } from './engine';
 import { formatRestReport } from './rest-summary';
+import { formatText } from '../core/util/text-template';
 import type { CompendiumEntry } from './compendium';
 import { hpHealingFloor } from './death';
 import { syncAutomationState } from './automation-state';
@@ -11,9 +12,33 @@ import { restStart, rollRestTable, runRestRule, restConditionHolds, downtimeActi
   type RestAllyRun, type RestRule } from './rest-rules';
 import type { ActorSnapshot } from '../automation/evaluate';
 
-export interface RestMove { id: string; label: string; /** the move can be aimed at an ally (chat only) */ ally?: boolean; hint?: string }
+export interface RestMove { id: string; label: string; /** The move can be aimed at another character (`RestPick.ally`). */ ally?: boolean; hint?: string }
 export interface RestSlot { label: string; moves: RestMove[] }
-export interface RestPick { move: string; ally?: boolean; /** The answers to a downtime move's choices (`choose` steps), by the step's `as`. */ choices?: Record<string, string[]> }
+export interface RestPick {
+  move: string;
+  /** The actor ID of the other character a core move that can be aimed at one tends or repairs; absent for the resting character. */
+  ally?: string;
+  /** The answers to a downtime move's choices (`choose` steps), by the step's `as`. */
+  choices?: Record<string, string[]>;
+}
+
+/** The core downtime moves that can be aimed at another character. */
+export type RestAllyMoveId = 'tend' | 'repair' | 'tend-all' | 'repair-all';
+
+/**
+ * A core downtime move aimed at another character. The host clears that character's HP or Armor Slots on its saved sheet in the
+ * rest's transaction (`RestService`) and restates the move's report line (`line`, an index into the result's lines) from `text`
+ * with the amount it actually cleared. `amount` is what a rolled move asks to clear (the die `die`, an index into the result's
+ * dice, plus the move's bonus); an "all" move clears every marked one.
+ */
+export interface RestAllyMove {
+  move: RestAllyMoveId;
+  target: string;
+  line: number;
+  text: { template: string; values: { cleared: string } };
+  die?: number;
+  amount?: number;
+}
 
 /** A passive benefit of the sheet that the player may switch off for this rest (e.g. not using the bedroll). */
 export interface RestPassive { id: string; label: string; defaultOn: boolean }
@@ -58,12 +83,10 @@ export function canTakeLongMovesInShortRest(c: CharacterSheet): boolean {
 }
 
 const LONG_IDS = new Set(LONG_MOVE_IDS);
-const moveKey = (id: string): string => (id === 'prepare-group' ? 'prepare' : id);
 
 /** Why `id` cannot be chosen for slot `index` given the other picks, or null. */
 export function moveBlocker(kind: RestKind, picks: RestPick[], index: number, id: string): string | null {
   const others = picks.filter((p, i) => i !== index && p.move);
-  if (others.some((p) => moveKey(p.move) === moveKey(id))) return sharedText('rest.blocked.alreadyChosen');
   if (kind === 'short' && LONG_IDS.has(id) && others.some((p) => LONG_IDS.has(p.move))) return sharedText('rest.blocked.oneLongMove');
   return null;
 }
@@ -162,6 +185,8 @@ export function reportedRestDice(result: RestResult): RestDie[] | undefined {
  * the host's rest request, which applies them to those characters' saved sheets in its transaction.
  */
 export interface RestResult { lines: string[]; dice?: RestDie[]; allies?: RestAllyRun[];
+  /** The core moves aimed at other characters, which the host applies (`RestAllyMove`). */
+  allyMoves?: RestAllyMove[];
   /** The structured line of each die (by index), sent with the report's dice (`reportedRestDice`). */
   diceText?: (RestDieText | null)[] }
 
@@ -207,6 +232,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   const restEvent = (extra: Record<string, unknown> = {}) => ({ rest: { kind, start, ...extra } });
   // The operations of the rest's rules on other characters, staged on copies of their host-linked snapshots.
   const allyRuns: RestAllyRun[] = [];
+  const allyMoves: RestAllyMove[] = [];
   const others = (): Readonly<Record<string, ActorSnapshot>> => {
     // Each rule reads the other characters as the earlier rules of this rest left them.
     const staged: Record<string, ActorSnapshot> = structuredClone({ ...context.actors ?? {} }) as Record<string, ActorSnapshot>;
@@ -286,15 +312,20 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
       .sort((a, b) => switched(a) - switched(b));
     // A rule's condition (a modifier aimed at an ally: `event.rest.ally`) gates its bonus too, read as the move starts.
     const v2Bonuses = v2Moves.filter(choice => choice.config.bonus && (choice.rule.condition === undefined
-      || restConditionHolds(c, choice, restEvent({ move: p.move, ally: !!p.ally }))));
+      || restConditionHolds(c, choice, restEvent({ move: p.move, ally: !!p.ally && isAllyMove(p.move) }))));
     const bonus = v2Bonuses.reduce((n, choice) => n + (choice.config.bonus ?? 0), 0);
     const bonusNames = v2Bonuses.map(choice => choice.source.name);
     const bonusText = bonus ? sharedText('rest.line.bonus', { amount: bonus, sources: bonusNames.join(sharedJoin('rest.line.bonusSourcesJoin')) }) : '';
     const rolled = (key: string, cleared: number, r: { text: string }) => sharedText(key, { cleared: markCleared(cleared), dice: `1d4+${tier}`, roll: r.text, bonus: bonusText });
+    if (p.ally && isAllyMove(p.move)) {
+      allyMoves.push(allyMove(p.move, p.ally, allyName(context, p.ally), tier, bonus, bonusText, lines, rolledDice, dice));
+      for (const choice of v2Moves) v2Run(choice, restEvent({ move: p.move, ally: true }), false, true);
+      continue;
+    }
     switch (p.move) {
       case 'tend': {
         const r = dice(`1d4+${tier}`);
-        lines.push(rolled(p.ally ? 'rest.line.tendAlly' : 'rest.line.tendSelf', p.ally ? r.value + bonus : recovery(c.hp, 'hp', r.value + bonus), r));
+        lines.push(rolled('rest.line.tendSelf', recovery(c.hp, 'hp', r.value + bonus), r));
         break;
       }
       case 'stress': {
@@ -304,19 +335,16 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
       }
       case 'repair': {
         const r = dice(`1d4+${tier}`);
-        if (p.ally) lines.push(rolled('rest.line.repairAlly', r.value + bonus, r));
-        else {
-          const requested = r.value + bonus;
-          const cleared = recovery(c.armorTrack, 'armor', requested);
-          lines.push(rolled('rest.line.repair', cleared, r));
-          const overflow = armorOverflowHope(c, requested, cleared);
-          if (overflow) lines.push(overflow);
-        }
+        const requested = r.value + bonus;
+        const cleared = recovery(c.armorTrack, 'armor', requested);
+        lines.push(rolled('rest.line.repair', cleared, r));
+        const overflow = armorOverflowHope(c, requested, cleared);
+        if (overflow) lines.push(overflow);
         break;
       }
-      case 'tend-all': lines.push(p.ally ? sharedText('rest.line.tendAllAlly') : sharedText('rest.line.tendAll', { cleared: clear(c.hp, c.hp.on) })); break;
+      case 'tend-all': lines.push(sharedText('rest.line.tendAll', { cleared: clear(c.hp, c.hp.on) })); break;
       case 'stress-all': lines.push(sharedText('rest.line.stressAll', { cleared: clear(c.stress, c.stress.on) })); break;
-      case 'repair-all': lines.push(p.ally ? sharedText('rest.line.repairAllAlly') : sharedText('rest.line.repairAll', { cleared: clear(c.armorTrack, c.armorTrack.on) })); break;
+      case 'repair-all': lines.push(sharedText('rest.line.repairAll', { cleared: clear(c.armorTrack, c.armorTrack.on) })); break;
       case 'project': lines.push(sharedText('rest.line.project')); break;
       case 'prepare': case 'prepare-group': {
         const n = p.move === 'prepare' ? 1 : 2;
@@ -334,7 +362,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
       }
     }
     // A move benefit with no steps or cost (a bonus or an item alone) adds no line of its own: quiet when empty.
-    for (const choice of v2Moves) v2Run(choice, restEvent({ move: p.move, ally: !!p.ally }), false, true);
+    for (const choice of v2Moves) v2Run(choice, restEvent({ move: p.move, ally: false }), false, true);
     const companionCleared = clearCompanionStress(c, Math.max(0, companionStressBefore - c.stress.on));
     if (companionCleared) lines.push(sharedText('companion.restClear', { companion: c.companion!.name, amount: companionCleared }));
   }
@@ -359,7 +387,38 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   for (const choice of ended) v2Run(choice, restEvent(), true);
   syncDerived(c);
   const diceText = structureRestLines(lines, rolledDice);
-  return { lines, dice: rolledDice, ...allyRuns.length && { allies: allyRuns }, ...diceText.some(Boolean) && { diceText } };
+  return { lines, dice: rolledDice, ...allyRuns.length && { allies: allyRuns }, ...allyMoves.length && { allyMoves },
+    ...diceText.some(Boolean) && { diceText } };
+}
+
+const ALLY_MOVES: readonly string[] = ['tend', 'repair', 'tend-all', 'repair-all'] satisfies RestAllyMoveId[];
+const isAllyMove = (move: string): move is RestAllyMoveId => ALLY_MOVES.includes(move);
+
+/** The name of the other character a move is aimed at, from the rest's host-linked copies; a missing one fails the rest. */
+function allyName(context: RestContext, target: string): string {
+  const actor = context.actors?.[target];
+  if (!actor || actor.sheetless) throw new Error(sharedText('rest.ally.unavailable'));
+  return actor.name;
+}
+
+/**
+ * A core move aimed at another character: its die is rolled here (a rolled move), its report line states what it asks to clear,
+ * and the host clears the character's track and restates the line with what it cleared. The die is the host's to apply, so its
+ * line carries no marks and the die is not offered for a reroll.
+ */
+function allyMove(move: RestAllyMoveId, target: string, name: string, tier: number, bonus: number, bonusText: string, lines: string[],
+  rolledDice: RestDie[], dice: (expression: string) => { value: number; text: string }): RestAllyMove {
+  const rolledMove = move === 'tend' || move === 'repair';
+  const expression = `1d4+${tier}`;
+  const r = rolledMove ? dice(expression) : undefined;
+  const key = { tend: 'rest.line.tendAlly', repair: 'rest.line.repairAlly', 'tend-all': 'rest.line.tendAllAlly', 'repair-all': 'rest.line.repairAllAlly' }[move];
+  const template = sharedText(key, { ally: escapeTemplate(name), cleared: '{cleared}', dice: escapeTemplate(expression),
+    roll: escapeTemplate((r?.text ?? '').replace(/[\uE000-\uE002]/g, '')), bonus: escapeTemplate(bonusText) });
+  const amount = r ? r.value + bonus : undefined;
+  const values = { cleared: String(amount ?? 0) };
+  lines.push(formatText(template, values));
+  return { move, target, line: lines.length - 1, text: { template, values },
+    ...r && { die: rolledDice.length - 1, amount } };
 }
 
 /**

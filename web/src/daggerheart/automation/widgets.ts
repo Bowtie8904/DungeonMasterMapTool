@@ -1,12 +1,15 @@
 // Generic automation widgets. They render surface read models from surfaces.ts with the
 // same structure, classes and wording as the other sheet controls, and never look at feature names or IDs.
 
-import { el, openDialog, type DialogOptions } from '../../core/dom';
+import { el, openDialog, setDisabledReason, type DialogOptions } from '../../core/dom';
 import type { ActionView, CounterView, EffectCounterView, EntityView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
 import { summonProblem, type SummonRequest } from '../../automation/runtime';
 import { signed } from '../../core/util/format';
 import { literalText } from '../../automation/required-texts';
 import { sharedPlural, sharedText } from '../text-catalog';
+import { choiceField, type ChoiceControl } from '../../core/choice';
+import { stepper, stepperField, type StepperControl } from '../../core/stepper';
+import { characterChoice, characterOption, gameChoice, type CharacterIdentity } from '../game-choice';
 
 /** The hover text of a resource the page cannot adjust. */
 export const resourceReadOnly = (): string => sharedText('widgets.resourceReadOnly');
@@ -24,7 +27,14 @@ export type ResourceAdjust = (resource: ResourceView, value: number) => Promise<
  * otherwise it is read-only.
  */
 export function resourceField(view: ResourceView, adjust?: ResourceAdjust): HTMLElement {
-  return el('label', { class: 'muted', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.label, resourceInput(view, adjust));
+  // A displayed value (the step's `display`) is a read-only presentation of the stored one.
+  if (!adjust || view.shown !== undefined)
+    return el('label', { class: 'muted', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.label, resourceInput(view));
+  const control = stepper({ value: view.value, min: 0, max: view.room ?? view.max ?? Infinity, label: view.label, onChange: async value => {
+    control.disabled = true;
+    try { await adjust(view, value); } finally { control.disabled = false; }
+  } });
+  return el('div', { class: 'muted resource-field', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, view.label, control.element);
 }
 
 /**
@@ -59,6 +69,7 @@ export function resourceFields(views: readonly ResourceView[], adjust?: Resource
 /** The card row of a resource group: the group name and its circles. */
 const groupRow = (group: string, widget: HTMLElement) => el('div', { class: 'row' }, group, widget);
 
+/** The input of a resource: a circle slot of a group, or the read-only value of a resource the page cannot adjust. */
 function resourceInput(view: ResourceView, adjust?: ResourceAdjust): HTMLInputElement {
   // A displayed value (the step's `display`) is a read-only presentation of the stored one.
   if (view.shown !== undefined) adjust = undefined;
@@ -105,18 +116,17 @@ export function stateField(view: StateFieldView, edit: (view: StateFieldView, va
   // A set-once field that holds a value shows it read-only, as the "Element: Fire" line.
   if (view.once && view.value !== undefined) return [el('p', { class: 'muted state-field' }, sharedText('widgets.stateField.once', { label: view.label, value: view.value }))];
   if (view.options) {
-    // A choice field (an enum state), shaped like the element select: a blank prompt, then the values.
-    const select = el('select', { class: 'state-field-input', ariaLabel: view.label },
-      el('option', { value: '' }, sharedText('widgets.stateField.choose', { label: view.label.toLowerCase() })), ...view.options.map(option => el('option', { value: option }, option)));
-    select.value = typeof view.value === 'string' ? view.value : '';
+    // A choice field (an enum state): the values as a picker; a long list starts with a blank prompt.
     const error = el('span', { class: 'error', role: 'alert' });
-    select.addEventListener('change', async () => {
-      // The blank prompt changes nothing.
-      if (!select.value) return;
-      error.textContent = '';
-      error.textContent = await edit(view, select.value) ?? '';
-    });
-    return [el('label', { class: 'row state-field' }, view.label, select), error];
+    const picker = gameChoice({ label: view.label, options: view.options.map(option => ({ id: option, label: option })),
+      value: typeof view.value === 'string' ? [view.value] : [], placeholder: sharedText('widgets.stateField.choose', { label: view.label.toLowerCase() }),
+      class: 'state-field-input', onChange: async ([value]) => {
+        // The blank prompt changes nothing.
+        if (!value) return;
+        error.textContent = '';
+        error.textContent = await edit(view, value) ?? '';
+      } });
+    return [choiceField(view.label, picker, 'state-field'), error];
   }
   const input = el('input', { type: 'number', class: 'state-field-input', step: '1', value: view.value === undefined ? '' : String(view.value),
     ariaLabel: view.label });
@@ -135,9 +145,10 @@ export function stateField(view: StateFieldView, edit: (view: StateFieldView, va
   return [el('label', { class: 'state-field' }, view.label, input), error];
 }
 
-/** Sheet action button. It is disabled with the blocker as tooltip, and while its run is in progress. */
+/** Sheet action button. It keeps its text and is disabled with the blocker as tooltip, and while its run is in progress. */
 export function actionButton(view: ActionView, run: (view: ActionView) => Promise<void>): HTMLButtonElement {
-  const button = el('button', { type: 'button', class: 'small primary', disabled: !!view.blocker, title: view.title ?? '' }, view.text);
+  const button = el('button', { type: 'button', class: 'small primary' }, view.text);
+  setDisabledReason(button, view.blocker && (view.title || view.blocker));
   let busy = false;
   button.addEventListener('click', async () => {
     if (busy || view.blocker) return;
@@ -195,36 +206,33 @@ export function optionRowText(view: RollRuleView): string {
 
 /** Roll-dialog option row with a checkbox; returns the row and its input. */
 export function rollOptionRow(view: RollRuleView, onChange?: (checked: boolean, controlChanged: boolean) => void):
-  { row: HTMLElement; input: HTMLInputElement; amount?: HTMLInputElement; choices: Map<string, HTMLSelectElement> } {
+  { row: HTMLElement; input: HTMLInputElement; amount?: HTMLInputElement; choices: Map<string, ChoiceControl> } {
   const input = el('input', { type: 'checkbox', checked: view.checked, disabled: view.disabled });
   input.addEventListener('change', () => onChange?.(input.checked, false));
   const choice = el('label', { class: 'dh-roll-option' }, input,
     el('span', {}, el('b', {}, view.name), optionRowText(view),
       ...(view.detail ? [el('small', { class: 'muted' }, view.detail)] : []),
       ...(view.blocker ? [el('small', { class: 'error' }, view.blocker)] : [])));
-  const amount = view.amount && el('input', { type: 'number', step: '1', min: String(view.amount.min), max: String(view.amount.max),
-    value: String(view.amount.value), ariaLabel: view.amount.label });
-  amount?.addEventListener('input', () => onChange?.(input.checked, true));
-  const choices = new Map<string, HTMLSelectElement>();
+  const amount = view.amount && stepper({ value: view.amount.value, min: view.amount.min, max: view.amount.max, label: view.amount.label,
+    onChange: () => onChange?.(input.checked, true) });
+  const choices = new Map<string, ChoiceControl>();
   const controls = (view.choices ?? []).map(control => {
-    const select = el('select', { ariaLabel: control.ariaLabel },
-      ...control.options.map(option => el('option', { value: option.id },
-        `${option.label}${option.detail === undefined ? '' : ` (${signed(option.detail)})`}`)));
-    select.value = control.value;
-    select.addEventListener('change', () => onChange?.(input.checked, true));
-    choices.set(control.binding, select);
-    return el('label', { class: 'dh-roll-option-control' }, el('span', {}, control.label), select);
+    const picker = gameChoice({ label: control.ariaLabel, value: [control.value], onChange: () => onChange?.(input.checked, true),
+      options: control.options.map(option => ({ id: option.id, label: `${option.label}${option.detail === undefined ? '' : ` (${signed(option.detail)})`}` })) });
+    choices.set(control.binding, picker);
+    return choiceField(control.label, picker, 'dh-roll-option-control');
   });
   return { row: el('div', { class: 'dh-roll-option-row' }, choice,
-    ...amount ? [el('label', { class: 'dh-roll-option-control' }, el('span', {}, view.amount!.label), amount)] : [], ...controls), input,
-    choices, ...amount && { amount } };
+    ...amount ? [el('div', { class: 'dh-roll-option-control' }, el('span', {}, view.amount!.label), amount.element)] : [], ...controls), input,
+    choices, ...amount && { amount: amount.input } };
 }
 
 const SECTION_CLASS: Record<RollRuleView['section'], string> = { result: 'small primary', feature: 'small', other: 'small related' };
 
-/** After-roll trigger button, styled by its presentation section. */
+/** After-roll trigger button, styled by its presentation section; a blocked one keeps its text, the blocker is its tooltip. */
 export function rollTriggerButton(view: RollRuleView, run: (view: RollRuleView) => Promise<void>): HTMLButtonElement {
-  const button = el('button', { type: 'button', class: SECTION_CLASS[view.section], disabled: !!view.blocker, title: view.title ?? '' }, view.button);
+  const button = el('button', { type: 'button', class: SECTION_CLASS[view.section] }, view.button);
+  setDisabledReason(button, view.blocker && (view.title || view.blocker));
   let busy = false;
   button.addEventListener('click', async () => {
     if (busy || view.blocker) return;
@@ -249,7 +257,8 @@ export function reportView(report: { title: string; lines: readonly string[] }):
     ...(report.lines.length ? [el('ul', {}, ...report.lines.map(line => el('li', {}, line)))] : []));
 }
 
-export interface SelectionItem { id: string; label: string; detail?: string }
+/** An option of a selection dialog; `identity` shows it as a character or entity row (`selectionDialog`). */
+export interface SelectionItem { id: string; label: string; detail?: string; identity?: CharacterIdentity }
 export interface SelectionRequest { title: string; prompt: string; items: readonly SelectionItem[]; min: number; max: number }
 
 function countText(min: number, max: number): string {
@@ -263,27 +272,26 @@ function modal(title: string, options: Omit<DialogOptions, 'title' | 'class'> & 
 }
 
 /**
- * Themed selection dialog for choices, targets and entities. Single answers use radio buttons, others checkboxes.
+ * Themed selection dialog for targets and entities: the prompt and the candidates as a character picker (portrait and name only,
+ * `detail` is searchable but not shown). A single answer starts on the first candidate; Continue checks the number chosen.
  * Resolves the selected IDs, or undefined when cancelled.
  */
 export function selectionDialog(request: SelectionRequest): Promise<string[] | undefined> {
   const single = request.min === 1 && request.max === 1;
-  const name = `v2-select-${Math.random().toString(36).slice(2)}`;
-  const inputs = request.items.map(item => ({ item, input: el('input', { type: single ? 'radio' : 'checkbox', name, value: item.id }) }));
-  const list = el('fieldset', { class: 'v2-selection' }, el('legend', {}, request.prompt),
-    ...inputs.map(({ item, input }) => el('label', { class: 'dh-roll-option' }, input,
-      el('span', {}, item.label, ...(item.detail ? [el('small', { class: 'muted' }, item.detail)] : [])))));
-  if (!inputs.length) list.append(el('p', { class: 'muted' }, sharedText('widgets.select.nothing')));
-  if (single && inputs.length) inputs[0].input.checked = true;
+  const picker = characterChoice({ label: request.prompt, max: Math.max(1, request.max), min: 0,
+    options: request.items.map(item => ({ ...characterOption({ id: item.id, name: item.label }, item.identity), ...item.detail && { keywords: item.detail } })),
+    value: single && request.items.length ? [request.items[0].id] : [], onChange: () => { error.textContent = ''; } });
   const error = el('div', { class: 'error', role: 'alert' });
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
-  const go = el('button', { type: 'button', class: 'primary', disabled: inputs.length < request.min }, sharedText('dialog.continue'));
+  const go = el('button', { type: 'button', class: 'primary', disabled: request.items.length < request.min }, sharedText('dialog.continue'));
+  const body = request.items.length ? [choiceField(request.prompt, picker, 'v2-selection'), error]
+    : [el('p', {}, request.prompt), el('p', { class: 'muted' }, sharedText('widgets.select.nothing')), error];
   return new Promise(resolve => {
     let selected: string[] | undefined;
-    const dialog = modal(request.title, { body: [list, error], actions: [cancel, go], onClose: () => resolve(selected) });
+    const dialog = modal(request.title, { body, actions: [cancel, go], cancel, primary: go, onClose: () => resolve(selected) });
     cancel.addEventListener('click', () => dialog.close());
     go.addEventListener('click', () => {
-      const ids = inputs.filter(({ input }) => input.checked).map(({ item }) => item.id);
+      const ids = picker.values;
       if (ids.length < request.min || ids.length > request.max) {
         error.textContent = sharedText('widgets.select.count', { count: countText(request.min, request.max) });
         return;
@@ -291,7 +299,43 @@ export function selectionDialog(request: SelectionRequest): Promise<string[] | u
       selected = ids;
       dialog.close();
     });
-    (inputs[0]?.input ?? cancel).focus();
+    if (request.items.length) picker.focus(); else cancel.focus();
+  });
+}
+
+/**
+ * Themed dialog of a `choose` step: the prompt and the options as a choice picker (`gameChoice`). When exactly one answer is
+ * asked it starts on the first option. Continue is enabled while the number of chosen options is within `min` and `max`.
+ * Resolves the chosen IDs, or undefined when cancelled.
+ */
+export function choiceDialog(request: SelectionRequest): Promise<string[] | undefined> {
+  const single = request.min === 1 && request.max === 1;
+  const error = el('div', { class: 'error', role: 'alert' });
+  const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
+  const go = el('button', { type: 'button', class: 'primary' }, sharedText('dialog.continue'));
+  const valid = (count: number) => count >= request.min && count <= request.max;
+  const picker = gameChoice({ label: request.prompt, max: Math.max(1, request.max), min: Math.min(request.min, 1),
+    options: request.items.map(item => ({ id: item.id, label: item.label, ...item.detail && { meta: item.detail } })),
+    value: single && request.items.length ? [request.items[0].id] : [],
+    onChange: ids => { go.disabled = !valid(ids.length); error.textContent = ''; } });
+  go.disabled = !valid(picker.values.length);
+  const body = request.items.length ? [choiceField(request.prompt, picker, 'v2-selection'), error]
+    : [el('p', {}, request.prompt), el('p', { class: 'muted' }, sharedText('widgets.select.nothing')), error];
+  return new Promise(resolve => {
+    let selected: string[] | undefined;
+    const dialog = modal(request.title, { body, actions: [cancel, go], cancel, primary: go, onClose: () => resolve(selected),
+      wide: request.items.length > 0 && picker.presentation === 'cards' });
+    cancel.addEventListener('click', () => dialog.close());
+    go.addEventListener('click', () => {
+      const ids = picker.values;
+      if (!valid(ids.length)) {
+        error.textContent = sharedText('widgets.select.count', { count: countText(request.min, request.max) });
+        return;
+      }
+      selected = ids;
+      dialog.close();
+    });
+    if (request.items.length) picker.focus(); else cancel.focus();
   });
 }
 
@@ -328,7 +372,7 @@ export function diceSelectionDialog(request: DiceSelectionRequest): Promise<numb
     let picked: number[] | undefined;
     const dialog = modal(request.title, { class: 'dh dh-rolldlg dh-sorcerer-dialog dh-option-rolldlg',
       body: [el('p', { class: 'muted' }, request.prompt), el('div', { class: 'dh-roll-options' }, el('div', { class: 'roll-dice' }, ...buttons)), error],
-      actions: [cancel, go], onClose: () => resolve(picked) });
+      actions: [cancel, go], cancel, primary: go, onClose: () => resolve(picked) });
     cancel.addEventListener('click', () => dialog.close());
     go.addEventListener('click', () => {
       if (selected.size < request.min || selected.size > request.max) {
@@ -350,15 +394,15 @@ export function diceSelectionDialog(request: DiceSelectionRequest): Promise<numb
 export function summonDialog(request: SummonRequest): Promise<Record<string, number> | undefined> {
   const error = el('div', { class: 'error', role: 'alert' });
   const status = el('p', { class: 'muted' });
-  const inputs = new Map<string, HTMLInputElement>();
+  const inputs = new Map<string, StepperControl>();
   const rows = request.pools.map(pool => {
-    const input = el('input', { type: 'number', min: '0', max: String(pool.space), step: '1', value: '0', ariaLabel: `${pool.label} - ${pool.name}` });
-    inputs.set(pool.id, input as HTMLInputElement);
-    return el('label', { class: 'dh-summon-row' }, el('span', {}, `${pool.name} - ${pool.label} (${pool.held} held)`), input);
+    const input = stepper({ value: 0, min: 0, max: pool.space, label: `${pool.label} - ${pool.name}`, onChange: () => refresh() });
+    inputs.set(pool.id, input);
+    return stepperField(`${pool.name} - ${pool.label} (${pool.held} held)`, input, 'dh-summon-row');
   });
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   const go = el('button', { type: 'button', class: 'primary' }, sharedText('widgets.summon.go'));
-  const chosen = () => Object.fromEntries(request.pools.map(pool => [pool.id, inputs.get(pool.id)!.valueAsNumber || 0]));
+  const chosen = () => Object.fromEntries(request.pools.map(pool => [pool.id, inputs.get(pool.id)!.value]));
   const refresh = () => {
     const additions = chosen();
     const sum = Object.values(additions).reduce((n, v) => n + v, 0);
@@ -367,10 +411,9 @@ export function summonDialog(request: SummonRequest): Promise<Record<string, num
     error.textContent = problem ?? '';
     go.disabled = sum === 0 || problem !== null;
   };
-  for (const input of inputs.values()) input.addEventListener('input', refresh);
   return new Promise(resolve => {
     let selected: Record<string, number> | undefined;
-    const dialog = modal(request.prompt, { class: 'dh dh-rolldlg dh-summon', body: [status, ...rows, error], actions: [cancel, go],
+    const dialog = modal(request.prompt, { class: 'dh dh-rolldlg dh-summon', body: [status, ...rows, error], actions: [cancel, go], cancel, primary: go,
       onClose: () => resolve(selected) });
     cancel.addEventListener('click', () => dialog.close());
     go.addEventListener('click', () => {
@@ -389,18 +432,17 @@ export interface AmountRequestView { title: string; prompt: string; min: number;
 
 /** Themed whole-number dialog with the amount wording. Resolves the amount, or undefined when cancelled. */
 export function amountDialog(request: AmountRequestView): Promise<number | undefined> {
-  const input = el('input', { type: 'number', min: String(request.min), max: String(request.max), step: '1',
-    value: String(request.min), ariaLabel: request.prompt });
+  const amount = stepper({ value: request.min, min: request.min, max: request.max, label: request.prompt });
   const error = el('div', { class: 'error', role: 'alert' });
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   const go = el('button', { type: 'button', class: 'primary', disabled: request.max < request.min }, request.submit ?? sharedText('dialog.continue'));
   return new Promise(resolve => {
     let selected: number | undefined;
-    const dialog = modal(request.title, { body: [el('label', {}, request.prompt, input), error], actions: [cancel, go],
+    const dialog = modal(request.title, { body: [stepperField(request.prompt, amount), error], actions: [cancel, go], cancel, primary: go,
       onClose: () => resolve(selected) });
     cancel.addEventListener('click', () => dialog.close());
     go.addEventListener('click', () => {
-      const n = input.valueAsNumber;
+      const n = amount.value;
       if (!Number.isInteger(n) || n < request.min || n > request.max) {
         error.textContent = sharedText('widgets.amount.range', { min: request.min, max: request.max });
         return;
@@ -408,7 +450,7 @@ export function amountDialog(request: AmountRequestView): Promise<number | undef
       selected = n;
       dialog.close();
     });
-    input.focus();
-    input.select();
+    amount.focus();
+    amount.input.select();
   });
 }

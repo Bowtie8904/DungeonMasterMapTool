@@ -42,6 +42,7 @@ class Element {
   replaceChildren(...children: Array<Element | string>): void { this.children = children; }
   addEventListener(event: string, handler: () => unknown): void { this.listeners.set(event, handler); }
   setAttribute(name: string, value: string): void { this.attributes[name] = value; if (name === 'aria-label') this.ariaLabel = value; }
+  removeAttribute(name: string): void { delete this.attributes[name]; }
   showModal(): void { this.open = true; }
   close(): void { this.open = false; this.listeners.get('close')?.(); }
   remove(): void {}

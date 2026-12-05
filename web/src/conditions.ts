@@ -6,6 +6,9 @@ const CONDITION_ICON_IDS = [
   'cond_restrained', 'cond_slowed', 'cond_stunned', 'cond_unconscious',
 ] as const;
 
+/** The built-in token conditions, by type and name, as the token menu and the sheet's Effects tab offer them. */
+export const BUILT_IN_CONDITIONS = [['hidden', 'Hidden'], ['restrained', 'Restrained'], ['vulnerable', 'Vulnerable']] as const;
+
 const BUILT_IN_ICONS: Record<string, string> = {
   hidden: 'cond_invisible',
   restrained: 'cond_restrained',

@@ -10,6 +10,7 @@ import { syncAutomationState } from './automation-state';
 import { updateCharacterAutomation } from './persist';
 import { sheetSources } from './automation/dispatch';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
+import { choiceButtons, choiceLabel, chosenLabels, findChoice, optionLabels, pickChoice } from '../test-support/choice';
 import { openRestDialog } from './rest-view';
 import type { Automation, Rule, Step } from '../automation/schema';
 import { sharedText } from './text-catalog';
@@ -238,7 +239,7 @@ describe('the rest dialog asks the downtime action\'s choices', () => {
     openRestDialog(new FakeElement('div') as unknown as HTMLElement, c, 'long', summary => done.push({ summary }));
     const go = () => dom.body.buttons(sharedText('restDialog.go.long'))[0];
     const increasePrompt = chooseStep('increase').prompt, decreasePrompt = chooseStep('decrease').prompt;
-    const control = (label: string) => dom.body.querySelectorAll('select').find(select => select.ariaLabel === label);
+    const control = (label: string) => findChoice(dom.body, label);
     const selects = () => dom.body.querySelectorAll('select');
     // Move 1, Move 2 and the brew's own slot; the brew slot offers only that move.
     expect(selects()).toHaveLength(3);
@@ -246,16 +247,17 @@ describe('the rest dialog asks the downtime action\'s choices', () => {
     expect(control(increasePrompt)).toBeUndefined();
     selects()[2].value = MOVE;
     await selects()[2].dispatch('change');
-    // The questions: two traits and the benefits; nothing answered yet, so the rest cannot be taken.
-    expect(control(increasePrompt)!.children).toHaveLength(7);
+    // The questions: two traits (segmented, nothing chosen) and the benefits; nothing answered yet, so the rest cannot be taken.
+    expect([optionLabels(control(increasePrompt)!).length, chosenLabels(control(increasePrompt)!)]).toEqual([6, []]);
     expect(control(decreasePrompt)).toBeDefined();
-    expect(dom.body.querySelectorAll('label').filter(label => label.text().includes(BENEFITS.armor))).toHaveLength(1);
+    const benefits = () => dom.body.querySelectorAll('.choice').find(picker => optionLabels(picker).includes(BENEFITS.armor))!;
+    expect(benefits()).toBeDefined();
     expect(go().disabled).toBe(true);
-    const choose = async (label: string, value: string) => { const select = control(label)!; select.value = value; await select.dispatch('change'); };
-    const benefit = (name: string) => dom.body.querySelectorAll('label').find(label => label.text().startsWith(name))!.querySelector('input')!;
+    const choose = (label: string, value: string) => pickChoice(control(label)!, value);
+    const benefit = (name: string) => pickChoice(benefits(), name);
     await choose(increasePrompt, 'Knowledge');
     await choose(decreasePrompt, 'Knowledge');
-    await benefit(BENEFITS.armor).toggle(true);
+    await benefit(BENEFITS.armor);
     expect(go().disabled).toBe(false);
     // The same trait twice: the rest itself refuses it.
     await go().click();
@@ -263,9 +265,9 @@ describe('the rest dialog asks the downtime action\'s choices', () => {
     expect(done).toHaveLength(0);
     expect(dom.body.querySelector('.error')!.text()).toContain(UNAVAILABLE);
     await choose(decreasePrompt, 'Presence');
-    await benefit(BENEFITS.evasion).toggle(true);
+    await benefit(BENEFITS.evasion);
     // At most the maximum the sheet's features allow: a third benefit is disabled while two are chosen.
-    expect(benefit(BENEFITS.major).disabled).toBe(true);
+    expect(choiceButtons(benefits()).find(button => choiceLabel(button) === BENEFITS.major)!.getAttribute('aria-disabled')).toBe('true');
     await go().click();
     await settle();
     expect(done).toHaveLength(1);

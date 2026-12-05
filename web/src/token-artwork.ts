@@ -1,5 +1,5 @@
 import { hostFetch, tokenArtwork, type TokenArtworkSettings } from './api';
-import { el } from './core/dom';
+import { CANCEL_LABEL, el, openDialog } from './core/dom';
 
 export function cropGeometry(width: number, height: number, settings: TokenArtworkSettings, edge = 280) {
   const scale = edge * settings.zoom / Math.min(width, height);
@@ -40,8 +40,6 @@ export async function applyImportedPortrait(actorId: string, portrait: string | 
 export async function editTokenArtwork(actorId: string, canEdit: () => boolean): Promise<string | undefined> {
   const settings = await tokenArtwork(actorId);
   if (!canEdit()) throw new Error('This character sheet is read-only.');
-  const previous = document.activeElement;
-  const dialog = el('dialog', { class: 'app-message-dialog token-artwork-dialog', ariaLabel: 'Customize character token' });
   const canvas = el('canvas', { width: 280, height: 280, tabIndex: 0, ariaLabel: 'Token preview. Drag to move the image.' });
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Cannot create the token preview.');
@@ -52,7 +50,7 @@ export async function editTokenArtwork(actorId: string, canEdit: () => boolean):
   const choose = el('button', { type: 'button' }, 'Choose image...');
   const paste = el('button', { type: 'button' }, 'Paste image');
   const save = el('button', { type: 'button', class: 'primary' }, 'Save token');
-  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
   const error = el('p', { class: 'error', role: 'alert' });
   let source: HTMLImageElement | undefined;
   let image: string | undefined;
@@ -143,13 +141,6 @@ export async function editTokenArtwork(actorId: string, canEdit: () => boolean):
       if (id === request) { loading = false; draw(); }
     });
   });
-  dialog.addEventListener('paste', event => {
-    const item = Array.from(event.clipboardData?.items ?? []).find(i => i.type.startsWith('image/'));
-    const blob = item?.getAsFile();
-    if (!blob) return;
-    event.preventDefault();
-    if (!saving) void load(blob, true).catch(report);
-  });
   color.addEventListener('input', () => { settings.color = color.value; draw(); });
   zoom.addEventListener('input', () => { settings.zoom = Number(zoom.value); draw(); });
   canvas.addEventListener('wheel', event => {
@@ -176,7 +167,6 @@ export async function editTokenArtwork(actorId: string, canEdit: () => boolean):
   });
   canvas.addEventListener('lostpointercapture', () => { drag = undefined; });
   cancel.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
   save.addEventListener('click', () => {
     if (saving || loading || !source) return;
     if (!canEdit()) { error.textContent = 'This character sheet is read-only.'; return; }
@@ -196,13 +186,20 @@ export async function editTokenArtwork(actorId: string, canEdit: () => boolean):
       draw();
     });
   });
-  dialog.append(el('h3', {}, 'Customize character token'),
+  let closed: () => void = () => {};
+  const dialog = openDialog({ class: 'app-message-dialog token-artwork-dialog', title: 'Customize character token', body: [
     el('div', { class: 'row' }, el('label', {}, 'Border color ', color), el('label', {}, 'Size (tiles) ', size)),
     canvas, el('label', {}, 'Zoom ', zoom),
     el('p', { class: 'muted' }, 'Drag to pan; use the slider or wheel to zoom. Circular border is required. Saving updates this actor on all maps.'),
-    el('div', { class: 'acts' }, choose, paste), file, error, el('div', { class: 'acts' }, cancel, save));
-  document.body.append(dialog);
-  dialog.showModal();
+    el('div', { class: 'acts' }, choose, paste), file, error], actions: [cancel, save], cancel, primary: save, restoreFocus: true,
+    onClose: () => { request++; closed(); } });
+  dialog.addEventListener('paste', event => {
+    const item = Array.from(event.clipboardData?.items ?? []).find(i => i.type.startsWith('image/'));
+    const blob = item?.getAsFile();
+    if (!blob) return;
+    event.preventDefault();
+    if (!saving) void load(blob, true).catch(report);
+  });
   draw();
   if (settings.source) {
     const initialRequest = request;
@@ -212,12 +209,5 @@ export async function editTokenArtwork(actorId: string, canEdit: () => boolean):
       if (request === initialRequest && dialog.isConnected) await load(blob, false);
     }).catch(report);
   }
-  return new Promise(resolve => {
-    dialog.addEventListener('close', () => {
-      request++;
-      dialog.remove();
-      if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-      resolve(result);
-    }, { once: true });
-  });
+  return new Promise(resolve => { closed = () => resolve(result); });
 }

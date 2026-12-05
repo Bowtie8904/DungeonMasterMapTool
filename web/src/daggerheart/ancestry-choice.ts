@@ -2,30 +2,30 @@ import { el, openDialog } from '../core/dom';
 import { CompendiumEntry, fetchCompendiumCategory } from './compendium';
 import { ancestryFeatureChoices } from './rules';
 import { rich } from './rich';
-import { isKey } from '../keys';
-import { sharedText } from './text-catalog';
+import { sharedJoin, sharedText } from './text-catalog';
+import { choiceField, type ChoiceOption } from '../core/choice';
+import { gameChoice } from './game-choice';
 
 export interface AncestryChoice { ancestry: string; feature: string }
 
+/**
+ * The ancestry feature a downtime move or transformation keeps, as a card picker of the ancestry's features (each with its
+ * text); with `allowAncestry` an ancestry picker comes first. `choice` holds the answer and `change` runs after each change.
+ */
 export function ancestryPicker(entries: CompendiumEntry[], choice: AncestryChoice, change: () => void, allowAncestry = false, excludeFeature?: string): HTMLElement {
-  const box = el('div', {});
-  const draw = () => {
+  const featureOptions = (): ChoiceOption[] => {
     const features = ancestryFeatureChoices(entries, choice.ancestry).filter((f) => f.name !== excludeFeature);
     if (!features.some((f) => f.name === choice.feature)) choice.feature = '';
-    const select = el('select', { ariaLabel: sharedText('ancestryChoice.featureAria') }, el('option', { value: '' }, sharedText('ancestryChoice.chooseFeature')),
-      ...features.map((f) => el('option', { value: f.name }, f.name)));
-    select.value = choice.feature;
-    select.addEventListener('change', () => { choice.feature = select.value; draw(); change(); });
-    const ancestry = el('select', { ariaLabel: sharedText('ancestryChoice.ancestryAria') }, el('option', { value: '' }, sharedText('ancestryChoice.chooseAncestry')),
-      ...entries.map((e) => el('option', { value: e.name }, e.name)));
-    ancestry.value = choice.ancestry;
-    ancestry.addEventListener('change', () => { choice.ancestry = ancestry.value; choice.feature = ''; draw(); change(); });
-    box.replaceChildren(...(allowAncestry ? [el('label', {}, sharedText('ancestryChoice.ancestryLabel'), ancestry)] : []),
-      el('label', {}, sharedText('ancestryChoice.featureLabel'), select),
-      ...features.filter((f) => f.name === choice.feature).map((f) => rich(f.text)));
+    return features.map((f) => ({ id: f.name, label: f.name, description: rich(f.text) }));
   };
-  draw();
-  return box;
+  const feature = gameChoice({ label: sharedText('ancestryChoice.featureAria'), options: featureOptions(), value: [choice.feature], presentation: 'cards',
+    onChange: ([id]) => { choice.feature = id ?? ''; change(); } });
+  const ancestry = gameChoice({ label: sharedText('ancestryChoice.ancestryAria'), value: [choice.ancestry], presentation: 'cards',
+    options: entries.map((e) => ({ id: e.name, label: e.name,
+      ...e.features?.length && { meta: e.features.map((f) => f.name).join(sharedJoin('ancestryChoice.featuresJoin')) } })),
+    onChange: ([id]) => { choice.ancestry = id ?? ''; choice.feature = ''; feature.setOptions(featureOptions(), []); change(); } });
+  return el('div', { class: 'dh-ancestry-choice' }, ...(allowAncestry ? [choiceField(sharedText('ancestryChoice.ancestryLabel'), ancestry)] : []),
+    choiceField(sharedText('ancestryChoice.featureLabel'), feature));
 }
 
 export async function chooseAncestryFeature(host: HTMLElement, ancestry: string, allowAncestry: boolean, currentFeature?: string): Promise<{ choice: AncestryChoice; entries: CompendiumEntry[] } | null> {
@@ -41,10 +41,9 @@ export async function chooseAncestryFeature(host: HTMLElement, ancestry: string,
       resolve({ choice, entries });
       dialog.close();
     });
-    const dialog = openDialog({ class: 'dh dh-rolldlg dh-option-rolldlg', owner: host.ownerDocument, heading: 'h4',
+    const dialog = openDialog({ class: 'dh dh-rolldlg dh-option-rolldlg', wide: true, owner: host.ownerDocument, heading: 'h4',
       title: sharedText(allowAncestry ? 'ancestryChoice.title.changeShape' : 'ancestryChoice.title.skinDeep'),
       body: [el('div', { class: 'dh-roll-options' }, ancestryPicker(entries, choice, () => { go.disabled = !choice.feature; }, allowAncestry, allowAncestry ? undefined : currentFeature))],
-      actions: [cancel, go], onClose: () => resolve(null) });
-    dialog.addEventListener('keydown', (event) => { if (isKey(event, 'Escape')) event.stopPropagation(); });
+      actions: [cancel, go], cancel, primary: go, onClose: () => resolve(null) });
   });
 }

@@ -13,6 +13,7 @@ class Element {
   textContent = '';
   type = '';
   value = '';
+  get valueAsNumber(): number { return this.value.trim() === '' ? NaN : Number(this.value); }
   checked = false;
   disabled = false;
   onclick?: () => Promise<void>;
@@ -23,9 +24,15 @@ class Element {
   append(...children: Array<Element | string>): void { this.children.push(...children); }
   replaceChildren(...children: Array<Element | string>): void { this.children = children; }
   setAttribute(): void {}
+  removeAttribute(): void {}
   addEventListener(event: string, handler: () => void): void { this.listeners.set(event, handler); }
   focus(): void {}
   remove(): void {}
+  /** The element stands in for the dialog's document body too. */
+  get ownerDocument(): unknown { return { body: this }; }
+  showModal(): void {}
+  close(): void { this.fire('close'); }
+  contains(): boolean { return true; }
   fire(event: string): void { this.listeners.get(event)?.(); }
   get text(): string { return this.textContent + this.children.map(child => typeof child === 'string' ? child : child.text).join(''); }
   all(predicate: (element: Element) => boolean): Element[] {
@@ -35,7 +42,7 @@ class Element {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-const stub = () => { vi.spyOn(Math, 'random').mockReturnValue(0.5); vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
+const stub = () => { vi.spyOn(Math, 'random').mockReturnValue(0.5); vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
   addEventListener: () => {}, removeEventListener: () => {} }); };
 
 it('shows and applies a v2 quantity and recovery option', async () => {
@@ -54,15 +61,15 @@ it('shows and applies a v2 quantity and recovery option', async () => {
     const quantity = root.all(e => e.className === 'dh-roll-option-control').flatMap(control => control.all(e => e.type === 'number'))[0];
     quantity.value = '3';
     quantity.fire('change');
-    const select = root.all(e => e.tag === 'select')[0];
-    select.value = 'stress';
-    select.fire('change');
+    // The recovery choice is a segmented picker of its options.
+    const select = root.all(e => e.className.includes('dh-roll-field'))[0];
+    select.all(e => e.tag === 'button' && e.text === 'Clear 1 Stress')[0].fire('click');
     return { c, root, done, before, after: root.text, select };
   };
   const two = dialog(FIXTURES['quantity and recovery']);
   expect(two.before).toContain('Recovery (automatic on Severe damage)');
   expect(two.before).toContain(sharedText('damageDialog.withInfo', { text: 'Reduce by 1 per token', info: `${sharedText('cost.part', { amount: 1, resource: 'Tokens' })} each` }));
-  expect(two.select.all(e => e.tag === 'option').map(e => e.text)).toEqual(['Gain 1 Hope', 'Clear 1 Stress']);
+  expect(two.select.all(e => e.tag === 'button').map(e => e.text)).toEqual(['Gain 1 Hope', 'Clear 1 Stress']);
   await two.root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0].onclick!();
   expect(two.done.mock.calls[0][0]).toContain('Recover: cleared 1 Stress.');
   expect({ before: two.before, after: two.after, done: two.done.mock.calls, resources: two.c.resources,

@@ -25,6 +25,10 @@ class Element {
   children: Array<Element | string> = [];
   listeners = new Map<string, (event: { preventDefault: () => void }) => unknown>();
   attributes: Record<string, string> = {};
+  hidden = false;
+  title = '';
+  tabIndex = 0;
+  classList = { toggle: () => {} };
   constructor(readonly tag: string) {}
   append(...nodes: Array<Element | string>) { this.children.push(...nodes); }
   replaceChildren(...nodes: Array<Element | string>) { this.children = nodes; }
@@ -45,7 +49,17 @@ class Element {
     }
     return undefined!;
   }
+  /** The first element with this class, or undefined. */
+  byClass(name: string): Element | undefined {
+    if (this.className.split(' ').includes(name)) return this;
+    for (const child of this.children) if (typeof child !== 'string') { const found = child.byClass(name); if (found) return found; }
+    return undefined;
+  }
 }
+
+/** The ancestry buttons of the open ancestry question (a segmented picker), by name. */
+const ancestries = (dialog: Element) => (dialog.byClass('choice-seg')?.children ?? []) as Element[];
+const pickAncestry = (dialog: Element, name: string) => ancestries(dialog).find(button => button.children[0] === name)!.listeners.get('click')!({ preventDefault() {} });
 
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
@@ -148,14 +162,17 @@ it('asks for ambiguous ancestries one at a time without refetching or saving bef
   const save = vi.fn().mockResolvedValue(undefined);
   const { dialog, input, submit } = open(save);
   submit();
-  await vi.waitFor(() => expect(dialog.find('select')).toBeDefined());
+  await vi.waitFor(() => expect(dialog.byClass('choice')).toBeDefined());
   expect(save).not.toHaveBeenCalled();
-  expect(dialog.find('select').children).toHaveLength(3);
-  dialog.find('select').value = 'Tidekin';
+  expect(ancestries(dialog).map(button => button.children[0])).toEqual(['Ribbet', 'Tidekin']);
+  submit();
+  await vi.waitFor(() => expect(dialog.byClass('error')!.textContent).toBe(sharedText('demiplane.dialog.chooseAncestryFirst')));
+  pickAncestry(dialog, 'Tidekin');
   submit();
   await vi.waitFor(() => expect(vi.mocked(recreateDemiplane)).toHaveBeenCalledTimes(2));
   expect(save).not.toHaveBeenCalled();
-  dialog.find('select').value = 'Centaur';
+  await vi.waitFor(() => expect(ancestries(dialog).map(button => button.children[0])).toEqual(['Faun', 'Centaur']));
+  pickAncestry(dialog, 'Centaur');
   submit();
   await vi.waitFor(() => expect(save).toHaveBeenCalledWith(c));
   expect(vi.mocked(recreateDemiplane).mock.calls[2][3]).toEqual({ 0: 'Tidekin', 1: 'Centaur' });
@@ -171,10 +188,10 @@ it('discards pending ancestry choices when the link changes', async () => {
   const save = vi.fn().mockResolvedValue(undefined);
   const { dialog, input, submit } = open(save);
   submit();
-  await vi.waitFor(() => expect(dialog.find('select')).toBeDefined());
+  await vi.waitFor(() => expect(dialog.byClass('choice')).toBeDefined());
   input.value = 'https://app.demiplane.com/nexus/daggerheart/character-sheet/other';
   input.listeners.get('input')!({ preventDefault() {} });
-  expect(dialog.find('select')).toBeUndefined();
+  expect(dialog.byClass('choice')).toBeUndefined();
   submit();
   await vi.waitFor(() => expect(save).toHaveBeenCalled());
   expect(getDemiplaneCharacter).toHaveBeenCalledTimes(2);

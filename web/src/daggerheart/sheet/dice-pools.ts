@@ -1,5 +1,5 @@
 // The dice pools a source shows on the sheet (`presentation.dicePools`): each die with its face and its actions.
-import { el } from '../../core/dom';
+import { el, setDisabledReason } from '../../core/dom';
 import { sharedText } from '../text-catalog';
 import { inlineMessage } from '../automation/widgets';
 import { runSourceAction } from './sheet-actions';
@@ -31,8 +31,9 @@ export function poolDiceElements(ctx: SheetCtx, view: PoolView): HTMLElement[] {
   const { c, opts } = ctx;
   if (!view.dice.length) return [el('span', { class: 'muted' }, sharedText('sheet.dicePool.empty'))];
   return view.dice.map(die => el('span', { class: 'dh-pool-die' }, el('strong', {}, String(die.face)), ...die.actions.map(action => {
-    const button = el('button', { type: 'button', class: `dh-die-action dh-die-${action.rule.id}`, title: action.title, ariaLabel: action.label }, action.text);
-    button.disabled = !!action.pending || !!action.blocker || ctx.v2.readOnly?.() === true;
+    const button = el('button', { type: 'button', class: `dh-die-action dh-die-${action.rule.id}`, ariaLabel: action.label }, action.text);
+    setDisabledReason(button, action.blocker, action.title);
+    if (action.pending || ctx.v2.readOnly?.() === true) button.disabled = true;
     button.addEventListener('click', async () => {
       if (button.disabled) return;
       button.disabled = true;

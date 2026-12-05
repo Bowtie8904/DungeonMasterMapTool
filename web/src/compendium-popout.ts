@@ -50,7 +50,7 @@ export function startToolPopout(root: HTMLElement, tool: 'note' | 'compendium', 
   let initialized = false;
   let notes: NotesPanel | undefined;
   const compendium = tool === 'compendium' ? new CompendiumPanel({
-    actors: () => store.state?.actors.filter(a => a.ownerId === playerId && !a.disabled).map(a => ({ id: a.id, name: a.name })) ?? [],
+    actors: () => store.state?.actors.filter(a => a.ownerId === playerId && !a.disabled).map(a => ({ id: a.id, name: a.name, ...a.artwork && { artwork: a.artwork } })) ?? [],
     add: addFromPopout,
     toast: report,
     link: async (category, entry) => {

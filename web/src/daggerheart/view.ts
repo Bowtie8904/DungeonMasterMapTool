@@ -43,6 +43,7 @@ export function renderSheetView(opts: SheetViewOptions): HTMLElement {
     ...opts.commitPostsReports && { commitReports: true },
     ...opts.partyMembers && { party: opts.partyMembers },
     ...opts.partyActors && { actors: opts.partyActors },
+    ...opts.identities && { identities: opts.identities },
     ...opts.selfSpentUses && { selfUses: opts.selfSpentUses },
     rollBlocker: () => c.pendingDeathRoll ? sharedText('sheet.blocked.pendingRisk') : undefined,
     ...opts.actorId && { actorId: opts.actorId },

@@ -2,7 +2,9 @@
 // equipment table.
 import { signed } from '../../../core/util/format';
 import { sharedText } from '../../text-catalog';
-import { el } from '../../../core/dom';
+import { el, setDisabledReason } from '../../../core/dom';
+import { choiceField } from '../../../core/choice';
+import { gameChoice } from '../../game-choice';
 import { noticeDialog } from '../../../dialogs';
 import { Armor, TRAIT_ORDER, Weapon, handsUsed, ignoresWeaponBurden, isSourceWeapon } from '../../data';
 import { activeWeapons, damageExpression, derivedStats, traitTotal } from '../../engine';
@@ -31,16 +33,14 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
   const attackButton = (weapon: Weapon) => {
     const mod = traitTotal(c, weapon.trait);
     const attack = el('button', { class: 'primary small', type: 'button' }, sharedText('sheet.equip.attack', { modifier: signed(mod) }));
-    const blocked = weaponAttackBlocker(c, weapon);
-    attack.disabled = companion && !companionAvailable(c) || !!blocked;
-    if (blocked) attack.title = blocked;
+    setDisabledReason(attack, weaponAttackBlocker(c, weapon) || (companion && !companionAvailable(c) ? sharedText('companion.unavailable') : undefined));
     attack.addEventListener('click', () => ctx.rolls.duality(weapon.profile ? sharedText('sheet.equip.attackRollProfile', { weapon: weapon.name, profile: weapon.profile, trait: weapon.trait })
       : sharedText('sheet.equip.attackRoll', { weapon: weapon.name, trait: weapon.trait }), weapon.trait, [...(companion ? ['companion', 'spellcast'] : []), 'attack', `trait:${weapon.trait}`], weapon));
     return attack;
   };
   const attack = attackButton(w);
   const dmg = el('button', { class: 'small', type: 'button' }, sharedText('sheet.equip.damage'));
-  dmg.disabled = companion && !companionAvailable(c);
+  setDisabledReason(dmg, companion && !companionAvailable(c) ? sharedText('companion.unavailable') : undefined);
   dmg.addEventListener('click', () => ctx.rolls.weaponDamage(w));
   const profiles = weaponProfiles(w).map(profile => {
     const alternate = weaponWithProfile(w, profile.label);
@@ -56,22 +56,19 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
   const reload = unloaded ? actionRow(ctx, `effect:${unloaded.id}`, (unloaded as { automation?: Automation }).automation, unloaded.name) : null;
   // A source-granted weapon's trait choice: the granting source's declared state.
   const choice = isSourceWeapon(w) ? generatedWeaponTraitChoice(c) : undefined;
-  const traitChoice = choice ? el('select', { ariaLabel: `${w.name} trait` }, ...TRAIT_ORDER.map(name => el('option', { value: name }, name))) : undefined;
-  if (traitChoice && choice) {
-    traitChoice.value = w.trait;
-    traitChoice.disabled = opts.readOnly?.() === true;
-    traitChoice.addEventListener('change', () => {
-      traitChoice.disabled = true;
-      void setSourceState(c, ctx.v2, choice.automation, choice.state, traitChoice.value).then(async message => {
+  const traitChoice = choice ? gameChoice({ label: `${w.name} trait`, options: TRAIT_ORDER.map(name => ({ id: name, label: name })), value: [w.trait],
+    onChange: ([trait]) => {
+      traitChoice!.disabled = true;
+      void setSourceState(c, ctx.v2, choice.automation, choice.state, trait).then(async message => {
         if (message) await noticeDialog(message, `${w.name} trait`);
         ctx.render();
       }, async (error: Error) => { await noticeDialog(error.message, `${w.name} trait`); ctx.render(); });
-    });
-  }
+    } }) : undefined;
+  if (traitChoice) traitChoice.disabled = opts.readOnly?.() === true;
   if (quick) return quickEntry(ctx, 'weapon', w, weaponBadges(w),
     [...(w.feature ? [el('b', {}, w.feature.name), rich(w.feature.text)] : []),
       ...(w.attachments ?? []).map(attachment => el('p', {}, sharedText('sheet.equip.attached', { item: attachment.item.name })))],
-    [...(traitChoice ? [el('label', {}, sharedText('sheet.equip.attackTrait'), traitChoice)] : []),
+    [...(traitChoice ? [choiceField(sharedText('sheet.equip.attackTrait'), traitChoice)] : []),
       el('div', { class: 'inventory-controls' }, attack, dmg, ...(reload ? [reload] : []), ...(actions ? [actions] : [])), ...profiles]);
 
   // The equipped card: one roll row per attack mode (the weapon itself, then each alternate profile), each with a joined
@@ -82,7 +79,7 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
     const label = sharedText('sheet.equip.damageTitle', { damage: dice, type: weapon.damageType });
     const button = el('button', { class: `weapon-damage ${weapon.damageType}`, type: 'button', title: label }, dice, ' ', el('small', {}, weapon.damageType));
     button.setAttribute('aria-label', label);
-    button.disabled = companion && !companionAvailable(c);
+    setDisabledReason(button, companion && !companionAvailable(c) ? sharedText('companion.unavailable') : undefined, label);
     button.addEventListener('click', () => ctx.rolls.weaponDamage(weapon));
     return button;
   };
@@ -104,7 +101,7 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
     : [];
   const meta = el('div', { class: 'gear-meta' }, el('span', {}, w.slot),
     el('span', {}, sharedText(w.hands === 2 ? 'sheet.equip.twoHanded' : 'sheet.equip.oneHanded')), el('span', {}, sharedText('sheet.equip.tier', { tier: w.tier })));
-  const body = gearBody(ctx, w, w.feature, actions, traitChoice ? [el('label', {}, sharedText('sheet.equip.attackTrait'), traitChoice)] : []);
+  const body = gearBody(ctx, w, w.feature, actions, traitChoice ? [choiceField(sharedText('sheet.equip.attackTrait'), traitChoice)] : []);
   const head = el('div', { class: 'top gear-head' }, el('div', { class: 'gear-title' }, el('span', { class: 'nm' }, w.name), meta));
   const node = share(ctx, el('div', { class: 'slot equipped' }, head,
     ...state, rolls, ...(body ? [body] : []),

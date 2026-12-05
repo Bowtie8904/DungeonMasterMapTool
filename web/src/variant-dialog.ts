@@ -1,4 +1,4 @@
-import { el, openDialog } from './core/dom';
+import { CANCEL_LABEL, el, openDialog } from './core/dom';
 import { createVariant, isCatalogObject, variantNameProblem, cloneValue, type CatalogObject } from './catalog-fields';
 import {
   isDiceFormula, replaceFormula, variantAutomationProblem, variantFields, writeField, readPath, type VariantField,
@@ -15,11 +15,11 @@ export async function openVariantDialog(request: Request, category: string, entr
                                         saved: (name: string) => Promise<void> | void): Promise<void> {
   const status = el('p', { class: 'error', role: 'alert' });
   const body = el('div', { class: 'variant-body' }, el('p', { class: 'muted' }, 'Loading...'));
-  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
   const create = el('button', { type: 'submit', class: 'primary', disabled: true }, 'Create copy');
   const form = el('form', { method: 'dialog' }, body, status, el('div', { class: 'acts' }, cancel, create));
   const dialog = openDialog({ class: 'app-message-dialog variant-dialog', ariaLabel: 'Customize copy', title: 'Customize copy', body: [form],
-    restoreFocus: true });
+    restoreFocus: true, cancel });
   cancel.addEventListener('click', () => dialog.close());
 
   let doc: Document;

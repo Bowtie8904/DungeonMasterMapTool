@@ -209,9 +209,11 @@ describe('a dice pool: the pool display', () => {
       const dice = box.querySelectorAll('.dh-pool-die');
       expect(dice.map(item => item.querySelector('strong')!.text())).toEqual(['4', '2']);
       const [spend, remove] = dice[0].querySelectorAll('button');
-      // The spend control (disabled at full Hope) and the remove control: the rules' buttons, descriptions and labels.
-      expect([spend.text(), spend.title, spend.ariaLabel, spend.disabled])
-        .toEqual([spendRule.texts!.button, forFace(spendRule.description, 4), forFace(spendRule.label, 4), hope >= 6]);
+      // The spend control (disabled at full Hope, keeping its text with the blocker as tooltip and description) and the
+      // remove control: the rules' buttons, descriptions and labels.
+      expect([spend.text(), spend.ariaLabel, spend.disabled]).toEqual([spendRule.texts!.button, forFace(spendRule.label, 4), hope >= 6]);
+      if (hope >= 6) expect([spend.title, spend.getAttribute('aria-description')]).toEqual([expect.stringContaining('Hope is full'), spend.title]);
+      else expect(spend.title).toBe(forFace(spendRule.description, 4));
       expect([remove.text(), remove.title, remove.ariaLabel, remove.disabled])
         .toEqual([removeRule.texts!.button, forFace(removeRule.description, 4), forFace(removeRule.label, 4), false]);
       // The effects tab does not count the dice.

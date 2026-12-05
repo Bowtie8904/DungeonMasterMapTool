@@ -12,7 +12,6 @@
 .dh-resource-slot { position: relative; display: block; flex: none; width: 36px; height: 36px; border: 2px solid var(--border); border-radius: 50%; background: var(--accent-soft); }
 .dh-resource-slot:focus-within { border-color: var(--accent); }
 .dh-summon-row { display: flex; justify-content: space-between; align-items: center; gap: .75rem; margin: .4rem 0; }
-.dh-summon-row input { width: 4.5rem; }
 .dh-resource-slot-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .dh .dh-resource-slot input { width: 100%; height: 100%; min-width: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--text); font-size: 16px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
 .dh .dh-resource-slot input::-webkit-outer-spin-button, .dh .dh-resource-slot input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -177,7 +176,7 @@
 .dh .equipment-table .controls-cell { width: 136px; }
 .dh .loot-table th:first-child { width: auto; }
 .dh .loot-table tbody tr:hover, .dh .loot-table tbody tr:focus-within { background: var(--loot-row-hover-bg); }
-.dh .loot-table th:nth-child(2) { width: 80px; }
+.dh .loot-table th:nth-child(2) { width: 112px; }
 .dh .loot-table .usage-cell { width: 180px; }
 .dh .loot-table .tools-cell { width: 128px; text-align: right; }
 .dh .loot-table .loot-name { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; }
@@ -254,12 +253,10 @@
 .dh .goldbar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: linear-gradient(100deg, var(--goldbar-from) 0%, var(--goldbar-mid) 55%, var(--panel2) 100%); border: 1px solid var(--goldbar-border); box-shadow: inset 0 0 18px var(--goldbar-inset-shadow), 0 0 0 1px var(--goldbar-glow); }
 .dh .goldbar .cat { color: var(--hope); font-weight: 700; letter-spacing: .12em; }
 .dh .goldbar .coin { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--coin-from), var(--gold) 55%, var(--coin-to)); box-shadow: 0 0 8px var(--coin-glow); flex-shrink: 0; }
-.dh .goldbar input { text-align: center; color: var(--hope); font-weight: 700; font-size: 16px; border-color: var(--goldbar-border); background: var(--goldbar-input-bg); width: 64px; padding: 5px 4px; -moz-appearance: textfield; appearance: textfield; }
-.dh .goldbar input::-webkit-inner-spin-button, .dh .goldbar input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .dh .goldbar button.gold-transfer { margin-left: auto; opacity: .8; color: var(--hope); }
-.dh .goldbar .qty button { border-color: var(--goldbar-border); color: var(--hope); }
-.dh .qty { display: inline-flex; align-items: center; gap: 4px; }
-.dh .qty button { width: 22px; height: 22px; padding: 0; line-height: 1; }
+.dh .goldbar .stepper { border-color: var(--goldbar-border); background: var(--goldbar-input-bg); }
+.dh .goldbar .stepper .stepper-button[type="button"] { color: var(--hope); }
+.dh .goldbar .stepper input.stepper-value[type="number"] { width: 7ch; color: var(--hope); font-size: 16px; }
 
 .dh .cards { position: relative; }
 .dh .cards > .dcard { position: absolute; width: 100%; }
@@ -280,6 +277,7 @@
 /* Editable state fields of automation rules, shaped like the card number fields above. */
 .dh .dcard .state-field { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; }
 .dh .dcard input.state-field-input { width: 64px; padding: 3px 5px; }
+.dh .dcard .choice-field.state-field { flex-direction: row; flex-wrap: wrap; }
 .dh .dcard .act .actions { border: 0; padding: 0; }
 .dh .dcard .dspell { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; margin-top: 4px; border-top: 1px solid var(--border); }
 .dh .dcard .dspell .sn { font-weight: 700; font-size: 13px; color: var(--accent); }
@@ -327,21 +325,27 @@
 .dh .qa .q { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 3px; }
 
 /* roll popup */
-dialog.dh-sorcerer-dialog { margin: auto; width: min(660px, calc(100vw - 32px)); }
 dialog.dh-sorcerer-dialog::backdrop { background: var(--black-99); }
 .dh-sorcerer-dialog [aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
 .dh-sorcerer-dialog button.roll-die { min-width: 62px; padding: 8px; }
 .dh-sorcerer-dialog .dcard { text-align: left; }
 .dh-sorcerer-dialog [hidden] { display: none !important; }
-.dh-rolldlg-backdrop { position: fixed; inset: 0; background: var(--black-45pct); display: grid; place-items: center; z-index: 50; }
-.dh-rolldlg { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; width: min(440px, calc(100vw - 32px)); max-height: 85vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 40px var(--black-99); }
+.dh-rolldlg { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 12px 40px var(--black-99); }
+/* Game dialogs wrap long option text, so a fit-content width would collapse to the modal minimum; they take a preferred
+   width instead, capped by the modal maximum. */
+dialog.modal.dh-rolldlg { width: 460px; }
+dialog.modal.dh-restdlg, dialog.modal.dh-sorcerer-dialog { width: 560px; }
+.dh-rolldlg::backdrop { background: var(--black-45pct); }
 .dh-rolldlg h4 { margin: 0; font-size: 15px; }
-.dh-rolldlg label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.dh-rolldlg > p { margin: 0; }
+/* A form row: the label in the first column, its control filling the second; a slider goes below its number field. */
+.dh-rolldlg label { font-size: 12px; color: var(--muted); display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 6px 10px; }
+.dh-rolldlg label > select, .dh-rolldlg label > input:not([type=checkbox]):not([type=radio]) { width: 100%; min-width: 0; max-width: none; }
+.dh-rolldlg label > input[type=range] { grid-column: 2; }
+.dh-rolldlg label > input[type=checkbox] { justify-self: start; }
 .dh-rolldlg input[type=number] { width: 70px; }
-.dh-rolldlg select { max-width: 160px; }
-.dh-rolldlg label.dh-help-feature-field { flex-wrap: wrap; }
-.dh-rolldlg select.dh-help-feature { flex: 1 1 220px; min-width: 0; max-width: 100%; }
-.dh-rolldlg .acts { display: flex; justify-content: flex-end; gap: 8px; }
+.dh-rolldlg .stepper-field, .dh-rolldlg .choice-field { font-size: 12px; color: var(--muted); }
+.dh-rolldlg select { max-width: 100%; }
 .dh-option-rolldlg { overflow: hidden; }
 .dh-option-rolldlg > :not(.dh-roll-options) { flex-shrink: 0; }
 .dh-option-rolldlg > .dh-roll-options { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -350,20 +354,54 @@ dialog.dh-sorcerer-dialog::backdrop { background: var(--black-99); }
 .dh-copycat-dialog > :not(.dh-copycat-list) { flex-shrink: 0; }
 .dh-copycat-dialog .dh-copycat-list { min-height: 0; overflow-y: auto; }
 .dh-copycat-dialog .dh-copycat-list [hidden] { display: none !important; }
+/* A card picker card with sections (`card-sections.ts`): a larger name, an italic subtitle, stat chips, tag pills and feature
+   blocks separated by hairlines. */
+.choice .choice-card:has(> .choice-desc > .card-sections) > b { font-size: 14px; font-weight: 500; }
+.card-sections { display: flex; flex-direction: column; gap: 6px; color: var(--text); }
+.card-sections .card-subtitle { margin: 0; font-style: italic; color: var(--muted); }
+.card-sections .card-chips, .card-sections .card-pills { display: flex; flex-wrap: wrap; gap: 4px; }
+.card-sections .card-chip { font-size: 11px; padding: 1px 7px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); }
+.card-sections .card-chip-value { font-weight: 600; color: var(--accent); }
+.card-sections .card-tags { display: flex; flex-direction: column; gap: 3px; }
+.card-sections .card-heading { font-size: 11px; font-variant: small-caps; letter-spacing: .04em; color: var(--muted); }
+.card-sections .card-pill { font-size: 11px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--text); }
+.card-sections .card-feature { padding-top: 6px; border-top: 1px solid var(--border); }
+.card-sections .card-feature-name { display: block; font-weight: 700; color: var(--banner-accent); }
+.card-sections .card-feature-text p { margin: 2px 0; }
+.dh-feature-cards .choice-card > b { color: var(--banner-accent); }
 .dh-rolldlg fieldset { border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
-.dh-rolldlg label.dh-roll-option { justify-content: flex-start; align-items: flex-start; margin: 8px 0; color: var(--text); }
+.dh-rolldlg label.dh-roll-option { display: flex; justify-content: flex-start; align-items: flex-start; margin: 8px 0; color: var(--text); }
 .dh-rolldlg .dh-roll-option > input { flex-shrink: 0; }
 .dh-rolldlg .dh-roll-option > span { min-width: 0; overflow-wrap: anywhere; }
 .dh-roll-option-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 8px 0; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); }
 .dh-rolldlg .dh-roll-option-row > .dh-roll-option { min-width: 0; margin: 0; }
-.dh-rolldlg label.dh-roll-option-control { flex-direction: column; align-items: flex-end; gap: 4px; max-width: 96px; text-align: right; font-size: 11px; overflow-wrap: anywhere; }
+.dh-rolldlg .dh-roll-option-control { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 128px; text-align: right; font-size: 11px; overflow-wrap: anywhere; }
+/* A roll option's inline picker (core/choice.ts) spans the row below the option's text. */
+.dh-rolldlg .dh-roll-option-row > .choice-field { grid-column: 1 / -1; font-size: 12px; }
 .dh-rolldlg label.dh-roll-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .dh-rolldlg .dh-roll-field select { width: 100%; min-width: 0; justify-self: end; }
+/* The Experiences row (sheet/experience-picker.ts): label, chosen Experiences as chips with the Add button, and their cost. */
+.dh-rolldlg .dh-exp-row { display: flex; align-items: center; gap: 6px 10px; font-size: 12px; color: var(--muted); }
+.dh-rolldlg .dh-exp-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+.dh-rolldlg .dh-exp-chip { display: inline-flex; align-items: center; padding: 1px 1px 1px 8px; border-radius: 999px; background: var(--chip-bg); color: var(--text); white-space: nowrap; }
+.dh-rolldlg .dh-exp-chip > button { min-width: 0; padding: 0 6px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 13px; line-height: 18px; }
+.dh-rolldlg .dh-exp-chip > button:hover, .dh-rolldlg .dh-exp-chip > button:focus-visible { color: var(--text); }
+.dh-rolldlg .dh-exp-add { padding: 2px 8px; font-size: 12px; }
+.dh-rolldlg .dh-exp-add.compact { padding: 0 7px; border-radius: 999px; line-height: 18px; }
+.dh-rolldlg .dh-exp-total { margin-left: auto; white-space: nowrap; color: var(--text); }
 .dh-roll-option small { display: block; margin-top: 4px; }
-.dh-restdlg { width: min(720px, calc(100vw - 32px)); }
 .dh-rest-body { display: flex; flex-direction: column; gap: 8px; }
-.dh-rest-slot { display: grid; grid-template-columns: 110px minmax(0, 1fr) 160px; gap: 6px; align-items: center; font-size: 12px; }
+.dh-rest-slot { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px; align-items: center; font-size: 12px; }
 .dh-rest-slot select { max-width: none; width: 100%; min-width: 0; }
+.dh-rest-slot > select + select { grid-column: 2; }
+/* The "For" row of a move that can be aimed at another character, in the control column under the move select. */
+.dh-rest-target { grid-column: 2; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dh-rest-target-pill { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; padding: 2px 10px 2px 3px; border-radius: 999px; font-size: 12px; }
+.dh-rest-target-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dh-rest-target-chevron { color: var(--muted); }
+.dh-rest-target-pill .choice-portrait, .dh-rest-target-menu .choice-portrait { flex: 0 0 22px; width: 22px; height: 22px; font-size: 11px; }
+.dh-rest-target-menu > button { justify-content: flex-start; align-items: center; gap: 8px; }
+.dh-rest-target-menu > button[aria-checked="true"] { color: var(--accent); }
 .dh-mutagen-choices { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
 .dh-adv-row { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
 .dh-adv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -380,7 +418,6 @@ dialog.dh-sorcerer-dialog::backdrop { background: var(--black-99); }
 .dh .vital .dh-dmg-btn { width: 18px; height: 18px; padding: 1px; border: 0; background: transparent; color: var(--muted); opacity: .6; cursor: pointer; }
 .dh .vital .dh-dmg-btn:hover, .dh .vital .dh-dmg-btn:focus-visible { opacity: 1; color: var(--text); }
 .dh .vital .dh-dmg-btn svg { width: 14px; height: 14px; }
-.dh-dmg-type { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 .dh-dmg-body { display: flex; flex-direction: column; gap: 6px; }
 .dh-dmg-body legend { font-size: 12px; color: var(--muted); }
 .dh-dmg-passive { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
@@ -394,10 +431,11 @@ dialog.dh-sorcerer-dialog::backdrop { background: var(--black-99); }
 .dh .dh-start button.primary { padding: 10px 22px; font-size: 15px; }
 
 /* character mancer / level-up wizard */
-.dh-wiz-backdrop { position: fixed; inset: 0; background: var(--black-55pct); display: grid; place-items: center; z-index: 60; padding: 12px; }
-.dh-wiz-backdrop .dh-wiz { background: var(--panel); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 12px; width: min(1060px, 100%); height: min(780px, calc(100vh - 24px)); display: flex; flex-direction: column; position: relative; box-shadow: 0 16px 50px var(--black-65pct); }
-.dh-wiz.small { width: min(520px, 100%); height: auto; }
-.dh-wiz-x { position: absolute; top: 8px; right: 10px; padding: 2px 8px !important; }
+/* The wizard is a larger modal: up to this size, as tall as its step and scrolling inside the step body beyond that. */
+dialog.modal.dh-wiz { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 12px; padding: 0; width: min(1060px, calc(100vw - 24px)); max-width: none; max-height: min(780px, calc(100dvh - 24px)); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 16px 50px var(--black-65pct); }
+dialog.modal.dh-wiz::backdrop { background: var(--black-55pct); }
+dialog.modal.dh-wiz.small { width: fit-content; max-width: min(520px, calc(100vw - 24px)); padding: 0 18px; }
+.dh-wiz-x { position: absolute; top: 8px; right: 10px; }
 .dh-wiz-head { padding: 14px 18px 8px; border-bottom: 1px solid var(--border); border-radius: 9px 9px 0 0; background: linear-gradient(90deg, var(--accent-soft), transparent 75%); }
 .dh-wiz-head h2, .dh-wiz-head h3 { margin: 2px 0 4px; font-size: 19px; color: var(--accent); }
 .dh-wiz-kicker { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
@@ -460,7 +498,7 @@ dialog.dh-sorcerer-dialog::backdrop { background: var(--black-99); }
 .dh .portrait-edit-indicator { position: absolute; inset: auto 0 0; padding: 6px 2px; text-align: center; background: var(--portrait-edit-indicator-bg); color: var(--white); font-size: 12px; opacity: 0; }
 .dh .editable-portrait:hover .portrait-edit-indicator, .dh .editable-portrait:focus-visible .portrait-edit-indicator { opacity: 1; }
 .dh .portrait-error { display: block; font-size: 11px; overflow-wrap: anywhere; }
-.token-artwork-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto; }
+.token-artwork-dialog { overflow: auto; }
 .token-artwork-dialog canvas { display: block; margin: 12px auto; max-width: 100%; height: auto; touch-action: none; cursor: grab; }
 .token-artwork-dialog input[type="number"] { width: 90px; }
 .token-artwork-dialog input[type="range"] { width: 100%; }
@@ -542,7 +580,7 @@ dialog.dh-sorcerer-dialog::backdrop { background: var(--black-99); }
 .dh .quick-entry button.small, .dh .quick-entry .inventory-controls button { min-height: 26px; padding: 3px 10px; font-size: 12px; line-height: 18px; border-radius: 5px; width: auto; }
 .dh .quick-entry .usage-counter { padding: 1px 7px; border-radius: 10px; background: var(--white-0d); font-size: 11px !important; white-space: nowrap; }
 .dh .quick-entry label, .dh .quick-entry .card-resource { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 12px; }
-.dh .quick-entry input[type="number"] { width: 52px; padding: 2px 6px; min-height: 24px; }
+.dh .quick-entry input[type="number"]:not(.stepper-value) { width: 52px; padding: 2px 6px; min-height: 24px; }
 .dh .quick-entry .weapon-profile { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 11.5px; }
 .dh .quick-entry .quick-entry, .dh .quick-entry .dspell { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 0 4px; padding: 2px 0 2px 10px; border: 0; border-left: 2px solid var(--border); border-radius: 0; background: transparent; }
 .dh .quick-entry .dspell .quick-description-toggle, .dh .quick-entry .quick-entry .quick-description-toggle { font-size: 12.5px; }
@@ -619,3 +657,8 @@ table.gear tr.pick.sel td.nm { color: var(--accent); }
   flex: 1;
 }
 .dh .pips[data-kind='companion Stress'] { display: grid; grid-template-columns: repeat(6, 14px); }
+/* The Effects tab's token condition toggles: a pill per condition with its token icon. */
+.dh .condition-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.dh .condition-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 12px 3px 4px; min-height: 30px; }
+.dh .condition-pill:not(:has(img)) { padding-left: 12px; }
+.dh .condition-pill img { width: 22px; height: 22px; }

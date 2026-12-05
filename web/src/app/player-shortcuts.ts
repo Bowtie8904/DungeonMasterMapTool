@@ -3,7 +3,7 @@ import type { SheetWindow } from '../daggerheart/window';
 import { isKey, keyOf } from '../keys';
 import type { Actor } from '../protocol';
 
-const MODAL = 'dialog[open], .dh-rolldlg-backdrop, .dh-wiz-backdrop, [role="dialog"][aria-modal="true"]';
+const MODAL = 'dialog[open]';
 
 /** A character sheet window as the shortcuts drive it. */
 type ShortcutWindow = Pick<SheetWindow, 'isOpen' | 'isMinimised' | 'setOpen' | 'toggleMinimised' | 'toggleQuickAccess' | 'closeQuickAccess'>;

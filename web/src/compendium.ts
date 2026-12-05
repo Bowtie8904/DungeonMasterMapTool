@@ -1,7 +1,7 @@
 import { el } from './core/dom';
 import { iconButton } from './icons';
 import { itemName } from './item-artwork';
-import { pickActor } from './actor-picker';
+import { pickActor, type ActorChoice } from './actor-picker';
 import { groupFeatures } from './daggerheart/feature-groups';
 import {
   ADDABLE, CompendiumEntry, CompendiumFile, CompendiumIndexItem, fetchCompendiumCategory, fetchCompendiumIndex, invalidateCompendium,
@@ -42,7 +42,7 @@ export function markdownBlock(text: string): HTMLElement {
 
 export interface CompendiumHost {
   /** Characters that can receive entries; empty hides the add button. */
-  actors: () => Array<{ id: string; name: string }>;
+  actors: () => ActorChoice[];
   request?: CompendiumFetch;
   /** Puts the entry on the actor's sheet; returns a description of the target or null. */
   add: (actorId: string, category: string, entry: CompendiumEntry) => string | null | Promise<string | null>;

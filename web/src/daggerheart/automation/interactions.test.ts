@@ -9,6 +9,7 @@ import { withTexts } from '../../test-support/automation-texts';
 import { runAndCommit, type CommitRequest } from './surfaces';
 import { type FakeElement, installFakeDom, openDialog, settle } from '../../test-support/fake-dom';
 import { sharedJoin, sharedText } from '../text-catalog';
+import { chosenLabels, findChoice, optionLabels, pickChoice } from '../../test-support/choice';
 import { trackCountText } from '../texts';
 
 /** The report line of the Rally cost: 1 Hope and `charge` Charge. */
@@ -16,11 +17,11 @@ const spent = (charge: number) => sharedText('report.spent', { cost: [trackCount
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-async function answer(body: FakeElement, title: string, act: (dialog: FakeElement) => void, button = sharedText('dialog.continue')): Promise<void> {
+async function answer(body: FakeElement, title: string, act: (dialog: FakeElement) => unknown, button = sharedText('dialog.continue')): Promise<void> {
   await settle();
   const dialog = openDialog(body, title);
   if (!dialog) throw new Error(`No open "${title}" dialog`);
-  act(dialog);
+  await act(dialog);
   await dialog.buttons(button)[0].click();
 }
 
@@ -29,23 +30,33 @@ describe('dialog interactions', () => {
     const { body } = installFakeDom();
     const ui = dialogInteractions({ title: 'Rally' });
     const choice = ui.choose!({ prompt: 'Pick a boon', options: [{ id: 'a', label: 'Ash' }, { id: 'b', label: 'Birch' }], min: 1, max: 1 });
-    await answer(body, 'Rally', dialog => {
-      expect(dialog.querySelectorAll('label').map(label => label.text())).toEqual(['Ash', 'Birch']);
-      dialog.querySelectorAll('input')[0].checked = false;
-      dialog.querySelectorAll('input')[1].checked = true;
+    await answer(body, 'Rally', async dialog => {
+      const picker = findChoice(dialog, 'Pick a boon')!;
+      expect([optionLabels(picker), chosenLabels(picker)]).toEqual([['Ash', 'Birch'], ['Ash']]);
+      await pickChoice(picker, 'Birch');
     });
     expect(await choice).toEqual(['b']);
 
     const targets = ui.selectTargets!({ prompt: 'Who?', candidates: [{ id: 'p1', name: 'Ava' }, { id: 'p2', name: 'Bo' }], min: 0, max: 2 });
-    await answer(body, 'Rally', dialog => { dialog.querySelectorAll('input').forEach(input => { input.checked = true; }); });
+    await answer(body, 'Rally', async dialog => {
+      const picker = findChoice(dialog, 'Who?')!;
+      expect([optionLabels(picker), chosenLabels(picker)]).toEqual([['Ava', 'Bo'], []]);
+      await pickChoice(picker, 'Ava');
+      await pickChoice(picker, 'Bo');
+    });
     expect(await targets).toEqual(['p1', 'p2']);
 
     const entities = ui.selectEntities!({ prompt: 'Which?', candidates: [{ id: 'e1', kind: 'token', name: 'Wisp' }], min: 1, max: 1 });
-    await answer(body, 'Rally', dialog => expect(dialog.querySelector('label')!.text()).toBe('Wisptoken'));
+    // An entity row shows its initial and name only; a single answer starts on the first candidate.
+    await answer(body, 'Rally', dialog => expect(findChoice(dialog, 'Which?')!.querySelector('.choice-person')!.text()).toBe('WWisp'));
     expect(await entities).toEqual(['e1']);
 
     const amount = ui.requestAmount!({ prompt: 'How much?', min: 0, max: 4 });
-    await answer(body, 'Rally', dialog => { dialog.querySelector('input')!.value = '4'; });
+    await answer(body, 'Rally', async dialog => {
+      const input = dialog.querySelector('input')!;
+      input.value = '4';
+      await input.dispatch('change');
+    });
     expect(await amount).toBe(4);
   });
 
@@ -70,7 +81,7 @@ describe('dialog interactions', () => {
     const pending = dialogInteractions({ title: 'Rally' }).requestRoll!({ trait: 'agility', attack: false, reaction: true });
     await settle();
     const notice = openDialog(body, 'Rally')!;
-    expect([notice.className, notice.querySelector('p')!.text()]).toEqual(['app-message-dialog', ROLL_REQUEST_UNAVAILABLE]);
+    expect([notice.className, notice.querySelector('p')!.text()]).toEqual(['modal app-message-dialog', ROLL_REQUEST_UNAVAILABLE]);
     await notice.buttons('OK')[0].click();
     expect(await pending).toBe(CANCELLED);
 
@@ -118,17 +129,17 @@ describe('runtime prompts through dialogs', () => {
     const ctx = sheetContext(c, { sources, interactions: dialogInteractions({ title: 'Rally' }) });
     const commit = vi.fn(async (_request: CommitRequest) => true);
     const outcome = runAndCommit(ctx, sources, source, rule, { actor: c.name }, commit);
-    await answer(body, 'Rally', dialog => {
-      expect(dialog.querySelector('legend')!.text()).toBe('Pick a boon');
-      dialog.querySelectorAll('input')[0].checked = false;
-      dialog.querySelectorAll('input')[1].checked = true;
+    await answer(body, 'Rally', async dialog => {
+      expect(dialog.querySelector('.choice-caption')!.text()).toBe('Pick a boon');
+      await pickChoice(findChoice(dialog, 'Pick a boon')!, 'Sure');
     });
-    await answer(body, 'Rally', dialog => {
+    await answer(body, 'Rally', async dialog => {
       const input = dialog.querySelector('input')!;
       expect([input.min, input.max]).toEqual(['1', '3']);
       input.value = '2';
+      await input.dispatch('change');
     });
-    await answer(body, 'Rally', dialog => expect(dialog.querySelectorAll('label').map(label => label.text())).toEqual(['Hero']));
+    await answer(body, 'Rally', dialog => expect(dialog.querySelectorAll('.choice-person b').map(label => label.text())).toEqual(['Hero']));
     const done = await outcome;
     expect(done.status).toBe('applied');
     const request = commit.mock.calls[0][0];

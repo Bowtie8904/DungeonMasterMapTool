@@ -1,6 +1,9 @@
 import { formatText } from '../core/util/text-template';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
-import { el } from '../core/dom';
+import { el, openDialog } from '../core/dom';
+import { choiceField } from '../core/choice';
+import { stepper, stepperField } from '../core/stepper';
+import { damageTypeChoice, gameChoice } from './game-choice';
 import { confirmDialog } from '../dialogs';
 import type { CharacterSheet } from './data';
 import type { FeatureRequest } from '../api';
@@ -9,7 +12,6 @@ import {
   AvailableMitigation, DamageInput, DamageType, severityText, applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText, quantityMax,
 } from './damage';
 import { mitigationClearsStress, mitigationScope, mitigationUses } from './damage-mitigation';
-import { isKey } from '../keys';
 
 /** The default recovery control (Hope or Stress) of a `recoveryChoice` option; a rule's `choose` declares its own. */
 const v1Recovery = () => ({ prompt: sharedText('damageDialog.v1Recovery.prompt'), ariaLabel: sharedText('damageDialog.v1Recovery.ariaLabel'),
@@ -24,20 +26,13 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     damage: initial?.damage ?? 0, type: initial?.type ?? 'physical', armor: false, armorCount: 1, selected: new Set(options.filter((m) => m.option.defaultOn).map((m) => m.id)),
     quantities: {}, rolls: {},
   };
-  const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
-  const dialog = el('div', { class: 'dh-rolldlg dh-damage-dlg dh-option-rolldlg', role: 'dialog' });
-  dialog.setAttribute('aria-label', sharedText('damageDialog.title'));
-  const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (e: KeyboardEvent) => { if (isKey(e, 'Escape')) close(); };
+  let dialog: HTMLDialogElement | undefined;
+  const close = () => dialog?.close();
 
-  const amount = el('input', { type: 'number', min: '0', step: '1', value: initial ? String(initial.damage) : '' }) as HTMLInputElement;
-  amount.addEventListener('input', () => { input.damage = Math.max(0, Math.floor(Number(amount.value) || 0)); draw(); });
-  const typeButtons = (['physical', 'magic'] as DamageType[]).map((t) => {
-    const b = el('button', { type: 'button', class: 'dh-adv-btn norm' }, sharedText(t === 'physical' ? 'damageDialog.type.physical' : 'damageDialog.type.magic'));
-    b.addEventListener('click', () => { input.type = t; draw(); });
-    return [t, b] as const;
-  });
-  const typeRow = el('div', { class: 'dh-dmg-type' }, ...typeButtons.map(([, b]) => b));
+  const amount = stepper({ value: input.damage, min: 0, max: Infinity, label: sharedText('damageDialog.amountLabel'), live: true,
+    onChange: value => { input.damage = value; draw(); } });
+  const type = choiceField(sharedText('damageDialog.typeLabel'),
+    damageTypeChoice(sharedText('damageDialog.typeLabel'), input.type, value => { input.type = value; draw(); }));
   const recoveryControls = el('div');
   const body = el('div', { class: 'dh-dmg-body dh-roll-options' });
   const preview = el('div', { class: 'dh-dmg-preview' });
@@ -70,7 +65,6 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   };
 
   function draw(): void {
-    for (const [t, b] of typeButtons) b.classList.toggle('on', input.type === t);
     const r = computeDamage(c, options, input);
     const free = Math.max(0, c.armorTrack.slots - c.armorTrack.on);
     body.replaceChildren();
@@ -79,14 +73,12 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     if (r.applied.some(m => m.option.recoveryChoice)) {
       // One selection serves every applied option that offers a recovery (`input.recovery`); a rule declares its options.
       const choice = r.applied.find(m => m.option.choice)?.option.choice ?? v1Recovery();
-      const recovery = el('select', { ariaLabel: choice.ariaLabel ?? choice.prompt },
-        ...choice.options.map(option => el('option', { value: option.id }, option.label)));
-      recovery.value = r.recovery ?? choice.options[0].id;
-      recovery.addEventListener('change', () => {
-        input.recovery = choice.options.some(option => option.id === recovery.value) ? recovery.value : choice.options[0].id;
-        draw();
-      });
-      recoveryControls.append(el('label', { class: 'dh-roll-field' }, choice.prompt, recovery));
+      const recovery = gameChoice({ label: choice.ariaLabel ?? choice.prompt, options: choice.options.map(option => ({ id: option.id, label: option.label })),
+        value: [r.recovery ?? choice.options[0].id], onChange: ([id]) => {
+          input.recovery = choice.options.some(option => option.id === id) ? id : choice.options[0].id;
+          draw();
+        } });
+      recoveryControls.append(choiceField(choice.prompt, recovery, 'dh-roll-field'));
     }
 
     // Base Armor Slot.
@@ -101,9 +93,9 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     const armorRow = el('div', { class: 'dh-roll-option-row' },
       el('label', { class: 'dh-roll-option' }, armorBox, armorText));
     if (r.anyArmor && input.armor) {
-      const count = el('input', { type: 'number', min: '1', max: String(Math.max(1, r.armorAllowed)), value: String(r.armorUsed || 1) }) as HTMLInputElement;
-      count.addEventListener('change', () => { input.armorCount = Math.max(1, Math.floor(Number(count.value) || 1)); draw(); });
-      armorRow.append(el('label', { class: 'dh-roll-option-control' }, el('span', {}, sharedText('damageDialog.armorSlotsLabel')), count));
+      const count = stepper({ value: r.armorUsed || 1, min: 1, max: Math.max(1, r.armorAllowed), label: sharedText('damageDialog.armorSlotsLabel'),
+        onChange: value => { input.armorCount = value; draw(); } });
+      armorRow.append(el('div', { class: 'dh-roll-option-control' }, el('span', {}, sharedText('damageDialog.armorSlotsLabel')), count.element));
     }
     body.append(armorRow);
 
@@ -136,11 +128,10 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
           el('label', { class: 'dh-roll-option' }, box, text));
         if (m.option.quantity && box.checked) {
           const max = Math.max(1, quantityMax(c, m.option));
-          const q = el('input', { type: 'number', min: '1', max: String(max), value: String(input.quantities![m.id] ?? 1) }) as HTMLInputElement;
           const prompt = m.option.quantityPrompt ?? sharedText('damageDialog.quantityPrompt');
-          q.title = prompt;
-          q.addEventListener('change', () => { input.quantities![m.id] = Math.min(max, Math.max(1, Math.floor(Number(q.value) || 1))); draw(); });
-          row.append(el('label', { class: 'dh-roll-option-control' }, el('span', {}, prompt), q));
+          const q = stepper({ value: input.quantities![m.id] ?? 1, min: 1, max, label: prompt,
+            onChange: value => { input.quantities![m.id] = value; draw(); } });
+          row.append(el('div', { class: 'dh-roll-option-control' }, el('span', {}, prompt), q.element));
         }
         set.append(row);
       }
@@ -225,21 +216,16 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   }
 
   const d = computeDamage(c, options, input);
-  dialog.append(
-    el('h4', {}, sharedText('damageDialog.title')),
+  dialog = openDialog({ class: 'dh dh-rolldlg dh-damage-dlg dh-option-rolldlg', title: sharedText('damageDialog.title'), heading: 'h4',
+    owner: host.ownerDocument, cancel, primary: apply, actions: [cancel, apply], body: [
     el('div', { class: 'muted' }, sharedText('damageDialog.thresholds', { major: d.major, severe: d.severe, massive: d.severe * 2 })),
-    el('label', {}, sharedText('damageDialog.amountLabel'), amount),
-    typeRow,
+    stepperField(sharedText('damageDialog.amountLabel'), amount),
+    type,
     recoveryControls,
     body,
     preview,
     error,
-    el('div', { class: 'acts' }, cancel, apply),
-  );
-  backdrop.append(dialog);
-  backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
-  document.addEventListener('keydown', onKey);
-  host.append(backdrop);
+  ] });
   draw();
   amount.focus();
 }

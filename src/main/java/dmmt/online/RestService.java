@@ -3,12 +3,14 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.automation.Rules;
 import dmmt.online.automation.SourceAutomation;
 import dmmt.online.text.TextCatalog;
 import dmmt.online.text.TextTemplates;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +27,8 @@ import java.util.stream.StreamSupport;
  */
 final class RestService extends SessionService {
     private static final List<String> REST_EVENTS = List.of("rest.started", "rest.move", "rest.completed", "rest.ended");
+    /** The core downtime moves a pick can aim at another character ({@code picks[].ally}). */
+    private static final List<String> ALLY_MOVES = List.of("tend", "repair", "tend-all", "repair-all");
     private static final List<String> FORAGED_ITEMS = List.of("foraged-food", "foraged-relic", "foraged-rune", "foraged-vial", "foraged-charm");
 
     RestService(ServerContext session) {
@@ -53,6 +57,9 @@ final class RestService extends SessionService {
                     ? TextCatalog.sharedText("rest.completed") : request.path("report").asText());
             // The operations the rest's v2 rules staged on other characters, applied to their saved sheets in this transaction.
             if (request.path("result").has("allies")) applyRestAllies(actor, before, next, request.path("result").path("allies"), changed, report);
+            // The core moves aimed at other characters, applied to their saved sheets after the rules' operations (which are
+            // checked against the saved sheets as the browser read them).
+            Set<Integer> allyDice = applyAllyMoves(actor, before, request, changed, report);
             // Rest modifiers and passives of loadout cards outside v2 automation are not
             // run: their v2 rest rules stage their changes on other characters (applyRestAllies above).
             ObjectNode message = chat().chatMessage(actor.getOwnerId(), actor.getName(), null, String.join("\n", report));
@@ -62,7 +69,7 @@ final class RestService extends SessionService {
                 // A v2 downtime action's restConfig forage.
                 for (String move : hostDowntimeMoves(key, card, "domain-cards", "forage", request.path("picks")).keySet()) {
                     long picks = StreamSupport.stream(request.path("picks").spliterator(), false)
-                            .filter(pick -> !pick.path("ally").asBoolean() && move.equals(pick.path("move").asText())).count();
+                            .filter(pick -> !aimedAtAlly(pick) && move.equals(pick.path("move").asText())).count();
                     if (picks > 1) throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageOnce"));
                     if (picks == 0) continue;
                     ensureForageCapacity(next, actor.getId());
@@ -90,7 +97,13 @@ final class RestService extends SessionService {
             }
             craftRecipeConsumables(before, next, request.path("picks"), report);
             message.put("text", String.join("\n", report));
-            if ("short".equals(kind) && request.path("result").path("dice").isArray()) message.set("restDice", request.path("result").path("dice"));
+            if ("short".equals(kind) && request.path("result").path("dice").isArray()) {
+                // The dice of moves aimed at other characters were applied here and are not offered for a reroll.
+                ArrayNode dice = MAPPER.createArrayNode();
+                for (int i = 0; i < request.path("result").path("dice").size(); i++)
+                    if (!allyDice.contains(i)) dice.add(request.path("result").path("dice").get(i));
+                message.set("restDice", dice);
+            }
             commits().commitFeatureSheets(changed, message, true);
             dice().sessionRolls.add(DiceService.rollKey(message.path("id").asLong(), message.path("ts").asLong()));
             for (var entry : changed.entrySet()) commits().sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
@@ -184,6 +197,95 @@ final class RestService extends SessionService {
         report.addAll(result.reports());
     }
 
+    /** The other character a pick aims its move at ({@code ally}, an actor ID), or null; a boolean {@code ally} names none. */
+    static String allyTarget(JsonNode pick) {
+        JsonNode ally = pick.path("ally");
+        return ally.isTextual() && !ally.asText().isBlank() ? ally.asText() : null;
+    }
+
+    /** Whether a pick is aimed at another character: an actor ID, or the boolean form of a report-only ally move. */
+    private static boolean aimedAtAlly(JsonNode pick) {
+        return pick.path("ally").asBoolean() || allyTarget(pick) != null;
+    }
+
+    /**
+     * The core downtime moves aimed at other characters ({@code picks[].ally}, an actor ID, with the browser's
+     * {@code result.allyMoves}): Tend to Wounds and Repair Armor clear what the move's recorded 1d4+Tier die and bonus ask
+     * ({@code amount}), the "all" moves every marked one, on the target's saved sheet, HP down to its healing floor. The target must
+     * be another active character with a saved sheet. Each move's report line is restated with what it cleared. Returns the
+     * indexes of the dice these moves used.
+     */
+    private Set<Integer> applyAllyMoves(Campaign.Actor actor, ObjectNode before, JsonNode request, Map<String, ObjectNode> changed,
+                                        List<String> report) throws IOException {
+        List<JsonNode> moves = new ArrayList<>();
+        request.path("result").path("allyMoves").forEach(moves::add);
+        Set<Integer> dice = new HashSet<>();
+        int tier = Rules.tier(before.path("level").asDouble(1));
+        for (JsonNode pick : request.path("picks")) {
+            String target = allyTarget(pick);
+            if (target == null) continue;
+            String move = pick.path("move").asText();
+            if (!ALLY_MOVES.contains(move)) throw new IllegalArgumentException("This downtime move cannot be aimed at another character.");
+            Campaign.Actor ally = campaign().actor(target);
+            if (target.equals(actor.getId()) || ally == null || ally.isDisabled() || !sheets().hasPlayerSheet(ally))
+                throw new IllegalArgumentException(TextCatalog.sharedText("rest.ally.unavailable"));
+            JsonNode entry = moves.stream().filter(item -> move.equals(item.path("move").asText()) && target.equals(item.path("target").asText()))
+                    .findFirst().orElseThrow(() -> new IllegalArgumentException("Invalid rest move on another character."));
+            moves.remove(entry);
+            ObjectNode sheet = changed.containsKey(target) ? changed.get(target) : sheets().storedSheet(target);
+            int cleared = switch (move) {
+                case "tend", "repair" -> {
+                    int amount = allyMoveAmount(request.path("result").path("dice"), entry, tier, dice);
+                    yield "tend".equals(move) ? DeathMoves.clearHp(sheet, amount) : clearArmor(sheet, amount);
+                }
+                case "tend-all" -> DeathMoves.clearHp(sheet, SheetTrack.HP.slots(sheet));
+                default -> clearArmor(sheet, SheetTrack.ARMOR.slots(sheet));
+            };
+            changed.put(target, sheet);
+            restateAllyLine(report, entry, cleared);
+        }
+        if (!moves.isEmpty()) throw new IllegalArgumentException("Invalid rest move on another character.");
+        return dice;
+    }
+
+    /** What a rolled move aimed at another character asks to clear: its die must be this rest's 1d4+Tier, used once. */
+    private static int allyMoveAmount(JsonNode dice, JsonNode entry, int tier, Set<Integer> used) {
+        JsonNode die = dice.path(entry.path("die").asInt(-1));
+        int value = die.path("value").asInt(-1);
+        if (!entry.path("die").isInt() || !die.isObject() || !("1d4+" + tier).equals(die.path("expression").asText())
+                || !die.path("value").isInt() || value < 1 + tier || value > 4 + tier || !used.add(entry.path("die").asInt())
+                || !entry.path("amount").isInt() || entry.path("amount").asInt() < 0 || entry.path("amount").asInt() > 100)
+            throw new IllegalArgumentException("Invalid downtime die.");
+        return entry.path("amount").asInt();
+    }
+
+    private static int clearArmor(ObjectNode sheet, int amount) {
+        if (!(sheet.path("armorTrack") instanceof ObjectNode armor)) return 0;
+        int cleared = Math.min(Math.max(0, amount), Math.max(0, armor.path("on").asInt()));
+        armor.put("on", armor.path("on").asInt() - cleared);
+        return cleared;
+    }
+
+    /**
+     * Restates the report line of a move aimed at another character ({@code line}, an index into the report's lines) from its
+     * {@code text} template with the amount it cleared; a line the report does not show (clipped) is added after it.
+     */
+    private static void restateAllyLine(List<String> report, JsonNode entry, int cleared) {
+        JsonNode text = entry.path("text");
+        if (!text.path("template").isTextual() || text.path("template").asText().length() > 1000 || !text.path("values").path("cleared").isTextual())
+            throw new IllegalArgumentException("Invalid rest move on another character.");
+        String template = text.path("template").asText();
+        String shown = TextTemplates.format(template, Map.of("cleared", text.path("values").path("cleared").asText()));
+        String applied = TextTemplates.format(template, Map.of("cleared", cleared));
+        String[] lines = report.get(0).split("\n", -1);
+        // The report's first two lines are its title and subtitle (formatRestReport).
+        int line = entry.path("line").asInt(-1) + 2;
+        if (entry.path("line").isInt() && line >= 2 && line < lines.length && lines[line].endsWith(shown)) {
+            lines[line] = lines[line].substring(0, lines[line].length() - shown.length()) + applied;
+            report.set(0, String.join("\n", lines));
+        } else report.add(applied);
+    }
+
     /** Whether {@code steps} (nested ones included) hold a step of {@code type} with a {@code target}. */
     private static boolean targetedStep(JsonNode steps, String type) {
         for (JsonNode step : steps) {
@@ -261,7 +363,7 @@ final class RestService extends SessionService {
                 if (craft.isBlank()) continue;
                 String move = crafted.getKey();
                 for (JsonNode pick : picks) {
-                    if (pick.path("ally").asBoolean() || !move.equals(pick.path("move").asText())) continue;
+                    if (aimedAtAlly(pick) || !move.equals(pick.path("move").asText())) continue;
                     JsonNode entry = consumableEntry(craft);
                     int carried = 0;
                     for (JsonNode item : next.path("inventory"))

@@ -1,3 +1,5 @@
+import { isKey } from '../keys';
+
 /** Creates an element with properties (`class` and `style` as text) and children. */
 export function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -23,16 +25,35 @@ export function button(text: string, onClick: () => unknown,
   return item;
 }
 
+/**
+ * Enables a control, or disables it for a reason. The control keeps its label: the reason becomes its tooltip and its
+ * accessible description, so the label never turns into the explanation. An enabled control shows `title`, its normal tooltip.
+ */
+export function setDisabledReason(control: HTMLButtonElement, reason: string | null | undefined, title = ''): void {
+  control.disabled = !!reason;
+  control.title = reason || title;
+  if (reason) control.setAttribute('aria-description', reason);
+  else control.removeAttribute('aria-description');
+}
+
+/** The label of the Cancel button of the app's generic dialogs (UI chrome; game dialogs use the shared `dialog.cancel` text). */
+export const CANCEL_LABEL = 'Cancel';
+
+/** A dialog's main action: a button, or a function returning the current one (for a dialog that redraws its buttons). */
+export type DialogPrimary = HTMLButtonElement | (() => HTMLButtonElement | null | undefined);
+
 export interface DialogOptions {
-  /** The heading text; no heading when unset (a form that brings its own). */
+  /** The heading text; no heading when unset (a form that brings its own). Also the accessible name when `ariaLabel` is unset. */
   title?: string;
   /** Content between the heading and the actions row. */
   body?: ReadonlyArray<Node | string>;
-  /** Controls of the actions row, in order; no row without them. */
+  /** Controls of the actions row, in order (Cancel before the main action); no row without them. */
   actions?: readonly Node[];
-  /** Class of the dialog element. */
+  /** Class of the dialog element, beside the shared `modal` class. */
   class: string;
-  /** The dialog's accessible name; none when unset. */
+  /** A dialog whose main content is a card picker: the wide size (`wide` class), with two card columns while it has room. */
+  wide?: boolean;
+  /** The dialog's accessible name; the title when unset. Set it for a dialog without a title. */
   ariaLabel?: string;
   /** Heading element; default `h3`. */
   heading?: 'h3' | 'h4';
@@ -42,20 +63,54 @@ export interface DialogOptions {
   owner?: Document;
   /** Returns focus to the element focused before the dialog opened, once it closed. */
   restoreFocus?: boolean;
-  /** Runs once the dialog closed and was removed. */
+  /**
+   * The main action. Enter clicks it while it is enabled, unless focus is in a textarea, a select, a button, a link, a
+   * contenteditable element or a form (a form submits on Enter itself).
+   */
+  primary?: DialogPrimary;
+  /**
+   * The Cancel button. Escape clicks it while it is enabled and does nothing while it is disabled (the dialog is busy).
+   * Without it Escape closes the dialog.
+   */
+  cancel?: HTMLButtonElement;
+  /** Runs once the dialog closed and was removed, whether by an action, Cancel or Escape. */
   onClose?: () => void;
 }
 
+/** Whether Enter on this element belongs to the element itself rather than to the dialog's main action. */
+function ownsEnter(target: EventTarget | null): boolean {
+  if (!target || typeof (target as Element).closest !== 'function') return false;
+  const element = target as HTMLElement;
+  return element.isContentEditable === true
+    || !!element.closest('textarea, select, button, a[href], form, [contenteditable]:not([contenteditable="false"])');
+}
+
 /**
- * Opens a modal `<dialog>` in the owner document's body: the heading, the body and the actions row. Closing it removes it,
+ * Opens a modal `<dialog>` in the owner document's body: the heading, the body and the actions row. Escape cancels (it clicks
+ * `cancel`, or closes the dialog), Enter runs `primary`, and a click on the backdrop does nothing. Closing it removes it,
  * restores focus if asked and runs `onClose`. Returns the open dialog, which the actions close.
  */
 export function openDialog(options: DialogOptions): HTMLDialogElement {
   const owner = options.owner ?? document;
   const previous = owner.activeElement;
-  const dialog = el('dialog', { class: options.class, ...options.ariaLabel !== undefined && { ariaLabel: options.ariaLabel } },
+  const name = options.ariaLabel ?? options.title;
+  const dialog = el('dialog', { class: `modal ${options.class}${options.wide ? ' wide' : ''}`, ...name !== undefined && { ariaLabel: name } },
     ...options.title !== undefined ? [el(options.heading ?? 'h3', {}, options.title)] : [], ...options.body ?? []);
   if (options.actions) dialog.append(el('div', { class: options.actionsClass ?? 'acts' }, ...options.actions));
+  const escape = () => {
+    if (!options.cancel) dialog.close();
+    else if (!options.cancel.disabled) options.cancel.click();
+  };
+  dialog.addEventListener('cancel', event => { event.preventDefault(); escape(); });
+  dialog.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing) return;
+    if (isKey(event, 'Escape')) { event.preventDefault(); escape(); return; }
+    if (!isKey(event, 'Enter') || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || ownsEnter(event.target)) return;
+    const main = typeof options.primary === 'function' ? options.primary() : options.primary;
+    if (!main || main.disabled || !dialog.contains(main)) return;
+    event.preventDefault();
+    main.click();
+  });
   dialog.addEventListener('close', () => {
     dialog.remove();
     if (options.restoreFocus && previous instanceof HTMLElement && previous.isConnected) previous.focus();

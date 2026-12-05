@@ -1,5 +1,6 @@
 import { bringToFront, makeDraggable, trackStacking } from './daggerheart/window';
 import { el } from './core/dom';
+import { closeButton } from './icons';
 import type { HandoutFile } from './protocol';
 import { isKey } from './keys';
 
@@ -88,7 +89,7 @@ export class HandoutsPanel {
     const win = el('section', { class: 'dh-win handout-win', ariaLabel: title });
     const bar = el('div', { class: 'dh-win-title' }, el('h2', {}, title),
       mk('\u2013', 'Minimise', () => win.classList.toggle('minimised')),
-      mk('\u2715', 'Close', () => { win.remove(); this.windows.delete(id); }));
+      closeButton(() => { win.remove(); this.windows.delete(id); }));
     const image = el('img', { class: 'handout-image', src: handoutUrl(id), alt: title, draggable: false });
     image.addEventListener('dblclick', () => image.classList.toggle('actual'));
     const failed = el('p', { class: 'muted hidden' }, 'This image is no longer available.');

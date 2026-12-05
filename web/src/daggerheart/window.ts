@@ -1,4 +1,5 @@
 import { el } from '../core/dom';
+import { closeButton } from '../icons';
 import { renderSheetView, SheetBus, SheetViewOptions } from './view';
 import { QuickAccessTray } from './quick-access-tray';
 
@@ -73,7 +74,7 @@ export class SheetWindow {
       el('div', { class: 'sheet-heading' }, label, editControl),
       mk('\u29C9', 'Pop out to a new browser window', () => { this.setOpen(false); onPopOut(); }),
       mk('\u2013', 'Minimise', () => this.toggleMinimised()),
-      mk('\u2715', 'Close', () => this.setOpen(false)),
+      closeButton(() => this.setOpen(false)),
     );
     this.title.addEventListener('dblclick', (e) => {
       if ((e.target as HTMLElement).closest('button, input, label, select, textarea, [role="switch"]')) return;
@@ -163,7 +164,7 @@ export class ToolWindow {
     const bar = el('div', { class: 'dh-win-title' }, el('h2', {}, title),
       ...(onPopOut ? [mk('\u29C9', 'Pop out to a new browser window', onPopOut)] : []),
       mk('\u2013', 'Minimise', () => this.element.classList.toggle('minimised')),
-      mk('\u2715', 'Close', () => this.setOpen(false)));
+      closeButton(() => this.setOpen(false)));
     this.element = el('section', { class: `dh-win ${HIDDEN} ${extraClass}`.trim(), ariaLabel: title }, bar, el('div', { class: 'dh-win-body' }, body));
     makeDraggable(this.element, bar);
     trackStacking(this.element);

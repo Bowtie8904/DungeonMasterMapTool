@@ -162,7 +162,7 @@ async function optionRows(automation: Automation, version: 1 | 2, apply: Apply) 
   await settle();
   await ui.root.querySelector('div.trait')!.click();
   await settle();
-  const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+  const dialog = body.querySelector('dialog.dh-roll-dialog')!;
   return { dialog, ui, rows: dialog.querySelectorAll('div.dh-roll-option-row').map(row => {
     const box = row.querySelector('input[type="checkbox"]')!;
     return { text: row.text(), disabled: box.disabled, checked: box.checked, message: row.querySelector('small.error')?.text() ?? null };

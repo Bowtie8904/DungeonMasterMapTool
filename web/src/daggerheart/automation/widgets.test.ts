@@ -9,7 +9,8 @@ import { actionReport, rollOptionViews, rollTriggerViews, sourceView } from './s
 import { runRule } from '../../automation/runtime';
 import { FakeElement, installFakeDom, openDialog } from '../../test-support/fake-dom';
 import { amountDialog, inlineMessage, optionRowText, reportView, resourceReadOnly, rollOptionRow, rollTriggerButton,
-  diceSelectionDialog, selectionDialog, sourceRow } from './widgets';
+  choiceDialog, diceSelectionDialog, selectionDialog, sourceRow } from './widgets';
+import { chosenLabels, findChoice, pickChoice } from '../../test-support/choice';
 import { sharedText } from '../text-catalog';
 import { noUsesLeftText, notEnoughTrackText, periodText, trackCountText } from '../texts';
 
@@ -208,28 +209,30 @@ describe('v2 dialogs and messages', () => {
     expect([message.className, message.role, message.text()]).toEqual(['error', 'alert', 'Could not use Burst']);
   });
 
-  it('selects one option with radio buttons and several with validated checkboxes', async () => {
+  it('selects one target with radio rows and several with validated checkbox rows', async () => {
     const { body } = installFakeDom();
     const items = [{ id: 'a', label: 'Ash' }, { id: 'b', label: 'Birch', detail: 'tree' }, { id: 'c', label: 'Cedar' }];
     const single = selectionDialog({ title: 'Pick', prompt: 'Choose one', items, min: 1, max: 1 });
     let dialog = openDialog(body, 'Pick')!;
-    expect(dialog.querySelector('legend')!.text()).toBe('Choose one');
-    expect(dialog.querySelectorAll('input').map(input => [input.type, input.checked])).toEqual([['radio', true], ['radio', false], ['radio', false]]);
-    dialog.querySelectorAll('input')[0].checked = false;
-    dialog.querySelectorAll('input')[1].checked = true;
+    let picker = findChoice(dialog, 'Choose one')!;
+    expect(dialog.querySelector('.choice-caption')!.text()).toBe('Choose one');
+    expect(picker.querySelectorAll('.choice-person').map(row => [row.getAttribute('role'), row.getAttribute('aria-checked')]))
+      .toEqual([['radio', 'true'], ['radio', 'false'], ['radio', 'false']]);
+    await pickChoice(picker, 'Birch');
     await dialog.buttons(sharedText('dialog.continue'))[0].click();
     expect(await single).toEqual(['b']);
     expect(openDialog(body)).toBeUndefined();
 
     const several = selectionDialog({ title: 'Pick', prompt: 'Choose two', items, min: 2, max: 2 });
     dialog = openDialog(body, 'Pick')!;
-    const inputs = dialog.querySelectorAll('input');
-    expect(inputs.map(input => input.type)).toEqual(['checkbox', 'checkbox', 'checkbox']);
-    inputs[0].checked = true;
+    picker = findChoice(dialog, 'Choose two')!;
+    expect(picker.querySelectorAll('.choice-person').map(row => row.getAttribute('role'))).toEqual(['checkbox', 'checkbox', 'checkbox']);
+    await pickChoice(picker, 'Ash');
     await dialog.buttons(sharedText('dialog.continue'))[0].click();
     expect(dialog.querySelector('[role="alert"]')!.text()).toBe(sharedText('widgets.select.count', { count: sharedText('widgets.count.exactly', { min: 2 }) }));
     expect(dialog.open).toBe(true);
-    inputs[2].checked = true;
+    await pickChoice(picker, 'Cedar');
+    expect(chosenLabels(picker)).toEqual(['Ash', 'Cedar']);
     await dialog.buttons(sharedText('dialog.continue'))[0].click();
     expect(await several).toEqual(['a', 'c']);
   });
@@ -247,19 +250,54 @@ describe('v2 dialogs and messages', () => {
     expect(await empty).toBeUndefined();
   });
 
-  it('accepts only whole amounts within the requested bounds', async () => {
+  it('answers a choice with the shared picker, enabling Continue only for a valid count', async () => {
+    const { body } = installFakeDom();
+    const items = [{ id: 'a', label: 'Ash' }, { id: 'b', label: 'Birch' }, { id: 'c', label: 'Cedar' }];
+    const single = choiceDialog({ title: 'Pick', prompt: 'Choose one', items, min: 1, max: 1 });
+    let dialog = openDialog(body, 'Pick')!;
+    let picker = findChoice(dialog, 'Choose one')!;
+    expect([dialog.querySelector('.choice-caption')!.text(), chosenLabels(picker)]).toEqual(['Choose one', ['Ash']]);
+    await pickChoice(picker, 'Birch');
+    await dialog.buttons(sharedText('dialog.continue'))[0].click();
+    expect(await single).toEqual(['b']);
+
+    const several = choiceDialog({ title: 'Pick', prompt: 'Choose two', items, min: 2, max: 2 });
+    dialog = openDialog(body, 'Pick')!;
+    picker = findChoice(dialog, 'Choose two')!;
+    const go = dialog.buttons(sharedText('dialog.continue'))[0];
+    expect([chosenLabels(picker), go.disabled]).toEqual([[], true]);
+    await pickChoice(picker, 'Cedar');
+    expect(go.disabled).toBe(true);
+    await pickChoice(picker, 'Ash');
+    expect(go.disabled).toBe(false);
+    await go.click();
+    expect(await several).toEqual(['a', 'c']);
+
+    const empty = choiceDialog({ title: 'Pick', prompt: 'Choose', items: [], min: 1, max: 1 });
+    dialog = openDialog(body, 'Pick')!;
+    expect([dialog.text().includes(sharedText('widgets.select.nothing')), dialog.buttons(sharedText('dialog.continue'))[0].disabled]).toEqual([true, true]);
+    await dialog.buttons(sharedText('dialog.cancel'))[0].click();
+    expect(await empty).toBeUndefined();
+  });
+
+  it('keeps the amount a whole number within the requested bounds', async () => {
     const { body } = installFakeDom();
     const amount = amountDialog({ title: 'Spend', prompt: 'How many tokens?', min: 1, max: 3 });
     const dialog = openDialog(body, 'Spend')!;
     const input = dialog.querySelector('input')!;
-    expect([input.value, input.min, input.max, input.ariaLabel]).toEqual(['1', '1', '3', 'How many tokens?']);
-    for (const value of ['4', '1.5', '']) {
-      input.value = value;
-      await dialog.buttons(sharedText('dialog.continue'))[0].click();
-      expect(dialog.querySelector('[role="alert"]')!.text()).toBe(sharedText('widgets.amount.range', { min: 1, max: 3 }));
+    expect([input.value, input.min, input.max, input.getAttribute('aria-label')]).toEqual(['1', '1', '3', 'How many tokens?']);
+    const named = (label: string) => dialog.querySelectorAll('button').find(button => button.getAttribute('aria-label') === label)!;
+    expect(named('Decrease How many tokens?').disabled).toBe(true);
+    // A typed amount is clamped to the bounds and snapped to a whole number; anything else reverts.
+    for (const [typed, shown] of [['4', '3'], ['1.4', '1'], ['', '1']]) {
+      input.value = typed;
+      await input.dispatch('change');
+      expect(input.value).toBe(shown);
     }
-    input.value = '3';
+    await named('Increase How many tokens?').click();
+    await named('Increase How many tokens?').click();
     await dialog.buttons(sharedText('dialog.continue'))[0].click();
+    expect(dialog.querySelector('[role="alert"]')!.text()).toBe('');
     expect(await amount).toBe(3);
     const cancelled = amountDialog({ title: 'Spend', prompt: 'How many?', min: 0, max: 0 });
     await openDialog(body)!.buttons(sharedText('dialog.cancel'))[0].click();

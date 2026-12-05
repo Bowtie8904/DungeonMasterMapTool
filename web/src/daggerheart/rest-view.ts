@@ -1,4 +1,7 @@
-import { el } from '../core/dom';
+import { el, openDialog } from '../core/dom';
+import { choiceField, choicePortrait, type ChoicePortrait } from '../core/choice';
+import { openMenu } from '../core/menu';
+import { characterChoice, characterOption, gameChoice, type CharacterIdentities, type CharacterIdentity } from './game-choice';
 import { sharedText } from './text-catalog';
 import type { CharacterSheet } from './data';
 import type { DiceRoll, RestKind } from './engine';
@@ -10,16 +13,18 @@ import {
 import { runRestRule, restChoices, restRuleId, restQuestions, findRestRule, restTargetQuestion, type RestQuestion } from './rest-rules';
 import type { ActorSnapshot } from '../automation/evaluate';
 import { loadAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
-import { isKey } from '../keys';
 
 /**
  * What the rest dialog needs for rest rules beyond the sheet: the other characters' host-linked copies (`actors`, by actor
- * ID, the resting character excluded) and `cast`, which runs and commits an action rule of a source as the sheet's button would (a
- * rest choice's `restConfig.cast`).
+ * ID, the resting character excluded), `cast`, which runs and commits an action rule of a source as the sheet's button would (a
+ * rest choice's `restConfig.cast`), and for the character pickers the resting character's actor ID (`self`) and the actors'
+ * portraits (`identities`).
  */
 export interface RestDialogAutomation {
   actors?: () => Record<string, ActorSnapshot>;
   cast?: (sourceKey: string, ruleId: string) => Promise<void>;
+  self?: string;
+  identities?: CharacterIdentities;
 }
 
 /** Downtime choices do not change the sheet until confirmation, including any host-backed casting. */
@@ -30,13 +35,12 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
   /** The other characters' host-linked copies the rest's rules may act on. */
   const others = () => v2?.actors?.() ?? {};
   const picks: RestPick[] = [];
-  const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
+  let dialog: HTMLDialogElement | undefined;
   const body = el('div', { class: 'dh-rest-body dh-roll-options' });
   const error = el('div', { class: 'error', role: 'alert' });
   const go = el('button', { class: 'primary', type: 'button' }, sharedText(kind === 'long' ? 'restDialog.go.long' : 'restDialog.go.short'));
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
-  const close = () => { backdrop.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (e: KeyboardEvent) => { if (isKey(e, 'Escape') && !pending) close(); };
+  const close = () => dialog?.close();
 
   const check = (label: string, get: () => boolean | undefined, set: (v: boolean) => void, disabled = false, description?: string): HTMLElement => {
     const input = el('input', { type: 'checkbox' });
@@ -90,7 +94,7 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       const select = el('select', {}, el('option', { value: '' }, sharedText('restDialog.none')), ...options);
       select.value = pick.move;
       select.addEventListener('change', () => {
-        pick.move = select.value; pick.ally = false; delete pick.choices;
+        pick.move = select.value; delete pick.ally; delete pick.choices;
         const move = slot.moves.find((m) => m.id === pick.move);
         if (move && !o.ancestries && readsCatalog(move.id)) {
           // A move that reads the ancestry catalog (`ancestries()`, `replaceAncestry`) asks its questions once it is loaded.
@@ -109,28 +113,19 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       for (const question of questions) {
         const answer = pick.choices?.[question.as] ?? [];
         const set = (ids: string[]) => { (pick.choices ??= {})[question.as] = ids; draw(); };
-        if (question.min === 1 && question.max === 1) {
-          const menu = el('select', { ariaLabel: question.prompt }, el('option', { value: '' }, sharedText('restDialog.choose')),
-            ...question.options.map(option => el('option', { value: option.id }, option.label)));
-          menu.value = answer[0] ?? '';
-          menu.addEventListener('change', () => set(menu.value ? [menu.value] : []));
-          mutagens.push(el('label', {}, question.prompt, menu));
-        } else {
-          mutagens.push(el('div', { class: 'muted' }, sharedText('restDialog.question', { prompt: question.prompt,
-            count: question.min === question.max ? question.min : sharedText('restDialog.range', { min: question.min, max: question.max }) })));
-          for (const option of question.options)
-            mutagens.push(check(option.label, () => answer.includes(option.id), selected => set(selected ? [...answer, option.id] : answer.filter(id => id !== option.id)),
-              !answer.includes(option.id) && answer.length >= question.max));
-        }
+        const single = question.min === 1 && question.max === 1;
+        const picker = gameChoice({ label: question.prompt, options: question.options, value: answer, max: Math.max(1, question.max),
+          min: single ? 1 : 0, placeholder: sharedText('restDialog.choose'), onChange: set });
+        mutagens.push(choiceField(single ? question.prompt : sharedText('restDialog.question', { prompt: question.prompt,
+          count: question.min === question.max ? question.min : sharedText('restDialog.range', { min: question.min, max: question.max }) }), picker));
       }
-      const ally = move?.ally ? (() => {
-        const t = el('select', {}, el('option', { value: 'self' }, sharedText('restDialog.target.self')),
-          el('option', { value: 'ally' }, sharedText('restDialog.target.ally')));
-        t.value = pick.ally ? 'ally' : 'self';
-        t.addEventListener('change', () => { pick.ally = t.value === 'ally'; draw(); });
-        return t;
-      })() : null;
-      return el('div', { class: 'dh-rest-slot' }, el('span', { class: 'muted' }, slot.label), select, ...(ally ? [ally] : []),
+      // Whom a move that can be aimed at another character is for: the resting character, or another party character the
+      // host tends or repairs in the rest's transaction.
+      const allies = move?.ally ? restTargets(others(), v2?.identities) : [];
+      if (pick.ally && !allies.some(ally => ally.id === pick.ally)) delete pick.ally;
+      const self: RestTarget = { id: '', name: c.name || sharedText('actor.unnamed'), identity: v2?.self ? v2.identities?.(v2.self) : undefined };
+      const target = move?.ally ? targetRow(self, allies, pick.ally, ally => { if (ally) pick.ally = ally; else delete pick.ally; draw(); }) : null;
+      return el('div', { class: 'dh-rest-slot' }, el('span', { class: 'muted' }, slot.label), select, ...(target ? [target] : []),
         ...(mutagens.length ? [el('div', { class: 'dh-mutagen-choices' }, ...mutagens)] : []));
     });
     const longInShort = kind === 'short' && canTakeLongMovesInShortRest(preview);
@@ -155,16 +150,9 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         if (question && passiveOn(preview, kind, o, p.id)) {
           const answer = o.targets?.[p.id] ?? [];
           const set = (ids: string[]) => { (o.targets ??= {})[p.id] = ids; draw(); };
-          if (question.max <= 1) {
-            const target = el('select', { ariaLabel: question.prompt }, el('option', { value: '' }, question.prompt),
-              ...question.candidates.map(actor => el('option', { value: actor.id }, actor.name)));
-            target.value = answer[0] ?? '';
-            target.addEventListener('change', () => set(target.value ? [target.value] : []));
-            return el('div', {}, toggle, target);
-          }
-          return el('div', {}, toggle, el('div', { class: 'muted' }, question.prompt), ...question.candidates.map(actor =>
-            check(actor.name, () => answer.includes(actor.id), selected => set(selected ? [...answer, actor.id] : answer.filter(id => id !== actor.id)),
-              !answer.includes(actor.id) && answer.length >= question.max)));
+          const picker = characterChoice({ label: question.prompt, value: answer, max: Math.max(1, question.max), min: 0, onChange: set,
+            options: question.candidates.map(actor => characterOption(actor, v2?.identities?.(actor.id))) });
+          return el('div', {}, toggle, choiceField(question.prompt, picker));
         }
         return toggle;
       }))] : []),
@@ -223,8 +211,8 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         // A downtime move whose consumable the host crafts or forages (restConfig craft, forage).
         || chosen.some(p => { const move = p.move.startsWith('act:') ? findRestRule(c, p.move.slice(4)) : undefined;
           return !!move && (!!move.config.forage || !!move.config.craft && !p.ally); })
-        // Rest rules that changed other characters, which the host applies in the rest's transaction.
-        || !!result.allies?.length;
+        // Rest rules that changed other characters, and core moves aimed at them, which the host applies in the rest's transaction.
+        || !!result.allies?.length || !!result.allyMoves?.length;
       // A changed ancestry is committed through the host's rest request, which refuses it visibly here.
       if (commit && restChangesAncestry(c, rest.sheet)) await commit(rest, sheet => buildRest(sheet).request);
       else if (commit && hostRest) await commit(rest, sheet => buildRest(sheet).request);
@@ -240,12 +228,48 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
     }
   });
   cancel.addEventListener('click', () => { if (!pending) close(); });
-  backdrop.addEventListener('click', (ev) => { if (!pending && ev.target === backdrop) close(); });
-  backdrop.append(el('div', { class: 'dh-rolldlg dh-restdlg dh-option-rolldlg' }, el('h4', {}, sharedText(kind === 'long' ? 'restDialog.title.long' : 'restDialog.title.short')), body, error, el('div', { class: 'acts' }, cancel, go)));
-  document.addEventListener('keydown', onKey);
-  host.ownerDocument.body.append(backdrop);
+  dialog = openDialog({ class: 'dh dh-rolldlg dh-restdlg dh-option-rolldlg', heading: 'h4',
+    title: sharedText(kind === 'long' ? 'restDialog.title.long' : 'restDialog.title.short'), owner: host.ownerDocument,
+    body: [body, error], actions: [cancel, go], cancel, primary: go });
   draw();
   go.focus();
+}
+
+/** A character a downtime move can be aimed at, as the target row shows it: its name and portrait only. */
+interface RestTarget { id: string; name: string; identity?: CharacterIdentity }
+
+/** The other characters a core move can be aimed at: those with a host-linked copy, by name. */
+function restTargets(actors: Readonly<Record<string, ActorSnapshot>>, identities?: CharacterIdentities): RestTarget[] {
+  return Object.values(actors).filter(actor => !actor.sheetless)
+    .map(actor => ({ id: actor.id, name: actor.name, identity: identities?.(actor.id) }));
+}
+
+const portraitOf = (target: RestTarget): ChoicePortrait =>
+  ({ ...target.identity?.image && { image: target.identity.image }, ...target.identity?.color && { color: target.identity.color } });
+
+/**
+ * The "For" row of a move that can be aimed at another character: a pill with the current target's portrait and name, which
+ * opens a menu of the resting character (first, marked as the player's own) and the other characters. `current` is the chosen
+ * other character's ID, undefined for the resting character; `onChange` receives the new one.
+ */
+function targetRow(self: RestTarget, allies: readonly RestTarget[], current: string | undefined, onChange: (ally: string | undefined) => void): HTMLElement {
+  const chosen = allies.find(ally => ally.id === current) ?? self;
+  const pill = el('button', { type: 'button', class: 'dh-rest-target-pill' }, choicePortrait(chosen.name, portraitOf(chosen)),
+    el('span', { class: 'dh-rest-target-name' }, chosen.name), el('span', { class: 'dh-rest-target-chevron', ariaHidden: 'true' }, '▾'));
+  pill.setAttribute('aria-haspopup', 'menu');
+  pill.setAttribute('aria-expanded', 'false');
+  pill.setAttribute('aria-label', sharedText('restDialog.target.aria', { name: chosen.name }));
+  let close: (() => void) | undefined;
+  pill.addEventListener('click', () => {
+    if (close) { close(); return; }
+    pill.setAttribute('aria-expanded', 'true');
+    const entry = (target: RestTarget, marker?: string) => ({ label: target.name, icon: choicePortrait(target.name, portraitOf(target)),
+      ...marker !== undefined && { marker }, current: target === chosen, choose: () => onChange(target === self ? undefined : target.id) });
+    close = openMenu(pill, [entry(self, sharedText('choice.you')), ...allies.map(ally => entry(ally))], {
+      class: 'dh-rest-target-menu', ariaLabel: sharedText('restDialog.target.menu'),
+      onClose: () => { close = undefined; pill.setAttribute('aria-expanded', 'false'); } });
+  });
+  return el('div', { class: 'dh-rest-target' }, el('span', { class: 'muted' }, sharedText('restDialog.target.for')), pill);
 }
 
 /** The answers with the ones that are no longer an available option dropped (an earlier answer can change a later question). */

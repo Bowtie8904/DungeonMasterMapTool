@@ -20,6 +20,10 @@ class Element {
   append(...children: Array<Element | string>): void { this.children.push(...children); }
   replaceChildren(...children: Array<Element | string>): void { this.children = children; }
   setAttribute(): void {}
+  removeAttribute(): void {}
+  showModal(): void {}
+  close(): void { void this.fire('close'); }
+  contains(): boolean { return true; }
   addEventListener(event: string, handler: () => unknown): void { this.listeners.set(event, handler); }
   focus(): void {}
   remove(): void { this.removed = true; }

@@ -119,7 +119,6 @@ canvas.map { width: 100%; height: 100%; display: block; min-width: 0; }
 }
 
 .condition-dialog {
-  width: min(410px, calc(100vw - 32px));
   padding: 20px;
   border: 1px solid var(--condition-menu-border);
   border-radius: 10px;
@@ -208,8 +207,6 @@ canvas.map { width: 100%; height: 100%; display: block; min-width: 0; }
   color: var(--condition-dialog-error-text);
 }
 
-.condition-dialog-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+.condition-dialog .acts {
+  margin-top: 4px;
 }

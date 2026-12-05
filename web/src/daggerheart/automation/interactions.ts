@@ -5,7 +5,8 @@ import { noticeDialog } from '../../dialogs';
 import { el } from '../../core/dom';
 import { CANCELLED, type ChatRollRequest, type DamageRequest, type Interactions, type NestedRuns, type RollRequest } from '../../automation/runtime';
 import type { CostPart, SheetCommit } from './surfaces';
-import { amountDialog, diceSelectionDialog, reportView, selectionDialog, summonDialog } from './widgets';
+import { amountDialog, choiceDialog, diceSelectionDialog, reportView, selectionDialog, summonDialog, type SelectionItem } from './widgets';
+import type { CharacterIdentities } from '../game-choice';
 import { formDialog } from '../druid-view';
 import { composeForm } from '../../automation/transform';
 
@@ -72,18 +73,21 @@ export interface DialogInteractionOptions {
   performBorrow?: (request: import('../../automation/runtime').BorrowRequest, title: string) => Promise<import('../../automation/runtime').BorrowChoice | undefined>;
   /** Cost and blocker of the running rule, handed to `performDamage`. */
   pending?: DamagePending;
+  /** The portrait, player colour and ownership of an actor by ID, which the target and entity pickers show. */
+  identities?: CharacterIdentities;
 }
 
 /** Runtime interactions shown as themed in-app dialogs. */
 export function dialogInteractions(options: DialogInteractionOptions): Interactions {
-  const select = async (prompt: string, items: { id: string; label: string; detail?: string }[], min: number, max: number) =>
+  const select = async (prompt: string, items: SelectionItem[], min: number, max: number) =>
     await selectionDialog({ title: options.title, prompt, items, min, max }) ?? CANCELLED;
+  const identity = (id: string) => options.identities?.(id);
   return {
-    choose: request => select(request.prompt, request.options, request.min, request.max),
-    selectTargets: request => select(request.prompt, request.candidates.map(item => ({ id: item.id, label: item.name })),
+    choose: async request => await choiceDialog({ title: options.title, prompt: request.prompt, items: request.options, min: request.min, max: request.max }) ?? CANCELLED,
+    selectTargets: request => select(request.prompt, request.candidates.map(item => ({ id: item.id, label: item.name, identity: identity(item.id) })),
       request.min, request.max),
-    selectEntities: request => select(request.prompt, request.candidates.map(item => ({ id: item.id, label: item.name, detail: item.kind })),
-      request.min, request.max),
+    selectEntities: request => select(request.prompt, request.candidates.map(item => ({ id: item.id, label: item.name, detail: item.kind,
+      identity: identity(item.id) })), request.min, request.max),
     selectDice: async request => await diceSelectionDialog({ title: options.title, ...request }) ?? CANCELLED,
     requestAmount: async request => await amountDialog({ title: options.title, ...request }) ?? CANCELLED,
     // The summon dialog, titled by the action.

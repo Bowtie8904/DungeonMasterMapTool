@@ -145,13 +145,10 @@ final class BoneValorRules {
             if (!before.path(field).equals(next.path(field))) throw new IllegalArgumentException("Resting cannot change character identity.");
         if (next.path("shortRestsInRow").asInt() != (shortRest ? before.path("shortRestsInRow").asInt() + 1 : 0))
             throw new IllegalArgumentException("This rest was already committed or its counter changed.");
+        // The same downtime move may be chosen twice (SRD); a short rest still allows at most one long-rest move.
         int longMoves = 0;
-        Set<String> picks = new HashSet<>();
         for (JsonNode pick : request.path("picks")) {
             String move = pick.path("move").asText();
-            if (move.isEmpty()) continue;
-            if (!picks.add(move.equals("prepare-group") ? "prepare" : move))
-                throw new IllegalArgumentException("Choose each downtime move only once.");
             if (List.of("tend-all", "stress-all", "repair-all", "project").contains(move)) longMoves++;
         }
         boolean recovery = false;

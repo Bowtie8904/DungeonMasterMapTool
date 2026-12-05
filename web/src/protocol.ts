@@ -197,6 +197,8 @@ export interface Actor {
   id: string;
   name: string;
   ownerId: string;
+  /** The owning player's colour (`#rrggbb`), whether or not that player is connected; missing for an actor without one. */
+  ownerColor?: string;
   artwork?: string;
   testingCharacter?: boolean;
   disabled?: boolean;

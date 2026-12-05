@@ -5,30 +5,8 @@ import { chooseForm } from './druid-view';
 import { emptyCharacter, tierOf } from './data';
 import { catalogFormSteps } from './druid';
 import { sharedPlural, sharedText } from './text-catalog';
-
-class Element {
-  ariaLabel = '';
-  value = '';
-  textContent = '';
-  checked = false;
-  children: Array<Element | string> = [];
-  listeners = new Map<string, () => void>();
-  constructor(readonly tag: string) {}
-  append(...children: Array<Element | string>): void {
-    this.children.push(...children);
-    if (this.tag === 'select' && !this.value) this.value = (this.children[0] as Element)?.value ?? '';
-  }
-  replaceChildren(...children: Array<Element | string>): void { this.children = []; this.append(...children); }
-  addEventListener(event: string, handler: () => void): void { this.listeners.set(event, handler); }
-  showModal(): void {}
-  close(): void { this.listeners.get('close')?.(); }
-  remove(): void {}
-  find(label: string): Element | undefined {
-    if (this.ariaLabel === label) return this;
-    return this.children.flatMap(child => typeof child === 'string' ? [] : child.find(label) ?? []).at(0);
-  }
-  text(): string { return this.textContent + this.children.map(x => typeof x === 'string' ? x : x.text()).join(''); }
-}
+import { installFakeDom, openDialog, type FakeElement } from '../test-support/fake-dom';
+import { choiceButtons, choiceLabel, chosenLabels, findChoice, optionLabels, pickChoice } from '../test-support/choice';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -41,46 +19,71 @@ describe('transformation form picker', () => {
   const setup = (level: number, evolution = false) => {
     const c = emptyCharacter('Shapechanger');
     c.level = level;
-    const body = new Element('body');
-    vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag) });
+    const { body } = installFakeDom();
     const submit = vi.fn();
     chooseForm({ forms, tier: tierOf(level), evolution, label: LABEL }, submit);
-    return { c, submit, dialog: body.children[0] as Element };
+    return { c, submit, dialog: openDialog(body)! };
   };
-  const categorySelect = (dialog: Element) => dialog.find(sharedText('formDialog.categoryAria', { label: LABEL }))!;
+  const categories = (dialog: FakeElement) => findChoice(dialog, sharedText('formDialog.categoryAria', { label: LABEL }))!;
 
-  it('only offers forms of the character tier and cancellation does not spend anything', () => {
+  it('only offers forms of the character tier as cards with their tier, stats and features, and cancellation does not spend anything', () => {
     const { c, submit, dialog } = setup(1);
-    const select = categorySelect(dialog);
-    expect(select.children.map(option => (option as Element).value)).toEqual(forms.filter(form => form.tier <= 1).map(form => form.name));
+    const picker = categories(dialog);
+    const tierOne = forms.filter(form => form.tier <= 1);
+    expect(optionLabels(picker)).toEqual(tierOne.map(form => form.name));
+    expect(chosenLabels(picker)).toEqual([tierOne[0].name]);
+    const ordinary = tierOne.find(form => form.trait && form.features?.length)!;
+    const card = choiceButtons(picker).find(button => choiceLabel(button) === ordinary.name)!;
+    expect(card.querySelectorAll('.card-chip').map(chip => chip.text())).toEqual([sharedText('formDialog.tier', { tier: ordinary.tier }),
+      `${ordinary.trait} ${sharedText('formDialog.chip.bonus', { bonus: ordinary.bonus })}`,
+      `${sharedText('formDialog.chip.evasion')} ${sharedText('formDialog.chip.bonus', { bonus: ordinary.evasion })}`,
+      sharedText('formDialog.chip.attack', { range: ordinary.range ?? sharedText('formDialog.meleeRange'), damage: ordinary.damage })]);
+    expect(card.querySelectorAll('.card-chip-value').map(value => value.text())).toEqual([sharedText('formDialog.chip.bonus', { bonus: ordinary.bonus }),
+      sharedText('formDialog.chip.bonus', { bonus: ordinary.evasion })]);
+    const features = card.querySelectorAll('.card-feature');
+    expect(features.map(feature => feature.querySelector('.card-feature-name')!.text())).toEqual(ordinary.features!.map(feature => feature.name));
+    expect(features[0].querySelector('.card-feature-text')!.text()).toBe(ordinary.features![0].text);
+    if (ordinary.examples) expect(card.querySelector('.card-subtitle')!.text()).toBe(ordinary.examples);
+    if (ordinary.advantages?.length) {
+      expect(card.querySelector('.card-heading')!.text()).toBe(sharedText('formDialog.advantagesHeading'));
+      expect(card.querySelectorAll('.card-pill').map(pill => pill.text())).toEqual(ordinary.advantages);
+    }
+    expect(dialog.classList.contains('wide')).toBe(true);
     const before = JSON.stringify(c);
-    dialog.listeners.get('close')?.();
+    dialog.close();
     expect(submit).not.toHaveBeenCalled();
     expect(JSON.stringify(c)).toBe(before);
   });
 
-  it('collects an explicit Evolution trait and the evolved form\'s base', () => {
+  it('collects an explicit Evolution trait and the evolved form base', async () => {
     const { submit, dialog } = setup(8, true);
-    const category = categorySelect(dialog);
-    category.value = 'Test Greater Evolved Form'; category.listeners.get('change')!();
-    const base = dialog.find(sharedText('formDialog.baseCategory'))!;
-    expect(base.children.map(option => (option as Element).value)).toEqual(ordinary(byName('Test Greater Evolved Form').evolved!.maxTier));
-    base.value = 'Test Winged Form';
-    dialog.find(sharedText('formDialog.traitAria'))!.value = 'Knowledge';
-    const go = dialog.children.find(x => x instanceof Element && x.tag === 'div' && x.text().includes(sharedText('formDialog.transform'))) as Element;
-    (go.children[1] as Element).listeners.get('click')!();
+    await pickChoice(categories(dialog), 'Test Greater Evolved Form');
+    const base = findChoice(dialog, sharedText('formDialog.baseCategory'))!;
+    expect(optionLabels(base)).toEqual(ordinary(byName('Test Greater Evolved Form').evolved!.maxTier));
+    await pickChoice(base, 'Test Winged Form');
+    const trait = findChoice(dialog, sharedText('formDialog.traitAria'))!;
+    expect(trait.querySelector('.choice-seg')).not.toBeNull();
+    await pickChoice(trait, 'Knowledge');
+    await dialog.buttons(sharedText('formDialog.transform'))[0].click();
     expect(submit).toHaveBeenCalledWith({ form: 'Test Greater Evolved Form', base: 'Test Winged Form', trait: 'Knowledge' });
   });
 
-  it('offers a hybrid only ordinary forms up to its maxTier as parts', () => {
-    const { dialog } = setup(8);
-    const category = categorySelect(dialog);
-    category.value = 'Test Greater Hybrid Form'; category.listeners.get('change')!();
+  it('offers a hybrid only ordinary forms up to its maxTier as parts', async () => {
+    const { submit, dialog } = setup(8);
+    await pickChoice(categories(dialog), 'Test Greater Hybrid Form');
     const hybrid = byName('Test Greater Hybrid Form').hybrid!;
-    const details = dialog.children[2] as Element;
-    expect(details.text()).toContain(sharedPlural('formDialog.chooseCategories', hybrid.count, { count: hybrid.count, stress: hybrid.stress }));
-    for (const name of ordinary(hybrid.maxTier)) expect(details.text()).toContain(name);
-    expect(details.text()).not.toContain('Test Evolved Form');
-    expect(details.text()).not.toContain('Test Hybrid Form');
+    const parts = findChoice(dialog, sharedPlural('formDialog.chooseCategories', hybrid.count, { count: hybrid.count, stress: hybrid.stress }))!;
+    expect(optionLabels(parts)).toEqual(ordinary(hybrid.maxTier));
+    expect(optionLabels(parts)).not.toContain('Test Evolved Form');
+    expect(optionLabels(parts)).not.toContain('Test Hybrid Form');
+    const [first, second] = ordinary(hybrid.maxTier);
+    await pickChoice(parts, first);
+    await pickChoice(parts, second);
+    const features = findChoice(dialog, sharedPlural('formDialog.chooseFeatures', hybrid.features, { count: hybrid.features }))!;
+    const offered = optionLabels(features);
+    expect(offered.length).toBeGreaterThan(0);
+    await pickChoice(features, offered[0]);
+    await dialog.buttons(sharedText('formDialog.transform'))[0].click();
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({ form: 'Test Greater Hybrid Form', categories: [first, second], features: [offered[0]] }));
   });
 });

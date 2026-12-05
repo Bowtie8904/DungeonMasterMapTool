@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testEntry } from '../test-support/test-catalogs';
 import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
+import { choiceButtons, chosenLabels, findChoice, pickChoice } from '../test-support/choice';
 import { AUTOMATION_STATE_VERSION } from './automation-state';
 import type { CompendiumEntry } from './compendium';
 import { emptyCharacter, type CharacterSheet } from './data';
@@ -43,7 +44,8 @@ function render(c: CharacterSheet, options: { readOnly?: boolean; commit?: (requ
 async function traitSelect(root: FakeElement): Promise<FakeElement> {
   await settle();
   await root.buttons(sharedText('sheet.tab.equipment'))[0].click();
-  return root.querySelectorAll('select').find(item => item.ariaLabel === `${WEAPON} trait`)!;
+  // The trait choice is the shared picker (segmented buttons of the six traits).
+  return findChoice(root, `${WEAPON} trait`)!;
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -61,9 +63,8 @@ describe('trait choice of a source-granted weapon', () => {
     const c = granted();
     const { root, commit } = render(c);
     const select = await traitSelect(root);
-    expect([select.value, select.disabled]).toEqual([HIGHEST, false]);
-    select.value = OTHER;
-    await select.dispatch('change');
+    expect([chosenLabels(select), choiceButtons(select).some(button => button.disabled)]).toEqual([[HIGHEST], false]);
+    await pickChoice(select, OTHER);
     await settle();
     expect(commit).toHaveBeenCalledOnce();
     const request = commit.mock.calls[0][0];
@@ -78,7 +79,7 @@ describe('trait choice of a source-granted weapon', () => {
   it('is disabled on a read-only sheet', async () => {
     installFakeDom();
     const { root } = render(granted(), { readOnly: true });
-    expect((await traitSelect(root)).disabled).toBe(true);
+    expect(choiceButtons(await traitSelect(root)).every(button => button.disabled)).toBe(true);
   });
 
   it('tells the player when the granting feature changed before the choice was saved', async () => {
@@ -88,8 +89,7 @@ describe('trait choice of a source-granted weapon', () => {
     const select = await traitSelect(root);
     // The feature is replaced (a new automation object) after the row was drawn.
     c.features[0] = structuredClone(c.features[0]);
-    select.value = OTHER;
-    await select.dispatch('change');
+    await pickChoice(select, OTHER);
     await settle();
     expect(commit).not.toHaveBeenCalled();
     expect(openDialog(body)!.text()).toContain(sharedText('v2sheet.sourceChanged'));
@@ -100,8 +100,7 @@ describe('trait choice of a source-granted weapon', () => {
     const c = granted();
     const { root } = render(c, { commit: async () => { throw new Error('Host unavailable'); } });
     const select = await traitSelect(root);
-    select.value = OTHER;
-    await select.dispatch('change');
+    await pickChoice(select, OTHER);
     await settle();
     expect(openDialog(body)!.text()).toContain('Host unavailable');
   });

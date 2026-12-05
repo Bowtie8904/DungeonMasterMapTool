@@ -3,6 +3,8 @@ import type { Actor } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
 import type { RollRequest } from './sheet/sheet-bus';
 import { sharedText } from './text-catalog';
+import { choiceField } from '../core/choice';
+import { characterChoice, characterOption, gameChoice, type CharacterIdentities } from './game-choice';
 
 export interface HelpAllyRequest { die?: AdvantageDie; description?: string }
 /** The host callback's optional help choice; the sheet never passes one. */
@@ -63,18 +65,24 @@ export function addHelperDice(c: CharacterSheet, request: RollRequest, dice: rea
   request.advantagePool = { labels, sourceKeys };
 }
 
+/**
+ * Opens the Help an Ally dialog of the helper `c`: the ally as a character picker of `actors` (shown with `identities`), the help
+ * feature, and the help die it grants.
+ */
 export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () => Actor[],
   send: (targetActorId: string, help: HelpAllyRequest, choice?: HelpAllyChoice) => Promise<void>,
-  initial?: HelpAllyChoice | Pick<HelpChoice, 'source' | 'rule'>, v2?: HelpAllyAutomation): void {
+  initial?: HelpAllyChoice | Pick<HelpChoice, 'source' | 'rule'>, v2?: HelpAllyAutomation, identities?: CharacterIdentities): void {
   const choices: HelpChoice[] = [...v2?.choices ?? []];
   // The dialog's game texts are shared texts (help.*).
   const optionText = (choice: HelpChoice) => choice.cost ? sharedText('help.choice', { name: choice.name, label: choice.label, cost: choice.cost })
     : sharedText('help.choiceFree', { name: choice.name, label: choice.label });
-  const mode = el('select', { class: 'dh-help-feature', ariaLabel: sharedText('help.dialog.featureAria') }, el('option', { value: '' }, sharedText('help.standardOption')),
-    ...choices.map((choice, i) => el('option', { value: String(i) }, optionText(choice))));
-  if (initial && 'rule' in initial) mode.value = String(choices.findIndex(choice => choice.source === initial.source && choice.rule === initial.rule));
-  const target = el('select', { ariaLabel: sharedText('help.dialog.allyAria'), required: true }, el('option', { value: '' }, sharedText('help.dialog.chooseAlly')),
-    ...actors().map(actor => el('option', { value: actor.id }, actor.name)));
+  const noHope = c.hope.on < 1 ? sharedText('help.blocked.noHope') : undefined;
+  const mode = gameChoice({ label: sharedText('help.dialog.featureAria'), onChange: () => refresh(),
+    options: [{ id: '', label: sharedText('help.standardOption'), ...noHope && { disabled: noHope } },
+      ...choices.map((choice, i) => ({ id: String(i), label: optionText(choice), ...choice.blocker && { disabled: choice.blocker } }))],
+    value: [initial && 'rule' in initial ? String(choices.findIndex(choice => choice.source === initial.source && choice.rule === initial.rule)) : ''] });
+  const target = characterChoice({ label: sharedText('help.dialog.allyAria'),
+    options: actors().map(actor => characterOption(actor, identities?.(actor.id))) });
   const guidance = el('p', { class: 'muted' });
   const error = el('div', { class: 'error', role: 'alert' });
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
@@ -89,7 +97,6 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
     error.textContent = blocked ?? '';
     go.disabled = !!blocked || !actors().length;
   };
-  mode.addEventListener('change', refresh);
   cancel.addEventListener('click', () => dialog.close());
   go.addEventListener('click', async () => {
     if (pending) return;
@@ -107,10 +114,9 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
     finally { pending = false; go.disabled = cancel.disabled = mode.disabled = target.disabled = false; }
   });
   const dialog = openDialog({ class: 'dh dh-rolldlg', ariaLabel: sharedText('help.dialog.title'), owner: host.ownerDocument, heading: 'h4',
-    title: sharedText('help.dialog.title'), body: [el('label', {}, sharedText('help.dialog.allyLabel'), target),
-      el('label', { class: 'dh-help-feature-field' }, sharedText('help.dialog.featureLabel'), mode), guidance, error],
-    actions: [cancel, go] });
-  dialog.addEventListener('cancel', event => { if (pending) event.preventDefault(); });
+    title: sharedText('help.dialog.title'), body: [choiceField(sharedText('help.dialog.allyLabel'), target),
+      choiceField(sharedText('help.dialog.featureLabel'), mode), guidance, error],
+    actions: [cancel, go], cancel, primary: go });
   refresh();
   target.focus();
 }

@@ -1,7 +1,7 @@
 // Buttons shown under a roll in the chat, only to the player who rolled it, in three groups:
 // roll results (Hope, weapon and feature damage), effects of the feature that made the roll, and other features' roll triggers.
 
-import { el } from '../core/dom';
+import { el, setDisabledReason } from '../core/dom';
 import { currentSession } from '../core/session';
 import { sharedText } from './text-catalog';
 import { actionPreview } from '../chat';
@@ -173,9 +173,8 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
           }
           const button = el('button', { type: 'button', class: 'small' },
             actionButtonText(benefit.texts.chatButton, { source: sheet.character.name, label: benefit.label, actor: sheet.character.name }, ''));
-          const blocker = claim.blocker;
-          button.disabled = pending || !!blocker;
-          if (blocker) button.title = blocker;
+          setDisabledReason(button, claim.blocker);
+          if (pending) button.disabled = true;
           button.addEventListener('click', async () => {
             if (pending) return;
             pending = true;
@@ -248,8 +247,7 @@ function chatFollowUpButtons(m: ChatMessage, host: RollButtonHost): HTMLElement 
     const followUp = await sheet?.bus.chatFollowUp?.(action.source, action.rule);
     if (!followUp) return;
     const button = el('button', { type: 'button', class: 'small primary' }, followUp.text);
-    button.disabled = !!followUp.blocker;
-    button.title = followUp.blocker ?? '';
+    setDisabledReason(button, followUp.blocker);
     button.addEventListener('click', () => {
       void followUp.run().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message));
     });
@@ -362,14 +360,12 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
       for (const reaction of await sheet.bus.allyDamageReactions?.() ?? []) {
         const used = `${m.id}:${m.ts}:${id}:${reaction.key}`;
         const button = el('button', { type: 'button', class: 'small' }, reaction.text);
-        button.disabled = !!reaction.blocker || usedAllyReactions.has(used);
-        button.title = usedAllyReactions.has(used) ? sharedText('rollButtons.allyReactionUsed')
-          : reaction.blocker ?? sharedText('rollButtons.allyReactionHint');
+        setDisabledReason(button, usedAllyReactions.has(used) ? sharedText('rollButtons.allyReactionUsed') : reaction.blocker,
+          sharedText('rollButtons.allyReactionHint'));
         button.addEventListener('click', () => {
           if (usedAllyReactions.has(used)) return;
           usedAllyReactions.add(used);
-          button.disabled = true;
-          button.title = sharedText('rollButtons.allyReactionUsed');
+          setDisabledReason(button, sharedText('rollButtons.allyReactionUsed'));
           void reaction.run().then(message => { if (message) host.toast(message); }, (e: Error) => {
             // A run that failed outright (nothing posted) may be tried again.
             usedAllyReactions.delete(used);

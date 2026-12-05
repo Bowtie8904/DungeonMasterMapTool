@@ -95,7 +95,7 @@ describe('transformation page buttons', () => {
     const ui = await page(await transformed('Test Swift Form'));
     await ui.root.querySelector('div.slot')!.buttons().find(button => button.text().startsWith(sharedText('sheet.equip.attack', { modifier: '' })))!.click();
     await settle();
-    const dialog = ui.body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = ui.body.querySelector('dialog.dh-roll-dialog')!;
     expect(dialog).toBeTruthy();
     await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
@@ -109,7 +109,7 @@ describe('transformation page buttons', () => {
     const ui = await page(await transformed('Test Swift Form'));
     await ui.root.querySelector('div.slot')!.querySelector('button.weapon-damage')!.click();
     await settle();
-    const dialog = ui.body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = ui.body.querySelector('dialog.dh-roll-dialog')!;
     expect(dialog).toBeTruthy();
     await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();

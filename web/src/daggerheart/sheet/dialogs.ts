@@ -33,7 +33,7 @@ export class SheetDialogs {
       const message = await runHelpAlly(c, v2, selected, target);
       if (message) throw new Error(message);
       this.sheet.render();
-    } });
+    } }, opts.identities);
     // A sheet without automation sources opens the dialog at once.
     if (!sheetSources(c).sources.length) { open([], 0); return Promise.resolve(); }
     return Promise.all([helpChoices(c, v2), largestHelpDie(c, v2)]).then(([choices, die]) => open(choices, die));

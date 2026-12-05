@@ -365,6 +365,11 @@ public final class OnlineStateBuilder {
         node.put("id", actor.getId());
         node.put("name", actor.getName());
         node.put("ownerId", actor.getOwnerId() == null ? "" : actor.getOwnerId());
+        // The owning player's colour, which the character pickers show whether or not that player is connected.
+        Campaign.Player owner = campaign.player(actor.getOwnerId());
+        if (owner != null && owner.getColor() != null && !owner.getColor().isBlank()) {
+            node.put("ownerColor", owner.getColor());
+        }
         node.put("disabled", actor.isDisabled());
         node.put("testingCharacter", actor.isTestingCharacter());
         String art = artworkUrl(actor, campaign, assets);

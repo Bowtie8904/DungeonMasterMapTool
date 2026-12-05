@@ -44,7 +44,7 @@ function render(c: CharacterSheet) {
   return { bus, rolls, commit, root };
 }
 
-const backdrop = (body: FakeElement) => body.querySelector('div.dh-rolldlg-backdrop')!;
+const backdrop = (body: FakeElement) => body.querySelector('dialog.dh-roll-dialog')!;
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -134,7 +134,7 @@ describe('resource rolls', () => {
     const dialog = body.querySelectorAll('dialog').find(item => item.open)!;
     const amount = dialog.querySelector('input')!;
     amount.value = '2';
-    await amount.dispatch('input');
+    await amount.dispatch('change');
     await dialog.buttons().find(button => button.text().startsWith(submit))!.click();
     await settle();
     expect(ui.rolls).toHaveLength(1);

@@ -34,7 +34,7 @@ describe('shared interface accents', () => {
 
   it('uses the interaction accent throughout creation, advancement and sheet controls', () => {
     for (const selector of [
-      '.dh-wiz-backdrop .dh-wiz', '.dh-wiz-head h2, .dh-wiz-head h3',
+      'dialog.modal.dh-wiz', '.dh-wiz-head h2, .dh-wiz-head h3',
       '.dh-wiz-progress span.now', '.dh-wiz-sec > h4', '.dh .cho .tag',
       '.dh .cho.sel', '.dh .cho.sel > b', '.dh .side h4', '.dh .side-feat h5',
       '.dh .chip.on', '.trait-tile .tt-val', '.trait-tile .seg button.on',
@@ -52,7 +52,7 @@ describe('shared interface accents', () => {
       expect(declarations, selector).not.toContain('--hope');
       expect(declarations, selector).not.toContain('#f5b942');
     }
-    expect(rule(sheet, '.dh-wiz-backdrop .dh-wiz')).toContain('border-top: 3px solid var(--accent)');
+    expect(rule(sheet, 'dialog.modal.dh-wiz')).toContain('border-top: 3px solid var(--accent)');
     expect(rule(sheet, '.dh-wiz-head')).toContain('background: linear-gradient(90deg, var(--accent-soft)');
     expect(rule(sheet, '.dh-wiz-side')).toContain('border-left: 1px solid var(--accent-border)');
     expect(rule(sheet, '.dh > .stat-tooltip')).toContain('border-left: 3px solid var(--accent)');

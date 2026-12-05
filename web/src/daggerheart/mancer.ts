@@ -2,8 +2,9 @@
 
 import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
 import { signed } from '../core/util/format';
-import { el } from '../core/dom';
-import { noticeDialog } from '../dialogs';
+import { el, openDialog } from '../core/dom';
+import { closeButton } from '../icons';
+import { confirmDialog, noticeDialog } from '../dialogs';
 import { Advancement, AdvancementType, CharacterSheet, CompanionChoices, CompanionTraining, CreationChoices, LevelUpRecord, RangerCompanion, TRAIT_ACTIONS, TRAIT_ORDER, TraitName, tierOf } from './data';
 import { CompendiumEntry } from './compendium';
 import { additionalBackgroundFields, backgroundFields, backgroundValue } from './background';
@@ -20,7 +21,7 @@ import { sharedPlural, sharedText } from './text-catalog';
 import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionEntitlements, companionRules, companionTrainingProblems, emptyCompanionChoices } from './companion';
 import type { CompanionRules } from './companion';
 import { companionLevelUpCount, creationCompanionRules } from './rules';
-import { isAnyKey, isKey } from '../keys';
+import { isAnyKey } from '../keys';
 import {
   ADVANCEMENT_TYPES, MAX_LEVEL, RulesData, STAGES, TRAIT_VALUES, achievementsAt, advancementCost, advancementLeft, applyLevelUp, buildCharacter,
   classEntries, creationAllowances, creationCardProblems, creationExperienceProblems, creationProblems, emptyChoices, experienceProblems, findClass, guideFor, levelUpCards, levelUpProblems, loadRulesData, setTransformation, shortSubclass,
@@ -44,6 +45,11 @@ interface WizardOptions {
   steps: () => Step[];
   finishLabel: string;
   onFinish: () => void;
+  /**
+   * The confirmation shown when the player closes the wizard (X or Escape) after making a choice in it; without it the
+   * wizard closes at once.
+   */
+  discard?: { title: string };
 }
 
 const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
@@ -52,14 +58,30 @@ const clip = (s: string | undefined, n = 150) => ((s ?? '').replace(/\*\*|_/g, '
 let sidePanel: { show: (n: Node | null) => void } | null = null;
 
 function runWizard(o: WizardOptions): void {
-  const backdrop = el('div', { class: 'dh dh-wiz-backdrop' });
-  const box = el('div', { class: 'dh-wiz', role: 'dialog' });
-  backdrop.append(box);
   let index = 0;
   let shownKey = '';
-  const close = () => { backdrop.remove(); sidePanel = null; document.removeEventListener('keydown', onKey); };
-  const onKey = (e: KeyboardEvent) => { if (isKey(e, 'Escape')) close(); };
-  document.addEventListener('keydown', onKey);
+  /** The current step's Next (or finish) button, the wizard's main action. */
+  let current: HTMLButtonElement | undefined;
+  /** Whether the player changed a choice since the wizard opened (a step reported a change after it was drawn). */
+  let chosen = false;
+  let asking = false;
+  const owner = o.host.ownerDocument;
+  const requestClose = async () => {
+    if (asking) return;
+    if (o.discard && chosen) {
+      asking = true;
+      const discard = await confirmDialog(sharedText('mancer.discard.text'), o.discard.title, sharedText('mancer.discard.confirm'),
+        { danger: true, cancelLabel: sharedText('mancer.discard.keep'), owner });
+      asking = false;
+      if (!discard) return;
+    }
+    close();
+  };
+  const x = closeButton(() => { void requestClose(); });
+  x.classList.add('dh-wiz-x');
+  const box = openDialog({ class: 'dh dh-wiz', ariaLabel: o.heading, owner, primary: () => current, cancel: x,
+    onClose: () => { sidePanel = null; } });
+  const close = () => box.close();
 
   const draw = () => {
     const previous = box.querySelector('.dh-wiz-body');
@@ -69,8 +91,6 @@ function runWizard(o: WizardOptions): void {
     const keepScroll = step.key === shownKey && previous ? previous.scrollTop : 0;
     shownKey = step.key;
     const last = index === steps.length - 1;
-    const x = el('button', { class: 'dh-wiz-x', type: 'button', title: 'Close (your choices are kept only when you finish)' }, 'x');
-    x.addEventListener('click', close);
     const progress = el('div', { class: 'dh-wiz-progress' }, ...steps.map((_, i) => el('span', { class: i < index ? 'done' : i === index ? 'now' : '' })));
     const body = el('div', { class: 'dh-wiz-body' });
     const aside = el('aside', { class: 'dh-wiz-side' });
@@ -78,7 +98,7 @@ function runWizard(o: WizardOptions): void {
     const back = el('button', { type: 'button' }, 'Back');
     back.disabled = index === 0;
     back.addEventListener('click', () => { index--; draw(); });
-    const next = el('button', { class: 'primary', type: 'button' }, last ? o.finishLabel : 'Next');
+    const next = current = el('button', { class: 'primary', type: 'button' }, last ? o.finishLabel : 'Next');
     const warn = el('span', { class: 'dh-wiz-warn' });
     const touch = () => {
       const p = step.problem();
@@ -103,11 +123,12 @@ function runWizard(o: WizardOptions): void {
       main,
       el('div', { class: 'dh-wiz-foot' }, back, warn, next),
     );
-    step.render(body, touch, draw);
+    let drawn = false;
+    step.render(body, () => { chosen ||= drawn; touch(); }, () => { chosen ||= drawn; draw(); });
+    drawn = true;
     touch();
     body.scrollTop = keepScroll;
   };
-  o.host.ownerDocument.body.append(backdrop);
   draw();
 }
 
@@ -679,6 +700,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
 
   runWizard({
     host, heading: sharedText('mancer.heading'), steps, finishLabel: sharedText('mancer.finish'),
+    discard: { title: sharedText('mancer.discard.creationTitle') },
     onFinish: () => {
       const built = buildCharacter(data, ch, c);
       for (const k of Object.keys(c)) delete (c as unknown as Record<string, unknown>)[k];
@@ -723,15 +745,15 @@ export async function openTransformation(host: HTMLElement, c: CharacterSheet, o
 }
 
 async function loadWithNotice(host: HTMLElement): Promise<RulesData | null> {
-  const note = el('div', { class: 'dh dh-wiz-backdrop' }, el('div', { class: 'dh-wiz small' }, el('p', {}, sharedText('mancer.loading'))));
-  host.ownerDocument.body.append(note);
+  const note = openDialog({ class: 'dh dh-wiz small', ariaLabel: sharedText('mancer.loading'), owner: host.ownerDocument,
+    body: [el('p', {}, sharedText('mancer.loading'))] });
   try {
     return await loadRulesData();
   } catch (e) {
     await noticeDialog(`Could not load the compendium: ${e instanceof Error ? e.message : e}`, 'Compendium unavailable');
     return null;
   } finally {
-    note.remove();
+    note.close();
   }
 }
 
@@ -1000,6 +1022,7 @@ export async function openLevelUp(host: HTMLElement, c: CharacterSheet, onDone: 
 
   runWizard({
     host, heading: `Level up to ${level}`, steps, finishLabel: 'Level up!',
+    discard: { title: sharedText('mancer.discard.levelUpTitle') },
     onFinish: () => {
       applyLevelUp(data, c, normalised());
       onDone();

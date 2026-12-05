@@ -7,6 +7,7 @@ import { testCatalog, testEntry } from '../test-support/test-catalogs';
 import type { CommitRequest } from './automation/surfaces';
 import { perText } from './automation/surfaces';
 import { FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
+import { chosenLabels, findChoice, optionLabels, pickChoice } from '../test-support/choice';
 import { sourceInstances, syncAutomationState } from './automation-state';
 import type { CardPreferences } from './card-preferences';
 import { cardFrom, type CompendiumEntry } from './compendium';
@@ -167,16 +168,17 @@ describe('Domain cards from the catalog', () => {
     // The option rows live in the sheet's roll dialog (opened as the weapon's damage roll), not in `openRollDialog` alone.
     expect(bus.damage?.('Sword')).toBe(true);
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     const rows = dialog.querySelectorAll('div.dh-roll-option-row').filter(row => row.text().includes(card.name));
     expect(rows).toHaveLength(1);
     expect(rows[0].querySelector('input[type="checkbox"]')!.checked).toBe(true);
-    const traits = dialog.querySelectorAll('select').find(select => select.ariaLabel === choose.inline.ariaLabel)!;
-    expect(traits.querySelectorAll('option').map(option => option.value)).toEqual(choose.options.map(option => option.id));
+    // The inline choice is the shared picker; each option's label may carry its value ("Agility (+4)").
+    const traits = findChoice(dialog, choose.inline.ariaLabel)!;
+    const named = (id: string) => optionLabels(traits).find(label => label === id || label.startsWith(`${id} (`))!;
+    expect(optionLabels(traits)).toEqual(choose.options.map(option => named(option.id)));
     // Agility is 1 printed + 3 from the effect, above Finesse's 2.
-    expect(traits.value).toBe('Agility');
-    traits.value = 'Finesse';
-    await traits.dispatch('change');
+    expect(chosenLabels(traits)).toEqual([named('Agility')]);
+    await pickChoice(traits, named('Finesse'));
     await settle();
     await dialog.buttons(rollToChat())[0].click();
     await settle();
@@ -209,14 +211,13 @@ describe('Domain cards from the catalog', () => {
     const dialog = openDialog(body)!;
     const input = dialog.querySelector('input')!;
     expect([input.min, input.max]).toEqual(['1', String(c.hope.on)]);
+    // A typed amount beyond the Hope held is clamped to it; nothing is rolled or charged until the player submits.
     input.value = '5';
-    void dialog.buttons(amount.submit)[0].click();
-    await settle();
-    // An invalid amount keeps the dialog open with the error; nothing is rolled or charged.
-    expect(openDialog(body)).toBe(dialog);
-    expect(dialog.text()).toContain(sharedText('widgets.amount.range', { min: 1, max: 4 }));
+    await input.dispatch('change');
+    expect(input.value).toBe('4');
     expect(requests).toHaveLength(0);
     input.value = '3';
+    await input.dispatch('change');
     void dialog.buttons(amount.submit)[0].click();
     await settle();
     // An unsent chat roll closes the amount dialog and offers a retry in a notice. Nothing is committed.
@@ -364,7 +365,7 @@ describe('Automatic Duality dice from consumable effects', () => {
       await settle();
       await root.querySelectorAll('div.trait').find(trait => trait.text().includes('Agility'))!.click();
       await settle();
-      const dialog = body.querySelectorAll('div.dh-rolldlg-backdrop').at(-1)!;
+      const dialog = body.querySelectorAll('dialog.dh-roll-dialog').at(-1)!;
       return { dialog, button: (text: string) => dialog.buttons(text)[0] };
     };
     return { roll, requests, commit };
@@ -403,11 +404,11 @@ describe('Automatic Duality dice from consumable effects', () => {
     const name = String(effect.name);
     const ui = open(c);
     const { dialog, button } = await ui.roll();
-    const size = dialog.querySelectorAll('select').find(item => item.ariaLabel.includes(name) && item.ariaLabel.includes('die size'))!;
+    const size = dialog.querySelectorAll('.choice').find(picker => picker.all().some(item => (item.getAttribute('aria-label') ?? '').includes(name)
+      && (item.getAttribute('aria-label') ?? '').includes('die size')))!;
     expect(size).toBeDefined();
-    expect(size.value).toBe('4');
-    size.value = '8';
-    await size.dispatch('change');
+    expect(chosenLabels(size)[0]).toContain('4');
+    await pickChoice(size, optionLabels(size).find(label => label.includes('8'))!);
     const row = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().includes(name))!;
     await row.querySelector('input[type="checkbox"]')!.toggle(true);
     await settle();

@@ -29,6 +29,9 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
   let character: CharacterSheet | undefined;
   let changed: SheetSave | undefined;
   const connectedPlayers = new Set<string>();
+  // This login's player and the roster's player colours, which the character pickers show.
+  let playerId = '';
+  let playerColors = new Map<string, string>();
   // Host-linked copies of the party members' sheets, which workflows act on.
   const linkedActors: LinkedActors = new Map();
   const loadWarnings: string[] = [];
@@ -96,7 +99,8 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       if ((event as CustomEvent<string>).detail === actorId) bus.notify(false);
     });
     const view = renderSheetView({
-      ...hostSheetOptions(actorId, () => changed, () => store.state?.actors ?? [], playerId => connectedPlayers.has(playerId), linkedActors),
+      ...hostSheetOptions(actorId, () => changed, () => store.state?.actors ?? [], id => connectedPlayers.has(id), linkedActors,
+        { playerId: () => playerId, color: id => playerColors.get(id) }),
       cardPreferences,
       character: sheet,
       gmFear: () => store.state?.fear ?? 0,
@@ -191,6 +195,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       },
       onMessage: (m) => {
         if (m.type === 'hello') {
+          playerId = m.playerId;
           refreshRarities();
           if (changed) void changed.refresh().catch((e: Error) => report(e.message));
           return;
@@ -202,6 +207,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
         if (m.type === 'roster') {
           connectedPlayers.clear();
           for (const player of m.players) if (player.connections > 0) connectedPlayers.add(player.playerId);
+          playerColors = new Map(m.players.flatMap(player => player.color ? [[player.playerId, player.color] as const] : []));
           return;
         }
         if (m.type === 'roll') {

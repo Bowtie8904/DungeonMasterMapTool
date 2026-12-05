@@ -5,7 +5,7 @@ import { resolveRest, restPassives, restSlots } from './rest';
 import { syncAutomationState } from './automation-state';
 import { sharedText } from './text-catalog';
 import { trackCountText } from './texts';
-import { dice, lookup, catalogFiles, nameOf, optionsFor, picksFor, ruleLabel, ruleLine, sheet, state, trackChange, type Pick } from '../test-support/rest';
+import { dice, lookup, catalogFiles, nameOf, optionsFor, picksFor, restAllyContext, ruleLabel, ruleLine, sheet, state, trackChange, type Pick } from '../test-support/rest';
 import type { Automation, Rule } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/rest-benefits.json';
 
@@ -152,14 +152,14 @@ describe('a move modifier with a condition and steps of its own', () => {
     const label = ruleLabel(TEND_BONUS, 'rest-modifier-0');
     const own = ruleLine(nameOf(TEND_BONUS), label, trackChange('clear', 2, 'hp'));
     const ally = sheet([TEND_BONUS], wounded);
-    const r = resolveRest(ally, 'short', picksFor(ally, 'short', ['tend'], {}, [true]), {}, dice(2));
+    const r = resolveRest(ally, 'short', picksFor(ally, 'short', ['tend'], {}, [true]), {}, dice(2), restAllyContext());
     expect(r.lines[0]).toContain(sharedText('rest.line.bonus', { amount: 1, sources: nameOf(TEND_BONUS) }));
     expect(r.lines.slice(1)).toEqual([own]);
     expect(ally.hp.on).toBe(2);
     for (const [kind, moves, allies] of [['short', ['tend'], [false]], ['short', ['stress', 'tend'], [true, false]],
       ['long', ['tend-all'], [true]]] as Array<[RestKind, string[], boolean[]]>) {
       const c = sheet([TEND_BONUS], wounded);
-      const other = resolveRest(c, kind, picksFor(c, kind, moves, {}, allies), {}, dice(2));
+      const other = resolveRest(c, kind, picksFor(c, kind, moves, {}, allies), {}, dice(2), restAllyContext());
       expect(other.lines.join('\n')).not.toContain(nameOf(TEND_BONUS));
       expect(other.lines).toHaveLength(moves.length);
     }
@@ -246,7 +246,7 @@ describe('rest move modifiers convert to automatic rest.move rules', () => {
     const automation = FIXTURES.allyTendBonus;
     for (const [kind, ally] of [['short', true], ['short', false], ['long', true]] as Array<[RestKind, boolean]>) {
       const { v2 } = inline(automation, c => { c.hp.on = 4; });
-      const r2 = resolveRest(v2, kind, picksFor(v2, kind, [kind === 'short' ? 'tend' : 'tend-all'], {}, [ally]), {}, dice(2));
+      const r2 = resolveRest(v2, kind, picksFor(v2, kind, [kind === 'short' ? 'tend' : 'tend-all'], {}, [ally]), {}, dice(2), restAllyContext());
       expect(r2.lines.join('\n').includes(sharedText('rest.line.bonus', { amount: 2, sources: 'Charm' }))).toBe(kind === 'short' && ally);
     }
   });

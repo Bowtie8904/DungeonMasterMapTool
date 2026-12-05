@@ -4,7 +4,7 @@
 // entry from the revision it was opened at (409: someone else changed it, offer to reload), Save as new asks for a new, unique name.
 // The editor only ever sends the working entry as a whole, and only when the checks find no error.
 
-import { button, el } from '../core/dom';
+import { button, el, openDialog } from '../core/dom';
 import { isObject } from '../core/util/json';
 import { automationTab, behaviourCount } from './automation-tab';
 import { basicsTab, metaLine } from './basics-tab';
@@ -18,8 +18,8 @@ import { followSource, sourceOwner } from './parts';
 
 /** A feature's or spell's name or text (Basics). */
 const PART_POINTER = /^\/(?:(?:features|spells)\/\d+|feature)\/(?:name|text)$/;
-import { ask, focusKey, isArrow, row, select } from './ui';
-import { isKey } from '../chat';
+import { focusKey, isArrow, row, select } from './ui';
+import { confirmDialog } from '../dialogs';
 import { STEPS } from './descriptors';
 import { summarizeSteps, summaryNames } from './summary';
 import { TestBench } from './test-tab';
@@ -141,7 +141,8 @@ export class EntryEditor {
   /** Whether leaving the current entry is fine (no changes, or the GM agreed to drop them). */
   async mayLeave(): Promise<boolean> {
     if (!this.unsaved()) return true;
-    return ask(EDITOR_WORDS.leaveTitle, words(EDITOR_WORDS.leaveText, { name: this.entryName() }), EDITOR_WORDS.leaveYes, EDITOR_WORDS.stay);
+    return confirmDialog(words(EDITOR_WORDS.leaveText, { name: this.entryName() }), EDITOR_WORDS.leaveTitle, EDITOR_WORDS.leaveYes,
+      { danger: true, cancelLabel: EDITOR_WORDS.stay });
   }
 
   /** Unsaved work: changes to the entry, or JSON typed in the expert view and not applied. */
@@ -488,7 +489,8 @@ export class EntryEditor {
 
   async discard(): Promise<void> {
     if (!this.model || !this.unsaved()) return;
-    if (!await ask(EDITOR_WORDS.discardTitle, words(EDITOR_WORDS.discardText, { name: this.entryName() }), EDITOR_WORDS.discardYes, EDITOR_WORDS.cancel)) return;
+    if (!await confirmDialog(words(EDITOR_WORDS.discardText, { name: this.entryName() }), EDITOR_WORDS.discardTitle, EDITOR_WORDS.discardYes,
+      { danger: true, cancelLabel: EDITOR_WORDS.cancel })) return;
     this.dropChanges();
   }
 
@@ -522,7 +524,8 @@ export class EntryEditor {
       case 'conflict': {
         this.status.textContent = EDITOR_WORDS.conflictTitle;
         this.updateHeader();
-        const reload = await ask(EDITOR_WORDS.conflictTitle, EDITOR_WORDS.conflict, EDITOR_WORDS.conflictReload, EDITOR_WORDS.conflictKeep);
+        const reload = await confirmDialog(EDITOR_WORDS.conflict, EDITOR_WORDS.conflictTitle, EDITOR_WORDS.conflictReload,
+          { danger: true, cancelLabel: EDITOR_WORDS.conflictKeep });
         if (reload) await this.openEntry(model.category, model.id, true);
         break;
       }
@@ -570,8 +573,6 @@ export class EntryEditor {
   private askName(title: string, text: string, confirm: string, initial: string, submit: (name: string) => Promise<string | undefined>): Promise<boolean> {
     return new Promise(resolve => {
       const previous = document.activeElement;
-      const dialog = el('dialog', { class: 'app-message-dialog ee-dialog' });
-      dialog.setAttribute('aria-label', title);
       const input = el('input', { type: 'text', value: initial, maxLength: 100 });
       input.setAttribute('aria-label', EDITOR_WORDS.newName);
       const problem = el('p', { class: 'ee-error', role: 'alert' });
@@ -593,16 +594,13 @@ export class EntryEditor {
         dialog.close();
       }, { class: 'primary' });
       const cancel = button(EDITOR_WORDS.cancel, () => dialog.close());
-      input.addEventListener('keydown', event => { if (isKey(event as KeyboardEvent, 'Enter')) { event.preventDefault(); ok.click(); } });
-      dialog.addEventListener('keydown', event => { if (isKey(event as KeyboardEvent, 'Escape')) dialog.close(); });
-      dialog.append(el('h3', {}, title), el('p', {}, text), row(EDITOR_WORDS.newName, input, EDITOR_WORDS.newNameHelp), problem, el('div', { class: 'acts' }, cancel, ok));
-      dialog.addEventListener('close', () => {
-        dialog.remove();
-        if (!done && previous instanceof HTMLElement && previous.isConnected) previous.focus();
-        resolve(done);
-      }, { once: true });
-      document.body.append(dialog);
-      dialog.showModal();
+      const dialog = openDialog({ class: 'app-message-dialog', title,
+        body: [el('p', {}, text), row(EDITOR_WORDS.newName, input, EDITOR_WORDS.newNameHelp), problem], actions: [cancel, ok],
+        primary: ok, cancel, onClose: () => {
+          // A new name opens the new entry, which takes the focus; only a cancelled dialog hands it back.
+          if (!done && previous instanceof HTMLElement && previous.isConnected) previous.focus();
+          resolve(done);
+        } });
       input.focus();
     });
   }

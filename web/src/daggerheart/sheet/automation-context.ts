@@ -20,6 +20,7 @@ import { TRAIT_ORDER } from '../data';
 import { activeWeapons, featureRollOrigin, traitTotal } from '../engine';
 import { rollSourceFor } from '../roll-source';
 import type { RerollSpec } from '../rollbuttons';
+import type { CharacterIdentities } from '../game-choice';
 
 export interface AutomationSheetOptions {
   /** Posts an action report to the shared chat. */
@@ -37,6 +38,8 @@ export interface AutomationSheetOptions {
   party?: () => readonly PartyMember[];
   /** Snapshots of the party members a workflow can act on (host-linked copies), by actor ID. */
   actors?: () => Record<string, ActorSnapshot>;
+  /** The portrait, player colour and ownership of an actor by ID, which the target pickers show. */
+  identities?: CharacterIdentities;
   /** The character's own spent limited uses as its host-linked copy lists them (`restoreUse`). */
   selfUses?: () => readonly SpentUse[];
   /** Interaction providers for a run titled `title`. Defaults to themed in-app dialogs. */
@@ -156,7 +159,8 @@ export function runtimeContext(c: CharacterSheet, opts: AutomationSheetOptions, 
 
 export const interactionsFor = (opts: AutomationSheetOptions, title: string, rollTitle?: string, rollSource?: RollSource, sourceLabel?: string, pending?: DamagePending) =>
   opts.interactions?.(title, rollTitle, rollSource) ?? dialogInteractions({ title, rollTitle, rollSource, sourceLabel, pending,
-    performRoll: opts.performRoll, performChatRoll: opts.performChatRoll, performDamage: opts.performDamage, performBorrow: opts.performBorrow });
+    performRoll: opts.performRoll, performChatRoll: opts.performChatRoll, performDamage: opts.performDamage, performBorrow: opts.performBorrow,
+    ...opts.identities && { identities: opts.identities } });
 
 /** Resolves the action-roll trait aliases using the active sheet and Beastform weapon. */
 export function requestedRollTrait(c: CharacterSheet, requested?: string): TraitName | undefined {

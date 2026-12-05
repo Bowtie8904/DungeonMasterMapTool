@@ -51,7 +51,7 @@ function render(c: CharacterSheet, commit = vi.fn(async (_request: CommitRequest
   return { bus, rolls, commit, root };
 }
 
-const backdrop = (body: FakeElement) => body.querySelector('div.dh-rolldlg-backdrop');
+const backdrop = (body: FakeElement) => body.querySelector('dialog.dh-roll-dialog');
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 

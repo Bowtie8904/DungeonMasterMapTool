@@ -2,6 +2,7 @@ import { el } from './core/dom';
 
 const paths: Record<string, string> = {
   add: 'M12 5v14M5 12h14',
+  subtract: 'M5 12h14',
   navigate: 'M5 3 19 12 12 13 9 20Z',
   ping: 'M12 2v5M12 17v5M2 12h5M17 12h5M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0ZM14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
   draw: 'm10 14 9-11 3 3-11 9M10 14c-6-2-3 6-8 6 6 3 11-2 8-6Z',
@@ -32,16 +33,28 @@ const paths: Record<string, string> = {
   star: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9Z',
 };
 
-export function iconButton(icon: string, label: string, action: () => void): HTMLButtonElement {
-  const button = el('button', { class: 'icon-button', type: 'button', title: label });
-  button.setAttribute('aria-label', label);
+/** The 24x24 stroke icon `icon` as an SVG element, hidden from assistive technology (its control carries the name). */
+export function icon(icon: string): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
-  const path = document.createElementNS(svg.namespaceURI, 'path');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   path.setAttribute('d', paths[icon] ?? paths.navigate);
   svg.append(path);
-  button.append(svg);
+  return svg;
+}
+
+export function iconButton(name: string, label: string, action: () => void): HTMLButtonElement {
+  const button = el('button', { class: 'icon-button', type: 'button', title: label });
+  button.setAttribute('aria-label', label);
+  button.append(icon(name));
   button.addEventListener('click', action);
+  return button;
+}
+
+/** The close (X) button of windows, the sidebar, Quick Access and the Character Mancer: one icon, class and name everywhere. */
+export function closeButton(action: () => void): HTMLButtonElement {
+  const button = iconButton('close', 'Close', action);
+  button.classList.add('close-button');
   return button;
 }

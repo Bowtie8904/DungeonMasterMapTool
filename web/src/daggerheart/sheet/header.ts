@@ -1,6 +1,6 @@
 // The sheet header: portrait, name and identity, rest, death-move and Help an Ally buttons, level and tier, Hope,
 // Proficiency and the header resources of automation sources; and the banners shown instead of the pages before the sheet is ready.
-import { el } from '../../core/dom';
+import { el, setDisabledReason } from '../../core/dom';
 import { sharedText } from '../text-catalog';
 import { editTokenArtwork } from '../../token-artwork';
 import { multiclassesOf, tierOf } from '../data';
@@ -11,7 +11,7 @@ import { MAX_LEVEL, shortSubclass } from '../rules';
 import { openTestingEditor } from '../testing-view';
 import { openRestDialog } from '../rest-view';
 import { reportedRestDice } from '../rest';
-import { canMakeDeathMove } from '../death';
+import { canMakeDeathMove, deathActionBlocker } from '../death';
 import { openScarsDialog } from '../death-view';
 import { sheetContext, sheetSources } from '../automation/dispatch';
 import { effectCounterViews, headerResources, resourceViews } from '../automation/surfaces';
@@ -158,8 +158,9 @@ function identity(ctx: SheetCtx): HTMLElement[] {
 /** The rest and death-move buttons, and Help an Ally. */
 function headerActions(ctx: SheetCtx): HTMLElement[] {
   const { c, opts } = ctx;
-  const death = el('button', { class: 'small', type: 'button', title: sharedText('sheet.header.deathMoveTitle') }, sharedText('sheet.header.deathMove'));
-  death.disabled = !canMakeDeathMove(c);
+  const death = el('button', { class: 'small', type: 'button' }, sharedText('sheet.header.deathMove'));
+  const deathTitle = sharedText('sheet.header.deathMoveTitle');
+  setDisabledReason(death, canMakeDeathMove(c) ? undefined : deathActionBlocker(c) ?? deathTitle, deathTitle);
   death.addEventListener('click', () => ctx.dialogs.death());
   const restActions = el(
     'div', { class: 'header-actions' },
@@ -168,8 +169,9 @@ function headerActions(ctx: SheetCtx): HTMLElement[] {
         const b = el('button', { class: 'small', type: 'button', title }, label);
         b.addEventListener('click', () => openRestDialog(ctx.root, c, kind, (summary, result) => { opts.onLog?.(summary, undefined, kind === 'short' ? reportedRestDice(result) : undefined); opts.onChange?.(); ctx.render(); },
           opts.onRest, {
-            // The other characters' host-linked copies, and the action a rest choice casts before the rest (restConfig cast).
+            // The other characters' host-linked copies, the actors' portraits, and the action a rest choice casts before the rest (restConfig cast).
             ...opts.partyActors && { actors: opts.partyActors },
+            ...opts.actorId && { self: opts.actorId }, ...opts.identities && { identities: opts.identities },
             ...opts.onCommit && { cast: async (sourceKey: string, ruleId: string) => {
               const source = sheetSources(c).sources.find(item => item.key === sourceKey);
               const name = source?.name ?? sharedText('sheet.header.castFallback');
@@ -181,8 +183,8 @@ function headerActions(ctx: SheetCtx): HTMLElement[] {
       }),
     death,
   );
-  const help = el('button', { class: 'small', type: 'button', disabled: !opts.onHelpAlly,
-    title: sharedText('sheet.header.helpAllyTitle') }, sharedText('sheet.header.helpAlly'));
+  const help = el('button', { class: 'small', type: 'button' }, sharedText('sheet.header.helpAlly'));
+  setDisabledReason(help, opts.onHelpAlly ? undefined : sharedText('sheet.header.helpAllyUnavailable'), sharedText('sheet.header.helpAllyTitle'));
   help.addEventListener('click', () => { void ctx.dialogs.help().catch((e: Error) => opts.onLog?.(sharedText('sheet.error.helpAlly', { problem: e.message }))); });
   return [restActions, el('div', { class: 'header-actions' }, help)];
 }
@@ -242,8 +244,9 @@ export function levelUpButton(ctx: SheetCtx): HTMLElement {
   }
   const max = c.level >= MAX_LEVEL;
   const unfinished = c.mancer?.done === false;
-  const b = el('button', { class: 'primary small', type: 'button', title: unfinished ? sharedText('sheet.levelUp.unfinished') : max ? sharedText('sheet.levelUp.max') : sharedText('sheet.levelUp.title', { level: c.level + 1 }) }, sharedText('sheet.levelUp.button'));
-  b.disabled = unfinished || max;
+  const b = el('button', { class: 'primary small', type: 'button' }, sharedText('sheet.levelUp.button'));
+  setDisabledReason(b, unfinished ? sharedText('sheet.levelUp.unfinished') : max ? sharedText('sheet.levelUp.max') : undefined,
+    sharedText('sheet.levelUp.title', { level: c.level + 1 }));
   b.addEventListener('click', () => { void openLevelUp(ctx.root, c, () => ctx.render()); });
   return b;
 }

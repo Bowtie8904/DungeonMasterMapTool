@@ -7,6 +7,7 @@
 // surfaces; the chat preview is the chat's own renderer (`renderLogEntry`).
 
 import { button, el } from '../core/dom';
+import type { ChoiceControl } from '../core/choice';
 import { signed } from '../core/util/format';
 import { renderLogEntry, type LogEntry } from '../chat';
 import { rollOptionRow, rollTriggerButton, sourceRow } from '../daggerheart/automation/widgets';
@@ -299,7 +300,7 @@ export class TestBench {
       part.append(row(TEST_WORDS.roller, roller, TEST_WORDS.rollerHelp));
     } else if (box.audiences.others) part.append(el('p', { class: 'ee-help' }, words(TEST_WORDS.rollerAllyOnly, names)));
     const situation = await rollSituation(box, id);
-    const controls: Array<{ view: RollRuleView; input: HTMLInputElement; amount?: HTMLInputElement; choices: Map<string, HTMLSelectElement> }> = [];
+    const controls: Array<{ view: RollRuleView; input: HTMLInputElement; amount?: HTMLInputElement; choices: Map<string, ChoiceControl> }> = [];
     const options = el('div', { class: 'ee-test-options' });
     for (const view of situation.views) {
       if (view.hidden) { controls.push({ view, input: el('input', { type: 'checkbox', checked: true }), choices: new Map() }); continue; }

@@ -6,7 +6,7 @@ import type { CharacterSheet } from '../daggerheart/data';
 import { autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from '../daggerheart/persist';
 import { hostSheetOptions, type LinkedActors } from '../daggerheart/online-sheet-options';
 import { SheetBus, type RollUpdate } from '../daggerheart/sheet/sheet-bus';
-import type { SheetViewOptions } from '../daggerheart/sheet/options';
+import type { SheetConditions, SheetViewOptions } from '../daggerheart/sheet/options';
 import { SheetWindow } from '../daggerheart/window';
 import { iconButton } from '../icons';
 import type { Actor, RollMessage } from '../protocol';
@@ -23,6 +23,10 @@ export interface SheetHostApp {
   readonly conn: { readonly isOpen: boolean; send(message: Record<string, unknown>): boolean };
   /** Players with at least one open connection. */
   readonly connectedPlayers: ReadonlySet<string>;
+  /** This login's player ID. */
+  readonly playerId: string;
+  /** The roster's player colours, by player ID. */
+  readonly playerColors: ReadonlyMap<string, string>;
   toast(text: string): void;
   /** Adds a sheet window to the stage. */
   mount(element: HTMLElement): void;
@@ -34,6 +38,8 @@ export interface SheetHostApp {
   scheduleRollActions(): void;
   /** Removes the token conditions whose linked effects the player deleted on the sheet. */
   sendMissingConditionEffects(actorId: string, character: CharacterSheet): void;
+  /** The condition toggles of the actor's sheet, acting on its tokens on the current map. */
+  conditionsFor(actorId: string): SheetConditions;
   /** Posts a sheet entry as a card to chat. */
   shareEntry(actorId: string, entry: SharedEntry, offerQuantity?: number): Promise<void>;
 }
@@ -147,7 +153,8 @@ export class SheetHost {
     const { character, bus, save: changed } = handle;
     const app = this.app;
     return {
-      ...hostSheetOptions(a.id, () => changed, () => app.store.state?.actors ?? [], playerId => app.connectedPlayers.has(playerId), this.linkedActors),
+      ...hostSheetOptions(a.id, () => changed, () => app.store.state?.actors ?? [], playerId => app.connectedPlayers.has(playerId), this.linkedActors,
+        { playerId: () => app.playerId, color: playerId => app.playerColors.get(playerId) }),
       cardPreferences,
       character,
       readOnly,
@@ -199,6 +206,7 @@ export class SheetHost {
         await takeDeathMove(a.id, move, extras);
       },
       actorId: a.id,
+      conditions: app.conditionsFor(a.id),
       onShare: (entry, quantity) => { void app.shareEntry(a.id, entry, quantity).catch((e: Error) => app.toast(e.message)); },
       onPrepareShare: () => changed.flush(),
       onLog: (text, rollSource, restDice, incomingDamage) => {

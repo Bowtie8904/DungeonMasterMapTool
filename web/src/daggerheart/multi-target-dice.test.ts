@@ -147,7 +147,7 @@ describe('the first roll of a run on the sheet', () => {
     await settle();
     expect(bus.damage?.('Sword')).toBe(true);
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     // The row: the source's name and the option's own text.
     const row = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().startsWith(RUN) && item.text().includes(firstRoll().texts!.option!))!;
     expect(row.querySelector('input[type="checkbox"]')!.checked).toBe(true);
@@ -179,7 +179,7 @@ describe('the first roll of a run on the sheet', () => {
     await settle();
     expect(bus.damage?.('Sword')).toBe(true);
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     const versatile = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().includes('Versatile'))!;
     await versatile.querySelector('input[type="checkbox"]')!.toggle(true);
     await settle();
@@ -202,7 +202,7 @@ describe('the first roll of a run on the sheet', () => {
     await settle();
     expect(bus.damage?.('Sword', false, undefined, 0, 0, { submit: async () => true })).toBe(true);
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     expect(dialog.querySelector('div.error')!.text()).toBe(sharedText('rollDialog.blocked.halfProficiency', { label: `${RUN} - ${firstRoll().label}` }));
     const row = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().startsWith(RUN))!;
     await row.querySelector('input[type="checkbox"]')!.toggle(false);
@@ -220,7 +220,7 @@ describe('the first roll of a run on the sheet', () => {
     await settle();
     expect(bus.damage?.('Sword')).toBe(true);
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     expect(dialog.querySelectorAll('div.dh-roll-option-row').some(item => item.text().startsWith(RUN))).toBe(false);
   });
 });
