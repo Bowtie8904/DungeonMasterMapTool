@@ -105,7 +105,7 @@
       "properties": { "parameters": { "$ref": "#/$defs/parameters" }, "output": { "$ref": "#/$defs/valueType" } }
     },
     "texts": {
-      "description": "Player-visible texts of a rule. Which of them (and a label) a rule must set depends on its trigger: semantic validation, code texts, see docs/AUTOMATION_V2_SCHEMA.md \"Required texts (TX2b)\". An automation-level texts.reportTitle is not read.",
+      "description": "Player-visible texts of a rule. Which of them (and a label) a rule must set depends on its trigger: semantic validation, code texts, see docs/AUTOMATION_V2_SCHEMA.md \"Required texts\". An automation-level texts.reportTitle is not read.",
       "type": "object", "additionalProperties": false,
       "properties": {
         "button": { "$ref": "#/$defs/text" }, "blocked": { "$ref": "#/$defs/text" },
@@ -338,7 +338,7 @@
           }
         },
         "partyGrant": {
-          "description": "Task TX3c: while the holder carries this effect, the host gives every party character (the holder included) one copy of effect per holder, which they cannot remove (dismiss says why); it ends with this effect.",
+          "description": "While the holder carries this effect, the host gives every party character (the holder included) one copy of effect per holder, which they cannot remove (dismiss says why); it ends with this effect.",
           "type": "object", "required": ["effect", "dismiss"], "additionalProperties": false,
           "properties": { "effect": { "$ref": "#/$defs/effect" }, "dismiss": { "$ref": "#/$defs/label" } }
         },
@@ -753,7 +753,7 @@
       }
     },
     "deathMoveTexts": {
-      "description": "Task TX3c: a death-move declaration's player-visible texts. Which of them it must set depends on its kind: semantic validation, code texts, see docs/AUTOMATION_V2_SCHEMA.md \"Death-move texts (TX3c)\".",
+      "description": "A death-move declaration's player-visible texts. Which of them it must set depends on its kind: semantic validation, code texts, see docs/AUTOMATION_V2_SCHEMA.md \"Death-move texts\".",
       "type": "object", "additionalProperties": false,
       "properties": {
         "title": { "$ref": "#/$defs/text" }, "description": { "$ref": "#/$defs/text" }, "result": { "$ref": "#/$defs/text" },
@@ -833,7 +833,7 @@
         "ranges": { "type": "array", "minItems": 1, "maxItems": 32, "uniqueItems": true, "items": { "$ref": "#/$defs/label" } },
         "options": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/companionOption" } },
         "texts": {
-          "description": "Task TX3c (each required: semantic validation, code texts): the companion's attack row feature name and text, and the command text a companion roll's source shows.",
+          "description": "(Each required: semantic validation, code texts): the companion's attack row feature name and text, and the command text a companion roll's source shows.",
           "type": "object", "additionalProperties": false,
           "properties": { "weaponFeature": { "$ref": "#/$defs/text" }, "weaponText": { "$ref": "#/$defs/text" }, "command": { "$ref": "#/$defs/text" } }
         }
