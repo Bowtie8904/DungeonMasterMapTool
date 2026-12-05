@@ -1,6 +1,5 @@
-// Shared fixture builders of cross-actor transfers: the claim batches the claimant's sheet sends for the claim rule of the catalog
-// card Share the Burden. claim-transfers.test.ts checks them against src/test/resources/daggerheart/automation-v2/g3c-transfer.json,
-// which OnlineSessionServerTest replays through the real host.
+// Shared fixture builders of cross-actor transfers: the claim batches the claimant's sheet sends for the claim rule of the test card
+// Test Stress Transfer Card. claim-transfers.test.ts checks them against src/test/resources/daggerheart/automation-v2/g3c-transfer.json.
 import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';
 import { buildRequestBatch } from '../daggerheart/automation/batch';
@@ -11,27 +10,26 @@ import type { ActionBenefitOption, ChatMessage } from '../protocol';
 import { syncAutomationState } from '../daggerheart/automation-state';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { claimButton } from '../daggerheart/sheet/sheet-actions';
-import { liveCatalog } from './catalog-fixtures';
+import { testEntry } from './test-catalogs';
 
 export const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3c-transfer.json', import.meta.url));
 
 type Track = { marked: number; max: number };
 
-/** One claim of Share the Burden: the claimant's sheet, the inviting character's tracks in the report and the Stress chosen. */
+/** One claim of the test transfer card: the claimant's sheet, the inviting character's tracks in the report and the Stress chosen. */
 export interface TransferCase { name: string; claimant: { hope: number; stress: number }; caster: { stress: Track; hope: { current: number; max: number } };
   amount: number }
 
 export const CASES: TransferCase[] = [
   // The Stress fits and the Hope track has room: 2 Stress move, and the caster gains 2 Hope.
-  { name: 'share-the-burden', claimant: { hope: 2, stress: 3 }, caster: { stress: { marked: 4, max: 6 }, hope: { current: 1, max: 6 } }, amount: 2 },
+  { name: 'stress-transfer', claimant: { hope: 2, stress: 3 }, caster: { stress: { marked: 4, max: 6 }, hope: { current: 1, max: 6 } }, amount: 2 },
   // The caster's Hope track holds only one more: the report names the Hope actually gained.
-  { name: 'share-the-burden-hope-capped', claimant: { hope: 2, stress: 3 }, caster: { stress: { marked: 4, max: 6 }, hope: { current: 5, max: 6 } }, amount: 2 },
+  { name: 'stress-transfer-hope-capped', claimant: { hope: 2, stress: 3 }, caster: { stress: { marked: 4, max: 6 }, hope: { current: 5, max: 6 } }, amount: 2 },
 ];
 
-/** The catalog card Share the Burden as it is served; a fresh copy on every call. */
-export function shareTheBurden(): { name: string; automation: V2Automation } {
-  const catalog = liveCatalog<{ entries: { id: string; name: string; automation: V2Automation }[] }>('domain-cards');
-  const entry = catalog.entries.find(item => item.id === 'share-the-burden')!;
+/** The test card whose claim rule moves the claimant's Stress to the inviting character; a fresh copy on every call. */
+export function stressTransfer(): { name: string; automation: V2Automation } {
+  const entry = testEntry<{ name: string; automation: V2Automation }>('domain-cards', 'test-stress-transfer-card');
   return { name: entry.name, automation: entry.automation };
 }
 
@@ -42,7 +40,7 @@ export function claimant(hope: number, stress: number): CharacterSheet {
   return c;
 }
 
-/** The report the host builds for the invitation of Share the Burden (attachInvite), with the inviting character's tracks. */
+/** The report the host builds for the invitation of the transfer card (attachInvite), with the inviting character's tracks. */
 export function report(source: string, item: TransferCase, name: string, automation: V2Automation): ChatMessage {
   const rules = automation.rules.filter(rule => rule.trigger.type === 'claim');
   const options: ActionBenefitOption[] = rules.map(rule => ({ id: rule.id, label: rule.label!, steps: [], source, rule: rule.id,
@@ -60,9 +58,9 @@ export function report(source: string, item: TransferCase, name: string, automat
  */
 export async function claimBatch(item: TransferCase, edit?: (automation: V2Automation) => void): Promise<Record<string, unknown>> {
   installFakeDom();
-  const { name, automation } = shareTheBurden();
+  const { name, automation } = stressTransfer();
   edit?.(automation);
-  const key = 'claim:caster:burden-v2';
+  const key = 'claim:caster:transfer';
   const option = automation.rules.find(rule => rule.trigger.type === 'claim')!.id;
   const message = report(key, item, name, automation);
   const c = claimant(item.claimant.hope, item.claimant.stress);
