@@ -4,6 +4,7 @@ import { openDeathDialog } from '../death-view';
 import { sharedText } from '../text-catalog';
 import { openHelpAlly, type HelpChoice } from '../help-ally';
 import { openDamageDialog } from '../damage-view';
+import { openTagTeam } from '../tag-team';
 import { sheetSources } from '../automation/dispatch';
 import { runHelpAlly, helpChoices, largestHelpDie } from './sheet-actions';
 import type { SheetCore } from './options';
@@ -37,6 +38,15 @@ export class SheetDialogs {
     // A sheet without automation sources opens the dialog at once.
     if (!sheetSources(c).sources.length) { open([], 0); return Promise.resolve(); }
     return Promise.all([helpChoices(c, v2), largestHelpDie(c, v2)]).then(([choices, die]) => open(choices, die));
+  }
+
+  /** The Tag Team Roll dialog; it loads the host's options itself and shows their problems in its error line. */
+  tagTeam(): void {
+    const { opts, root } = this.sheet;
+    const tagTeam = opts.tagTeam;
+    if (!tagTeam) return;
+    openTagTeam(root, { load: () => tagTeam.options(), start: (way, partners) => tagTeam.start(way, partners),
+      actors: () => opts.restActors?.() ?? [], busy: () => tagTeam.busy(), ...opts.identities && { identities: opts.identities } });
   }
 
   /** The incoming-damage dialog, attached to `host` (the sheet, or the page body for a minimised sheet). */

@@ -206,7 +206,7 @@ describe('Help an Ally dialogs', () => {
       const root = renderSheetView({ character: c, onRoll: () => false }) as unknown as Element;
       const actions = root.querySelectorAll('div').filter(e => e.className === 'header-actions');
       expect(actions[0].text()).toContain(sharedText('sheet.header.shortRest') + sharedText('sheet.header.longRest'));
-      expect(actions[1].text()).toBe(sharedText('sheet.header.helpAlly'));
+      expect(actions[1].text()).toBe(sharedText('sheet.header.helpAlly') + sharedText('sheet.header.tagTeam'));
       expect(actions[1].querySelectorAll('button')[0].disabled).toBe(true);
     });
 });

@@ -11,6 +11,7 @@ import { isDeathMoveReport, parseActionReport } from './daggerheart/action-summa
 import { undyingTexts } from './daggerheart/death';
 import { rich } from './daggerheart/rich';
 import { isKey } from './keys';
+import { tagTeamRollMarks, tagTeamSummaryCard } from './daggerheart/tag-team-card';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
 let previewId = 0;
@@ -256,7 +257,7 @@ function rollContent(roll: RollMessage): HTMLElement {
       badges.append(el('span', { class: `roll-outcome ${success ? 'success' : 'failure'}` },
         sharedText(success ? 'roll.difficulty.success' : 'roll.difficulty.failure', { difficulty: m.difficulty })));
     }
-    body.append(badges);
+    body.append(badges, ...tagTeamRollMarks(m, badges));
     // A converted roll names the conversion by its source's title (`undyingTexts`; stored rolls keep their old wording).
     if (m.deathResult) body.append(el('p', { class: 'muted' }, [
       sharedText('chat.roll.deathResult', { hope: m.deathResult.adjustedHope, bonus: signed(m.deathResult.bonus), budget: m.deathResult.budget }),
@@ -345,6 +346,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   const action = plainChat && !report && !damage ? parseActionReport(e.m.text) : null;
   const reaction = e.kind === 'chat' && plainChat && !report && !damage && !action && e.m.reactionPrompt ? e.m.reactionPrompt : null;
   const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' && isCriticalRoll(e.m) ? ' critical-roll' : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
+  if (e.kind === 'chat' && e.m.tagTeam && !m.toId) return tagTeamSummaryCard(card, e.m.tagTeam);
   if (m.toId) {
     card.append(el('div', { class: 'message-recipient' }, el('span', { class: 'whisper-label' },
       sharedText('chat.whisperTo', { recipient: m.toId === 'dm' ? sharedText('chat.gmName') : m.to ?? (m.toId === playerId ? sharedText('chat.whisperYou') : m.toId) }))));

@@ -37,6 +37,8 @@ it('keeps the labels of the death move, Help an Ally and level-up buttons when t
   expect(state(sharedText('sheet.header.deathMove'))).toEqual([true, pending, pending]);
   const offline = sharedText('sheet.header.helpAllyUnavailable');
   expect(state(sharedText('sheet.header.helpAlly'))).toEqual([true, offline, offline]);
+  const noTagTeam = sharedText('sheet.header.tagTeamUnavailable');
+  expect(state(sharedText('sheet.header.tagTeam'))).toEqual([true, noTagTeam, noTagTeam]);
   const max = sharedText('sheet.levelUp.max');
   expect(state(sharedText('sheet.levelUp.button'))).toEqual([true, max, max]);
 });
