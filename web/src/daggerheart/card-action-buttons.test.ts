@@ -10,16 +10,16 @@ import { sharedPlural, sharedText } from './text-catalog';
 
 // An action rule replaces the card's prose control, so no card gets a second control for the same action.
 
-/** Square Up: a Hope feature whose action spends 3 Hope; Quiet Ward: a spell whose action makes the Spellcast roll its text asks for. */
+/** A Hope feature whose action (Stare Down) spends 3 Hope; Quiet Ward: a spell whose action makes the Spellcast roll its text asks for. */
 const automation = (name: keyof typeof FIXTURES) => structuredClone(FIXTURES[name]) as unknown as Automation;
 
 function hopeSheet(): CharacterSheet {
   const c = emptyCharacter('Bram');
   c.mancer = { done: true };
   c.hope.on = 4;
-  c.features = [{ source: 'Hope feature', name: 'Square Up', hope: true, cost: 3,
-    text: '**Spend 3 Hope** to intimidate a target within Close range, making them temporarily *Vulnerable*.',
-    automation: automation('squareUp') }];
+  c.features = [{ source: 'Hope feature', name: 'Test Hope Spend Feature', hope: true, cost: 3,
+    text: '**Spend 3 Hope** to steady yourself.',
+    automation: automation('hopeSpend') }];
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
@@ -40,11 +40,11 @@ const buttonTexts = (node: FakeElement) => node.querySelectorAll('button')
   .filter(button => !button.classList.contains('quick-description-toggle')).map(button => button.text());
 /** The Hope-spending controls among a node's buttons: the action's button and the plain Use button. */
 const spendTexts = (node: FakeElement) => buttonTexts(node)
-  .filter(text => text.includes('Square Up') || text.includes(sharedText('sheet.feature.use')));
+  .filter(text => text.includes('Stare Down') || text.includes(sharedText('sheet.feature.use')));
 /** The action button's label: the action's name with its cost of 3 Hope. */
-const squareUpButton = () => sharedText('cost.withCost', { text: 'Square Up',
+const actionButton = () => sharedText('cost.withCost', { text: 'Stare Down',
   cost: sharedText('cost.part', { amount: 3, resource: sharedPlural('track.hope', 3) }) });
-const featureCard = (root: FakeElement) => root.querySelectorAll('.feat').find(node => node.text().includes('Square Up'))!;
+const featureCard = (root: FakeElement) => root.querySelectorAll('.feat').find(node => node.text().includes('Test Hope Spend Feature'))!;
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
@@ -53,7 +53,7 @@ describe('v2 card actions render once', () => {
     installFakeDom();
     const root = renderSheetView({ character: hopeSheet(), onRoll: () => true }) as unknown as FakeElement;
     await settle();
-    expect(spendTexts(featureCard(root))).toEqual([squareUpButton()]);
+    expect(spendTexts(featureCard(root))).toEqual([actionButton()]);
   });
 
   it('gives the Hope feature one spend control on the quick-access card too', async () => {
@@ -64,7 +64,7 @@ describe('v2 card actions render once', () => {
     renderSheetView({ character: c, onRoll: () => true, quickAccessVisible: () => true,
       onQuickAccess: node => { content = node as unknown as FakeElement; } });
     await settle();
-    expect(spendTexts(content!)).toEqual([squareUpButton()]);
+    expect(spendTexts(content!)).toEqual([actionButton()]);
   });
 
   it('keeps one plain Use button for a Hope feature without actions', async () => {

@@ -1,7 +1,7 @@
 // The remaining mitigation options of automation sources: stored rolls, stored halved damage (which adds to the stored value of
 // the effect already held) and the counterfactual end (an effect that ends when the option kept every HP unmarked). The option
-// fields (FIXTURES.fields), frozen sources that use them (FIXTURES.sparkleweave, FIXTURES.claws) and the effect of the test card
-// test-armor-aura-card are resolved through their `damage.before` rules over randomized damage, sheets, held effects, dice and
+// fields (FIXTURES.fields), a stored roll on armor and stored halved damage on a weapon (FIXTURES.storedRoll, FIXTURES.storedHalf)
+// and the effect of the test card test-armor-aura-card are resolved through their `damage.before` rules over randomized damage, sheets, held effects, dice and
 // selections, several hits in a row, and the applied effect instance must be a runnable automation source (its rules read its typed
 // saved bindings). The arithmetic, dice, blockers, costs, the stored, kept and ended effects, the stored values and the report are
 // pinned as a digest of that trace (with the test texts) or as literals. The host half is MitigationRulesTest and the validation and
@@ -23,7 +23,7 @@ import { sharedText } from './text-catalog';
 import FIXTURES from '../test-support/fixtures/daggerheart/mitigation-stored-damage.json';
 
 /**
- * Every stored-roll, stored-halved-damage and counterfactual-end option field, beside fields resolved in other stages: a Capacitor
+ * Every stored-roll, stored-halved-damage and counterfactual-end option field, beside fields resolved in other stages: a Spark
  * that stores its d8 in a Charge effect (with a second roll option), a Pair storing 2d4, a Channel storing halved damage in a Bank,
  * and an Aura, a Ward and a Shield that end when they kept every HP unmarked.
  */
@@ -167,22 +167,13 @@ async function storedOptions(c: CharacterSheet, effect: string, tags: string[], 
     .filter(view => view.source.name === effect).map(view => [view.rule.label, view.value]);
 }
 
-const CLAWS_TEXT = (stored: number) => `Damage stored in the Claws of Yifang; it is added to your next damage roll with them. Stored: ${stored} damage.`;
+const SIPHON_TEXT = (stored: number) => `Stored for the next damage roll with this weapon: ${stored} damage.`;
 
 describe('stored rolls, stored halved damage and the counterfactual end', () => {
   it('resolves every option field over randomized damage, sheets, held effects and dice', () => {
     const { applied, digest } = resolve('Ward', FIELDS, 'classes', 1, 120, HELD);
     expect(applied).toBeGreaterThan(150);
-    expect(digest).toBe('db3f9d93639a9ab5484346fb56f783520706ca81');
-  }, 120_000);
-
-  it('resolves Sparkleweave and Claws of Yifang', () => {
-    for (const [category, id, seed, source, expected] of [['armor', 'sparkleweave', 11, FIXTURES.sparkleweave, '665d474f908115ee698eaedb09950ef160b14488'],
-      ['weapons', 'claws-of-yifang', 12, FIXTURES.claws, 'fd339b80896140af41daa9c0110fba9b5633195b']] as const) {
-      const { applied, digest } = resolve(source.name, source.automation, category, seed, 40, []);
-      expect(applied, id).toBeGreaterThan(40);
-      expect(digest, id).toBe(expected);
-    }
+    expect(digest).toBe('5e224107bc8458ae6a3a5f10c0787b4726ab379e');
   }, 120_000);
 
   it('resolves a held armor-severity effect that ends when it kept every HP unmarked, several hits in a row', () => {
@@ -223,20 +214,20 @@ describe('stored rolls, stored halved damage and the counterfactual end', () => 
   }, 120_000);
 
   it('offers the stored value on the next magic damage roll', async () => {
-    const c = sheet('Sparkleweave', FIXTURES.sparkleweave.automation, random(3), 'armor', []);
+    const c = sheet(FIXTURES.storedRoll.name, FIXTURES.storedRoll.automation, random(3), 'armor', []);
     const [option] = availableMitigations(c);
     const r = computeDamage(c, [option], { damage: 12, type: 'magic', armor: false, selected: new Set([option.id]), rolls: {} }, () => 6);
     expect(r.error).toBeNull();
-    expect(applyDamage(c, r, 'magic', () => 6)).toContain('Sparkleweave: Capacitor: stored +6 for your next magic damage roll.');
-    expect(state(c)).toEqual({ hp: 3, stress: 0, hope: 5, armor: 1, resources: {}, effects: [{ name: 'Sparkleweave: Capacitor', kind: 'buff',
-      until: 'manual', text: 'Add the stored Capacitor result to the next magic damage you deal. Stored: +6.', source: 'Sparkleweave', stored: 6 }],
+    expect(applyDamage(c, r, 'magic', () => 6)).toContain('Test Spark Armor: Spark: stored +6 for your next magic damage roll.');
+    expect(state(c)).toEqual({ hp: 3, stress: 0, hope: 5, armor: 1, resources: {}, effects: [{ name: 'Test Spark Armor: Spark', kind: 'buff',
+      until: 'manual', text: 'Stored for the next magic damage roll: +6.', source: 'Test Spark Armor', stored: 6 }],
       evasion: 12, major: 14, severe: 20 });
-    expect(await storedOptions(c, 'Sparkleweave: Capacitor', ['damage', 'magic', 'magicdamage'])).toEqual([['Capacitor: stored', 6]]);
-    expect(await storedOptions(c, 'Sparkleweave: Capacitor', ['damage', 'physicaldamage'])).toEqual([]);
+    expect(await storedOptions(c, 'Test Spark Armor: Spark', ['damage', 'magic', 'magicdamage'])).toEqual([['Spark: stored', 6]]);
+    expect(await storedOptions(c, 'Test Spark Armor: Spark', ['damage', 'physicaldamage'])).toEqual([]);
   });
 
-  it('adds Channeling\'s halved damage to the value already stored', () => {
-    const c = sheet('Claws of Yifang', FIXTURES.claws.automation, random(4), 'weapon', []);
+  it('adds the halved damage to the value already stored', () => {
+    const c = sheet(FIXTURES.storedHalf.name, FIXTURES.storedHalf.automation, random(4), 'weapon', []);
     c.stress.on = 0;
     const lines: string[] = [];
     for (const damage of [9, 6]) {
@@ -246,12 +237,12 @@ describe('stored rolls, stored halved damage and the counterfactual end', () => 
       lines.push(applyDamage(c, r, 'magic', () => 1)!);
     }
     // The used option and its cost, in the texts in use; the stored line is the fixture's own report text.
-    const paid = `• ${sharedText('damage.used', { text: 'Channeling' })}\n• ${sharedText('damage.paid', { cost: costText([{ pool: { track: 'stress' }, amount: 1 }] as never) })}`;
+    const paid = `• ${sharedText('damage.used', { text: 'Siphon' })}\n• ${sharedText('damage.paid', { cost: costText([{ pool: { track: 'stress' }, amount: 1 }] as never) })}`;
     expect(lines).toEqual([
-      `DAMAGE TAKEN\nMira Ashvale\n9 magic damage → 5 · ${sharedText('damage.severity.major')} · 1 HP marked\n${paid}\n• Claws of Yifang: Channeling: stored 4 damage (4 total) for the next damage roll with Claws of Yifang.`,
-      `DAMAGE TAKEN\nMira Ashvale\n6 magic damage → 3 · ${sharedText('damage.severity.minor')} · 0 HP marked\n${paid}\n• Claws of Yifang: Channeling: stored 3 damage (7 total) for the next damage roll with Claws of Yifang.`]);
-    expect(state(c)).toEqual({ hp: 5, stress: 2, hope: 5, armor: 0, resources: {}, effects: [{ name: 'Claws of Yifang: Channeling', kind: 'buff',
-      until: 'rest', text: CLAWS_TEXT(7), source: 'Claws of Yifang', stored: 7 }], evasion: 12, major: 4, severe: 8 });
+      `DAMAGE TAKEN\nMira Ashvale\n9 magic damage → 5 · ${sharedText('damage.severity.major')} · 1 HP marked\n${paid}\n• Test Siphon Blade: Siphon: stored 4 damage (4 total) for the next damage roll with Test Siphon Blade.`,
+      `DAMAGE TAKEN\nMira Ashvale\n6 magic damage → 3 · ${sharedText('damage.severity.minor')} · 0 HP marked\n${paid}\n• Test Siphon Blade: Siphon: stored 3 damage (7 total) for the next damage roll with Test Siphon Blade.`]);
+    expect(state(c)).toEqual({ hp: 5, stress: 2, hope: 5, armor: 0, resources: {}, effects: [{ name: 'Test Siphon Blade: Siphon', kind: 'buff',
+      until: 'rest', text: SIPHON_TEXT(7), source: 'Test Siphon Blade', stored: 7 }], evasion: 12, major: 4, severe: 8 });
     expect(sheetSources(c).problems).toEqual([]);
   });
 });

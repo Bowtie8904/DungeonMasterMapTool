@@ -3,10 +3,8 @@
 // transformation "Test Ancestry Swap" declares both ("Test Swap Ancestry" and "Test Swap Feature"); the test ancestries hold a creation
 // HP grant ("Test Ancestry"), a thresholds and an Evasion feature ("Test Guarded Ancestry"). The tests run the automation runtime and
 // rest and compare the choices offered, the report lines and the sheet each leaves with the rules' own `replaceAncestry` on the same
-// character. The host batches pinned in `i6-ancestry-batches.json` (replayed by `AncestryReplacementTest` against the shipped
-// ancestries) are checked for the shape the runtime builds. A reuse fixture (an item) reuses the primitives with other values.
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+// character, and the request the sheet action commits (the host applies such a batch of the test transformation "Test Shape Change" in
+// `AncestryReplacementTest`). A reuse fixture (an item) reuses the primitives with other values.
 import { describe, expect, it } from 'vitest';
 import { testEntry, testRulesData } from '../test-support/test-catalogs';
 import { buildRequestBatch } from './automation/batch';
@@ -26,7 +24,6 @@ import { ancestryFeatureChoices, replaceAncestry, replacesAncestry, setTransform
 import { sharedText } from './text-catalog';
 import { withTexts } from '../test-support/automation-texts';
 
-const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/i6-ancestry-batches.json', import.meta.url));
 const data = testRulesData();
 const SWAP = testEntry<CompendiumEntry>('transformations', 'test-ancestry-swap-transformation');
 const [CHANGE, KEEP] = SWAP.features!.map(feature => feature.name);
@@ -284,23 +281,19 @@ describe('the rest moves', () => {
 });
 
 describe('host batches', () => {
-  // The pinned batches (`i6-ancestry-batches.json`) are replayed by the host tests against the shipped ancestries, so they keep their
-  // values; this checks that they have the shape the runtime builds today: the request fields, the operations and their fields.
-  const shape = (request: Record<string, unknown>) => ({
-    fields: Object.keys(request).sort(), rule: request.rule, sourceKey: /^heritage-\d+$/.test((request.source as { key: string }).key),
-    operations: (request.operations as Array<Record<string, unknown>>).map(op => [op.type, Object.keys(op).sort(),
-      op.from && Object.keys(op.from as object).sort()]),
-  });
-
-  it('pins batches of the shape the runtime builds', async () => {
-    const pinned = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Array<{ request: Record<string, unknown> }>;
+  it('commits a request naming the rule, the heritage row as its source and the label', async () => {
     const [sturdy] = names(STURDY);
     const [shell, guard] = names(GUARDED);
     const changed = await runSheet(shifter(STURDY.name, sturdy), CHANGE, changeRule().id, [[GUARDED.name], [guard]]);
     const kept = await runSheet(shifter(GUARDED.name, guard), KEEP, keepRule().id, [[shell]]);
-    const built = { [changeRule().id]: shape(changed.batch as never), [keepRule().id]: shape(kept.batch as never) };
-    expect(pinned.length).toBeGreaterThan(0);
-    for (const scenario of pinned) expect(shape(scenario.request)).toEqual(built[scenario.request.rule as string]);
+    for (const [run, feature, rule] of [[changed, CHANGE, changeRule()], [kept, KEEP, keepRule()]] as const) {
+      const batch = run.batch!;
+      expect(Object.keys(batch).sort()).toEqual(['actorId', 'label', 'operations', 'rule', 'source', 'sources', 'version']);
+      expect(batch.source).toEqual({ key: expect.stringMatching(/^heritage-\d+$/), name: feature });
+      expect(batch).toMatchObject({ actorId: 'ACTOR', rule: rule.id, label: rule.label,
+        sources: { [batch.source.key]: { kind: 'heritage', name: feature } } });
+      expect(batch.operations.map(op => op.type)).toEqual(['replaceAncestry', 'report']);
+    }
   });
 });
 

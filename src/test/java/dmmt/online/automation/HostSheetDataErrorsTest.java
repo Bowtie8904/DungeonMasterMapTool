@@ -79,8 +79,8 @@ class HostSheetDataErrorsTest {
     void foldReportsMalformedSheetDataAsTheSourceProblem() throws Exception {
         ObjectNode sheet = (ObjectNode) heroSheet().deepCopy();
         sheet.with("hope").remove("on");
-        // The shared hero's Companion declaration (a v2 source without an instance ID here) is not part of this check.
-        for (JsonNode row : sheet.path("features")) if ("Companion".equals(row.path("name").asText())) ((ObjectNode) row).remove("automation");
+        // The shared hero's companion declaration (a v2 source without an instance ID here) is not part of this check.
+        for (JsonNode row : sheet.path("features")) if ("Test Companion".equals(row.path("name").asText())) ((ObjectNode) row).remove("automation");
         ObjectNode feature = sheet.withArray("features").addObject().put("name", "Hopeful").put("instanceId", "feat-900");
         feature.set("automation", JSON.readTree("""
                 {"rules":[{"id":"hope","trigger":{"type":"passive"},

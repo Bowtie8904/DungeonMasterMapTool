@@ -20,22 +20,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static dmmt.testkit.Json.obj;
 
 /**
- * A roll in chat posted again without some of its dice ({@link RepostedRolls}, the {@code repostRoll} step), as Deathrun
+ * A roll in chat posted again without some of its dice ({@link RepostedRolls}, the {@code repostRoll} step), as a repost chain
  * continues its damage on the next target.
  */
 class RepostedRollsTest {
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    /** Deathrun continuations of a Smite-doubled, a plain, a kept-highest and a mixed weapon roll. */
+    /** Repost continuations of a doubled (the legacy "Smite" doubling label), a plain, a kept-highest and a mixed weapon roll. */
     @Test
-    void continuesDeathrunDamageWithoutTheRemovedDie() {
+    void continuesRepostedDamageWithoutTheRemovedDie() {
         ObjectNode smite = obj("""
                 {"expression":"(3d8+2+1d6)*2","total":44,"rolls":[3,4,8,5],"source":"damage","label":"Sword damage",
                  "breakdown":[{"label":"Weapon","expression":"3d8","total":15,"rolls":[3,4,8]},
                    {"label":"Weapon","expression":"2","total":2,"rolls":[]},
                    {"label":"Bonus","expression":"1d6","total":5,"rolls":[5]},
                    {"label":"Smite","expression":"22","total":22,"rolls":[]}]}""");
-        ObjectNode continued = RepostedRolls.repost(smite, List.of(2), null, null, "Deathrun", 100);
+        ObjectNode continued = RepostedRolls.repost(smite, List.of(2), null, null, "Test Run", 100);
         assertEquals(28, continued.path("total").asInt());
         assertEquals(7, continued.path("breakdown").path(0).path("total").asInt());
         assertEquals(14, continued.path("breakdown").path(3).path("total").asInt());
@@ -47,39 +47,39 @@ class RepostedRollsTest {
                  "breakdown":[{"label":"Weapon","expression":"3d8","total":15,"rolls":[3,4,8]},
                    {"label":"Weapon","expression":"2","total":2,"rolls":[]},
                    {"label":"Bonus","expression":"1d6","total":5,"rolls":[5]}]}""");
-        ObjectNode second = RepostedRolls.repost(plain, List.of(2), "Deathrun damage", "Removed {result}", "Deathrun", 100);
+        ObjectNode second = RepostedRolls.repost(plain, List.of(2), "Test Run damage", "Removed {result}", "Test Run", 100);
         assertEquals(14, second.path("total").asInt());
         assertEquals("2d8 + 2 + 1d6", second.path("expression").asText());
         assertEquals("[3,4,5]", second.path("rolls").toString());
-        assertEquals("Deathrun damage", second.path("label").asText());
+        assertEquals("Test Run damage", second.path("label").asText());
         assertEquals("Removed 14", second.path("featureRoll").path("consequence").asText());
-        assertEquals("Deathrun", second.path("featureRoll").path("name").asText());
+        assertEquals("Test Run", second.path("featureRoll").path("name").asText());
         for (String field : List.of("id", "ts", "featureUses")) assertFalse(second.has(field), field);
         // The original die 1 (the 4) is now the second face.
-        assertEquals(10, RepostedRolls.repost(second, List.of(1), null, null, "Deathrun", 100).path("total").asInt());
+        assertEquals(10, RepostedRolls.repost(second, List.of(1), null, null, "Test Run", 100).path("total").asInt());
         assertEquals(22, plain.path("total").asInt());
 
         ObjectNode dropped = obj("""
                 {"expression":"4d8kh3 + 5","total":24,"rolls":[1,4,8,7],
                  "breakdown":[{"label":"Weapon","expression":"4d8kh3","total":19,"rolls":[1,4,8,7]},
                    {"label":"Weapon","expression":"5","total":5,"rolls":[]}]}""");
-        ObjectNode kept = RepostedRolls.repost(dropped, List.of(2), null, null, "Deathrun", 100);
+        ObjectNode kept = RepostedRolls.repost(dropped, List.of(2), null, null, "Test Run", 100);
         assertEquals(16, kept.path("total").asInt());
         assertEquals("2d8 + 5", kept.path("expression").asText());
         assertEquals("[4,7]", kept.path("rolls").toString());
         assertEquals(11, kept.path("breakdown").path(0).path("total").asInt());
         // An originally dropped die cannot be removed.
-        assertThrows(IllegalArgumentException.class, () -> RepostedRolls.repost(dropped, List.of(0), null, null, "Deathrun", 100));
+        assertThrows(IllegalArgumentException.class, () -> RepostedRolls.repost(dropped, List.of(0), null, null, "Test Run", 100));
 
         ObjectNode mixed = obj("""
                 {"expression":"3d8+3d6+2","total":28,"rolls":[1,4,8,2,5,6],
                  "breakdown":[{"label":"Weapon","expression":"3d8+3d6","total":26,"rolls":[1,4,8,2,5,6]},
                    {"label":"Bonus","expression":"2","total":2,"rolls":[]}]}""");
-        ObjectNode next = RepostedRolls.repost(mixed, List.of(4), null, null, "Deathrun", 100);
+        ObjectNode next = RepostedRolls.repost(mixed, List.of(4), null, null, "Test Run", 100);
         assertEquals(23, next.path("total").asInt());
         assertEquals("3d8+2d6+2", next.path("expression").asText());
         assertEquals("[1,4,8,2,6]", next.path("rolls").toString());
-        for (int i = 0; i < 3; i++) next = RepostedRolls.repost(next, List.of(0), null, null, "Deathrun", 100);
+        for (int i = 0; i < 3; i++) next = RepostedRolls.repost(next, List.of(0), null, null, "Test Run", 100);
         assertEquals("2d6+2", next.path("expression").asText());
         assertEquals(10, next.path("total").asInt());
     }
@@ -93,24 +93,24 @@ class RepostedRollsTest {
         ObjectNode mixed = obj("""
                 {"expression":"3d8kh2+2d6kh1+6","total":26,"rolls":[1,7,8,2,5],
                  "breakdown":[{"label":"Weapon","expression":"3d8kh2+2d6kh1+6","total":26,"rolls":[1,7,8,2,5],"option":"option:effect:r:damage","maximized":[6]}]}""");
-        ObjectNode next = RepostedRolls.repost(mixed, List.of(5), null, null, "Deathrun", 100);
+        ObjectNode next = RepostedRolls.repost(mixed, List.of(5), null, null, "Test Run", 100);
         assertEquals(20, next.path("total").asInt());
         assertEquals("2d8+1d6", next.path("expression").asText());
         assertEquals("[7,8,5]", next.path("rolls").toString());
         assertFalse(next.path("breakdown").path(0).has("maximized"));
         assertEquals(1, RepostedRolls.maximizedCount(mixed));
         // Removing a rolled die keeps the maximized one, which stays removable.
-        ObjectNode rolled = RepostedRolls.repost(mixed, List.of(4), null, null, "Deathrun", 100);
+        ObjectNode rolled = RepostedRolls.repost(mixed, List.of(4), null, null, "Test Run", 100);
         assertEquals("2d8+6", rolled.path("expression").asText());
         assertEquals(21, rolled.path("total").asInt());
         assertEquals("[6]", rolled.path("breakdown").path(0).path("maximized").toString());
-        assertEquals(15, RepostedRolls.repost(rolled, List.of(2), null, null, "Deathrun", 100).path("total").asInt());
+        assertEquals(15, RepostedRolls.repost(rolled, List.of(2), null, null, "Test Run", 100).path("total").asInt());
 
         ObjectNode doubled = obj("""
                 {"expression":"(2d8+8+2)*2","total":34,"rolls":[3,4],
                  "breakdown":[{"label":"Weapon","expression":"(2d8+8)*2","total":30,"rolls":[3,4],"option":"option:effect:r:damage","maximized":[8]},
                    {"label":"Weapon","expression":"(2)*2","total":4,"rolls":[]}]}""");
-        assertEquals(18, RepostedRolls.repost(doubled, List.of(2), null, null, "Deathrun", 100).path("total").asInt());
+        assertEquals(18, RepostedRolls.repost(doubled, List.of(2), null, null, "Test Run", 100).path("total").asInt());
         // An entry without an option tag has no maximized dice to address.
         ObjectNode untagged = obj("""
                 {"expression":"1d8+8","total":13,"rolls":[5],"breakdown":[{"label":"Weapon","expression":"1d8+8","total":13,"rolls":[5],"maximized":[8]}]}""");
@@ -144,7 +144,7 @@ class RepostedRollsTest {
     }
 
     /**
-     * Generated Deathrun runs (reposted-roll-runs.json: plain, doubled and Smite-doubled rolls of kept-highest and mixed weapon
+     * Generated repost runs (reposted-roll-runs.json: plain, doubled and Smite-doubled rolls of kept-highest and mixed weapon
      * pools): every removal of a die, by its position in the latest roll, leaves the listed total, expression and faces of the
      * roll and of its weapon entry.
      */
@@ -157,7 +157,7 @@ class RepostedRollsTest {
             ObjectNode roll = (ObjectNode) run.path("roll").deepCopy();
             String name = run.path("mode").asText() + " " + run.path("roll").path("expression").asText();
             for (JsonNode removal : run.path("removals")) {
-                roll = RepostedRolls.repost(roll, List.of(removal.path("position").asInt()), null, null, "Deathrun", 100);
+                roll = RepostedRolls.repost(roll, List.of(removal.path("position").asInt()), null, null, "Test Run", 100);
                 assertEquals(removal.path("total").asInt(), roll.path("total").asInt(), name);
                 assertEquals(removal.path("expression").asText(), roll.path("expression").asText(), name);
                 assertEquals(removal.path("rolls"), roll.path("rolls"), name);

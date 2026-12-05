@@ -1,0 +1,19 @@
+{
+ "id": "test-class-spectral-path-foundation",
+ "name": "Test Class: Spectral Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "The foundation of the fictional Spectral Path, so the path can be chosen; its later stage carries the mechanism under test.",
+ "parent": "Test Class",
+ "stage": "foundation",
+ "features": [
+  {
+   "name": "Test Spectral Path Foundation",
+   "text": "A plain foundation feature without automation.",
+   "type": "subclass"
+  }
+ ]
+}

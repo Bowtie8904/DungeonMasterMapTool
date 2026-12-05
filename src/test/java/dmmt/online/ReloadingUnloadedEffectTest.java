@@ -29,12 +29,12 @@ class ReloadingUnloadedEffectTest {
 
     @Test
     void theHostCreatesTheSharedInstance() throws Exception {
-        ObjectNode effect = DiceService.unloadedEffect("Blunderbuss");
+        ObjectNode effect = DiceService.unloadedEffect("Test Reloading Weapon");
         assertTrue(effect.path("id").asText().startsWith("reload-"));
         effect.put("id", "reload-1");
         // The fixture's structure, with its shown texts (written with whatever texts produced it) those of the texts in use.
         ObjectNode expected = fixture().path("effect").deepCopy();
-        Map<String, String> weapon = Map.of("weapon", "Blunderbuss");
+        Map<String, String> weapon = Map.of("weapon", "Test Reloading Weapon");
         String name = TextCatalog.sharedText("effect.unloaded.name", weapon), reload = TextCatalog.sharedText("effect.unloaded.reload");
         expected.put("key", name).put("name", name).put("text", TextCatalog.sharedText("effect.unloaded.text", weapon));
         ObjectNode rule = (ObjectNode) expected.path("automation").path("rules").get(0);
@@ -50,7 +50,7 @@ class ReloadingUnloadedEffectTest {
         ObjectNode sheet = MAPPER.createObjectNode();
         sheet.putObject("stress").put("on", 0).put("slots", 6);
         sheet.putObject("hope").put("on", 2).put("slots", 6);
-        sheet.putArray("activeWeapons").addObject().put("name", "Blunderbuss");
+        sheet.putArray("activeWeapons").addObject().put("name", "Test Reloading Weapon");
         sheet.putArray("effects").add(fixture.path("effect").deepCopy());
         Map<String, ObjectNode> sheets = new LinkedHashMap<>();
         sheets.put("gunner", sheet);

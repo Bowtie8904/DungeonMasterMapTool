@@ -28,9 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The host's stat totals ({@link CharacterSheetRules}) on the sheets of the shared fixture host-stat-parity.json (generated
- * by web/src/daggerheart/p3-host-stat-parity.test.ts): every case's sheet is v2 (the browser has no v1 engine), and
- * the host gives the browser's totals and problem rows exactly.
+ * The host's stat totals ({@link CharacterSheetRules}) on the sheets of the fixture host-stat-parity.json: self-contained,
+ * fictional sheets with the browser's totals and problem rows recorded when its writer still existed (no catalog is read). The
+ * host gives those totals and problem rows exactly.
  */
 class CharacterSheetRulesParityTest {
     private static final ObjectMapper JSON = new ObjectMapper();

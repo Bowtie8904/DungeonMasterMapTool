@@ -415,7 +415,7 @@
       "steps": [
        {
         "type": "counterMax",
-        "source": "feat:Contacts Everywhere",
+        "source": "feat:Test Contacts",
         "counter": "source",
         "max": 3
        }

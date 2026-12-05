@@ -1,12 +1,9 @@
-/// Host-linked workflows on primitives, no handler: Resurrection (`moveCard {permanent}` after a rolled d6), Reassurance
-// (`audience: "otherPlayer"`), `selectTargets {all: true}` over the party or all actors, `selectTargets from: "anyActor"` (NPC
-// tokens known by identity only) and stacking `replaceSourceEverywhere`. `hostTargets` and the other restated expectations below
-// describe the host and chat card behaviour. The batches are pinned in `k8-host-linked-batches.json` (the host applies batches
-// of the same shapes, built from test entries, in `AutomationBatchPartyTargetsTest`). So the sources stay those
-// the batches carry, frozen with the fixtures: the entries (names, texts, card data, features, spells) in
-// test-support/fixtures/automation/host-linked-workflows-entries.json, and the automation the batches carry where it differs from those, in
-// test-support/fixtures/automation/host-linked-workflows.json (keyed `<category>:<entry id>[:<feature or spell>]`). Nothing here reads the
-// production catalogs.
+// Host-linked workflows on primitives, no handler, on test catalog entries: a card vaulted for good after a rolled d6
+// (`moveCard {permanent}`), an ally-roll reroll (`audience: "otherPlayer"`), `selectTargets {all: true}` over the connected party or
+// all actors, `selectTargets from: "anyActor"` (NPC tokens known by identity only) and stacking `replaceSourceEverywhere`.
+// `hostTargets` and the other restated expectations below describe the host and chat card behaviour. The batches are pinned in
+// `k8-host-linked-batches.json` (rewritten with UPDATE_HOST_LINKED_WORKFLOWS_FIXTURE=1); the host applies batches of the same shapes,
+// built from the same test entries, in `AutomationBatchPartyTargetsTest`.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -23,18 +20,52 @@ import { runRule, type RuntimeSource } from './runtime';
 import type { Automation } from './schema';
 import { actionReport, rollTriggerViews } from '../daggerheart/automation/surfaces';
 import { sharedText } from '../daggerheart/text-catalog';
-import FIXTURES from '../test-support/fixtures/automation/host-linked-workflows.json';
-import ENTRIES from '../test-support/fixtures/automation/host-linked-workflows-entries.json';
+import { testEntry } from '../test-support/test-catalogs';
 
-type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>;
-  spells?: Array<{ name: string; text?: string; automation?: Automation }>; automation?: Automation;
-  domain?: string; level?: number; cardType?: string; recall?: number; text?: string };
-const entry = (file: string, id: string): Entry => structuredClone((ENTRIES as unknown as Record<string, Entry[]>)[file].find(item => item.id === id)!);
-/** The frozen automation of a source, when the pinned batches need one that differs from the frozen entry's. */
-const frozen = (key: string): Automation | undefined => {
-  const value = (FIXTURES as Record<string, unknown>)[key];
-  return value === undefined ? undefined : structuredClone(value) as Automation;
+type Feature = { name: string; text?: string; automation?: Automation };
+type Entry = { id: string; name: string; features?: Feature[]; automation?: Automation; domain?: string; level?: number; cardType?: string;
+  recall?: number; text?: string };
+/** A test entry's source: a domain card, or a feature of an ancestry or class. */
+type Source = { category: 'domain-cards'; id: string } | { category: 'ancestries' | 'classes'; id: string; feature: string };
+const entry = (source: Source): Entry => structuredClone(testEntry<Entry>(source.category, source.id));
+const automationOf = (source: Source): Automation => {
+  const e = entry(source);
+  return 'feature' in source ? e.features!.find(item => item.name === source.feature)!.automation! : e.automation!;
 };
+
+/** The card vaulted for good after its own Spellcast roll (a d6 of 5 or lower). */
+const VAULTING: Source = { category: 'domain-cards', id: 'test-vaulting-card' };
+/** The reroll of another player's action roll (`audience: "otherPlayer"`). */
+const REROLL: Source = { category: 'domain-cards', id: 'test-other-player-reroll-card' };
+/** One Hope for every connected party member (`selectTargets {all, from: connectedParty}`). */
+const LUCK: Source = { category: 'ancestries', id: 'test-party-luck-ancestry', feature: 'Test Party Luck' };
+/** A die for every character with a sheet (`selectTargets {all, from: allActors}`), by the caster's level and upgrade feature. */
+const RALLY: Source = { category: 'classes', id: 'test-session-class', feature: 'Test Rally' };
+const RALLY_UPGRADE = 'Test Epic Verse';
+/** An exclusive effect of the caster (`replaceSourceEverywhere`) on a picked party member. */
+const STORM: Source = { category: 'ancestries', id: 'test-party-ancestry', feature: 'Test Storm Eye' };
+/** An effect on any active actor, an NPC token included (`from: anyActor`). */
+const ANY_ACTOR: Source = { category: 'domain-cards', id: 'test-any-actor-effect-card' };
+/** A unique effect: it removes any caster's copy on the target first. */
+const AURA: Source = { category: 'domain-cards', id: 'test-party-armor-aura-card' };
+
+/** The key of the effect the first `applyEffect` step of a source applies. */
+function effectKey(source: Source): string {
+  let found: string | undefined;
+  const walk = (value: unknown): void => {
+    if (found !== undefined || !value || typeof value !== 'object') return;
+    const record = value as Record<string, unknown>;
+    if (record.type === 'applyEffect') { found = (record.effect as { key: string }).key; return; }
+    Object.values(record).forEach(walk);
+  };
+  walk(automationOf(source).rules);
+  return found!;
+}
+const VAULTING_NAME = entry(VAULTING).name;
+const RALLY_EFFECT = effectKey(RALLY);
+const STORM_EFFECT = effectKey(STORM);
+const ANY_ACTOR_EFFECT = effectKey(ANY_ACTOR);
+const AURA_EFFECT = effectKey(AURA);
 
 /** The host's copy of a party member (`LinkedActors.snapshot`), as the sheet receives it. */
 function linked(c: CharacterSheet, id: string): LinkedActor {
@@ -53,18 +84,16 @@ function bare(name: string, level = 3): CharacterSheet {
   return c;
 }
 
-/** The caster with the entry's source: a feature, or a domain card (or spell). */
-function caster(file: string, id: string, feature?: string, level = 3): CharacterSheet {
+/** The caster with the source: a domain card in its loadout, or a feature. */
+function caster(source: Source, level = 3): CharacterSheet {
   const c = bare('Caster', level);
-  const e = entry(file, id);
-  if (file === 'domain-cards') {
-    const spell = feature === undefined ? undefined : e.spells!.find(item => item.name === feature)!;
-    c.loadout.push({ name: e.name, domain: e.domain!, level: e.level!, type: e.cardType as 'Spell', recall: e.recall!, text: e.text ?? '',
-      ...spell ? { spells: [{ name: spell.name, text: spell.text ?? '', automation: (frozen(`${file}:${id}:${spell.name}`) ?? spell.automation) as never }] }
-        : { automation: (frozen(`${file}:${id}`) ?? e.automation) as never } } as never);
+  const e = entry(source);
+  if ('feature' in source) {
+    const f = e.features!.find(item => item.name === source.feature)!;
+    c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: f.automation as never });
   } else {
-    const f = e.features!.find(item => item.name === feature)!;
-    c.features.push({ name: f.name, text: f.text ?? '', source: e.name, automation: (frozen(`${file}:${id}:${f.name}`) ?? f.automation) as never });
+    c.loadout.push({ name: e.name, domain: e.domain!, level: e.level!, type: e.cardType as 'Spell', recall: e.recall!, text: e.text ?? '',
+      automation: e.automation as never } as never);
   }
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
@@ -73,7 +102,6 @@ function caster(file: string, id: string, feature?: string, level = 3): Characte
 const SOURCE = (c: CharacterSheet, rule?: string): RuntimeSource => {
   const { sources, problems } = sheetSources(c);
   expect(problems).toEqual([]);
-  // A spell of an owned card is never pool-active (`inactive`), but its rules run.
   return sources.find(item => (rule !== undefined || !item.inactive)
     && item.automation.rules.some(found => rule === undefined ? found.trigger.type !== 'passive' : found.id === rule))!;
 };
@@ -123,38 +151,41 @@ function hostTargets(others: Record<string, Other>, mode: 'party' | 'allActors')
     .map(([id]) => id)];
 }
 
-describe('Resurrection', () => {
-  /** A d6; on 5 or lower the card is vaulted permanently, else it stays. */
-  const outcome = (die: number) => ({ lines: [`Resurrection d6: ${die}.`, die <= 5 ? 'Resurrection is permanently vaulted.' : 'Resurrection remains available.'],
-    vaulted: die <= 5 });
+describe('a card vaulted for good after its roll', () => {
+  /** The entry's report lines: the die, then (on 6) the line that the card stays. */
+  const steps = automationOf(VAULTING).rules.find(item => item.id === 'trigger-resurrect')!.steps as unknown as
+    Array<{ type: string; text?: string; else?: Array<{ text: string }> }>;
+  const dieLine = (die: number) => steps.find(step => step.type === 'report')!.text!.replace('{die}', String(die));
+  const keptLine = steps.find(step => step.type === 'branch')!.else![0].text;
 
   it.each([1, 3, 5, 6])('rolls a d6 of %i and vaults the card permanently on 5 or lower', async die => {
-    const c = caster('domain-cards', 'resurrection');
-    const { result, ctx, src, rule } = await run(c, {}, 'trigger-resurrect', { faces: [die] }, { roll: posted(SPELLCAST('Resurrection'), 22, 9, 5) });
+    const c = caster(VAULTING);
+    const { result, ctx, src, rule } = await run(c, {}, 'trigger-resurrect', { faces: [die] }, { roll: posted(SPELLCAST(VAULTING_NAME), 22, 9, 5) });
     const moves = completed(result).operations.filter(op => op.type === 'moveCard');
-    const expected = outcome(die);
-    expect(moves.length > 0).toBe(expected.vaulted);
-    if (expected.vaulted) expect(moves[0]).toMatchObject({ operation: 'vault', permanent: true });
+    const vaulted = die <= 5;
+    expect(moves.length > 0).toBe(vaulted);
+    if (vaulted) expect(moves[0]).toMatchObject({ operation: 'vault', permanent: true });
     const lines = actionReport(ctx, src, rule, completed(result), { actor: c.name }).lines;
-    expect(lines[0]).toBe(expected.lines[0]);
+    expect(lines[0]).toBe(dieLine(die));
     // The move's own line reports the permanent vault.
-    expect(lines.at(-1)).toBe(expected.vaulted ? sharedText('report.card.vaultPermanent', { card: 'Resurrection' }) : expected.lines[1]);
+    expect(lines.at(-1)).toBe(vaulted ? sharedText('report.card.vaultPermanent', { card: VAULTING_NAME }) : keptLine);
   });
 
   it('is offered only after the card\'s own Spellcast roll that meets difficulty 20 and is no reaction', async () => {
-    const c = caster('domain-cards', 'resurrection');
+    const c = caster(VAULTING);
     const sources = sheetSources(c).sources;
     const offered = async (tags: string[], total: number, hopeDie = 9, fearDie = 5) => (await rollTriggerViews(sheetContext(c, { sources }),
-      sources, posted(tags, total, hopeDie, fearDie), { actor: 'self' }, () => ({ actor: c.name }))).some(view => view.source.name === 'Resurrection');
-    expect(await offered(SPELLCAST('Resurrection'), 20)).toBe(true);
-    expect(await offered(SPELLCAST('Resurrection'), 14, 7, 7)).toBe(true);
-    expect(await offered(SPELLCAST('Resurrection'), 19)).toBe(false);
-    expect(await offered([...SPELLCAST('Resurrection'), 'reaction'], 22)).toBe(false);
-    expect(await offered(['action', 'card:Resurrection'], 22)).toBe(false);
+      sources, posted(tags, total, hopeDie, fearDie), { actor: 'self' }, () => ({ actor: c.name }))).some(view => view.source.name === VAULTING_NAME);
+    expect(await offered(SPELLCAST(VAULTING_NAME), 20)).toBe(true);
+    expect(await offered(SPELLCAST(VAULTING_NAME), 14, 7, 7)).toBe(true);
+    expect(await offered(SPELLCAST(VAULTING_NAME), 19)).toBe(false);
+    expect(await offered([...SPELLCAST(VAULTING_NAME), 'reaction'], 22)).toBe(false);
+    expect(await offered(['action', `card:${VAULTING_NAME}`], 22)).toBe(false);
   });
 });
 
-describe('Reassurance (audience otherPlayer)', () => {
+describe('a reroll of another player\'s roll (audience otherPlayer)', () => {
+  const name = entry(REROLL).name;
   const message = (actorId: string, fromId: string): RollMessage => ({ id: 21, ts: 1000, kind: 'duality', label: 'Agility action',
     expression: '2d12+2', rolls: [3, 9], total: 14, source: 'action', actorId, fromId, from: 'Someone',
     breakdown: [{ label: 'Hope', expression: '1d12', rolls: [3], total: 3 }, { label: 'Fear', expression: '1d12', rolls: [9], total: 9 },
@@ -167,15 +198,15 @@ describe('Reassurance (audience otherPlayer)', () => {
     ['a character of the same player', 'twin', 'player-a'],
     ['the character itself', 'self', 'player-a'],
   ])('on a roll of %s is offered as expected', async (_name, rolledActor, fromId) => {
-    const c = caster('domain-cards', 'reassurance');
+    const c = caster(REROLL);
     const sources = sheetSources(c).sources;
     const roll = postedRoll(c, message(rolledActor, fromId), undefined, 'self', 'player-a')!;
     const views = await rollTriggerViews(sheetContext(c, { sources }), sources, roll.roll, roll.meta, () => ({ actor: c.name }));
-    expect(views.some(view => view.source.name === 'Reassurance')).toBe(expectedOffered(rolledActor, fromId));
+    expect(views.some(view => view.source.name === name)).toBe(expectedOffered(rolledActor, fromId));
   });
 
   it('rerolls both Duality dice on the host and spends its use per rest', async () => {
-    const c = caster('domain-cards', 'reassurance');
+    const c = caster(REROLL);
     const roll = postedRoll(c, message('ally', 'player-b'), undefined, 'self', 'player-a')!;
     const { result } = await run(c, {}, 'trigger-use', {}, { roll: roll.roll });
     expect(completed(result).operations).toEqual(expect.arrayContaining([
@@ -195,10 +226,10 @@ describe('party and allActors targets (without a prompt)', () => {
     };
   };
 
-  it('Luckbringer gives every connected party member, the caster included, a Hope without asking', async () => {
+  it('a party gift gives every connected party member, the caster included, a Hope without asking', async () => {
     const others = party();
     const offered: string[][] = [];
-    const { result } = await run(caster('ancestries', 'halfling', 'Luckbringer'), others, 'action-use', { offered });
+    const { result } = await run(caster(LUCK), others, 'action-use', { offered });
     expect(offered).toEqual([]);
     // 1 Hope on each target, capped at its slots.
     for (const id of ['self', ...Object.keys(others).filter(id => others[id].sheet)]) {
@@ -207,31 +238,29 @@ describe('party and allActors targets (without a prompt)', () => {
     }
   });
 
-  it.each([[3, false, 6], [5, false, 8], [3, true, 10]])('Rally gives every character with a sheet a Rally Die of the bard (level %i, Epic Poetry %s: d%i)',
-    async (level, epic, sides) => {
-      const bard = caster('classes', 'bard', 'Rally', level);
-      if (epic) bard.features.push({ name: 'Epic Poetry', text: '', source: 'Bard' });
+  it.each([[3, false, 6], [5, false, 8], [3, true, 10]])('a rally gives every character with a sheet a die of the caster (level %i, upgrade %s: d%i)',
+    async (level, upgraded, sides) => {
+      const bard = caster(RALLY, level);
+      if (upgraded) bard.features.push({ name: RALLY_UPGRADE, text: '', source: entry(RALLY).name });
       const others = party();
       const { result } = await run(bard, others, 'action-use');
       // The die by the caster's level, upgraded by the caster's feature, on every allActors target.
-      const dieSides = epic ? 10 : level >= 5 ? 8 : 6;
-      expect(sides).toBe(dieSides);
       const applied = completed(result).operations.filter(op => op.type === 'applyEffect');
       expect(applied.map(op => op.holder).sort()).toEqual(hostTargets(others, 'allActors').sort());
-      for (const op of applied) expect(op.params).toMatchObject({ dieCount: 1, dieSides: dieSides, dieBonus: 0 });
+      for (const op of applied) expect(op.params).toMatchObject({ dieCount: 1, dieSides: sides, dieBonus: 0 });
     });
 });
 
 describe('anyActor targets and replaceSourceEverywhere', () => {
-  it('offers any active actor, NPC tokens and absent players included, and applies Wall Walk to the NPC by identity', async () => {
+  it('offers any active actor, NPC tokens and absent players included, and applies the effect to the NPC by identity', async () => {
     const offered: string[][] = [];
     const others: Record<string, Other> = { ally: { name: 'Ally', sheet: bare('Ally'), owner: 'p1', connected: false }, npc: { name: 'Goblin' } };
-    const { result } = await run(caster('domain-cards', 'wall-walk'), others, 'action-use', { targets: ['npc'], offered });
+    const { result } = await run(caster(ANY_ACTOR), others, 'action-use', { targets: ['npc'], offered });
     // The picker lists every active actor of the campaign (anyActor), the caster included.
     expect(offered).toEqual([['ally', 'npc', 'self']].map(list => expect.arrayContaining(list)));
     expect(offered[0]).toHaveLength(3);
     const op = completed(result).operations.find(item => item.type === 'applyEffect')!;
-    expect(op).toMatchObject({ holder: 'npc', effect: { key: 'Wall Walk', stacking: 'replaceSourceEverywhere', duration: 'scene' } });
+    expect(op).toMatchObject({ holder: 'npc', effect: { key: ANY_ACTOR_EFFECT, stacking: 'replaceSourceEverywhere', duration: 'scene' } });
   });
 
   it('an actor known by identity only has no tracks to read or change', () => {
@@ -241,16 +270,16 @@ describe('anyActor targets and replaceSourceEverywhere', () => {
     expect(() => record.tracks).toThrow(/Goblin has no character sheet/);
   });
 
-  it('Eye of the Storm replaces the caster\'s own earlier one on the target, and leaves another caster\'s', async () => {
-    const c = caster('ancestries', 'skykin', 'Eye of the Storm');
+  it('an exclusive effect replaces the caster\'s own earlier one on the target, and leaves another caster\'s', async () => {
+    const c = caster(STORM);
     const key = SOURCE(c).key;
     const ally = bare('Ally');
-    ally.effects = [{ id: 'mine', name: 'Eye of the Storm', key: 'Eye of the Storm', kind: 'buff', until: 'manual', sourceKey: key } as never,
-      { id: 'theirs', name: 'Eye of the Storm', key: 'Eye of the Storm', kind: 'buff', until: 'manual', sourceKey: 'feat-other' } as never];
+    ally.effects = [{ id: 'mine', name: STORM_EFFECT, key: STORM_EFFECT, kind: 'buff', until: 'manual', sourceKey: key } as never,
+      { id: 'theirs', name: STORM_EFFECT, key: STORM_EFFECT, kind: 'buff', until: 'manual', sourceKey: 'feat-other' } as never];
     const { result } = await run(c, { ally: { name: 'Ally', sheet: ally, owner: 'p1', connected: true } }, 'action-use', { targets: ['ally'] });
     // This caster's earlier one is removed (everywhere), then the new one is applied.
     expect(completed(result).operations.filter(op => op.type === 'removeEffect').map(op => op.id)).toEqual(['mine']);
-    expect(effectKeys(result, 'ally')).toEqual(['Eye of the Storm', 'Eye of the Storm']);
+    expect(effectKeys(result, 'ally')).toEqual([STORM_EFFECT, STORM_EFFECT]);
     expect(hope(result, 'self')).toBe(0);
   });
 
@@ -275,13 +304,13 @@ describe('anyActor targets and replaceSourceEverywhere', () => {
     expect([effectKeys(result, 'a'), effectKeys(result, 'b')]).toEqual([['Ward'], ['Ward']]);
   });
 
-  it('Tava\'s Armor (unique) replaces any caster\'s Tava\'s Armor on the target', async () => {
-    const c = caster('domain-cards', 'book-of-ava', 'Tava’s Armor');
+  it('a unique effect replaces any caster\'s copy on the target', async () => {
+    const c = caster(AURA);
     const ally = bare('Ally');
-    ally.effects = [{ id: 'theirs', name: "Tava's Armor", key: "Tava's Armor", kind: 'buff', until: 'rest', sourceKey: 'card-other' } as never];
-    const { result } = await run(c, { ally: { name: 'Ally', sheet: ally, owner: 'p1', connected: true } }, 'action-armor', { targets: ['ally'] });
+    ally.effects = [{ id: 'theirs', name: AURA_EFFECT, key: AURA_EFFECT, kind: 'buff', until: 'manual', sourceKey: 'card-other' } as never];
+    const { result } = await run(c, { ally: { name: 'Ally', sheet: ally, owner: 'p1', connected: true } }, 'action-use', { targets: ['ally'] });
     expect(completed(result).operations.map(op => op.type)).toEqual(expect.arrayContaining(['removeEffect', 'applyEffect']));
-    expect(effectKeys(result, 'ally')).toEqual(["Tava's Armor"]);
+    expect(effectKeys(result, 'ally')).toEqual([AURA_EFFECT]);
   });
 });
 
@@ -313,32 +342,31 @@ describe('Host-linked workflow batches', () => {
 
   it('pins the batches of the runtime, matching the host results', async () => {
     const member = (name: string, hopeOn = 2) => { const sheet = bare(name); sheet.hope.on = hopeOn; return sheet; };
-    const eye = caster('ancestries', 'skykin', 'Eye of the Storm');
-    eye.hope.on = 4;
-    const eyeKey = SOURCE(eye).key;
+    const storm = caster(STORM);
+    storm.hope.on = 4;
+    const stormKey = SOURCE(storm).key;
     const holding = member('Other');
-    holding.effects = [{ id: 'old-eye', name: 'Eye of the Storm', key: 'Eye of the Storm', kind: 'buff', until: 'manual', sourceKey: eyeKey,
+    holding.effects = [{ id: 'old-storm', name: STORM_EFFECT, key: STORM_EFFECT, kind: 'buff', until: 'manual', sourceKey: stormKey,
       sourceActorId: 'ACTOR' } as never];
-    const tava = caster('domain-cards', 'book-of-ava', 'Tava’s Armor');
     const armored = member('Ally');
-    armored.effects = [{ id: 'their-armor', name: "Tava's Armor", key: "Tava's Armor", kind: 'buff', until: 'rest', sourceKey: 'card-9',
+    armored.effects = [{ id: 'their-aura', name: AURA_EFFECT, key: AURA_EFFECT, kind: 'buff', until: 'manual', sourceKey: 'card-9',
       sourceActorId: 'OTHER' } as never];
     const scenarios = [
-      await scenario('Resurrection vaults its card on a 3', caster('domain-cards', 'resurrection'), {}, 'trigger-resurrect', { faces: [3] },
-        { self: { vault: ['Resurrection'] } }, { tags: SPELLCAST('Resurrection'), total: 22, hope: 9, fear: 5 }),
-      await scenario('Luckbringer gives the connected party one Hope', caster('ancestries', 'halfling', 'Luckbringer'),
+      await scenario('the vaulting card vaults itself on a 3', caster(VAULTING), {}, 'trigger-resurrect', { faces: [3] },
+        { self: { vault: [VAULTING_NAME] } }, { tags: SPELLCAST(VAULTING_NAME), total: 22, hope: 9, fear: 5 }),
+      await scenario('a party gift gives the connected party one Hope', caster(LUCK),
         { ally: { name: 'Ally', sheet: member('Ally'), owner: 'p1', connected: true }, other: { name: 'Other', sheet: member('Other', 6), owner: 'p2', connected: true } },
         'action-use', {}, { self: { hope: 3 }, ally: { hope: 3 }, other: { hope: 6 } }),
-      await scenario('Rally gives every character a d8 Rally Die', caster('classes', 'bard', 'Rally', 5),
+      await scenario('a rally gives every character a d8 die', caster(RALLY, 5),
         { ally: { name: 'Ally', sheet: member('Ally'), owner: 'p1', connected: false } }, 'action-use', {},
-        { self: { effects: ['Rally Die'] }, ally: { effects: ['Rally Die'] } }),
-      await scenario('Eye of the Storm on an ally leaves the other ally', eye,
+        { self: { effects: [RALLY_EFFECT] }, ally: { effects: [RALLY_EFFECT] } }),
+      await scenario('an exclusive effect on an ally leaves the other ally', storm,
         { ally: { name: 'Ally', sheet: member('Ally'), owner: 'p1', connected: true }, other: { name: 'Other', sheet: holding, owner: 'p2', connected: true } },
-        'action-use', { targets: ['ally'] }, { self: { hope: 2 }, ally: { effects: ['Eye of the Storm'] }, other: { effects: [] } }),
-      await scenario('Wall Walk on an NPC token', caster('domain-cards', 'wall-walk'), { npc: { name: 'Goblin' } }, 'action-use', { targets: ['npc'] },
-        { self: { hope: 1 }, npc: { effects: ['Wall Walk'] } }),
-      await scenario('Tava\'s Armor replaces another caster\'s on the ally', tava, { ally: { name: 'Ally', sheet: armored, owner: 'p1', connected: true } },
-        'action-armor', { targets: ['ally'] }, { self: { hope: 1 }, ally: { effects: ["Tava's Armor"] } }),
+        'action-use', { targets: ['ally'] }, { self: { hope: 2 }, ally: { effects: [STORM_EFFECT] }, other: { effects: [] } }),
+      await scenario('an effect on an NPC token', caster(ANY_ACTOR), { npc: { name: 'Goblin' } }, 'action-use', { targets: ['npc'] },
+        { self: { hope: 1 }, npc: { effects: [ANY_ACTOR_EFFECT] } }),
+      await scenario('a unique effect replaces another caster\'s on the ally', caster(AURA), { ally: { name: 'Ally', sheet: armored, owner: 'p1', connected: true } },
+        'action-use', { targets: ['ally'] }, { ally: { effects: [AURA_EFFECT] } }),
     ];
     if (process.env.UPDATE_HOST_LINKED_WORKFLOWS_FIXTURE) writeFileSync(BATCHES, `${JSON.stringify(scenarios, null, 2)}\n`);
     expect(JSON.parse(readFileSync(BATCHES, 'utf8'))).toEqual(JSON.parse(JSON.stringify(scenarios)));

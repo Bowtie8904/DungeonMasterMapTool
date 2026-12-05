@@ -1,6 +1,6 @@
 [
   {
-    "name": "theurgy: a Fate Spirit and two Angels",
+    "name": "an entity of the first circle and two of the second",
     "start": {
       "mancer": {
         "done": false
@@ -8,8 +8,8 @@
       "levelUps": [],
       "name": "Summoner",
       "pronouns": "",
-      "className": "Summoner",
-      "subclass": "Theurgy",
+      "className": "Test Summon Entities Class",
+      "subclass": "Test Summon Entities Class: Manifest Path",
       "domains": [],
       "ancestry": "",
       "community": "",
@@ -79,125 +79,9 @@
       "experiences": [],
       "features": [
         {
-          "name": "Aid of the Spirits",
-          "type": "hope",
-          "text": "Spend 3 Hope to conjure otherworldly aid. Distribute 2 Hope among one or more other PCs within Far range, and you clear a Stress.",
-          "automation": {
-            "rules": [
-              {
-                "id": "action-use",
-                "label": "Aid of the Spirits",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "track": "hope"
-                    },
-                    "amount": 3
-                  },
-                  {
-                    "type": "let",
-                    "as": "reportAmount",
-                    "value": 0
-                  },
-                  {
-                    "type": "selectTargets",
-                    "prompt": "Choose other characters to gain Hope (2 Hope in all)",
-                    "from": "allActors",
-                    "includeSelf": false,
-                    "min": 1,
-                    "max": 2,
-                    "as": "recipients"
-                  },
-                  {
-                    "type": "forEach",
-                    "collection": {
-                      "expr": "results.recipients"
-                    },
-                    "item": "recipient",
-                    "maxIterations": 2,
-                    "steps": [
-                      {
-                        "type": "require",
-                        "when": {
-                          "expr": "locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current >= 1"
-                        },
-                        "unavailable": "That character cannot receive that much Hope."
-                      },
-                      {
-                        "type": "requestAmount",
-                        "prompt": "Hope to give",
-                        "min": 1,
-                        "max": {
-                          "expr": "min(2 - count(results.recipients) + 1, locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current)"
-                        },
-                        "maxLimit": 2,
-                        "as": "share",
-                        "unavailable": "That character cannot receive that much Hope."
-                      },
-                      {
-                        "type": "change",
-                        "resource": {
-                          "track": "hope"
-                        },
-                        "operation": "gain",
-                        "amount": {
-                          "expr": "results.share"
-                        },
-                        "target": {
-                          "expr": "locals.recipient"
-                        }
-                      }
-                    ],
-                    "collect": {
-                      "expr": "results.share"
-                    },
-                    "as": "shares"
-                  },
-                  {
-                    "type": "require",
-                    "when": {
-                      "expr": "sum(results.shares) <= 2"
-                    },
-                    "unavailable": "Distribute 1 to 2 Hope."
-                  },
-                  {
-                    "type": "change",
-                    "operation": "clear",
-                    "resource": {
-                      "track": "stress"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "report",
-                    "text": "Distributed 2 Hope among other PCs within Far range.",
-                    "values": {
-                      "amount": {
-                        "expr": "max(0, results.reportAmount)"
-                      }
-                    }
-                  }
-                ],
-                "texts": {
-                  "button": "Aid of the Spirits",
-                  "reportTitle": "Summoner - Aid of the Spirits"
-                }
-              }
-            ]
-          },
-          "source": "Class feature - Summoner",
-          "instanceId": "feat-1"
-        },
-        {
-          "name": "Summon Entity",
-          "type": "class",
-          "text": "You can summon otherworldly Entities: Fate Spirits and other Entities from your subclass. Each Entity is associated with a summoning circle below. Mark a Stress to summon a number of your Entities equal to your tier, and add them to the appropriate circles. You can hold a total number of Entities equal to your level. Summoned Entities stay within Very Close range, can perform harmless tasks within that range, and cannot be targeted. If a task requires an action roll, make a Spellcast Roll to command the Entity.",
+          "name": "Test Summon Circles",
+          "text": "Mark a Stress to summon entities equal to your tier into your circles.",
+          "source": "Test Summon Entities Class",
           "automation": {
             "rules": [
               {
@@ -208,60 +92,54 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "summoner-circle-1",
-                    "label": "First Circle",
-                    "initial": {
-                      "expr": "min(0, max(0, actor.level))"
-                    },
-                    "pool": "summoner-circle-1",
-                    "max": {
-                      "expr": "max(0, actor.level)"
-                    },
-                    "group": "Summoning circles",
-                    "groupMax": {
-                      "expr": "max(0, actor.level)"
-                    }
-                  },
-                  {
-                    "type": "resource",
-                    "id": "summoner-circle-2",
-                    "label": "Second Circle",
-                    "initial": {
-                      "expr": "min(0, max(0, actor.level))"
-                    },
-                    "pool": "summoner-circle-2",
-                    "max": {
-                      "expr": "max(0, actor.level)"
-                    },
-                    "group": "Summoning circles",
-                    "groupMax": {
-                      "expr": "max(0, actor.level)"
-                    }
-                  },
-                  {
-                    "type": "resource",
-                    "id": "summoner-circle-3",
-                    "label": "Third Circle",
-                    "initial": {
-                      "expr": "min(0, max(0, actor.level))"
-                    },
-                    "pool": "summoner-circle-3",
-                    "max": {
-                      "expr": "max(0, actor.level)"
-                    },
-                    "group": "Summoning circles",
-                    "groupMax": {
-                      "expr": "max(0, actor.level)"
-                    }
-                  },
-                  {
-                    "type": "resource",
-                    "id": "summoner-circle-4",
-                    "label": "Fourth Circle",
+                    "id": "test-summon-circle-1",
+                    "label": "Test Circle A",
                     "initial": 0,
-                    "pool": "summoner-circle-4",
+                    "pool": "test-summon-circle-1",
+                    "max": {
+                      "expr": "max(0, actor.level)"
+                    },
+                    "group": "Test summon circles",
+                    "groupMax": {
+                      "expr": "max(0, actor.level)"
+                    }
+                  },
+                  {
+                    "type": "resource",
+                    "id": "test-summon-circle-2",
+                    "label": "Test Circle B",
+                    "initial": 0,
+                    "pool": "test-summon-circle-2",
+                    "max": {
+                      "expr": "max(0, actor.level)"
+                    },
+                    "group": "Test summon circles",
+                    "groupMax": {
+                      "expr": "max(0, actor.level)"
+                    }
+                  },
+                  {
+                    "type": "resource",
+                    "id": "test-summon-circle-3",
+                    "label": "Test Circle C",
+                    "initial": 0,
+                    "pool": "test-summon-circle-3",
+                    "max": {
+                      "expr": "max(0, actor.level)"
+                    },
+                    "group": "Test summon circles",
+                    "groupMax": {
+                      "expr": "max(0, actor.level)"
+                    }
+                  },
+                  {
+                    "type": "resource",
+                    "id": "test-summon-circle-4",
+                    "label": "Test Circle D",
+                    "initial": 0,
+                    "pool": "test-summon-circle-4",
                     "max": 1,
-                    "group": "Summoning circles",
+                    "group": "Test summon circles",
                     "groupMax": {
                       "expr": "max(0, actor.level)"
                     }
@@ -270,7 +148,7 @@
               },
               {
                 "id": "action-summon",
-                "label": "Summon Entities",
+                "label": "Call entities",
                 "trigger": {
                   "type": "action",
                   "timing": "action",
@@ -289,49 +167,62 @@
                     "count": {
                       "expr": "actor.tier"
                     },
-                    "unavailable": "Your Entity limit is reached"
+                    "unavailable": "Test: no room for more entities"
                   }
                 ],
                 "texts": {
-                  "button": "Summon Entities",
-                  "reportTitle": "Summoner - Summon Entity - Summon Entities"
-                }
-              },
-              {
-                "id": "action-command",
-                "label": "Command entity",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "requestRoll",
-                    "action": "command",
-                    "trait": "spellcast",
-                    "as": "actionRoll"
-                  }
-                ],
-                "texts": {
-                  "button": "Command entity",
-                  "reportTitle": "Summoner - Summon Entity - Command entity",
-                  "roll": "Command entity"
+                  "button": "Call entities",
+                  "reportTitle": "Call entities"
                 }
               }
             ],
             "presentation": {
-              "resourceLayout": "card",
-              "hideProseControls": true
+              "resourceLayout": "card"
             }
           },
-          "source": "Class feature - Summoner",
+          "instanceId": "feat-1"
+        },
+        {
+          "name": "Test Entity A",
+          "text": "A fictional entity held in circle 1.",
+          "source": "Test Summon Entities Class",
+          "automation": {
+            "rules": [
+              {
+                "id": "pool-bindings",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "bindPool",
+                    "id": "test-summon-circle-1",
+                    "pool": "test-summon-circle-1",
+                    "access": "write"
+                  }
+                ]
+              },
+              {
+                "id": "entity",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "entityPool",
+                    "resource": "test-summon-circle-1",
+                    "name": "Test Wisp"
+                  }
+                ]
+              }
+            ]
+          },
           "instanceId": "feat-2"
         },
         {
-          "name": "First Circle - Fate Spirit",
-          "type": "class",
-          "text": "After an adversary within Very Close range makes a successful attack roll, you can command a Fate Spirit to force the adversary to reroll the attack. The spirit then disappears.",
+          "name": "Test Entity B",
+          "text": "A fictional entity held in circle 2.",
+          "source": "Test Summon Entities Class: Manifest Path",
           "automation": {
             "rules": [
               {
@@ -342,8 +233,8 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "summoner-circle-1",
-                    "pool": "summoner-circle-1",
+                    "id": "test-summon-circle-2",
+                    "pool": "test-summon-circle-2",
                     "access": "write"
                   }
                 ]
@@ -356,56 +247,19 @@
                 "steps": [
                   {
                     "type": "entityPool",
-                    "resource": "summoner-circle-1",
-                    "name": "Fate Spirit"
+                    "resource": "test-summon-circle-2",
+                    "name": "Test Imp"
                   }
                 ]
-              },
-              {
-                "id": "action-reroll",
-                "label": "Expend Fate Spirit",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-1"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "let",
-                    "as": "reportAmount",
-                    "value": 0
-                  },
-                  {
-                    "type": "report",
-                    "text": "An adversary within Very Close range rerolls its successful attack; resolve the adversary roll manually.",
-                    "values": {
-                      "amount": {
-                        "expr": "max(0, results.reportAmount)"
-                      }
-                    }
-                  }
-                ],
-                "texts": {
-                  "button": "Expend Fate Spirit",
-                  "reportTitle": "Summoner - First Circle - Fate Spirit - Expend Fate Spirit"
-                }
               }
             ]
           },
-          "source": "Class feature - Summoner",
           "instanceId": "feat-3"
         },
         {
-          "name": "Second Circle - Angel",
-          "type": "subclass",
-          "text": "You can summon Angels using your Second Circle.",
+          "name": "Test Entity C",
+          "text": "A fictional entity held in circle 3.",
+          "source": "Test Summon Entities Class: Manifest Path",
           "automation": {
             "rules": [
               {
@@ -416,8 +270,8 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "summoner-circle-2",
-                    "pool": "summoner-circle-2",
+                    "id": "test-summon-circle-3",
+                    "pool": "test-summon-circle-3",
                     "access": "write"
                   }
                 ]
@@ -430,20 +284,19 @@
                 "steps": [
                   {
                     "type": "entityPool",
-                    "resource": "summoner-circle-2",
-                    "name": "Angel"
+                    "resource": "test-summon-circle-3",
+                    "name": "Test Shade"
                   }
                 ]
               }
             ]
           },
-          "source": "Subclass foundation",
           "instanceId": "feat-4"
         },
         {
-          "name": "Angelic Presence",
-          "type": "subclass",
-          "text": "While you have any Angels summoned, you have advantage on Presence rolls to influence others, as the angelic power around you inspires awe and fear.",
+          "name": "Test Entity D",
+          "text": "A fictional entity held in circle 4.",
+          "source": "Test Summon Entities Class: Manifest Path",
           "automation": {
             "rules": [
               {
@@ -454,256 +307,14 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "summoner-circle-2",
-                    "pool": "summoner-circle-2",
-                    "access": "read"
-                  }
-                ]
-              },
-              {
-                "id": "option-influence",
-                "label": "Angelic Presence: influence others",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "before",
-                  "on": "trait:Presence",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any"
-                },
-                "steps": [
-                  {
-                    "type": "rollModifier",
-                    "value": 0
-                  },
-                  {
-                    "type": "dualityDice",
-                    "operation": "advantage"
-                  }
-                ],
-                "presentation": {
-                  "mergeRollModifier": true,
-                  "optionId": "influence"
-                },
-                "condition": {
-                  "expr": "(resources[\"summoner-circle-2\"] > 0)"
-                },
-                "texts": {
-                  "name": "Angelic Presence",
-                  "option": "Angelic Presence: influence others",
-                  "applied": "Subclass foundation - Angelic Presence: influence others"
-                }
-              }
-            ]
-          },
-          "source": "Subclass foundation",
-          "instanceId": "feat-5"
-        },
-        {
-          "name": "Hopeful Strike",
-          "type": "subclass",
-          "text": "When you succeed with Hope on an attack roll, you can command one Angel to deal an extra 1d10 magic damage to the target. The Angel then disappears.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-3",
-                    "pool": "summoner-circle-3",
-                    "access": "read"
-                  },
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-2",
-                    "pool": "summoner-circle-2",
+                    "id": "test-summon-circle-4",
+                    "pool": "test-summon-circle-4",
                     "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "trigger-strike",
-                "label": "Hopeful Strike: 1d10 magic",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "after",
-                  "on": "attack",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any",
-                  "group": "summoner-hopeful-strike"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-2"
-                    },
-                    "amount": 1
                   },
-                  {
-                    "type": "applyEffect",
-                    "effect": {
-                      "key": "Hopeful Strike damage",
-                      "name": "Hopeful Strike damage",
-                      "kind": "buff",
-                      "duration": "manual",
-                      "stacking": "replaceKey",
-                      "automation": {
-                        "rules": [
-                          {
-                            "id": "option-damage",
-                            "label": "Extra magic damage",
-                            "trigger": {
-                              "type": "roll",
-                              "phase": "before",
-                              "on": "damage",
-                              "activation": "optional",
-                              "audience": "self",
-                              "scope": "any",
-                              "defaultOn": true
-                            },
-                            "steps": [
-                              {
-                                "type": "rollModifier",
-                                "dice": {
-                                  "count": 1,
-                                  "sides": 10
-                                }
-                              },
-                              {
-                                "type": "removeEffect",
-                                "key": "Hopeful Strike damage"
-                              }
-                            ],
-                            "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it.",
-                            "presentation": {
-                              "mergeRollModifier": true,
-                              "optionId": "damage"
-                            },
-                            "texts": {
-                              "name": "Hopeful Strike damage",
-                              "option": "Extra magic damage",
-                              "applied": "Hopeful Strike damage - Extra magic damage"
-                            }
-                          }
-                        ]
-                      }
-                    }
-                  }
-                ],
-                "condition": {
-                  "expr": "(resources[\"summoner-circle-3\"] == 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
-                },
-                "texts": {
-                  "chatButton": "Hopeful Strike: 1d10 magic",
-                  "reportTitle": "Subclass foundation - Hopeful Strike: 1d10 magic"
-                }
-              },
-              {
-                "id": "trigger-divine-strike",
-                "label": "Hopeful Strike: 1d12 magic",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "after",
-                  "on": "attack",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any",
-                  "group": "summoner-hopeful-strike"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-2"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "applyEffect",
-                    "effect": {
-                      "key": "Hopeful Strike damage",
-                      "name": "Hopeful Strike damage",
-                      "kind": "buff",
-                      "duration": "manual",
-                      "stacking": "replaceKey",
-                      "automation": {
-                        "rules": [
-                          {
-                            "id": "option-damage",
-                            "label": "Extra magic damage",
-                            "trigger": {
-                              "type": "roll",
-                              "phase": "before",
-                              "on": "damage",
-                              "activation": "optional",
-                              "audience": "self",
-                              "scope": "any",
-                              "defaultOn": true
-                            },
-                            "steps": [
-                              {
-                                "type": "rollModifier",
-                                "dice": {
-                                  "count": 1,
-                                  "sides": 12
-                                }
-                              },
-                              {
-                                "type": "removeEffect",
-                                "key": "Hopeful Strike damage"
-                              }
-                            ],
-                            "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it.",
-                            "presentation": {
-                              "mergeRollModifier": true,
-                              "optionId": "damage"
-                            },
-                            "texts": {
-                              "name": "Hopeful Strike damage",
-                              "option": "Extra magic damage",
-                              "applied": "Hopeful Strike damage - Extra magic damage"
-                            }
-                          }
-                        ]
-                      }
-                    }
-                  }
-                ],
-                "condition": {
-                  "expr": "(resources[\"summoner-circle-3\"] > 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
-                },
-                "texts": {
-                  "chatButton": "Hopeful Strike: 1d12 magic",
-                  "reportTitle": "Subclass foundation - Hopeful Strike: 1d12 magic"
-                }
-              }
-            ]
-          },
-          "source": "Subclass foundation",
-          "instanceId": "feat-6"
-        },
-        {
-          "name": "Third Circle - Archangel",
-          "type": "subclass",
-          "text": "You can summon Archangels using your Third Circle.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
                   {
                     "type": "bindPool",
-                    "id": "summoner-circle-3",
-                    "pool": "summoner-circle-3",
+                    "id": "test-summon-extra-dice",
+                    "pool": "test-summon-extra-dice",
                     "access": "write"
                   }
                 ]
@@ -716,152 +327,14 @@
                 "steps": [
                   {
                     "type": "entityPool",
-                    "resource": "summoner-circle-3",
-                    "name": "Archangel"
-                  }
-                ]
-              }
-            ]
-          },
-          "source": "Subclass specialization",
-          "instanceId": "feat-7"
-        },
-        {
-          "name": "Divine Commander",
-          "type": "subclass",
-          "text": "While you have any Archangels summoned, the extra damage of your Hopeful Strike is 1d12 instead of 1d10.",
-          "source": "Subclass specialization",
-          "instanceId": "feat-8"
-        },
-        {
-          "name": "Heavenly Aid",
-          "type": "subclass",
-          "text": "You can command an Archangel to do one of the following:\n- Fly you or an ally within Very Close range to a location within Far range.\n- Help an Ally within Close range without spending Hope.\nThe Archangel then disappears.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-3",
-                    "pool": "summoner-circle-3",
-                    "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "action-fly",
-                "label": "Fly with Archangel",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-3"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "let",
-                    "as": "reportAmount",
-                    "value": 0
-                  },
-                  {
-                    "type": "report",
-                    "text": "Fly yourself or an ally within Very Close range to a location within Far range; move the recipient manually.",
-                    "values": {
-                      "amount": {
-                        "expr": "max(0, results.reportAmount)"
-                      }
-                    }
-                  }
-                ],
-                "texts": {
-                  "button": "Fly with Archangel",
-                  "reportTitle": "Subclass specialization - Heavenly Aid - Fly with Archangel"
-                }
-              },
-              {
-                "id": "action-help",
-                "label": "Help an Ally",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-3"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "helpAlly",
-                    "die": 6
-                  }
-                ],
-                "description": "Command an Archangel to help an ally within Close range; the Archangel disappears.",
-                "texts": {
-                  "button": "Help an Ally",
-                  "reportTitle": "Subclass specialization - Heavenly Aid - Help an Ally"
-                }
-              }
-            ]
-          },
-          "source": "Subclass specialization",
-          "instanceId": "feat-9"
-        },
-        {
-          "name": "Fourth Circle - Divine Manifestation",
-          "type": "subclass",
-          "text": "You can summon one Divine Manifestation at a time using your Fourth Circle.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-4",
-                    "pool": "summoner-circle-4",
-                    "access": "write"
-                  },
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-hallowed-hope",
-                    "pool": "summoner-hallowed-hope",
-                    "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "entity",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "entityPool",
-                    "resource": "summoner-circle-4",
-                    "name": "Divine Manifestation"
+                    "resource": "test-summon-circle-4",
+                    "name": "Test Colossus"
                   }
                 ]
               },
               {
                 "id": "entity-summoned",
+                "label": "Extra dice on arrival",
                 "trigger": {
                   "type": "event",
                   "event": "entities.summoned"
@@ -871,38 +344,22 @@
                     "type": "change",
                     "operation": "gain",
                     "resource": {
-                      "resource": "summoner-hallowed-hope"
+                      "resource": "test-summon-extra-dice"
                     },
                     "amount": 3
                   }
-                ],
-                "label": "Fourth Circle - Divine Manifestation"
+                ]
               }
             ]
           },
-          "source": "Subclass mastery",
-          "instanceId": "feat-10"
+          "instanceId": "feat-5"
         },
         {
-          "name": "Hallowed Hope",
-          "type": "subclass",
-          "text": "When you summon a Divine Manifestation, place three extra Hope dice on this card. When you make an action or a reaction roll, you can roll and expend one Hope die from this card, along with your normal Hope die, and use the Hope die with the highest result. When there are no dice left on this card, the Divine Manifestation disappears.",
+          "name": "Test Extra Dice",
+          "text": "Holds the extra dice a summoned entity grants.",
+          "source": "Test Summon Entities Class: Manifest Path",
           "automation": {
             "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-4",
-                    "pool": "summoner-circle-4",
-                    "access": "write"
-                  }
-                ]
-              },
               {
                 "id": "resources",
                 "trigger": {
@@ -911,103 +368,18 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "summoner-hallowed-hope",
-                    "label": "Extra Hope dice",
+                    "id": "test-summon-extra-dice",
+                    "label": "Test extra dice",
                     "initial": 0,
-                    "pool": "summoner-hallowed-hope",
+                    "pool": "test-summon-extra-dice",
                     "max": 3,
                     "cardOnly": true
                   }
                 ]
-              },
-              {
-                "id": "option-hallowed-hope",
-                "label": "Hallowed Hope",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "before",
-                  "on": "duality",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any"
-                },
-                "steps": [
-                  {
-                    "type": "rollModifier",
-                    "value": 0
-                  },
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-hallowed-hope"
-                    },
-                    "amount": 1
-                  }
-                ],
-                "description": "Rolls the extra Hope die with your normal Hope die and keeps the highest result. The Divine Manifestation disappears when no dice are left.",
-                "texts": {
-                  "option": "Roll and expend an extra Hope die; keep the higher Hope die",
-                  "name": "Hallowed Hope",
-                  "applied": "Subclass mastery - Hallowed Hope"
-                },
-                "presentation": {
-                  "mergeRollModifier": true,
-                  "optionId": "hallowed-hope"
-                },
-                "condition": {
-                  "expr": "(resources[\"summoner-hallowed-hope\"] > 0)"
-                }
-              },
-              {
-                "id": "option-hallowed-hope-extra-hope-die",
-                "label": "Hallowed Hope",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "after",
-                  "on": "any",
-                  "activation": "automatic",
-                  "audience": "self",
-                  "scope": "any"
-                },
-                "condition": {
-                  "expr": "contains(event.roll.tags, optionTag(\"hallowed-hope\")) && !contains(event.roll.tags, \"reroll\")"
-                },
-                "steps": [
-                  {
-                    "type": "dualityDice",
-                    "operation": "extraDie",
-                    "die": "hope"
-                  },
-                  {
-                    "type": "branch",
-                    "condition": {
-                      "expr": "resources[\"summoner-hallowed-hope\"] <= 0"
-                    },
-                    "then": [
-                      {
-                        "type": "change",
-                        "resource": {
-                          "resource": "summoner-circle-4"
-                        },
-                        "operation": "set",
-                        "amount": 0
-                      },
-                      {
-                        "type": "report",
-                        "text": "No extra Hope dice remain; the Divine Manifestation disappears."
-                      }
-                    ]
-                  }
-                ],
-                "texts": {
-                  "chatButton": "Hallowed Hope",
-                  "reportTitle": "Subclass mastery - Hallowed Hope"
-                }
               }
             ]
           },
-          "source": "Subclass mastery",
-          "instanceId": "feat-11"
+          "instanceId": "feat-6"
         }
       ],
       "heritage": [],
@@ -1038,36 +410,36 @@
       "scars": 0,
       "spectralBlocked": false,
       "resources": {
-        "summoner-circle-1": 0,
-        "summoner-circle-2": 0,
-        "summoner-circle-3": 0,
-        "summoner-circle-4": 0
+        "test-summon-circle-1": 0,
+        "test-summon-circle-2": 0,
+        "test-summon-circle-3": 0,
+        "test-summon-circle-4": 0
       },
-      "nextInstanceId": 12
+      "nextInstanceId": 7
     },
     "request": {
       "version": 1,
       "actorId": "ACTOR",
       "source": {
-        "key": "feat-2",
-        "name": "Summon Entity"
+        "key": "feat-1",
+        "name": "Test Summon Circles"
       },
       "rule": "action-summon",
       "sources": {
+        "feat-1": {
+          "expected": null,
+          "kind": "feature",
+          "name": "Test Summon Circles"
+        },
         "feat-2": {
           "expected": null,
           "kind": "feature",
-          "name": "Summon Entity"
+          "name": "Test Entity A"
         },
         "feat-3": {
           "expected": null,
           "kind": "feature",
-          "name": "First Circle - Fate Spirit"
-        },
-        "feat-4": {
-          "expected": null,
-          "kind": "feature",
-          "name": "Second Circle - Angel"
+          "name": "Test Entity B"
         }
       },
       "operations": [
@@ -1088,7 +460,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "summoner-circle-1"
+              "pool": "test-summon-circle-1"
             }
           },
           "operation": "gain",
@@ -1102,7 +474,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "summoner-circle-2"
+              "pool": "test-summon-circle-2"
             }
           },
           "operation": "gain",
@@ -1115,38 +487,38 @@
       "label": "Summon Entities",
       "runs": [
         {
+          "source": "feat-1",
+          "rule": "action-summon",
+          "operations": 1,
+          "label": "Call entities"
+        },
+        {
           "source": "feat-2",
           "rule": "action-summon",
           "operations": 1,
-          "label": "Summon Entities"
+          "label": "Call entities"
         },
         {
           "source": "feat-3",
           "rule": "action-summon",
           "operations": 1,
-          "label": "Summon Entities"
-        },
-        {
-          "source": "feat-4",
-          "rule": "action-summon",
-          "operations": 1,
-          "label": "Summon Entities"
+          "label": "Call entities"
         }
       ]
     },
     "expected": {
       "resources": {
-        "summoner-circle-1": 1,
-        "summoner-circle-2": 2,
-        "summoner-circle-3": 0,
-        "summoner-circle-4": 0,
-        "summoner-hallowed-hope": 0
+        "test-summon-circle-1": 1,
+        "test-summon-circle-2": 2,
+        "test-summon-circle-3": 0,
+        "test-summon-circle-4": 0,
+        "test-summon-extra-dice": 0
       },
       "stressOn": 1
     }
   },
   {
-    "name": "theurgy: a Divine Manifestation gains three extra Hope dice",
+    "name": "the fourth circle's entity gains three extra dice",
     "start": {
       "mancer": {
         "done": false
@@ -1154,8 +526,8 @@
       "levelUps": [],
       "name": "Summoner",
       "pronouns": "",
-      "className": "Summoner",
-      "subclass": "Theurgy",
+      "className": "Test Summon Entities Class",
+      "subclass": "Test Summon Entities Class: Manifest Path",
       "domains": [],
       "ancestry": "",
       "community": "",
@@ -1225,125 +597,9 @@
       "experiences": [],
       "features": [
         {
-          "name": "Aid of the Spirits",
-          "type": "hope",
-          "text": "Spend 3 Hope to conjure otherworldly aid. Distribute 2 Hope among one or more other PCs within Far range, and you clear a Stress.",
-          "automation": {
-            "rules": [
-              {
-                "id": "action-use",
-                "label": "Aid of the Spirits",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "track": "hope"
-                    },
-                    "amount": 3
-                  },
-                  {
-                    "type": "let",
-                    "as": "reportAmount",
-                    "value": 0
-                  },
-                  {
-                    "type": "selectTargets",
-                    "prompt": "Choose other characters to gain Hope (2 Hope in all)",
-                    "from": "allActors",
-                    "includeSelf": false,
-                    "min": 1,
-                    "max": 2,
-                    "as": "recipients"
-                  },
-                  {
-                    "type": "forEach",
-                    "collection": {
-                      "expr": "results.recipients"
-                    },
-                    "item": "recipient",
-                    "maxIterations": 2,
-                    "steps": [
-                      {
-                        "type": "require",
-                        "when": {
-                          "expr": "locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current >= 1"
-                        },
-                        "unavailable": "That character cannot receive that much Hope."
-                      },
-                      {
-                        "type": "requestAmount",
-                        "prompt": "Hope to give",
-                        "min": 1,
-                        "max": {
-                          "expr": "min(2 - count(results.recipients) + 1, locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current)"
-                        },
-                        "maxLimit": 2,
-                        "as": "share",
-                        "unavailable": "That character cannot receive that much Hope."
-                      },
-                      {
-                        "type": "change",
-                        "resource": {
-                          "track": "hope"
-                        },
-                        "operation": "gain",
-                        "amount": {
-                          "expr": "results.share"
-                        },
-                        "target": {
-                          "expr": "locals.recipient"
-                        }
-                      }
-                    ],
-                    "collect": {
-                      "expr": "results.share"
-                    },
-                    "as": "shares"
-                  },
-                  {
-                    "type": "require",
-                    "when": {
-                      "expr": "sum(results.shares) <= 2"
-                    },
-                    "unavailable": "Distribute 1 to 2 Hope."
-                  },
-                  {
-                    "type": "change",
-                    "operation": "clear",
-                    "resource": {
-                      "track": "stress"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "report",
-                    "text": "Distributed 2 Hope among other PCs within Far range.",
-                    "values": {
-                      "amount": {
-                        "expr": "max(0, results.reportAmount)"
-                      }
-                    }
-                  }
-                ],
-                "texts": {
-                  "button": "Aid of the Spirits",
-                  "reportTitle": "Summoner - Aid of the Spirits"
-                }
-              }
-            ]
-          },
-          "source": "Class feature - Summoner",
-          "instanceId": "feat-1"
-        },
-        {
-          "name": "Summon Entity",
-          "type": "class",
-          "text": "You can summon otherworldly Entities: Fate Spirits and other Entities from your subclass. Each Entity is associated with a summoning circle below. Mark a Stress to summon a number of your Entities equal to your tier, and add them to the appropriate circles. You can hold a total number of Entities equal to your level. Summoned Entities stay within Very Close range, can perform harmless tasks within that range, and cannot be targeted. If a task requires an action roll, make a Spellcast Roll to command the Entity.",
+          "name": "Test Summon Circles",
+          "text": "Mark a Stress to summon entities equal to your tier into your circles.",
+          "source": "Test Summon Entities Class",
           "automation": {
             "rules": [
               {
@@ -1354,60 +610,54 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "summoner-circle-1",
-                    "label": "First Circle",
-                    "initial": {
-                      "expr": "min(0, max(0, actor.level))"
-                    },
-                    "pool": "summoner-circle-1",
-                    "max": {
-                      "expr": "max(0, actor.level)"
-                    },
-                    "group": "Summoning circles",
-                    "groupMax": {
-                      "expr": "max(0, actor.level)"
-                    }
-                  },
-                  {
-                    "type": "resource",
-                    "id": "summoner-circle-2",
-                    "label": "Second Circle",
-                    "initial": {
-                      "expr": "min(0, max(0, actor.level))"
-                    },
-                    "pool": "summoner-circle-2",
-                    "max": {
-                      "expr": "max(0, actor.level)"
-                    },
-                    "group": "Summoning circles",
-                    "groupMax": {
-                      "expr": "max(0, actor.level)"
-                    }
-                  },
-                  {
-                    "type": "resource",
-                    "id": "summoner-circle-3",
-                    "label": "Third Circle",
-                    "initial": {
-                      "expr": "min(0, max(0, actor.level))"
-                    },
-                    "pool": "summoner-circle-3",
-                    "max": {
-                      "expr": "max(0, actor.level)"
-                    },
-                    "group": "Summoning circles",
-                    "groupMax": {
-                      "expr": "max(0, actor.level)"
-                    }
-                  },
-                  {
-                    "type": "resource",
-                    "id": "summoner-circle-4",
-                    "label": "Fourth Circle",
+                    "id": "test-summon-circle-1",
+                    "label": "Test Circle A",
                     "initial": 0,
-                    "pool": "summoner-circle-4",
+                    "pool": "test-summon-circle-1",
+                    "max": {
+                      "expr": "max(0, actor.level)"
+                    },
+                    "group": "Test summon circles",
+                    "groupMax": {
+                      "expr": "max(0, actor.level)"
+                    }
+                  },
+                  {
+                    "type": "resource",
+                    "id": "test-summon-circle-2",
+                    "label": "Test Circle B",
+                    "initial": 0,
+                    "pool": "test-summon-circle-2",
+                    "max": {
+                      "expr": "max(0, actor.level)"
+                    },
+                    "group": "Test summon circles",
+                    "groupMax": {
+                      "expr": "max(0, actor.level)"
+                    }
+                  },
+                  {
+                    "type": "resource",
+                    "id": "test-summon-circle-3",
+                    "label": "Test Circle C",
+                    "initial": 0,
+                    "pool": "test-summon-circle-3",
+                    "max": {
+                      "expr": "max(0, actor.level)"
+                    },
+                    "group": "Test summon circles",
+                    "groupMax": {
+                      "expr": "max(0, actor.level)"
+                    }
+                  },
+                  {
+                    "type": "resource",
+                    "id": "test-summon-circle-4",
+                    "label": "Test Circle D",
+                    "initial": 0,
+                    "pool": "test-summon-circle-4",
                     "max": 1,
-                    "group": "Summoning circles",
+                    "group": "Test summon circles",
                     "groupMax": {
                       "expr": "max(0, actor.level)"
                     }
@@ -1416,7 +666,7 @@
               },
               {
                 "id": "action-summon",
-                "label": "Summon Entities",
+                "label": "Call entities",
                 "trigger": {
                   "type": "action",
                   "timing": "action",
@@ -1435,49 +685,62 @@
                     "count": {
                       "expr": "actor.tier"
                     },
-                    "unavailable": "Your Entity limit is reached"
+                    "unavailable": "Test: no room for more entities"
                   }
                 ],
                 "texts": {
-                  "button": "Summon Entities",
-                  "reportTitle": "Summoner - Summon Entity - Summon Entities"
-                }
-              },
-              {
-                "id": "action-command",
-                "label": "Command entity",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "requestRoll",
-                    "action": "command",
-                    "trait": "spellcast",
-                    "as": "actionRoll"
-                  }
-                ],
-                "texts": {
-                  "button": "Command entity",
-                  "reportTitle": "Summoner - Summon Entity - Command entity",
-                  "roll": "Command entity"
+                  "button": "Call entities",
+                  "reportTitle": "Call entities"
                 }
               }
             ],
             "presentation": {
-              "resourceLayout": "card",
-              "hideProseControls": true
+              "resourceLayout": "card"
             }
           },
-          "source": "Class feature - Summoner",
+          "instanceId": "feat-1"
+        },
+        {
+          "name": "Test Entity A",
+          "text": "A fictional entity held in circle 1.",
+          "source": "Test Summon Entities Class",
+          "automation": {
+            "rules": [
+              {
+                "id": "pool-bindings",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "bindPool",
+                    "id": "test-summon-circle-1",
+                    "pool": "test-summon-circle-1",
+                    "access": "write"
+                  }
+                ]
+              },
+              {
+                "id": "entity",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "entityPool",
+                    "resource": "test-summon-circle-1",
+                    "name": "Test Wisp"
+                  }
+                ]
+              }
+            ]
+          },
           "instanceId": "feat-2"
         },
         {
-          "name": "First Circle - Fate Spirit",
-          "type": "class",
-          "text": "After an adversary within Very Close range makes a successful attack roll, you can command a Fate Spirit to force the adversary to reroll the attack. The spirit then disappears.",
+          "name": "Test Entity B",
+          "text": "A fictional entity held in circle 2.",
+          "source": "Test Summon Entities Class: Manifest Path",
           "automation": {
             "rules": [
               {
@@ -1488,8 +751,8 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "summoner-circle-1",
-                    "pool": "summoner-circle-1",
+                    "id": "test-summon-circle-2",
+                    "pool": "test-summon-circle-2",
                     "access": "write"
                   }
                 ]
@@ -1502,56 +765,19 @@
                 "steps": [
                   {
                     "type": "entityPool",
-                    "resource": "summoner-circle-1",
-                    "name": "Fate Spirit"
+                    "resource": "test-summon-circle-2",
+                    "name": "Test Imp"
                   }
                 ]
-              },
-              {
-                "id": "action-reroll",
-                "label": "Expend Fate Spirit",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-1"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "let",
-                    "as": "reportAmount",
-                    "value": 0
-                  },
-                  {
-                    "type": "report",
-                    "text": "An adversary within Very Close range rerolls its successful attack; resolve the adversary roll manually.",
-                    "values": {
-                      "amount": {
-                        "expr": "max(0, results.reportAmount)"
-                      }
-                    }
-                  }
-                ],
-                "texts": {
-                  "button": "Expend Fate Spirit",
-                  "reportTitle": "Summoner - First Circle - Fate Spirit - Expend Fate Spirit"
-                }
               }
             ]
           },
-          "source": "Class feature - Summoner",
           "instanceId": "feat-3"
         },
         {
-          "name": "Second Circle - Angel",
-          "type": "subclass",
-          "text": "You can summon Angels using your Second Circle.",
+          "name": "Test Entity C",
+          "text": "A fictional entity held in circle 3.",
+          "source": "Test Summon Entities Class: Manifest Path",
           "automation": {
             "rules": [
               {
@@ -1562,8 +788,8 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "summoner-circle-2",
-                    "pool": "summoner-circle-2",
+                    "id": "test-summon-circle-3",
+                    "pool": "test-summon-circle-3",
                     "access": "write"
                   }
                 ]
@@ -1576,20 +802,19 @@
                 "steps": [
                   {
                     "type": "entityPool",
-                    "resource": "summoner-circle-2",
-                    "name": "Angel"
+                    "resource": "test-summon-circle-3",
+                    "name": "Test Shade"
                   }
                 ]
               }
             ]
           },
-          "source": "Subclass foundation",
           "instanceId": "feat-4"
         },
         {
-          "name": "Angelic Presence",
-          "type": "subclass",
-          "text": "While you have any Angels summoned, you have advantage on Presence rolls to influence others, as the angelic power around you inspires awe and fear.",
+          "name": "Test Entity D",
+          "text": "A fictional entity held in circle 4.",
+          "source": "Test Summon Entities Class: Manifest Path",
           "automation": {
             "rules": [
               {
@@ -1600,256 +825,14 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "summoner-circle-2",
-                    "pool": "summoner-circle-2",
-                    "access": "read"
-                  }
-                ]
-              },
-              {
-                "id": "option-influence",
-                "label": "Angelic Presence: influence others",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "before",
-                  "on": "trait:Presence",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any"
-                },
-                "steps": [
-                  {
-                    "type": "rollModifier",
-                    "value": 0
-                  },
-                  {
-                    "type": "dualityDice",
-                    "operation": "advantage"
-                  }
-                ],
-                "presentation": {
-                  "mergeRollModifier": true,
-                  "optionId": "influence"
-                },
-                "condition": {
-                  "expr": "(resources[\"summoner-circle-2\"] > 0)"
-                },
-                "texts": {
-                  "name": "Angelic Presence",
-                  "option": "Angelic Presence: influence others",
-                  "applied": "Subclass foundation - Angelic Presence: influence others"
-                }
-              }
-            ]
-          },
-          "source": "Subclass foundation",
-          "instanceId": "feat-5"
-        },
-        {
-          "name": "Hopeful Strike",
-          "type": "subclass",
-          "text": "When you succeed with Hope on an attack roll, you can command one Angel to deal an extra 1d10 magic damage to the target. The Angel then disappears.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-3",
-                    "pool": "summoner-circle-3",
-                    "access": "read"
-                  },
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-2",
-                    "pool": "summoner-circle-2",
+                    "id": "test-summon-circle-4",
+                    "pool": "test-summon-circle-4",
                     "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "trigger-strike",
-                "label": "Hopeful Strike: 1d10 magic",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "after",
-                  "on": "attack",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any",
-                  "group": "summoner-hopeful-strike"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-2"
-                    },
-                    "amount": 1
                   },
-                  {
-                    "type": "applyEffect",
-                    "effect": {
-                      "key": "Hopeful Strike damage",
-                      "name": "Hopeful Strike damage",
-                      "kind": "buff",
-                      "duration": "manual",
-                      "stacking": "replaceKey",
-                      "automation": {
-                        "rules": [
-                          {
-                            "id": "option-damage",
-                            "label": "Extra magic damage",
-                            "trigger": {
-                              "type": "roll",
-                              "phase": "before",
-                              "on": "damage",
-                              "activation": "optional",
-                              "audience": "self",
-                              "scope": "any",
-                              "defaultOn": true
-                            },
-                            "steps": [
-                              {
-                                "type": "rollModifier",
-                                "dice": {
-                                  "count": 1,
-                                  "sides": 10
-                                }
-                              },
-                              {
-                                "type": "removeEffect",
-                                "key": "Hopeful Strike damage"
-                              }
-                            ],
-                            "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it.",
-                            "presentation": {
-                              "mergeRollModifier": true,
-                              "optionId": "damage"
-                            },
-                            "texts": {
-                              "name": "Hopeful Strike damage",
-                              "option": "Extra magic damage",
-                              "applied": "Hopeful Strike damage - Extra magic damage"
-                            }
-                          }
-                        ]
-                      }
-                    }
-                  }
-                ],
-                "condition": {
-                  "expr": "(resources[\"summoner-circle-3\"] == 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
-                },
-                "texts": {
-                  "chatButton": "Hopeful Strike: 1d10 magic",
-                  "reportTitle": "Subclass foundation - Hopeful Strike: 1d10 magic"
-                }
-              },
-              {
-                "id": "trigger-divine-strike",
-                "label": "Hopeful Strike: 1d12 magic",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "after",
-                  "on": "attack",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any",
-                  "group": "summoner-hopeful-strike"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-2"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "applyEffect",
-                    "effect": {
-                      "key": "Hopeful Strike damage",
-                      "name": "Hopeful Strike damage",
-                      "kind": "buff",
-                      "duration": "manual",
-                      "stacking": "replaceKey",
-                      "automation": {
-                        "rules": [
-                          {
-                            "id": "option-damage",
-                            "label": "Extra magic damage",
-                            "trigger": {
-                              "type": "roll",
-                              "phase": "before",
-                              "on": "damage",
-                              "activation": "optional",
-                              "audience": "self",
-                              "scope": "any",
-                              "defaultOn": true
-                            },
-                            "steps": [
-                              {
-                                "type": "rollModifier",
-                                "dice": {
-                                  "count": 1,
-                                  "sides": 12
-                                }
-                              },
-                              {
-                                "type": "removeEffect",
-                                "key": "Hopeful Strike damage"
-                              }
-                            ],
-                            "description": "Extra magic damage from the commanded Angel; only for the attack that triggered it.",
-                            "presentation": {
-                              "mergeRollModifier": true,
-                              "optionId": "damage"
-                            },
-                            "texts": {
-                              "name": "Hopeful Strike damage",
-                              "option": "Extra magic damage",
-                              "applied": "Hopeful Strike damage - Extra magic damage"
-                            }
-                          }
-                        ]
-                      }
-                    }
-                  }
-                ],
-                "condition": {
-                  "expr": "(resources[\"summoner-circle-3\"] > 0) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
-                },
-                "texts": {
-                  "chatButton": "Hopeful Strike: 1d12 magic",
-                  "reportTitle": "Subclass foundation - Hopeful Strike: 1d12 magic"
-                }
-              }
-            ]
-          },
-          "source": "Subclass foundation",
-          "instanceId": "feat-6"
-        },
-        {
-          "name": "Third Circle - Archangel",
-          "type": "subclass",
-          "text": "You can summon Archangels using your Third Circle.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
                   {
                     "type": "bindPool",
-                    "id": "summoner-circle-3",
-                    "pool": "summoner-circle-3",
+                    "id": "test-summon-extra-dice",
+                    "pool": "test-summon-extra-dice",
                     "access": "write"
                   }
                 ]
@@ -1862,152 +845,14 @@
                 "steps": [
                   {
                     "type": "entityPool",
-                    "resource": "summoner-circle-3",
-                    "name": "Archangel"
-                  }
-                ]
-              }
-            ]
-          },
-          "source": "Subclass specialization",
-          "instanceId": "feat-7"
-        },
-        {
-          "name": "Divine Commander",
-          "type": "subclass",
-          "text": "While you have any Archangels summoned, the extra damage of your Hopeful Strike is 1d12 instead of 1d10.",
-          "source": "Subclass specialization",
-          "instanceId": "feat-8"
-        },
-        {
-          "name": "Heavenly Aid",
-          "type": "subclass",
-          "text": "You can command an Archangel to do one of the following:\n- Fly you or an ally within Very Close range to a location within Far range.\n- Help an Ally within Close range without spending Hope.\nThe Archangel then disappears.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-3",
-                    "pool": "summoner-circle-3",
-                    "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "action-fly",
-                "label": "Fly with Archangel",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-3"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "let",
-                    "as": "reportAmount",
-                    "value": 0
-                  },
-                  {
-                    "type": "report",
-                    "text": "Fly yourself or an ally within Very Close range to a location within Far range; move the recipient manually.",
-                    "values": {
-                      "amount": {
-                        "expr": "max(0, results.reportAmount)"
-                      }
-                    }
-                  }
-                ],
-                "texts": {
-                  "button": "Fly with Archangel",
-                  "reportTitle": "Subclass specialization - Heavenly Aid - Fly with Archangel"
-                }
-              },
-              {
-                "id": "action-help",
-                "label": "Help an Ally",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-3"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "helpAlly",
-                    "die": 6
-                  }
-                ],
-                "description": "Command an Archangel to help an ally within Close range; the Archangel disappears.",
-                "texts": {
-                  "button": "Help an Ally",
-                  "reportTitle": "Subclass specialization - Heavenly Aid - Help an Ally"
-                }
-              }
-            ]
-          },
-          "source": "Subclass specialization",
-          "instanceId": "feat-9"
-        },
-        {
-          "name": "Fourth Circle - Divine Manifestation",
-          "type": "subclass",
-          "text": "You can summon one Divine Manifestation at a time using your Fourth Circle.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-4",
-                    "pool": "summoner-circle-4",
-                    "access": "write"
-                  },
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-hallowed-hope",
-                    "pool": "summoner-hallowed-hope",
-                    "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "entity",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "entityPool",
-                    "resource": "summoner-circle-4",
-                    "name": "Divine Manifestation"
+                    "resource": "test-summon-circle-4",
+                    "name": "Test Colossus"
                   }
                 ]
               },
               {
                 "id": "entity-summoned",
+                "label": "Extra dice on arrival",
                 "trigger": {
                   "type": "event",
                   "event": "entities.summoned"
@@ -2017,38 +862,22 @@
                     "type": "change",
                     "operation": "gain",
                     "resource": {
-                      "resource": "summoner-hallowed-hope"
+                      "resource": "test-summon-extra-dice"
                     },
                     "amount": 3
                   }
-                ],
-                "label": "Fourth Circle - Divine Manifestation"
+                ]
               }
             ]
           },
-          "source": "Subclass mastery",
-          "instanceId": "feat-10"
+          "instanceId": "feat-5"
         },
         {
-          "name": "Hallowed Hope",
-          "type": "subclass",
-          "text": "When you summon a Divine Manifestation, place three extra Hope dice on this card. When you make an action or a reaction roll, you can roll and expend one Hope die from this card, along with your normal Hope die, and use the Hope die with the highest result. When there are no dice left on this card, the Divine Manifestation disappears.",
+          "name": "Test Extra Dice",
+          "text": "Holds the extra dice a summoned entity grants.",
+          "source": "Test Summon Entities Class: Manifest Path",
           "automation": {
             "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-4",
-                    "pool": "summoner-circle-4",
-                    "access": "write"
-                  }
-                ]
-              },
               {
                 "id": "resources",
                 "trigger": {
@@ -2057,103 +886,18 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "summoner-hallowed-hope",
-                    "label": "Extra Hope dice",
+                    "id": "test-summon-extra-dice",
+                    "label": "Test extra dice",
                     "initial": 0,
-                    "pool": "summoner-hallowed-hope",
+                    "pool": "test-summon-extra-dice",
                     "max": 3,
                     "cardOnly": true
                   }
                 ]
-              },
-              {
-                "id": "option-hallowed-hope",
-                "label": "Hallowed Hope",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "before",
-                  "on": "duality",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any"
-                },
-                "steps": [
-                  {
-                    "type": "rollModifier",
-                    "value": 0
-                  },
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-hallowed-hope"
-                    },
-                    "amount": 1
-                  }
-                ],
-                "description": "Rolls the extra Hope die with your normal Hope die and keeps the highest result. The Divine Manifestation disappears when no dice are left.",
-                "texts": {
-                  "option": "Roll and expend an extra Hope die; keep the higher Hope die",
-                  "name": "Hallowed Hope",
-                  "applied": "Subclass mastery - Hallowed Hope"
-                },
-                "presentation": {
-                  "mergeRollModifier": true,
-                  "optionId": "hallowed-hope"
-                },
-                "condition": {
-                  "expr": "(resources[\"summoner-hallowed-hope\"] > 0)"
-                }
-              },
-              {
-                "id": "option-hallowed-hope-extra-hope-die",
-                "label": "Hallowed Hope",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "after",
-                  "on": "any",
-                  "activation": "automatic",
-                  "audience": "self",
-                  "scope": "any"
-                },
-                "condition": {
-                  "expr": "contains(event.roll.tags, optionTag(\"hallowed-hope\")) && !contains(event.roll.tags, \"reroll\")"
-                },
-                "steps": [
-                  {
-                    "type": "dualityDice",
-                    "operation": "extraDie",
-                    "die": "hope"
-                  },
-                  {
-                    "type": "branch",
-                    "condition": {
-                      "expr": "resources[\"summoner-hallowed-hope\"] <= 0"
-                    },
-                    "then": [
-                      {
-                        "type": "change",
-                        "resource": {
-                          "resource": "summoner-circle-4"
-                        },
-                        "operation": "set",
-                        "amount": 0
-                      },
-                      {
-                        "type": "report",
-                        "text": "No extra Hope dice remain; the Divine Manifestation disappears."
-                      }
-                    ]
-                  }
-                ],
-                "texts": {
-                  "chatButton": "Hallowed Hope",
-                  "reportTitle": "Subclass mastery - Hallowed Hope"
-                }
               }
             ]
           },
-          "source": "Subclass mastery",
-          "instanceId": "feat-11"
+          "instanceId": "feat-6"
         }
       ],
       "heritage": [],
@@ -2184,31 +928,31 @@
       "scars": 0,
       "spectralBlocked": false,
       "resources": {
-        "summoner-circle-1": 1,
-        "summoner-circle-2": 0,
-        "summoner-circle-3": 0,
-        "summoner-circle-4": 0
+        "test-summon-circle-1": 1,
+        "test-summon-circle-2": 0,
+        "test-summon-circle-3": 0,
+        "test-summon-circle-4": 0
       },
-      "nextInstanceId": 12
+      "nextInstanceId": 7
     },
     "request": {
       "version": 1,
       "actorId": "ACTOR",
       "source": {
-        "key": "feat-2",
-        "name": "Summon Entity"
+        "key": "feat-1",
+        "name": "Test Summon Circles"
       },
       "rule": "action-summon",
       "sources": {
-        "feat-2": {
+        "feat-1": {
           "expected": null,
           "kind": "feature",
-          "name": "Summon Entity"
+          "name": "Test Summon Circles"
         },
-        "feat-10": {
+        "feat-5": {
           "expected": null,
           "kind": "feature",
-          "name": "Fourth Circle - Divine Manifestation"
+          "name": "Test Entity D"
         }
       },
       "operations": [
@@ -2229,7 +973,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "summoner-circle-4"
+              "pool": "test-summon-circle-4"
             }
           },
           "operation": "gain",
@@ -2243,7 +987,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "summoner-hallowed-hope"
+              "pool": "test-summon-extra-dice"
             }
           },
           "operation": "gain",
@@ -2256,32 +1000,32 @@
       "label": "Summon Entities",
       "runs": [
         {
-          "source": "feat-2",
+          "source": "feat-1",
           "rule": "action-summon",
           "operations": 1,
-          "label": "Summon Entities"
+          "label": "Call entities"
         },
         {
-          "source": "feat-10",
+          "source": "feat-5",
           "rule": "action-summon",
           "operations": 2,
-          "label": "Summon Entities"
+          "label": "Call entities"
         }
       ]
     },
     "expected": {
       "resources": {
-        "summoner-circle-1": 1,
-        "summoner-circle-2": 0,
-        "summoner-circle-3": 0,
-        "summoner-circle-4": 1,
-        "summoner-hallowed-hope": 3
+        "test-summon-circle-1": 1,
+        "test-summon-circle-2": 0,
+        "test-summon-circle-3": 0,
+        "test-summon-circle-4": 1,
+        "test-summon-extra-dice": 3
       },
       "stressOn": 1
     }
   },
   {
-    "name": "necromancy: three Shambling Corpses",
+    "name": "three entities of the second circle at level 5",
     "start": {
       "mancer": {
         "done": false
@@ -2289,8 +1033,8 @@
       "levelUps": [],
       "name": "Summoner",
       "pronouns": "",
-      "className": "Summoner",
-      "subclass": "Necromancy",
+      "className": "Test Summon Entities Class",
+      "subclass": "Test Summon Entities Class: Manifest Path",
       "domains": [],
       "ancestry": "",
       "community": "",
@@ -2360,125 +1104,9 @@
       "experiences": [],
       "features": [
         {
-          "name": "Aid of the Spirits",
-          "type": "hope",
-          "text": "Spend 3 Hope to conjure otherworldly aid. Distribute 2 Hope among one or more other PCs within Far range, and you clear a Stress.",
-          "automation": {
-            "rules": [
-              {
-                "id": "action-use",
-                "label": "Aid of the Spirits",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "track": "hope"
-                    },
-                    "amount": 3
-                  },
-                  {
-                    "type": "let",
-                    "as": "reportAmount",
-                    "value": 0
-                  },
-                  {
-                    "type": "selectTargets",
-                    "prompt": "Choose other characters to gain Hope (2 Hope in all)",
-                    "from": "allActors",
-                    "includeSelf": false,
-                    "min": 1,
-                    "max": 2,
-                    "as": "recipients"
-                  },
-                  {
-                    "type": "forEach",
-                    "collection": {
-                      "expr": "results.recipients"
-                    },
-                    "item": "recipient",
-                    "maxIterations": 2,
-                    "steps": [
-                      {
-                        "type": "require",
-                        "when": {
-                          "expr": "locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current >= 1"
-                        },
-                        "unavailable": "That character cannot receive that much Hope."
-                      },
-                      {
-                        "type": "requestAmount",
-                        "prompt": "Hope to give",
-                        "min": 1,
-                        "max": {
-                          "expr": "min(2 - count(results.recipients) + 1, locals.recipient.tracks.hope.max - locals.recipient.tracks.hope.current)"
-                        },
-                        "maxLimit": 2,
-                        "as": "share",
-                        "unavailable": "That character cannot receive that much Hope."
-                      },
-                      {
-                        "type": "change",
-                        "resource": {
-                          "track": "hope"
-                        },
-                        "operation": "gain",
-                        "amount": {
-                          "expr": "results.share"
-                        },
-                        "target": {
-                          "expr": "locals.recipient"
-                        }
-                      }
-                    ],
-                    "collect": {
-                      "expr": "results.share"
-                    },
-                    "as": "shares"
-                  },
-                  {
-                    "type": "require",
-                    "when": {
-                      "expr": "sum(results.shares) <= 2"
-                    },
-                    "unavailable": "Distribute 1 to 2 Hope."
-                  },
-                  {
-                    "type": "change",
-                    "operation": "clear",
-                    "resource": {
-                      "track": "stress"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "report",
-                    "text": "Distributed 2 Hope among other PCs within Far range.",
-                    "values": {
-                      "amount": {
-                        "expr": "max(0, results.reportAmount)"
-                      }
-                    }
-                  }
-                ],
-                "texts": {
-                  "button": "Aid of the Spirits",
-                  "reportTitle": "Summoner - Aid of the Spirits"
-                }
-              }
-            ]
-          },
-          "source": "Class feature - Summoner",
-          "instanceId": "feat-1"
-        },
-        {
-          "name": "Summon Entity",
-          "type": "class",
-          "text": "You can summon otherworldly Entities: Fate Spirits and other Entities from your subclass. Each Entity is associated with a summoning circle below. Mark a Stress to summon a number of your Entities equal to your tier, and add them to the appropriate circles. You can hold a total number of Entities equal to your level. Summoned Entities stay within Very Close range, can perform harmless tasks within that range, and cannot be targeted. If a task requires an action roll, make a Spellcast Roll to command the Entity.",
+          "name": "Test Summon Circles",
+          "text": "Mark a Stress to summon entities equal to your tier into your circles.",
+          "source": "Test Summon Entities Class",
           "automation": {
             "rules": [
               {
@@ -2489,60 +1117,54 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "summoner-circle-1",
-                    "label": "First Circle",
-                    "initial": {
-                      "expr": "min(0, max(0, actor.level))"
-                    },
-                    "pool": "summoner-circle-1",
-                    "max": {
-                      "expr": "max(0, actor.level)"
-                    },
-                    "group": "Summoning circles",
-                    "groupMax": {
-                      "expr": "max(0, actor.level)"
-                    }
-                  },
-                  {
-                    "type": "resource",
-                    "id": "summoner-circle-2",
-                    "label": "Second Circle",
-                    "initial": {
-                      "expr": "min(0, max(0, actor.level))"
-                    },
-                    "pool": "summoner-circle-2",
-                    "max": {
-                      "expr": "max(0, actor.level)"
-                    },
-                    "group": "Summoning circles",
-                    "groupMax": {
-                      "expr": "max(0, actor.level)"
-                    }
-                  },
-                  {
-                    "type": "resource",
-                    "id": "summoner-circle-3",
-                    "label": "Third Circle",
-                    "initial": {
-                      "expr": "min(0, max(0, actor.level))"
-                    },
-                    "pool": "summoner-circle-3",
-                    "max": {
-                      "expr": "max(0, actor.level)"
-                    },
-                    "group": "Summoning circles",
-                    "groupMax": {
-                      "expr": "max(0, actor.level)"
-                    }
-                  },
-                  {
-                    "type": "resource",
-                    "id": "summoner-circle-4",
-                    "label": "Fourth Circle",
+                    "id": "test-summon-circle-1",
+                    "label": "Test Circle A",
                     "initial": 0,
-                    "pool": "summoner-circle-4",
+                    "pool": "test-summon-circle-1",
+                    "max": {
+                      "expr": "max(0, actor.level)"
+                    },
+                    "group": "Test summon circles",
+                    "groupMax": {
+                      "expr": "max(0, actor.level)"
+                    }
+                  },
+                  {
+                    "type": "resource",
+                    "id": "test-summon-circle-2",
+                    "label": "Test Circle B",
+                    "initial": 0,
+                    "pool": "test-summon-circle-2",
+                    "max": {
+                      "expr": "max(0, actor.level)"
+                    },
+                    "group": "Test summon circles",
+                    "groupMax": {
+                      "expr": "max(0, actor.level)"
+                    }
+                  },
+                  {
+                    "type": "resource",
+                    "id": "test-summon-circle-3",
+                    "label": "Test Circle C",
+                    "initial": 0,
+                    "pool": "test-summon-circle-3",
+                    "max": {
+                      "expr": "max(0, actor.level)"
+                    },
+                    "group": "Test summon circles",
+                    "groupMax": {
+                      "expr": "max(0, actor.level)"
+                    }
+                  },
+                  {
+                    "type": "resource",
+                    "id": "test-summon-circle-4",
+                    "label": "Test Circle D",
+                    "initial": 0,
+                    "pool": "test-summon-circle-4",
                     "max": 1,
-                    "group": "Summoning circles",
+                    "group": "Test summon circles",
                     "groupMax": {
                       "expr": "max(0, actor.level)"
                     }
@@ -2551,7 +1173,7 @@
               },
               {
                 "id": "action-summon",
-                "label": "Summon Entities",
+                "label": "Call entities",
                 "trigger": {
                   "type": "action",
                   "timing": "action",
@@ -2570,49 +1192,62 @@
                     "count": {
                       "expr": "actor.tier"
                     },
-                    "unavailable": "Your Entity limit is reached"
+                    "unavailable": "Test: no room for more entities"
                   }
                 ],
                 "texts": {
-                  "button": "Summon Entities",
-                  "reportTitle": "Summoner - Summon Entity - Summon Entities"
-                }
-              },
-              {
-                "id": "action-command",
-                "label": "Command entity",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "requestRoll",
-                    "action": "command",
-                    "trait": "spellcast",
-                    "as": "actionRoll"
-                  }
-                ],
-                "texts": {
-                  "button": "Command entity",
-                  "reportTitle": "Summoner - Summon Entity - Command entity",
-                  "roll": "Command entity"
+                  "button": "Call entities",
+                  "reportTitle": "Call entities"
                 }
               }
             ],
             "presentation": {
-              "resourceLayout": "card",
-              "hideProseControls": true
+              "resourceLayout": "card"
             }
           },
-          "source": "Class feature - Summoner",
+          "instanceId": "feat-1"
+        },
+        {
+          "name": "Test Entity A",
+          "text": "A fictional entity held in circle 1.",
+          "source": "Test Summon Entities Class",
+          "automation": {
+            "rules": [
+              {
+                "id": "pool-bindings",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "bindPool",
+                    "id": "test-summon-circle-1",
+                    "pool": "test-summon-circle-1",
+                    "access": "write"
+                  }
+                ]
+              },
+              {
+                "id": "entity",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "entityPool",
+                    "resource": "test-summon-circle-1",
+                    "name": "Test Wisp"
+                  }
+                ]
+              }
+            ]
+          },
           "instanceId": "feat-2"
         },
         {
-          "name": "First Circle - Fate Spirit",
-          "type": "class",
-          "text": "After an adversary within Very Close range makes a successful attack roll, you can command a Fate Spirit to force the adversary to reroll the attack. The spirit then disappears.",
+          "name": "Test Entity B",
+          "text": "A fictional entity held in circle 2.",
+          "source": "Test Summon Entities Class: Manifest Path",
           "automation": {
             "rules": [
               {
@@ -2623,8 +1258,8 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "summoner-circle-1",
-                    "pool": "summoner-circle-1",
+                    "id": "test-summon-circle-2",
+                    "pool": "test-summon-circle-2",
                     "access": "write"
                   }
                 ]
@@ -2637,56 +1272,19 @@
                 "steps": [
                   {
                     "type": "entityPool",
-                    "resource": "summoner-circle-1",
-                    "name": "Fate Spirit"
+                    "resource": "test-summon-circle-2",
+                    "name": "Test Imp"
                   }
                 ]
-              },
-              {
-                "id": "action-reroll",
-                "label": "Expend Fate Spirit",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-1"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "let",
-                    "as": "reportAmount",
-                    "value": 0
-                  },
-                  {
-                    "type": "report",
-                    "text": "An adversary within Very Close range rerolls its successful attack; resolve the adversary roll manually.",
-                    "values": {
-                      "amount": {
-                        "expr": "max(0, results.reportAmount)"
-                      }
-                    }
-                  }
-                ],
-                "texts": {
-                  "button": "Expend Fate Spirit",
-                  "reportTitle": "Summoner - First Circle - Fate Spirit - Expend Fate Spirit"
-                }
               }
             ]
           },
-          "source": "Class feature - Summoner",
           "instanceId": "feat-3"
         },
         {
-          "name": "Second Circle - Shambling Corpse",
-          "type": "subclass",
-          "text": "You can summon Shambling Corpses using your Second Circle.",
+          "name": "Test Entity C",
+          "text": "A fictional entity held in circle 3.",
+          "source": "Test Summon Entities Class: Manifest Path",
           "automation": {
             "rules": [
               {
@@ -2697,8 +1295,8 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "summoner-circle-2",
-                    "pool": "summoner-circle-2",
+                    "id": "test-summon-circle-3",
+                    "pool": "test-summon-circle-3",
                     "access": "write"
                   }
                 ]
@@ -2711,20 +1309,19 @@
                 "steps": [
                   {
                     "type": "entityPool",
-                    "resource": "summoner-circle-2",
-                    "name": "Shambling Corpse"
+                    "resource": "test-summon-circle-3",
+                    "name": "Test Shade"
                   }
                 ]
               }
             ]
           },
-          "source": "Subclass foundation",
           "instanceId": "feat-4"
         },
         {
-          "name": "Hunger of the Grave",
-          "type": "subclass",
-          "text": "Make a Spellcast Roll against a target within Far range. On a success, your Shambling Corpses move to attack the target, dealing 5 physical damage for each Shambling Corpse before returning to you. One Shambling Corpse then disappears.",
+          "name": "Test Entity D",
+          "text": "A fictional entity held in circle 4.",
+          "source": "Test Summon Entities Class: Manifest Path",
           "automation": {
             "rules": [
               {
@@ -2735,512 +1332,79 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "summoner-circle-2",
-                    "pool": "summoner-circle-2",
+                    "id": "test-summon-circle-4",
+                    "pool": "test-summon-circle-4",
+                    "access": "write"
+                  },
+                  {
+                    "type": "bindPool",
+                    "id": "test-summon-extra-dice",
+                    "pool": "test-summon-extra-dice",
                     "access": "write"
                   }
                 ]
               },
               {
-                "id": "action-roll",
-                "label": "Spellcast roll",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "requestRoll",
-                    "action": "roll",
-                    "trait": "spellcast",
-                    "attack": true,
-                    "as": "actionRoll"
-                  }
-                ],
-                "texts": {
-                  "button": "Spellcast roll",
-                  "reportTitle": "Subclass foundation - Hunger of the Grave - Spellcast roll",
-                  "roll": "Spellcast roll"
-                }
-              },
-              {
-                "id": "trigger-hit",
-                "label": "Hunger of the Grave: hit",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "after",
-                  "on": "source:feat:Hunger of the Grave",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any"
-                },
-                "steps": [
-                  {
-                    "type": "let",
-                    "as": "reportAmount",
-                    "value": {
-                      "expr": "max(0, resources[\"summoner-circle-2\"]) * 5"
-                    }
-                  },
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-2"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "report",
-                    "text": "Dealt {amount} physical damage. One Shambling Corpse removed.",
-                    "values": {
-                      "amount": {
-                        "expr": "max(0, results.reportAmount)"
-                      }
-                    }
-                  }
-                ],
-                "description": "Confirm success against a target within Far range; deal 5 physical damage per corpse before spending one.",
-                "condition": {
-                  "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
-                },
-                "texts": {
-                  "chatButton": "Hunger of the Grave: hit",
-                  "reportTitle": "Subclass foundation - Hunger of the Grave: hit"
-                }
-              }
-            ],
-            "presentation": {
-              "hideProseControls": true
-            }
-          },
-          "source": "Subclass foundation",
-          "instanceId": "feat-5"
-        },
-        {
-          "name": "Grim Harvest",
-          "type": "subclass",
-          "text": "When an adversary within Far range marks its last Hit Point, you can summon one Shambling Corpse without marking a Stress.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
+                "id": "entity",
                 "trigger": {
                   "type": "passive"
                 },
                 "steps": [
                   {
-                    "type": "bindPool",
-                    "id": "summoner-circle-2",
-                    "pool": "summoner-circle-2",
-                    "access": "write"
+                    "type": "entityPool",
+                    "resource": "test-summon-circle-4",
+                    "name": "Test Colossus"
                   }
                 ]
               },
               {
-                "id": "action-harvest",
-                "label": "Grim Harvest",
+                "id": "entity-summoned",
+                "label": "Extra dice on arrival",
                 "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
+                  "type": "event",
+                  "event": "entities.summoned"
                 },
                 "steps": [
                   {
                     "type": "change",
                     "operation": "gain",
                     "resource": {
-                      "resource": "summoner-circle-2"
+                      "resource": "test-summon-extra-dice"
                     },
-                    "amount": 1
+                    "amount": 3
                   }
-                ],
-                "texts": {
-                  "button": "Grim Harvest",
-                  "reportTitle": "Subclass foundation - Grim Harvest"
-                }
+                ]
               }
             ]
           },
-          "source": "Subclass foundation",
+          "instanceId": "feat-5"
+        },
+        {
+          "name": "Test Extra Dice",
+          "text": "Holds the extra dice a summoned entity grants.",
+          "source": "Test Summon Entities Class: Manifest Path",
+          "automation": {
+            "rules": [
+              {
+                "id": "resources",
+                "trigger": {
+                  "type": "passive"
+                },
+                "steps": [
+                  {
+                    "type": "resource",
+                    "id": "test-summon-extra-dice",
+                    "label": "Test extra dice",
+                    "initial": 0,
+                    "pool": "test-summon-extra-dice",
+                    "max": 3,
+                    "cardOnly": true
+                  }
+                ]
+              }
+            ]
+          },
           "instanceId": "feat-6"
-        },
-        {
-          "name": "Third Circle - Ghosts",
-          "type": "subclass",
-          "text": "You can summon Ghosts using your Third Circle.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-3",
-                    "pool": "summoner-circle-3",
-                    "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "entity",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "entityPool",
-                    "resource": "summoner-circle-3",
-                    "name": "Ghost"
-                  }
-                ]
-              }
-            ]
-          },
-          "source": "Subclass specialization",
-          "instanceId": "feat-7"
-        },
-        {
-          "name": "Ghostly Protectors",
-          "type": "subclass",
-          "text": "While you have any Ghosts summoned, your Evasion has a +1 bonus as they swirl around you in protection.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-3",
-                    "pool": "summoner-circle-3",
-                    "access": "read"
-                  }
-                ]
-              },
-              {
-                "id": "modifiers-0",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "modify",
-                    "stat": "evasion",
-                    "value": {
-                      "expr": "min(1, resources[\"summoner-circle-3\"])"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          "source": "Subclass specialization",
-          "instanceId": "feat-8"
-        },
-        {
-          "name": "Spectral Terror",
-          "type": "subclass",
-          "text": "Make a Spellcast Roll against a target within Far range. On a success, one of your Ghosts flies to the target to scare it, causing it to mark a Stress. That Ghost then disappears.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-3",
-                    "pool": "summoner-circle-3",
-                    "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "action-roll",
-                "label": "Spellcast roll",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "requestRoll",
-                    "action": "roll",
-                    "trait": "spellcast",
-                    "as": "actionRoll"
-                  }
-                ],
-                "texts": {
-                  "button": "Spellcast roll",
-                  "reportTitle": "Subclass specialization - Spectral Terror - Spellcast roll",
-                  "roll": "Spellcast roll"
-                }
-              },
-              {
-                "id": "trigger-hit",
-                "label": "Spectral Terror: target marks 1 Stress",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "after",
-                  "on": "source:feat:Spectral Terror",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any"
-                },
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-3"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "let",
-                    "as": "reportAmount",
-                    "value": 0
-                  },
-                  {
-                    "type": "report",
-                    "text": "The target marks 1 Stress",
-                    "values": {
-                      "amount": {
-                        "expr": "max(0, results.reportAmount)"
-                      }
-                    }
-                  }
-                ],
-                "description": "Confirm success against a target within Far range.",
-                "condition": {
-                  "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
-                },
-                "texts": {
-                  "chatButton": "Spectral Terror: target marks 1 Stress",
-                  "reportTitle": "Subclass specialization - Spectral Terror: target marks 1 Stress"
-                }
-              }
-            ],
-            "presentation": {
-              "hideProseControls": true
-            }
-          },
-          "source": "Subclass specialization",
-          "instanceId": "feat-9"
-        },
-        {
-          "name": "Fourth Circle - Death Knight",
-          "type": "subclass",
-          "text": "You can summon one Death Knight at a time using your Fourth Circle.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-4",
-                    "pool": "summoner-circle-4",
-                    "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "entity",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "entityPool",
-                    "resource": "summoner-circle-4",
-                    "name": "Death Knight"
-                  }
-                ]
-              }
-            ]
-          },
-          "source": "Subclass mastery",
-          "instanceId": "feat-10"
-        },
-        {
-          "name": "Deathly Warrior",
-          "type": "subclass",
-          "text": "When you succeed on an attack roll with Hope, you can instead succeed with Fear, causing your Death Knight to rush your target, add 2d12 to the attack’s damage, and then return to you.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-4",
-                    "pool": "summoner-circle-4",
-                    "access": "read"
-                  }
-                ]
-              },
-              {
-                "id": "trigger-charge",
-                "label": "Deathly Warrior: succeed with Fear",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "after",
-                  "on": "attack",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any"
-                },
-                "steps": [
-                  {
-                    "type": "rollOutcome",
-                    "outcome": "fear"
-                  },
-                  {
-                    "type": "applyEffect",
-                    "effect": {
-                      "key": "Deathly Warrior damage",
-                      "name": "Deathly Warrior damage",
-                      "kind": "buff",
-                      "duration": "manual",
-                      "stacking": "replaceKey",
-                      "automation": {
-                        "rules": [
-                          {
-                            "id": "option-damage",
-                            "label": "Extra damage",
-                            "trigger": {
-                              "type": "roll",
-                              "phase": "before",
-                              "on": "damage",
-                              "activation": "optional",
-                              "audience": "self",
-                              "scope": "any",
-                              "defaultOn": true
-                            },
-                            "steps": [
-                              {
-                                "type": "rollModifier",
-                                "dice": {
-                                  "count": 2,
-                                  "sides": 12
-                                }
-                              },
-                              {
-                                "type": "removeEffect",
-                                "key": "Deathly Warrior damage"
-                              }
-                            ],
-                            "description": "Only for the attack whose Hope outcome was changed to Fear.",
-                            "presentation": {
-                              "mergeRollModifier": true,
-                              "optionId": "damage"
-                            },
-                            "texts": {
-                              "name": "Deathly Warrior damage",
-                              "option": "Extra damage",
-                              "applied": "Deathly Warrior damage - Extra damage"
-                            }
-                          }
-                        ]
-                      }
-                    }
-                  },
-                  {
-                    "type": "changeFear",
-                    "operation": "gain",
-                    "amount": 1
-                  }
-                ],
-                "condition": {
-                  "expr": "(resources[\"summoner-circle-4\"] > 0) && (event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\") && (!event.roll.successKnown || event.roll.critical || event.roll.success) && (event.roll.hasDuality && !event.roll.critical)"
-                },
-                "texts": {
-                  "chatButton": "Deathly Warrior: succeed with Fear",
-                  "reportTitle": "Subclass mastery - Deathly Warrior: succeed with Fear"
-                }
-              }
-            ]
-          },
-          "source": "Subclass mastery",
-          "instanceId": "feat-11"
-        },
-        {
-          "name": "Knightly Bulwark",
-          "type": "subclass",
-          "text": "When you take Severe damage, the Death Knight takes one of the Hit Points instead and then disappears.",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "summoner-circle-4",
-                    "pool": "summoner-circle-4",
-                    "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "mitigation-intercept",
-                "trigger": {
-                  "type": "event",
-                  "event": "damage.before",
-                  "activation": "optional"
-                },
-                "label": "Knightly Bulwark",
-                "steps": [
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "summoner-circle-4"
-                    },
-                    "amount": 1
-                  },
-                  {
-                    "type": "damageGate",
-                    "gate": "severity",
-                    "severity": [
-                      "severe"
-                    ]
-                  },
-                  {
-                    "type": "adjustDamage",
-                    "operation": "hp",
-                    "amount": -1
-                  },
-                  {
-                    "type": "report",
-                    "text": "Knightly Bulwark: The Death Knight absorbs one HP and disappears."
-                  }
-                ],
-                "texts": {
-                  "name": "Knightly Bulwark",
-                  "option": "Knightly Bulwark"
-                }
-              }
-            ]
-          },
-          "source": "Subclass mastery",
-          "instanceId": "feat-12"
         }
       ],
       "heritage": [],
@@ -3271,31 +1435,31 @@
       "scars": 0,
       "spectralBlocked": false,
       "resources": {
-        "summoner-circle-1": 0,
-        "summoner-circle-2": 0,
-        "summoner-circle-3": 0,
-        "summoner-circle-4": 0
+        "test-summon-circle-1": 0,
+        "test-summon-circle-2": 0,
+        "test-summon-circle-3": 0,
+        "test-summon-circle-4": 0
       },
-      "nextInstanceId": 13
+      "nextInstanceId": 7
     },
     "request": {
       "version": 1,
       "actorId": "ACTOR",
       "source": {
-        "key": "feat-2",
-        "name": "Summon Entity"
+        "key": "feat-1",
+        "name": "Test Summon Circles"
       },
       "rule": "action-summon",
       "sources": {
-        "feat-2": {
+        "feat-1": {
           "expected": null,
           "kind": "feature",
-          "name": "Summon Entity"
+          "name": "Test Summon Circles"
         },
-        "feat-4": {
+        "feat-3": {
           "expected": null,
           "kind": "feature",
-          "name": "Second Circle - Shambling Corpse"
+          "name": "Test Entity B"
         }
       },
       "operations": [
@@ -3316,7 +1480,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "summoner-circle-2"
+              "pool": "test-summon-circle-2"
             }
           },
           "operation": "gain",
@@ -3329,26 +1493,26 @@
       "label": "Summon Entities",
       "runs": [
         {
-          "source": "feat-2",
+          "source": "feat-1",
           "rule": "action-summon",
           "operations": 1,
-          "label": "Summon Entities"
+          "label": "Call entities"
         },
         {
-          "source": "feat-4",
+          "source": "feat-3",
           "rule": "action-summon",
           "operations": 1,
-          "label": "Summon Entities"
+          "label": "Call entities"
         }
       ]
     },
     "expected": {
       "resources": {
-        "summoner-circle-1": 0,
-        "summoner-circle-2": 3,
-        "summoner-circle-3": 0,
-        "summoner-circle-4": 0,
-        "summoner-hallowed-hope": 0
+        "test-summon-circle-1": 0,
+        "test-summon-circle-2": 3,
+        "test-summon-circle-3": 0,
+        "test-summon-circle-4": 0,
+        "test-summon-extra-dice": 0
       },
       "stressOn": 1
     }

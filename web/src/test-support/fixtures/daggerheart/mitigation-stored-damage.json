@@ -22,7 +22,7 @@
      "event": "damage.before",
      "activation": "optional"
     },
-    "label": "Capacitor",
+    "label": "Spark",
     "steps": [
      {
       "type": "use",
@@ -147,7 +147,7 @@
     ],
     "texts": {
      "name": "{source}",
-     "option": "Capacitor"
+     "option": "Spark"
     }
    },
    {
@@ -433,8 +433,8 @@
    }
   ]
  },
- "sparkleweave": {
-  "name": "Sparkleweave",
+ "storedRoll": {
+  "name": "Test Spark Armor",
   "automation": {
    "rules": [
     {
@@ -458,7 +458,7 @@
       "event": "damage.before",
       "activation": "optional"
      },
-     "label": "Capacitor",
+     "label": "Spark",
      "steps": [
       {
        "type": "use",
@@ -487,7 +487,7 @@
        "then": [
         {
          "type": "report",
-         "text": "Sparkleweave: Capacitor: stored +{stored} for your next magic damage roll.",
+         "text": "Test Spark Armor: Spark: stored +{stored} for your next magic damage roll.",
          "values": {
           "stored": {
            "expr": "results.dice.total"
@@ -497,17 +497,17 @@
         {
          "type": "applyEffect",
          "effect": {
-          "key": "Sparkleweave: Capacitor",
-          "name": "Sparkleweave: Capacitor",
+          "key": "Test Spark Armor: Spark",
+          "name": "Test Spark Armor: Spark",
           "kind": "buff",
           "duration": "manual",
           "stacking": "replaceKey",
-          "text": "Add the stored Capacitor result to the next magic damage you deal. Stored: +{stored}.",
+          "text": "Stored for the next magic damage roll: +{stored}.",
           "automation": {
            "rules": [
             {
              "id": "option-stored",
-             "label": "Capacitor: stored",
+             "label": "Spark: stored",
              "trigger": {
               "type": "roll",
               "phase": "before",
@@ -526,14 +526,14 @@
               },
               {
                "type": "removeEffect",
-               "key": "Sparkleweave: Capacitor"
+               "key": "Test Spark Armor: Spark"
               }
              ],
              "description": "Your next magic damage roll.",
              "texts": {
-              "name": "Capacitor",
+              "name": "Spark",
               "option": "Add the stored result to magic damage",
-              "applied": "{source} - Capacitor: stored"
+              "applied": "{source} - Spark: stored"
              },
              "presentation": {
               "mergeRollModifier": true,
@@ -557,15 +557,15 @@
      ],
      "description": "Once per scene; add the stored result to your next magic damage.",
      "texts": {
-      "name": "Capacitor",
+      "name": "Spark",
       "option": "Reduce magic damage by 1d8 and store it"
      }
     }
    ]
   }
  },
- "claws": {
-  "name": "Claws of Yifang",
+ "storedHalf": {
+  "name": "Test Siphon Blade",
   "automation": {
    "rules": [
     {
@@ -575,7 +575,7 @@
       "event": "damage.before",
       "activation": "optional"
      },
-     "label": "Channeling",
+     "label": "Siphon",
      "steps": [
       {
        "type": "require",
@@ -598,35 +598,35 @@
       {
        "type": "branch",
        "condition": {
-        "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Claws of Yifang: Channeling\", \"stored\", 0) > 0"
+        "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Test Siphon Blade: Siphon\", \"stored\", 0) > 0"
        },
        "then": [
         {
          "type": "report",
-         "text": "Claws of Yifang: Channeling: stored {amount} damage ({total} total) for the next damage roll with {source}.",
+         "text": "Test Siphon Blade: Siphon: stored {amount} damage ({total} total) for the next damage roll with {source}.",
          "values": {
           "amount": {
            "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2))"
           },
           "total": {
-           "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Claws of Yifang: Channeling\", \"stored\", 0)"
+           "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Test Siphon Blade: Siphon\", \"stored\", 0)"
           }
          }
         },
         {
          "type": "applyEffect",
          "effect": {
-          "key": "Claws of Yifang: Channeling",
-          "name": "Claws of Yifang: Channeling",
+          "key": "Test Siphon Blade: Siphon",
+          "name": "Test Siphon Blade: Siphon",
           "kind": "buff",
           "duration": "rest",
           "stacking": "replaceKey",
-          "text": "Damage stored in the Claws of Yifang; it is added to your next damage roll with them. Stored: {stored} damage.",
+          "text": "Stored for the next damage roll with this weapon: {stored} damage.",
           "automation": {
            "rules": [
             {
              "id": "option-stored",
-             "label": "Channeling: stored damage",
+             "label": "Siphon: stored damage",
              "trigger": {
               "type": "roll",
               "phase": "before",
@@ -645,28 +645,28 @@
               },
               {
                "type": "removeEffect",
-               "key": "Claws of Yifang: Channeling"
+               "key": "Test Siphon Blade: Siphon"
               }
              ],
              "description": "Your next damage roll with this weapon.",
              "texts": {
-              "name": "Channeling",
+              "name": "Siphon",
               "option": "Add the stored damage to your damage roll",
-              "applied": "{source} - Channeling: stored damage"
+              "applied": "{source} - Siphon: stored damage"
              },
              "presentation": {
               "mergeRollModifier": true,
               "optionId": "stored"
              },
              "condition": {
-              "expr": "(event.roll.ownWeapon && event.roll.weaponName == \"Claws of Yifang\")"
+              "expr": "(event.roll.ownWeapon && event.roll.weaponName == \"Test Siphon Blade\")"
              }
             }
            ]
           },
           "bindings": {
            "stored": {
-            "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Claws of Yifang: Channeling\", \"stored\", 0)"
+            "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Test Siphon Blade: Siphon\", \"stored\", 0)"
            }
           }
          }
@@ -676,7 +676,7 @@
      ],
      "description": "Stored damage lasts until your next rest.",
      "texts": {
-      "name": "Channeling",
+      "name": "Siphon",
       "option": "Halve magic damage and store the rest"
      }
     }

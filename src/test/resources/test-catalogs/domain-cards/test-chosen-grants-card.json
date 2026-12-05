@@ -1,0 +1,191 @@
+{
+ "id": "test-chosen-grants-card",
+ "name": "Test Chosen Grants Card",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 5,
+ "recall": 2,
+ "text": "Choose two of a Hit Point slot, a Stress slot and +2 thresholds for good, then vault this card for good.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-choose",
+    "label": "Choose two benefits",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "!hasEffect(\"Test Chosen Grants\")"
+      },
+      "unavailable": "Test: the benefits are already chosen."
+     },
+     {
+      "type": "choose",
+      "prompt": "Test: choose two benefits.",
+      "options": [
+       {
+        "id": "hp",
+        "label": "Test HP slot"
+       },
+       {
+        "id": "stress",
+        "label": "Test Stress slot"
+       },
+       {
+        "id": "thresholds",
+        "label": "Test thresholds"
+       }
+      ],
+      "min": 2,
+      "max": 2,
+      "as": "benefits"
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "!contains(results.benefits, \"thresholds\")"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Chosen Grants",
+         "name": "Test Chosen Grants",
+         "kind": "buff",
+         "duration": "permanent",
+         "stacking": "stack",
+         "text": "Test: +1 HP slot, +1 Stress slot."
+        },
+        "as": "granted"
+       },
+       {
+        "type": "grant",
+        "stat": "hp",
+        "amount": 1,
+        "lifetime": "permanent",
+        "record": {
+         "expr": "results.granted"
+        }
+       },
+       {
+        "type": "grant",
+        "stat": "stress",
+        "amount": 1,
+        "lifetime": "permanent",
+        "record": {
+         "expr": "results.granted"
+        }
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "!contains(results.benefits, \"stress\")"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Chosen Grants",
+         "name": "Test Chosen Grants",
+         "kind": "buff",
+         "duration": "permanent",
+         "stacking": "stack",
+         "text": "Test: +1 HP slot, +2 thresholds.",
+         "automation": {
+          "rules": [
+           {
+            "id": "thresholds",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "thresholds",
+              "value": 2
+             }
+            ]
+           }
+          ]
+         }
+        },
+        "as": "granted"
+       },
+       {
+        "type": "grant",
+        "stat": "hp",
+        "amount": 1,
+        "lifetime": "permanent",
+        "record": {
+         "expr": "results.granted"
+        }
+       }
+      ]
+     },
+     {
+      "type": "branch",
+      "condition": {
+       "expr": "!contains(results.benefits, \"hp\")"
+      },
+      "then": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Chosen Grants",
+         "name": "Test Chosen Grants",
+         "kind": "buff",
+         "duration": "permanent",
+         "stacking": "stack",
+         "text": "Test: +1 Stress slot, +2 thresholds.",
+         "automation": {
+          "rules": [
+           {
+            "id": "thresholds",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "modify",
+              "stat": "thresholds",
+              "value": 2
+             }
+            ]
+           }
+          ]
+         }
+        },
+        "as": "granted"
+       },
+       {
+        "type": "grant",
+        "stat": "stress",
+        "amount": 1,
+        "lifetime": "permanent",
+        "record": {
+         "expr": "results.granted"
+        }
+       }
+      ]
+     },
+     {
+      "type": "moveCard",
+      "operation": "vault",
+      "permanent": true
+     }
+    ],
+    "texts": {
+     "button": "Choose two benefits",
+     "reportTitle": "Choose two benefits"
+    }
+   }
+  ]
+ }
+}

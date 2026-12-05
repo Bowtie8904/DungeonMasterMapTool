@@ -1,0 +1,65 @@
+{
+ "id": "test-self-vault-card",
+ "name": "Test Self Vault Card",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 3,
+ "recall": 1,
+ "text": "Make a Spellcast reaction roll; on a success the effect stops and this card goes to your vault.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-reaction",
+    "label": "Reaction roll",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "reaction",
+      "trait": "spellcast",
+      "reaction": true,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Reaction roll",
+     "reportTitle": "Reaction roll",
+     "roll": "Reaction roll"
+    }
+   },
+   {
+    "id": "trigger-stop",
+    "label": "Stop and vault",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Test Self Vault Card:reaction",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "report",
+      "text": "Test: the effect stops."
+     },
+     {
+      "type": "moveCard",
+      "operation": "vault"
+     }
+    ],
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Stop and vault",
+     "reportTitle": "Stop and vault"
+    }
+   }
+  ]
+ }
+}

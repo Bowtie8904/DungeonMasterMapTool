@@ -1,12 +1,12 @@
 {
- "description": "G2b: maintained entries converted by convert-v1.ts (asserted by g2b-parity.test.ts) that OnlineSessionServerTest runs through the automation batch: per-roll claims, claim groups and the ally audience.",
+ "description": "Fictional after-roll rules (a self reroll pair in one claim group, an ally reroll pair) that OnlineServerAutomationBatchTest runs through the automation batch: per-roll claims, claim groups and the ally audience.",
  "endlessCharisma": {
-  "entry": "endless-charisma",
+  "entry": "test-self-reroll",
   "automation": {
    "rules": [
     {
      "id": "trigger-hope",
-     "label": "Endless Charisma: reroll Hope Die",
+     "label": "Test Self Reroll: reroll Hope Die",
      "trigger": {
       "type": "roll",
       "phase": "after",
@@ -37,18 +37,18 @@
        "die": "hope"
       }
      ],
-     "description": "Use after a social action roll; the GM confirms whether it was to persuade, lie, or garner favor.",
+     "description": "Test: use after a social action roll.",
      "condition": {
       "expr": "(!contains(event.roll.tags, \"reaction\")) && (!contains(event.roll.tags, \"attack\"))"
      },
      "texts": {
-      "chatButton": "Endless Charisma: reroll Hope Die",
-      "reportTitle": "Endless Charisma: reroll Hope Die"
+      "chatButton": "Test Self Reroll: reroll Hope Die",
+      "reportTitle": "Test Self Reroll: reroll Hope Die"
      }
     },
     {
      "id": "trigger-fear",
-     "label": "Endless Charisma: reroll Fear Die",
+     "label": "Test Self Reroll: reroll Fear Die",
      "trigger": {
       "type": "roll",
       "phase": "after",
@@ -79,25 +79,25 @@
        "die": "fear"
       }
      ],
-     "description": "Use after a social action roll; the GM confirms whether it was to persuade, lie, or garner favor.",
+     "description": "Test: use after a social action roll.",
      "condition": {
       "expr": "(!contains(event.roll.tags, \"reaction\")) && (!contains(event.roll.tags, \"attack\"))"
      },
      "texts": {
-      "chatButton": "Endless Charisma: reroll Fear Die",
-      "reportTitle": "Endless Charisma: reroll Fear Die"
+      "chatButton": "Test Self Reroll: reroll Fear Die",
+      "reportTitle": "Test Self Reroll: reroll Fear Die"
      }
     }
    ]
   }
  },
  "supportTank": {
-  "entry": "support-tank",
+  "entry": "test-ally-reroll",
   "automation": {
    "rules": [
     {
      "id": "trigger-use",
-     "label": "Support Tank: reroll Hope",
+     "label": "Test Ally Reroll: reroll Hope",
      "trigger": {
       "type": "roll",
       "phase": "after",
@@ -129,13 +129,13 @@
       }
      ],
      "texts": {
-      "chatButton": "Support Tank: reroll Hope",
-      "reportTitle": "Support Tank: reroll Hope"
+      "chatButton": "Test Ally Reroll: reroll Hope",
+      "reportTitle": "Test Ally Reroll: reroll Hope"
      }
     },
     {
      "id": "trigger-fear",
-     "label": "Support Tank: reroll Fear",
+     "label": "Test Ally Reroll: reroll Fear",
      "trigger": {
       "type": "roll",
       "phase": "after",
@@ -167,8 +167,8 @@
       }
      ],
      "texts": {
-      "chatButton": "Support Tank: reroll Fear",
-      "reportTitle": "Support Tank: reroll Fear"
+      "chatButton": "Test Ally Reroll: reroll Fear",
+      "reportTitle": "Test Ally Reroll: reroll Fear"
      }
     }
    ]

@@ -1,6 +1,7 @@
 // Resets and rest-coupled state. Spells with an automatic rest use (test catalog spells and a grimoire's spells modelled on the
 // mechanism) spend their rest use by themselves on the card's own Spellcast roll (a `rest-use` rule) and block the prose Spellcast button while no use is left. The period resets are covered in
-// rest-resets.test.ts and, at the host's new session, in OnlineSessionServerTest (the shared period-reset fixture).
+// rest-resets.test.ts and, at the host's scene end and new session, in OnlineServerRestAndDowntimeTest and HostPeriodResetsTest
+// (on the same sheet of test catalog sources).
 import { describe, expect, it } from 'vitest';
 import { testEntry } from '../test-support/test-catalogs';
 import { sheetContext, sheetSources, spellcastCounterSpent } from './automation/dispatch';

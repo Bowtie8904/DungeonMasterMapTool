@@ -1,5 +1,5 @@
-// Cross-actor transfers. Share the Burden is a claim rule whose steps also change the inviting character (`event.claim.source`).
-// OnlineSessionServerTest replays the fixture's claim batches through the real host.
+// Cross-actor transfers: the claim rule of the test card Test Stress Transfer Card also changes the inviting character
+// (`event.claim.source`). The fixture holds the claim batches the claimant's sheet sends for it.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runRule } from '../automation/runtime';
@@ -8,12 +8,22 @@ import type { Automation as V2Automation, Rule } from '../automation/schema';
 import { validateCatalog } from '../automation/validate';
 import { installFakeDom } from '../test-support/fake-dom';
 import { syncAutomationState } from './automation-state';
-import { CASES, claimant, claimBatch, fixturePath, report, shareTheBurden, type TransferCase } from '../test-support/transfer-claims';
+import { CASES, claimant, claimBatch, fixturePath, report, stressTransfer, type TransferCase } from '../test-support/transfer-claims';
 import { claimButton } from './sheet/sheet-actions';
 
 interface Fixture { description: string; converted: { id: string; automation: V2Automation }; cases: (TransferCase & { batch: Record<string, unknown> })[] }
 
 afterEach(() => vi.unstubAllGlobals());
+
+/** The test card's own wording of its claim rule: the report title and line, and the reason a claim is unavailable. */
+function claimTexts(): { title: string; line: string; unavailable: string } {
+  const claim = stressTransfer().automation.rules.find(rule => rule.id === 'action-use-claim-transfer')!;
+  const step = (type: string) => claim.steps.find(item => item.type === type) as unknown as { text: string; unavailable: string };
+  return { title: claim.texts!.reportTitle!, line: step('report').text, unavailable: step('require').unavailable };
+}
+
+const fill = (template: string, values: Record<string, string | number>) =>
+  template.replace(/\{(\w+)\}/g, (_match, key: string) => String(values[key]));
 
 /** The claim batches of the cases, one after the other (each spies on the shared crypto). */
 async function sequentially() {
@@ -22,13 +32,13 @@ async function sequentially() {
   return cases;
 }
 
-describe('Share the Burden claim rule', () => {
-  it('holds the catalog card\'s claim rule, and the shared fixture holds the catalog card', async () => {
-    const { automation } = shareTheBurden();
+describe('the stress transfer claim rule', () => {
+  it('holds the test card\'s claim rule, and the shared fixture holds the test card', async () => {
+    const { automation } = stressTransfer();
     if (process.env.UPDATE_CLAIM_TRANSFERS_FIXTURE === '1')
-      writeFileSync(fixturePath, JSON.stringify({ description: 'Cross-actor transfers. `converted` is the automation of the catalog card Share the Burden (asserted by '
-        + 'claim-transfers.test.ts); `cases` hold the claim batches the claimant\'s sheet sends for it. OnlineSessionServerTest runs these batches '
-        + 'through the real host.', converted: { id: 'share-the-burden', automation },
+      writeFileSync(fixturePath, JSON.stringify({ description: 'Cross-actor transfers. `converted` is the automation of the test card Test Stress '
+        + 'Transfer Card (src/test/resources/test-catalogs; asserted by claim-transfers.test.ts); `cases` hold the claim batches the claimant\'s '
+        + 'sheet sends for it. Rewrite with UPDATE_CLAIM_TRANSFERS_FIXTURE=1.', converted: { id: 'test-stress-transfer-card', automation },
         cases: await sequentially() }, null, 1) + '\n');
     const fixture = JSON.parse(readFileSync(fixturePath, 'utf8')) as Fixture;
     expect(fixture.converted.automation).toEqual(automation);
@@ -59,7 +69,7 @@ describe('Share the Burden claim rule', () => {
   });
 });
 
-describe('Share the Burden on the claimant\'s sheet', () => {
+describe('the stress transfer on the claimant\'s sheet', () => {
   for (const item of CASES) {
     it(`claims ${item.name} and transfers the Stress to the inviting character`, async () => {
       const batch = await claimBatch(item);
@@ -74,7 +84,7 @@ describe('Share the Burden on the claimant\'s sheet', () => {
         expect.objectContaining({ type: 'change', operation: 'gain', amount: hopeGained, resource: { resource: { actor: 'caster', track: 'hope' } },
           before: caster.hope.current, after: caster.hope.current + hopeGained })]);
       expect(batch).toMatchObject({ actorId: 'ally', rule: 'action-use-claim-transfer', claim: { benefit: 'action-use-claim-transfer' },
-        reports: [{ title: 'Transfer Stress', lines: expect.arrayContaining([`Transferred ${item.amount} Stress from Ally to Caster; Caster gained ${hopeGained} Hope.`]) }] });
+        reports: [{ title: claimTexts().title, lines: expect.arrayContaining([fill(claimTexts().line, { amount: item.amount, from: 'Ally', to: 'Caster', hope: hopeGained })]) }] });
     });
   }
 
@@ -86,7 +96,7 @@ describe('Share the Burden on the claimant\'s sheet', () => {
     });
     const report = (batch.operations as { type: string }[]).find(operation => operation.type === 'report');
     // The gain change is the operation just before the report: the host restates the line from these, never from the text.
-    expect(report).toEqual({ type: 'report', source: 'claim:caster:burden-v2', text: 'Caster +1 Hoffnung (2 Stress von Ally)',
+    expect(report).toEqual({ type: 'report', source: 'claim:caster:transfer', text: 'Caster +1 Hoffnung (2 Stress von Ally)',
       template: reworded, values: { to: 'Caster', hope: '1', amount: '2', from: 'Ally' }, changes: { hope: 1 } });
   });
 
@@ -99,8 +109,8 @@ describe('Share the Burden on the claimant\'s sheet', () => {
   it('offers the amount from the claimant\'s marked Stress and the inviting character\'s free slots', async () => {
     installFakeDom();
     const item = CASES[0];
-    const { name, automation } = shareTheBurden();
-    const message = report('claim:caster:burden-v2', item, name, automation);
+    const { name, automation } = stressTransfer();
+    const message = report('claim:caster:transfer', item, name, automation);
     const c = claimant(2, 3);
     expect(syncAutomationState(c)).toBeUndefined();
     const asked: { min: number; max: number }[] = [];
@@ -114,19 +124,19 @@ describe('Share the Burden on the claimant\'s sheet', () => {
 
   it('blocks the claim while there is no Stress to move', async () => {
     installFakeDom();
-    const { name, automation } = shareTheBurden();
+    const { name, automation } = stressTransfer();
     for (const [mine, caster] of [[0, { marked: 4, max: 6 }], [3, { marked: 6, max: 6 }]] as const) {
       const item: TransferCase = { ...CASES[0], caster: { ...CASES[0].caster, stress: caster } };
       const c = claimant(2, mine);
       expect(syncAutomationState(c)).toBeUndefined();
-      const claim = (await claimButton(c, {}, { id: 41, ts: 410, claims: report('claim:caster:burden-v2', item, name, automation).actionBenefits! },
+      const claim = (await claimButton(c, {}, { id: 41, ts: 410, claims: report('claim:caster:transfer', item, name, automation).actionBenefits! },
         'action-use-claim-transfer'))!;
-      expect(claim.blocker).toBe('There is no Stress to transfer.');
+      expect(claim.blocker).toBe(claimTexts().unavailable);
     }
   });
 
   it('runs on the sheet context without the inviting character only as a reference error', async () => {
-    const { automation } = shareTheBurden();
+    const { automation } = stressTransfer();
     const c = claimant(2, 3);
     expect(syncAutomationState(c)).toBeUndefined();
     const source = { key: 'x', kind: 'card' as const, id: 'x', name: 'X', category: 'domain-cards' as const, automation, inactive: true };

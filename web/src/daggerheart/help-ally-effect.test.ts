@@ -64,11 +64,11 @@ async function offered(c: CharacterSheet) {
 }
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k1-help-ally.json', import.meta.url));
-/** The help effects the host builds (the fixture's `v2`): the standard help (a d6 from Helper), Enchanted Aid (a Spellcast-only d8)
- * and a Tactician help (a d10 with the helper's Experiences). */
+/** The help effects the host builds (the fixture's `v2`): the standard help (a d6 from Helper), a Spellcast-only help (a d8)
+ * and a help with the helper's Experiences (a d10). */
 const CASES = (JSON.parse(readFileSync(FIXTURE, 'utf8')) as { cases: Array<{ name: string; v2: { automation?: Automation } }> }).cases;
 type HelpEffect = { automation: Automation };
-const helpEffect = (name: 'standard help' | 'Enchanted Aid' | 'Tactician help') =>
+const helpEffect = (name: 'standard help' | 'spellcast-only help' | 'help with Experiences') =>
   structuredClone(CASES.find(item => item.name === name)!.v2) as HelpEffect;
 
 describe('the help effect (shared with HelpAllyRules)', () => {
@@ -76,7 +76,7 @@ describe('the help effect (shared with HelpAllyRules)', () => {
     installFakeDom();
     const c = emptyCharacter('Ally');
     c.hope.on = 2;
-    c.effects.push(helpEffect('Tactician help') as unknown as ActiveEffect);
+    c.effects.push(helpEffect('help with Experiences') as unknown as ActiveEffect);
     expect(syncAutomationState(c)).toBeUndefined();
     const panel = buildRollPanel(c, {}, { tags: ['action', 'trait:Agility'] })!;
     await panel.ready;
@@ -91,7 +91,7 @@ describe('the help effect (shared with HelpAllyRules)', () => {
     await reaction.ready;
     expect(reaction.votes()).toEqual({ balance: 0 });
     const spellcast = emptyCharacter('Ally');
-    spellcast.effects.push(helpEffect('Enchanted Aid') as unknown as ActiveEffect);
+    spellcast.effects.push(helpEffect('spellcast-only help') as unknown as ActiveEffect);
     syncAutomationState(spellcast);
     const plain = buildRollPanel(spellcast, {}, { tags: ['action', 'trait:Agility'] })!;
     await plain.ready;
@@ -114,13 +114,13 @@ describe('the help effect (shared with HelpAllyRules)', () => {
     c.effects.push(helpEffect('standard help') as unknown as ActiveEffect);
     const request = { label: 'Agility', expression: '2d12+3', contributions: [{ label: 'Hope die', expression: '1d12' }] } as RollRequest;
     addHelperDice(c, request, [{ size: 6, source: 'effect:help-1' }], true, []);
-    expect(request).toMatchObject({ expression: '2d12+3+1d6', advantagePool: { labels: ['Help from Helper'], sourceKeys: ['effect:help-1'] } });
-    expect(request.contributions!.at(-1)).toEqual({ label: 'Help from Helper', expression: '1d6',
+    expect(request).toMatchObject({ expression: '2d12+3+1d6', advantagePool: { labels: [sharedText('help.effect.name', { actor: 'Helper' })], sourceKeys: ['effect:help-1'] } });
+    expect(request.contributions!.at(-1)).toEqual({ label: sharedText('help.effect.name', { actor: 'Helper' }), expression: '1d6',
       notes: [{ label: sharedText('help.source'), impact: sharedText('help.note.highestOnly') }] });
     const cancelled = { label: 'Agility', expression: '2d12+3' } as RollRequest;
     addHelperDice(c, cancelled, [{ size: 6, source: 'effect:help-1' }], false, []);
     expect(cancelled.expression).toBe('2d12+3');
-    expect(cancelled.contributions).toEqual([{ label: 'Help from Helper', expression: '0',
+    expect(cancelled.contributions).toEqual([{ label: sharedText('help.effect.name', { actor: 'Helper' }), expression: '0',
       notes: [{ label: sharedText('help.source'), impact: sharedText('help.note.cancelled') }] }]);
   });
 });
@@ -194,7 +194,7 @@ describe('the roll dialog with a help effect (sent first)', () => {
     // The roll carries the help die itself (the host pools it), and removes the help once sent.
     expect(modern.request.expression).toBe(advantage ? `${expression}+1d6` : expression);
     expect(modern.request.hostOptions).toBeUndefined();
-    expect(modern.request.advantagePool).toEqual({ labels: ['Help from Helper'], sourceKeys: ['effect:help-1'] });
+    expect(modern.request.advantagePool).toEqual({ labels: [sharedText('help.effect.name', { actor: 'Helper' })], sourceKeys: ['effect:help-1'] });
     expect(modern.request.contributions!.filter(part => part.label === sharedText('roll.breakdown.advantage')))
       .toEqual(EXPECTED_ADVANTAGE()[_name]);
     expect(modern.commits.flatMap(request => request.runs).flatMap(run => run.result.operations).map(op => op.type)).toEqual(['removeEffect']);

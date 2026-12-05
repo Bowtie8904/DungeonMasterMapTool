@@ -1,0 +1,79 @@
+{
+ "id": "test-party-luck-ancestry",
+ "name": "Test Party Luck Ancestry",
+ "text": "A fictional ancestry that hands every connected party member a Hope once per session.",
+ "features": [
+  {
+   "name": "Test Party Luck",
+   "text": "Once per session, you and every connected party member gain a Hope.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "session"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test Party Luck",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Test prompt",
+        "all": true,
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 0,
+        "max": 100,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 100,
+        "steps": [
+         {
+          "type": "change",
+          "operation": "gain",
+          "resource": {
+           "track": "hope"
+          },
+          "amount": 1,
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Test Party Luck",
+       "chatButton": "Test Party Luck",
+       "roll": "Test Party Luck",
+       "reportTitle": "Test reportTitle"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

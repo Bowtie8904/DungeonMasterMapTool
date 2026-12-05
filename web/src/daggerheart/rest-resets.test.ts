@@ -1,26 +1,57 @@
-import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { sheetSources } from './automation/dispatch';
 import type { Automation as V2Automation, Effect, Rule } from '../automation/schema';
-import { readAutomationState, resetAutomationCounters, resetPeriods, syncAutomationState } from './automation-state';
-import { normalizeSheet, emptyCharacter, type CharacterSheet } from './data';
+import { AUTOMATION_STATE_VERSION, readAutomationState, resetAutomationCounters, resetPeriods, syncAutomationState } from './automation-state';
+import { emptyCharacter, type CharacterSheet } from './data';
 import { applyRest, syncDerived } from './engine';
-import FIXTURES from '../test-support/fixtures/daggerheart/rest-resets.json';
+import { testEntry } from '../test-support/test-catalogs';
 import { type CounterState } from '../automation/state';
 
 // Automation use counters and resource resets: a rest refreshes rest, shortRest and scene limits (a long rest also longRest ones) and
 // resets resources by their declared reset and loss; the host's scene end refreshes scene limits and its new session scene and
-// session ones. The sheet holds live catalog sources with every limit spent and the pools holding values: the `v2` sheet of
-// the shared period-reset fixture. Scene ends and new sessions run on the host: their expected results are in that fixture.
-// The host checks the same resets on a sheet of test catalog sources
-// (OnlineServerRestAndDowntimeTest.sceneEndAndNewSessionResetTheLimitsAndPoolsOfTheirPeriods, HostPeriodResetsTest).
+// session ones. The sheet holds test catalog sources (Test Reward Pool, Test Tide, Test Rest Refill Card and Test Pool Card), each
+// with a spent counter of one period, and pools holding values: the sheet the host tests build in PeriodResetSheets
+// (OnlineServerRestAndDowntimeTest.sceneEndAndNewSessionResetTheLimitsAndPoolsOfTheirPeriods, HostPeriodResetsTest), so both sides
+// check the same resets on the same sources.
 
-const POOLS = { twilight: 3, poison: 4, feedTokens: 5, tide: 3, 'slayer-dice': 4, strategic: 0, inspiration: 0 };
+type Entry = { name: string; automation?: unknown; features?: Entry[] };
+const REWARD = testEntry<Entry>('classes', 'test-session-class-pool-path-foundation').features![0];
+const TIDE = testEntry<Entry>('communities', 'test-tide-community').features![0];
+const REFILL = testEntry<Entry>('domain-cards', 'test-rest-refill-card');
+const POOL = testEntry<Entry>('domain-cards', 'test-pool-card');
 
-/** Every row of the sheet that holds automation. */
-const rows = (c: CharacterSheet): Array<{ name: string; automation?: unknown }> =>
-  [...c.heritage, ...c.features, ...c.loadout, ...c.activeArmor ? [c.activeArmor] : [], ...c.carriedArmor, ...c.inventory];
+/** The reward dice and tide tokens reset at a new session, the two refill pools at a long rest, the test pool never. */
+const POOLS = { 'test-reward-dice': 4, 'test-tide': 3, 'test-refill-floor': 0, 'test-refill-presence': 0, 'test-pool': 2 };
+/** The Presence trait's modifier: the refill pool resets to it at a long rest. */
+const PRESENCE = 2;
+/** The pools after a long rest: max(1, the Knowledge total) and the Presence total. */
+const LONG_REST_POOLS = { ...POOLS, 'test-refill-floor': 1, 'test-refill-presence': PRESENCE };
+const PERIODS = ['longRest', 'scene', 'session', 'rest', 'shortRest'] as const;
+
+/** The sheet with a spent counter of every period on its sources and one spent legacy `usage` entry per period. */
+function restingSheet(): CharacterSheet {
+  const c = emptyCharacter('Rester');
+  c.mancer = { done: true };
+  c.level = 5;
+  c.hope = { slots: 6, total: 6, on: 3 };
+  c.proficiency = { slots: 6, total: 6, on: 4 };
+  c.traits = c.traits.map(trait => ({ ...trait, mod: trait.name === 'Presence' ? PRESENCE : 0 }));
+  const row = (entry: Entry, instanceId: string) => ({ name: entry.name, text: '', automation: entry.automation, instanceId });
+  c.features = [{ source: 'Test', ...row(REWARD, 'feat-1') } as CharacterSheet['features'][number]];
+  c.heritage = [{ source: 'Test', ...row(TIDE, 'heritage-2') } as CharacterSheet['heritage'][number]];
+  c.loadout = [REFILL, POOL].map((entry, i) => ({ domain: 'Codex', level: 1, recall: 1, type: 'Ability', ...row(entry, `card-${i + 3}`) }) as CharacterSheet['loadout'][number]);
+  c.resources = { ...POOLS };
+  const record = (kind: string, entry: Entry, counters: Record<string, CounterState>) => ({ source: { kind, name: entry.name }, counters });
+  c.automationState = { version: AUTOMATION_STATE_VERSION, sources: {
+    'feat-1': record('feature', REWARD, { source: { used: 1, per: 'longRest' }, 'option-reward-attack': { used: 1, per: 'shortRest' } }),
+    'heritage-2': record('heritage', TIDE, { source: { used: 1, per: 'scene' } }),
+    'card-3': record('card', REFILL, { source: { used: 1, per: 'session' } }),
+    'card-4': record('card', POOL, { source: { used: 1, per: 'rest' } }),
+  } } as CharacterSheet['automationState'];
+  c.usage = Object.fromEntries(PERIODS.map(per => [`feat:Test ${per} limit`, { used: 1, per }]));
+  expect(syncAutomationState(c)).toBeUndefined();
+  return c;
+}
 
 /** Automation counters of the sheet: source name, counter ID and the use count of every spent one. */
 function spentCounters(c: CharacterSheet): string[] {
@@ -40,75 +71,47 @@ function apply(c: CharacterSheet, event: Rest): void {
   syncDerived(c);
 }
 
-/** The counters of the sheet's records, by record key. */
-function v2Counters(c: CharacterSheet): Record<string, Record<string, CounterState>> {
-  return Object.fromEntries(Object.entries(readAutomationState(c)?.sources ?? {})
-    .filter(([, record]) => record.counters).map(([key, record]) => [key, record.counters!]));
-}
-
 type HostEvent = 'scene' | 'session';
-interface PeriodFixture {
-  description: string;
-  v2: CharacterSheet;
-  /** What the host's `resetPeriod` leaves on the sheet: `usage` and the automation counters. */
-  after: Record<HostEvent, { usage: CharacterSheet['usage']; counters: Record<string, Record<string, CounterState>>;
-    /** The pools of POOLS and the Hope the host leaves (session resources and the session Hope rule). */
-    pools: Record<string, number>; hope: number }>;
-}
-const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/period-resets.json', import.meta.url));
 
 /** The spent counters of `c` whose period is not refreshed by `periods`. */
 const kept = (c: CharacterSheet, periods: string[]) => spentCounters(c).filter(entry => !periods.some(per => entry.endsWith(`/${per}`)));
 const REFRESHED: Record<Rest | HostEvent, string[]> = {
   shortRest: ['rest', 'shortRest', 'scene'], longRest: ['rest', 'shortRest', 'longRest', 'scene'], scene: ['scene'], session: ['scene', 'session'],
 };
-/** The pools after a long rest (Strategic Approach resets to max(1, Knowledge total), Inspirational Words to Presence). */
-const LONG_REST_POOLS = { ...POOLS, twilight: 0, poison: 0, feedTokens: 4, strategic: 1, inspiration: expect.any(Number) };
+/** The usage entries of `c` whose period is not refreshed by `periods`. */
+const keptUsage = (c: CharacterSheet, periods: string[]) => Object.fromEntries(Object.entries(c.usage).filter(([, use]) => !periods.includes(use.per)));
 
 describe('v2 limits and resources reset by their periods', () => {
-  const fixture = JSON.parse(readFileSync(FIXTURE, 'utf8')) as PeriodFixture;
-  const v2 = normalizeSheet(structuredClone(fixture.v2), fixture.v2.name);
-  expect(syncAutomationState(v2)).toBeUndefined();
+  const v2 = restingSheet();
 
-  it('holds live v2 sources with spent counters of every period and pools with values', () => {
+  it('holds valid v2 sources with spent counters of every period and pools with values', () => {
     expect(sheetSources(v2).problems).toEqual([]);
     const spent = spentCounters(v2);
-    for (const per of ['rest', 'shortRest', 'longRest', 'scene', 'session'])
+    for (const per of PERIODS)
       expect(spent.some(entry => entry.endsWith(`/${per}`)), `${per} in ${spent.join(', ')}`).toBe(true);
     expect(pools(v2)).toEqual(POOLS);
-    // The four reported sources keep their automation.
-    for (const name of ['Hallowed Aura', 'Celestial Wings', 'Fortified Armor', 'Full Fortified Armor'])
-      expect(rows(v2).find(row => row.name === name)!.automation, name).toBeTruthy();
   });
 
   for (const sequence of [['shortRest'], ['longRest'], ['shortRest', 'longRest']] as Rest[][])
     it(`refreshes exactly the limits of the refreshed periods after ${sequence.join(', ')}`, () => {
-      const newV2 = structuredClone(v2);
+      const c = structuredClone(v2);
       for (const event of sequence) {
-        const before = structuredClone(newV2);
-        apply(newV2, event);
-        expect(spentCounters(newV2), event).toEqual(kept(before, REFRESHED[event]));
-        expect(newV2.usage, event).toEqual(Object.fromEntries(Object.entries(before.usage).filter(([, use]) => !REFRESHED[event].includes(use.per))));
-        expect(pools(newV2), event).toEqual(event === 'longRest' ? LONG_REST_POOLS : { ...pools(before), twilight: 0 });
+        const before = structuredClone(c);
+        apply(c, event);
+        expect(spentCounters(c), event).toEqual(kept(before, REFRESHED[event]));
+        expect(c.usage, event).toEqual(keptUsage(before, REFRESHED[event]));
+        // A rest never resets the session pools nor the pool without a reset; a long rest refills the long-rest pools.
+        expect(pools(c), event).toEqual(event === 'longRest' ? LONG_REST_POOLS : pools(before));
       }
       // Something was refreshed and something kept, so the comparison is not vacuous.
-      expect(spentCounters(newV2).length).toBeLessThan(spentCounters(v2).length);
+      expect(spentCounters(c).length).toBeLessThan(spentCounters(v2).length);
+      expect(spentCounters(c).length).toBeGreaterThan(0);
     });
-
-  it('resets each pool by its declared period and loss', () => {
-    const short = structuredClone(v2);
-    apply(short, 'shortRest');
-    expect(pools(short)).toEqual({ ...POOLS, twilight: 0 });
-    const long = structuredClone(v2);
-    apply(long, 'longRest');
-    expect(pools(long)).toEqual(LONG_REST_POOLS);
-  });
 
   it('recovers a sheet saved by a rest taken before this fix: the next rest refreshes its spent counters', () => {
     // The broken state: the saved usage was cleared by a rest, but the automation counters stayed spent.
-    const broken = structuredClone(v2);
-    for (const key of Object.keys(broken.usage)) if (broken.usage[key].per !== 'session') delete broken.usage[key];
-    const saved = normalizeSheet(JSON.parse(JSON.stringify(broken)), broken.name);
+    const saved = structuredClone(v2);
+    for (const key of Object.keys(saved.usage)) if (saved.usage[key].per !== 'session') delete saved.usage[key];
     expect(syncAutomationState(saved)).toBeUndefined();
     expect(spentCounters(saved).filter(entry => /\/(rest|shortRest|longRest|scene)$/.test(entry)).length).toBeGreaterThan(0);
     apply(saved, 'longRest');
@@ -124,136 +127,102 @@ describe('v2 limits and resources reset by their periods', () => {
     expect(JSON.stringify(c.automationState)).toBe(before);
   });
 
-  // The fixture's `after` values are what the host's resetPeriod leaves (the host tests check the same rules on their own sheet).
-  // Regenerate with PERIOD_FIXTURE_OUT=1 npx vitest run src/daggerheart/rest-resets.test.ts.
-  if (process.env.PERIOD_FIXTURE_OUT) {
-    const after = Object.fromEntries((['scene', 'session'] as const).map(event => {
-      const periods = resetPeriods(event);
+  // The host's scene end and new session reset the same sheet (OnlineServerRestAndDowntimeTest): the browser's counter rule
+  // leaves the counters the host leaves, and a rest afterwards refreshes the rest's periods too.
+  for (const event of ['scene', 'session'] as const)
+    it(`refreshes after the host's ${event} exactly the refreshed periods, then rests alike`, () => {
       const c = structuredClone(v2);
-      resetAutomationCounters(c, periods);
-      // The host's new session clears every session resource (the Slayer Dice first become Hope, capped by the Hope slots).
-      const session = event === 'session';
-      return [event, { usage: Object.fromEntries(Object.entries(v2.usage).filter(([, use]) => !periods.has(use.per))), counters: v2Counters(c),
-        pools: session ? { ...POOLS, tide: 0, 'slayer-dice': 0 } : { ...POOLS },
-        hope: session ? Math.min(v2.hope.slots, v2.hope.on + POOLS['slayer-dice']) : v2.hope.on }];
-    }));
-    writeFileSync(FIXTURE, `${JSON.stringify({ description: 'Written by web/src/daggerheart/rest-resets.test.ts: a sheet of live v2 '
-      + 'catalog sources with every limit spent (v2), and what the host\'s scene end and new session leave on it. Asserted by '
-      + 'rest-resets.test.ts, OnlineSessionServerTest and HostPeriodResetsTest.', v2, after }, null, 1)}\n`);
-  }
-
-  describe('at the host\'s scene end and new session (shared fixture)', () => {
-    it('is the fixture\'s sheet, unchanged by loading it', () => {
-      expect(fixture.v2).toEqual(JSON.parse(JSON.stringify(v2)));
+      expect(resetAutomationCounters(c, resetPeriods(event))).toBeGreaterThan(0);
+      c.usage = keptUsage(v2, REFRESHED[event]);
+      expect(syncAutomationState(c)).toBeUndefined();
+      expect(spentCounters(c)).toEqual(kept(v2, REFRESHED[event]));
+      expect(spentCounters(c).length).toBeLessThan(spentCounters(v2).length);
+      apply(c, 'longRest');
+      expect(spentCounters(c)).toEqual(kept(v2, [...REFRESHED[event], ...REFRESHED.longRest]));
+      expect(pools(c)).toEqual(LONG_REST_POOLS);
     });
-
-    for (const event of ['scene', 'session'] as const)
-      it(`refreshes after ${event} exactly the refreshed periods, then rests alike`, () => {
-        const expected = fixture.after[event];
-        // The browser's counter rule gives what the host leaves (the host test checks the host against `expected`).
-        const newV2 = structuredClone(v2);
-        expect(resetAutomationCounters(newV2, resetPeriods(event))).toBeGreaterThan(0);
-        expect(v2Counters(newV2)).toEqual(expected.counters);
-        newV2.usage = structuredClone(expected.usage);
-        expect(syncAutomationState(newV2)).toBeUndefined();
-        expect(spentCounters(newV2)).toEqual(kept(v2, REFRESHED[event]));
-        expect(spentCounters(newV2).length).toBeLessThan(spentCounters(v2).length);
-        // A rest afterwards refreshes the rest's periods too.
-        apply(newV2, 'longRest');
-        expect(spentCounters(newV2)).toEqual(kept(v2, [...REFRESHED[event], ...REFRESHED.longRest]));
-        expect(pools(newV2)).toEqual(LONG_REST_POOLS);
-      });
-  });
 });
 
 describe('v2 resource loss and reset on a rest', () => {
-  /** A fresh copy of a fixture automation. */
-  const copy = (automation: unknown) => structuredClone(automation) as unknown as V2Automation;
+  const LOSS = testEntry<Entry>('domain-cards', 'test-rest-loss-card');
+  /** The card's pool step, its rest-duration effect and the effect's rest consequence. */
+  const parts = (automation: V2Automation) => {
+    const pool = automation.rules.flatMap(rule => rule.steps).find(step => step.type === 'resource') as Extract<Rule['steps'][number], { type: 'resource' }>;
+    const effect = (automation.rules.find(rule => rule.id === 'action-use')!.steps.find(item => item.type === 'applyEffect') as { effect: Effect }).effect;
+    const consequence = effect.automation!.rules.find(rule => rule.id === 'surge-rest')!;
+    return { pool, effect, consequence };
+  };
 
-  /** A sheet holding the card with its Wild Surge effect active and the pool at `value`. */
+  /** A sheet holding the card with its effect active and the pool at `value`. */
   function surging(automation: V2Automation, value: number): CharacterSheet {
     const c = emptyCharacter('Surger');
     c.stress.on = 1;
-    c.loadout = [{ name: 'Wild Surge', domain: 'Sage', level: 7, recall: 2, type: 'Spell', text: '', automation } as unknown as CharacterSheet['loadout'][number]];
-    c.resources = { 'wild-surge': value };
-    const step = automation.rules.find(rule => rule.id === 'action-use')!.steps.find(item => item.type === 'applyEffect');
-    const { duration, ...rest } = (step as Extract<Rule['steps'][number], { type: 'applyEffect' }>).effect as Effect;
-    c.effects = [{ ...rest, id: 'surge-1', until: duration, source: 'Wild Surge', sourceActorId: 'self', params: {} } as unknown as CharacterSheet['effects'][number]];
+    c.loadout = [{ name: LOSS.name, domain: 'Arcana', level: 1, recall: 0, type: 'Spell', text: '', automation } as unknown as CharacterSheet['loadout'][number]];
+    const { pool, effect } = parts(automation);
+    c.resources = { [pool.pool!]: value };
+    const { duration, ...rest } = effect;
+    c.effects = [{ ...rest, id: 'surge-1', until: duration, source: LOSS.name, sourceActorId: 'self', params: {} } as unknown as CharacterSheet['effects'][number]];
     expect(syncAutomationState(c)).toBeUndefined();
     (c.effects[0] as { sourceKey?: string }).sourceKey = c.loadout[0].instanceId;
     return c;
   }
 
-  /** A sheet holding a feature with the automation and the `charge` pool at `value`. */
-  function charger(automation: V2Automation, value: number): CharacterSheet {
+  /** A sheet holding a feature whose `charge` pool has the step fields `fields`, and the pool at `value` (Presence -1). */
+  function charger(fields: Record<string, unknown>, value: number): CharacterSheet {
     const c = emptyCharacter('Charger');
-    c.features.push({ source: 'Test', name: 'Charger', text: '', automation });
+    c.traits = c.traits.map(trait => ({ ...trait, mod: trait.name === 'Presence' ? -1 : 0 }));
+    const automation = { rules: [{ id: 'resources', trigger: { type: 'passive' },
+      steps: [{ type: 'resource', id: 'charge', label: 'Test charge', initial: 0, pool: 'charge', ...fields }] }] } as unknown as V2Automation;
+    c.features.push({ source: 'Test', name: 'Test Charger', text: '', automation });
     c.resources = { charge: value };
     expect(syncAutomationState(c)).toBeUndefined();
     return c;
   }
 
   it('takes a long-rest loss before the rest ends effects, so an effect.expired consequence on the same pool comes after it', () => {
-    // Wild Surge with a long-rest loss of 1 on the pool, and no reset; the effect's rest consequence sets the pool to 3. Correct
-    // order: 5 - 1 = 4, then the consequence sets 3. Applying the loss after the consequence would leave 2.
-    const v2Auto = copy(FIXTURES.wildSurgeWithLoss);
-    const pool = v2Auto.rules.flatMap(rule => rule.steps).find(step => step.type === 'resource' && step.id === 'wild-surge') as Extract<Rule['steps'][number], { type: 'resource' }>;
+    // A long-rest loss of 1 on the pool, and no reset; the effect's rest consequence sets the pool to 3. Correct order: 5 - 1 = 4,
+    // then the consequence sets 3. Applying the loss after the consequence would leave 2.
+    const automation = structuredClone(LOSS.automation) as V2Automation;
+    const { pool, consequence } = parts(automation);
     expect([pool.loss, pool.reset]).toEqual([1, undefined]);
-    const effect = (v2Auto.rules.find(rule => rule.id === 'action-use')!.steps.find(item => item.type === 'applyEffect') as { effect: Effect }).effect;
-    const consequence = effect.automation!.rules.find(rule => rule.id === 'surge-rest')!;
     const set = consequence.steps.find(step => step.type === 'change' && step.operation === 'set') as { amount: number };
     set.amount = 3;
-    const c = surging(v2Auto, 5);
+    const report = consequence.steps.find(step => step.type === 'report') as { text: string };
+    const c = surging(automation, 5);
     const lines = applyRest(c, 'long');
     syncDerived(c);
-    expect(lines).toEqual(['Wild Surge ends at rest: mark an additional Stress.']);
-    expect([c.effects.length, c.stress.on, c.resources!['wild-surge']]).toEqual([0, 2, 3]);
+    expect(lines).toEqual([report.text]);
+    expect([c.effects.length, c.stress.on, c.resources![pool.pool!]]).toEqual([0, 2, 3]);
     // With the card's own consequence (set to 0): 5 - 1 = 4, then the consequence sets 0.
-    const newV2 = surging(copy(FIXTURES.wildSurgeWithLoss), 5);
-    applyRest(newV2, 'long');
-    expect([newV2.stress.on, newV2.resources!['wild-surge']]).toEqual([2, 0]);
+    const own = surging(structuredClone(LOSS.automation) as V2Automation, 5);
+    applyRest(own, 'long');
+    expect([own.stress.on, own.resources![pool.pool!]]).toEqual([2, 0]);
   });
 
-  it('resets to the initial value floored at 0 and leaves the clamp to the following resource sync', () => {
+  it('resets to the initial value at every rest, whatever the long-rest loss', () => {
     // [initial, max, value, rest, the expected value]; the `charge` pool resets at every rest and loses 2 at a long rest.
-    for (const [initial, max, value, kind, expected] of [[5, 3, 1, 'short', 3], [0, 7, 6, 'long', 0], [2, undefined, 9, 'short', 2], [4, 4, 0, 'long', 4]] as const) {
-      const c = charger(copy(FIXTURES.restReset[`${initial}/${max ?? '-'}` as keyof typeof FIXTURES.restReset]), value);
+    for (const [initial, max, value, kind, expected] of [[3, 3, 1, 'short', 3],[0, 7, 6, 'long', 0], [2, undefined, 9, 'short', 2], [4, 4, 0, 'long', 4]] as const) {
+      const c = charger({ initial, ...max !== undefined && { max }, reset: { per: 'rest' }, loss: 2 }, value);
       applyRest(c, kind);
       syncDerived(c);
       expect(c.resources!.charge, `${initial}/${max}/${value}/${kind}`).toBe(expected);
     }
   });
 
-  it('resets to max(minimum, reset value or the initial value), clamped by the following sync', () => {
-    // [initial, max, reset value, minimum, value, rest, the reset's period, the expected value]: a fixed value, a trait total, a floor above and
-    // below the value, and a value kept by a short rest when the reset is for a long rest.
-    const cases: Array<[number, number | undefined, number | string | undefined, number | undefined, number, 'short' | 'long', 'rest' | 'longRest', number]> = [
-      [0, undefined, 3, undefined, 9, 'long', 'longRest', 3], [0, undefined, '@total_knowledge', 1, 0, 'long', 'longRest', 1],
-      [0, undefined, '@total_presence', undefined, 4, 'long', 'longRest', 0], [2, 8, undefined, 5, 1, 'short', 'rest', 5],
-      [2, 3, 6, undefined, 1, 'long', 'longRest', 3], [0, undefined, 4, 1, 7, 'short', 'longRest', 7], [3, undefined, undefined, 1, 9, 'long', 'rest', 3],
+  it('resets to the reset value, clamped by the following sync', () => {
+    // [initial, max, reset value, value, rest, the reset's period, the expected value]: a fixed value, a trait total floored above
+    // the value, a negative trait total floored at 0, a value above the max, and a value kept by a short rest when the reset is
+    // for a long rest.
+    const cases: Array<[number, number | undefined, number | { expr: string }, number, 'short' | 'long', 'rest' | 'longRest', number]> = [
+      [0, undefined, 3, 9, 'long', 'longRest', 3], [0, undefined, { expr: 'max(1, actor.stats.traits.Knowledge)' }, 0, 'long', 'longRest', 1],
+      [0, undefined, { expr: 'max(0, actor.stats.traits.Presence)' }, 4, 'long', 'longRest', 0], [2, 8, 5, 1, 'short', 'rest', 5],
+      [2, 3, 6, 1, 'long', 'longRest', 3], [0, undefined, 4, 7, 'short', 'longRest', 7], [3, undefined, 3, 9, 'long', 'rest', 3],
     ];
-    cases.forEach(([initial, max, resetValue, minimumReset, value, kind, resetOn, expected], i) => {
-      const c = charger(copy(FIXTURES.valueReset[i]), value);
+    for (const [initial, max, to, value, kind, per, expected] of cases) {
+      const c = charger({ initial, ...max !== undefined && { max }, reset: { per, to } }, value);
       applyRest(c, kind);
       syncDerived(c);
-      expect(c.resources!.charge, JSON.stringify([initial, max, resetValue, minimumReset, value, kind, resetOn])).toBe(expected);
-    });
-  });
-
-  it('keeps a session resource (a session reset, its Hope by a session.started rule) through a rest', () => {
-    const converted = copy(FIXTURES.sessionResources);
-    const steps = converted.rules.flatMap(rule => rule.steps).filter(step => step.type === 'resource') as Array<Extract<Rule['steps'][number], { type: 'resource' }>>;
-    expect(steps.map(step => step.reset)).toEqual([{ per: 'session', to: 0 }, { per: 'session', to: { expr: 'max(0, actor.base.spellcast)' } }]);
-    const rule = converted.rules.find(item => item.id === 'session-hope-dice')!;
-    expect(rule.trigger).toEqual({ type: 'event', event: 'session.started' });
-    expect(rule.steps).toEqual([{ type: 'change', resource: { track: 'hope' }, operation: 'gain', amount: { expr: 'resources["dice"]' } }]);
-    // A rest never resets a session resource.
-    const c = emptyCharacter('Rester');
-    c.features.push({ source: 'Test', name: 'Dice', text: '', automation: converted });
-    c.proficiency.on = 4;
-    c.resources = { dice: 3, chaos: 2 };
-    expect(syncAutomationState(c)).toBeUndefined();
-    applyRest(c, 'long');
-    expect([c.resources.dice, c.resources.chaos]).toEqual([3, 2]);
+      expect(c.resources!.charge, JSON.stringify([initial, max, to, value, kind, per])).toBe(expected);
+    }
   });
 });

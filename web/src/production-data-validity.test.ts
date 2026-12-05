@@ -15,8 +15,20 @@ import { TextCatalog, textsFileProblems } from './daggerheart/text-catalog';
 import { validateEntry } from './entry-editor/checks';
 import { EVENTS, STEPS, TRIGGERS } from './entry-editor/descriptors';
 import { exampleWords } from './entry-editor/entry-editor';
-import { catalogFiles, CATALOG_ROOT, rulesOf, stepsIn } from './test-support/entry-catalog';
+import { rulesOf, stepsIn, type EntryFile } from './test-support/catalog-rules';
 import { entryTextWith, fileText } from './test-support/entry-file-format';
+
+const CATALOG_ROOT = CATALOG_DIRECTORY;
+let files: EntryFile[] | undefined;
+
+/** Every production entry file, in category and file order. */
+function catalogFiles(): EntryFile[] {
+  files ??= CATEGORIES.flatMap(category => readdirSync(`${CATALOG_ROOT}${category}/`)
+    .filter(name => name.endsWith('.json') && name !== CATEGORY_FILE).sort()
+    .map(name => ({ category, stem: name.slice(0, -5),
+      entry: JSON.parse(readFileSync(`${CATALOG_ROOT}${category}/${name}`, 'utf8')) as Record<string, unknown> })));
+  return files;
+}
 
 /** The explicit automation sources of an entry (its own, its features' and spells', depth first), by JSON Pointer. */
 function sourcesOf(source: unknown, path: string, out: Array<[string, unknown]> = []): Array<[string, unknown]> {

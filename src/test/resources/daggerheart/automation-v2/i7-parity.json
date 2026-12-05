@@ -1,5 +1,5 @@
 {
- "description": "Druid channel data frozen from the v2 automation of the real catalog entries and the effects the browser's channel and aura actions leave on a sheet. Read by ElementalChannelEffectsTest (host watch rules, DruidEffects.linkLegacyChannelBenefits, the lifecycle).",
+ "description": "Fictional channel data: test v2 automation of a channel, a benefit watch rule and an aura, and the effects the browser's channel and aura actions leave on a sheet. Read by ElementalChannelEffectsTest (host watch rules, DruidEffects.linkLegacyChannelBenefits, the lifecycle).",
  "dominion": {
   "v2Fire": {
    "rules": [
@@ -16,12 +16,12 @@
       {
        "type": "applyEffect",
        "effect": {
-        "key": "Elemental Dominion: Fire",
-        "name": "Elemental Dominion: Fire",
+        "key": "Test Dominion: Fire",
+        "name": "Test Dominion: Fire",
         "kind": "buff",
         "duration": "manual",
         "stacking": "replaceKey",
-        "text": "+1 Proficiency for attacks and spells that deal damage.",
+        "text": "Test: one extra damage die.",
         "automation": {
          "rules": [
           {
@@ -35,7 +35,7 @@
              "extraDice": 1,
              "dropLowest": 0,
              "proficiencyOnly": true,
-             "label": "Elemental Dominion: Fire"
+             "label": "Test Dominion: Fire"
             }
            ]
           }
@@ -51,12 +51,12 @@
    ]
   },
   "v2Channel": {
-   "key": "Channeling: Water",
-   "name": "Channeling: Water",
+   "key": "Test Channeling: Water",
+   "name": "Test Channeling: Water",
    "kind": "buff",
    "stacking": "replaceKey",
    "group": "channel",
-   "text": "When you damage an adversary within Melee range, all other adversaries within Very Close range mark a Stress.",
+   "text": "Test: damaging an adversary makes the others nearby mark a Stress.",
    "ends": [
     {
      "event": "damage.after",
@@ -71,25 +71,25 @@
    ],
    "id": "new",
    "until": "rest",
-   "source": "Elemental Incarnation: Water",
+   "source": "Test Incarnation: Water",
    "sourceActorId": "a1",
-   "sourceKey": "feat:Elemental Incarnation: Water",
+   "sourceKey": "feat:Test Incarnation: Water",
    "params": {}
   },
   "v1Channel": {
-   "name": "Channeling: Fire",
+   "name": "Test Channeling: Fire",
    "kind": "buff",
    "group": "channel",
    "until": "rest",
    "endOnDamage": 3,
-   "text": "An adversary within Melee range that damages you takes 1d10 magic damage.",
+   "text": "Test: an adversary that damages you takes 1d10 magic damage.",
    "modifiers": [],
-   "source": "Channel Fire",
+   "source": "Test Channel Fire",
    "id": "v1-channel"
   },
   "v1Names": [
-   "Channeling: Fire",
-   "Elemental Dominion: Fire"
+   "Test Channeling: Fire",
+   "Test Dominion: Fire"
   ],
   "v1NamesAfterChannelEnds": []
  },
@@ -109,13 +109,13 @@
       {
        "type": "applyEffect",
        "effect": {
-        "key": "Elemental Aura: Fire",
-        "name": "Elemental Aura: Fire",
+        "key": "Test Aura: Fire",
+        "name": "Test Aura: Fire",
         "kind": "buff",
         "duration": "rest",
         "stacking": "replaceKey",
         "group": "aura",
-        "text": "Adversaries within Close range that mark HP must also mark a Stress.",
+        "text": "Test: nearby adversaries that mark HP also mark a Stress.",
         "while": {
          "expr": "hasEffectTag(\"channel:Fire\")"
         }
@@ -126,8 +126,8 @@
    ]
   },
   "request": {
-   "key": "Elemental Aura",
-   "name": "Elemental Aura",
+   "key": "Test Aura",
+   "name": "Test Aura",
    "kind": "buff",
    "stacking": "replaceKey",
    "group": "aura",
@@ -139,21 +139,21 @@
    },
    "id": "new",
    "until": "manual",
-   "source": "Elemental Aura",
+   "source": "Test Aura",
    "sourceActorId": "a1",
-   "sourceKey": "feat:Elemental Aura",
+   "sourceKey": "feat:Test Aura",
    "params": {}
   },
   "v1Names": [
-   "Channeling: Fire",
-   "Elemental Aura: Fire"
+   "Test Channeling: Fire",
+   "Test Aura: Fire"
   ],
   "v1Group": "aura",
   "v1NamesAfterSwitchToEarth": [
-   "Channeling: Earth"
+   "Test Channeling: Earth"
   ],
   "earthChannel": {
-   "name": "Channeling: Earth",
+   "name": "Test Channeling: Earth",
    "kind": "buff",
    "group": "channel",
    "until": "rest",
@@ -164,7 +164,7 @@
      "value": "@proficiency"
     }
    ],
-   "source": "Channel Earth",
+   "source": "Test Channel Earth",
    "id": "v1-earth"
   }
  }

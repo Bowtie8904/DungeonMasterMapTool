@@ -1,0 +1,43 @@
+{
+ "id": "test-catalog-form-item",
+ "name": "Test Catalog Form Cloak",
+ "rarity": "Common",
+ "text": "Mark 3 Stress to take the class catalog's Test Hunter Form for the scene (a transform step with a fixed catalog form).",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Take the hunter form",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 3
+     },
+     {
+      "type": "transform",
+      "group": "test-shape",
+      "label": "Test Shape",
+      "form": "Test Hunter Form",
+      "catalog": true,
+      "duration": "scene"
+     }
+    ],
+    "texts": {
+     "button": "Take the hunter form",
+     "chatButton": "Take the hunter form",
+     "roll": "Take the hunter form",
+     "reportTitle": "{source} - Take the hunter form"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   }
+  ]
+ }
+}

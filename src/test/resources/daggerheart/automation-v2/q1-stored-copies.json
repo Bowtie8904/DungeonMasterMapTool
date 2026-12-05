@@ -1,5 +1,5 @@
 {
- "description": "Task Q1, written by web/src/daggerheart/stored-copies.test.ts: a played sheet whose rows hold v1 copies no catalog names (stored), the same sheet after the browser converted them on load (converted), and the browser's derived values. Asserted by stored-copies.test.ts and Q1StoredCopiesTest.",
+ "description": "Frozen test data (its browser writer is gone with the v1 converter): a fictional sheet whose rows hold v1 copies no catalog names (stored), the same sheet after the browser converted them on load (converted), and the browser's derived values. Asserted by StoredAutomationCopiesTest.",
  "stored": {
   "mancer": {
    "done": true
@@ -7,7 +7,7 @@
   "levelUps": [],
   "name": "Homebrew",
   "pronouns": "",
-  "className": "Wizard",
+  "className": "Test Class",
   "subclass": "",
   "domains": [],
   "ancestry": "",
@@ -84,12 +84,12 @@
    {
     "source": "Homebrew feature",
     "name": "Odd Patterns",
-    "text": "Choose a number between 1 and 12. When you roll that number on a Duality Die, gain a Hope or clear a Stress. You can change this number when you take a long rest.",
+    "text": "Test: pick a number; a matching Duality Die gains a Hope or clears a Stress.",
     "automation": {
      "resources": [
       {
        "id": "strange-pattern",
-       "label": "Strange Patterns number",
+       "label": "Test Patterns number",
        "initial": 0,
        "max": 12
       }
@@ -97,13 +97,13 @@
      "rollTriggers": [
       {
        "id": "hope",
-       "label": "Strange Patterns: gain a Hope",
+       "label": "Test Patterns: gain a Hope",
        "texts": {
-        "chatButton": "Strange Patterns: gain a Hope"
+        "chatButton": "Test Patterns: gain a Hope"
        },
        "on": "duality",
        "when": "dieMatches",
-       "description": "A Duality Die matches your chosen number.",
+       "description": "Test: a Duality Die matches the number.",
        "matchResource": "strange-pattern",
        "steps": [
         {
@@ -115,13 +115,13 @@
       },
       {
        "id": "stress",
-       "label": "Strange Patterns: clear a Stress",
+       "label": "Test Patterns: clear a Stress",
        "texts": {
-        "chatButton": "Strange Patterns: clear a Stress"
+        "chatButton": "Test Patterns: clear a Stress"
        },
        "on": "duality",
        "when": "dieMatches",
-       "description": "A Duality Die matches your chosen number.",
+       "description": "Test: a Duality Die matches the number.",
        "matchResource": "strange-pattern",
        "steps": [
         {
@@ -140,7 +140,7 @@
    {
     "source": "Homebrew ancestry",
     "name": "Granite Hide",
-    "text": "Gain a permanent **+1** bonus to your Armor Score and damage thresholds at character creation.",
+    "text": "Test: +1 Armor Score and thresholds.",
     "automation": {
      "modifiers": [
       {
@@ -165,12 +165,12 @@
     "name": "Homebrew Jam",
     "type": "consumable",
     "qty": 1,
-    "note": "A jar of this jam contains 5 portions. A single portion makes a tasty meal. Alternatively, you can throw the jar at a point within Far range. All creatures within Close range of it must succeed an Agility reaction roll (16) or take Xd8+4 physical damage, where X is the number of portions remaining. Targets in Melee range automatically fail this roll.",
+    "note": "Test jam: eat a portion, or throw the jar for damage per portion left.",
     "automation": {
      "resources": [
       {
        "id": "jam_portions",
-       "label": "Portions left in the jar",
+       "label": "Test portions",
        "initial": 5,
        "max": 5
       }
@@ -178,12 +178,12 @@
      "actions": [
       {
        "id": "eat",
-       "label": "Eat a portion",
+       "label": "Test eat",
        "texts": {
-        "button": "Eat a portion",
-        "chatButton": "Eat a portion",
-        "roll": "Eat a portion",
-        "reportTitle": "{source} - Eat a portion"
+        "button": "Test eat",
+        "chatButton": "Test eat",
+        "roll": "Test eat",
+        "reportTitle": "{source} - Test eat"
        },
        "portions": "jam_portions",
        "cost": {
@@ -192,12 +192,12 @@
       },
       {
        "id": "throw",
-       "label": "Throw the jar",
+       "label": "Test throw",
        "texts": {
-        "button": "Throw the jar",
-        "chatButton": "Throw the jar",
-        "roll": "Throw the jar",
-        "reportTitle": "{source} - Throw the jar"
+        "button": "Test throw",
+        "chatButton": "Test throw",
+        "roll": "Test throw",
+        "reportTitle": "{source} - Test throw"
        },
        "damage": {
         "dice": "@jam_portionsd8+4",
@@ -216,7 +216,7 @@
     "domain": "Valor",
     "type": "Ability",
     "name": "Homebrew Surge",
-    "text": "Once per long rest, **mark 3 Stress** to push your body to its limits. Gain a +2 bonus to all of your character traits until your next rest.",
+    "text": "Test: once per long rest, mark 3 Stress for +2 to all traits until the next rest.",
     "recall": 1,
     "automation": {
      "uses": {
@@ -226,20 +226,20 @@
      "actions": [
       {
        "id": "use",
-       "label": "Full Surge",
+       "label": "Test Full Surge",
        "texts": {
-        "button": "Full Surge",
-        "chatButton": "Full Surge",
-        "roll": "Full Surge"
+        "button": "Test Full Surge",
+        "chatButton": "Test Full Surge",
+        "roll": "Test Full Surge"
        },
        "steps": [
         {
          "op": "effect",
          "effect": {
-          "name": "Full Surge",
+          "name": "Test Full Surge",
           "kind": "buff",
           "until": "rest",
-          "text": "Full Surge",
+          "text": "Test Full Surge",
           "modifiers": [
            {
             "stat": "traits",
@@ -262,18 +262,18 @@
     "domain": "Codex",
     "type": "Grimoire",
     "name": "Homebrew Grimoire",
-    "text": "***Power Push:*** Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.\n\n***Tava’s Armor:*** **Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again.\n\n***Ice Spike:*** Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
+    "text": "***Test Push:*** Test spell one: d10+2 magic damage on a success.\n\n***Test Armor Spell:*** Test spell two: spend a Hope to give a target +1 Armor Score.\n\n***Test Spike:*** Test spell three: d6 physical damage on a success.",
     "recall": 2,
     "spells": [
      {
       "name": "Homebrew Spell 1",
-      "text": "Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.",
+      "text": "Test spell one: d10+2 magic damage on a success.",
       "automation": {
        "conditionalRollTriggers": [
         {
          "id": "damage",
-         "label": "Successful Power Push",
-         "on": "card:Power Push",
+         "label": "Successful Test Push",
+         "on": "card:Test Push",
          "successIfKnown": true,
          "damage": {
           "dice": "d10+2",
@@ -289,12 +289,12 @@
        "actions": [
         {
          "id": "armor",
-         "label": "Tava's Armor",
+         "label": "Test Armor Spell",
          "texts": {
-          "button": "Tava's Armor",
-          "chatButton": "Tava's Armor",
-          "roll": "Tava's Armor",
-          "reportTitle": "{source} - Tava's Armor"
+          "button": "Test Armor Spell",
+          "chatButton": "Test Armor Spell",
+          "roll": "Test Armor Spell",
+          "reportTitle": "{source} - Test Armor Spell"
          },
          "target": "anyActor",
          "cost": {
@@ -304,12 +304,12 @@
           {
            "op": "effect",
            "effect": {
-            "name": "Tava's Armor",
+            "name": "Test Armor Spell",
             "kind": "buff",
             "until": "rest",
             "exclusiveSource": true,
             "unique": true,
-            "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+            "text": "Test: the chosen actor gains +1 Armor Score.",
             "modifiers": [
              {
               "stat": "armorScore",
@@ -320,22 +320,22 @@
           }
          ],
          "report": {
-          "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again."
+          "text": "Test: the chosen actor gains +1 Armor Score."
          }
         }
        ]
       },
-      "text": "**Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again."
+      "text": "Test spell two: spend a Hope to give a target +1 Armor Score."
      },
      {
       "name": "Homebrew Spell 3",
-      "text": "Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
+      "text": "Test spell three: d6 physical damage on a success.",
       "automation": {
        "conditionalRollTriggers": [
         {
          "id": "damage",
-         "label": "Successful Ice Spike",
-         "on": "card:Ice Spike",
+         "label": "Successful Test Spike",
+         "on": "card:Test Spike",
          "successIfKnown": true,
          "damage": {
           "dice": "d6",
@@ -374,7 +374,7 @@
    "severe": 11,
    "tier": 1,
    "feature": {
-    "name": "Flexible",
+    "name": "Test Flexible",
     "text": "+1 to Evasion"
    },
    "automation": {
@@ -402,7 +402,7 @@
   "levelUps": [],
   "name": "Homebrew",
   "pronouns": "",
-  "className": "Wizard",
+  "className": "Test Class",
   "subclass": "",
   "domains": [],
   "ancestry": "",
@@ -479,7 +479,7 @@
    {
     "source": "Homebrew feature",
     "name": "Odd Patterns",
-    "text": "Choose a number between 1 and 12. When you roll that number on a Duality Die, gain a Hope or clear a Stress. You can change this number when you take a long rest.",
+    "text": "Test: pick a number; a matching Duality Die gains a Hope or clears a Stress.",
     "automation": {
      "rules": [
       {
@@ -491,7 +491,7 @@
         {
          "type": "resource",
          "id": "strange-pattern",
-         "label": "Strange Patterns number",
+         "label": "Test Patterns number",
          "initial": 0,
          "pool": "strange-pattern",
          "max": 12
@@ -500,7 +500,7 @@
       },
       {
        "id": "trigger-hope",
-       "label": "Strange Patterns: gain a Hope",
+       "label": "Test Patterns: gain a Hope",
        "trigger": {
         "type": "roll",
         "phase": "after",
@@ -519,10 +519,10 @@
          "amount": 1
         }
        ],
-       "description": "A Duality Die matches your chosen number.",
+       "description": "Test: a Duality Die matches the number.",
        "texts": {
-        "chatButton": "Strange Patterns: gain a Hope",
-        "reportTitle": "Homebrew feature - Odd Patterns - Strange Patterns: gain a Hope"
+        "chatButton": "Test Patterns: gain a Hope",
+        "reportTitle": "Homebrew feature - Odd Patterns - Test Patterns: gain a Hope"
        },
        "condition": {
         "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"
@@ -530,7 +530,7 @@
       },
       {
        "id": "trigger-stress",
-       "label": "Strange Patterns: clear a Stress",
+       "label": "Test Patterns: clear a Stress",
        "trigger": {
         "type": "roll",
         "phase": "after",
@@ -549,10 +549,10 @@
          "amount": 1
         }
        ],
-       "description": "A Duality Die matches your chosen number.",
+       "description": "Test: a Duality Die matches the number.",
        "texts": {
-        "chatButton": "Strange Patterns: clear a Stress",
-        "reportTitle": "Homebrew feature - Odd Patterns - Strange Patterns: clear a Stress"
+        "chatButton": "Test Patterns: clear a Stress",
+        "reportTitle": "Homebrew feature - Odd Patterns - Test Patterns: clear a Stress"
        },
        "condition": {
         "expr": "(event.roll.kind != \"damage\") && (resources[\"strange-pattern\"] > 0 && (event.roll.hope == resources[\"strange-pattern\"] || event.roll.fear == resources[\"strange-pattern\"]))"
@@ -567,7 +567,7 @@
    {
     "source": "Homebrew ancestry",
     "name": "Granite Hide",
-    "text": "Gain a permanent **+1** bonus to your Armor Score and damage thresholds at character creation.",
+    "text": "Test: +1 Armor Score and thresholds.",
     "automation": {
      "rules": [
       {
@@ -610,7 +610,7 @@
     "name": "Homebrew Jam",
     "type": "consumable",
     "qty": 1,
-    "note": "A jar of this jam contains 5 portions. A single portion makes a tasty meal. Alternatively, you can throw the jar at a point within Far range. All creatures within Close range of it must succeed an Agility reaction roll (16) or take Xd8+4 physical damage, where X is the number of portions remaining. Targets in Melee range automatically fail this roll.",
+    "note": "Test jam: eat a portion, or throw the jar for damage per portion left.",
     "automation": {
      "rules": [
       {
@@ -622,7 +622,7 @@
         {
          "type": "resource",
          "id": "jam_portions",
-         "label": "Portions left in the jar",
+         "label": "Test portions",
          "initial": 5,
          "pool": "jam_portions",
          "max": 5
@@ -631,7 +631,7 @@
       },
       {
        "id": "action-eat",
-       "label": "Eat a portion",
+       "label": "Test eat",
        "trigger": {
         "type": "action"
        },
@@ -665,15 +665,15 @@
         }
        ],
        "texts": {
-        "button": "Eat a portion",
-        "chatButton": "Eat a portion",
-        "roll": "Eat a portion",
-        "reportTitle": "{source} - Eat a portion"
+        "button": "Test eat",
+        "chatButton": "Test eat",
+        "roll": "Test eat",
+        "reportTitle": "{source} - Test eat"
        }
       },
       {
        "id": "action-throw",
-       "label": "Throw the jar",
+       "label": "Test throw",
        "trigger": {
         "type": "action"
        },
@@ -704,10 +704,10 @@
         }
        ],
        "texts": {
-        "button": "Throw the jar",
-        "chatButton": "Throw the jar",
-        "roll": "Throw the jar",
-        "reportTitle": "{source} - Throw the jar"
+        "button": "Test throw",
+        "chatButton": "Test throw",
+        "roll": "Test throw",
+        "reportTitle": "{source} - Test throw"
        },
        "presentation": {
         "noReport": true
@@ -724,7 +724,7 @@
     "domain": "Valor",
     "type": "Ability",
     "name": "Homebrew Surge",
-    "text": "Once per long rest, **mark 3 Stress** to push your body to its limits. Gain a +2 bonus to all of your character traits until your next rest.",
+    "text": "Test: once per long rest, mark 3 Stress for +2 to all traits until the next rest.",
     "recall": 1,
     "automation": {
      "rules": [
@@ -744,7 +744,7 @@
       },
       {
        "id": "action-use",
-       "label": "Full Surge",
+       "label": "Test Full Surge",
        "trigger": {
         "type": "action"
        },
@@ -763,12 +763,12 @@
         {
          "type": "applyEffect",
          "effect": {
-          "key": "Full Surge",
-          "name": "Full Surge",
+          "key": "Test Full Surge",
+          "name": "Test Full Surge",
           "kind": "buff",
           "duration": "rest",
           "stacking": "replaceKey",
-          "text": "Full Surge",
+          "text": "Test Full Surge",
           "automation": {
            "rules": [
             {
@@ -790,10 +790,10 @@
         }
        ],
        "texts": {
-        "button": "Full Surge",
-        "chatButton": "Full Surge",
-        "roll": "Full Surge",
-        "reportTitle": "Homebrew Surge - Full Surge"
+        "button": "Test Full Surge",
+        "chatButton": "Test Full Surge",
+        "roll": "Test Full Surge",
+        "reportTitle": "Homebrew Surge - Test Full Surge"
        }
       }
      ]
@@ -805,21 +805,21 @@
     "domain": "Codex",
     "type": "Grimoire",
     "name": "Homebrew Grimoire",
-    "text": "***Power Push:*** Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.\n\n***Tava’s Armor:*** **Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again.\n\n***Ice Spike:*** Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
+    "text": "***Test Push:*** Test spell one: d10+2 magic damage on a success.\n\n***Test Armor Spell:*** Test spell two: spend a Hope to give a target +1 Armor Score.\n\n***Test Spike:*** Test spell three: d6 physical damage on a success.",
     "recall": 2,
     "spells": [
      {
       "name": "Homebrew Spell 1",
-      "text": "Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.",
+      "text": "Test spell one: d10+2 magic damage on a success.",
       "automation": {
        "rules": [
         {
          "id": "trigger-damage",
-         "label": "Successful Power Push",
+         "label": "Successful Test Push",
          "trigger": {
           "type": "roll",
           "phase": "after",
-          "on": "source:card:Power Push",
+          "on": "source:card:Test Push",
           "activation": "optional",
           "audience": "self",
           "scope": "any"
@@ -846,8 +846,8 @@
           "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
          },
          "texts": {
-          "chatButton": "Successful Power Push",
-          "roll": "Successful Power Push"
+          "chatButton": "Successful Test Push",
+          "roll": "Successful Test Push"
          }
         }
        ]
@@ -859,7 +859,7 @@
        "rules": [
         {
          "id": "action-armor",
-         "label": "Tava's Armor",
+         "label": "Test Armor Spell",
          "trigger": {
           "type": "action"
          },
@@ -895,7 +895,7 @@
            "steps": [
             {
              "type": "removeEffect",
-             "key": "Tava's Armor",
+             "key": "Test Armor Spell",
              "target": {
               "expr": "locals.target"
              }
@@ -903,12 +903,12 @@
             {
              "type": "applyEffect",
              "effect": {
-              "key": "Tava's Armor",
-              "name": "Tava's Armor",
+              "key": "Test Armor Spell",
+              "name": "Test Armor Spell",
               "kind": "buff",
               "duration": "rest",
               "stacking": "replaceSourceEverywhere",
-              "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+              "text": "Test: the chosen actor gains +1 Armor Score.",
               "automation": {
                "rules": [
                 {
@@ -935,7 +935,7 @@
           },
           {
            "type": "report",
-           "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+           "text": "Test: the chosen actor gains +1 Armor Score.",
            "values": {
             "amount": {
              "expr": "max(0, results.reportAmount)"
@@ -944,28 +944,28 @@
           }
          ],
          "texts": {
-          "button": "Tava's Armor",
-          "chatButton": "Tava's Armor",
-          "roll": "Tava's Armor",
-          "reportTitle": "{source} - Tava's Armor"
+          "button": "Test Armor Spell",
+          "chatButton": "Test Armor Spell",
+          "roll": "Test Armor Spell",
+          "reportTitle": "{source} - Test Armor Spell"
          }
         }
        ]
       },
-      "text": "**Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again."
+      "text": "Test spell two: spend a Hope to give a target +1 Armor Score."
      },
      {
       "name": "Homebrew Spell 3",
-      "text": "Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
+      "text": "Test spell three: d6 physical damage on a success.",
       "automation": {
        "rules": [
         {
          "id": "trigger-damage",
-         "label": "Successful Ice Spike",
+         "label": "Successful Test Spike",
          "trigger": {
           "type": "roll",
           "phase": "after",
-          "on": "source:card:Ice Spike",
+          "on": "source:card:Test Spike",
           "activation": "optional",
           "audience": "self",
           "scope": "any"
@@ -991,8 +991,8 @@
           "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
          },
          "texts": {
-          "chatButton": "Successful Ice Spike",
-          "roll": "Successful Ice Spike"
+          "chatButton": "Successful Test Spike",
+          "roll": "Successful Test Spike"
          }
         }
        ]
@@ -1027,7 +1027,7 @@
    "severe": 11,
    "tier": 1,
    "feature": {
-    "name": "Flexible",
+    "name": "Test Flexible",
     "text": "+1 to Evasion"
    },
    "automation": {

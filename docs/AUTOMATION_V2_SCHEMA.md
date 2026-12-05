@@ -1753,8 +1753,7 @@ amount above an ally's recoverable HP (locked HP, which expressions do not read)
 it. The Healing Hands lock is an ordinary v2 effect: not restored by `SplendorActions.preserveSave` against a sheet edit (user decision: no
 anti-cheat; the K1 help effect is the precedent). A refusal of a stale copy answers 409 where v1 answered 400.
 
-**Parity.** `host-linked-actors.test.ts` runs each converted entry on a v2 sheet with linked party members and compares the result with a
-restatement of v1's host (`applyFeatureSteps`, `resolveFeatureTargets`, `resolveSplendorAction`), and pins the batches in
+**Tests.** `host-linked-actors.test.ts` runs test catalog entries showing each mechanism on a v2 sheet with linked party members, and pins the batches in
 `k7-host-linked-batches.json`; `AutomationBatchLinkedActorsTest` applies batches of the same shapes, built from test catalog entries and
 fictional sources, on the host (every character's tracks, effects and the summoning circles' pools), refuses a stale copy (409) and a target missing from the batch (403), and checks
 `LinkedActors.snapshot`. The v1 host tests of these entries drive v1's feature endpoint and are pinned to the v1 catalog
@@ -1825,9 +1824,8 @@ sweep of `replaceSourceEverywhere` on other characters before the host's next co
 - Shield Aura (its anyActor target and exclusiveSource convert): its effect's mitigation option `endEffectIfNoHp` (owner L).
 - Invigoration keeps `v1-splendor` (cross-actor use restore and host-rolled Hope dice).
 
-**Parity.** `host-linked-workflows.test.ts` runs each converted entry on a v2 sheet with host-linked party copies and NPC tokens and compares it
-with a restatement of v1 (`resolveFeatureTargets`, `applyFeatureSteps`'s die, `rollbuttons.ts`'s otherPlayerOnly gate, `resolveSplendorAction`),
-and pins the batches in `k8-host-linked-batches.json`; `AutomationBatchPartyTargetsTest` applies batches of the same shapes, built from
+**Tests.** `host-linked-workflows.test.ts` runs test catalog entries showing each mechanism on a v2 sheet with host-linked party copies and
+NPC tokens, and pins the batches in `k8-host-linked-batches.json`; `AutomationBatchPartyTargetsTest` applies batches of the same shapes, built from
 test catalog entries, on the host, checks the sweep of the caster's earlier effects, the stale-save guard of a permanently vaulted card and the replaced-removal rule. The v1 host tests of
 Resurrection, Reassurance and Rally drive v1's feature endpoint and are pinned to the v1 catalog (`V1_ENGINE_TESTS`); their live v2 counterparts
 are `liveV2ResurrectionVaultsItsCardForGoodThroughTheBatch`, `liveV2ReassuranceRerollsAnotherPlayersRollAndRefusesItsOwnPlayers` and
@@ -2830,8 +2828,8 @@ shown in the rest dialog and nothing changes.
 **Parity.** `ancestry-replacement.test.ts` runs v1's real code (`replaceAncestry`, `resolveRest` with v1's `ancestry` pick, `sheetActions`,
 `availableMoves`) and the v2 runtime and rest on the same Shapeshifters (single and mixed ancestries, HP, Stress and Evasion grants, a lost
 feature's effect, Only Skin Deep after Change Shape in one rest) and compares the options offered, the report lines, the batch operations
-and the sheets. The batches are pinned with the sheet v1's `replaceAncestry` leaves in `i6-ancestry-batches.json`, which
-`AncestryReplacementTest` replays on the host (`AutomationBatch` and `AncestryReplacement`; stale, repeated and unknown choices, a
+and the sheets, on test ancestries, and checks the batches the sheet actions build. `AncestryReplacementTest` builds its own
+batches from the test ancestry "Test Shape Change" and applies them on the host (`AutomationBatch` and `AncestryReplacement`; stale, repeated and unknown choices, a
 source or rule that does not declare the step, a v2 creation declaration);
 `OnlineSessionServerTest.shapeshifterAncestryReplacementCommitsThroughTheBatchAndSurvivesHydrateThenSave` commits the batch over HTTP,
 then hydrates and saves the sheet back unchanged and keeps the replaced ancestry. Reuse fixture: "Mask of Many Faces" (an item that wears
@@ -2916,12 +2914,11 @@ line, and only a local resource whose value changes is saved.
 
 **Host tests of the live v2 entries** (the counterparts of the six `V1_ENGINE_TESTS` pins): `v2SlayerRewardIsExclusiveAndUnspentDiceBecomeHopeOnNewSessionOnly`, `v2TideIsGainedUpToTheLevelAndClearedAtANewSessionOnly`, `v2FaneGainsATokenOncePerCriticalSpellcastRoll` and `v2SpellcastRestUsesCommitThroughTheBatchAndCannotBeSpentTwice` (Teleport, Pass Through, Runic Lock), through real batches on v2 sheets.
 
-**Tests.** Browser: `rest-resets.test.ts` (the new pools in the shared fixture, `resetValue`/`minimumReset` parity with v1 over rests, the
-session/sessionHope conversion, the rejection cases), `rest-uses-and-resets.test.ts` (`rest-use` against v1's host rule on success, failure, critical and
+**Tests.** Browser: `rest-resets.test.ts` (the limits and pools of each period over rests and the host's scene end and new session,
+on the sheet of test catalog sources the host tests build; the long-rest loss before effect expiry; reset values over rests), `rest-uses-and-resets.test.ts` (`rest-use` against v1's host rule on success, failure, critical and
 reaction rolls, the blocked button and its refresh by a long rest, grimoire spells, the rejections). Host: `OnlineServerRestAndDowntimeTest.
 sceneEndAndNewSessionResetTheLimitsAndPoolsOfTheirPeriods` and `HostPeriodResetsTest` (the event producer, the period resets, the visible
-refusals), on a sheet of test catalog sources (`PeriodResetSheets`). The browser's fixture `period-resets.json` also carries the Hope and
-pools the host leaves.
+refusals), on a sheet of test catalog sources (`PeriodResetSheets`).
 
 **Converted later.** Z2 built the proposed extensions above and RD2's: see [Z2: cross-actor and post-rest moves](#z2-cross-actor-and-post-rest-moves).
 

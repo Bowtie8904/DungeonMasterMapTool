@@ -32,7 +32,7 @@
      },
      {
       "id": "action-roll",
-      "label": "Roll the test phase die",
+      "label": "Roll the phase die",
       "trigger": {
        "type": "action"
       },
@@ -162,10 +162,10 @@
        }
       ],
       "texts": {
-       "button": "Roll the test phase die",
-       "chatButton": "Roll the test phase die",
-       "roll": "Roll the test phase die",
-       "reportTitle": "{source} - Roll the test phase die"
+       "button": "Roll the phase die",
+       "chatButton": "Roll the phase die",
+       "roll": "Roll the phase die",
+       "reportTitle": "{source} - Roll the phase die"
       }
      }
     ]

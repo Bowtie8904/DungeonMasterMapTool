@@ -1,6 +1,6 @@
-// Copycat's card borrowing as the reusable `borrowCard` step. The browser half: a test card modelled on Copycat (cost,
+// Card borrowing as the reusable `borrowCard` step. The browser half: a test borrowing card (cost,
 // once-per-long-rest limit, report; `test-borrowing-card` of the test catalogs), the step's closed operation and batch, a reuse fixture with another source, name and
-// parameters, and the namespacing and clearing of a borrowed card. The host half is `CopycatBorrowingV2Test` and
+// parameters, and the namespacing and clearing of a borrowed card. The host half is `AutomationBatchBorrowCardTest` and
 // `OnlineSessionServerTest` (the `/api/copycat` list and the batch).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -29,7 +29,7 @@ function sheet(card: Entry, automation: Automation | undefined = card.automation
 }
 const copycat = (): CharacterSheet => sheet(testEntry<Entry>('domain-cards', 'test-borrowing-card'));
 const source = (c: CharacterSheet, name: string): RuntimeSource => sheetSources(c).sources.find(item => item.name === name)!;
-const choice = (level: number, name = 'Flight'): BorrowChoice => ({ actor: 'lender', from: 'Lena', name, level });
+const choice = (level: number, name = 'Test Lent Card'): BorrowChoice => ({ actor: 'lender', from: 'Lena', name, level });
 
 async function run(c: CharacterSheet, name: string, rule: string, interactions: Interactions) {
   const src = source(c, name);
@@ -44,14 +44,14 @@ describe('Copycat (CopycatCards.cost, the borrowing batch)', () => {
     if (result.status !== 'completed') return;
     expect(copycatCost(level)).toBe(Math.ceil(level / 2));
     expect(result.operations.map(op => op.type)).toEqual(['borrowCard', 'spend', 'use', 'report']);
-    expect(result.operations[0]).toEqual({ type: 'borrowCard', source: 'c1', actor: 'lender', card: 'Flight', level, maxLevel: 8 });
+    expect(result.operations[0]).toEqual({ type: 'borrowCard', source: 'c1', actor: 'lender', card: 'Test Lent Card', level, maxLevel: 8 });
     expect(result.operations[1]).toMatchObject({ type: 'spend', amount: copycatCost(level), before: 6, after: 6 - copycatCost(level) });
     expect(result.operations[2]).toMatchObject({ type: 'use', source: 'c1', counter: 'source', used: 1, max: 1 });
     const rule = src.automation.rules.find(item => item.id === 'action-use') as Rule;
     const hope = sharedPlural('track.hope', copycatCost(level));
     expect(actionReport(ctx, src, rule, result, { origin: 'sheet' } as never).lines).toEqual([
       sharedText('report.spend', { amount: copycatCost(level), resource: hope }),
-      'Copied Flight from Lena; ends on any rest or when that actor vaults the original card.']);
+      'Copied Test Lent Card from Lena; ends on any rest or when that actor vaults the original card.']);
   });
 
   it('is blocked once the use is spent', async () => {
@@ -97,9 +97,7 @@ describe('Copycat (CopycatCards.cost, the borrowing batch)', () => {
     const { result, src, ctx } = await run(copycat(), NAME, 'action-use', { borrowCard: () => choice(3) });
     if (result.status !== 'completed') throw new Error('not completed');
     const batch = buildBatch(ctx.state, result, { actor: 'self', actors: { self: 'ACTOR' }, source: src, rule: 'action-use' });
-    // The pinned batch names the source Copycat (the host test's card); the test card has its own name.
-    const pinned = JSON.parse(JSON.stringify(request).replaceAll('ROW', 'c1').replaceAll('LENDER', 'lender')
-      .replaceAll('"name":"Copycat"', `"name":${JSON.stringify(NAME)}`)) as { operations: unknown[] };
+    const pinned = JSON.parse(JSON.stringify(request).replaceAll('ROW', 'c1').replaceAll('LENDER', 'lender')) as { operations: unknown[] };
     expect(JSON.parse(JSON.stringify(batch))).toEqual(pinned);
   });
 });

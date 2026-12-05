@@ -4,12 +4,12 @@
     "source": "item-6",
     "start": {
       "resources": {
-        "jam_portions": 3
+        "test-portions": 3
       },
       "effects": [],
       "inventory": [
         {
-          "name": "Boomberry Jam",
+          "name": "Test Portion Jar",
           "type": "consumable",
           "qty": 2,
           "automation": {
@@ -22,10 +22,10 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "jam_portions",
-                    "label": "Portions left in the jar",
+                    "id": "test-portions",
+                    "label": "Test portions left",
                     "initial": 5,
-                    "pool": "jam_portions",
+                    "pool": "test-portions",
                     "max": 5
                   }
                 ]
@@ -42,20 +42,20 @@
                   {
                     "type": "spend",
                     "resource": {
-                      "resource": "jam_portions"
+                      "resource": "test-portions"
                     },
                     "amount": 1
                   },
                   {
                     "type": "branch",
                     "condition": {
-                      "expr": "resources[\"jam_portions\"] <= 0"
+                      "expr": "resources[\"test-portions\"] <= 0"
                     },
                     "then": [
                       {
                         "type": "change",
                         "resource": {
-                          "resource": "jam_portions"
+                          "resource": "test-portions"
                         },
                         "operation": "set",
                         "amount": 5
@@ -87,7 +87,7 @@
                     "type": "requestDamage",
                     "dice": {
                       "count": {
-                        "expr": "max(0, resources[\"jam_portions\"])"
+                        "expr": "max(0, resources[\"test-portions\"])"
                       },
                       "sides": 8,
                       "bonus": 4
@@ -98,7 +98,7 @@
                   {
                     "type": "change",
                     "resource": {
-                      "resource": "jam_portions"
+                      "resource": "test-portions"
                     },
                     "operation": "set",
                     "amount": 5
@@ -130,14 +130,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "item-6",
-        "name": "Boomberry Jam"
+        "name": "Test Portion Jar"
       },
       "rule": "action-eat",
       "sources": {
         "item-6": {
           "expected": null,
           "kind": "item",
-          "name": "Boomberry Jam"
+          "name": "Test Portion Jar"
         }
       },
       "operations": [
@@ -146,7 +146,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "jam_portions"
+              "pool": "test-portions"
             }
           },
           "amount": 1,
@@ -157,7 +157,7 @@
     },
     "expected": {
       "resources": {
-        "jam_portions": 2
+        "test-portions": 2
       },
       "quantity": 2,
       "effects": []
@@ -168,12 +168,12 @@
     "source": "item-6",
     "start": {
       "resources": {
-        "jam_portions": 1
+        "test-portions": 1
       },
       "effects": [],
       "inventory": [
         {
-          "name": "Boomberry Jam",
+          "name": "Test Portion Jar",
           "type": "consumable",
           "qty": 2,
           "automation": {
@@ -186,10 +186,10 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "jam_portions",
-                    "label": "Portions left in the jar",
+                    "id": "test-portions",
+                    "label": "Test portions left",
                     "initial": 5,
-                    "pool": "jam_portions",
+                    "pool": "test-portions",
                     "max": 5
                   }
                 ]
@@ -206,20 +206,20 @@
                   {
                     "type": "spend",
                     "resource": {
-                      "resource": "jam_portions"
+                      "resource": "test-portions"
                     },
                     "amount": 1
                   },
                   {
                     "type": "branch",
                     "condition": {
-                      "expr": "resources[\"jam_portions\"] <= 0"
+                      "expr": "resources[\"test-portions\"] <= 0"
                     },
                     "then": [
                       {
                         "type": "change",
                         "resource": {
-                          "resource": "jam_portions"
+                          "resource": "test-portions"
                         },
                         "operation": "set",
                         "amount": 5
@@ -251,7 +251,7 @@
                     "type": "requestDamage",
                     "dice": {
                       "count": {
-                        "expr": "max(0, resources[\"jam_portions\"])"
+                        "expr": "max(0, resources[\"test-portions\"])"
                       },
                       "sides": 8,
                       "bonus": 4
@@ -262,7 +262,7 @@
                   {
                     "type": "change",
                     "resource": {
-                      "resource": "jam_portions"
+                      "resource": "test-portions"
                     },
                     "operation": "set",
                     "amount": 5
@@ -294,14 +294,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "item-6",
-        "name": "Boomberry Jam"
+        "name": "Test Portion Jar"
       },
       "rule": "action-eat",
       "sources": {
         "item-6": {
           "expected": null,
           "kind": "item",
-          "name": "Boomberry Jam"
+          "name": "Test Portion Jar"
         }
       },
       "operations": [
@@ -310,7 +310,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "jam_portions"
+              "pool": "test-portions"
             }
           },
           "amount": 1,
@@ -322,7 +322,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "jam_portions"
+              "pool": "test-portions"
             }
           },
           "operation": "set",
@@ -342,7 +342,7 @@
     },
     "expected": {
       "resources": {
-        "jam_portions": 5
+        "test-portions": 5
       },
       "quantity": 1,
       "effects": []
@@ -353,12 +353,12 @@
     "source": "item-6",
     "start": {
       "resources": {
-        "jam_portions": 1
+        "test-portions": 1
       },
       "effects": [],
       "inventory": [
         {
-          "name": "Boomberry Jam",
+          "name": "Test Portion Jar",
           "type": "consumable",
           "qty": 1,
           "automation": {
@@ -371,10 +371,10 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "jam_portions",
-                    "label": "Portions left in the jar",
+                    "id": "test-portions",
+                    "label": "Test portions left",
                     "initial": 5,
-                    "pool": "jam_portions",
+                    "pool": "test-portions",
                     "max": 5
                   }
                 ]
@@ -391,20 +391,20 @@
                   {
                     "type": "spend",
                     "resource": {
-                      "resource": "jam_portions"
+                      "resource": "test-portions"
                     },
                     "amount": 1
                   },
                   {
                     "type": "branch",
                     "condition": {
-                      "expr": "resources[\"jam_portions\"] <= 0"
+                      "expr": "resources[\"test-portions\"] <= 0"
                     },
                     "then": [
                       {
                         "type": "change",
                         "resource": {
-                          "resource": "jam_portions"
+                          "resource": "test-portions"
                         },
                         "operation": "set",
                         "amount": 5
@@ -436,7 +436,7 @@
                     "type": "requestDamage",
                     "dice": {
                       "count": {
-                        "expr": "max(0, resources[\"jam_portions\"])"
+                        "expr": "max(0, resources[\"test-portions\"])"
                       },
                       "sides": 8,
                       "bonus": 4
@@ -447,7 +447,7 @@
                   {
                     "type": "change",
                     "resource": {
-                      "resource": "jam_portions"
+                      "resource": "test-portions"
                     },
                     "operation": "set",
                     "amount": 5
@@ -479,14 +479,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "item-6",
-        "name": "Boomberry Jam"
+        "name": "Test Portion Jar"
       },
       "rule": "action-eat",
       "sources": {
         "item-6": {
           "expected": null,
           "kind": "item",
-          "name": "Boomberry Jam"
+          "name": "Test Portion Jar"
         }
       },
       "operations": [
@@ -495,7 +495,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "jam_portions"
+              "pool": "test-portions"
             }
           },
           "amount": 1,
@@ -507,7 +507,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "jam_portions"
+              "pool": "test-portions"
             }
           },
           "operation": "set",
@@ -527,7 +527,7 @@
     },
     "expected": {
       "resources": {
-        "jam_portions": 5
+        "test-portions": 5
       },
       "quantity": null,
       "effects": []
@@ -538,12 +538,12 @@
     "source": "item-6",
     "start": {
       "resources": {
-        "jam_portions": 3
+        "test-portions": 3
       },
       "effects": [],
       "inventory": [
         {
-          "name": "Boomberry Jam",
+          "name": "Test Portion Jar",
           "type": "consumable",
           "qty": 2,
           "automation": {
@@ -556,10 +556,10 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "jam_portions",
-                    "label": "Portions left in the jar",
+                    "id": "test-portions",
+                    "label": "Test portions left",
                     "initial": 5,
-                    "pool": "jam_portions",
+                    "pool": "test-portions",
                     "max": 5
                   }
                 ]
@@ -576,20 +576,20 @@
                   {
                     "type": "spend",
                     "resource": {
-                      "resource": "jam_portions"
+                      "resource": "test-portions"
                     },
                     "amount": 1
                   },
                   {
                     "type": "branch",
                     "condition": {
-                      "expr": "resources[\"jam_portions\"] <= 0"
+                      "expr": "resources[\"test-portions\"] <= 0"
                     },
                     "then": [
                       {
                         "type": "change",
                         "resource": {
-                          "resource": "jam_portions"
+                          "resource": "test-portions"
                         },
                         "operation": "set",
                         "amount": 5
@@ -621,7 +621,7 @@
                     "type": "requestDamage",
                     "dice": {
                       "count": {
-                        "expr": "max(0, resources[\"jam_portions\"])"
+                        "expr": "max(0, resources[\"test-portions\"])"
                       },
                       "sides": 8,
                       "bonus": 4
@@ -632,7 +632,7 @@
                   {
                     "type": "change",
                     "resource": {
-                      "resource": "jam_portions"
+                      "resource": "test-portions"
                     },
                     "operation": "set",
                     "amount": 5
@@ -664,14 +664,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "item-6",
-        "name": "Boomberry Jam"
+        "name": "Test Portion Jar"
       },
       "rule": "action-throw",
       "sources": {
         "item-6": {
           "expected": null,
           "kind": "item",
-          "name": "Boomberry Jam"
+          "name": "Test Portion Jar"
         }
       },
       "operations": [
@@ -680,7 +680,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "jam_portions"
+              "pool": "test-portions"
             }
           },
           "operation": "set",
@@ -700,7 +700,7 @@
     },
     "expected": {
       "resources": {
-        "jam_portions": 5
+        "test-portions": 5
       },
       "quantity": 1,
       "effects": []
@@ -711,12 +711,12 @@
     "source": "item-6",
     "start": {
       "resources": {
-        "jam_portions": 5
+        "test-portions": 5
       },
       "effects": [],
       "inventory": [
         {
-          "name": "Boomberry Jam",
+          "name": "Test Portion Jar",
           "type": "consumable",
           "qty": 1,
           "automation": {
@@ -729,10 +729,10 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "jam_portions",
-                    "label": "Portions left in the jar",
+                    "id": "test-portions",
+                    "label": "Test portions left",
                     "initial": 5,
-                    "pool": "jam_portions",
+                    "pool": "test-portions",
                     "max": 5
                   }
                 ]
@@ -749,20 +749,20 @@
                   {
                     "type": "spend",
                     "resource": {
-                      "resource": "jam_portions"
+                      "resource": "test-portions"
                     },
                     "amount": 1
                   },
                   {
                     "type": "branch",
                     "condition": {
-                      "expr": "resources[\"jam_portions\"] <= 0"
+                      "expr": "resources[\"test-portions\"] <= 0"
                     },
                     "then": [
                       {
                         "type": "change",
                         "resource": {
-                          "resource": "jam_portions"
+                          "resource": "test-portions"
                         },
                         "operation": "set",
                         "amount": 5
@@ -794,7 +794,7 @@
                     "type": "requestDamage",
                     "dice": {
                       "count": {
-                        "expr": "max(0, resources[\"jam_portions\"])"
+                        "expr": "max(0, resources[\"test-portions\"])"
                       },
                       "sides": 8,
                       "bonus": 4
@@ -805,7 +805,7 @@
                   {
                     "type": "change",
                     "resource": {
-                      "resource": "jam_portions"
+                      "resource": "test-portions"
                     },
                     "operation": "set",
                     "amount": 5
@@ -837,14 +837,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "item-6",
-        "name": "Boomberry Jam"
+        "name": "Test Portion Jar"
       },
       "rule": "action-throw",
       "sources": {
         "item-6": {
           "expected": null,
           "kind": "item",
-          "name": "Boomberry Jam"
+          "name": "Test Portion Jar"
         }
       },
       "operations": [
@@ -853,7 +853,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "jam_portions"
+              "pool": "test-portions"
             }
           },
           "operation": "set",
@@ -873,7 +873,7 @@
     },
     "expected": {
       "resources": {
-        "jam_portions": 5
+        "test-portions": 5
       },
       "quantity": null,
       "effects": []
@@ -884,17 +884,17 @@
     "source": "feat-1",
     "start": {
       "resources": {
-        "aura-layers": 3
+        "test-layers": 3
       },
       "effects": [
         {
-          "key": "Confusing Aura",
-          "name": "Confusing Aura",
+          "key": "Test Layer Aura",
+          "name": "Test Layer Aura",
           "kind": "buff",
           "stacking": "replaceKey",
-          "text": "Roll a d6 per layer when attacked. Any 5+ prevents the attack and destroys one layer; otherwise the aura ends.",
+          "text": "Test effect: lasts while a layer is left.",
           "while": {
-            "expr": "resources[\"aura-layers\"] > 0"
+            "expr": "resources[\"test-layers\"] > 0"
           },
           "automation": {
             "rules": [
@@ -906,8 +906,8 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "aura-layers",
-                    "pool": "aura-layers",
+                    "id": "test-layers",
+                    "pool": "test-layers",
                     "access": "read"
                   }
                 ]
@@ -916,7 +916,7 @@
           },
           "id": "aura-1",
           "until": "manual",
-          "source": "Confusing Aura",
+          "source": "Test Layer Aura Card",
           "sourceKey": "aura",
           "sourceActorId": "ACTOR",
           "params": {}
@@ -926,7 +926,7 @@
       "features": [
         {
           "source": "Class",
-          "name": "Confusing Aura",
+          "name": "Test Layer Aura Card",
           "text": "",
           "automation": {
             "rules": [
@@ -952,16 +952,16 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "aura-layers",
-                    "label": "Confusing Aura layers",
+                    "id": "test-layers",
+                    "label": "Test layers",
                     "initial": 0,
-                    "pool": "aura-layers"
+                    "pool": "test-layers"
                   }
                 ]
               },
               {
                 "id": "action-defend",
-                "label": "Roll Confusing Aura layers",
+                "label": "Roll the layers",
                 "trigger": {
                   "type": "action",
                   "timing": "action",
@@ -971,26 +971,26 @@
                   {
                     "type": "require",
                     "when": {
-                      "expr": "hasEffect(\"Confusing Aura\")"
+                      "expr": "hasEffect(\"Test Layer Aura\")"
                     },
                     "unavailable": "Required effect is not active"
                   },
                   {
                     "type": "require",
                     "when": {
-                      "expr": "resources[\"aura-layers\"] >= 1"
+                      "expr": "resources[\"test-layers\"] >= 1"
                     },
-                    "unavailable": "The Confusing Aura layers pool is empty."
+                    "unavailable": "Test text: no layers left."
                   },
                   {
                     "type": "roll",
                     "dice": {
                       "count": {
-                        "expr": "resources[\"aura-layers\"]"
+                        "expr": "resources[\"test-layers\"]"
                       },
                       "sides": 6
                     },
-                    "label": "Roll Confusing Aura layers",
+                    "label": "Roll the layers",
                     "as": "layerRoll"
                   },
                   {
@@ -1016,16 +1016,16 @@
                         "type": "change",
                         "operation": "clear",
                         "resource": {
-                          "resource": "aura-layers"
+                          "resource": "test-layers"
                         },
                         "amount": 1
                       },
                       {
                         "type": "report",
-                        "text": "Attack fails; one layer is destroyed. {remaining} layers remain.",
+                        "text": "Test text: one layer is destroyed, {remaining} left.",
                         "values": {
                           "remaining": {
-                            "expr": "resources[\"aura-layers\"]"
+                            "expr": "resources[\"test-layers\"]"
                           }
                         }
                       }
@@ -1035,13 +1035,13 @@
                         "type": "change",
                         "operation": "clear",
                         "resource": {
-                          "resource": "aura-layers"
+                          "resource": "test-layers"
                         },
                         "amount": "all"
                       },
                       {
                         "type": "report",
-                        "text": "All dice were 4 or lower: take the damage and Confusing Aura ends.",
+                        "text": "Test text: every layer is gone.",
                         "values": {}
                       }
                     ]
@@ -1049,18 +1049,18 @@
                 ],
                 "texts": {
                   "button": "Roll layers",
-                  "chatButton": "Roll Confusing Aura layers",
-                  "roll": "Roll Confusing Aura layers",
-                  "reportTitle": "{source} - Roll Confusing Aura layers"
+                  "chatButton": "Roll the layers",
+                  "roll": "Roll the layers",
+                  "reportTitle": "{source} - Roll the layers"
                 }
               },
               {
                 "id": "trigger-activate",
-                "label": "Create Confusing Aura",
+                "label": "Create the aura",
                 "trigger": {
                   "type": "roll",
                   "phase": "after",
-                  "on": "source:card:Confusing Aura",
+                  "on": "source:card:Test Layer Aura Card",
                   "activation": "optional",
                   "audience": "self",
                   "scope": "any"
@@ -1102,7 +1102,7 @@
                   {
                     "type": "change",
                     "resource": {
-                      "resource": "aura-layers"
+                      "resource": "test-layers"
                     },
                     "operation": "clear",
                     "amount": "all"
@@ -1110,7 +1110,7 @@
                   {
                     "type": "change",
                     "resource": {
-                      "resource": "aura-layers"
+                      "resource": "test-layers"
                     },
                     "operation": "gain",
                     "amount": {
@@ -1120,14 +1120,14 @@
                   {
                     "type": "applyEffect",
                     "effect": {
-                      "key": "Confusing Aura",
-                      "name": "Confusing Aura",
+                      "key": "Test Layer Aura",
+                      "name": "Test Layer Aura",
                       "kind": "buff",
                       "duration": "manual",
                       "stacking": "replaceKey",
-                      "text": "Roll a d6 per layer when attacked. Any 5+ prevents the attack and destroys one layer; otherwise the aura ends.",
+                      "text": "Test effect: lasts while a layer is left.",
                       "while": {
-                        "expr": "resources[\"aura-layers\"] > 0"
+                        "expr": "resources[\"test-layers\"] > 0"
                       },
                       "automation": {
                         "rules": [
@@ -1139,8 +1139,8 @@
                             "steps": [
                               {
                                 "type": "bindPool",
-                                "id": "aura-layers",
-                                "pool": "aura-layers",
+                                "id": "test-layers",
+                                "pool": "test-layers",
                                 "access": "read"
                               }
                             ]
@@ -1154,8 +1154,8 @@
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
                 },
                 "texts": {
-                  "chatButton": "Create Confusing Aura",
-                  "reportTitle": "Confusing Aura - Create Confusing Aura"
+                  "chatButton": "Create the aura",
+                  "reportTitle": "{source} - Create the aura"
                 }
               }
             ],
@@ -1172,20 +1172,20 @@
       "actorId": "ACTOR",
       "source": {
         "key": "feat-1",
-        "name": "Confusing Aura"
+        "name": "Test Layer Aura Card"
       },
       "rule": "action-defend",
       "sources": {
         "feat-1": {
           "expected": null,
           "kind": "feature",
-          "name": "Confusing Aura"
+          "name": "Test Layer Aura Card"
         }
       },
       "operations": [
         {
           "type": "roll",
-          "label": "Roll Confusing Aura layers",
+          "label": "Roll the layers",
           "roll": {
             "roll": {
               "kind": "plain",
@@ -1213,21 +1213,21 @@
                   "face": 1,
                   "sides": 6,
                   "kept": true,
-                  "source": "Confusing Aura",
+                  "source": "Test Layer Aura Card",
                   "pool": "dice"
                 },
                 {
                   "face": 5,
                   "sides": 6,
                   "kept": true,
-                  "source": "Confusing Aura",
+                  "source": "Test Layer Aura Card",
                   "pool": "dice"
                 },
                 {
                   "face": 2,
                   "sides": 6,
                   "kept": true,
-                  "source": "Confusing Aura",
+                  "source": "Test Layer Aura Card",
                   "pool": "dice"
                 }
               ]
@@ -1239,7 +1239,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "aura-layers"
+              "pool": "test-layers"
             }
           },
           "operation": "clear",
@@ -1251,17 +1251,17 @@
         {
           "type": "report",
           "source": "feat-1",
-          "text": "Attack fails; one layer is destroyed. 2 layers remain."
+          "text": "Test text: one layer is destroyed, 2 left."
         }
       ]
     },
     "expected": {
       "resources": {
-        "aura-layers": 2
+        "test-layers": 2
       },
       "quantity": null,
       "effects": [
-        "Confusing Aura"
+        "Test Layer Aura"
       ]
     }
   },
@@ -1270,17 +1270,17 @@
     "source": "feat-1",
     "start": {
       "resources": {
-        "aura-layers": 1
+        "test-layers": 1
       },
       "effects": [
         {
-          "key": "Confusing Aura",
-          "name": "Confusing Aura",
+          "key": "Test Layer Aura",
+          "name": "Test Layer Aura",
           "kind": "buff",
           "stacking": "replaceKey",
-          "text": "Roll a d6 per layer when attacked. Any 5+ prevents the attack and destroys one layer; otherwise the aura ends.",
+          "text": "Test effect: lasts while a layer is left.",
           "while": {
-            "expr": "resources[\"aura-layers\"] > 0"
+            "expr": "resources[\"test-layers\"] > 0"
           },
           "automation": {
             "rules": [
@@ -1292,8 +1292,8 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "aura-layers",
-                    "pool": "aura-layers",
+                    "id": "test-layers",
+                    "pool": "test-layers",
                     "access": "read"
                   }
                 ]
@@ -1302,7 +1302,7 @@
           },
           "id": "aura-1",
           "until": "manual",
-          "source": "Confusing Aura",
+          "source": "Test Layer Aura Card",
           "sourceKey": "aura",
           "sourceActorId": "ACTOR",
           "params": {}
@@ -1312,7 +1312,7 @@
       "features": [
         {
           "source": "Class",
-          "name": "Confusing Aura",
+          "name": "Test Layer Aura Card",
           "text": "",
           "automation": {
             "rules": [
@@ -1338,16 +1338,16 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "aura-layers",
-                    "label": "Confusing Aura layers",
+                    "id": "test-layers",
+                    "label": "Test layers",
                     "initial": 0,
-                    "pool": "aura-layers"
+                    "pool": "test-layers"
                   }
                 ]
               },
               {
                 "id": "action-defend",
-                "label": "Roll Confusing Aura layers",
+                "label": "Roll the layers",
                 "trigger": {
                   "type": "action",
                   "timing": "action",
@@ -1357,26 +1357,26 @@
                   {
                     "type": "require",
                     "when": {
-                      "expr": "hasEffect(\"Confusing Aura\")"
+                      "expr": "hasEffect(\"Test Layer Aura\")"
                     },
                     "unavailable": "Required effect is not active"
                   },
                   {
                     "type": "require",
                     "when": {
-                      "expr": "resources[\"aura-layers\"] >= 1"
+                      "expr": "resources[\"test-layers\"] >= 1"
                     },
-                    "unavailable": "The Confusing Aura layers pool is empty."
+                    "unavailable": "Test text: no layers left."
                   },
                   {
                     "type": "roll",
                     "dice": {
                       "count": {
-                        "expr": "resources[\"aura-layers\"]"
+                        "expr": "resources[\"test-layers\"]"
                       },
                       "sides": 6
                     },
-                    "label": "Roll Confusing Aura layers",
+                    "label": "Roll the layers",
                     "as": "layerRoll"
                   },
                   {
@@ -1402,16 +1402,16 @@
                         "type": "change",
                         "operation": "clear",
                         "resource": {
-                          "resource": "aura-layers"
+                          "resource": "test-layers"
                         },
                         "amount": 1
                       },
                       {
                         "type": "report",
-                        "text": "Attack fails; one layer is destroyed. {remaining} layers remain.",
+                        "text": "Test text: one layer is destroyed, {remaining} left.",
                         "values": {
                           "remaining": {
-                            "expr": "resources[\"aura-layers\"]"
+                            "expr": "resources[\"test-layers\"]"
                           }
                         }
                       }
@@ -1421,13 +1421,13 @@
                         "type": "change",
                         "operation": "clear",
                         "resource": {
-                          "resource": "aura-layers"
+                          "resource": "test-layers"
                         },
                         "amount": "all"
                       },
                       {
                         "type": "report",
-                        "text": "All dice were 4 or lower: take the damage and Confusing Aura ends.",
+                        "text": "Test text: every layer is gone.",
                         "values": {}
                       }
                     ]
@@ -1435,18 +1435,18 @@
                 ],
                 "texts": {
                   "button": "Roll layers",
-                  "chatButton": "Roll Confusing Aura layers",
-                  "roll": "Roll Confusing Aura layers",
-                  "reportTitle": "{source} - Roll Confusing Aura layers"
+                  "chatButton": "Roll the layers",
+                  "roll": "Roll the layers",
+                  "reportTitle": "{source} - Roll the layers"
                 }
               },
               {
                 "id": "trigger-activate",
-                "label": "Create Confusing Aura",
+                "label": "Create the aura",
                 "trigger": {
                   "type": "roll",
                   "phase": "after",
-                  "on": "source:card:Confusing Aura",
+                  "on": "source:card:Test Layer Aura Card",
                   "activation": "optional",
                   "audience": "self",
                   "scope": "any"
@@ -1488,7 +1488,7 @@
                   {
                     "type": "change",
                     "resource": {
-                      "resource": "aura-layers"
+                      "resource": "test-layers"
                     },
                     "operation": "clear",
                     "amount": "all"
@@ -1496,7 +1496,7 @@
                   {
                     "type": "change",
                     "resource": {
-                      "resource": "aura-layers"
+                      "resource": "test-layers"
                     },
                     "operation": "gain",
                     "amount": {
@@ -1506,14 +1506,14 @@
                   {
                     "type": "applyEffect",
                     "effect": {
-                      "key": "Confusing Aura",
-                      "name": "Confusing Aura",
+                      "key": "Test Layer Aura",
+                      "name": "Test Layer Aura",
                       "kind": "buff",
                       "duration": "manual",
                       "stacking": "replaceKey",
-                      "text": "Roll a d6 per layer when attacked. Any 5+ prevents the attack and destroys one layer; otherwise the aura ends.",
+                      "text": "Test effect: lasts while a layer is left.",
                       "while": {
-                        "expr": "resources[\"aura-layers\"] > 0"
+                        "expr": "resources[\"test-layers\"] > 0"
                       },
                       "automation": {
                         "rules": [
@@ -1525,8 +1525,8 @@
                             "steps": [
                               {
                                 "type": "bindPool",
-                                "id": "aura-layers",
-                                "pool": "aura-layers",
+                                "id": "test-layers",
+                                "pool": "test-layers",
                                 "access": "read"
                               }
                             ]
@@ -1540,8 +1540,8 @@
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
                 },
                 "texts": {
-                  "chatButton": "Create Confusing Aura",
-                  "reportTitle": "Confusing Aura - Create Confusing Aura"
+                  "chatButton": "Create the aura",
+                  "reportTitle": "{source} - Create the aura"
                 }
               }
             ],
@@ -1558,20 +1558,20 @@
       "actorId": "ACTOR",
       "source": {
         "key": "feat-1",
-        "name": "Confusing Aura"
+        "name": "Test Layer Aura Card"
       },
       "rule": "action-defend",
       "sources": {
         "feat-1": {
           "expected": null,
           "kind": "feature",
-          "name": "Confusing Aura"
+          "name": "Test Layer Aura Card"
         }
       },
       "operations": [
         {
           "type": "roll",
-          "label": "Roll Confusing Aura layers",
+          "label": "Roll the layers",
           "roll": {
             "roll": {
               "kind": "plain",
@@ -1599,7 +1599,7 @@
                   "face": 6,
                   "sides": 6,
                   "kept": true,
-                  "source": "Confusing Aura",
+                  "source": "Test Layer Aura Card",
                   "pool": "dice"
                 }
               ]
@@ -1611,7 +1611,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "aura-layers"
+              "pool": "test-layers"
             }
           },
           "operation": "clear",
@@ -1623,13 +1623,13 @@
         {
           "type": "report",
           "source": "feat-1",
-          "text": "Attack fails; one layer is destroyed. 0 layers remain."
+          "text": "Test text: one layer is destroyed, 0 left."
         }
       ]
     },
     "expected": {
       "resources": {
-        "aura-layers": 0
+        "test-layers": 0
       },
       "quantity": null,
       "effects": []
@@ -1640,17 +1640,17 @@
     "source": "feat-1",
     "start": {
       "resources": {
-        "aura-layers": 2
+        "test-layers": 2
       },
       "effects": [
         {
-          "key": "Confusing Aura",
-          "name": "Confusing Aura",
+          "key": "Test Layer Aura",
+          "name": "Test Layer Aura",
           "kind": "buff",
           "stacking": "replaceKey",
-          "text": "Roll a d6 per layer when attacked. Any 5+ prevents the attack and destroys one layer; otherwise the aura ends.",
+          "text": "Test effect: lasts while a layer is left.",
           "while": {
-            "expr": "resources[\"aura-layers\"] > 0"
+            "expr": "resources[\"test-layers\"] > 0"
           },
           "automation": {
             "rules": [
@@ -1662,8 +1662,8 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "aura-layers",
-                    "pool": "aura-layers",
+                    "id": "test-layers",
+                    "pool": "test-layers",
                     "access": "read"
                   }
                 ]
@@ -1672,7 +1672,7 @@
           },
           "id": "aura-1",
           "until": "manual",
-          "source": "Confusing Aura",
+          "source": "Test Layer Aura Card",
           "sourceKey": "aura",
           "sourceActorId": "ACTOR",
           "params": {}
@@ -1682,7 +1682,7 @@
       "features": [
         {
           "source": "Class",
-          "name": "Confusing Aura",
+          "name": "Test Layer Aura Card",
           "text": "",
           "automation": {
             "rules": [
@@ -1708,16 +1708,16 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "aura-layers",
-                    "label": "Confusing Aura layers",
+                    "id": "test-layers",
+                    "label": "Test layers",
                     "initial": 0,
-                    "pool": "aura-layers"
+                    "pool": "test-layers"
                   }
                 ]
               },
               {
                 "id": "action-defend",
-                "label": "Roll Confusing Aura layers",
+                "label": "Roll the layers",
                 "trigger": {
                   "type": "action",
                   "timing": "action",
@@ -1727,26 +1727,26 @@
                   {
                     "type": "require",
                     "when": {
-                      "expr": "hasEffect(\"Confusing Aura\")"
+                      "expr": "hasEffect(\"Test Layer Aura\")"
                     },
                     "unavailable": "Required effect is not active"
                   },
                   {
                     "type": "require",
                     "when": {
-                      "expr": "resources[\"aura-layers\"] >= 1"
+                      "expr": "resources[\"test-layers\"] >= 1"
                     },
-                    "unavailable": "The Confusing Aura layers pool is empty."
+                    "unavailable": "Test text: no layers left."
                   },
                   {
                     "type": "roll",
                     "dice": {
                       "count": {
-                        "expr": "resources[\"aura-layers\"]"
+                        "expr": "resources[\"test-layers\"]"
                       },
                       "sides": 6
                     },
-                    "label": "Roll Confusing Aura layers",
+                    "label": "Roll the layers",
                     "as": "layerRoll"
                   },
                   {
@@ -1772,16 +1772,16 @@
                         "type": "change",
                         "operation": "clear",
                         "resource": {
-                          "resource": "aura-layers"
+                          "resource": "test-layers"
                         },
                         "amount": 1
                       },
                       {
                         "type": "report",
-                        "text": "Attack fails; one layer is destroyed. {remaining} layers remain.",
+                        "text": "Test text: one layer is destroyed, {remaining} left.",
                         "values": {
                           "remaining": {
-                            "expr": "resources[\"aura-layers\"]"
+                            "expr": "resources[\"test-layers\"]"
                           }
                         }
                       }
@@ -1791,13 +1791,13 @@
                         "type": "change",
                         "operation": "clear",
                         "resource": {
-                          "resource": "aura-layers"
+                          "resource": "test-layers"
                         },
                         "amount": "all"
                       },
                       {
                         "type": "report",
-                        "text": "All dice were 4 or lower: take the damage and Confusing Aura ends.",
+                        "text": "Test text: every layer is gone.",
                         "values": {}
                       }
                     ]
@@ -1805,18 +1805,18 @@
                 ],
                 "texts": {
                   "button": "Roll layers",
-                  "chatButton": "Roll Confusing Aura layers",
-                  "roll": "Roll Confusing Aura layers",
-                  "reportTitle": "{source} - Roll Confusing Aura layers"
+                  "chatButton": "Roll the layers",
+                  "roll": "Roll the layers",
+                  "reportTitle": "{source} - Roll the layers"
                 }
               },
               {
                 "id": "trigger-activate",
-                "label": "Create Confusing Aura",
+                "label": "Create the aura",
                 "trigger": {
                   "type": "roll",
                   "phase": "after",
-                  "on": "source:card:Confusing Aura",
+                  "on": "source:card:Test Layer Aura Card",
                   "activation": "optional",
                   "audience": "self",
                   "scope": "any"
@@ -1858,7 +1858,7 @@
                   {
                     "type": "change",
                     "resource": {
-                      "resource": "aura-layers"
+                      "resource": "test-layers"
                     },
                     "operation": "clear",
                     "amount": "all"
@@ -1866,7 +1866,7 @@
                   {
                     "type": "change",
                     "resource": {
-                      "resource": "aura-layers"
+                      "resource": "test-layers"
                     },
                     "operation": "gain",
                     "amount": {
@@ -1876,14 +1876,14 @@
                   {
                     "type": "applyEffect",
                     "effect": {
-                      "key": "Confusing Aura",
-                      "name": "Confusing Aura",
+                      "key": "Test Layer Aura",
+                      "name": "Test Layer Aura",
                       "kind": "buff",
                       "duration": "manual",
                       "stacking": "replaceKey",
-                      "text": "Roll a d6 per layer when attacked. Any 5+ prevents the attack and destroys one layer; otherwise the aura ends.",
+                      "text": "Test effect: lasts while a layer is left.",
                       "while": {
-                        "expr": "resources[\"aura-layers\"] > 0"
+                        "expr": "resources[\"test-layers\"] > 0"
                       },
                       "automation": {
                         "rules": [
@@ -1895,8 +1895,8 @@
                             "steps": [
                               {
                                 "type": "bindPool",
-                                "id": "aura-layers",
-                                "pool": "aura-layers",
+                                "id": "test-layers",
+                                "pool": "test-layers",
                                 "access": "read"
                               }
                             ]
@@ -1910,8 +1910,8 @@
                   "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
                 },
                 "texts": {
-                  "chatButton": "Create Confusing Aura",
-                  "reportTitle": "Confusing Aura - Create Confusing Aura"
+                  "chatButton": "Create the aura",
+                  "reportTitle": "{source} - Create the aura"
                 }
               }
             ],
@@ -1928,20 +1928,20 @@
       "actorId": "ACTOR",
       "source": {
         "key": "feat-1",
-        "name": "Confusing Aura"
+        "name": "Test Layer Aura Card"
       },
       "rule": "action-defend",
       "sources": {
         "feat-1": {
           "expected": null,
           "kind": "feature",
-          "name": "Confusing Aura"
+          "name": "Test Layer Aura Card"
         }
       },
       "operations": [
         {
           "type": "roll",
-          "label": "Roll Confusing Aura layers",
+          "label": "Roll the layers",
           "roll": {
             "roll": {
               "kind": "plain",
@@ -1969,14 +1969,14 @@
                   "face": 4,
                   "sides": 6,
                   "kept": true,
-                  "source": "Confusing Aura",
+                  "source": "Test Layer Aura Card",
                   "pool": "dice"
                 },
                 {
                   "face": 1,
                   "sides": 6,
                   "kept": true,
-                  "source": "Confusing Aura",
+                  "source": "Test Layer Aura Card",
                   "pool": "dice"
                 }
               ]
@@ -1988,7 +1988,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "aura-layers"
+              "pool": "test-layers"
             }
           },
           "operation": "clear",
@@ -2000,13 +2000,13 @@
         {
           "type": "report",
           "source": "feat-1",
-          "text": "All dice were 4 or lower: take the damage and Confusing Aura ends."
+          "text": "Test text: every layer is gone."
         }
       ]
     },
     "expected": {
       "resources": {
-        "aura-layers": 0
+        "test-layers": 0
       },
       "quantity": null,
       "effects": []

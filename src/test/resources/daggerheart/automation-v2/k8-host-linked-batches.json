@@ -1,6 +1,6 @@
 [
   {
-    "name": "Resurrection vaults its card on a 3",
+    "name": "the vaulting card vaults itself on a 3",
     "start": {
       "ACTOR": {
         "name": "Caster",
@@ -30,21 +30,21 @@
         "features": [],
         "loadout": [
           {
-            "name": "Resurrection",
+            "name": "Test Vaulting Card",
             "domain": "Splendor",
             "level": 10,
             "type": "Spell",
             "recall": 2,
-            "text": "Make a **Spellcast Roll (20)**. On a success, restore one creature who has been dead no longer than 100 years to full strength. Then roll a **d6**. On a result of 5 or lower, place this card in your vault permanently.\n\nOn a failure, you can’t cast Resurrection again for a week.",
+            "text": "After a successful Spellcast Roll (20), roll a d6: on 5 or lower this card is vaulted for good.",
             "automation": {
               "rules": [
                 {
                   "id": "trigger-resurrect",
-                  "label": "Resurrection: roll consequence",
+                  "label": "Test label",
                   "trigger": {
                     "type": "roll",
                     "phase": "after",
-                    "on": "source:card:Resurrection",
+                    "on": "source:card:Test Vaulting Card",
                     "activation": "optional",
                     "audience": "self",
                     "scope": "any"
@@ -60,7 +60,7 @@
                     },
                     {
                       "type": "report",
-                      "text": "Resurrection d6: {die}.",
+                      "text": "Test text {die}",
                       "values": {
                         "die": {
                           "expr": "results.resurrectionDie.total"
@@ -83,7 +83,7 @@
                       "else": [
                         {
                           "type": "report",
-                          "text": "Resurrection remains available."
+                          "text": "Test text"
                         }
                       ]
                     }
@@ -92,8 +92,8 @@
                     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 20)) && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
                   },
                   "texts": {
-                    "chatButton": "Resurrection: roll consequence",
-                    "reportTitle": "Resurrection: roll consequence"
+                    "chatButton": "Test chatButton",
+                    "reportTitle": "Test reportTitle"
                   }
                 }
               ],
@@ -113,14 +113,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "card-1",
-        "name": "Resurrection"
+        "name": "Test Vaulting Card"
       },
       "rule": "trigger-resurrect",
       "sources": {
         "card-1": {
           "expected": null,
           "kind": "card",
-          "name": "Resurrection"
+          "name": "Test Vaulting Card"
         }
       },
       "operations": [
@@ -153,7 +153,7 @@
                   "face": 3,
                   "sides": 6,
                   "kept": true,
-                  "source": "Resurrection",
+                  "source": "Test Vaulting Card",
                   "pool": "dice"
                 }
               ]
@@ -163,13 +163,13 @@
         {
           "type": "report",
           "source": "card-1",
-          "text": "Resurrection d6: 3."
+          "text": "Test text 3"
         },
         {
           "type": "moveCard",
           "source": "card-1",
           "operation": "vault",
-          "card": "Resurrection",
+          "card": "Test Vaulting Card",
           "at": 0,
           "own": true,
           "permanent": true,
@@ -180,13 +180,13 @@
     "expected": {
       "ACTOR": {
         "vault": [
-          "Resurrection"
+          "Test Vaulting Card"
         ]
       }
     }
   },
   {
-    "name": "Luckbringer gives the connected party one Hope",
+    "name": "a party gift gives the connected party one Hope",
     "start": {
       "ACTOR": {
         "name": "Caster",
@@ -215,9 +215,9 @@
         "effects": [],
         "features": [
           {
-            "name": "Luckbringer",
-            "text": "At the start of each session, everyone in your party gains a Hope.",
-            "source": "Halfling",
+            "name": "Test Party Luck",
+            "text": "Once per session, you and every connected party member gain a Hope.",
+            "source": "Test Party Luck Ancestry",
             "automation": {
               "rules": [
                 {
@@ -236,11 +236,9 @@
                 },
                 {
                   "id": "action-use",
-                  "label": "Luckbringer",
+                  "label": "Test Party Luck",
                   "trigger": {
-                    "type": "action",
-                    "timing": "action",
-                    "visibility": "sheet"
+                    "type": "action"
                   },
                   "steps": [
                     {
@@ -249,7 +247,7 @@
                     },
                     {
                       "type": "selectTargets",
-                      "prompt": "The connected party",
+                      "prompt": "Test prompt",
                       "all": true,
                       "from": "connectedParty",
                       "includeSelf": true,
@@ -280,10 +278,10 @@
                     }
                   ],
                   "texts": {
-                    "button": "Luckbringer",
-                    "chatButton": "Luckbringer",
-                    "roll": "Luckbringer",
-                    "reportTitle": "Halfling - Luckbringer"
+                    "button": "Test Party Luck",
+                    "chatButton": "Test Party Luck",
+                    "roll": "Test Party Luck",
+                    "reportTitle": "Test reportTitle"
                   }
                 }
               ]
@@ -353,14 +351,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "feat-1",
-        "name": "Luckbringer"
+        "name": "Test Party Luck"
       },
       "rule": "action-use",
       "sources": {
         "feat-1": {
           "expected": null,
           "kind": "feature",
-          "name": "Luckbringer"
+          "name": "Test Party Luck"
         }
       },
       "operations": [
@@ -429,7 +427,7 @@
     }
   },
   {
-    "name": "Rally gives every character a d8 Rally Die",
+    "name": "a rally gives every character a d8 die",
     "start": {
       "ACTOR": {
         "name": "Caster",
@@ -458,9 +456,9 @@
         "effects": [],
         "features": [
           {
-            "name": "Rally",
-            "text": "Once per session, describe how you rally the party and give yourself and each of your allies a Rally Die. At level 1, your Rally Die is a **d6**. A PC can spend their Rally Die to roll it, adding the result to their action roll, reaction roll, damage roll, or to clear a number of Stress equal to the result. At the end of each session, clear all unspent Rally Dice.\nAt level 5, your Rally Die increases to a **d8**.",
-            "source": "Bard",
+            "name": "Test Rally",
+            "text": "Once per session, give every character a die (a d6, a d8 from level 5) to spend on a roll or to clear Stress.",
+            "source": "Test Session Class",
             "automation": {
               "rules": [
                 {
@@ -479,11 +477,9 @@
                 },
                 {
                   "id": "action-use",
-                  "label": "Rally",
+                  "label": "Test label",
                   "trigger": {
-                    "type": "action",
-                    "timing": "action",
-                    "visibility": "sheet"
+                    "type": "action"
                   },
                   "steps": [
                     {
@@ -492,7 +488,7 @@
                     },
                     {
                       "type": "selectTargets",
-                      "prompt": "Every character",
+                      "prompt": "Test prompt",
                       "all": true,
                       "from": "allActors",
                       "includeSelf": true,
@@ -511,16 +507,16 @@
                         {
                           "type": "applyEffect",
                           "effect": {
-                            "key": "Rally Die",
-                            "name": "Rally Die",
+                            "key": "Test Rally Die",
+                            "name": "Test Rally Die",
                             "kind": "buff",
                             "duration": "session",
                             "stacking": "replaceKey",
-                            "text": "Spend this die on one action, reaction or damage roll, or to clear Stress.",
+                            "text": "Test text",
                             "bindings": {
                               "dieCount": 1,
                               "dieSides": {
-                                "expr": "hasFeature(\"Epic Poetry\") ? (10) : (actor.level >= 5 ? (8) : (6))"
+                                "expr": "hasFeature(\"Test Epic Verse\") ? (10) : (actor.level >= 5 ? (8) : (6))"
                               },
                               "dieBonus": 0
                             },
@@ -528,11 +524,9 @@
                               "rules": [
                                 {
                                   "id": "action-stress",
-                                  "label": "Spend Rally Die: clear Stress",
+                                  "label": "Test label",
                                   "trigger": {
-                                    "type": "action",
-                                    "timing": "action",
-                                    "visibility": "sheet"
+                                    "type": "action"
                                   },
                                   "steps": [
                                     {
@@ -562,19 +556,19 @@
                                     },
                                     {
                                       "type": "removeEffect",
-                                      "key": "Rally Die"
+                                      "key": "Test Rally Die"
                                     }
                                   ],
                                   "texts": {
-                                    "button": "Spend die: clear Stress",
-                                    "chatButton": "Spend Rally Die: clear Stress",
-                                    "roll": "Spend Rally Die: clear Stress",
-                                    "reportTitle": "{source} - {label}"
+                                    "button": "Test button",
+                                    "chatButton": "Test chatButton",
+                                    "roll": "Test roll",
+                                    "reportTitle": "Test reportTitle {source} {label}"
                                   }
                                 },
                                 {
                                   "id": "option-action",
-                                  "label": "Spend Rally Die",
+                                  "label": "Test label",
                                   "trigger": {
                                     "type": "roll",
                                     "phase": "before",
@@ -600,14 +594,14 @@
                                     },
                                     {
                                       "type": "removeEffect",
-                                      "key": "Rally Die"
+                                      "key": "Test Rally Die"
                                     }
                                   ],
-                                  "description": "One action, reaction or damage roll.",
+                                  "description": "Test description",
                                   "texts": {
-                                    "option": "Add the Rally Die to the roll",
-                                    "name": "{source}",
-                                    "applied": "{source} - {label}"
+                                    "option": "Test option",
+                                    "name": "Test name {source}",
+                                    "applied": "Test applied {source} {label}"
                                   },
                                   "presentation": {
                                     "mergeRollModifier": true,
@@ -619,7 +613,7 @@
                                 },
                                 {
                                   "id": "option-reaction",
-                                  "label": "Spend Rally Die",
+                                  "label": "Test label",
                                   "trigger": {
                                     "type": "roll",
                                     "phase": "before",
@@ -645,14 +639,14 @@
                                     },
                                     {
                                       "type": "removeEffect",
-                                      "key": "Rally Die"
+                                      "key": "Test Rally Die"
                                     }
                                   ],
-                                  "description": "One action, reaction or damage roll.",
+                                  "description": "Test description",
                                   "texts": {
-                                    "option": "Add the Rally Die to the roll",
-                                    "name": "{source}",
-                                    "applied": "{source} - {label}"
+                                    "option": "Test option",
+                                    "name": "Test name {source}",
+                                    "applied": "Test applied {source} {label}"
                                   },
                                   "presentation": {
                                     "mergeRollModifier": true,
@@ -664,7 +658,7 @@
                                 },
                                 {
                                   "id": "option-damage",
-                                  "label": "Spend Rally Die",
+                                  "label": "Test label",
                                   "trigger": {
                                     "type": "roll",
                                     "phase": "before",
@@ -690,14 +684,14 @@
                                     },
                                     {
                                       "type": "removeEffect",
-                                      "key": "Rally Die"
+                                      "key": "Test Rally Die"
                                     }
                                   ],
-                                  "description": "One action, reaction or damage roll.",
+                                  "description": "Test description",
                                   "texts": {
-                                    "option": "Add the Rally Die to the roll",
-                                    "name": "{source}",
-                                    "applied": "{source} - {label}"
+                                    "option": "Test option",
+                                    "name": "Test name {source}",
+                                    "applied": "Test applied {source} {label}"
                                   },
                                   "presentation": {
                                     "mergeRollModifier": true,
@@ -718,10 +712,10 @@
                     }
                   ],
                   "texts": {
-                    "button": "Rally",
-                    "chatButton": "Rally",
-                    "roll": "Rally",
-                    "reportTitle": "Bard - Rally"
+                    "button": "Test button",
+                    "chatButton": "Test chatButton",
+                    "roll": "Test roll",
+                    "reportTitle": "Test reportTitle"
                   }
                 }
               ]
@@ -765,14 +759,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "feat-1",
-        "name": "Rally"
+        "name": "Test Rally"
       },
       "rule": "action-use",
       "sources": {
         "feat-1": {
           "expected": null,
           "kind": "feature",
-          "name": "Rally"
+          "name": "Test Rally"
         }
       },
       "operations": [
@@ -790,21 +784,19 @@
           "id": "k8-effect-0",
           "source": "feat-1",
           "effect": {
-            "key": "Rally Die",
-            "name": "Rally Die",
+            "key": "Test Rally Die",
+            "name": "Test Rally Die",
             "kind": "buff",
             "duration": "session",
             "stacking": "replaceKey",
-            "text": "Spend this die on one action, reaction or damage roll, or to clear Stress.",
+            "text": "Test text",
             "automation": {
               "rules": [
                 {
                   "id": "action-stress",
-                  "label": "Spend Rally Die: clear Stress",
+                  "label": "Test label",
                   "trigger": {
-                    "type": "action",
-                    "timing": "action",
-                    "visibility": "sheet"
+                    "type": "action"
                   },
                   "steps": [
                     {
@@ -834,19 +826,19 @@
                     },
                     {
                       "type": "removeEffect",
-                      "key": "Rally Die"
+                      "key": "Test Rally Die"
                     }
                   ],
                   "texts": {
-                    "button": "Spend die: clear Stress",
-                    "chatButton": "Spend Rally Die: clear Stress",
-                    "roll": "Spend Rally Die: clear Stress",
-                    "reportTitle": "{source} - {label}"
+                    "button": "Test button",
+                    "chatButton": "Test chatButton",
+                    "roll": "Test roll",
+                    "reportTitle": "Test reportTitle {source} {label}"
                   }
                 },
                 {
                   "id": "option-action",
-                  "label": "Spend Rally Die",
+                  "label": "Test label",
                   "trigger": {
                     "type": "roll",
                     "phase": "before",
@@ -872,14 +864,14 @@
                     },
                     {
                       "type": "removeEffect",
-                      "key": "Rally Die"
+                      "key": "Test Rally Die"
                     }
                   ],
-                  "description": "One action, reaction or damage roll.",
+                  "description": "Test description",
                   "texts": {
-                    "option": "Add the Rally Die to the roll",
-                    "name": "{source}",
-                    "applied": "{source} - {label}"
+                    "option": "Test option",
+                    "name": "Test name {source}",
+                    "applied": "Test applied {source} {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -891,7 +883,7 @@
                 },
                 {
                   "id": "option-reaction",
-                  "label": "Spend Rally Die",
+                  "label": "Test label",
                   "trigger": {
                     "type": "roll",
                     "phase": "before",
@@ -917,14 +909,14 @@
                     },
                     {
                       "type": "removeEffect",
-                      "key": "Rally Die"
+                      "key": "Test Rally Die"
                     }
                   ],
-                  "description": "One action, reaction or damage roll.",
+                  "description": "Test description",
                   "texts": {
-                    "option": "Add the Rally Die to the roll",
-                    "name": "{source}",
-                    "applied": "{source} - {label}"
+                    "option": "Test option",
+                    "name": "Test name {source}",
+                    "applied": "Test applied {source} {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -936,7 +928,7 @@
                 },
                 {
                   "id": "option-damage",
-                  "label": "Spend Rally Die",
+                  "label": "Test label",
                   "trigger": {
                     "type": "roll",
                     "phase": "before",
@@ -962,14 +954,14 @@
                     },
                     {
                       "type": "removeEffect",
-                      "key": "Rally Die"
+                      "key": "Test Rally Die"
                     }
                   ],
-                  "description": "One action, reaction or damage roll.",
+                  "description": "Test description",
                   "texts": {
-                    "option": "Add the Rally Die to the roll",
-                    "name": "{source}",
-                    "applied": "{source} - {label}"
+                    "option": "Test option",
+                    "name": "Test name {source}",
+                    "applied": "Test applied {source} {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -994,21 +986,19 @@
           "id": "k8-effect-1",
           "source": "feat-1",
           "effect": {
-            "key": "Rally Die",
-            "name": "Rally Die",
+            "key": "Test Rally Die",
+            "name": "Test Rally Die",
             "kind": "buff",
             "duration": "session",
             "stacking": "replaceKey",
-            "text": "Spend this die on one action, reaction or damage roll, or to clear Stress.",
+            "text": "Test text",
             "automation": {
               "rules": [
                 {
                   "id": "action-stress",
-                  "label": "Spend Rally Die: clear Stress",
+                  "label": "Test label",
                   "trigger": {
-                    "type": "action",
-                    "timing": "action",
-                    "visibility": "sheet"
+                    "type": "action"
                   },
                   "steps": [
                     {
@@ -1038,19 +1028,19 @@
                     },
                     {
                       "type": "removeEffect",
-                      "key": "Rally Die"
+                      "key": "Test Rally Die"
                     }
                   ],
                   "texts": {
-                    "button": "Spend die: clear Stress",
-                    "chatButton": "Spend Rally Die: clear Stress",
-                    "roll": "Spend Rally Die: clear Stress",
-                    "reportTitle": "{source} - {label}"
+                    "button": "Test button",
+                    "chatButton": "Test chatButton",
+                    "roll": "Test roll",
+                    "reportTitle": "Test reportTitle {source} {label}"
                   }
                 },
                 {
                   "id": "option-action",
-                  "label": "Spend Rally Die",
+                  "label": "Test label",
                   "trigger": {
                     "type": "roll",
                     "phase": "before",
@@ -1076,14 +1066,14 @@
                     },
                     {
                       "type": "removeEffect",
-                      "key": "Rally Die"
+                      "key": "Test Rally Die"
                     }
                   ],
-                  "description": "One action, reaction or damage roll.",
+                  "description": "Test description",
                   "texts": {
-                    "option": "Add the Rally Die to the roll",
-                    "name": "{source}",
-                    "applied": "{source} - {label}"
+                    "option": "Test option",
+                    "name": "Test name {source}",
+                    "applied": "Test applied {source} {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -1095,7 +1085,7 @@
                 },
                 {
                   "id": "option-reaction",
-                  "label": "Spend Rally Die",
+                  "label": "Test label",
                   "trigger": {
                     "type": "roll",
                     "phase": "before",
@@ -1121,14 +1111,14 @@
                     },
                     {
                       "type": "removeEffect",
-                      "key": "Rally Die"
+                      "key": "Test Rally Die"
                     }
                   ],
-                  "description": "One action, reaction or damage roll.",
+                  "description": "Test description",
                   "texts": {
-                    "option": "Add the Rally Die to the roll",
-                    "name": "{source}",
-                    "applied": "{source} - {label}"
+                    "option": "Test option",
+                    "name": "Test name {source}",
+                    "applied": "Test applied {source} {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -1140,7 +1130,7 @@
                 },
                 {
                   "id": "option-damage",
-                  "label": "Spend Rally Die",
+                  "label": "Test label",
                   "trigger": {
                     "type": "roll",
                     "phase": "before",
@@ -1166,14 +1156,14 @@
                     },
                     {
                       "type": "removeEffect",
-                      "key": "Rally Die"
+                      "key": "Test Rally Die"
                     }
                   ],
-                  "description": "One action, reaction or damage roll.",
+                  "description": "Test description",
                   "texts": {
-                    "option": "Add the Rally Die to the roll",
-                    "name": "{source}",
-                    "applied": "{source} - {label}"
+                    "option": "Test option",
+                    "name": "Test name {source}",
+                    "applied": "Test applied {source} {label}"
                   },
                   "presentation": {
                     "mergeRollModifier": true,
@@ -1197,18 +1187,18 @@
     "expected": {
       "ACTOR": {
         "effects": [
-          "Rally Die"
+          "Test Rally Die"
         ]
       },
       "ALLY": {
         "effects": [
-          "Rally Die"
+          "Test Rally Die"
         ]
       }
     }
   },
   {
-    "name": "Eye of the Storm on an ally leaves the other ally",
+    "name": "an exclusive effect on an ally leaves the other ally",
     "start": {
       "ACTOR": {
         "name": "Caster",
@@ -1237,18 +1227,16 @@
         "effects": [],
         "features": [
           {
-            "name": "Eye of the Storm",
-            "text": "**Spend 2 Hope** to grant you or an ally within Melee range a **+1** bonus to Evasion until you take Severe damage or you use this feature again.",
-            "source": "Skykin",
+            "name": "Test Storm Eye",
+            "text": "Spend 2 Hope: a character gets +1 Evasion until you take Severe damage or use this again.",
+            "source": "Test Party Ancestry",
             "automation": {
               "rules": [
                 {
                   "id": "action-use",
-                  "label": "Eye of the Storm",
+                  "label": "Test Storm Eye",
                   "trigger": {
-                    "type": "action",
-                    "timing": "action",
-                    "visibility": "sheet"
+                    "type": "action"
                   },
                   "steps": [
                     {
@@ -1260,7 +1248,7 @@
                     },
                     {
                       "type": "selectTargets",
-                      "prompt": "Choose a character",
+                      "prompt": "Test prompt",
                       "from": "connectedParty",
                       "includeSelf": true,
                       "min": 1,
@@ -1278,12 +1266,12 @@
                         {
                           "type": "applyEffect",
                           "effect": {
-                            "key": "Eye of the Storm",
-                            "name": "Eye of the Storm",
+                            "key": "Test Storm Eye",
+                            "name": "Test Storm Eye",
                             "kind": "buff",
                             "duration": "manual",
                             "stacking": "replaceSourceEverywhere",
-                            "text": "+1 Evasion until the caster takes Severe damage or casts Eye of the Storm again.",
+                            "text": "Test text",
                             "ends": [
                               {
                                 "event": "damage.after",
@@ -1319,10 +1307,10 @@
                     }
                   ],
                   "texts": {
-                    "button": "Eye of the Storm",
-                    "chatButton": "Eye of the Storm",
-                    "roll": "Eye of the Storm",
-                    "reportTitle": "Skykin - Eye of the Storm"
+                    "button": "Test Storm Eye",
+                    "chatButton": "Test Storm Eye",
+                    "roll": "Test Storm Eye",
+                    "reportTitle": "Test reportTitle"
                   }
                 }
               ]
@@ -1386,9 +1374,9 @@
         "permanentHp": 0,
         "effects": [
           {
-            "id": "old-eye",
-            "name": "Eye of the Storm",
-            "key": "Eye of the Storm",
+            "id": "old-storm",
+            "name": "Test Storm Eye",
+            "key": "Test Storm Eye",
             "kind": "buff",
             "until": "manual",
             "sourceKey": "feat-1",
@@ -1402,14 +1390,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "feat-1",
-        "name": "Eye of the Storm"
+        "name": "Test Storm Eye"
       },
       "rule": "action-use",
       "sources": {
         "feat-1": {
           "expected": null,
           "kind": "feature",
-          "name": "Eye of the Storm"
+          "name": "Test Storm Eye"
         }
       },
       "operations": [
@@ -1431,12 +1419,12 @@
           "id": "k8-effect-0",
           "source": "feat-1",
           "effect": {
-            "key": "Eye of the Storm",
-            "name": "Eye of the Storm",
+            "key": "Test Storm Eye",
+            "name": "Test Storm Eye",
             "kind": "buff",
             "duration": "manual",
             "stacking": "replaceSourceEverywhere",
-            "text": "+1 Evasion until the caster takes Severe damage or casts Eye of the Storm again.",
+            "text": "Test text",
             "ends": [
               {
                 "event": "damage.after",
@@ -1474,7 +1462,7 @@
       },
       "ALLY": {
         "effects": [
-          "Eye of the Storm"
+          "Test Storm Eye"
         ]
       },
       "OTHER": {
@@ -1483,7 +1471,7 @@
     }
   },
   {
-    "name": "Wall Walk on an NPC token",
+    "name": "an effect on an NPC token",
     "start": {
       "ACTOR": {
         "name": "Caster",
@@ -1513,21 +1501,19 @@
         "features": [],
         "loadout": [
           {
-            "name": "Wall Walk",
+            "name": "Test Any Actor Effect",
             "domain": "Arcana",
             "level": 1,
             "type": "Spell",
             "recall": 1,
-            "text": "**Spend a Hope** to allow a creature you can touch to climb on walls and ceilings as easily as walking on the ground. This lasts until the end of the scene or you cast Wall Walk again.",
+            "text": "Spend a Hope: any character or token gets the effect until the scene ends or you cast this again.",
             "automation": {
               "rules": [
                 {
                   "id": "action-use",
-                  "label": "Wall Walk",
+                  "label": "Test Any Actor Effect",
                   "trigger": {
-                    "type": "action",
-                    "timing": "action",
-                    "visibility": "sheet"
+                    "type": "action"
                   },
                   "steps": [
                     {
@@ -1539,7 +1525,7 @@
                     },
                     {
                       "type": "selectTargets",
-                      "prompt": "Choose a character",
+                      "prompt": "Test prompt",
                       "from": "anyActor",
                       "includeSelf": true,
                       "min": 1,
@@ -1557,12 +1543,12 @@
                         {
                           "type": "applyEffect",
                           "effect": {
-                            "key": "Wall Walk",
-                            "name": "Wall Walk",
+                            "key": "Test Any Actor Effect",
+                            "name": "Test Any Actor Effect",
                             "kind": "buff",
                             "duration": "scene",
                             "stacking": "replaceSourceEverywhere",
-                            "text": "Climb walls and ceilings as easily as walking. Ends at scene end or when this caster casts Wall Walk again."
+                            "text": "Test text"
                           },
                           "target": {
                             "expr": "locals.target"
@@ -1572,10 +1558,10 @@
                     }
                   ],
                   "texts": {
-                    "button": "Wall Walk",
-                    "chatButton": "Wall Walk",
-                    "roll": "Wall Walk",
-                    "reportTitle": "Wall Walk"
+                    "button": "Test Any Actor Effect",
+                    "chatButton": "Test Any Actor Effect",
+                    "roll": "Test Any Actor Effect",
+                    "reportTitle": "Test Any Actor Effect"
                   }
                 }
               ]
@@ -1592,14 +1578,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "card-1",
-        "name": "Wall Walk"
+        "name": "Test Any Actor Effect"
       },
       "rule": "action-use",
       "sources": {
         "card-1": {
           "expected": null,
           "kind": "card",
-          "name": "Wall Walk"
+          "name": "Test Any Actor Effect"
         }
       },
       "operations": [
@@ -1621,12 +1607,12 @@
           "id": "k8-effect-0",
           "source": "card-1",
           "effect": {
-            "key": "Wall Walk",
-            "name": "Wall Walk",
+            "key": "Test Any Actor Effect",
+            "name": "Test Any Actor Effect",
             "kind": "buff",
             "duration": "scene",
             "stacking": "replaceSourceEverywhere",
-            "text": "Climb walls and ceilings as easily as walking. Ends at scene end or when this caster casts Wall Walk again."
+            "text": "Test text"
           },
           "params": {}
         }
@@ -1638,13 +1624,13 @@
       },
       "NPC": {
         "effects": [
-          "Wall Walk"
+          "Test Any Actor Effect"
         ]
       }
     }
   },
   {
-    "name": "Tava's Armor replaces another caster's on the ally",
+    "name": "a unique effect replaces another caster's on the ally",
     "start": {
       "ACTOR": {
         "name": "Caster",
@@ -1674,117 +1660,119 @@
         "features": [],
         "loadout": [
           {
-            "name": "Book of Ava",
-            "domain": "Codex",
-            "level": 1,
-            "type": "Grimoire",
+            "name": "Test Party Armor Aura",
+            "domain": "Splendor",
+            "level": 8,
+            "type": "Spell",
             "recall": 2,
-            "text": "***Power Push:*** Make a **Spellcast Roll** against a target within Melee range. On a success, they’re knocked back to Far range and take **d10+2** magic damage using your Proficiency.\n\n***Tava’s Armor:*** **Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again.\n\n***Ice Spike:*** Make a **Spellcast Roll (12)** to summon a large ice spike within Far range. If you use it as a weapon, make the Spellcast Roll against the target’s Difficulty instead. On a success, deal **d6** physical damage using your Proficiency.",
-            "spells": [
-              {
-                "name": "Tava’s Armor",
-                "text": "**Spend a Hope** to give a target you can touch a +1 bonus to their Armor Score until their next rest or you cast Tava’s Armor again.",
-                "automation": {
-                  "rules": [
+            "text": "Mark a Stress: a character reduces severity by one more threshold when marking armor, until it prevents all HP marking or you cast this again.",
+            "automation": {
+              "rules": [
+                {
+                  "id": "action-use",
+                  "label": "Test Party Armor Aura",
+                  "trigger": {
+                    "type": "action"
+                  },
+                  "steps": [
                     {
-                      "id": "action-armor",
-                      "label": "Tava's Armor",
-                      "trigger": {
-                        "type": "action",
-                        "timing": "action",
-                        "visibility": "sheet"
+                      "type": "spend",
+                      "resource": {
+                        "track": "stress"
                       },
+                      "amount": 1
+                    },
+                    {
+                      "type": "selectTargets",
+                      "prompt": "Test prompt",
+                      "from": "anyActor",
+                      "includeSelf": true,
+                      "min": 1,
+                      "max": 1,
+                      "as": "targets"
+                    },
+                    {
+                      "type": "forEach",
+                      "collection": {
+                        "expr": "results.targets"
+                      },
+                      "item": "target",
+                      "maxIterations": 1,
                       "steps": [
                         {
-                          "type": "spend",
-                          "resource": {
-                            "track": "hope"
-                          },
-                          "amount": 1
+                          "type": "removeEffect",
+                          "key": "Test Party Armor Aura",
+                          "target": {
+                            "expr": "locals.target"
+                          }
                         },
                         {
-                          "type": "let",
-                          "as": "reportAmount",
-                          "value": 0
-                        },
-                        {
-                          "type": "selectTargets",
-                          "prompt": "Choose a character",
-                          "from": "anyActor",
-                          "includeSelf": true,
-                          "min": 1,
-                          "max": 1,
-                          "as": "targets"
-                        },
-                        {
-                          "type": "forEach",
-                          "collection": {
-                            "expr": "results.targets"
-                          },
-                          "item": "target",
-                          "maxIterations": 1,
-                          "steps": [
-                            {
-                              "type": "removeEffect",
-                              "key": "Tava's Armor",
-                              "target": {
-                                "expr": "locals.target"
-                              }
-                            },
-                            {
-                              "type": "applyEffect",
-                              "effect": {
-                                "key": "Tava's Armor",
-                                "name": "Tava's Armor",
-                                "kind": "buff",
-                                "duration": "rest",
-                                "stacking": "replaceSourceEverywhere",
-                                "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
-                                "automation": {
-                                  "rules": [
+                          "type": "applyEffect",
+                          "effect": {
+                            "key": "Test Party Armor Aura",
+                            "name": "Test Party Armor Aura",
+                            "kind": "buff",
+                            "duration": "manual",
+                            "stacking": "replaceSourceEverywhere",
+                            "text": "Test text",
+                            "automation": {
+                              "rules": [
+                                {
+                                  "id": "mitigation-aura",
+                                  "trigger": {
+                                    "type": "event",
+                                    "event": "damage.before",
+                                    "activation": "automatic"
+                                  },
+                                  "label": "Test Party Armor Aura",
+                                  "steps": [
                                     {
-                                      "id": "modifiers-0",
-                                      "trigger": {
-                                        "type": "passive"
+                                      "type": "damageGate",
+                                      "gate": "armorMarked"
+                                    },
+                                    {
+                                      "type": "adjustDamage",
+                                      "operation": "armorSeverity",
+                                      "amount": 1
+                                    },
+                                    {
+                                      "type": "branch",
+                                      "condition": {
+                                        "expr": "event.damage.markedHp == 0 && event.damage.markedHpWithout > 0"
                                       },
-                                      "steps": [
+                                      "then": [
                                         {
-                                          "type": "modify",
-                                          "stat": "armorScore",
-                                          "value": 1
+                                          "type": "removeEffect",
+                                          "key": "Test Party Armor Aura"
                                         }
                                       ]
                                     }
-                                  ]
+                                  ],
+                                  "description": "Test description",
+                                  "texts": {
+                                    "option": "Test option",
+                                    "name": "Test Party Armor Aura"
+                                  }
                                 }
-                              },
-                              "target": {
-                                "expr": "locals.target"
-                              }
+                              ]
                             }
-                          ]
-                        },
-                        {
-                          "type": "report",
-                          "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
-                          "values": {
-                            "amount": {
-                              "expr": "max(0, results.reportAmount)"
-                            }
+                          },
+                          "target": {
+                            "expr": "locals.target"
                           }
                         }
-                      ],
-                      "texts": {
-                        "button": "Tava's Armor",
-                        "chatButton": "Tava's Armor",
-                        "roll": "Tava's Armor",
-                        "reportTitle": "{source} - Tava's Armor"
-                      }
+                      ]
                     }
-                  ]
+                  ],
+                  "texts": {
+                    "button": "Test Party Armor Aura",
+                    "chatButton": "Test Party Armor Aura",
+                    "roll": "Test Party Armor Aura",
+                    "reportTitle": "Test Party Armor Aura"
+                  }
                 }
-              }
-            ],
+              ]
+            },
             "instanceId": "card-1"
           }
         ],
@@ -1817,11 +1805,11 @@
         "permanentHp": 0,
         "effects": [
           {
-            "id": "their-armor",
-            "name": "Tava's Armor",
-            "key": "Tava's Armor",
+            "id": "their-aura",
+            "name": "Test Party Armor Aura",
+            "key": "Test Party Armor Aura",
             "kind": "buff",
-            "until": "rest",
+            "until": "manual",
             "sourceKey": "card-9",
             "sourceActorId": "OTHER"
           }
@@ -1832,15 +1820,15 @@
       "version": 1,
       "actorId": "ACTOR",
       "source": {
-        "key": "card-1/spell:Tava’s Armor",
-        "name": "Tava’s Armor"
+        "key": "card-1",
+        "name": "Test Party Armor Aura"
       },
-      "rule": "action-armor",
+      "rule": "action-use",
       "sources": {
-        "card-1/spell:Tava’s Armor": {
+        "card-1": {
           "expected": null,
-          "kind": "spell",
-          "name": "Tava’s Armor"
+          "kind": "card",
+          "name": "Test Party Armor Aura"
         }
       },
       "operations": [
@@ -1849,66 +1837,82 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "track": "hope"
+              "track": "stress"
             }
           },
           "amount": 1,
-          "before": 2,
+          "before": 0,
           "after": 1
         },
         {
           "type": "removeEffect",
           "holder": "ALLY",
-          "id": "their-armor",
-          "key": "Tava's Armor",
+          "id": "their-aura",
+          "key": "Test Party Armor Aura",
           "reason": "removed"
         },
         {
           "type": "applyEffect",
           "holder": "ALLY",
           "id": "k8-effect-0",
-          "source": "card-1/spell:Tava’s Armor",
+          "source": "card-1",
           "effect": {
-            "key": "Tava's Armor",
-            "name": "Tava's Armor",
+            "key": "Test Party Armor Aura",
+            "name": "Test Party Armor Aura",
             "kind": "buff",
-            "duration": "rest",
+            "duration": "manual",
             "stacking": "replaceSourceEverywhere",
-            "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again.",
+            "text": "Test text",
             "automation": {
               "rules": [
                 {
-                  "id": "modifiers-0",
+                  "id": "mitigation-aura",
                   "trigger": {
-                    "type": "passive"
+                    "type": "event",
+                    "event": "damage.before",
+                    "activation": "automatic"
                   },
+                  "label": "Test Party Armor Aura",
                   "steps": [
                     {
-                      "type": "modify",
-                      "stat": "armorScore",
-                      "value": 1
+                      "type": "damageGate",
+                      "gate": "armorMarked"
+                    },
+                    {
+                      "type": "adjustDamage",
+                      "operation": "armorSeverity",
+                      "amount": 1
+                    },
+                    {
+                      "type": "branch",
+                      "condition": {
+                        "expr": "event.damage.markedHp == 0 && event.damage.markedHpWithout > 0"
+                      },
+                      "then": [
+                        {
+                          "type": "removeEffect",
+                          "key": "Test Party Armor Aura"
+                        }
+                      ]
                     }
-                  ]
+                  ],
+                  "description": "Test description",
+                  "texts": {
+                    "option": "Test option",
+                    "name": "Test Party Armor Aura"
+                  }
                 }
               ]
             }
           },
           "params": {}
-        },
-        {
-          "type": "report",
-          "source": "card-1/spell:Tava’s Armor",
-          "text": "The chosen actor gains +1 Armor Score until their next rest or this card is cast on them again."
         }
       ]
     },
     "expected": {
-      "ACTOR": {
-        "hope": 1
-      },
       "ALLY": {
         "effects": [
-          "Tava's Armor"
+          "Test Party Armor Aura"
         ]
       }
     }

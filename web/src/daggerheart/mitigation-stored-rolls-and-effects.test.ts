@@ -1,7 +1,6 @@
-// Stored rolls and effect-coupled mitigation options of automation sources. The option fields (FIXTURES.fields) and the catalog
-// sources that use them (FIXTURES.catalog) are resolved through their `damage.before` rules over randomized damage, sheets, held
-// effects, dice and selections: the arithmetic, the dice the dialog rolls and shows, blockers, costs, the applied, stored and ended
-// effects, pools and the report are pinned as a digest of the outcomes (DIGEST). The host half is MitigationRulesTest (the host
+// Stored rolls and effect-coupled mitigation options of automation sources. The option fields (FIXTURES.fields) are resolved
+// through their `damage.before` rules over randomized damage, sheets, held effects, dice and selections: the arithmetic, the dice
+// the dialog rolls and shows, blockers, costs, the applied, stored and ended effects, pools and the report are pinned as a digest of the outcomes (DIGEST). The host half is MitigationRulesTest (the host
 // reads none of these fields).
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -20,14 +19,14 @@ import FIXTURES from '../test-support/fixtures/daggerheart/mitigation-stored-rol
 const copy = (automation: unknown) => structuredClone(automation) as Automation;
 
 /**
- * Every stored-roll and effect-coupled option field, in combinations resolved in different stages: an option that needs the Shell
- * effect, one applying Form unless held, one ending Contacts, dice with success counts, a stored-damage pool with a follow-up roll,
+ * Every stored-roll and effect-coupled option field, in combinations resolved in different stages: an option that needs the Husk
+ * effect, one applying Form unless held, one ending Allies, dice with success counts, a stored-damage pool with a follow-up roll,
  * a Cracked debuff, dice ending Form and dice counts read from the quantity and the HP.
  */
 const FIELDS = FIXTURES.fields;
 
 /** The names the options above require, exclude, apply or end, held at random before the damage. */
-const HELD = ['Shell', 'Form', 'Contacts', 'Cracked'];
+const HELD = ['Husk', 'Form', 'Allies', 'Cracked'];
 
 function random(seed: number) {
   let state = seed >>> 0;
@@ -139,16 +138,12 @@ function compare(name: string, v2: unknown, category: Category, seed: number, ru
 }
 
 /** The effect the Psychic option applies. */
-const RESIDUE = [{ name: 'Psychic Residue', kind: 'debuff', until: 'manual', text: 'Disadvantage.', source: 'Charm' }];
+const RESIDUE = [{ name: 'Test Residue', kind: 'debuff', until: 'manual', text: 'Disadvantage.', source: 'Charm' }];
 const digest = (outcomes: unknown[]) => createHash('sha256').update(JSON.stringify(outcomes)).digest('hex');
 /** The digests of the outcomes. */
 const DIGEST = {
-  fields: '49ff518829a07ffa51895afc010816e174ee5b32d780452e18ae3f3ea5493368',
-  catalog: 'd884bcc3db1f25881916ea2ac2b1375e2b8b9df95e0db6975ba785b5cda66ee1',
+  fields: 'c312c4333be87abb21eed21e9b251fbe850ad1a205807a6a2223f083dd38fc52',
 };
-
-/** Catalog sources with a stored-roll or effect-coupled option, with the effects they name (held at random). */
-const catalogSources = () => FIXTURES.catalog as Array<{ name: string; category: Category; automation: unknown; held: string[] }>;
 
 describe('stored rolls and effect-coupled mitigation options', () => {
   it('resolves every option field over randomized damage, sheets, held effects and dice', () => {
@@ -157,20 +152,8 @@ describe('stored rolls and effect-coupled mitigation options', () => {
     expect(digest(outcomes)).toBe(DIGEST.fields);
   }, 120_000);
 
-  it('resolves every catalog option with these fields', () => {
-    const sources = catalogSources();
-    // Galapa, Harrowbone, Circle-Forged Dreadplate, Resonant Harness, Primal Origin, Syndicate, Shrug It Off, Lightning Scarab,
-    // Witherroot Charm and the Werewolf.
-    expect(sources.length).toBeGreaterThanOrEqual(10);
-    const outcomes: unknown[] = [];
-    sources.forEach(({ name, automation, category, held }, i) => {
-      expect(compare(name, automation, category, 100 + i, 30, held, outcomes), name).toBeGreaterThan(0);
-    });
-    expect(digest(outcomes)).toBe(DIGEST.catalog);
-  }, 120_000);
-
   it('offers an applied effect\'s roll options on the next roll', async () => {
-    // Witherroot Charm's Psychic Residue: disadvantage on Presence Reaction Rolls.
+    // A Psychic option applies a residue: disadvantage on Presence Reaction Rolls.
     const c2 = sheet('Charm', copy(FIXTURES.residue), random(5), 'feature', []);
     const [option] = availableMitigations(c2);
     const r = computeDamage(c2, [option], { damage: 9, type: 'magic', armor: false, selected: new Set([option.id]) }, () => 1);
@@ -179,11 +162,11 @@ describe('stored rolls and effect-coupled mitigation options', () => {
     expect(runnable(c2)).toEqual([]);
     // The residue's option is offered on the Presence reaction only.
     for (const tags of [['reaction', 'trait:Presence'], ['action', 'trait:Presence']]) {
-      const expected = tags.includes('reaction') ? ['Psychic Residue'] : [];
+      const expected = tags.includes('reaction') ? ['Test Residue'] : [];
       const event = sheetRollEvent(c2, { tags });
       const { sources } = sheetSources(c2);
       const views = (await rollOptionViews(sheetContext(c2, { sources }), sources, event.roll, event.meta, () => ({ actor: c2.name })))
-        .filter(view => view.name === 'Psychic Residue').map(view => view.text);
+        .filter(view => view.name === 'Test Residue').map(view => view.text);
       expect(views, tags.join()).toEqual(expected);
       expect(expected.length, tags.join()).toBe(tags.includes('reaction') ? 1 : 0);
     }
@@ -208,9 +191,9 @@ describe('stored rolls and effect-coupled mitigation options', () => {
   it('keeps a DM-managed or permanent effect an ended effect names (the host refuses a player save that removes either)', () => {
     const v2 = copy(FIXTURES.backup);
     const c = sheet('Backup', v2, random(21), 'feature', []);
-    c.effects.push({ id: 'dm', name: 'Contacts', kind: 'buff', until: 'manual', dmManaged: true } as never,
-      { id: 'kept', name: 'Contacts', kind: 'buff', until: 'permanent' } as never,
-      { id: 'own', name: 'Contacts', kind: 'buff', until: 'manual' } as never);
+    c.effects.push({ id: 'dm', name: 'Allies', kind: 'buff', until: 'manual', dmManaged: true } as never,
+      { id: 'kept', name: 'Allies', kind: 'buff', until: 'permanent' } as never,
+      { id: 'own', name: 'Allies', kind: 'buff', until: 'manual' } as never);
     const [option] = availableMitigations(c);
     const r = computeDamage(c, [option], { damage: 5, type: 'physical', armor: false, selected: new Set() }, () => 1);
     expect(applyDamage(c, r, 'physical', () => 1)).toBeTruthy();

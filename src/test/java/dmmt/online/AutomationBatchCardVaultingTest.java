@@ -19,14 +19,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The host side of card vaulting ({@code moveCard}). The batches the browser runtime builds for Channel Raw Power, the Codex swap,
- * Counterspell's vaulting and the Vitality card, pinned by the browser test {@code j4-card-vaulting.test.ts} in
- * {@code j4-card-batches.json}, apply on the host and leave the cards where each scenario's {@code expected} says. Vitality
- * also leaves its slots, totals and recorded effect as {@link #VITALITY} lists them.
+ * The host side of card vaulting ({@code moveCard}). The batches the browser runtime builds for the test catalog's vaulting sources
+ * (Test Card Offering vaults a chosen card, Test Vault Swap Card swaps itself with a vault card, Test Self Vault Card vaults itself
+ * after a roll, Test Chosen Grants Card grants two chosen permanent benefits and vaults itself for good), pinned by the browser test
+ * {@code card-vaulting.test.ts} in {@code j4-card-batches.json}, apply on the host and leave the cards where each scenario's
+ * {@code expected} says. The chosen grants also leave their slots, totals and recorded effect as {@link #GRANTS} lists them.
  */
 class AutomationBatchCardVaultingTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/j4-card-batches.json");
+    private static final String GRANTS_CARD = "Test Chosen Grants Card";
 
     private static JsonNode scenario(int index) throws Exception {
         return MAPPER.readTree(MAPPER.readTree(FIXTURE.toFile()).get(index).toString().replace("ACTOR", "pc-1"));
@@ -72,24 +74,22 @@ class AutomationBatchCardVaultingTest {
     }
 
     /**
-     * What the Vitality scenarios (3 and 4 of the fixture, both starting with 6 of 12 HP and Stress slots) leave: the HP and
+     * What the chosen-grants scenarios (3 and 4 of the fixture, both starting with 6 of 12 HP and Stress slots) leave: the HP and
      * Stress {slots, total}, the {slots, total} each track's grant records, the effect's text and its number of passive rules
      * (the +2 thresholds).
      */
-    private record VitalityResult(int[] hp, int[] stress, int[] hpRecord, int[] stressRecord, String text, int rules) { }
+    private record GrantsResult(int[] hp, int[] stress, int[] hpRecord, int[] stressRecord, String text, int rules) { }
 
-    private static final Map<Integer, VitalityResult> VITALITY = Map.of(
-            3, new VitalityResult(new int[] {7, 12}, new int[] {7, 12}, new int[] {1, 0}, new int[] {1, 0},
-                    "Permanent benefits: +1 HP slot, +1 Stress slot. Removable only in sheet edit mode; removal reverses these benefits.", 0),
-            4, new VitalityResult(new int[] {6, 12}, new int[] {7, 12}, new int[] {0, 0}, new int[] {1, 0},
-                    "Permanent benefits: +1 Stress slot, +2 to both damage thresholds. Removable only in sheet edit mode; removal reverses these benefits.", 1));
+    private static final Map<Integer, GrantsResult> GRANTS = Map.of(
+            3, new GrantsResult(new int[] {7, 12}, new int[] {7, 12}, new int[] {1, 0}, new int[] {1, 0}, "Test: +1 HP slot, +1 Stress slot.", 0),
+            4, new GrantsResult(new int[] {6, 12}, new int[] {7, 12}, new int[] {0, 0}, new int[] {1, 0}, "Test: +1 Stress slot, +2 thresholds.", 1));
 
     @Test
-    void vitalityLeavesTheSlotsTheEffectAndTheCardWhereTheyBelong() throws Exception {
+    void chosenGrantsLeaveTheSlotsTheEffectAndTheCardWhereTheyBelong() throws Exception {
         for (int i = 3; i < 5; i++) {
             for (boolean testing : new boolean[] {false, true}) {
                 JsonNode scenario = scenario(i);
-                VitalityResult expected = VITALITY.get(i);
+                GrantsResult expected = GRANTS.get(i);
                 String name = scenario.path("name").asText() + (testing ? " (testing)" : "");
                 ObjectNode sheet = Sheets.copy(scenario.path("start"));
                 sheet.put("testingCharacter", testing);
@@ -102,10 +102,10 @@ class AutomationBatchCardVaultingTest {
                     assertEquals(tracks.get(track)[1], sheet.path(track).path("total").asInt(), name + ": " + track + " total");
                 }
                 // A testing character's fixed loadout keeps the card; any other character vaults it.
-                assertEquals(testing ? List.of("Alpha", "Vitality") : List.of("Alpha"), names(sheet.path("loadout")), name + ": loadout");
-                assertEquals(testing ? List.of() : List.of("Vitality"), names(sheet.path("vault")), name + ": vault");
+                assertEquals(testing ? List.of("Alpha", GRANTS_CARD) : List.of("Alpha"), names(sheet.path("loadout")), name + ": loadout");
+                assertEquals(testing ? List.of() : List.of(GRANTS_CARD), names(sheet.path("vault")), name + ": vault");
                 JsonNode kept = testing ? sheet.path("loadout").path(1) : sheet.path("vault").path(0);
-                assertEquals("Vitality", kept.path("name").asText(), name);
+                assertEquals(GRANTS_CARD, kept.path("name").asText(), name);
                 assertTrue(kept.path("permanentlyVaulted").asBoolean(), name + ": permanently vaulted");
                 // The effect records what edit-mode removal reverses: the slots granted and the totals they raised.
                 JsonNode effect = sheet.path("effects").get(0);
@@ -119,12 +119,12 @@ class AutomationBatchCardVaultingTest {
                 }
                 assertEquals(expected.text(), effect.path("text").asText(), name + ": the effect's text");
                 assertEquals(expected.rules(), effect.path("automation").path("rules").size(), name + ": the thresholds modifier");
-                // Hydrating and saving the sheet again (migrateVitality and the Vitality save check) adds and changes nothing.
+                // Hydrating and saving the sheet again (the host's Vitality migration and save check) adds and changes nothing.
                 assertFalse(sheet.has("vitalityBenefits"), name + ": the batch leaves no saved benefits to migrate");
                 ObjectNode saved = sheet.deepCopy();
                 SpecialCardActions.preserveSave(saved, sheet, testing, true);
                 SpecialCardActions.migrateVitality(sheet);
-                assertEquals(1, sheet.path("effects").size(), name + ": one Vitality effect after hydration");
+                assertEquals(1, sheet.path("effects").size(), name + ": one effect after hydration");
                 assertEquals(sheet.path("effects"), saved.path("effects"), name + ": the save keeps the effect");
             }
         }
@@ -166,12 +166,12 @@ class AutomationBatchCardVaultingTest {
         ArrayNode loadout = sheet.putArray("loadout");
         loadout.addObject().put("instanceId", "a1").put("name", "Alpha");
         ObjectNode row = loadout.addObject().put("instanceId", "cc1").put("name", "Mimic");
-        row.putObject("borrowedCard").put("sourceActorId", "pc-2").putObject("card").put("name", "Counterspell");
+        row.putObject("borrowedCard").put("sourceActorId", "pc-2").putObject("card").put("name", "Test Self Vault Card");
         sheet.putArray("vault");
         sheet.putArray("effects");
-        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "pc-1").put("rule", "trigger-stop").put("label", "Counterspell");
-        request.putObject("source").put("key", "cc1/borrowed").put("name", "Counterspell");
-        request.putObject("sources").putObject("cc1/borrowed").putNull("expected").put("kind", "borrowed").put("name", "Counterspell");
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "pc-1").put("rule", "trigger-stop").put("label", "Test Self Vault Card");
+        request.putObject("source").put("key", "cc1/borrowed").put("name", "Test Self Vault Card");
+        request.putObject("sources").putObject("cc1/borrowed").putNull("expected").put("kind", "borrowed").put("name", "Test Self Vault Card");
         request.putArray("operations").addObject().put("type", "moveCard").put("source", "cc1/borrowed").put("operation", "vault")
                 .put("card", "Mimic").put("at", 1).put("own", true);
         AutomationBatch.apply(request, "pc-1", sheets(sheet), 0);

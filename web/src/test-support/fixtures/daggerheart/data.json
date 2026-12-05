@@ -16,7 +16,7 @@
    }
   ]
  },
- "Full Plate": {
+ "Test Heavy Plate": {
   "rules": [
    {
     "id": "modifiers-0",
@@ -71,7 +71,7 @@
    }
   ]
  },
- "Shortbow - Accurate": {
+ "Test Bow - Accurate": {
   "rules": [
    {
     "id": "modifiers-0",
@@ -89,7 +89,7 @@
      }
     ],
     "texts": {
-     "applied": "Shortbow - Accurate"
+     "applied": "Test Bow - Accurate"
     }
    }
   ]
@@ -129,9 +129,9 @@
   "id": "blessing",
   "until": "manual"
  },
- "Proficiency Potion effect": {
-  "key": "Proficiency Potion",
-  "name": "Proficiency Potion",
+ "Test Proficiency Draught effect": {
+  "key": "Test Proficiency Draught",
+  "name": "Test Proficiency Draught",
   "kind": "buff",
   "stacking": "replaceKey",
   "automation": {

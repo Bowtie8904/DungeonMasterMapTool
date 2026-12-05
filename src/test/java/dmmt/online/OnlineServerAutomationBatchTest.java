@@ -325,7 +325,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
     }
 
     /**
-     * End to end: Endless Charisma and Support Tank (shared fixture roll-claims-parity.json, also read by g2b-parity.test.ts)
+     * End to end: the fictional reroll rules of roll-claims-parity.json (a self pair in one claim group, an ally pair)
      * claim the roll in chat through the automation batch, in the roll's featureUses. The claims persist with the
      * roll and reach every client, a second rule of the claim group, a repeated or duplicate batch and a batch after a reconnect
      * are rejected unchanged, and an ally rule applies to another character's roll only. The roll carries its host-derived identity.
@@ -336,12 +336,12 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
         campaign.getActors().add(Campaign.Actor.builder().id("hero").name("Hero").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("friend").name("Friend").ownerId(playerId()).build());
         ObjectNode hero = communitySheet(COMMUNITY);
-        hero.putArray("loadout").add(claimsCard("Endless Charisma", "charisma", fixture.path("endlessCharisma").path("automation")));
+        hero.putArray("loadout").add(claimsCard("Test Self Reroll", "charisma", fixture.path("endlessCharisma").path("automation")));
         hero.putArray("activeWeapons").addObject().put("name", "Blade").put("slot", "Primary").put("range", "Melee").put("damageType", "phy")
                 .put("instanceId", "blade");
         store.saveSheet(campaign.getId(), "hero", hero.toString());
         ObjectNode friend = communitySheet(COMMUNITY);
-        friend.putArray("loadout").add(claimsCard("Support Tank", "tank", fixture.path("supportTank").path("automation")));
+        friend.putArray("loadout").add(claimsCard("Test Ally Reroll", "tank", fixture.path("supportTank").path("automation")));
         store.saveSheet(campaign.getId(), "friend", friend.toString());
         compendiumDir = null;
         String cookie = cookie();
@@ -356,7 +356,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
             assertEquals("{\"weapon\":{\"name\":\"Blade\",\"range\":\"Melee\",\"damageType\":\"phy\",\"own\":true,\"slot\":\"primary\",\"source\":\"blade\"}}",
                     roll.path("rollIdentity").toString());
 
-            ObjectNode hope = claimsBatch("hero", "charisma", "Endless Charisma", "trigger-hope", roll, 5, 1, "hope");
+            ObjectNode hope = claimsBatch("hero", "charisma", "Test Self Reroll", "trigger-hope", roll, 5, 1, "hope");
             var applied = automationBatchHttp(cookie, hope);
             assertEquals(200, applied.statusCode(), applied.body());
             JsonNode update = inbox.next("rollUpdate");
@@ -368,12 +368,12 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
             ObjectNode current = (ObjectNode) roll.deepCopy();
             current.set("rolls", update.path("rolls").deepCopy());
             current.set("total", update.path("total").deepCopy());
-            var group = automationBatchHttp(cookie, claimsBatch("hero", "charisma", "Endless Charisma", "trigger-fear", current, 4, 1, "fear"));
+            var group = automationBatchHttp(cookie, claimsBatch("hero", "charisma", "Test Self Reroll", "trigger-fear", current, 4, 1, "fear"));
             assertEquals(409, group.statusCode(), group.body());
             assertTrue(group.body().contains("Another choice from this feature was already used on that roll."), group.body());
             // A duplicate delivery of the applied batch is stale, and a repeat against the current roll is claimed.
             assertEquals(409, automationBatchHttp(cookie, hope).statusCode());
-            var repeat = automationBatchHttp(cookie, claimsBatch("hero", "charisma", "Endless Charisma", "trigger-hope", current, 4, 1, "hope"));
+            var repeat = automationBatchHttp(cookie, claimsBatch("hero", "charisma", "Test Self Reroll", "trigger-hope", current, 4, 1, "hope"));
             assertEquals(409, repeat.statusCode(), repeat.body());
             assertTrue(repeat.body().contains("This feature was already used on that roll."), repeat.body());
             assertEquals(4, MAPPER.readTree(store.loadSheet(campaign.getId(), "hero")).path("hope").path("on").asInt());
@@ -387,10 +387,10 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
             JsonNode stored = savedRoll(store.historyTail(campaign.getId(), 50).stream()
                     .filter(entry -> "roll".equals(entry.path("type").asText()) && "hero".equals(entry.path("actorId").asText())).reduce((a, b) -> b).orElseThrow());
             assertEquals("[\"hero:v2:charisma:trigger-hope\",\"hero:v2:charisma:group:charisma-reroll\"]", stored.path("featureUses").toString());
-            assertEquals(409, automationBatchHttp(cookie, claimsBatch("hero", "charisma", "Endless Charisma", "trigger-fear", stored, 4, 1, "fear")).statusCode());
+            assertEquals(409, automationBatchHttp(cookie, claimsBatch("hero", "charisma", "Test Self Reroll", "trigger-fear", stored, 4, 1, "fear")).statusCode());
 
-            // Support Tank (ally audience) applies to Hero's roll and claims it for Friend, not for Hero.
-            var ally = automationBatchHttp(cookie, claimsBatch("friend", "tank", "Support Tank", "trigger-use", stored, 5, 2, "hope"));
+            // The ally reroll (ally audience) applies to Hero's roll and claims it for Friend, not for Hero.
+            var ally = automationBatchHttp(cookie, claimsBatch("friend", "tank", "Test Ally Reroll", "trigger-use", stored, 5, 2, "hope"));
             assertEquals(200, ally.statusCode(), ally.body());
             JsonNode allyUpdate = reconnected.next("rollUpdate");
             assertTrue(allyUpdate.path("featureUses").toString().contains("\"friend:v2:tank:trigger-use\",\"friend:v2:tank:group:support\""),
@@ -403,13 +403,16 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
                     "contributions":[{"label":"Hope","expression":"1d12"},{"label":"Fear","expression":"1d12"}]}
                     """, true).join();
             JsonNode own = reconnected.next("roll");
-            assertEquals(403, automationBatchHttp(cookie, claimsBatch("friend", "tank", "Support Tank", "trigger-fear", own, 3, 2, "fear")).statusCode());
+            assertEquals(403, automationBatchHttp(cookie, claimsBatch("friend", "tank", "Test Ally Reroll", "trigger-fear", own, 3, 2, "fear")).statusCode());
         } finally { again.abort(); }
     }
 
     // ---- consumables and tokens ----------------------------------------------------------------------------------
 
-    private static final Path G3D_FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/g3d-conversions.json");
+    /** The test layer aura card (layers created by a cast, an effect lasting while a layer is left, a layer roll). */
+    private static final String LAYER_CARD = "Test Layer Aura Card";
+    /** The test jar of portions (a pool spent per portion, the jar used up with the last one). */
+    private static final String JAR = "Test Portion Jar";
 
     private static ObjectNode g3dPlainRoll(int... faces) {
         ObjectNode roll = MAPPER.createObjectNode().put("kind", "plain");
@@ -419,7 +422,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
                 .put("total", java.util.Arrays.stream(faces).sum()).put("hasDuality", false).put("hope", 0).put("fear", 0)
                 .put("critical", false).put("outcome", "").put("successKnown", false).put("success", false).put("difficulty", 0);
         for (int face : faces)
-            roll.withArray("dice").addObject().put("face", face).put("sides", 6).put("kept", true).put("source", "Confusing Aura").put("pool", "dice");
+            roll.withArray("dice").addObject().put("face", face).put("sides", 6).put("kept", true).put("source", LAYER_CARD).put("pool", "dice");
         return roll;
     }
 
@@ -445,59 +448,59 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
     void layerRollCommitsTheRollAndTheLayerChangeAndTheAuraEndsWithItsLastLayer() throws Exception {
         Campaign.Actor actor = Campaign.Actor.builder().id("aura-v2").name("Alice").ownerId(playerId()).build();
         campaign.getActors().add(actor);
-        JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("confusing-aura");
+        JsonNode converted = TestCatalogs.entry("domain-cards", "test-layer-aura-card").path("automation");
         ObjectNode effect = null;
         for (JsonNode rule : converted.path("rules")) if ("trigger-activate".equals(rule.path("id").asText()))
             for (JsonNode step : rule.path("steps")) if ("applyEffect".equals(step.path("type").asText())) effect = step.path("effect").deepCopy();
         effect.put("until", effect.path("duration").asText()).remove("duration");
-        effect.put("id", "aura-1").put("source", "Confusing Aura").put("sourceActorId", actor.getId()).put("sourceKey", "feature-1");
+        effect.put("id", "aura-1").put("source", LAYER_CARD).put("sourceActorId", actor.getId()).put("sourceKey", "feature-1");
         effect.putObject("params");
         ObjectNode sheet = communitySheet(COMMUNITY);
-        // The converted copy stands in for the catalog's.
+        // The embedded automation stands in for the catalog's.
         compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
-        sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Confusing Aura").set("automation", converted.deepCopy());
-        sheet.withObject("/resources").put("aura-layers", 3);
+        sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", LAYER_CARD).set("automation", converted.deepCopy());
+        sheet.withObject("/resources").put("test-layers", 3);
         sheet.putArray("effects").add(effect);
         sheet.putObject("automationState").put("version", 1).putObject("sources").putObject("feature-1")
-                .putObject("source").put("kind", "feature").put("name", "Confusing Aura");
+                .putObject("source").put("kind", "feature").put("name", LAYER_CARD);
         store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
         String cookie = cookie();
 
-        ObjectNode save = g3dBatch(actor.getId(), "feature-1", "Confusing Aura", "feature", "action-defend", sheet);
-        save.withArray("operations").addObject().put("type", "roll").put("label", "Roll Confusing Aura layers")
+        ObjectNode save = g3dBatch(actor.getId(), "feature-1", LAYER_CARD, "feature", "action-defend", sheet);
+        save.withArray("operations").addObject().put("type", "roll").put("label", "Roll the layers")
                 .putObject("roll").set("roll", g3dPlainRoll(1, 5, 2));
-        g3dPool(save, actor.getId(), "aura-layers", "clear", 1, 3, 2);
-        save.putArray("reports").addObject().put("title", "Confusing Aura - Roll Confusing Aura layers")
-                .putArray("lines").add("Attack fails; one layer is destroyed. 2 layers remain.");
+        g3dPool(save, actor.getId(), "test-layers", "clear", 1, 3, 2);
+        save.putArray("reports").addObject().put("title", LAYER_CARD + " - Roll the layers")
+                .putArray("lines").add("Test text: one layer is destroyed, 2 left.");
         HttpResponse<String> saved = automationBatchHttp(cookie, save);
         assertEquals(200, saved.statusCode(), saved.body());
         JsonNode afterSave = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
-        assertEquals(2, afterSave.path("resources").path("aura-layers").asInt());
+        assertEquals(2, afterSave.path("resources").path("test-layers").asInt());
         assertEquals(1, afterSave.path("effects").size(), "a layer is left, so the aura lasts");
         JsonNode message = dmMessages.stream().filter(entry -> "chat".equals(entry.path("type").asText())
-                && entry.path("text").asText().contains("Roll Confusing Aura layers")).findFirst().orElseThrow();
+                && entry.path("text").asText().contains("Roll the layers")).findFirst().orElseThrow();
         assertEquals(8, message.path("automationRolls").get(0).path("roll").path("roll").path("total").asInt());
-        assertTrue(message.path("text").asText().contains("2 layers remain."));
+        assertTrue(message.path("text").asText().contains("2 left."));
 
-        ObjectNode stale = g3dBatch(actor.getId(), "feature-1", "Confusing Aura", "feature", "action-defend", afterSave);
-        g3dPool(stale, actor.getId(), "aura-layers", "clear", 1, 3, 2);
+        ObjectNode stale = g3dBatch(actor.getId(), "feature-1", LAYER_CARD, "feature", "action-defend", afterSave);
+        g3dPool(stale, actor.getId(), "test-layers", "clear", 1, 3, 2);
         assertEquals(409, automationBatchHttp(cookie, stale).statusCode());
-        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("resources").path("aura-layers").asInt());
+        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("resources").path("test-layers").asInt());
 
-        ObjectNode end = g3dBatch(actor.getId(), "feature-1", "Confusing Aura", "feature", "action-defend", afterSave);
-        end.withArray("operations").addObject().put("type", "roll").put("label", "Roll Confusing Aura layers")
+        ObjectNode end = g3dBatch(actor.getId(), "feature-1", LAYER_CARD, "feature", "action-defend", afterSave);
+        end.withArray("operations").addObject().put("type", "roll").put("label", "Roll the layers")
                 .putObject("roll").set("roll", g3dPlainRoll(4, 1));
         ObjectNode clear = end.withArray("operations").addObject().put("type", "change");
-        clear.putObject("resource").putObject("resource").put("actor", actor.getId()).put("pool", "aura-layers");
+        clear.putObject("resource").putObject("resource").put("actor", actor.getId()).put("pool", "test-layers");
         clear.put("operation", "clear").put("requested", 2).put("amount", 2).put("before", 2).put("after", 0);
         assertEquals(200, automationBatchHttp(cookie, end).statusCode());
         JsonNode afterEnd = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
-        assertEquals(0, afterEnd.path("resources").path("aura-layers").asInt());
+        assertEquals(0, afterEnd.path("resources").path("test-layers").asInt());
         assertEquals(0, afterEnd.path("effects").size(), "the host's lifecycle ends the aura with its last layer");
     }
 
     /**
-     * The batches the v2 runtime builds for the converted entries (pinned by the browser test in g3d-batches.json) apply on the host
+     * The batches the v2 runtime builds for the test entries (pinned by the browser test in g3d-batches.json) apply on the host
      * and leave the sheet as the runtime staged it: the pools, the quantity (an emptied jar leaves the sheet) and the effects the
      * lifecycle settles.
      */
@@ -513,7 +516,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
             String name = scenario.path("name").asText();
             JsonNode start = scenario.path("start");
             ObjectNode sheet = communitySheet(COMMUNITY);
-            // The converted copies stand in for the catalog's.
+            // The embedded automation stands in for the catalog's.
             compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
             sheet.set("resources", start.path("resources").deepCopy());
             sheet.set("effects", start.path("effects").deepCopy());
@@ -545,55 +548,55 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
     void portionsRefillThePoolAndUseUpTheJarInOneBatchOnlyWhenThePoolIsEmpty() throws Exception {
         Campaign.Actor actor = Campaign.Actor.builder().id("jam-v2").name("Alice").ownerId(playerId()).build();
         campaign.getActors().add(actor);
-        JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("boomberry-jam");
+        JsonNode converted = TestCatalogs.entry("consumables", "test-portion-jar").path("automation");
         ObjectNode sheet = communitySheet(COMMUNITY);
-        // The converted copy stands in for the catalog's.
+        // The embedded automation stands in for the catalog's.
         compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
-        sheet.putArray("inventory").addObject().put("instanceId", "jam-1").put("name", "Boomberry Jam").put("type", "consumable")
+        sheet.putArray("inventory").addObject().put("instanceId", "jam-1").put("name", JAR).put("type", "consumable")
                 .put("qty", 2).set("automation", converted.deepCopy());
-        sheet.withObject("/resources").put("jam_portions", 2);
+        sheet.withObject("/resources").put("test-portions", 2);
         sheet.putObject("automationState").put("version", 1).putObject("sources").putObject("jam-1")
-                .putObject("source").put("kind", "item").put("name", "Boomberry Jam");
+                .putObject("source").put("kind", "item").put("name", JAR);
         store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
         String cookie = cookie();
-        java.util.function.Function<JsonNode, ObjectNode> eat = current -> g3dBatch(actor.getId(), "jam-1", "Boomberry Jam", "item", "action-eat", current);
+        java.util.function.Function<JsonNode, ObjectNode> eat = current -> g3dBatch(actor.getId(), "jam-1", JAR, "item", "action-eat", current);
 
         // A portion left in the jar after paying: only the portion is spent.
         ObjectNode first = eat.apply(sheet);
-        g3dPool(first, actor.getId(), "jam_portions", "mark", 1, 2, 1);
+        g3dPool(first, actor.getId(), "test-portions", "mark", 1, 2, 1);
         assertEquals(200, automationBatchHttp(cookie, first).statusCode());
         JsonNode afterFirst = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
-        assertEquals(1, afterFirst.path("resources").path("jam_portions").asInt());
+        assertEquals(1, afterFirst.path("resources").path("test-portions").asInt());
         assertEquals(2, afterFirst.path("inventory").get(0).path("qty").asInt());
 
         // The last portion: the refill and the jar's use are part of the same batch, or none of it applies.
         ObjectNode last = eat.apply(afterFirst);
-        g3dPool(last, actor.getId(), "jam_portions", "mark", 1, 1, 0);
-        g3dPool(last, actor.getId(), "jam_portions", "set", 5, 0, 5);
+        g3dPool(last, actor.getId(), "test-portions", "mark", 1, 1, 0);
+        g3dPool(last, actor.getId(), "test-portions", "set", 5, 0, 5);
         last.withArray("operations").addObject().put("type", "consumeItem").put("source", "jam-1").put("amount", 1).put("before", 2).put("after", 1);
         ObjectNode stale = last.deepCopy();
         ((ObjectNode) stale.withArray("operations").get(2)).put("before", 3).put("after", 2);
         assertEquals(409, automationBatchHttp(cookie, stale).statusCode());
         JsonNode untouched = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
-        assertEquals(1, untouched.path("resources").path("jam_portions").asInt());
+        assertEquals(1, untouched.path("resources").path("test-portions").asInt());
         assertEquals(2, untouched.path("inventory").get(0).path("qty").asInt());
         assertEquals(200, automationBatchHttp(cookie, last).statusCode());
         JsonNode afterLast = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
-        assertEquals(5, afterLast.path("resources").path("jam_portions").asInt());
+        assertEquals(5, afterLast.path("resources").path("test-portions").asInt());
         assertEquals(1, afterLast.path("inventory").get(0).path("qty").asInt());
 
         // Throwing the last jar uses it up and leaves the next one's pool full.
-        ObjectNode thrown = g3dBatch(actor.getId(), "jam-1", "Boomberry Jam", "item", "action-throw", afterLast);
-        g3dPool(thrown, actor.getId(), "jam_portions", "set", 5, 5, 5);
+        ObjectNode thrown = g3dBatch(actor.getId(), "jam-1", JAR, "item", "action-throw", afterLast);
+        g3dPool(thrown, actor.getId(), "test-portions", "set", 5, 5, 5);
         thrown.withArray("operations").addObject().put("type", "consumeItem").put("source", "jam-1").put("amount", 1).put("before", 1).put("after", 0);
         assertEquals(200, automationBatchHttp(cookie, thrown).statusCode());
         JsonNode afterThrow = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
-        assertEquals(5, afterThrow.path("resources").path("jam_portions").asInt());
+        assertEquals(5, afterThrow.path("resources").path("test-portions").asInt());
         // An emptied stack leaves the sheet; an action of the used-up jar cannot be committed any more.
         assertEquals(0, afterThrow.path("inventory").size());
         ObjectNode again = eat.apply(afterThrow);
-        g3dPool(again, actor.getId(), "jam_portions", "mark", 1, 5, 4);
+        g3dPool(again, actor.getId(), "test-portions", "mark", 1, 5, 4);
         assertTrue(automationBatchHttp(cookie, again).statusCode() >= 400);
-        assertEquals(5, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("resources").path("jam_portions").asInt());
+        assertEquals(5, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("resources").path("test-portions").asInt());
     }
 }

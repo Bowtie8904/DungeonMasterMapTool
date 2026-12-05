@@ -3,7 +3,7 @@
   "rules": [
    {
     "id": "action-channel",
-    "label": "Channel Fire",
+    "label": "Test Channel Fire",
     "trigger": {
      "type": "action",
      "timing": "action",
@@ -13,8 +13,8 @@
      {
       "type": "applyEffect",
       "effect": {
-       "key": "Channeling: Fire",
-       "name": "Channeling: Fire",
+       "key": "Test Channeling: Fire",
+       "name": "Test Channeling: Fire",
        "kind": "buff",
        "duration": "rest",
        "stacking": "replaceKey",
@@ -23,8 +23,8 @@
      }
     ],
     "texts": {
-     "button": "Channel Fire",
-     "reportTitle": "{source} - Channel Fire"
+     "button": "Test Channel Fire",
+     "reportTitle": "{source} - Test Channel Fire"
     }
    }
   ]

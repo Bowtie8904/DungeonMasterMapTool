@@ -1,0 +1,162 @@
+{
+ "id": "test-class-offering-path-foundation",
+ "name": "Test Class: Offering Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass that vaults a chosen loadout card for a benefit scaled by its level.",
+ "parent": "Test Class",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Test Card Offering",
+   "text": "Once per long rest, vault a card from your loadout: gain Hope equal to its level, or prepare twice its level as spell damage.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Offer a card",
+      "trigger": {
+       "type": "action",
+       "timing": "action",
+       "visibility": "sheet"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "moveCard",
+        "operation": "vault",
+        "prompt": "Test: choose a card to offer.",
+        "as": "card"
+       },
+       {
+        "type": "choose",
+        "prompt": "Test: choose the benefit.",
+        "min": 1,
+        "max": 1,
+        "as": "benefit",
+        "options": [
+         {
+          "id": "hope",
+          "label": "Test Hope"
+         },
+         {
+          "id": "damage",
+          "label": "Test damage"
+         }
+        ]
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.benefit, \"hope\")"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "hope"
+          },
+          "operation": "gain",
+          "amount": {
+           "expr": "results.card.level"
+          }
+         }
+        ],
+        "else": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Offered Power",
+           "name": "Test Offered Power",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Test: {card} (level {level}) adds {bonus} damage.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-damage",
+              "label": "Test offered damage",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": {
+                 "expr": "params.bonus"
+                }
+               },
+               {
+                "type": "removeEffect",
+                "key": "Test Offered Power"
+               }
+              ],
+              "texts": {
+               "option": "Test offered damage",
+               "name": "{source}",
+               "applied": "{source}"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "damage"
+              },
+              "condition": {
+               "expr": "(event.roll.magic)"
+              }
+             }
+            ]
+           },
+           "bindings": {
+            "card": {
+             "expr": "results.card.name"
+            },
+            "level": {
+             "expr": "results.card.level"
+            },
+            "bonus": {
+             "expr": "results.card.level * 2"
+            }
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Offer a card",
+       "reportTitle": "Offer a card"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

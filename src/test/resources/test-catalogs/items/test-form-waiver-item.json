@@ -1,0 +1,25 @@
+{
+ "id": "test-form-waiver-item",
+ "name": "Test Form Waiver Charm",
+ "rarity": "Common",
+ "text": "Taking the Test Swift Form marks no Stress (a formWaiver step).",
+ "automation": {
+  "rules": [
+   {
+    "id": "form-free",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "formWaiver",
+      "group": "test-shape",
+      "forms": [
+       "Test Swift Form"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

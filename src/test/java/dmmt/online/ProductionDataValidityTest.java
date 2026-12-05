@@ -132,6 +132,11 @@ class ProductionDataValidityTest {
         Path file = PRODUCTION.resolve(TextCatalog.FILE);
         assertEquals(List.of(), TextCatalog.problems(MAPPER.readTree(file.toFile()), TextCatalog.KEYS));
         assertDoesNotThrow(() -> TextCatalog.load(PRODUCTION));
-        assertArrayEquals(Files.readAllBytes(file), TextCatalog.shippedBytes(), "the classpath copy (pom.xml resources) is the shipped file");
+        // On the test classpath the test texts shadow the shipped copy (pom.xml testResources); the application's copy is the main
+        // resource.
+        assertArrayEquals(Files.readAllBytes(file), Files.readAllBytes(Path.of("target", "classes", "daggerheart", TextCatalog.FILE)),
+                "the application's copy (pom.xml resources) is the shipped file");
+        assertArrayEquals(Files.readAllBytes(TestCatalogs.ROOT.resolve(TextCatalog.FILE)), TextCatalog.shippedBytes(),
+                "on the test classpath, the shipped texts are the test texts");
     }
 }

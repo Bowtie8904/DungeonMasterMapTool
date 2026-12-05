@@ -1,19 +1,19 @@
 {
   "description": "Task TX3b: the defaults the generators write for missing required texts, identical in the browser (required-texts.ts defaultStepText / defaultRuleText, required-text-defaults.test.ts) and the host (RuleTexts, RequiredTextDefaultsTest). `source` is the source's name (blank: an unnamed source, named by its {source} placeholder). A default taken from the shared texts has `text`: its key and variables, filled with the texts in use (the test texts in tests); Any other default is the literal `expected` (a name, a pool ID).",
   "steps": [
-    {"name": "a non-inline amount", "source": "Share the Burden", "step": {"type": "requestAmount", "prompt": "Stress to transfer", "min": 1, "max": 2, "as": "amount"}, "field": "unavailable", "text": {"key": "blocked.notEnoughAvailable", "vars": {"prompt": "Stress to transfer"}}},
-    {"name": "a repost", "source": "Chain Lightning", "step": {"type": "repostRoll", "where": {"expr": "die.kept"}, "count": 1, "prompt": "Remove a die"}, "field": "unavailable", "text": {"key": "blocked.noDiceToRemove", "vars": {"source": "Chain Lightning"}}},
+    {"name": "a non-inline amount", "source": "Test Stress Transfer", "step": {"type": "requestAmount", "prompt": "Stress to transfer", "min": 1, "max": 2, "as": "amount"}, "field": "unavailable", "text": {"key": "blocked.notEnoughAvailable", "vars": {"prompt": "Stress to transfer"}}},
+    {"name": "a repost", "source": "Test Chain Spell", "step": {"type": "repostRoll", "where": {"expr": "die.kept"}, "count": 1, "prompt": "Remove a die"}, "field": "unavailable", "text": {"key": "blocked.noDiceToRemove", "vars": {"source": "Test Chain Spell"}}},
     {"name": "a repost of a name with braces", "source": "Odd {Name}", "step": {"type": "repostRoll", "where": {"expr": "die.kept"}, "count": 1, "prompt": "Remove a die"}, "field": "unavailable", "text": {"key": "blocked.noDiceToRemove", "vars": {"source": "Odd {{Name}}"}}},
     {"name": "a repost of an unnamed source", "source": "", "step": {"type": "repostRoll", "where": {"expr": "die.kept"}, "count": 1, "prompt": "Remove a die"}, "field": "unavailable", "text": {"key": "blocked.noDiceToRemove", "vars": {"source": "{source}"}}},
     {"name": "a chat roll with a minimum", "source": "Pool", "step": {"type": "requestChatRoll", "label": "Roll", "count": 2, "sides": 6, "minimumCount": 1}, "field": "unavailable", "text": {"key": "blocked.notEnoughDice", "vars": {}}},
-    {"name": "a summon", "source": "Summon Entity", "step": {"type": "summonEntities", "count": 1}, "field": "unavailable", "text": {"key": "blocked.entityLimit", "vars": {}}},
-    {"name": "damage rules", "source": "Greatsword", "step": {"type": "damageRules", "extraDice": 1}, "field": "label", "expected": "Greatsword"},
+    {"name": "a summon", "source": "Test Summon", "step": {"type": "summonEntities", "count": 1}, "field": "unavailable", "text": {"key": "blocked.entityLimit", "vars": {}}},
+    {"name": "damage rules", "source": "Test Greatblade", "step": {"type": "damageRules", "extraDice": 1}, "field": "label", "expected": "Test Greatblade"},
     {"name": "damage rules of an unnamed source", "source": "", "step": {"type": "damageRules", "extraDice": 1}, "field": "label", "expected": "{source}"},
     {"name": "a displayed pool binding", "source": "Circle", "step": {"type": "bindPool", "id": "circle", "pool": "summoner-circle-2", "access": "read", "display": 1}, "field": "label", "expected": "summoner-circle-2"}
   ],
   "rules": [
-    {"name": "a doubling option", "source": "Smite", "field": "doubled", "expected": "Smite"},
+    {"name": "a doubling option", "source": "Test Doubling Card", "field": "doubled", "expected": "Test Doubling Card"},
     {"name": "a doubling option of an unnamed source", "source": "", "field": "doubled", "expected": "{source}"},
-    {"name": "a combo option", "source": "Combo Strike", "field": "combo", "expected": "Combo Strike rolls"}
+    {"name": "a combo option", "source": "Test Combo", "field": "combo", "expected": "Combo Strike rolls"}
   ]
 }

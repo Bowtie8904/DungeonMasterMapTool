@@ -30,8 +30,8 @@ describe('daggerheart data', () => {
   it('applies armor penalties and syncs armor slots', () => {
     const c = mockCharacter();
     c.activeArmor = {
-      name: 'Full Plate', score: 4, major: 11, severe: 25, tier: 3,
-      automation: fixture('Full Plate'),
+      name: 'Test Heavy Plate', score: 4, major: 11, severe: 25, tier: 3,
+      automation: fixture('Test Heavy Plate'),
     };
     expect(syncAutomationState(c)).toBeUndefined();
     const base = traitTotal({ ...c, activeArmor: undefined }, 'Agility');
@@ -51,16 +51,17 @@ describe('daggerheart data', () => {
   it('names trait penalties, weapon features and every roll modifier separately', () => {
     const c = mockCharacter();
     c.activeArmor!.automation = fixture('armor Agility -1');
+    c.activeWeapons[0].name = 'Test Bow';
     c.activeWeapons[0].feature = { name: 'Accurate', text: '' };
     // The weapon's passive modifier is labelled "<weapon> - <feature>".
-    c.activeWeapons[0].automation = fixture('Shortbow - Accurate');
+    c.activeWeapons[0].automation = fixture('Test Bow - Accurate');
     c.effects.push(effect('Blessing effect'));
     expect(syncAutomationState(c)).toBeUndefined();
     const bonus = rollBonus(c, ['attack', 'trait:Agility'], c.activeWeapons[0]);
     expect(bonus.contributions).toEqual([
       { label: 'Blessing', expression: '2+1d4', rollSource: { name: 'Blessing', text: '', source: 'Active effect' } },
-      { label: 'Shortbow - Accurate', expression: '1', rollSource: {
-        name: 'Shortbow', text: 'Accurate\n\n', source: 'Agility - Far - 2d6+3 phys',
+      { label: 'Test Bow - Accurate', expression: '1', rollSource: {
+        name: 'Test Bow', text: 'Accurate\n\n', source: 'Agility - Far - 2d6+3 phys',
       } },
     ]);
     expect(rollBonus(c, ['attack', 'trait:Agility']).contributions).toEqual([{ label: 'Blessing', expression: '2+1d4',
@@ -69,15 +70,15 @@ describe('daggerheart data', () => {
     expect(trait.map(s => Number(s.expression))).toEqual([2, -1]);
     expect(trait.reduce((n, s) => n + Number(s.expression), 0)).toBe(traitTotal(c, 'Agility'));
     const damage = damageContributions(c, c.activeWeapons[0], rollBonus(c, ['damage']));
-    expect(damage[0]).toMatchObject({ label: sharedText('damage.breakdown.proficiency', { label: sharedText('damage.rollLabel', { label: 'Shortbow' }), proficiency: 2 }),
+    expect(damage[0]).toMatchObject({ label: sharedText('damage.breakdown.proficiency', { label: sharedText('damage.rollLabel', { label: 'Test Bow' }), proficiency: 2 }),
       expression: '2d6', notes: [{ label: sharedText('damage.breakdown.baseProficiency'), impact: sharedPlural('damage.breakdown.dice', 2, { count: 2 }) }] });
-    expect(damage[1]).toMatchObject({ label: sharedText('damage.breakdown.bonus', { label: sharedText('damage.rollLabel', { label: 'Shortbow' }) }), expression: '+3' });
+    expect(damage[1]).toMatchObject({ label: sharedText('damage.breakdown.bonus', { label: sharedText('damage.rollLabel', { label: 'Test Bow' }) }), expression: '+3' });
     expect(damage[0].rollSource).toEqual(damage[1].rollSource);
-    c.effects.push(effect('Proficiency Potion effect'));
+    c.effects.push(effect('Test Proficiency Draught effect'));
     expect(syncAutomationState(c)).toBeUndefined();
     const boosted = damageContributions(c, c.activeWeapons[0], rollBonus(c, ['damage']));
     expect(boosted[0].expression).toBe('3d6');
-    expect(boosted[0].notes).toContainEqual({ label: 'Proficiency Potion', impact: sharedPlural('damage.breakdown.dice', 1, { count: '+1' }) });
+    expect(boosted[0].notes).toContainEqual({ label: 'Test Proficiency Draught', impact: sharedPlural('damage.breakdown.dice', 1, { count: '+1' }) });
   });
 
   it('adds compendium entries to the sheet', () => {

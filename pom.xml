@@ -150,6 +150,20 @@
                 <targetPath>daggerheart</targetPath>
             </resource>
         </resources>
+        <testResources>
+            <testResource>
+                <directory>src/test/resources</directory>
+            </testResource>
+            <!-- Tests only (target/test-classes, never packaged): the test texts shadow the shipped texts on the test classpath,
+                 so a catalog folder a test hosts without texts gets the test texts (TextCatalog.ensureFile). -->
+            <testResource>
+                <directory>src/test/resources/test-catalogs</directory>
+                <includes>
+                    <include>texts.json</include>
+                </includes>
+                <targetPath>daggerheart</targetPath>
+            </testResource>
+        </testResources>
         <plugins>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
