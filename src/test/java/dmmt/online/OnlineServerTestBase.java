@@ -53,8 +53,6 @@ abstract class OnlineServerTestBase {
     volatile OnlineSessionServer.MoveResult portalResult = OnlineSessionServer.MoveResult.accepted();
     final List<Double> rotations = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile Path compendiumDir;
-    /** Set by a test of the shipped-texts fallback: a hosted folder without texts then gets the shipped file, as in production. */
-    volatile boolean shippedTextsFallback;
 
     /** The community of the test catalogs the sheets of the tests start from (its heritage feature). */
     static final String COMMUNITY = "Test Community";
@@ -79,18 +77,9 @@ abstract class OnlineServerTestBase {
                 new OnlineSessionServer.Host() {
                     @Override
                     public Path compendiumDirectory() {
-                        Path folder = compendiumDir;
-                        // A catalog folder a test hosts without texts gets the test texts, never the shipped file (which hosting
-                        // would copy in), unless the test checks that fallback itself.
-                        if (folder != null && !shippedTextsFallback && java.nio.file.Files.isDirectory(folder)
-                                && !java.nio.file.Files.exists(folder.resolve(TextCatalog.FILE))) {
-                            try {
-                                java.nio.file.Files.copy(TestCatalogs.ROOT.resolve(TextCatalog.FILE), folder.resolve(TextCatalog.FILE));
-                            } catch (java.io.IOException e) {
-                                throw new java.io.UncheckedIOException(e);
-                            }
-                        }
-                        return folder;
+                        // A catalog folder a test hosts without texts gets the classpath texts, which are the test texts in
+                        // tests (pom.xml testResources).
+                        return compendiumDir;
                     }
 
                     @Override

@@ -142,8 +142,7 @@ class OnlineServerCatalogTest extends OnlineServerTestBase {
         server.stop();
         TextCatalog.InvalidTexts stopped = assertThrows(TextCatalog.InvalidTexts.class, server::start);
         assertTrue(stopped.getMessage().contains("is invalid"), stopped.getMessage());
-        // A folder without the file gets the shipped one and hosts.
-        shippedTextsFallback = true;
+        // A folder without the file gets the classpath one (the shipped file; the test texts in tests) and hosts.
         java.nio.file.Files.delete(compendiumDir.resolve(TextCatalog.FILE));
         server.start();
         assertEquals(new String(TextCatalog.shippedBytes(), java.nio.charset.StandardCharsets.UTF_8),
