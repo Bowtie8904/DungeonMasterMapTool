@@ -194,7 +194,7 @@ it('marks loot rarity and carried tiers but keeps active equipment names plain',
   await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.equipment'))!.click();
   for (const [name, level] of [['Equipped sword', 1], ['Equipped armor', 2], ['Carried sword', 3], ['Carried armor', 4]] as const) {
     const container = root.querySelectorAll(name.startsWith('Equipped') ? 'div' : 'tr')
-      .find(node => (node.className === 'slot' || node.tag === 'tr') && node.text().includes(name))!;
+      .find(node => (node.classList.contains('slot') || node.tag === 'tr') && node.text().includes(name))!;
     if (name.startsWith('Equipped')) {
       expect(grade(container)).toBeUndefined();
       expect(container.querySelectorAll('img')).toHaveLength(0);
@@ -206,13 +206,13 @@ it('marks loot rarity and carried tiers but keeps active equipment names plain',
     }
   }
   for (const name of ['Equipped sword', 'Equipped armor']) {
-    const active = root.querySelectorAll('div').find(node => node.className === 'slot' && node.text().includes(name))!;
-    await active.querySelectorAll('button').find(button => button.text() === sharedText('sheet.equip.unequip'))!.click();
+    const active = root.querySelectorAll('div').find(node => node.classList.contains('slot') && node.text().includes(name))!;
+    await active.querySelectorAll('button').find(button => button.ariaLabel === sharedText('sheet.equip.unequipTitle', { item: name }))!.click();
     const carried = root.querySelectorAll('tr').find(node => node.text().includes(name))!;
     expect(grade(carried)).toBeDefined();
     expect(carried.querySelectorAll('img')).toHaveLength(1);
     await carried.querySelectorAll('button').find(button => button.text() === sharedText('sheet.equip.equip'))!.click();
-    const equipped = root.querySelectorAll('div').find(node => node.className === 'slot' && node.text().includes(name))!;
+    const equipped = root.querySelectorAll('div').find(node => node.classList.contains('slot') && node.text().includes(name))!;
     expect(grade(equipped)).toBeUndefined();
     expect(equipped.querySelectorAll('img')).toHaveLength(0);
   }

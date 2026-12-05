@@ -5,7 +5,7 @@ import { sharedText } from '../../text-catalog';
 import { el } from '../../../core/dom';
 import { noticeDialog } from '../../../dialogs';
 import { Armor, TRAIT_ORDER, Weapon, handsUsed, ignoresWeaponBurden, isSourceWeapon } from '../../data';
-import { activeWeapons, traitTotal } from '../../engine';
+import { activeWeapons, damageExpression, derivedStats, traitTotal } from '../../engine';
 import { gradedItemName, tierGrade } from '../../inventory-grade';
 import { rollSourceFor } from '../../roll-source';
 import { weaponAttackBlocker, weaponProfiles, weaponWithProfile } from '../../engine';
@@ -23,6 +23,7 @@ import { share } from '../sharing';
 import { quickEntry } from '../quick-entry';
 import { actionRow } from '../automation-rows';
 import { inventorySearch } from '../search';
+import { iconButton } from '../../../icons';
 
 export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement {
   const { c, opts } = ctx;
@@ -49,9 +50,6 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
       el('span', { class: 'muted' }, sharedText(alternate.damageType === 'magic' ? 'sheet.equip.profileMagic' : 'sheet.equip.profilePhysical', { profile: profile.label, trait: alternate.trait, range: alternate.range, damage: alternate.damage })),
       el('div', { class: 'inventory-controls' }, attackButton(alternate), damage));
   });
-  const unequip = el('button', { class: 'small', type: 'button' }, sharedText('sheet.equip.unequip'));
-  unequip.hidden = !!w.generated;
-  unequip.addEventListener('click', () => { c.activeWeapons.splice(c.activeWeapons.indexOf(w), 1); c.carriedWeapons.push(w); ctx.render(); });
   const actions = actionRow(ctx, `weapon:${w.name}`, w.automation, w.feature?.name ?? w.name);
   // The host's Unloaded effect of a reloading weapon (an automation effect instance): its Reload action sits beside the attack.
   const unloaded = c.effects.find(e => e.unloadedWeapon === w.name && actorAutomationAvailable(e.sourceActorId));
@@ -75,16 +73,62 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
       ...(w.attachments ?? []).map(attachment => el('p', {}, sharedText('sheet.equip.attached', { item: attachment.item.name })))],
     [...(traitChoice ? [el('label', {}, sharedText('sheet.equip.attackTrait'), traitChoice)] : []),
       el('div', { class: 'inventory-controls' }, attack, dmg, ...(reload ? [reload] : []), ...(actions ? [actions] : [])), ...profiles]);
-  return share(ctx, el(
-    'div', { class: 'slot' },
-    el('div', { class: 'top' }, el('span', { class: 'cat' }, w.slot), el('span', { class: 'nm' }, w.name)),
-    weaponBadges(w),
-    ...(traitChoice ? [el('label', {}, sharedText('sheet.equip.attackTrait'), traitChoice)] : []),
-    ...(w.feature ? [el('div', { class: 'feat', style: 'margin-top:6px' }, el('div', { class: 'ft' }, w.feature.name), rich(w.feature.text))] : []),
-    ...(attachmentControls(ctx, w) ? [attachmentControls(ctx, w)!] : []),
-    el('div', { class: 'inventory-controls' }, attack, dmg, ...(reload ? [reload] : []), ...(actions ? [actions] : []), unequip),
-    ...profiles,
+
+  // The equipped card: one roll row per attack mode (the weapon itself, then each alternate profile), each with a joined
+  // Attack | Damage pair; a blocking state strip (Unloaded) above the rows; the feature, its actions and attachments below.
+  const damageButton = (weapon: Weapon) => {
+    // The dice as rolled: one die per point of Proficiency unless the weapon's dice count is fixed (the roll's own formula).
+    const dice = damageExpression(weapon.damage, derivedStats(c).proficiency, { value: 0, dice: [], names: [], contributions: [] }, undefined, weapon.fixedDice);
+    const label = sharedText('sheet.equip.damageTitle', { damage: dice, type: weapon.damageType });
+    const button = el('button', { class: `weapon-damage ${weapon.damageType}`, type: 'button', title: label }, dice, ' ', el('small', {}, weapon.damageType));
+    button.setAttribute('aria-label', label);
+    button.disabled = companion && !companionAvailable(c);
+    button.addEventListener('click', () => ctx.rolls.weaponDamage(weapon));
+    return button;
+  };
+  const rollRow = (weapon: Weapon, label?: string) => {
+    const attackRoll = attackButton(weapon);
+    attackRoll.className = 'weapon-attack';
+    return el('div', { class: 'gear-roll' },
+      el('div', { class: 'gear-roll-info' }, ...(label ? [el('span', { class: 'gear-roll-label' }, label)] : []),
+        el('span', { class: 'gear-stats' }, el('span', {}, weapon.trait), el('span', {}, weapon.range))),
+      el('div', { class: 'gear-roll-attack' }, attackRoll),
+      el('div', { class: 'gear-roll-damage' }, damageButton(weapon)));
+  };
+  const alternates = weaponProfiles(w);
+  const rolls = el('div', { class: 'gear-rolls' },
+    rollRow(w, alternates.length ? sharedText('sheet.equip.profileDefault') : undefined),
+    ...alternates.map(profile => rollRow(weaponWithProfile(w, profile.label), profile.label)));
+  const state = unloaded && reload
+    ? [el('div', { class: 'gear-state' }, el('b', {}, unloaded.name), el('div', { class: 'inventory-controls' }, reload))]
+    : [];
+  const meta = el('div', { class: 'gear-meta' }, el('span', {}, w.slot),
+    el('span', {}, sharedText(w.hands === 2 ? 'sheet.equip.twoHanded' : 'sheet.equip.oneHanded')), el('span', {}, sharedText('sheet.equip.tier', { tier: w.tier })));
+  const body = gearBody(ctx, w, w.feature, actions, traitChoice ? [el('label', {}, sharedText('sheet.equip.attackTrait'), traitChoice)] : []);
+  const head = el('div', { class: 'top gear-head' }, el('div', { class: 'gear-title' }, el('span', { class: 'nm' }, w.name), meta));
+  const node = share(ctx, el('div', { class: 'slot equipped' }, head,
+    ...state, rolls, ...(body ? [body] : []),
   ), { category: 'weapon', item: w });
+  if (!w.generated) appendUnequip(head, w.name, () => { c.activeWeapons.splice(c.activeWeapons.indexOf(w), 1); c.carriedWeapons.push(w); ctx.render(); });
+  return node;
+}
+
+/** The lower part of an equipped card: extra controls, the feature with its actions on the title line, and attachments. */
+function gearBody(ctx: SheetCtx, gear: Weapon | Armor, feature: { name: string; text: string } | undefined, actions: HTMLElement | null, extra: HTMLElement[] = []): HTMLElement | null {
+  const attachments = attachmentControls(ctx, gear);
+  if (!feature && !actions && !attachments && !extra.length) return null;
+  const titleLine = feature || actions
+    ? [el('div', { class: 'gear-feature-line' }, el('span', { class: 'gear-feature-name' }, feature?.name ?? ''),
+        ...(actions ? [el('div', { class: 'inventory-controls' }, actions)] : []))]
+    : [];
+  return el('div', { class: 'gear-body' }, ...extra, ...titleLine, ...(feature ? [rich(feature.text)] : []), ...(attachments ? [attachments] : []));
+}
+
+/** The Unequip icon on an equipped card's header, after the favorite and post-to-chat icons. */
+function appendUnequip(head: HTMLElement, name: string, unequip: () => void): void {
+  const button = iconButton('unequip', sharedText('sheet.equip.unequipTitle', { item: name }), unequip);
+  button.classList.add('share-icon', 'unequip-button');
+  head.append(el('span', { class: 'gear-tools-divider' }), button);
 }
 
 export function equipPage(ctx: SheetCtx): HTMLElement {
@@ -104,12 +148,18 @@ export function equipPage(ctx: SheetCtx): HTMLElement {
   const armorBody: Array<Node | string> = [];
   if (c.activeArmor) {
     const a = c.activeArmor;
-    const un = el('button', { class: 'small', type: 'button' }, sharedText('sheet.equip.unequip'));
-    un.addEventListener('click', () => { c.carriedArmor.push(a); c.activeArmor = undefined; ctx.render(); });
     const actions = actionRow(ctx, `armor:${a.name}`, a.automation, a.feature?.name ?? a.name);
-    armorBody.push(share(ctx, el('div', { class: 'slot' }, el('div', { class: 'top' }, el('span', { class: 'nm' }, a.name)), armorBadges(a), ...(a.feature ? [el('div', { class: 'feat', style: 'margin-top:6px' }, el('div', { class: 'ft' }, a.feature.name), rich(a.feature.text))] : []),
-      ...(attachmentControls(ctx, a) ? [attachmentControls(ctx, a)!] : []),
-      el('div', { class: 'inventory-controls' }, ...(actions ? [actions] : []), un)), { category: 'armor', item: a }));
+    // What this piece contributes: its armor score and base thresholds (the sheet's damage track adds the level).
+    const chip = (value: string, label: string, title?: string) => el('span', { class: 'gear-chip', ...(title ? { title } : {}) }, el('b', {}, value), label);
+    const contributes = el('div', { class: 'gear-chips' }, chip(String(a.score), sharedText('sheet.equip.armorScore')),
+      ...(a.major !== undefined && a.severe !== undefined ? [chip(`${a.major} / ${a.severe}`, sharedText('sheet.equip.baseThresholds'), sharedText('sheet.equip.baseThresholdsTitle'))] : []),
+      el('span', { class: 'gear-chip' }, sharedText('sheet.equip.tier', { tier: a.tier })));
+    const body = gearBody(ctx, a, a.feature, actions);
+    const head = el('div', { class: 'top gear-head' }, el('div', { class: 'gear-title' }, el('span', { class: 'nm' }, a.name), contributes));
+    const node = share(ctx, el('div', { class: 'slot equipped' }, head,
+      ...(body ? [body] : [])), { category: 'armor', item: a });
+    appendUnequip(head, a.name, () => { c.carriedArmor.push(a); c.activeArmor = undefined; ctx.render(); });
+    armorBody.push(node);
   } else {
     armorBody.push(el('div', { class: 'slot empty' }, sharedText('sheet.equip.noArmor')));
   }

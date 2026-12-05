@@ -107,7 +107,7 @@ describe('transformation page buttons', () => {
 
   it(`v2: the form weapon's Damage button opens the damage dialog and sends the damage`, async () => {
     const ui = await page(await transformed('Test Swift Form'));
-    await ui.root.querySelector('div.slot')!.buttons(sharedText('sheet.equip.damage'))[0].click();
+    await ui.root.querySelector('div.slot')!.querySelector('button.weapon-damage')!.click();
     await settle();
     const dialog = ui.body.querySelector('div.dh-rolldlg-backdrop')!;
     expect(dialog).toBeTruthy();

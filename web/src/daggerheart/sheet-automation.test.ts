@@ -591,7 +591,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const commit = vi.fn(async () => true);
     const v2 = render(c, { onCommit: commit });
     await v2.root.buttons(sharedText('sheet.tab.equipment'))[0].click();
-    await v2.root.buttons(sharedText('sheet.equip.damage'))[0].click();
+    await v2.root.querySelector('button.weapon-damage')!.click();
     await settle();
     const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
     await dialog.buttons(sharedText('rollDialog.go'))[0].click();

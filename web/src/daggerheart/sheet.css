@@ -210,6 +210,46 @@
 .dh .hand.on { background: var(--accent); }
 .dh .eq-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
 .dh .eq-top .card + .card { margin-top: 0; }
+/* Equipped weapon and armor cards: header (name, meta, entry tools, Unequip), a state strip, the roll table, the feature body */
+.dh .slot.equipped { padding: 0; overflow: hidden; }
+.dh .slot.equipped .gear-head { align-items: flex-start; gap: 2px; padding: 9px 9px 8px 11px; }
+.dh .gear-title { flex: 1; min-width: 0; margin-right: 6px; }
+.dh .gear-title .nm { display: block; line-height: 1.2; }
+.dh .gear-meta { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+.dh .gear-meta > span + span::before, .dh .gear-stats > span + span::before { content: '\00b7'; margin: 0 5px; opacity: .7; }
+.dh .gear-tools-divider { align-self: center; width: 1px; height: 16px; margin: 0 3px; background: var(--border); }
+.dh .slot .gear-head button.unequip-button { margin-left: 0; }
+.dh .gear-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.dh .gear-chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 1px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); font-size: 11.5px; color: var(--muted); }
+.dh .gear-chip b { color: var(--text); font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.dh .gear-state { display: flex; align-items: center; gap: 8px; padding: 5px 11px; border-top: 1px solid var(--border); background: var(--accent-soft); font-size: 12px; }
+.dh .gear-state b { flex: 1; min-width: 0; }
+.dh .gear-rolls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; border-top: 1px solid var(--border); }
+.dh .gear-roll { display: contents; }
+.dh .gear-roll > div { display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.dh .gear-roll:last-child > div { border-bottom: 0; }
+.dh .gear-roll > .gear-roll-info { flex-wrap: wrap; gap: 2px 8px; min-width: 0; padding-left: 11px; font-size: 12px; color: var(--sheet-body-text); }
+.dh .gear-roll-label { min-width: 62px; font-weight: 600; color: var(--text); }
+.dh .gear-roll > .gear-roll-attack { padding-left: 8px; }
+.dh .gear-roll > .gear-roll-damage { padding-right: 11px; }
+.dh .gear-rolls button { height: 28px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dh .gear-rolls button.weapon-attack { min-width: 84px; border-radius: 6px 0 0 6px; background: var(--primary-bg); border-color: var(--primary-border); font-weight: 600; }
+.dh .gear-rolls button.weapon-damage { min-width: 74px; border-radius: 0 6px 6px 0; border-left-width: 0; background: var(--tag-phys-bg); }
+.dh .gear-rolls button.weapon-damage.magic { background: var(--magic-bg); }
+.dh .gear-rolls button.weapon-damage small { font-size: 10px; opacity: .75; text-transform: uppercase; letter-spacing: .05em; }
+.dh .gear-rolls button:disabled { opacity: .4; cursor: not-allowed; }
+.dh .gear-body { display: grid; gap: 5px; padding: 7px 11px 9px; border-top: 1px solid var(--border); background: var(--panel2); font-size: 12.5px; }
+.dh .gear-body p { margin: 0; color: var(--sheet-body-text); }
+.dh .gear-feature-line { display: flex; align-items: center; gap: 8px; }
+.dh .gear-feature-name { flex: 1; min-width: 0; font-weight: 600; }
+.dh .gear-body .badges { margin-top: 0; }
+@container sheet (max-width: 420px) {
+  .dh .gear-rolls { grid-template-columns: 1fr 1fr; }
+  .dh .gear-roll > .gear-roll-info { grid-column: 1 / -1; padding: 6px 11px 0; border-bottom: 0; }
+  .dh .gear-roll > .gear-roll-attack { padding: 5px 0 7px 11px; }
+  .dh .gear-roll > .gear-roll-damage { padding: 5px 11px 7px 0; }
+  .dh .gear-rolls button { width: 100%; }
+}
 
 .dh .goldbar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; background: linear-gradient(100deg, var(--goldbar-from) 0%, var(--goldbar-mid) 55%, var(--panel2) 100%); border: 1px solid var(--goldbar-border); box-shadow: inset 0 0 18px var(--goldbar-inset-shadow), 0 0 0 1px var(--goldbar-glow); }
 .dh .goldbar .cat { color: var(--hope); font-weight: 700; letter-spacing: .12em; }
