@@ -93,7 +93,7 @@ describe('consumable rest benefits', () => {
     const r = resolveRest(c, 'short', picksFor(c, 'short', ['stress'], o), o, dice(1));
     expect(qty(c, WEED)).toBe(1);
     expect(r.lines).toHaveLength(1);
-    expect(r.lines[0]).toContain(`+1 ${nameOf(WEED)}`);
+    expect(r.lines[0]).toContain(sharedText('rest.line.bonus', { amount: 1, sources: nameOf(WEED) }));
     expect(c.stress.on).toBe(3);
     // Another move leaves the item alone.
     const other = sheet([WEED], wounded);
@@ -153,7 +153,7 @@ describe('a move modifier with a condition and steps of its own', () => {
     const own = ruleLine(nameOf(TEND_BONUS), label, trackChange('clear', 2, 'hp'));
     const ally = sheet([TEND_BONUS], wounded);
     const r = resolveRest(ally, 'short', picksFor(ally, 'short', ['tend'], {}, [true]), {}, dice(2));
-    expect(r.lines[0]).toContain(`+1 ${nameOf(TEND_BONUS)}`);
+    expect(r.lines[0]).toContain(sharedText('rest.line.bonus', { amount: 1, sources: nameOf(TEND_BONUS) }));
     expect(r.lines.slice(1)).toEqual([own]);
     expect(ally.hp.on).toBe(2);
     for (const [kind, moves, allies] of [['short', ['tend'], [false]], ['short', ['stress', 'tend'], [true, false]],
@@ -247,7 +247,7 @@ describe('rest move modifiers convert to automatic rest.move rules', () => {
     for (const [kind, ally] of [['short', true], ['short', false], ['long', true]] as Array<[RestKind, boolean]>) {
       const { v2 } = inline(automation, c => { c.hp.on = 4; });
       const r2 = resolveRest(v2, kind, picksFor(v2, kind, [kind === 'short' ? 'tend' : 'tend-all'], {}, [ally]), {}, dice(2));
-      expect(r2.lines.join('\n').includes('+2 Charm')).toBe(kind === 'short' && ally);
+      expect(r2.lines.join('\n').includes(sharedText('rest.line.bonus', { amount: 2, sources: 'Charm' }))).toBe(kind === 'short' && ally);
     }
   });
 

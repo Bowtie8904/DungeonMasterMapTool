@@ -3,6 +3,7 @@ import { automationSources } from './engine';
 import { sourceInstances } from './automation-state';
 import { stanceCatalog, type Stance } from './creation-declarations';
 import { type SourceState } from '../automation/state';
+import { sharedPlural } from './text-catalog';
 
 /** The martial stances of the character's sources (their stance declaration, `stanceCatalog`). */
 export function martialStances(c: CharacterSheet): Stance[] {
@@ -25,15 +26,10 @@ export function setKnownStances(c: CharacterSheet, names: string[] | undefined):
   }
 }
 
-export function missingStanceChoices(c: CharacterSheet): number {
-  const foundationLevel = c.levelUps?.find(l => l.advancements.some(a => a.multiclass?.subclass === 'Brawler: Martial Artist'))?.level ?? 1;
-  return Math.max(0, 2 + c.level - foundationLevel - (c.knownStances?.length ?? 0));
-}
-
 export function stanceProblems(catalog: Stance[], names: string[], count: number, tier: number, known: string[] = []): string[] {
   return names.length !== count || new Set(names).size !== count
     || names.some(name => known.includes(name) || !catalog.some(s => s.name === name && s.tier <= tier))
-    ? [`Choose ${count} different, unknown stance${count === 1 ? '' : 's'} from tier ${tier} or below.`] : [];
+    ? [sharedPlural('mancer.problem.stances', count, { count, tier })] : [];
 }
 
 export function comboDie(c: CharacterSheet): number {

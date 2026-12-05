@@ -10,6 +10,7 @@ import { CLASS_GUIDES } from './guide';
 import { COMMON_BACKGROUND_FIELDS, normalizeSheet, TRAIT_ORDER } from './data';
 import type { CompendiumEntry } from './compendium';
 import { testCatalog, testEntry, testRulesData } from '../test-support/test-catalogs';
+import { sharedPlural } from './text-catalog';
 
 const entry = (category: string, id: string) => testEntry<CompendiumEntry>(category, id);
 const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
@@ -479,7 +480,7 @@ describe('Demiplane reconstruction', () => {
     source.engines.find(e => e.key === forms[0])!.args.name = 'Unknown form';
     expect(() => recreateDemiplane(source, data, items)).toThrow('Unknown form');
     source.engines = source.engines.filter(e => e.args.sharedSelectionPoolID !== 'martial-artist-form');
-    expect(() => recreateDemiplane(source, data, items)).toThrow('Choose 2');
+    expect(() => recreateDemiplane(source, data, items)).toThrow(sharedPlural('mancer.problem.stances', 2, { count: 2, tier: 1 }));
   });
 
   it('never substitutes generic suggested traits for an unsupported class', () => {
@@ -638,18 +639,6 @@ describe('Demiplane reconstruction', () => {
     // An entry named exactly as saved wins over an alias.
     const exact = [...items, { id: 'test-exact-spelling', name: ALIASED.aliases![0], text: 'Exact entry' }];
     expect(recreateDemiplane(source, data, exact).character.inventory.find(e => e.name === ALIASED.aliases![0])?.note).toBe('Exact entry');
-  });
-
-  it('reads the hard-coded legacy rope spelling until the catalog lists aliases', () => {
-    // The importer's one built-in spelling (demiplane.ts itemMatches): "50ft of Rope" reads the item named "50 feet of rope".
-    const source = fixture(1);
-    source.engines.push({ name: 'core/selection/equipment/custom/index.eng', key: 'rope', args: { customName: '50ft of Rope' } });
-    const rope = { id: 'test-legacy-rope', name: '50 feet of rope', text: 'Legacy rope' };
-    // The only item of that name (whatever the test items call their rope).
-    const result = recreateDemiplane(source, data, [...items.filter(e => e.name.toLowerCase() !== rope.name), rope]);
-    expect(result.character.inventory.find(e => e.name === rope.name)).toMatchObject({ qty: 1, type: 'gear', note: rope.text });
-    expect(result.character.inventory.some(e => e.name === '50ft of Rope')).toBe(false);
-    expect(result.issues.join('\n')).not.toContain('Custom item');
   });
 
   it('matches item names regardless of typographic apostrophes and case', () => {

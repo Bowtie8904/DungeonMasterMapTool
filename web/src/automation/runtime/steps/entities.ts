@@ -27,8 +27,8 @@ export function summonProblem(request: Pick<SummonRequest, 'pools' | 'perAction'
   for (const [id, n] of Object.entries(additions)) {
     if (n === 0) continue;
     const pool = request.pools.find(item => item.id === id);
-    if (!pool) return 'That circle is not unlocked.';
-    if (!Number.isInteger(n) || n < 0) return 'Enter whole numbers of Entities.';
+    if (!pool) return engineText('blocked.summon.notUnlocked');
+    if (!Number.isInteger(n) || n < 0) return engineText('blocked.summon.wholeNumbers');
     if (n > pool.space) return engineText('blocked.summon.poolSpace', { label: pool.label, amount: pool.space, name: pool.space === 1 ? pool.name : pluralName(pool.name) });
     sum += n;
   }
@@ -180,7 +180,7 @@ export async function summonEntitiesStep(ex: Execution, frame: Frame, step: Extr
   const problem = summonProblem(request, additions);
   if (problem) ex.fail(frame, path, 'interaction', problem);
   const picked = pools.filter(pool => (additions[pool.id] ?? 0) !== 0);
-  if (!picked.length) ex.fail(frame, path, 'interaction', 'Choose at least one Entity to summon.');
+  if (!picked.length) ex.fail(frame, path, 'interaction', engineText('blocked.summon.none'));
   const main = frame.source.key;
   for (const pool of picked) {
     const count = additions[pool.id];

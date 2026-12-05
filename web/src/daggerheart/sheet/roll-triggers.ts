@@ -110,7 +110,7 @@ function afterRollRolls(c: CharacterSheet, opts: AutomationSheetOptions, posted:
     const current = sheetSources(c).sources;
     const now = current.find(item => item.key === source.key);
     const latest = now?.automation.rules.find(item => item.id === rule.id);
-    if (!now || !latest) return { cost: [], blocker: `${text} changed and cannot be used on this roll.` };
+    if (!now || !latest) return { cost: [], blocker: sharedText('rollButtons.trigger.changed', { option: text }) };
     const ctx = runtimeContext(c, opts, current);
     const lets: Step[] = [...amounts].map(([as, value]) => ({ type: 'let', as, value }));
     return { cost: await ruleCost(ctx, now, latest, event, lets), blocker: await ruleBlocker(ctx, now, latest, event) };
@@ -231,7 +231,7 @@ export async function rollTriggerActions(c: CharacterSheet, opts: AutomationShee
         const current = sheetSources(c).sources;
         const source = current.find(item => item.key === view.source.key);
         const rule = source?.automation.rules.find(item => item.id === view.rule.id);
-        if (!source || !rule) { show(`${view.text} changed and cannot be used on this roll.`); return; }
+        if (!source || !rule) { show(sharedText('rollButtons.trigger.changed', { option: view.text })); return; }
         const labels = sourceLabels(c, source);
         rolls = afterRollRolls(c, opts, posted, source, rule, view.text, posts);
         // A rule whose own roll is its record (presentation.noReport, such as follow-up damage) reports nothing.

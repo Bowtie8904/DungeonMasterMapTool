@@ -116,12 +116,12 @@ describe('the help effect (shared with HelpAllyRules)', () => {
     addHelperDice(c, request, [{ size: 6, source: 'effect:help-1' }], true, []);
     expect(request).toMatchObject({ expression: '2d12+3+1d6', advantagePool: { labels: ['Help from Helper'], sourceKeys: ['effect:help-1'] } });
     expect(request.contributions!.at(-1)).toEqual({ label: 'Help from Helper', expression: '1d6',
-      notes: [{ label: 'Help an Ally', impact: 'Only the highest advantage die counts' }] });
+      notes: [{ label: sharedText('help.source'), impact: sharedText('help.note.highestOnly') }] });
     const cancelled = { label: 'Agility', expression: '2d12+3' } as RollRequest;
     addHelperDice(c, cancelled, [{ size: 6, source: 'effect:help-1' }], false, []);
     expect(cancelled.expression).toBe('2d12+3');
     expect(cancelled.contributions).toEqual([{ label: 'Help from Helper', expression: '0',
-      notes: [{ label: 'Help an Ally', impact: 'Advantage cancelled or declined; help consumed' }] }]);
+      notes: [{ label: sharedText('help.source'), impact: sharedText('help.note.cancelled') }] }]);
   });
 });
 

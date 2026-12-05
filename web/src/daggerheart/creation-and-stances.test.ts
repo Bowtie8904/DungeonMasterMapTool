@@ -10,7 +10,7 @@ import { rollEventContext, rollEventData } from '../automation/roll-event';
 import { runRule, type RuntimeContext } from '../automation/runtime';
 import { CatalogValidationError } from '../automation/diagnostics';
 import { readAutomationState } from './automation-state';
-import { martialStances, missingStanceChoices, setKnownStances, stanceProblems } from './brawler';
+import { martialStances, setKnownStances, stanceProblems } from './brawler';
 import { creationGrant, ignoresBurden, stanceCatalog, type Stance } from './creation-declarations';
 import { emptyCharacter, handsUsed, ignoresWeaponBurden, tierOf, type CharacterSheet, type Weapon } from './data';
 import { syncDerived } from './engine';
@@ -180,7 +180,6 @@ describe('martial stances from v2 sources', () => {
     const known = (c: CharacterSheet) => martialStances(c).filter(s => c.knownStances?.includes(s.name) && s.tier <= tierOf(c.level))
       .map(s => [s.name, s.tier, !!s.chooseTrait, s.effect.text]);
     expect(known(y)).toEqual(DECLARED.filter(s => ['Steady', 'Swift'].includes(s.name)).map(s => [s.name, s.tier, s.chooseTrait, s.text]));
-    expect(missingStanceChoices(y)).toBe(0);
   });
 
   it('learns a level-up stance into the sheet list and the v2 source state', () => {

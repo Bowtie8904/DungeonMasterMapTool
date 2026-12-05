@@ -1,0 +1,6 @@
+{
+ "id": "starting-potion-health",
+ "name": "Test Starting Health Potion",
+ "startingPotion": "health",
+ "text": "Starting potion: a new character whose Character Mancer potion choice is health gets one."
+}

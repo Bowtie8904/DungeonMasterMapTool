@@ -20,20 +20,13 @@ export interface DeathOptions {
 }
 
 /**
- * The Won't Stay Dead texts of a Risk It All roll: the ones its source declares, which the host sends with the roll
- * (`deathResult.undyingTexts`, its title and confirm button formatted, its description a template). A roll in stored chat
- * history may carry none and keeps the wording it was posted with.
+ * The Won't Stay Dead texts of a Risk It All roll: the ones its source declares, which the host sends with every roll that can
+ * be converted (`deathResult.undyingTexts`, its title and confirm button formatted, its description a template). A roll without
+ * them offers no conversion, so its texts are empty.
  */
 export function undyingTexts(roll: RollMessage): { title: string; confirm: string; description: string } {
-  return roll.deathResult?.undyingTexts ?? LEGACY_UNDYING_TEXTS;
+  return roll.deathResult?.undyingTexts ?? { title: '', confirm: '', description: '' };
 }
-
-/** The Won't Stay Dead texts read only for rolls in stored chat history that carry none (`undyingTexts`). */
-const LEGACY_UNDYING_TEXTS = {
-  title: "Won't Stay Dead",
-  confirm: "Confirm Won't Stay Dead",
-  description: 'Permanently mark one HP ({before} → {after}). This HP can never be healed or cleared by rest. If this is your last nonpermanent HP, you cannot recover. Confirm with your GM.',
-};
 
 export function recoverableHp(c: CharacterSheet): number {
   return Math.max(0, c.hp.on - hpHealingFloor(c));

@@ -1,32 +1,5 @@
 # Task IDs left in comments of src/main/java and src/test/java, one line per occurrence: path, then the ID as found.
 # The list only shrinks: rewrite the comment to describe the code, then remove its line. See TaskIdCommentTest and
 # docs/DEVELOPMENT.md, "Code conventions".
-src/main/java/dmmt/online/CopycatCards.java Task J3
-src/main/java/dmmt/online/CopycatCards.java Task J3
-src/main/java/dmmt/online/CopycatCards.java Task N2
-src/main/java/dmmt/online/CopycatCards.java task M2c
-src/main/java/dmmt/online/CopycatCards.java task M3
-src/main/java/dmmt/online/CopycatCards.java task N2
-src/main/java/dmmt/online/SpecialCardActions.java Task I5
-src/main/java/dmmt/online/SpecialCardActions.java Task M5
-src/main/java/dmmt/online/SplendorActions.java R2
-src/main/java/dmmt/online/SplendorActions.java Task K7
-src/main/java/dmmt/online/SplendorActions.java Task K7
-src/main/java/dmmt/online/SplendorActions.java Task K7
-src/main/java/dmmt/online/SplendorActions.java Task Z5
-src/main/java/dmmt/online/SplendorActions.java Task Z5
-src/main/java/dmmt/online/automation/HostActor.java Task J2
-src/main/java/dmmt/online/automation/HostActor.java Task J2
-src/main/java/dmmt/online/automation/HostActor.java Task K7
-src/main/java/dmmt/online/automation/HostActor.java Task K7
-src/main/java/dmmt/online/automation/HostActor.java task N1
-src/main/java/dmmt/online/automation/HostActor.java task N2
-src/main/java/dmmt/online/automation/HostActor.java task N2
-src/main/java/dmmt/online/automation/HostActor.java task P3
-src/main/java/dmmt/online/automation/HostActor.java task R2
-src/main/java/dmmt/online/text/TextCatalog.java TX2c
-src/main/java/dmmt/online/text/TextCatalog.java Task TX2a
-src/main/java/dmmt/online/text/TextCatalog.java Task TX2c
-src/main/java/dmmt/online/text/TextCatalog.java Task TX2c
 src/test/java/dmmt/DmChatWiringTest.java DC4
 src/test/java/dmmt/ui/DmChatViewTest.java DC4

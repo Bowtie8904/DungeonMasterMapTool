@@ -6,7 +6,7 @@ import type { CompendiumEntry } from './compendium';
 import { hpHealingFloor } from './death';
 import { syncAutomationState } from './automation-state';
 import { clearCompanionStress, returnCompanion } from './companion';
-import { sharedText } from './text-catalog';
+import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 import { restStart, rollRestTable, runRestRule, restConditionHolds, downtimeActionRules, restChoices, restRuleId, passiveRestRules, findRestRule,
   type RestAllyRun, type RestRule } from './rest-rules';
 import type { ActorSnapshot } from '../automation/evaluate';
@@ -192,7 +192,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   if (picks.length > slots.length) throw new Error(sharedText('rest.error.tooManyMoves'));
   picks.forEach((p, i) => {
     if (!p.move) return;
-    if (!slots[i].moves.some((m) => m.id === p.move)) throw new Error(`${slots[i].label}: that move is not available`);
+    if (!slots[i].moves.some((m) => m.id === p.move)) throw new Error(sharedText('rest.blocked.moveUnavailable', { slot: slots[i].label }));
     const block = moveBlocker(kind, picks, i, p.move);
     if (block) throw new Error(`${slots[i].moves.find((m) => m.id === p.move)!.label}: ${block}`);
   });
@@ -266,10 +266,10 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   const runV2Move = (p: RestPick, v2Move: RestRule): void => {
     const line = runRestRule(c, v2Move, undefined, (expression, clearing) => rollDie(expression, clearing).value, { skipCondition: false,
       answers: p.choices, ancestries: o.ancestries, actors: others(), allyRuns });
-    if (line === null) throw new Error('Downtime move no longer available');
+    if (line === null) throw new Error(sharedText('rest.blocked.moveGone'));
     lines.push(line);
-    if (v2Move.config.craft) lines.push(`${v2Move.source.name}: the host adds the crafted consumable to your inventory.`);
-    if (v2Move.config.forage) lines.push(`${v2Move.source.name}: the host rolls for your foraged consumable.`);
+    if (v2Move.config.craft) lines.push(sharedText('rest.line.craft', { source: v2Move.source.name }));
+    if (v2Move.config.forage) lines.push(sharedText('rest.line.forage', { source: v2Move.source.name }));
     if (v2Move.config.table) rollRestTable(c, v2Move, dice, line => lines.push(line));
   };
   // `rest.started` choices (extra moves, rerolls), before the moves.
@@ -289,47 +289,46 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
       || restConditionHolds(c, choice, restEvent({ move: p.move, ally: !!p.ally }))));
     const bonus = v2Bonuses.reduce((n, choice) => n + (choice.config.bonus ?? 0), 0);
     const bonusNames = v2Bonuses.map(choice => choice.source.name);
-    const bonusText = bonus ? `, +${bonus} ${bonusNames.join(', ')}` : '';
+    const bonusText = bonus ? sharedText('rest.line.bonus', { amount: bonus, sources: bonusNames.join(sharedJoin('rest.line.bonusSourcesJoin')) }) : '';
+    const rolled = (key: string, cleared: number, r: { text: string }) => sharedText(key, { cleared: markCleared(cleared), dice: `1d4+${tier}`, roll: r.text, bonus: bonusText });
     switch (p.move) {
       case 'tend': {
         const r = dice(`1d4+${tier}`);
-        if (p.ally) {
-          lines.push(`Tend to Wounds on an ally: clears ${markCleared(r.value + bonus)} HP (1d4+${tier} = ${r.text}${bonusText})`);
-        } else lines.push(`Tend to Wounds on self: clears ${markCleared(recovery(c.hp, 'hp', r.value + bonus))} HP (1d4+${tier} = ${r.text}${bonusText})`);
+        lines.push(rolled(p.ally ? 'rest.line.tendAlly' : 'rest.line.tendSelf', p.ally ? r.value + bonus : recovery(c.hp, 'hp', r.value + bonus), r));
         break;
       }
       case 'stress': {
         const r = dice(`1d4+${tier}`);
-        lines.push(`Clear Stress: clears ${markCleared(recovery(c.stress, 'stress', r.value + bonus))} Stress (1d4+${tier} = ${r.text}${bonusText})`);
+        lines.push(rolled('rest.line.clearStress', recovery(c.stress, 'stress', r.value + bonus), r));
         break;
       }
       case 'repair': {
         const r = dice(`1d4+${tier}`);
-        if (p.ally) lines.push(`Repair Armor on an ally: clears ${markCleared(r.value + bonus)} Armor Slots (1d4+${tier} = ${r.text}${bonusText})`);
+        if (p.ally) lines.push(rolled('rest.line.repairAlly', r.value + bonus, r));
         else {
           const requested = r.value + bonus;
           const cleared = recovery(c.armorTrack, 'armor', requested);
-          lines.push(`Repair Armor: clears ${markCleared(cleared)} Armor Slots (1d4+${tier} = ${r.text}${bonusText})`);
+          lines.push(rolled('rest.line.repair', cleared, r));
           const overflow = armorOverflowHope(c, requested, cleared);
           if (overflow) lines.push(overflow);
         }
         break;
       }
-      case 'tend-all': lines.push(p.ally ? 'Tend to All Wounds on an ally' : `Tend to All Wounds: clears ${clear(c.hp, c.hp.on)} HP`); break;
-      case 'stress-all': lines.push(`Clear All Stress: clears ${clear(c.stress, c.stress.on)} Stress`); break;
-      case 'repair-all': lines.push(p.ally ? 'Repair All Armor on an ally' : `Repair All Armor: clears ${clear(c.armorTrack, c.armorTrack.on)} Armor Slots`); break;
-      case 'project': lines.push('Works on a Project'); break;
+      case 'tend-all': lines.push(p.ally ? sharedText('rest.line.tendAllAlly') : sharedText('rest.line.tendAll', { cleared: clear(c.hp, c.hp.on) })); break;
+      case 'stress-all': lines.push(sharedText('rest.line.stressAll', { cleared: clear(c.stress, c.stress.on) })); break;
+      case 'repair-all': lines.push(p.ally ? sharedText('rest.line.repairAllAlly') : sharedText('rest.line.repairAll', { cleared: clear(c.armorTrack, c.armorTrack.on) })); break;
+      case 'project': lines.push(sharedText('rest.line.project')); break;
       case 'prepare': case 'prepare-group': {
         const n = p.move === 'prepare' ? 1 : 2;
         const before = c.hope.on;
         c.hope.on = Math.min(c.hope.slots, c.hope.on + n);
-        lines.push(`${p.move === 'prepare' ? 'Prepare (alone)' : 'Prepare (with others)'}: gains ${c.hope.on - before} Hope`);
+        lines.push(sharedText(p.move === 'prepare' ? 'rest.line.prepareAlone' : 'rest.line.prepareGroup', { amount: c.hope.on - before }));
         break;
       }
       default: {
         // An automation downtime action: its steps, then its table, craft or forage.
         const v2Move = findRestRule(c, p.move.slice(4));
-        if (!v2Move) throw new Error('Downtime move no longer available');
+        if (!v2Move) throw new Error(sharedText('rest.blocked.moveGone'));
         // A move declared `afterRefresh` runs after the rest's own changes (below).
         if (!v2Move.config.afterRefresh) runV2Move(p, v2Move);
       }
@@ -377,7 +376,7 @@ export function restSummary(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   const moves = picks.filter((p) => p.move).length;
   return formatRestReport({
     kind,
-    subtitle: `${c.name} · ${moves} downtime move${moves === 1 ? '' : 's'}`,
-    lines: result.lines.length ? result.lines : ['No downtime moves chosen'],
+    subtitle: sharedPlural('rest.summary.subtitle', moves, { name: c.name, count: moves }),
+    lines: result.lines.length ? result.lines : [sharedText('rest.summary.noMoves')],
   });
 }

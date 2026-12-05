@@ -13,8 +13,8 @@ import java.util.List;
 final class SpecialCardActions {
     /**
      * Records the permanent Vitality benefits of a sheet that holds {@code vitalityBenefits} but no Vitality effect (its HP/Stress
-     * slots were already granted; they are only recorded, never granted again). Task M5: the record is the v2 permanent effect
-     * instance, exactly as the browser's {@code migrateVitality} (vitality.ts) builds it through {@code convertV1VitalityEffect}:
+     * slots were already granted; they are only recorded, never granted again). The record is the permanent effect instance,
+     * exactly as the browser's {@code migrateVitality} (vitality.ts) builds it:
      * the +2 thresholds benefit is a passive {@code modify}, the granted slots are {@code permanentGrants} (pinned by
      * {@code vitality-migration.json}).
      */
@@ -67,9 +67,9 @@ final class SpecialCardActions {
                     || !oldEffect.path("id").equals(removal.path("effectId")) || incomingEffect != null)
                 throw new IllegalArgumentException("Remove Vitality in sheet edit mode on the latest sheet.");
             for (String stat : List.of("hp", "stress")) {
-                int adjustment = oldEffect.path("manualChanges").path(stat).asInt();
-                int totalChange = oldEffect.path("vitalityTotalChanges").path(stat).asInt();
-                // Task I5: a converted Vitality effect (v2, until "permanent") records its slots as permanentGrants.
+                int adjustment = 0;
+                int totalChange = 0;
+                // The Vitality instance (until "permanent") records the slots it granted as permanentGrants.
                 for (JsonNode grant : oldEffect.path("permanentGrants"))
                     if (stat.equals(grant.path("stat").asText())) {
                         adjustment += grant.path("slots").asInt();

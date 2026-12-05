@@ -3,6 +3,12 @@ import type { SourceState } from '../../automation/state';
 import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from '../../automation/runtime';
 import { buildBatch, buildRequestBatch, commitBatch, hostCommit, type AutomationBatch } from './batch';
 import type { CommitRequest, CommitRun } from './surfaces';
+import { sharedText } from '../text-catalog';
+
+const NOTHING = sharedText('commit.nothingApplied');
+const failed = (problem: string) => sharedText('commit.failed', { problem, nothing: NOTHING });
+const unknown = (problem: string, label: string) => sharedText('commit.unknown', { problem, label });
+const UNKNOWN_START = sharedText('commit.unknown', { problem: '', label: '' }).slice(0, 10);
 
 const source: RuntimeSource = {
   key: 'feature-123', kind: 'feature', id: 'rally', name: 'Rally', category: 'classes',
@@ -163,26 +169,26 @@ describe('one atomic batch per commit request', () => {
     expect(refresh).toHaveBeenCalledWith(sheetState);
     expect(notify).not.toHaveBeenCalled();
 
-    reply = new Response(JSON.stringify({ error: 'The resource changed while this workflow was running. Reopen the action and try again.',
+    const changed = 'The resource changed while this workflow was running. Reopen the action and try again.';
+    reply = new Response(JSON.stringify({ error: changed,
       sheet: { name: 'Hero' }, version: 'v10' }), { status: 409 });
     await expect(commit(chained())).resolves.toBe(false);
     expect(refresh).toHaveBeenLastCalledWith();
-    expect(notify).toHaveBeenLastCalledWith(expect.stringMatching(/resource changed.*Nothing was applied\./), 'Rally, Ward');
+    expect(notify).toHaveBeenLastCalledWith(failed(changed), 'Rally, Ward');
 
     reply = new Response(JSON.stringify({ error: 'Automation operation "modify" is not supported by this host.' }), { status: 400 });
     await expect(commit(chained())).resolves.toBe(false);
-    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining('Nothing was applied.'), 'Rally, Ward');
+    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining(NOTHING), 'Rally, Ward');
 
     // A lost answer is an unknown outcome: the sheet is reloaded and the player is never told that nothing was applied.
     refresh.mockClear();
     transport.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await expect(commit(chained())).resolves.toBe(false);
     expect(refresh).toHaveBeenCalledWith();
-    expect(notify).toHaveBeenLastCalledWith('The host did not answer (Failed to fetch), so it is not known whether Rally, Ward was applied. '
-      + 'Check the sheet and the chat before using it again.', 'Rally, Ward');
+    expect(notify).toHaveBeenLastCalledWith(sharedText('commit.unknownCheck', { unknown: unknown('Failed to fetch', 'Rally, Ward') }), 'Rally, Ward');
     reply = new Response('not json', { status: 200 });
     await expect(commit(chained())).resolves.toBe(false);
-    expect(notify.mock.lastCall![0]).toContain('not known whether');
+    expect(notify.mock.lastCall![0]).toContain(UNKNOWN_START);
 
     const unmapped = hostCommit({ actors: () => ({}), notify, transport });
     const calls = transport.mock.calls.length;
@@ -203,7 +209,7 @@ describe('one atomic batch per commit request', () => {
       const refresh = vi.fn(async () => {});
       const commit = hostCommit({ actors: () => ({ self: 'hero' }), notify, refresh, transport: async () => reply() });
       await expect(commit(chained())).resolves.toBe(false);
-      expect(notify.mock.calls[0][0]).toMatch(unknown ? /not known whether/ : /Nothing was applied\./);
+      expect(notify.mock.calls[0][0]).toContain(unknown ? UNKNOWN_START : NOTHING);
       if (unknown) expect(refresh).toHaveBeenCalledWith();
     }
   });
@@ -222,7 +228,7 @@ describe('one atomic batch per commit request', () => {
     const confirm = vi.fn(async () => true);
     const notify = vi.fn();
     await expect(hostCommit({ actors: () => ({ self: 'hero' }), notify, confirm, transport })(chained())).resolves.toBe(true);
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Sending it again is safe'), 'Rally, Ward');
+    expect(confirm).toHaveBeenCalledWith(sharedText('commit.unknownRetry', { unknown: unknown('Failed to fetch', 'Rally, Ward') }), 'Rally, Ward');
     const ids = transport.mock.calls.map(call => (JSON.parse(String(call[1]!.body)) as AutomationBatch).requestId);
     expect(ids).toHaveLength(2);
     expect(ids[0]).toMatch(/^[A-Za-z0-9_-]{8,128}$/);
@@ -243,11 +249,10 @@ describe('one atomic batch per commit request', () => {
     // The committed sheet is reloaded; nothing is retried automatically.
     expect(refresh).toHaveBeenLastCalledWith();
     expect(transport).toHaveBeenCalledOnce();
-    expect(notify).toHaveBeenLastCalledWith('The roll was sent, but its automation costs could not be applied: '
-      + 'The resource changed while this workflow was running. Reopen the action and try again.', 'Rally, Ward');
+    expect(notify).toHaveBeenLastCalledWith(sharedText('v2sheet.costsNotApplied', { problem: 'The resource changed while this workflow was running. Reopen the action and try again.' }), 'Rally, Ward');
     reply = () => { throw new TypeError('Failed to fetch'); };
     await expect(commit({ ...chained(), rollSent: true })).resolves.toBe(false);
-    expect(notify.mock.lastCall![0]).toMatch(/^The roll was sent\. The host did not answer \(Failed to fetch\), so it is not known whether/);
+    expect(notify.mock.lastCall![0]).toBe(sharedText('commit.unknownCheck', { unknown: sharedText('commit.unknownRollSent', { problem: 'Failed to fetch', label: 'Rally, Ward' }) }));
     // `rollSent` stays on the client: the wire batch is unchanged.
     expect(Object.keys(buildRequestBatch({ ...chained(), rollSent: true }, { self: 'hero' }))).not.toContain('rollSent');
   });

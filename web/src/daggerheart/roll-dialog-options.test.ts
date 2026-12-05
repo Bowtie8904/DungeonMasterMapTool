@@ -11,8 +11,8 @@ import { installFakeDom, openDialog, settle, type FakeElement } from '../test-su
 import { syncAutomationState } from './automation-state';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { rollCostBlocker } from './engine';
-import { sharedText } from './text-catalog';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
+import { sharedPlural, sharedText } from './text-catalog';
 
 type Feature = { name: string; text: string; automation: Automation };
 const entry = (category: string, id: string): Feature => testEntry<Feature>(category, id);
@@ -83,9 +83,10 @@ describe('Experience cost replacement and refund', () => {
       await settle();
       vi.restoreAllMocks();
       expect(ui.rolls).toHaveLength(1);
-      const refund = ui.rolls[0].contributions!.find(part => part.notes?.some(note => note.label === 'Experience cost'))!;
+      const refund = ui.rolls[0].contributions!.find(part => part.notes?.some(note => note.label === sharedText('roll.note.experienceCost')))!;
       expect(refund.label).toMatch(new RegExp(`^${feature(REFUND).name}: ${refundStep.diceText} = [1-6]$`));
-      expect(refund.notes).toEqual([{ label: 'Experience cost', impact: refunded ? '1 Stress refunded' : '1 Stress spent' }]);
+      expect(refund.notes).toEqual([{ label: sharedText('roll.note.experienceCost'),
+        impact: sharedText(refunded ? 'roll.note.experienceRefunded' : 'roll.note.experienceSpent', { resource: sharedPlural('track.stress', 1) }) }]);
       // The Experience counts twice.
       expect(ui.rolls[0].contributions!.some(part => part.label.includes('Trail') && part.expression === String(2 * cost.multiplier!))).toBe(true);
     }

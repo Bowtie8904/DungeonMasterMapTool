@@ -2,6 +2,7 @@
 // rerolled instead of matching the shown text (RestDieRerollTest on the host).
 import { describe, expect, it } from 'vitest';
 import { emptyCharacter } from './data';
+import { sharedText } from './text-catalog';
 import { reportedRestDice, resolveRest } from './rest';
 import { formatText } from '../core/util/text-template';
 
@@ -18,14 +19,14 @@ describe('structured rest die lines', () => {
   it('records each die\'s line as a template whose {roll} and {cleared} are the die\'s values, and shows no marks', () => {
     const c = sheet();
     const result = resolveRest(c, 'short', [{ move: 'tend' }, { move: 'stress', ally: false }], {}, () => 2);
-    expect(result.lines).toEqual(['Tend to Wounds on self: clears 2 HP (1d4+1 = 2)', 'Clear Stress: clears 2 Stress (1d4+1 = 2)']);
+    expect(result.lines).toEqual([sharedText('rest.line.tendSelf', { cleared: 2, dice: '1d4+1', roll: 2, bonus: '' }), sharedText('rest.line.clearStress', { cleared: 2, dice: '1d4+1', roll: 2, bonus: '' })]);
     expect(result.lines.join('')).not.toMatch(/[-]/);
     // The dice of the rest result itself are unchanged; the posted report's dice carry the lines.
     expect(result.dice!.every(die => die.text === undefined)).toBe(true);
     const dice = reportedRestDice(result)!;
     expect(dice.map(die => die.text)).toEqual([
-      { template: 'Tend to Wounds on self: clears {cleared} HP (1d4+1 = {roll})', values: { roll: '2', cleared: '2' } },
-      { template: 'Clear Stress: clears {cleared} Stress (1d4+1 = {roll})', values: { roll: '2', cleared: '2' } }]);
+      { template: sharedText('rest.line.tendSelf', { cleared: '{cleared}', dice: '1d4+1', roll: '{roll}', bonus: '' }), values: { roll: '2', cleared: '2' } },
+      { template: sharedText('rest.line.clearStress', { cleared: '{cleared}', dice: '1d4+1', roll: '{roll}', bonus: '' }), values: { roll: '2', cleared: '2' } }]);
     for (const die of dice) expect(formatText(die.text!.template, die.text!.values)).toBe(result.lines[die.line]);
   });
 
@@ -33,7 +34,7 @@ describe('structured rest die lines', () => {
     const c = sheet();
     const result = resolveRest(c, 'short', [{ move: 'tend', ally: true }], {}, () => 3);
     const [die] = reportedRestDice(result)!;
-    expect(die.text).toEqual({ template: 'Tend to Wounds on an ally: clears {cleared} HP (1d4+1 = {roll})', values: { roll: '3', cleared: '3' } });
+    expect(die.text).toEqual({ template: sharedText('rest.line.tendAlly', { cleared: '{cleared}', dice: '1d4+1', roll: '{roll}', bonus: '' }), values: { roll: '3', cleared: '3' } });
     expect(formatText(die.text!.template, die.text!.values)).toBe(result.lines[die.line]);
   });
 });

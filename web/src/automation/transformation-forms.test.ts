@@ -281,7 +281,7 @@ describe('transformations (Druid Beastform)', () => {
     if (result.status !== 'completed') throw new Error('not completed');
     two.effects.push(stored(applied(result.operations), 'Beastform', source.key));
     expect(canCastDomain(two)).toBe(false);
-    expect(domainCastBlocker(two)).toBe('Cannot cast domain spells in Beastform');
+    expect(domainCastBlocker(two)).toBe(sharedText('sheet.blocked.transformedDomainSpell', { form: 'Beastform' }));
     expect(hasFeature(two, 'Agile')).toBe(true);
     two.hp.on = 6;
     syncEffectDependencies(two);
@@ -410,7 +410,7 @@ describe('reuse: a differently named transformation family', () => {
     c.effects.push(stored(applied(result.operations), 'Elemental Shift', source.key));
     expect(syncAutomationState(c)).toBeUndefined();
     expect(transformationLabel(c)).toBe('Elemental Form');
-    expect(domainCastBlocker(c)).toBe('Cannot cast domain spells in Elemental Form');
+    expect(domainCastBlocker(c)).toBe(sharedText('sheet.blocked.transformedDomainSpell', { form: 'Elemental Form' }));
     expect(activeWeapons(c)[0]).toMatchObject({ name: 'Elemental Form: Fire Spirit', generated: 'effect' });
     expect(traitTotal(c, 'Presence')).toBe(2);
     const storm = await run(c, 'Elemental Shift', 'shift', { form: 'Storm Lord' });

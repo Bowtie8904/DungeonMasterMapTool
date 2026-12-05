@@ -4,6 +4,7 @@ import { canMakeDeathMove, syncDeathState } from './death';
 import { applyRest, syncDerived } from './engine';
 import { applyFeatureState } from './persist';
 import { resolveRest } from './rest';
+import { sharedText } from './text-catalog';
 
 function unconscious() {
   const c = emptyCharacter('Aria');
@@ -40,7 +41,7 @@ describe('death moves and scars', () => {
     for (let i = 1; i <= 2; i++) {
       c.hp.on = 6;
       const result = resolveRest(c, 'long', [{ move: 'tend-all' }]);
-      expect(result.lines.join()).toContain('clears 4 HP');
+      expect(result.lines).toContain(sharedText('rest.line.tendAll', { cleared: 4 }));
       expect(c.hp.on).toBe(2);
       expect(c.longRestRevision).toBe(i);
     }

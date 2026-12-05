@@ -41,16 +41,11 @@ export class DemiplaneAncestryChoiceRequired extends Error {
 
 const text = (value: unknown): string => typeof value === 'string' ? value : '';
 const normalize = (value: string): string => value.normalize('NFKC').trim().replace(/\s+/g, ' ').replace(/[‘’]/g, "'").toLowerCase();
-/**
- * Equipment matches its exact name first, then the `aliases` its catalog entry lists (the other spellings Demiplane uses).
- * Until the catalog lists its aliases, the one hard-coded spelling "50ft of rope" reads "50 feet of rope".
- */
+/** Equipment matches its exact name first, then the `aliases` its catalog entry lists (the other spellings Demiplane uses). */
 const itemMatches = (entries: CompendiumEntry[], name: string): CompendiumEntry[] => {
   const exact = entries.filter(e => normalize(e.name) === normalize(name));
   if (exact.length) return exact;
-  const aliased = entries.filter(e => Array.isArray(e.aliases) && e.aliases.some(alias => typeof alias === 'string' && normalize(alias) === normalize(name)));
-  if (aliased.length || normalize(name) !== '50ft of rope') return aliased;
-  return entries.filter(e => normalize(e.name) === '50 feet of rope');
+  return entries.filter(e => Array.isArray(e.aliases) && e.aliases.some(alias => typeof alias === 'string' && normalize(alias) === normalize(name)));
 };
 const title = (e: DemiplaneSelection): string => text(e.args.name) || text(e.args.customName)
   || e.name.split('/').pop()?.replace(/\.eng$/, '').replace(/-/g, ' ') || e.name;

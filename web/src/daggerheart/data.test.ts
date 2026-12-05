@@ -7,6 +7,7 @@ import { addToSheet } from './compendium';
 import { syncAutomationState } from './automation-state';
 import type { Automation } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/data.json';
+import { sharedPlural, sharedText } from './text-catalog';
 
 // The sources and effects carry passive modifier rules frozen in test-support/fixtures/daggerheart/data.json.
 const fixture = (name: keyof typeof FIXTURES): Automation => structuredClone(FIXTURES[name]) as unknown as Automation;
@@ -68,14 +69,15 @@ describe('daggerheart data', () => {
     expect(trait.map(s => Number(s.expression))).toEqual([2, -1]);
     expect(trait.reduce((n, s) => n + Number(s.expression), 0)).toBe(traitTotal(c, 'Agility'));
     const damage = damageContributions(c, c.activeWeapons[0], rollBonus(c, ['damage']));
-    expect(damage[0]).toMatchObject({ label: 'Shortbow damage (Proficiency 2)', expression: '2d6', notes: [{ label: 'Base Proficiency', impact: '2 dice' }] });
-    expect(damage[1]).toMatchObject({ label: 'Shortbow damage bonus', expression: '+3' });
+    expect(damage[0]).toMatchObject({ label: sharedText('damage.breakdown.proficiency', { label: sharedText('damage.rollLabel', { label: 'Shortbow' }), proficiency: 2 }),
+      expression: '2d6', notes: [{ label: sharedText('damage.breakdown.baseProficiency'), impact: sharedPlural('damage.breakdown.dice', 2, { count: 2 }) }] });
+    expect(damage[1]).toMatchObject({ label: sharedText('damage.breakdown.bonus', { label: sharedText('damage.rollLabel', { label: 'Shortbow' }) }), expression: '+3' });
     expect(damage[0].rollSource).toEqual(damage[1].rollSource);
     c.effects.push(effect('Proficiency Potion effect'));
     expect(syncAutomationState(c)).toBeUndefined();
     const boosted = damageContributions(c, c.activeWeapons[0], rollBonus(c, ['damage']));
     expect(boosted[0].expression).toBe('3d6');
-    expect(boosted[0].notes).toContainEqual({ label: 'Proficiency Potion', impact: '+1 die' });
+    expect(boosted[0].notes).toContainEqual({ label: 'Proficiency Potion', impact: sharedPlural('damage.breakdown.dice', 1, { count: '+1' }) });
   });
 
   it('adds compendium entries to the sheet', () => {
