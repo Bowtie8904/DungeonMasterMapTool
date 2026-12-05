@@ -398,7 +398,7 @@ export async function runHelpAlly(c: CharacterSheet, opts: AutomationSheetOption
  * The `rest.reported` rules of the sheet's active sources for a die of the rest report `message` (every
  * character holding the source is offered each die of a public short-rest report). A run rolls the die on the sheet and commits it
  * through the batch, its `rerollRestDie` operation naming the report; the host applies the kept value to the report and to the
- * resting character's track (see "Cross-actor rest operations" in docs/AUTOMATION_V2_SCHEMA.md).
+ * resting character's track (see "Cross-actor rest operations, casts and rerolls" in docs/AUTOMATION_V2_SCHEMA.md).
  */
 export async function restRerollButtons(c: CharacterSheet, opts: AutomationSheetOptions, message: { id: string | number; ts: number },
   die: RestReportDie): Promise<RestReroll[]> {

@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** DC4: the DM chat page embedded in JavaFX (docs/dm-chat/protocol.md, "Bridge for the DM app"). */
+/** DC4: the DM chat page embedded in JavaFX (docs/DM_CHAT.md, "Bridge for the DM app"). */
 class DmChatViewTest {
     @TempDir Path temp;
     private final List<OnlineSessionServer> servers = new ArrayList<>();

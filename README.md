@@ -39,4 +39,11 @@ Download the [latest release](https://github.com/Bowtie8904/DungeonMasterMapTool
 - [Daggerheart catalog data](docs/DAGGERHEART_DATA.md)
 - [Stream Deck plugin](streamdeck-plugin/README.md)
 
+For developers:
+
+- [Architecture and engineering invariants](docs/ARCHITECTURE.md)
+- [Automation v2: design contract](docs/AUTOMATION_V2.md) and [schema reference](docs/AUTOMATION_V2_SCHEMA.md)
+- [Catalog entry editor](docs/CATALOG_EDITOR.md)
+- [DM chat page and bridge](docs/DM_CHAT.md)
+
 The interface is currently English-only. For development setup and tests, see [Build and development](docs/DEVELOPMENT.md).

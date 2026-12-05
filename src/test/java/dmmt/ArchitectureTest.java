@@ -14,7 +14,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * Package dependency rules (docs/REFACTOR_PLAN.md, "Target architecture").
+ * Package dependency rules (docs/ARCHITECTURE.md, "Project structure").
  *
  * <p>Rules wrapped in {@link FreezingArchRule} accept the violations recorded in
  * {@code src/test/resources/archunit_store} and fail only on new ones. When a refactoring removes a

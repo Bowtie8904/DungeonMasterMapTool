@@ -56,7 +56,7 @@ final class PlayerSessions extends SessionService {
     final Map<String, DmSheetGrant> dmSheetGrants = new ConcurrentHashMap<>();
 
     /**
-     * The DM's own chat page (docs/dm-chat/protocol.md). One random token per hosting session, created on start and
+     * The DM's own chat page (docs/DM_CHAT.md). One random token per hosting session, created on start and
      * dropped on stop; only loopback connections that present it are accepted. Its connections are kept apart from
      * {@link ClientChannels#clients}: they are no player, so they never count for the roster, {@code maxPlayers} or login claims.
      * Volatile: set when hosting starts, cleared by stop().

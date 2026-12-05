@@ -1,4 +1,4 @@
-// The Automation tab (mockup Automation.html): one card per behaviour reading WHEN / ONLY IF / DO, its "What players see"
+// The Automation tab: one card per behaviour reading WHEN / ONLY IF / DO, its "What players see"
 // texts and its plain-words summary; add, duplicate, delete, rename and reorder behaviours; steps listed with their summaries,
 // reordered, edited with descriptor-driven controls and added through the step picker. Entries whose automation sits in features or
 // spells (classes, ancestries…) pick which one to edit. Nested automations (an effect's "While it lasts") are drawn the same way.

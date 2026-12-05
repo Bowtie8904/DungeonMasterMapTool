@@ -223,7 +223,7 @@ including disabled fields, with contrasting light text on dark backgrounds in bo
 
 ### Saving entries in the app
 
-Task CE3 (the host side of the entry editor, `docs/CATALOG_EDITOR.md`). Only the hosting DM can save (the loopback
+The host side of the entry editor ([CATALOG_EDITOR.md](CATALOG_EDITOR.md)). Only the hosting DM can save (the loopback
 DM-compendium capability); any category can be saved.
 
 | Request | Body | Answer |
@@ -260,7 +260,7 @@ DM-compendium capability); any category can be saved.
 
 ### How the entry editor maps onto the format
 
-The entry editor of the DM compendium (`web/src/entry-editor/`, plan in `CATALOG_EDITOR.md`, GM instructions in the
+The entry editor of the DM compendium (`web/src/entry-editor/`, design in [CATALOG_EDITOR.md](CATALOG_EDITOR.md), GM instructions in the
 [user guide](USER_GUIDE.md#19-editing-daggerheart-catalog-entries)) edits the entry's JSON directly and sends it through the
 endpoints above. It does not have a format of its own.
 
@@ -324,14 +324,14 @@ empty and that folder exists beside the settings file, the first catalog use in 
   saving entries then fails with "Check that the Daggerheart data folder is writable". Install the app in a writable folder
   (as for settings and campaigns) or point `online.daggerheartDirectory` at a writable copy.
 
-Why this design: before task CE3 the package contained `app\dmmap-daggerheart` itself, so extracting an update over an
-installation silently replaced every shipped entry the DM had changed, and a fresh extraction lost them. Keeping one working
+Why this design: if the package contained `app\dmmap-daggerheart` itself, extracting an update over an installation would
+silently replace every shipped entry the DM had changed. Keeping one working
 folder (instead of a second folder of DM overrides that wins by id) keeps a single place where every entry lives, so direct
 file edits, the host's reader and cache, the Node tooling and the editor's Save all work on the same files.
 
 ### Shared texts (`texts.json`)
 
-Task TX2a. Player-visible phrasing that is not specific to one entry (cost and blocked phrases, report line templates,
+Player-visible phrasing that is not specific to one entry (cost and blocked phrases, report line templates,
 host-built chat lines) lives in one file at the root of the catalog folder, `dmmap-daggerheart/texts.json`, so searching for a
 shown text finds the JSON that holds it. Entry-specific texts stay in the entry (`texts` on a rule). `texts` is therefore not a
 category name, and `texts.json` is never read as a catalog.
@@ -349,7 +349,7 @@ category name, and `texts.json` is never read as a catalog.
 }
 ```
 
-(The keys above illustrate the format; the shipped file holds exactly the keys the code reads. Task TX2c moved the shared phrasing there: track nouns, costs and joins, blocked reasons, option notes, counter texts, the generated report lines, damage report lines, rest, death, help, roll edit and chat card texts, read by the browser and the host from the same keys. Task TX4 moved the character sheet's dialog and page texts there too: the damage, rest, roll, death, scars, Help an Ally, Beastform, Hope-distribution and Demiplane import dialogs, the companion and effects pages, the automation widgets, the roll card chrome in chat, the v2 sheet's failure notices and a few host errors, under `dialog.*`, `damageDialog.*`, `restDialog.*`, `rollDialog.*`, `companion.page.*`, `effects.*`, `widgets.*`, `v2sheet.*`, `chat.roll.*` and similar keys.)
+(The keys above illustrate the format; the shipped file holds exactly the keys the code reads. It holds the shared phrasing: track nouns, costs and joins, blocked reasons, option notes, counter texts, the generated report lines, damage report lines, rest, death, help, roll edit and chat card texts, read by the browser and the host from the same keys. It also holds the character sheet's dialog and page texts: the damage, rest, roll, death, scars, Help an Ally, Beastform, Hope-distribution and Demiplane import dialogs, the companion and effects pages, the automation widgets, the roll card chrome in chat, the v2 sheet's failure notices and a few host errors, under `dialog.*`, `damageDialog.*`, `restDialog.*`, `rollDialog.*`, `companion.page.*`, `effects.*`, `widgets.*`, `v2sheet.*`, `chat.roll.*` and similar keys.)
 
 - **Keys** are flat dotted names (`report.spent`), not nested objects.
 - A **template** key holds one text with `{placeholder}`s, filled like entry texts: `{{` and `}}` are literal braces, and each key
@@ -372,7 +372,7 @@ to `texts-keys.json` and `texts.json` together.
 Loading: the host reads `<catalog folder>/texts.json` once when hosting starts and uses that snapshot for the whole session
 (its own phrases and `GET /api/texts`, so the host and every page agree; an edit or another folder counts from the next start); an
 unreadable or invalid file (or a missing, unknown or malformed key) stops hosting with an error naming the file and every
-problem. Task TX2c (user decision 2026-12-04): a catalog folder without `texts.json`, including a folder named by
+problem. A catalog folder without `texts.json`, including a folder named by
 `online.daggerheartDirectory` in Settings, gets a copy of the shipped file when hosting starts (logged); an existing file is never
 replaced. Hosting without any catalog folder still starts, without catalogs and with the shipped texts (the application carries a
 copy of the shipped file, `/daggerheart/texts.json` on its classpath). There is no fallback wording in code. The browser loads the
@@ -496,10 +496,10 @@ A v2 automation block is `{ "rules": [...], "notes"?, "texts"?, "presentation"? 
   `texts.chatButton` and (unless `noReport`) `texts.reportTitle`; a claim `texts.chatButton` and `texts.reportTitle`; a
   `damage.before` rule `texts.name` and `texts.option`; a watch or `rest.reported` rule `texts.reportTitle`. Write the
   text players should see, literally (the entry's own name rather than `{source}`), e.g. `"reportTitle": "Ranger - Hold
-  Them Off"`. An entry-level `texts.reportTitle` is not read. The full table is in AUTOMATION_V2_SCHEMA.md, "Required texts
-  (TX2b)"; the entry editor prefills them.
+  Them Off"`. An entry-level `texts.reportTitle` is not read. The full table is in AUTOMATION_V2_SCHEMA.md, "Required
+  texts"; the entry editor prefills them.
 
-  Required texts per rule kind (task TX3b adds `doubled`, `combo` and the step texts):
+  Required texts per rule kind:
 
   | Rule kind | Required |
   |---|---|
@@ -516,14 +516,14 @@ A v2 automation block is `{ "rules": [...], "notes"?, "texts"?, "presentation"? 
   | watch | `label`, `texts.reportTitle` |
   | other event rules | `label` |
 
-  Steps with a text of their own (task TX3b, code `texts`, "This step requires <field>: ..."): a `requestAmount` that is not
+  Steps with a text of their own (code `texts`, "This step requires <field>: ..."): a `requestAmount` that is not
   `inline`, a `repostRoll`, a `requestChatRoll` with `minimumCount` and a `summonEntities` need `unavailable` (the reason the
   rule cannot run, e.g. `"Stress to transfer: not enough available"`, `"Your Entity limit is reached"`); a `damageRules` step with
   a dice rule needs `label` (its line in the damage breakdown, e.g. `"Greatsword"`); a `bindPool` with `display` or
-  `actor: "source"` needs `label` (the bound pool's name). Task TX3c: a death-move declaration needs the `texts` its kind shows
+  `actor: "source"` needs `label` (the bound pool's name). A death-move declaration needs the `texts` its kind shows
   (e.g. Spectral Form's `title`, `description`, `result`, `blocked`, `effectName`, `effectText` and `ended`; Blessed's `field`,
   `wrongMove`, `notEnough`), and a `companion` declaration `texts.weaponFeature`, `texts.weaponText` and `texts.command`; the
-  full table is in AUTOMATION_V2_SCHEMA.md, "Entry texts out of code (TX3c)". An effect can declare a `partyGrant {effect,
+  full table is in AUTOMATION_V2_SCHEMA.md, "Entry-specific texts". An effect can declare a `partyGrant {effect,
   dismiss}` (the Elemental Aura: Earth bonus): every party character holds a copy while the effect is held.
 
   **Doubling.** A damage roll doubles only for an option whose `outgoingDamage` has `multiplier: 2` (its explicit doubling flag;
@@ -630,13 +630,13 @@ resolves the damage itself (Brigandine Armor's Lined: "Mark a Stress to negate M
 `activation` `optional` is a ticked row (`automatic` applies by itself); `require` steps block the row with their message,
 `use` steps spend a counter, `spend` steps are paid when the damage is applied (`event.damage.markedHp` is the HP it marks),
 `damageGate` limits when the option counts and `adjustDamage` changes the damage, thresholds, Armor Slots or HP. The stages and
-every operation are in the [schema reference](AUTOMATION_V2_SCHEMA.md#incoming-damage-and-mitigation-l1).
+every operation are in the [schema reference](AUTOMATION_V2_SCHEMA.md#incoming-damage-and-mitigation).
 
 A rule `condition` such as `hasEffect("Retracted")` lists the option only while the effect is held. `damageDice` rolls mitigation
 dice (their total reduces the damage, or with `success` each hit scales the rule's `severity`, `hp` and `saveArmor`), and steps
 after the declarations are applied once the damage is: `applyEffect`, `removeEffect`, `change` (gaining a pool), `roll` and
 `report` lines on the damage report (Harrowbone Armor's Resilient, the Werewolf's Wolf Form, Lightning Scarab; see
-[Stored rolls and effect-coupled mitigation](AUTOMATION_V2_SCHEMA.md#stored-rolls-and-effect-coupled-mitigation-l2a)).
+[Stored rolls and effect-coupled mitigation](AUTOMATION_V2_SCHEMA.md#stored-rolls-and-effect-coupled-mitigation)).
 
 The full step, trigger, effect and expression reference, with every field's meaning and the validation errors, is the
 [schema reference](AUTOMATION_V2_SCHEMA.md).

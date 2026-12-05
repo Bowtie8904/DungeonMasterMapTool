@@ -1,4 +1,4 @@
-// Import-graph rules for the browser client (docs/REFACTOR_PLAN.md, "Target architecture").
+// Import-graph rules for the browser client (docs/ARCHITECTURE.md, "Browser client").
 // architecture-baseline.json lists the import cycles that existed when the rules were introduced. A new cycle fails;
 // so does a baseline entry that no longer occurs, so that every improvement is recorded. After an intended change,
 // rewrite the baseline with: UPDATE_ARCH_BASELINE=1 npx vitest run src/architecture.test.ts

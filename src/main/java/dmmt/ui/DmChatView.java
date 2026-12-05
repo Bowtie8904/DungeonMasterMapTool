@@ -25,7 +25,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /**
- * The DM's chat: the browser chat page ({@code /?dm-chat=1#token}, docs/dm-chat/protocol.md) in a WebView.
+ * The DM's chat: the browser chat page ({@code /?dm-chat=1#token}, docs/DM_CHAT.md) in a WebView.
  * The page stays loaded while the flyout is closed, so unread tracking keeps working; the same node is moved
  * between the rail flyout and the pop-out window. Without hosting it shows a placeholder instead.
  */

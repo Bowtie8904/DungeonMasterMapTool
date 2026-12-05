@@ -1,8 +1,8 @@
-# Catalog entry editor (plan)
+# Catalog entry editor
 
-Status: planned, approved by the user on 2026-12-03. Implementation starts after task C1 (one file per catalog entry) is merged.
-Mockup: [Catalog Editor Mockup](https://claude.ai/artifact/DVv87WhR9Mtes8D5SW9Vef) (five screens: Basics, Automation, Add a step,
-Only if… and checks, Test it). Subtasks and status: the "Catalog editor" table in `AUTOMATION_V2_EXECUTION.md`.
+The entry editor in the DM compendium (`web/src/entry-editor/`). This page describes its design and structure for developers;
+GM instructions are in the [user guide](USER_GUIDE.md#19-editing-daggerheart-catalog-entries), the save endpoints and the
+catalog format in [DAGGERHEART_DATA.md](DAGGERHEART_DATA.md#saving-entries-in-the-app).
 
 ## Goal
 
@@ -10,8 +10,7 @@ A GM with no technical background can open any catalog entry and change its name
 add, remove and reorder automation behaviours and steps, change their numbers, texts, triggers and conditions,
 and use everything the automation v2 format supports. JSON is never shown except in an optional expert view.
 
-The previous editor (removed in task E, `git show 2f1b639c^:web/src/catalog-editor.ts`) failed because it exposed the
-nested JSON tree with raw keys. This editor is generated from a description of the format written for people.
+The editor is generated from a description of the format written for people, not from the nested JSON tree with raw keys.
 
 ## Principles
 
@@ -30,8 +29,7 @@ nested JSON tree with raw keys. This editor is generated from a description of t
    round-trips unchanged.
 6. **Problems are shown on the step, in words, with a fix button.** The game's own validator runs on every change; its
    JSON Pointer diagnostics are mapped to the card and step they belong to.
-7. **Every text is explicit.** After task TX (ledger "Explicit texts") every player-visible text is stored in the entry
-   or in the shared `dmmap-daggerheart/texts.json`; nothing falls back to a code default. The editor shows each
+7. **Every text is explicit.** Every player-visible text is stored in the entry or in the shared `dmmap-daggerheart/texts.json`; nothing falls back to a code default. The editor shows each
    required text field filled in, prefills them for a new behaviour from its name, and on a rename offers to update
    texts that contain the old name.
 8. **Try before saving.** "Test it" runs a behaviour on a sample character and shows what the player sees, a chat
@@ -58,7 +56,7 @@ The editor works on the entry's JSON directly. Each card and field edits a JSON 
 hidden fields (`_editorOriginal`, `_catalogFeatureId`, ids) are carried along untouched. Rule and step ids are
 generated for new items and kept for existing ones.
 
-Features and spells (task CE7, `web/src/entry-editor/parts.ts`): Basics adds, renames, moves and removes the `features[]` of
+Features and spells (`web/src/entry-editor/parts.ts`): Basics adds, renames, moves and removes the `features[]` of
 classes, subclasses, ancestries, communities and transformations, the `spells[]` of grimoires, and the single `feature` of armor
 and weapons. A new part starts with an empty name and text that the checks require the GM to write. Characters link a learned
 feature by `CatalogFiles.featureId` (its `_catalogFeatureId`, else entry ID, position and name), and saved sheets store it as a
@@ -89,22 +87,21 @@ Entry list per category with search and new entry; tabs Basics (per-category fie
 Automation and Test it; Save, Save as new…, Discard changes; live card preview using the sheet's own rendering
 (`surfaces.ts` `sourceView`).
 
-### Saving (user decision 2026-12-03)
+### Saving
 
 Two actions:
 - **Save** overwrites the entry itself, in the catalog it lives in (shipped or DM catalog), as its one file in the
-  C1 layout. Its id stays the same, so characters and Customize copies that point to it keep working.
+  catalog folder. Its id stays the same, so characters and Customize copies that point to it keep working.
 - **Save as new…** asks for a new name (required, unique in the category) and creates a separate entry with a new id
-  derived from that name; the original is unchanged. This replaces Customize copy's append-only flow.
+  derived from that name; the original is unchanged. Customize copy uses the same flow.
 
-A new host endpoint replaces today's append-only rule ("Existing catalog entries cannot be edited in the app"):
-per-entry revision check (409 when someone saved the entry meanwhile), atomic write, a backup of the previous entry
+The host endpoints have a per-entry revision check (409 when someone saved the entry meanwhile), atomic write, a backup of the previous entry
 file before every overwrite (restorable), `catalogChanged` broadcast. Only the hosting DM may call it
 (`requireDmCompendium`). Save is blocked while the checks report an error (each error has a fix button); warnings
-do not block. Characters holding a linked copy of an overwritten entry follow it the way they follow catalog updates
-today.
+do not block. There are no drafts: an entry with errors cannot be saved, and the checks show a fix for each error.
+Characters holding a linked copy of an overwritten entry follow it the way they follow catalog updates.
 
-**Implemented in CE3** (details and request shapes: `DAGGERHEART_DATA.md`, "Saving entries in the app"):
+Endpoints (request shapes: `DAGGERHEART_DATA.md`, "Saving entries in the app"):
 - `GET /api/dm/catalog/{category}/entries/{id}` gives `{id, file, revision, entry}` (revision = sha256 of the entry file);
   the editor keeps the revision it opened.
 - **Save:** `PUT /api/dm/catalog/{category}/entries/{id}` with `{revision, entry}`; 409 when the file changed since that
@@ -113,22 +110,19 @@ today.
   the new revision.
 - **Save as new…:** `POST /api/dm/catalog/{category}/entries` with `{name, entry}`; 400 without a name, 409 when the name
   exists in the category (ignoring case and surrounding spaces). The id is derived from the name (`Torch: Deluxe` ->
-  `torch-deluxe`, then the C1 file-name rules, collisions `-2`, ...), the file name appended to `_category.json`'s order.
-- Both work for all nine categories, DM-only (`requireDmCompendium`), and broadcast `catalogChanged`. No protocol or
-  `RemoteCompatibility` version change: the endpoints are new HTTP routes; the old append-only `PUT /api/dm/catalog/{category}`
-  is removed, and Customize copy (`variant-dialog.ts`) now uses Save as new.
+  `torch-deluxe`, then the catalog file-name rules, collisions `-2`, ...), the file name appended to `_category.json`'s order.
+- Both work for all nine categories, DM-only (`requireDmCompendium`), and broadcast `catalogChanged`. Customize copy
+  (`variant-dialog.ts`) uses Save as new.
 - **Backups:** every Save that changes the file first writes the replaced bytes to
   `<catalog folder>/.entry-backups/<category>/<file stem>/<UTC time>.json` (newest 20 per entry kept). Restore by copying a
   backup over the entry file.
-- **Shipped entries and app updates (the check below, decided in CE3).** The Windows package used to contain
-  `app\dmmap-daggerheart`, the folder the host reads and writes (default `online.daggerheartDirectory`), so extracting an
-  update over an installation replaced every shipped entry the DM had saved. Now the package ships the catalogs as
+- **Shipped entries and app updates.** The package ships the catalogs as
   `app\dmmap-daggerheart-shipped` and never contains `app\dmmap-daggerheart`; on the first catalog use of each run the app
   brings its working folder up to the shipped version file by file (`ShippedCatalogs`): files still equal to the shipped
   version last applied (manifest `.shipped-manifest`) are updated, files that differ (the DM's saves, direct edits, or any
   differing file when no manifest exists yet) are kept and reported (log and `.shipped-update-report.txt`), new shipped
   entries are added, and `_category.json` keeps the DM's own entries in the order. A configured folder is never touched.
-  Chosen over a second "DM overrides" folder that wins by id because it keeps one folder where every entry lives: the
+  This is preferred over a second "DM overrides" folder that wins by id because it keeps one folder where every entry lives: the
   reader, cache, Node tooling, direct edits and Save all keep working on the same files, and Save stays "overwrite the
   entry in the catalog it lives in".
 
@@ -151,37 +145,12 @@ the ally. The ally's roll reaches the sample's sheet as another player's roll (`
 roll. Pressing one runs it on the sample (the holder pays and spends uses); a new Hope or Fear shows on the roll card,
 as the host sets it in play, and other changes of the roll in chat keep the host note. After every roll the trace says
 for each optional after-roll behaviour whether it is offered, or why not: the kind of roll, who rolled, the part of its
-condition that does not hold (in CE2 words), or no uses left. An ally's roll dialog lists only the ally's options, so
+condition that does not hold (in the editor's plain words), or no uses left. An ally's roll dialog lists only the ally's options, so
 before-roll options for another character's roll are never offered; the tab says so in its notes.
 
-## Subtasks
+## Catalog files are the source of truth
 
-| ID | Scope | Depends | Model |
-|---|---|---|---|
-| CE1 | Descriptors for every trigger, event, step type and field, plus the coverage test against the JSON Schema and the plain-words summary generator. | TX3 | Opus |
-| CE2 | Formula patterns for conditions and number sources, two-way, with a test that every maintained expression either maps exactly back to itself or stays a custom formula. | CE1 | Opus |
-| CE3 | Host: per-entry overwrite and save-as-new endpoint (revision 409, atomic write, backup before overwrite, unique name and id, broadcast, DM-only), replacing the append-only rule; Customize copy becomes Save as new. | C1 | Opus |
-| CE4 | Editor screens: entry list, Basics, Automation (cards, steps, picker, number sources, conditions, texts), checks mapped from validator diagnostics, expert view; in the DM compendium. | CE1, CE2, CE3 | Opus |
-| CE5 | Test it: sample characters, sandboxed runtime run, player view, chat preview and trace. | CE4 | Opus |
-| CE6 | Round-trip guarantee: every maintained entry loads into the editor and saves back deep-equal; a scripted edit of each common step type validates. Docs (USER_GUIDE, DAGGERHEART_DATA, ONLINE_PLAY). | CE4 | Sonnet |
-| CE7 | Usability pass with the user and a non-technical GM; wording and layout fixes. | CE5, CE6 | user + Opus |
-
-CE1 waits for the explicit-texts task (TX1–TX3); CE3 can start right after C1 and run in parallel; CE2 follows CE1;
-CE4 needs all three.
-
-## Decisions
-
-- Save overwrites the existing entry; Save as new requires a new name (user, 2026-12-03).
-- Only the hosting DM can edit (assumed; the DM compendium is already DM-only).
-- An entry with errors cannot be saved (no drafts): with in-place overwrite a draft would need a second copy of every
-  entry, and the checks show a fix for each error.
-- Checked in CE3: shipped catalog files reached an installation inside the package as the very folder the app writes,
-  so an update replaced them. Decision: the package ships them separately (`dmmap-daggerheart-shipped`) and the app
-  updates its own folder, skipping and reporting entries whose file differs from the previously shipped version (see
-  "Implemented in CE3" under Saving).
-- **The catalog files are the source of truth** (user, 2026-12-04). What the editor saves into `dmmap-daggerheart` is
-  final: nothing regenerates the maintained catalogs from the v1 archive any more (the `automation:rewrite-catalogs` script
-  and its `--check` are retired), so automation the DM adds to an entry that had none in v1 (A Soldier's Bond was the first)
-  is kept. Every shipped file is checked to validate, to hold v2 automation only and to be in the host's write format
-  (`web/src/production-data-validity.test.ts`, `ProductionDataValidityTest`), so a save never changes another file.
-  See [DAGGERHEART_DATA.md](DAGGERHEART_DATA.md#maintaining-the-maintained-catalogs).
+What the editor saves into `dmmap-daggerheart` is final: nothing regenerates the maintained catalogs. Every shipped file is
+checked to validate, to hold v2 automation only and to be in the host's write format
+(`web/src/production-data-validity.test.ts`, `ProductionDataValidityTest`), so a save never changes another file.
+See [DAGGERHEART_DATA.md](DAGGERHEART_DATA.md#maintaining-the-maintained-catalogs).
