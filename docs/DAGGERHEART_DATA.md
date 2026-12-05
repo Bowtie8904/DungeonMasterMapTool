@@ -496,8 +496,8 @@ A v2 automation block is `{ "rules": [...], "notes"?, "texts"?, "presentation"? 
   `texts.chatButton` and (unless `noReport`) `texts.reportTitle`; a claim `texts.chatButton` and `texts.reportTitle`; a
   `damage.before` rule `texts.name` and `texts.option`; a watch or `rest.reported` rule `texts.reportTitle`. Write the
   text players should see, literally (the entry's own name rather than `{source}`), e.g. `"reportTitle": "Ranger - Hold
-  Them Off"`. An entry-level `texts.reportTitle` is not read. The full table is in AUTOMATION_V2_SCHEMA.md, "Required texts
-  (TX2b)"; the entry editor prefills them.
+  Them Off"`. An entry-level `texts.reportTitle` is not read. The full table is in AUTOMATION_V2_SCHEMA.md, "Required
+  texts"; the entry editor prefills them.
 
   Required texts per rule kind (task TX3b adds `doubled`, `combo` and the step texts):
 
@@ -520,10 +520,10 @@ A v2 automation block is `{ "rules": [...], "notes"?, "texts"?, "presentation"? 
   `inline`, a `repostRoll`, a `requestChatRoll` with `minimumCount` and a `summonEntities` need `unavailable` (the reason the
   rule cannot run, e.g. `"Stress to transfer: not enough available"`, `"Your Entity limit is reached"`); a `damageRules` step with
   a dice rule needs `label` (its line in the damage breakdown, e.g. `"Greatsword"`); a `bindPool` with `display` or
-  `actor: "source"` needs `label` (the bound pool's name). Task TX3c: a death-move declaration needs the `texts` its kind shows
+  `actor: "source"` needs `label` (the bound pool's name). A death-move declaration needs the `texts` its kind shows
   (e.g. Spectral Form's `title`, `description`, `result`, `blocked`, `effectName`, `effectText` and `ended`; Blessed's `field`,
   `wrongMove`, `notEnough`), and a `companion` declaration `texts.weaponFeature`, `texts.weaponText` and `texts.command`; the
-  full table is in AUTOMATION_V2_SCHEMA.md, "Entry texts out of code (TX3c)". An effect can declare a `partyGrant {effect,
+  full table is in AUTOMATION_V2_SCHEMA.md, "Entry-specific texts". An effect can declare a `partyGrant {effect,
   dismiss}` (the Elemental Aura: Earth bonus): every party character holds a copy while the effect is held.
 
   **Doubling.** A damage roll doubles only for an option whose `outgoingDamage` has `multiplier: 2` (its explicit doubling flag;
@@ -630,13 +630,13 @@ resolves the damage itself (Brigandine Armor's Lined: "Mark a Stress to negate M
 `activation` `optional` is a ticked row (`automatic` applies by itself); `require` steps block the row with their message,
 `use` steps spend a counter, `spend` steps are paid when the damage is applied (`event.damage.markedHp` is the HP it marks),
 `damageGate` limits when the option counts and `adjustDamage` changes the damage, thresholds, Armor Slots or HP. The stages and
-every operation are in the [schema reference](AUTOMATION_V2_SCHEMA.md#incoming-damage-and-mitigation-l1).
+every operation are in the [schema reference](AUTOMATION_V2_SCHEMA.md#incoming-damage-and-mitigation).
 
 A rule `condition` such as `hasEffect("Retracted")` lists the option only while the effect is held. `damageDice` rolls mitigation
 dice (their total reduces the damage, or with `success` each hit scales the rule's `severity`, `hp` and `saveArmor`), and steps
 after the declarations are applied once the damage is: `applyEffect`, `removeEffect`, `change` (gaining a pool), `roll` and
 `report` lines on the damage report (Harrowbone Armor's Resilient, the Werewolf's Wolf Form, Lightning Scarab; see
-[Stored rolls and effect-coupled mitigation](AUTOMATION_V2_SCHEMA.md#stored-rolls-and-effect-coupled-mitigation-l2a)).
+[Stored rolls and effect-coupled mitigation](AUTOMATION_V2_SCHEMA.md#stored-rolls-and-effect-coupled-mitigation)).
 
 The full step, trigger, effect and expression reference, with every field's meaning and the validation errors, is the
 [schema reference](AUTOMATION_V2_SCHEMA.md).
