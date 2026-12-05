@@ -1,6 +1,6 @@
-# DM chat page protocol (task DC2)
+# DM chat
 
-The DM app's chat is the browser chat in a WebView (DC3 page, DC4 embedding); it replaced the native JavaFX panel, which DC5 deleted. This is the host side the page talks to. It is served by the Online Play server (`online/OnlineSessionServer.java`) of the same app, so it is not versioned separately: no `OnlineProtocol.VERSION` or `RemoteCompatibility` change, and players are unaffected.
+The DM app's chat is the browser chat page shown in a WebView inside the DM window. This page describes the host side the page talks to, the page itself, the bridge between page and DM app, and the DM window's embedding. It is served by the Online Play server (`online/OnlineSessionServer.java`) of the same app, so it is not versioned separately: no `OnlineProtocol.VERSION` or `RemoteCompatibility` change, and players are unaffected.
 
 ## Grant and authentication
 
@@ -24,13 +24,13 @@ The page receives, in order:
 2. `roster`: the same message players get (`dmColor`, `players[]` with `playerId`, `playerName`, `connections`, `pingMs`, `chatIdentity`, `color`, `pronouns`). It is re-sent on every roster change. The recipient list is Everyone plus `players` with `connections > 0` (no "Gamemaster" entry).
 3. `dmHistory`: `{type, messages: [...]}`, exactly `dmHistory(200)`. That is the last 200 history entries, filtered to public messages plus whispers to or from the DM (never player-to-player), oldest first. Secret rolls keep `secretReal`. Each entry has `dmActions` (the "Player actions (n)" summary, `[{playerId, name, actions:[{label, disabled, detail}]}]`, empty when none). Every `fromArtwork` (`/a/<hash>.img`) in it is registered, so portraits load. `dmHistory` is sent again when the hosted campaign changes; it replaces the log.
 
-After that, the page gets live events: exactly the events the native DM panel gets through `Host.dmMessage`, with the same filter and order and with `secretReal` unmasked:
+After that, the page gets live events: the events delivered to the DM through `Host.dmMessage`, with the same filter and order and with `secretReal` unmasked:
 
 | `type` | Meaning |
 |---|---|
 | `chat`, `roll` | A new message (public, or whispered to or from the DM). Same fields as players get, plus `secretReal` on DM secret rolls. |
 | `chatActions` | `{id, ts, players}`: the current Player-actions summary for one message. It replaces that message's `dmActions`. |
-| `chatUpdate` | `{message}`: a replaced message (claimed benefits, rerolled rest dice). The update of a player-to-player whisper is not sent to the page; the native panel still receives it. |
+| `chatUpdate` | `{message}`: a replaced message (claimed benefits, rerolled rest dice). The update of a player-to-player whisper is not sent to the page. |
 | `rollUpdate` | `{id, ts, total, expression, rolls, featureUses, outcome?, rewardClaimed?, deathResult?, featureRoll?, breakdown?, helpAlly?}`. |
 | `chatDeleted` | `{id, ts}`: remove the message. |
 | `cardStock` | `{actorId}`: the transfer-offer stock of this actor changed (`""` = DM offers). Re-read the stock of visible cards. |
@@ -41,18 +41,18 @@ After that, the page gets live events: exactly the events the native DM panel ge
 
 ## Page to server: commands (WebSocket)
 
-Each command may carry `reqId` (a string of up to 64 characters, or an integer). The answer is one `{type:"dmResult", reqId?, command, ok, error?}`, sent after the resulting chat event. Show `error` in the inline status line. Commands run the same DM methods as the native panel. The slash commands are parsed by the page.
+Each command may carry `reqId` (a string of up to 64 characters, or an integer). The answer is one `{type:"dmResult", reqId?, command, ok, error?}`, sent after the resulting chat event. Show `error` in the inline status line. The slash commands are parsed by the page.
 
 | Command | Fields | Runs | Errors (text of `error`) |
 |---|---|---|---|
 | `dmChat` | `text`, `toId?` | `dmChat` | "Enter a message first."; recipient errors |
-| `dmEmote` | `text` (the action, without `/em`), `toId?` | `dmEmote` (new): a chat message `fromId:"dm"`, `emote:true`, text "Gamemaster <action>" (the chat's name for the DM), persisted like a player's emote and drawn with the emote style | "Use /em followed by an action."; recipient errors |
+| `dmEmote` | `text` (the action, without `/em`), `toId?` | `dmEmote`: a chat message `fromId:"dm"`, `emote:true`, text "Gamemaster <action>" (the chat's name for the DM), persisted like a player's emote and drawn with the emote style | "Use /em followed by an action."; recipient errors |
 | `dmRoll` | `expression`, `secret?` (boolean), `toId?` | `dmRoll`: `/r`, `/roll`, `/sr`, `/secret`; the page sets `secret` from the command or the secret-roll toggle | "Enter dice such as 2d6+3 first."; dice errors from `DiceRoller`; "Invalid secret roll flag."; recipient errors |
 | `dmReaction` | `trait` (any case) | `dmReactionPrompt`: public prompt "<Trait> Reaction Roll" | "Use /reaction followed by Strength, Agility, Finesse, Instinct, Presence or Knowledge." |
 | `dmGold` | `amount` (integer 1 to 999,999,999), `toId?` | `dmOfferGold` | "Enter a whole amount of gold, such as /gold 500." |
 | `dmDelete` | `id`, `ts` (integers) | `dmDeleteMessage` (delete for everyone) | "Invalid chat message reference."; "Chat message no longer exists or is not visible to the DM." |
 
-- `toId`: absent, `null` or `""` means Everyone. Otherwise it must be a campaign player with an open player connection (DM sheet windows do not count). Errors: "Whisper recipient not found. Choose another recipient." and "Whisper recipient is offline. Choose another recipient.". This covers chat, emotes, rolls and gold. The native panel only checked rolls.
+- `toId`: absent, `null` or `""` means Everyone. Otherwise it must be a campaign player with an open player connection (DM sheet windows do not count). Errors: "Whisper recipient not found. Choose another recipient." and "Whisper recipient is offline. Choose another recipient.". This covers chat, emotes, rolls and gold.
 - Player fields (`fromId`, `actorId`, `from`, ...) are ignored. Every message comes from `fromId:"dm"`.
 - Also accepted: `clockSync` (answered like a player's) and `pong` (ignored). Any other type, including the player types `chat`, `roll`, `chatActions` and `command`, gets `error` "The DM chat page cannot send this message." and does nothing.
 - Player sockets cannot reach these commands: a player sending `dmChat`, `dmRoll`, ... gets `error` "Unknown message".
@@ -61,17 +61,14 @@ Each command may carry `reqId` (a string of up to 64 characters, or an integer).
 
 - `GET /api/chat-cards/{cardId}` with the DM bearer: `{available}` for any card the DM can see (public, or whispered to or from the DM), with the same counting as for players. 404 for unknown or invisible cards. Grabbing stays player-only.
 - `/a/<hash>.img` portraits need no auth. History portraits are registered when the history is sent; live messages register theirs when they are created.
-- The page itself is `GET /?dm-chat=1` (the normal `index.html`). The `dm-chat.ts` entry selects the DM mode (DC3).
+- The page itself is `GET /?dm-chat=1` (the normal `index.html`). The `dm-chat.ts` entry selects the DM mode.
 
-## Notes for DC3 and DC4
+## Unread state and reconnects
 
-- Unread state: the page can derive it, because it knows when a `chat`/`roll` arrives while the log is hidden or not at the bottom. The server sends nothing extra. Recommendation: DC4's bridge exposes `setVisible(boolean)`/`markRead()` from Java to the page and receives one `unreadChanged(boolean)` callback from it.
-- The secret-roll toggle stays the Java setting `ui.chat.secretRoll`. The page sends it as `secret` on `dmRoll`, and the bridge mirrors the setting into the page.
-- Adversary statblock rolls keep calling `OnlineSessionController.rollDice` directly. The page sees them as normal `roll` events.
-- Reconnect: open a new socket with the same token. The page then gets the hello, roster and full history again. After hosting restarts, the old token is invalid: reload with the new `dmChatUrl()`.
-- The native panel keeps working unchanged until DC5. Both views get the same `Host.dmMessage` events.
+- The page derives the unread state itself: it knows when a `chat`/`roll` arrives while the log is hidden or not at the bottom. The server sends nothing extra; the bridge below reports it to the DM app.
+- Reconnect: open a new socket with the same token. The page then gets the hello, roster and full history again (history never marks unread). After hosting restarts, the old token is invalid: reload with the new `dmChatUrl()`.
 
-## The page (task DC3)
+## The page
 
 `web/src/dm-chat.ts`, routed by `main.ts` for `?dm-chat=1`. It reads the token from `location.hash`, strips it from the URL (`history.replaceState`), opens `/ws?dm-chat=<token>` and configures `hostFetch` with the same bearer (`credentials: 'omit'`) for the shared-card stock. The log, composer, recipient picker, scroll and unread logic are `web/src/chat-panel.ts` (`ChatPanel`), shared with the player app; cards come from `renderLogEntry` (chat.ts) in both.
 
@@ -82,7 +79,7 @@ Each command may carry `reqId` (a string of up to 64 characters, or an integer).
 - Layout: `.dm-chat` fills the WebView; it fits the 320 px rail flyout and the 380 x 640 pop-out. Source previews are not drawn in the page: they go to the DM app through `dmChatHost.showPreview` (below), which shows them beside the chat outside the WebView. A page without a `dmChatHost` (opened in a browser for debugging) shows none.
 - Keys: JavaFX's WebView delivers `keydown` with an empty `KeyboardEvent.key` (and `code`); only `keyCode` is set. `isKey` (chat.ts) also matches the key code, so Enter sends (Shift+Enter too, as in the player chat) and Escape closes a preview in the WebView.
 
-## Bridge for the DM app (DC4)
+## Bridge for the DM app
 
 Page to host: the page looks up `window.dmChatHost` on every call, so the host can inject it after the load (`JSObject.setMember("dmChatHost", bridge)`; keep a strong Java reference to the bridge object). Every method is optional:
 
@@ -108,9 +105,9 @@ Host to page: `window.dmChat` (exists once the page script ran):
 
 The adversary statblock rolls stay in Java (`OnlineSessionController.rollDice` with the Java secret setting); the page shows them as normal `roll` events.
 
-## The DM window (task DC4)
+## The DM window
 
-`ui/DmChatView.java` is the chat in the DM window: a WebView (context menu off) plus a "Not hosting" placeholder. `DungeonMasterMapToolApplication` uses it as the only DM chat.
+`ui/DmChatView.java` is the chat in the DM window: a WebView (context menu off) plus a "Not hosting" placeholder. `DungeonMasterMapToolApplication` uses it as the DM chat.
 
 - Loading: `syncDmChat()` (run by `applySectionVisibility`, so on every hosting change and settings change) loads `dmChatUrl()` while a campaign is hosted and `online.chat` is shown, otherwise it unloads to the placeholder. The same URL does not reload. A new hosting session has a new token and so a new URL, which loads the new page. A page that got `kicked` is replaced the same way.
 - Bridge: on `SUCCEEDED` the view sets `window.dmChatHost` (a strong Java reference) and calls `pageReady()` once `window.dmChat` exists. WebKit can report `SUCCEEDED` before the module script ran, so it waits for the window `load` event then. `pageReady` mirrors `ui.chat.secretRoll` (`setSecretRoll`) and the shown state (`setVisible`, `markRead`). `unreadChanged` drives the dot on the rail button, and `secretRollChanged` saves the setting.
@@ -118,5 +115,5 @@ The adversary statblock rolls stay in Java (`OnlineSessionController.rollDice` w
 - Pop-out: the same view (and WebView) is re-parented into a 380 x 640 Stage. WebKit keeps the page alive (same JS state, socket and log) and draws it in the new scene, which `DmChatViewTest` checks. "Bring it back" re-parents it again. Focusing the pop-out calls `markRead()`.
 - Focus guard: `embeddedContentHasFocus(scene)` (compendium, character sheets, chat) gates the pause key, the PartyDock number keys and the scene key handler (save, undo/redo, tools). `DmChatView.containsFocus(scene)` is true when the scene's focus owner is inside the chat.
 - Adversary statblock rolls call `OnlineSessionController.rollDice(expression, null, ui.chat.secretRoll)` directly.
-- Source previews (DC4 fixes): `showPreview` converts the row bounds to screen coordinates (`WebView.localToScreen`, times the WebView zoom) and shows a JavaFX tooltip popup (`HostedSourcePreview`) placed by `Icons.showSourcePreview`, the native chat's placement: beside the row, to the right when the screen has room for 520 px, otherwise to the left (the docked flyout at the screen's right edge, or a pop-out near it), otherwise above or below. As in the native chat: the show delay is `ui.tooltipDelayMs` (immediate for keyboard focus or when a preview is already open), the hide delay 150 ms, the pointer on the popup keeps it open, Escape closes it. Leaving the WebView, hiding the flyout, re-parenting (pop-out, Bring it back) and unloading hide it. Styles: `.source-preview*` in dark.css. `Icons.sourcePreview`, `Icons.showSourcePreview` and `Icons.sourcePreviewArea` therefore stay after DC5.
-- Delete button: `.dm-chat .message-header .message-delete` in `web/src/styles/chat.css` (the native chat's look: faint 14 px trash icon, red with a light tint on hover). The `.dm-chat` scope outranks the generic `.entry button` chip style, which gave it a blue tint.
+- Source previews: `showPreview` converts the row bounds to screen coordinates (`WebView.localToScreen`, times the WebView zoom) and shows a JavaFX tooltip popup (`HostedSourcePreview`) placed by `Icons.showSourcePreview`: beside the row, to the right when the screen has room for 520 px, otherwise to the left (the docked flyout at the screen's right edge, or a pop-out near it), otherwise above or below. The show delay is `ui.tooltipDelayMs` (immediate for keyboard focus or when a preview is already open), the hide delay 150 ms, the pointer on the popup keeps it open, Escape closes it. Leaving the WebView, hiding the flyout, re-parenting (pop-out, Bring it back) and unloading hide it. Styles: `.source-preview*` in dark.css.
+- Delete button: `.dm-chat .message-header .message-delete` in `web/src/styles/chat.css` (a faint 14 px trash icon, red with a light tint on hover). The `.dm-chat` scope outranks the generic `.entry button` chip style.

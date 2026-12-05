@@ -1,4 +1,4 @@
-// The "Add a step" picker (mockup AddStep.html): families on the left ("Most used" first), the steps of a family as cards,
+// The "Add a step" picker: families on the left ("Most used" first), the steps of a family as cards,
 // a step that does not fit this behaviour greyed out with the reason on its card, and a details pane with the step's help, what the
 // GM sets and an example from the catalog. Which steps fit comes from the descriptors' placements (`stepUnavailable`), which
 // mirror the validator's context rules.

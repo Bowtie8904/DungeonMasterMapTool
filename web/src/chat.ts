@@ -31,7 +31,7 @@ export interface SourcePreviewRequest {
 
 /**
  * Shows source previews outside the page instead of the in-page panel. The DM app's chat (a 320 px WebView) sets one so
- * the preview appears beside the chat as a native popup, as the native chat did (docs/dm-chat/protocol.md). Player
+ * the preview appears beside the chat as a native popup, as the native chat did (docs/DM_CHAT.md). Player
  * browsers never set it.
  */
 export interface SourcePreviewHost {

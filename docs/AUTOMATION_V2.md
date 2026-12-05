@@ -9,8 +9,7 @@ reference is `docs/DAGGERHEART_DATA.md`.
 **Current state.** Every maintained catalog is a `version: 2` envelope and every automated entry carries a `rules` block. The
 browser and the Java host run only this runtime. The earlier automation format ("version 1": automation without `rules`) is
 retired: nothing converts or runs it. A catalog source, sheet row or stored effect that still carries it is kept as it is, runs
-nowhere and shows a visible diagnostic (`v1-source` in the compendium and catalog loader, a notice on the sheet). The task history
-of the migration is in git and `docs/AUTOMATION_V2_EXECUTION.md`.
+nowhere and shows a visible diagnostic (`v1-source` in the compendium and catalog loader, a notice on the sheet).
 
 The goal is that adding or extending content which uses an existing behavior requires catalog JSON changes only. A genuinely new mechanical primitive may require code once, but it must be reusable by other content and must not be keyed to one feature's name or ID.
 
@@ -32,7 +31,7 @@ The schema reference fixes the v2 JSON shapes, TypeScript types and language-neu
 - Catalogs use the `version: 2` envelope. A source is an automation block when it has its own `automation.rules`; the loaders
   (`loadCatalogSources`, `loadCompendiumFile` in the browser, `CatalogSources` on the host) validate every such block and report a
   source without `rules` with the `v1-source` diagnostic instead of running it. `loadCatalogSources` rejects any envelope version but 2.
-- The former in-app **Edit JSON catalogs** editor is not part of the target and has been removed (task E), including its entry points and obsolete documentation. Contributors edit the maintained JSON catalog files directly; the host still loads and validates them directly with file/entry/field diagnostics, and the DM compendium's append-only **Customize copy** remains. A future editor may be redesigned for v2; it is not a deliverable here.
+- Catalog entries are edited in the DM compendium's [entry editor](CATALOG_EDITOR.md), which saves straight into the entry's file, or by editing the maintained JSON files directly; the host loads and validates them with file/entry/field diagnostics.
 - This contract does not add a separate runtime homebrew-pack system or an in-app visual workflow builder.
 
 ## Schema reference and foundation boundary
@@ -63,7 +62,7 @@ If the HTTP/WebSocket contract changes incompatibly, update `OnlineProtocol.VERS
 
 ## Behavior ownership decisions
 
-These are migration boundaries, not permission to leave feature-name branches in shared code.
+These boundaries say which behavior JSON owns and which stays in code; they are not permission to leave feature-name branches in shared code.
 
 ### Declarative JSON behaviors
 
@@ -95,7 +94,7 @@ These may keep specialized workflow implementations, but their behavior must be 
 - DM Custom Effects as a reusable typed effect system; JSON presets and combinations use existing effect primitives. A genuinely new effect kind requires one reusable code primitive.
 - Character creation/level-up (Mancer) as a reusable constrained progression wizard; JSON defines applicable steps, choices and supported prerequisites.
 
-Each handler migration must demonstrate reuse from a differently named feature with changed parameters, not just preserve the original feature.
+Each handler must demonstrate reuse from a differently named feature with changed parameters, not just preserve the original feature.
 
 ### Core rules and integration boundaries
 

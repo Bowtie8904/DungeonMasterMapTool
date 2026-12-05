@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The DM chat page's grant, message stream, history, commands and card stock (docs/dm-chat/protocol.md). */
+/** The DM chat page's grant, message stream, history, commands and card stock (docs/DM_CHAT.md). */
 class DmChatServerTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 

@@ -95,8 +95,7 @@ Maps are saved in a versioned JSON format (`.dmmap`) that is identical for impor
 
 ## Code conventions
 
-These rules apply to all new and changed code. Existing code is brought in line as it is touched (see
-`docs/REFACTOR_PLAN.md`).
+These rules apply to all new and changed code. Existing code is brought in line as it is touched.
 
 **Comments describe the code as it is now.**
 

@@ -225,7 +225,7 @@ export const EDITOR_WORDS = {
 } as const;
 
 /**
- * The "When" part read as a sentence with dropdowns in it (mockup Automation.html), one per kind of behaviour. `{field}`
+ * The "When" part read as a sentence with dropdowns in it, one per kind of behaviour. `{field}`
  * is that trigger field's control; fields a sentence does not name, and rare ones, are under "More settings". `options` words a
  * dropdown's choices to fit the sentence (the values are the descriptors'); `toggles` is the text next to a tick box.
  */
@@ -273,7 +273,7 @@ export const CONDITION_ROW_WORDS = {
   total: 'with a total of at least',
 } as const;
 
-/** The kinds of behaviour offered by "+ Add a behaviour", in the mockup's order, with an example each. */
+/** The kinds of behaviour offered by "+ Add a behaviour", in display order, with an example each. */
 export const BEHAVIOUR_KINDS: ReadonlyArray<{ type: Trigger['type']; name: string; example: string }> = [
   { type: 'action', name: 'A button the player presses', example: 'e.g. spend 1 Stress to make a Spellcast roll' },
   { type: 'passive', name: 'A bonus that is always on', example: 'e.g. +1 Evasion while this is equipped' },

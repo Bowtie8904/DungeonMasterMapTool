@@ -176,7 +176,7 @@ final class OnlinePlayController {
         app.onlinePanel.setCampaignCloseHandler(() ->
                 app.prefs.set(AppPreferences.ONLINE_RESTORE_LAST_CAMPAIGN, false));
         app.onlineScroll = app.onlinePanel;
-        // The chat page gets messages and card stock over its own socket (docs/dm-chat/protocol.md).
+        // The chat page gets messages and card stock over its own socket (docs/DM_CHAT.md).
     }
 
     HBox createOnlinePausedBanner() {

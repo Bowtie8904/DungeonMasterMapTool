@@ -11,7 +11,7 @@ import type { ChatMessage, DmPlayerActions, RollMessage } from './protocol';
 
 /**
  * The DM app's chat: the browser chat in the DM window's WebView, opened as `/?dm-chat=1#<token>` and talking
- * to the host's DM-chat socket (docs/dm-chat/protocol.md). The DM has no player controls: no roll, rest or action buttons, no
+ * to the host's DM-chat socket (docs/DM_CHAT.md). The DM has no player controls: no roll, rest or action buttons, no
  * Grab, no drag and drop, no `chatActions` reports and no "Gamemaster" recipient.
  */
 
@@ -43,7 +43,7 @@ export interface DmChatHostBridge {
   hidePreview?(immediate: boolean): void;
 }
 
-/** `window.dmChat`: what the host calls (docs/dm-chat/protocol.md, "Bridge for the DM app"). */
+/** `window.dmChat`: what the host calls (docs/DM_CHAT.md, "Bridge for the DM app"). */
 export interface DmChatApi {
   setSecretRoll(secret: boolean): void;
   secretRoll(): boolean;
