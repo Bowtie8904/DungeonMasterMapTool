@@ -9,6 +9,7 @@ import type { CommitRequest } from './automation/surfaces';
 import { installFakeDom } from '../test-support/fake-dom';
 import type { ChatMessage } from '../protocol';
 import { syncAutomationState } from './automation-state';
+import { sharedText } from './text-catalog';
 import { emptyCharacter, type CharacterSheet } from './data';
 import { claimButton } from './sheet/sheet-actions';
 
@@ -91,7 +92,7 @@ describe('a claim that opens a feature action', () => {
     expect(syncAutomationState(c)).toBeUndefined();
     const claim = (await claimButton(c, { commit: async () => true }, { id: message.id, ts: message.ts, claims: message.actionBenefits! }, 'action-launch-claim-agility'))!;
     const outcome = await claim.run();
-    expect(await outcome.open!()).toContain(`${opened().effect} is ready`);
+    expect(await outcome.open!()).toBe(sharedText('sheet.action.effectReady', { effect: opened().effect }));
   });
 });
 

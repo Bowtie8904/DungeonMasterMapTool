@@ -78,7 +78,7 @@ describe('the brew entry', () => {
     // The foundation alone: the third slot is there too, and it cannot be used by any other move.
     const foundation = brewer(catalog, ['foundation']);
     expect(restSlots(foundation, 'long')).toHaveLength(3);
-    expect(() => resolveRest(foundation, 'short', [{ move: '' }, { move: '' }, { move: 'prepare' }])).toThrow('not available');
+    expect(() => resolveRest(foundation, 'short', [{ move: '' }, { move: '' }, { move: 'prepare' }])).toThrow(/^rest\.blocked\.moveUnavailable /);
   });
 
   it('asks the questions: benefits by feature, the maximum and the trait bonus', () => {
