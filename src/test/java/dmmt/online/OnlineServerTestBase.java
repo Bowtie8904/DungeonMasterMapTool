@@ -478,9 +478,7 @@ abstract class OnlineServerTestBase {
         return response.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
     }
 
-    // ---- v2 chat claims over the real host path, against v1's claim path ----
-    // The claim batches are the ones the claimant's sheet sends for the converted claim rules (g3b2-claims.json, produced and
-    // checked by web/src/daggerheart/g3b2-claims.test.ts); only the report's message identity and the claimant are filled in.
+    // ---- chat claims over the real host path ----
 
     static ObjectNode claimSheet(int hope, int stress, int hp) {
         ObjectNode sheet = MAPPER.createObjectNode().put("level", 1);
