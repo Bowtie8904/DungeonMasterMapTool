@@ -1,4 +1,0 @@
-{
- "description": "Test files not yet moved off the production data (dmmap-daggerheart catalogs or texts.json wording). A listed test file still gets the shipped texts (test-setup.ts). The list only shrinks; see production-data-guard.test.ts and docs/DEVELOPMENT.md, \"Test data\".",
- "files": []
-}
