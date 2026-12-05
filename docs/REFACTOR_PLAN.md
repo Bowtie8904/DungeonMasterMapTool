@@ -216,9 +216,10 @@ Do X1 first. It deletes the most code (roughly 10k production lines and 20–30k
 
 ## 5. Definition of done
 
-- No production file is over about 800 lines, and no function is over about 80 lines (lint-enforced: Checkstyle/PMD for Java, ESLint `max-lines`/`max-lines-per-function` for TypeScript, with a shrinking allow-list).
-- ArchUnit and dependency-cruiser enforce the target dependency graph, with no cycles.
-- No "Task XX", "v1" or history-narrating comments remain in `src/` or `web/src`, checked by a grep test.
+- No production file is over about 800 lines, and no function is over about 80 lines. Tested by `CodeSizeTest` (Java) and `code-size.test.ts` (TypeScript), with a shrinking allow-list.
+- ArchUnit (`ArchitectureTest`) and the import-graph test (`architecture.test.ts`) enforce the target dependency graph, with no cycles.
+- No task IDs in comments in `src/` or `web/src`, checked by `TaskIdCommentTest` and `task-id-comments.test.ts`. History narration is removed by hand; "v1" stays where it describes current handling of leftover data.
+- No test depends on the production data in `dmmap-daggerheart/`, checked by `ProductionDataGuardTest` and `production-data-guard.test.ts`. Only the two validity-only tests read it.
 - Built artefacts are not tracked in git.
 - Each cross-language contract (protocol, text keys, automation ports) has one shared fixture that both test suites run.
 - `docs/ARCHITECTURE.md` describes the new layout, and `docs/DEVELOPMENT.md` has short recipes for "add a message type", "add a step type", "add a sheet page" and "add an editor tool".
@@ -270,12 +271,81 @@ Do X1 first. It deletes the most code (roughly 10k production lines and 20–30k
   - Inline fully-qualified names were replaced with imports.
   - OnlineSessionServer's fields are documented with the lock that guards each.
 
-### J3 Split the App: first pass done
+### Java track: done
 
-- The App went from 14,127 to 1,641 lines.
-  - New in `dmmt.app`: `EditorHistory`, `EditorState`, `EditorTool`, `LocalApiRoutes` and `BackgroundRunner`.
-  - Twenty collaborators (controllers and editing classes) are package-private in the root package `dmmt`.
-- A second pass (strategies per tool, size limits, narrower Host interfaces) is in progress.
+- **J1 safety net.** `dmmt.testkit` (Json, Sheets, Fx, Await, WsInbox, OnlineServerHarness, GoldenJson) replaces private helper copies. Golden transcripts in `src/test/resources/golden/online-server/` pin the server's messages. The 9,300-line OnlineSessionServerTest is split into 14 `OnlineServer<Area>Test` classes, and test classes are named by behaviour.
+- **J3 the App.** It went from 14,127 lines to about 740.
+  - One handler class per editor tool.
+  - Collaborators get explicit dependencies (`EditingContext`, `SessionContext`, small `Host` interfaces, adapters in `EditingHosts` / `ControllerHosts`) instead of the whole application.
+  - Preferences live in `dmmt.app.AppPreferences`, with the same settings keys.
+- **J4 OnlineSessionServer.** It went from about 7,700 lines to a 537-line assembler.
+  - The work moved into about 20 services in `dmmt.online` (sessions, channels, map publisher, chat, dice and `RollResolver`, sheets, features, rest, death moves, card sharing, batch, catalog and handout endpoints).
+  - All services share one lock, the server instance. `sessionId` is now volatile.
+  - The capability gates and the legacy `sheetFeature` / `sheetInventory` pushes are removed (owner approved).
+- **J5 typed protocol.** Records in `dmmt.online.protocol.ServerMessage`, one per message type, serialise byte-identically. `SheetTrack` replaces the repeated path chains. A shared contract fixture keeps the Java and TypeScript message sets equal.
+- **J6 large classes.**
+  - AutomationBatch is an operation registry.
+  - CanvasMapRenderer is split into render passes, with injected `RenderSettings` and identical pixels.
+  - MapBrowser is split into a `LibrarySource` with local and remote implementations, plus menu, drag-drop and thumbnails.
+  - PartyDock is split into portrait strip, tree menu and cells.
+- **J7 data, not names.**
+  - Card rules come from catalog data: `borrowCard`, `replaceAncestry`, `emptiesOffLoadout`, `startingKit`, `startingPotion` and class `guide`.
+  - The tier formula lives in one place on each side.
+  - The package cycle shrank from 9 packages to 3 (service, render, lighting). The model and ui rules are strict, and new strict layer rules were added.
+- **Automation validator.** The Java validator is split by step family, with a `StepChecks` registry and a test that every schema step type has a check.
+- **File safety.** Map, level, manifest and tag files are read into memory and replaced atomically under a shared lock. This fixed a real Windows bug where a save could fail while a background load read the file.
+
+### Frontend track: done
+
+- **F1 primitives.** `core/dom.ts` (`el`, `button`, `openDialog`), `core/util/*`, `automation/step-tree.ts` and `step-sets.ts`, and `test-support/`.
+- **F2 app shell.** `app/` with panels, a typed `message-router.ts` (a missing handler is a compile error) and a per-connection `SheetSession`.
+- **F3 sheet view.**
+  - `daggerheart/sheet/` has one module per page plus header, vitals, roll dialog, roll panel, sheet actions, roll triggers and `ClaimTracker`.
+  - `view.ts` went from 3,016 lines to 194.
+  - About 400 player-visible strings moved to texts.json.
+- **F4 automation engine.** `automation/runtime/` and `automation/validate/` hold one step handler and one validator per step type in mapped tables. `step-types.test.ts` enforces the add-a-step-type checklist.
+- **F5 layering.**
+  - The engine (`web/src/automation`, renamed from `automation-v2`) imports nothing from the game; a strict test enforces this.
+  - The Daggerheart glue lives in `daggerheart/automation/`.
+  - The engine gets its texts through a registered `TextSource`.
+- **F6 map.** `render.ts` became `map/` (view, camera, input, vision, `layers/*`). The "Test it" sandbox is split into three modules.
+- **F7 names.**
+  - No `-v2` file or identifier names remain.
+  - Task-coded test files are renamed by behaviour.
+  - Stylesheets are split by area under `web/src/styles/`, with colours in variables and identical rendering.
+
+### Cross-language: done
+
+- **X1:** v1 automation is removed on both sides, and coverage was restored with behaviour tests. The Java v1 test oracles were replaced by direct expectations.
+- **X2:** the host-capability flags are removed.
+- **X3:** one shared key list, `src/main/resources/daggerheart/texts-keys.json`, replaces the four hand-kept lists. A protocol contract fixture is shared by both suites.
+- **X4:** task IDs and history narration are stripped from comments on both sides.
+
+### Test data: done
+
+Tests use only test-owned data, by owner decision:
+- the fictional entries in `src/test/resources/test-catalogs/`;
+- generated test texts (`node web/scripts/generate-test-texts.mjs`).
+
+`ProductionDataValidityTest` and `production-data-validity.test.ts` are the only tests that read `dmmap-daggerheart/`, and they check validity only. Guards on both sides fail when any other test reads it. Real-data sweeps and large snapshots of real wording were replaced by generic tests per mechanism.
+
+### Open points for the owner
+
+- **Remaining package cycle** (service, render, lighting). AppSettings applies texture and fog defaults that live in `render.OverlayTextures` and `CanvasMapRenderer`. Breaking it means splitting OverlayTextures' settings data from its rendering, while keeping the settings file byte-identical.
+- **Code still over the size limits**, recorded in the shrinking allow-lists:
+  - Java: 17 files and 33 methods (for example `PassiveStatFold`).
+  - TypeScript: 6 files and 51 functions (for example `openRollDialog`, `buildRollPanel`).
+- **Remaining name lookups in production code:**
+  - `RestService.FORAGED_ITEMS` holds real consumable ids.
+  - `DeathMoves` uses the `resources.death-mask` pool id.
+  - `SpecialCardActions.migrateVitality` names its effect "Vitality".
+  - The `Copycat/` key prefix stays because saved data uses it.
+- **Player-visible text still in code:** "Compendium - ", "ACTION USED", "Combo Strike rolls", the "DAMAGE TAKEN" protocol markers (these must stay parseable in stored history), and about 25 automation-authoring error messages.
+- **Generic starting traits** stay in code (`GENERIC_TRAITS`).
+- **Legacy doubling labels and the "Death move - " title prefix** are kept: no stored data needs them, but tests pin them.
+- **Possible production performance work** found while profiling slow tests:
+  - The Test-it sample sheets recompute derived stats repeatedly.
+  - The automation tab revalidates the whole entry on every field.
 
 ### Decisions taken without the owner (review these)
 
@@ -285,5 +355,8 @@ Do X1 first. It deletes the most code (roughly 10k production lines and 20–30k
 - **Old sheet readers.** Legacy readers that are not v1 automation are kept:
   - The v1 `usage` map: real data still has entries.
   - `FeatureOrigins.fillLegacy`, `markLegacyVulnerable` and `PartyGrants.migrateStored`: no real data matches them. They are candidates for removal.
-- **Possible race.** `OnlineSessionServer.sessionId` is read without the server lock. It is flagged in a comment as a `volatile` candidate and left unchanged until J4.
+- **Possible race (fixed).** `sessionId` (now in `ClientChannels`) is volatile.
+- **Second Vitality use.** The host does not refuse a second permanent Vitality; the browser's catalog `require` step does. This is in line with "no anti-cheat checks on the host".
+- **Every equipment entry has an image.** This was a content rule of an old test. It is no longer checked, because the validator allows an empty image.
+- **Descriptor examples.** The editor's step examples name real entries. `production-data-validity.test.ts` checks that they resolve, which is a code-to-data link rather than pure format.
 - **Known flake.** Tests sometimes fail with "Failed to delete temp directory … used by another process" (Windows Defender or indexer). A failing class passes when rerun alone. Defender exclusions for the repository and `~/.m2` would avoid this; that security trade-off is the owner's call.
