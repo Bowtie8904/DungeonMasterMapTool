@@ -67,9 +67,9 @@ final class SpecialCardActions {
                     || !oldEffect.path("id").equals(removal.path("effectId")) || incomingEffect != null)
                 throw new IllegalArgumentException("Remove Vitality in sheet edit mode on the latest sheet.");
             for (String stat : List.of("hp", "stress")) {
-                int adjustment = oldEffect.path("manualChanges").path(stat).asInt();
-                int totalChange = oldEffect.path("vitalityTotalChanges").path(stat).asInt();
-                // Task I5: a converted Vitality effect (v2, until "permanent") records its slots as permanentGrants.
+                int adjustment = 0;
+                int totalChange = 0;
+                // The Vitality instance (until "permanent") records the slots it granted as permanentGrants.
                 for (JsonNode grant : oldEffect.path("permanentGrants"))
                     if (stat.equals(grant.path("stat").asText())) {
                         adjustment += grant.path("slots").asInt();
