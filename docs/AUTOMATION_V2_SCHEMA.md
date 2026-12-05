@@ -2643,8 +2643,8 @@ attachment, `uses` beside a kind whose use v1's host never spends, and a Life Wa
 Potion, Phoenix Feather, Reliquary of the Sightless Saint, Mask of the Dance Master, the Order of the Ghost Slayer mastery (Spectral
 Form) and Reanimated (Won't Stay Dead). Browser parity: `death-moves.test.ts` (Doomsday against `rollDoomsday` with the same dice, the
 death-move buttons, blockers and dialog move on the rendered sheet against v1's, the declarations against v1's metadata, the Mask
-confirmation, Life Ward's targets and ward, the conversion's rejections) and the batches it pins in `rd4-death-batches.json`, replayed
-by `AutomationBatchRD4Test`. Host: `DeathMovesRD4Test` (every move with the same dice against the v1 originals, uses, a use spent while
+confirmation, Life Ward's targets and ward, the conversion's rejections); `AutomationBatchDeathItemsTest` applies batches of the same
+mechanisms, built from test catalog entries, on the host. Host: `DeathMovesRD4Test` (every move with the same dice against the v1 originals, uses, a use spent while
 the source was v1, a refused invalid copy, `isLifeWard`) and the live `OnlineSessionServerTest` death tests;
 `liveV2LifeWardMovesOnRecastEndsOnTheCastersLongRestAndSavesAtLastHp` is the v2 counterpart of the v1 Life Ward test, pinned to the
 v1 catalog (`V1_ENGINE_TESTS`).
