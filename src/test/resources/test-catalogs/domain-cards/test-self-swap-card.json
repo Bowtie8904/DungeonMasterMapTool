@@ -1,0 +1,72 @@
+{
+ "id": "test-self-swap-card",
+ "name": "Test Self Swap Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 0,
+ "text": "Spend 2 Hope to prioritize a target until your next rest; after your attack roll against it, swap the Hope and Fear Dice.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Self Swap Card",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Prioritized",
+       "name": "Test Prioritized",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "text": "Test text"
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Self Swap Card",
+     "chatButton": "Test Self Swap Card",
+     "roll": "Test Self Swap Card",
+     "reportTitle": "Test reportTitle"
+    }
+   },
+   {
+    "id": "trigger-swap",
+    "label": "Test label",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "dualityDice",
+      "operation": "swap"
+     }
+    ],
+    "description": "Test description",
+    "texts": {
+     "chatButton": "Test chatButton",
+     "reportTitle": "Test reportTitle"
+    },
+    "condition": {
+     "expr": "(hasEffect(\"Test Prioritized\")) && (event.roll.hasDuality && event.roll.hope != event.roll.fear)"
+    }
+   }
+  ]
+ }
+}
