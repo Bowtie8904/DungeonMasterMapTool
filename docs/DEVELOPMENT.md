@@ -214,22 +214,35 @@ allow-lists only shrink: never add an entry or raise a recorded size, fix the co
   `web/src/test-support/test-catalogs.ts` (`testCatalog`, `testCatalogText`, `testEntry`, `testCatalogFiles`,
   `testRulesData`). A generic mechanism (item linking, pools, a step type, a resource track, a format) is tested once,
   with one such entry, not once per real entry that uses it. Specific behaviour (summoner circles, say) gets its own
-  test-owned entry modelled on the mechanism. Add entries as needed; never copy a production entry. `TestCatalogsTest` and
-  `test-catalogs.test.ts` check that every test entry validates.
+  test-owned entry modelled on the mechanism. Never copy a production entry, and never freeze one into a fixture.
+- **To add a test entry:** check first whether an entry in `test-catalogs/` already shows the mechanism (Java and browser
+  tests share them). Otherwise add one file to the category folder, in the format of its neighbours (one-space JSON):
+  - id `test-...` and name `Test ...`, named after the mechanism; fictional texts.
+  - A subclass needs a foundation card of the same path: the entry-editor sweeps (`entry-editor/test-run.test.ts`) build
+    a sample character with every test entry and run every button of it.
+  - A button or roll label must not repeat the name of its feature or entry (`daggerheart/texts.test.ts`).
+  - Run `TestCatalogsTest`, `test-catalogs.test.ts`, `texts.test.ts` and `entry-editor/test-run.test.ts`: they validate
+    every test entry and sweep all of them.
+  - Tests read it with `TestCatalogs.entry(category, id)` or `testEntry(category, id)` and take expected wording from the
+    entry itself, not from a literal. A fixture shared by both sides is written by its test from test entries (the
+    `UPDATE_*` variables of the writer tests).
 - **Test texts:** `src/test/resources/test-catalogs/texts.json` holds every key of `texts-keys.json` with neutral wording
-  derived from the key and its placeholders (`"report.spent {cost}"`). It is the texts in use in every test (`web/src/test-setup.ts`;
-  `TestTextsExtension` on the host). A test that checks a shown text compares it with `sharedText(key, ...)` of the texts
-  in use, never with a literal. After adding a key to `texts-keys.json`, run `node web/scripts/generate-test-texts.mjs`
-  (it keeps existing test texts); the two catalog tests fail until then.
+  derived from the key and its placeholders (`"report.spent {cost}"`). Every test reads it: `web/src/test-setup.ts`
+  installs it in the browser tests; on the host `TestTextsExtension` installs it for every test class, and `pom.xml`
+  (`testResources`, test classpath only) makes it the classpath `daggerheart/texts.json`, so a catalog folder a test hosts
+  without texts gets it too. A test that checks a shown text compares it with `sharedText(key, ...)` of the texts in use,
+  never with a literal. After adding a key to `texts-keys.json`, run `node web/scripts/generate-test-texts.mjs` (it keeps
+  existing test texts); the two catalog tests fail until then. To give a key its own test wording, edit the test texts
+  file directly.
 - **The one exception:** `ProductionDataValidityTest` and `web/src/production-data-validity.test.ts` read the production
-  folder, and only check that every file parses, every entry passes the catalog and automation validators, the files are
-  in the host's write format and `texts.json` holds exactly the known keys and placeholders. They never assert content,
-  counts or wording.
-- **Migration:** `src/test/resources/production-data-allowlist.txt` (Java, simple class names) and
-  `web/src/production-data-allowlist.json` (web, paths) list the tests not yet moved off the production data; a listed test
-  still gets the shipped texts. `ProductionDataGuardTest` and `production-data-guard.test.ts` report any other test that reads
-  the production data (`LiveCatalogs`, `catalog-fixtures`, `entry-catalog` or a `dmmap-daggerheart` path; all deprecated).
-  The lists only shrink: remove an entry once the test passes without them. When both are empty, switch the guards to strict.
+  folder themselves, and only check that every file parses, every entry passes the catalog and automation validators, the
+  files are in the host's write format and `texts.json` holds exactly the known keys and placeholders. They never assert
+  content, counts or wording.
+- **The guards are strict:** `ProductionDataGuardTest` (every class in `src/test/java`) and `production-data-guard.test.ts`
+  (every test file, `test-support/` helper and `test-setup.ts` in `web/src`) fail on any reference to the production data
+  outside the two validity tests: a `dmmap-daggerheart` path (the catalog format name `"format": "dmmap-daggerheart"` does
+  not count), the code's production paths (`CATALOG_DIRECTORY`, `SHIPPED_TEXTS_FILE`, `installTextsFile()` without a
+  file) or the removed helpers `LiveCatalogs`, `catalog-fixtures` and `entry-catalog`. There is no allow-list.
 
 ## Recipes
 
