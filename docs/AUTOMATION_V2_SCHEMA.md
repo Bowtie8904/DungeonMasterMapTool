@@ -1827,8 +1827,8 @@ sweep of `replaceSourceEverywhere` on other characters before the host's next co
 
 **Parity.** `host-linked-workflows.test.ts` runs each converted entry on a v2 sheet with host-linked party copies and NPC tokens and compares it
 with a restatement of v1 (`resolveFeatureTargets`, `applyFeatureSteps`'s die, `rollbuttons.ts`'s otherPlayerOnly gate, `resolveSplendorAction`),
-and pins the batches in `k8-host-linked-batches.json`; `AutomationBatchK8Test` replays them on the host, checks the sweep against v1's
-`removeSevereEffectsFromSource` predicate, the stale-save guard of a permanently vaulted card and the replaced-removal rule. The v1 host tests of
+and pins the batches in `k8-host-linked-batches.json`; `AutomationBatchPartyTargetsTest` applies batches of the same shapes, built from
+test catalog entries, on the host, checks the sweep of the caster's earlier effects, the stale-save guard of a permanently vaulted card and the replaced-removal rule. The v1 host tests of
 Resurrection, Reassurance and Rally drive v1's feature endpoint and are pinned to the v1 catalog (`V1_ENGINE_TESTS`); their live v2 counterparts
 are `liveV2ResurrectionVaultsItsCardForGoodThroughTheBatch`, `liveV2ReassuranceRerollsAnotherPlayersRollAndRefusesItsOwnPlayers` and
 `liveV2RallyGivesEveryCharacterWithASheetTheBardsDie`, and `liveV2ExclusiveEffectsMoveBetweenCharactersAndReachNpcTokens` runs Eye of the Storm's
