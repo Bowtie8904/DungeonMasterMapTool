@@ -1946,8 +1946,8 @@ roll, user decision); v1 spent it in the roll's transaction. v1's roll transacti
 **Parity.** `witch-items-and-linked-pools.test.ts` runs each converted entry against v1: the talisman action (amounts, pool, grant, report, blocker), the
 Lifeblood cast and recast, the holder's mitigations on v2 copies with mirrors beside v1's linked effects with `talisman-tokens` mirrors
 (`computeDamage`/`applyDamage`: HP marked, costs, the pool after, Rune Ward's 8), the sprites' attack option and the Invisibility cast and token
-spend, and pins the batches in `z1-witch-linked.json`. `Z1HostTest` replays them on the host with `normalizeDeathChanges`' passes: the item
-against v1's `WitchEffects` item, its transfer, spends, a refused stale or overspent mirror, the grant's end with the last token or HP, the
+spend, and pins the batches in `z1-witch-linked.json`. `WitchItemsAndLinkedPoolsTest` and `OffLoadoutPoolsTest` apply batches of the
+same mechanisms, built from test catalog entries, on the host with `normalizeDeathChanges`' passes: the item the grant declares, its transfer, spends, a refused stale or overspent mirror, the grant's end with the last token or HP, the
 Invisibility pool against v1's `prepareCast`, and the save check. The v1 host tests of Lifeblood Talisman and Invisibility drive v1's feature
 endpoint and roll transaction and are pinned to the v1 catalog (`V1_ENGINE_TESTS`); their live v2 counterparts are
 `liveV2LifebloodTalismanPaysHpAndARecastReplacesItsItem` and `liveV2InvisibilityTokensAreSpentByTheRecipientsBatch` (both also save the hydrated

@@ -1,40 +1,30 @@
 package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Path;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * The v2 Invisibility (the card, its cast and recipient effect pinned in {@code z1-witch-linked.json}): the recipient's
- * effect binds the caster's pool, and the host ends the spell as v1's pass did when the caster no longer holds the card in the
- * loadout or its tokens are gone.
+ * A card whose pool empties off the loadout (Test Vanishing, {@link LinkedPoolScenarios}): the recipient's effect binds the
+ * caster's pool, and the host ends the spell when the caster no longer holds the card in the loadout or its tokens are gone.
  */
 class OffLoadoutPoolsTest {
-    private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/z1-witch-linked.json");
-    private static final String COPIED_POOL = "Copycat/Invisibility/invisibility";
+    private static final String NAME = LinkedPoolScenarios.VANISHING.path("name").asText();
+    private static final String POOL = LinkedPoolScenarios.VANISHING_POOL;
+    private static final String MIRROR = "source:pc-1:" + POOL;
+    private static final String COPIED_POOL = "Copycat/" + NAME + "/" + POOL;
 
     /**
-     * The catalog card of that name, or null: the card the fixture's caster holds (its pool declared with emptiesOffLoadout), standing
+     * The catalog card of that name, or null: the test card the caster holds (its pool declared with emptiesOffLoadout), standing
      * in for the catalog the host looks a borrowed card up in.
      */
     private static JsonNode shippedCard(String name) {
-        try {
-            for (JsonNode scenario : MAPPER.readTree(FIXTURE.toFile()))
-                for (JsonNode card : scenario.path("start").path("pc-1").path("loadout"))
-                    if (name.equals(card.path("name").asText())) return card.deepCopy();
-            return null;
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException(e);
-        }
+        return NAME.equals(name) ? BatchRequests.row(LinkedPoolScenarios.VANISHING, "card-1") : null;
     }
 
     private static LinkedGrants.SourcePools pools() {
@@ -43,16 +33,11 @@ class OffLoadoutPoolsTest {
 
     /** The caster pc-1 with {@code tokens} on its card and the recipient pc-2 holding the cast's effect (and its mirror). */
     private static Map<String, ObjectNode> party(int tokens) throws Exception {
-        for (JsonNode scenario : MAPPER.readTree(FIXTURE.toFile())) {
-            if (!"spend the last Invisibility token".equals(scenario.path("name").asText())) continue;
-            Map<String, ObjectNode> out = new LinkedHashMap<>();
-            scenario.path("start").fields().forEachRemaining(entry -> out.put(entry.getKey(), (ObjectNode) entry.getValue().deepCopy()));
-            out.get("pc-1").withObject("/resources").put("invisibility", tokens);
-            out.get("pc-2").withObject("/resources").put("source:pc-1:invisibility", tokens);
-            assertEquals("pc-1", out.get("pc-2").path("effects").get(0).path("sourceActorId").asText());
-            return out;
-        }
-        throw new AssertionError("No Invisibility scenario");
+        Map<String, ObjectNode> out = LinkedPoolScenarios.spendLastVanishingToken().sheets();
+        out.get("pc-1").withObject("/resources").put(POOL, tokens);
+        out.get("pc-2").withObject("/resources").put(MIRROR, tokens);
+        assertEquals("pc-1", out.get("pc-2").path("effects").get(0).path("sourceActorId").asText());
+        return out;
     }
 
     private static void synchronize(Map<String, ObjectNode> sheets) {
@@ -64,9 +49,9 @@ class OffLoadoutPoolsTest {
     void aHeldCardWithTokensKeepsItsRecipient() throws Exception {
         Map<String, ObjectNode> sheets = party(3);
         synchronize(sheets);
-        assertEquals(3, sheets.get("pc-1").path("resources").path("invisibility").asInt());
+        assertEquals(3, sheets.get("pc-1").path("resources").path(POOL).asInt());
         assertEquals(1, sheets.get("pc-2").path("effects").size());
-        assertEquals(3, sheets.get("pc-2").path("resources").path("source:pc-1:invisibility").asInt());
+        assertEquals(3, sheets.get("pc-2").path("resources").path(MIRROR).asInt());
     }
 
     @Test
@@ -75,9 +60,9 @@ class OffLoadoutPoolsTest {
         ObjectNode caster = sheets.get("pc-1");
         caster.withArray("vault").add(caster.withArray("loadout").remove(0));
         synchronize(sheets);
-        assertEquals(0, caster.path("resources").path("invisibility").asInt());
+        assertEquals(0, caster.path("resources").path(POOL).asInt());
         assertTrue(sheets.get("pc-2").path("effects").isEmpty());
-        assertFalse(sheets.get("pc-2").path("resources").has("source:pc-1:invisibility"));
+        assertFalse(sheets.get("pc-2").path("resources").has(MIRROR));
     }
 
     @Test
@@ -85,7 +70,7 @@ class OffLoadoutPoolsTest {
         Map<String, ObjectNode> sheets = party(2);
         sheets.get("pc-1").withArray("loadout").removeAll();
         synchronize(sheets);
-        assertEquals(0, sheets.get("pc-1").path("resources").path("invisibility").asInt());
+        assertEquals(0, sheets.get("pc-1").path("resources").path(POOL).asInt());
         assertTrue(sheets.get("pc-2").path("effects").isEmpty());
     }
 
@@ -106,7 +91,7 @@ class OffLoadoutPoolsTest {
         sheets.get("pc-1").withObject("/resources").put(COPIED_POOL, 2);
         synchronize(sheets);
         assertEquals(0, sheets.get("pc-1").path("resources").path(COPIED_POOL).asInt());
-        assertEquals(3, sheets.get("pc-1").path("resources").path("invisibility").asInt());
+        assertEquals(3, sheets.get("pc-1").path("resources").path(POOL).asInt());
     }
 
     /** The behaviour follows the resource's emptiesOffLoadout, not the card's name. */
@@ -121,14 +106,14 @@ class OffLoadoutPoolsTest {
         declaration.remove("emptiesOffLoadout");
         caster.withArray("vault").add(card);
         OffLoadoutPools.synchronize(plain, pools(), name -> null);
-        assertEquals(3, caster.path("resources").path("invisibility").asInt());
+        assertEquals(3, caster.path("resources").path(POOL).asInt());
 
         Map<String, ObjectNode> renamed = party(3);
         caster = renamed.get("pc-1");
         card = (ObjectNode) caster.withArray("loadout").remove(0);
-        card.put("name", "Vanish");
+        card.put("name", "Test Renamed Card");
         caster.withArray("vault").add(card);
         OffLoadoutPools.synchronize(renamed, pools(), name -> null);
-        assertEquals(0, caster.path("resources").path("invisibility").asInt());
+        assertEquals(0, caster.path("resources").path(POOL).asInt());
     }
 }

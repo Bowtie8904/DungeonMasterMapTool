@@ -375,12 +375,11 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
 
     private static final String AURA = "Test Party Armor Aura";
 
-    /** A scenario of the shared fixture z1-witch-linked.json (the batches the v2 runtime builds, z1-witch-linked.test.ts). */
-    private static JsonNode z1Scenario(String name) throws Exception {
-        for (JsonNode scenario : MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/z1-witch-linked.json").toFile()))
-            if (name.equals(scenario.path("name").asText())) return scenario;
-        throw new AssertionError("No witch scenario " + name);
-    }
+    private static final String LIFE_TALISMAN = LinkedPoolScenarios.LIFE.path("name").asText();
+    private static final String TOKEN_TALISMAN = LinkedPoolScenarios.TALISMAN.path("name").asText();
+    private static final String TALISMAN_MIRROR = "source:pc-1:" + LinkedPoolScenarios.TALISMAN_POOL;
+    private static final String VANISHING = LinkedPoolScenarios.VANISHING.path("name").asText();
+    private static final String VANISHING_MIRROR = "source:pc-1:" + LinkedPoolScenarios.VANISHING_POOL;
 
     private JsonNode hydratedSheet(String cookie, String actor) throws Exception {
         var read = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/sheet/" + actor))
@@ -396,26 +395,26 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
     }
 
     @Test
-    void lifebloodTalismanPaysHpAndARecastReplacesItsItem() throws Exception {
-        // The live Lifeblood Talisman: a cast marks an HP and
+    void aLifeTalismanPaysHpAndARecastReplacesItsItem() throws Exception {
+        // A life talisman (Test Life Talisman): a cast marks an HP and
         // creates the item that carries its protection, a recast marks another and replaces the item, and no marked HP ends it.
         compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("pc-1").name("Blood").ownerId(playerId()).build());
-        JsonNode first = z1Scenario("cast Lifeblood Talisman");
-        ObjectNode start = (ObjectNode) first.path("start").path("pc-1").deepCopy();
+        LinkedPoolScenarios.Scenario first = LinkedPoolScenarios.lifeTalisman(1);
+        ObjectNode start = first.start().get("pc-1").deepCopy();
         JsonNode card = start.path("loadout").get(0);
-        assertTrue(card.path("automation").has("rules"), "the live Lifeblood Talisman ships as v2");
+        assertTrue(card.path("automation").has("rules"), "the test card is v2");
         store.saveSheet(campaign.getId(), "pc-1", start.toString());
         String cookie = cookie();
-        var cast = automationBatchHttp(cookie, (ObjectNode) first.path("request").deepCopy());
+        var cast = automationBatchHttp(cookie, first.request().deepCopy());
         assertEquals(200, cast.statusCode(), cast.body());
         JsonNode once = savedSheet("pc-1");
         assertEquals(1, once.path("hp").path("on").asInt());
         assertEquals(1, linkedItems(once).size());
-        assertEquals("Lifeblood Talisman", linkedItems(once).get(0).path("name").asText());
+        assertEquals(LIFE_TALISMAN, linkedItems(once).get(0).path("name").asText());
         List<String> names = new ArrayList<>();
         for (JsonNode effect : once.path("effects")) names.add(effect.path("name").asText());
-        assertEquals(List.of("Lifeblood Talisman source", "Lifeblood Talisman benefits"), names);
+        assertEquals(List.of(LIFE_TALISMAN + " source", LIFE_TALISMAN + " benefits"), names);
         // The hydrated sheet saved back keeps the grant, the item and the protection (a save cannot change the item).
         ObjectNode hydrated = (ObjectNode) hydratedSheet(cookie, "pc-1");
         var resaved = saveDeathSheet(cookie, "pc-1", hydrated.deepCopy());
@@ -423,7 +422,7 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
         assertEquals(linkedItems(once), linkedItems(savedSheet("pc-1")));
         hydrated.withArray("inventory").removeAll();
         assertEquals(400, saveDeathSheet(cookie, "pc-1", hydrated).statusCode());
-        var recast = automationBatchHttp(cookie, (ObjectNode) z1Scenario("recast Lifeblood Talisman").path("request").deepCopy());
+        var recast = automationBatchHttp(cookie, LinkedPoolScenarios.lifeTalisman(2).request().deepCopy());
         assertEquals(200, recast.statusCode(), recast.body());
         ObjectNode twice = (ObjectNode) savedSheet("pc-1");
         assertEquals(2, twice.path("hp").path("on").asInt());
@@ -442,17 +441,17 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
         // A damage the host resolves (here because a Stress-clearing option is also chosen) on the talisman's holder spends the
         // creator's tokens from the committed sheet's mirror, and the same commit takes them off the creator's pool.
         compendiumDir = catalogs;
-        campaign.getActors().add(Campaign.Actor.builder().id("pc-1").name("Witch").ownerId(playerId()).build());
-        JsonNode imbue = z1Scenario("imbue the Enchanted Talisman");
-        store.saveSheet(campaign.getId(), "pc-1", imbue.path("start").path("pc-1").toString());
+        campaign.getActors().add(Campaign.Actor.builder().id("pc-1").name("Caster").ownerId(playerId()).build());
+        LinkedPoolScenarios.Scenario imbue = LinkedPoolScenarios.imbue();
+        store.saveSheet(campaign.getId(), "pc-1", imbue.start().get("pc-1").toString());
         String cookie = cookie();
-        var response = automationBatchHttp(cookie, (ObjectNode) imbue.path("request").deepCopy());
+        var response = automationBatchHttp(cookie, imbue.request().deepCopy());
         assertEquals(200, response.statusCode(), response.body());
         ObjectNode stored = (ObjectNode) savedSheet("pc-1");
-        assertEquals(3, stored.path("resources").path("source:pc-1:enchanted-talisman").asInt());
+        assertEquals(3, stored.path("resources").path(TALISMAN_MIRROR).asInt());
         String copy = null;
         for (JsonNode effect : stored.path("effects"))
-            if ("Enchanted Talisman benefits".equals(effect.path("name").asText())) copy = "effect:" + effect.path("id").asText();
+            if ((TOKEN_TALISMAN + " benefits").equals(effect.path("name").asText())) copy = "effect:" + effect.path("id").asText();
         assertNotNull(copy);
         stored.withArray("effects").add(MAPPER.readTree("""
                 {"id":"calm","key":"Calm","name":"Calm","kind":"buff","until":"manual","stacking":"replaceKey","source":"Calm","params":{},
@@ -462,10 +461,11 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
                 """));
         stored.withObject("/stress").put("on", 2);
         store.saveSheet(campaign.getId(), "pc-1", stored.toString());
-        ObjectNode before = (ObjectNode) savedSheet("pc-1");
+        // The browser sends the hydrated sheet (the store keeps the catalog card as a reference without its automation).
+        ObjectNode before = (ObjectNode) hydratedSheet(cookie, "pc-1");
         ObjectNode next = before.deepCopy();
         next.withObject("/hp").put("on", before.path("hp").path("on").asInt() + 1);
-        next.withObject("/resources").put("source:pc-1:enchanted-talisman", 2);
+        next.withObject("/resources").put(TALISMAN_MIRROR, 2);
         ObjectNode body = MAPPER.createObjectNode().put("actorId", "pc-1");
         ObjectNode damage = body.putObject("incomingDamage").put("report", "Talisman damage");
         damage.set("sheet", next);
@@ -479,42 +479,42 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
         response = featureHttp(cookie, body);
         assertEquals(200, response.statusCode(), response.body());
         JsonNode after = savedSheet("pc-1");
-        assertEquals(2, after.path("resources").path("enchanted-talisman").asInt());
-        assertEquals(2, after.path("resources").path("source:pc-1:enchanted-talisman").asInt());
+        assertEquals(2, after.path("resources").path(LinkedPoolScenarios.TALISMAN_POOL).asInt());
+        assertEquals(2, after.path("resources").path(TALISMAN_MIRROR).asInt());
         assertEquals(1, after.path("stress").path("on").asInt());
     }
 
     @Test
-    void invisibilityTokensAreSpentByTheRecipientsBatch() throws Exception {
-        // The live Invisibility: the cast gives the chosen character
+    void vanishingTokensAreSpentByTheRecipientsBatch() throws Exception {
+        // A vanishing spell (Test Vanishing): the cast gives the chosen character
         // the effect and the caster its Spellcast total in tokens; the recipient's action roll spends one of the caster's tokens (here in
         // the batch the roll commits alongside, from its mirror of the caster's pool), a stale mirror is refused, and the last ends it.
         compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("pc-1").name("Caster").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("pc-2").name("Recipient").ownerId(playerId()).build());
-        JsonNode castScenario = z1Scenario("cast Invisibility on an ally");
-        store.saveSheet(campaign.getId(), "pc-1", castScenario.path("start").path("pc-1").toString());
-        store.saveSheet(campaign.getId(), "pc-2", castScenario.path("start").path("pc-2").toString());
+        LinkedPoolScenarios.Scenario castScenario = LinkedPoolScenarios.castVanishing();
+        store.saveSheet(campaign.getId(), "pc-1", castScenario.start().get("pc-1").toString());
+        store.saveSheet(campaign.getId(), "pc-2", castScenario.start().get("pc-2").toString());
         String cookie = cookie();
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
         try {
             inbox.next("hello");
-            ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12+30\",\"source\":\"action,spellcast,card:Invisibility\",\"actorId\":\"pc-1\"}", true).join();
+            ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12+30\",\"source\":\"action,spellcast,card:" + VANISHING + "\",\"actorId\":\"pc-1\"}", true).join();
             JsonNode rolled = inbox.next("roll");
-            ObjectNode cast = (ObjectNode) castScenario.path("request").deepCopy();
+            ObjectNode cast = castScenario.request().deepCopy();
             ObjectNode reference = cast.putObject("roll").put("id", rolled.path("id").asLong()).put("ts", rolled.path("ts").asLong());
             reference.set("rolls", rolled.path("rolls").deepCopy());
             reference.set("total", rolled.path("total").deepCopy());
             var response = automationBatchHttp(cookie, cast);
             assertEquals(200, response.statusCode(), response.body());
-            int tokens = castScenario.path("spellcast").asInt();
-            assertEquals(tokens, savedSheet("pc-1").path("resources").path("invisibility").asInt());
+            int tokens = LinkedPoolScenarios.SPELLCAST;
+            assertEquals(tokens, savedSheet("pc-1").path("resources").path(LinkedPoolScenarios.VANISHING_POOL).asInt());
             assertEquals(1, savedSheet("pc-1").path("stress").path("on").asInt());
             JsonNode recipient = savedSheet("pc-2");
-            assertEquals("Invisibility", recipient.path("effects").get(0).path("name").asText());
+            assertEquals(VANISHING, recipient.path("effects").get(0).path("name").asText());
             assertEquals("pc-1", recipient.path("effects").get(0).path("sourceActorId").asText());
-            assertEquals(tokens, recipient.path("resources").path("source:pc-1:invisibility").asInt());
+            assertEquals(tokens, recipient.path("resources").path(VANISHING_MIRROR).asInt());
             // The hydrated recipient saved back keeps the effect and the mirror.
             var resaved = saveDeathSheet(cookie, "pc-2", (ObjectNode) hydratedSheet(cookie, "pc-2"));
             assertEquals(200, resaved.statusCode(), resaved.body());
@@ -524,14 +524,14 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
             ws.sendText(MAPPER.createObjectNode().put("type", "roll").put("kind", "duality").put("actorId", "pc-2").put("expression", "2d12")
                     .put("source", "trait:Agility,action,option:effect:" + effectId + ":spend-token").put("ref", "invisible-action").toString(), true).join();
             inbox.next("roll");
-            assertEquals(tokens, savedSheet("pc-1").path("resources").path("invisibility").asInt());
-            String spend = z1Scenario("spend the last Invisibility token").path("request").toString().replace("effect:invisible", "effect:" + effectId);
+            assertEquals(tokens, savedSheet("pc-1").path("resources").path(LinkedPoolScenarios.VANISHING_POOL).asInt());
+            String spend = LinkedPoolScenarios.spendLastVanishingToken().request().toString().replace("effect:invisible", "effect:" + effectId);
             var spent = automationBatchHttp(cookie, (ObjectNode) MAPPER.readTree(spend));
             assertEquals(200, spent.statusCode(), spent.body());
-            assertEquals(tokens - 1, savedSheet("pc-1").path("resources").path("invisibility").asInt());
+            assertEquals(tokens - 1, savedSheet("pc-1").path("resources").path(LinkedPoolScenarios.VANISHING_POOL).asInt());
             if (tokens == 1) {
                 assertEquals(0, savedSheet("pc-2").path("effects").size());
-                assertFalse(savedSheet("pc-2").path("resources").has("source:pc-1:invisibility"));
+                assertFalse(savedSheet("pc-2").path("resources").has(VANISHING_MIRROR));
             }
             // The same staged spend again is refused: the mirror it read has changed (and here the effect has ended).
             int again = automationBatchHttp(cookie, (ObjectNode) MAPPER.readTree(spend)).statusCode();

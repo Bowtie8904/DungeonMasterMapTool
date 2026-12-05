@@ -1,0 +1,220 @@
+{
+ "id": "test-token-talisman-card",
+ "name": "Test Token Talisman",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 1,
+ "recall": 0,
+ "text": "Once per rest, spend Hope to put that many tokens on this card and create a talisman item. Whoever holds the talisman spends the tokens to mark fewer Hit Points. The talisman ends when its tokens are gone or you rest.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-talisman-tokens",
+      "label": "Test tokens",
+      "initial": 0,
+      "pool": "test-talisman-tokens",
+      "reset": {
+       "per": "rest"
+      },
+      "cardOnly": true,
+      "while": {
+       "expr": "hasEffect(\"Test Token Talisman source\")"
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test imbue talisman",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Test Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Test: not enough Hope",
+      "submit": "Test imbue talisman"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "test-talisman-tokens"
+      },
+      "operation": "set",
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Token Talisman source",
+       "name": "Test Token Talisman source",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceKey",
+       "linked": {
+        "to": "itemHolder",
+        "item": {
+         "name": "Test Token Talisman",
+         "image": "/item-icons/lorc/gem-pendant.svg",
+         "note": "Test talisman: its holder spends the creator's tokens to mark fewer Hit Points."
+        },
+        "effect": {
+         "key": "Test Token Talisman benefits",
+         "name": "Test Token Talisman benefits",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Test benefits: spend the creator's tokens to mark one Hit Point fewer per token.",
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "test-talisman-tokens",
+              "pool": "test-talisman-tokens",
+              "access": "write",
+              "actor": "source",
+              "label": "Test talisman tokens"
+             }
+            ]
+           },
+           {
+            "id": "mitigation-protect",
+            "label": "Test Token Talisman",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "steps": [
+             {
+              "type": "requestAmount",
+              "prompt": "Test tokens to spend",
+              "min": 1,
+              "max": 20,
+              "as": "quantity",
+              "inline": true,
+              "costSuffix": " each"
+             },
+             {
+              "type": "spend",
+              "resource": {
+               "resource": "test-talisman-tokens"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageGate",
+              "gate": "markingHp"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "markedHp",
+              "amount": -1
+             }
+            ],
+            "texts": {
+             "name": "Test Token Talisman benefits",
+             "option": "Test Token Talisman"
+            }
+           }
+          ]
+         }
+        }
+       },
+       "while": {
+        "expr": "resources[\"test-talisman-tokens\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "test-talisman-tokens",
+            "pool": "test-talisman-tokens",
+            "access": "read"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "Test: imbued a talisman with {amount} tokens.",
+      "values": {
+       "amount": {
+        "expr": "results.amount"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test imbue talisman",
+     "chatButton": "Test imbue talisman",
+     "roll": "Test imbue talisman",
+     "reportTitle": "Test imbue talisman"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   }
+  ]
+ }
+}

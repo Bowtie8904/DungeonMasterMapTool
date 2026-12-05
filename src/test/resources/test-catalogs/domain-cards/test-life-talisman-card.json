@@ -1,0 +1,109 @@
+{
+ "id": "test-life-talisman-card",
+ "name": "Test Life Talisman",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 1,
+ "recall": 0,
+ "text": "Mark a Hit Point to create a talisman item. Whoever holds it can spend a Hope to mark one Hit Point fewer when marking 2 or more. The talisman ends when you have no marked Hit Points or cast this again.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Test Life Talisman",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Life Talisman source",
+       "name": "Test Life Talisman source",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "linked": {
+        "to": "itemHolder",
+        "item": {
+         "name": "Test Life Talisman",
+         "image": "/item-icons/lorc/gem-pendant.svg",
+         "note": "Test talisman: its holder spends a Hope to mark one Hit Point fewer."
+        },
+        "effect": {
+         "key": "Test Life Talisman benefits",
+         "name": "Test Life Talisman benefits",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Test benefits: when marking 2 or more Hit Points, spend a Hope to mark one fewer.",
+         "automation": {
+          "rules": [
+           {
+            "id": "mitigation-protect",
+            "label": "Test Life Talisman",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "steps": [
+             {
+              "type": "spend",
+              "resource": {
+               "track": "hope"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageGate",
+              "gate": "minMarkedHp",
+              "amount": 2
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "markedHp",
+              "amount": -1
+             }
+            ],
+            "texts": {
+             "name": "Test Life Talisman benefits",
+             "option": "Test Life Talisman"
+            }
+           }
+          ]
+         }
+        }
+       },
+       "while": {
+        "expr": "actor.tracks.hp.marked > 0"
+       }
+      }
+     },
+     {
+      "type": "report",
+      "text": "Test: created a life talisman."
+     }
+    ],
+    "texts": {
+     "button": "Test Life Talisman",
+     "chatButton": "Test Life Talisman",
+     "roll": "Test Life Talisman",
+     "reportTitle": "Test Life Talisman"
+    },
+    "presentation": {
+     "explicitReport": true
+    }
+   }
+  ]
+ }
+}
