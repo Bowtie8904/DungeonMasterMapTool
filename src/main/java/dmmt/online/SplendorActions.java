@@ -45,13 +45,13 @@ final class SplendorActions {
         }
     }
 
-    /** Task K7: the key prefix of a v2 counter Invigoration lists and restores ({@code v2:<source instance key>/<counter>}). */
+    /** The key prefix of a use counter Invigoration lists and restores ({@code v2:<source instance key>/<counter>}). */
     static final String V2_COUNTER = "v2:";
     private static final List<String> RESTORABLE = List.of("rest", "shortRest", "longRest", "scene", "session");
 
     /**
-     * Task K7 (the R2 carried item, Splendor's listing of v2 use counters): the spent counters of the sheet's v2 sources that reset with
-     * a rest, scene or session, as v1's {@code usage} entries are listed, keyed {@code v2:<source>/<counter>}.
+     * The spent use counters Splendor's restore lists: the counters of the sheet's automation sources that reset with a rest,
+     * scene or session and have a use spent, keyed {@code v2:<source>/<counter>}.
      */
     static List<String> v2CounterKeys(JsonNode sheet) {
         List<String> keys = new ArrayList<>();
@@ -72,7 +72,7 @@ final class SplendorActions {
     }
 
     /**
-     * Task K7: Invigoration's listing of a spent v2 counter: the source's name (as its saved record names it) and the text of its sheet
+     * Invigoration's listing of a spent use counter: the source's name (as its saved record names it) and the text of its sheet
      * row, the uses spent and their maximum (the counter's literal maximum, else the uses spent), or null when it has no spent use.
      */
     static ObjectNode v2LimitedFeature(ObjectNode sheet, String key) {
@@ -92,7 +92,7 @@ final class SplendorActions {
                 .put("max", max).put("per", counter.path("per").asText());
     }
 
-    /** Task Z5: whether a limited use (a v1 usage key or a {@code v2:} counter key) belongs to a DM-managed effect of the sheet. */
+    /** Whether a limited use (a {@code usage} key or a {@code v2:} counter key) belongs to a DM-managed effect of the sheet. */
     static boolean dmManagedUse(JsonNode sheet, String key) {
         String source = key.startsWith(V2_COUNTER) ? key.substring(V2_COUNTER.length()) : key;
         if (!source.startsWith("effect:")) return false;
@@ -106,7 +106,7 @@ final class SplendorActions {
     }
 
     /**
-     * Task Z5: the uses spent of the limited use {@code key} (a v1 {@code usage} key or a {@code v2:} counter key, as the listing
+     * The uses spent of the limited use {@code key} (a {@code usage} key or a {@code v2:} counter key, as the listing
      * names it) on the sheet, or 0 when it has none.
      */
     static int spentUses(JsonNode sheet, String key) {
