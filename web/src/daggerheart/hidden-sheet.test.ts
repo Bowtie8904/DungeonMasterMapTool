@@ -59,11 +59,11 @@ it('keeps hidden-sheet damage/spell handlers live without building full DOM, and
   expect(onRoll).toHaveBeenCalledTimes(1);
   expect(view.children).toEqual([]);
   expect(bus.spellDamage?.('Spell', { dice: '2d6', fixed: true }, false, vi.fn())).toBe(true);
-  expect(body.text).toContain('Spell damage');
+  expect(body.text).toContain(sharedText('damage.rollLabel', { label: 'Spell' }));
 });
 
 it.each([
-  ['Successful Test Push', 'Successful Test Push damage'],
+  ['Successful Test Push', sharedText('damage.rollLabel', { label: 'Successful Test Push' })],
   ['Successful Test Blast: damage', 'Successful Test Blast: damage'],
   ['Test Puppet: puppet damage', 'Test Puppet: puppet damage'],
   ['Test Blades: roll d8+2 magic damage', 'Test Blades: roll d8+2 magic damage'],
@@ -85,8 +85,8 @@ it.each([
   expect(onRoll.mock.calls[0][0]).toMatchObject({
     label: expected,
     contributions: expect.arrayContaining([
-      expect.objectContaining({ label: `${expected} (Proficiency 1)`, expression: '1d10' }),
-      expect.objectContaining({ label: `${expected} bonus`, expression: '+2' }),
+      expect.objectContaining({ label: sharedText('damage.breakdown.proficiency', { label: expected, proficiency: 1 }), expression: '1d10' }),
+      expect.objectContaining({ label: sharedText('damage.breakdown.bonus', { label: expected }), expression: '+2' }),
     ]),
   });
   expect(after).toHaveBeenCalledOnce();

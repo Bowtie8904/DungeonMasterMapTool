@@ -108,7 +108,7 @@ describe('after-roll damage from a failed attack\'s chat card', () => {
     await settle();
     // The dialog stays open with the reason; cancelling it ends the run without a commit.
     expect(ui.rolls).toEqual([]);
-    expect(dialog.text()).toContain(`${rule().label} changed and cannot be used on this roll.`);
+    expect(dialog.text()).toContain(sharedText('rollButtons.trigger.changed', { option: rule().label }));
     await dialog.buttons(sharedText('dialog.cancel'))[0].click();
     await settle();
     await clicked;

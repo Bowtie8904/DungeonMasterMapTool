@@ -7,6 +7,7 @@ import {
 } from './data';
 import { CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCategory, weaponFrom, syncPairedEquipment } from './compendium';
 import { syncDerived } from './engine';
+import { sharedText } from './text-catalog';
 import { CLASS_GUIDES, ClassGuide, GENERIC_GUIDE } from './guide';
 import { martialStances, setKnownStances, stanceProblems } from './brawler';
 import { creationGrant, ignoresBurden, stanceCatalog, type Stance } from './creation-declarations';
@@ -250,10 +251,10 @@ const foldItemName = (name: string) => name.trim().toLowerCase().replace(/[â€˜â€
 const sameItemName = (a: string, b: string) => foldItemName(a) === foldItemName(b);
 
 function creationItemProblems(d: RulesData, ch: CreationChoices): string[] {
-  const problems = startingKitItems(d).length ? [] : ['The Items compendium has no starting-kit items (startingKit: true). Ask the DM to restore them.'];
+  const problems = startingKitItems(d).length ? [] : [sharedText('mancer.problem.noStartingKit')];
   const name = ch.classItem.trim();
   if (name && d.items.filter(e => sameItemName(e.name, name)).length > 1)
-    problems.push(`Class item "${name}" matches multiple Items compendium entries. Ask the DM to resolve the duplicate names.`);
+    problems.push(sharedText('mancer.problem.classItemDuplicate', { name }));
   return problems;
 }
 

@@ -844,9 +844,7 @@ describe('v2 requested rolls', () => {
         expect(transport).toHaveBeenCalledOnce();
         expect(rolls).toHaveLength(1);
         expect(notify).toHaveBeenCalledOnce();
-        expect(notify.mock.calls[0][0]).toMatch(reply === conflict
-          ? /^The roll was sent, but its automation costs could not be applied: The resource changed/
-          : /^The roll was sent\. The host did not answer .* not known whether/);
+        expect(notify.mock.calls[0][0]).toContain(textHead(reply === conflict ? 'v2sheet.costsNotApplied' : 'commit.unknownRollSent', 'problem'));
       }
     });
 
@@ -872,9 +870,9 @@ describe('v2 requested rolls', () => {
         expect(batches()[1].sources[Object.keys(batches()[1].sources)[0]].expected).toMatchObject({ resources: { charge: 2 } });
         expect(notify).toHaveBeenCalledOnce();
         // The prefix applied, so a rejected rest never claims that nothing was applied.
-        expect(notify.mock.calls[0][0]).not.toContain('Nothing was applied');
+        expect(notify.mock.calls[0][0]).not.toContain(sharedText('commit.nothingApplied'));
         if (reply === conflict)
-          expect(notify.mock.calls[0][0]).toContain(`Nothing more was applied, but ${sharedText('v2sheet.prefixPaidPartial')}`);
+          expect(notify.mock.calls[0][0]).toContain(sharedText('commit.nothingMoreApplied', { partial: sharedText('v2sheet.prefixPaidPartial') }));
       }
     });
   });
@@ -1050,7 +1048,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect(rolls).toHaveLength(1);
     expect(transport).toHaveBeenCalledOnce();
     expect(notify).toHaveBeenCalledOnce();
-    expect(notify.mock.calls[0][0]).toBe('The roll was sent, but its automation costs could not be applied: This feature was already used on this roll.');
+    expect(notify.mock.calls[0][0]).toBe(sharedText('v2sheet.costsNotApplied', { problem: 'This feature was already used on this roll.' }));
     expect(c.automationState).toEqual(before);
     // The repeat is in chat, so the trigger stays taken.
     expect((await bus.rollActions!(message)).length).toBe(0);
@@ -1179,7 +1177,7 @@ describe('the sheet commit path', () => {
     expect(c.automationState).toEqual(before);
     // The roll stays in chat; the player learns its costs were not applied, once, and nothing is retried.
     expect(notify).toHaveBeenCalledOnce();
-    expect(notify).toHaveBeenCalledWith(expect.stringMatching(/^The roll was sent, but its automation costs could not be applied: The automation source "Drills" changed/), 'First, Second');
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining(sharedText('v2sheet.costsNotApplied', { problem: 'The automation source "Drills" changed' })), 'First, Second');
     expect(dialog.parentElement).toBeNull();
     expect(openDialog(body)).toBeUndefined();
   });
@@ -1541,7 +1539,8 @@ describe('posted-roll changes and shared pools through the host batch', () => {
       expect(batch.requestId).toMatch(/^[A-Za-z0-9_-]{8,128}$/);
       expect(batch.runs).toBeUndefined();
       expect(sheet.logs).toEqual([]);
-      if (reply === stale) expect(host.notify.mock.calls[0][0]).toMatch(/roll changed in chat.*Nothing was applied/);
+      if (reply === stale) expect(host.notify.mock.calls[0][0]).toMatch(/roll changed in chat/);
+      if (reply === stale) expect(host.notify.mock.calls[0][0]).toContain(sharedText('commit.nothingApplied'));
     }
   });
 

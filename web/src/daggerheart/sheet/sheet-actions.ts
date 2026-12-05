@@ -269,7 +269,7 @@ async function openClaimed(c: CharacterSheet, opts: AutomationSheetOptions, open
   const instance = sourceInstances(c).filter(item => item.kind === 'effect' && (item.effect as { key?: unknown } | undefined)?.key === opens.effect).pop();
   const source = instance && sheetSources(c).sources.find(item => item.key === `${instance.key}/feature:${opens.feature}`);
   const rule = source?.automation.rules.find(item => item.id === opens.rule);
-  if (!source || !rule) return `${opens.effect} is ready. Open its effect on your sheet to use its action.`;
+  if (!source || !rule) return sharedText('sheet.action.effectReady', { effect: opens.effect });
   return await runSourceAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: ruleText(rule, 'label'), rowLabel: source.name });
 }
 

@@ -518,7 +518,7 @@ export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, 
         for (const operation of result.operations)
           if (operation.type === 'experienceCost') {
             if (operation.resource !== 'stress' || typeof operation.multiplier !== 'number' || !Number.isFinite(operation.multiplier))
-              return `${view.text} has an invalid Experience cost replacement.`;
+              return sharedText('rollDialog.blocked.experienceReplacementInvalid', { option: view.text });
             experiences.push({ source: source.key, rule: rule.id, resource: operation.resource, multiplier: operation.multiplier });
           }
         // The table part runs again after the send with the same faces.

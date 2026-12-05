@@ -1,4 +1,5 @@
 import { isObject, sameJson } from '../../core/util/json';
+import { sharedText } from '../text-catalog';
 import { randomId } from '../../random-id';
 import { acceptSheetVersion, ApiError, hostFetch } from '../../api';
 import type { SourceKind, SourceState } from '../../automation/state';
@@ -282,10 +283,10 @@ export interface HostCommitOptions {
 export function hostCommit(options: HostCommitOptions): SheetCommit {
   return async request => {
     // A later part of an interaction whose earlier part already applied says so instead of claiming nothing was applied.
-    const nothing = request.partial ? `Nothing more was applied, but ${request.partial}` : 'Nothing was applied.';
+    const nothing = request.partial ? sharedText('commit.nothingMoreApplied', { partial: request.partial }) : sharedText('commit.nothingApplied');
     // A roll already in chat stays there; the player learns its costs were not applied (and the sheet shows what was).
     const failed = (message: string) => request.rollSent && !request.partial
-      ? `The roll was sent, but its automation costs could not be applied: ${message}` : `${message} ${nothing}`;
+      ? sharedText('v2sheet.costsNotApplied', { problem: message }) : sharedText('commit.failed', { problem: message, nothing });
     let batch: AutomationBatch;
     try {
       batch = buildRequestBatch(request, options.actors());
@@ -311,9 +312,9 @@ export function hostCommit(options: HostCommitOptions): SheetCommit {
           return false;
         }
         try { await options.refresh?.(); } catch { /* the unknown outcome is reported below */ }
-        const unknown = `${request.rollSent ? 'The roll was sent. ' : ''}The host did not answer (${message}), so it is not known whether ${request.label} was applied.`;
-        if (await options.confirm?.(`${unknown} Sending it again is safe: the host applies it at most once.`, request.label)) continue;
-        await options.notify(`${unknown} Check the sheet and the chat before using it again.`, request.label);
+        const unknown = sharedText(request.rollSent ? 'commit.unknownRollSent' : 'commit.unknown', { problem: message, label: request.label });
+        if (await options.confirm?.(sharedText('commit.unknownRetry', { unknown }), request.label)) continue;
+        await options.notify(sharedText('commit.unknownCheck', { unknown }), request.label);
         return false;
       }
     }
@@ -329,7 +330,7 @@ async function responseError(response: Response): Promise<AutomationBatchError> 
   } catch {
     // Not the host's JSON error: a proxy or gateway answered, so the outcome is unknown.
   }
-  const message = hostAnswer ? String(body.error) : `Automation batch failed (${response.status}).`;
+  const message = hostAnswer ? String(body.error) : sharedText('commit.batchFailed', { status: response.status });
   const sheet = isObject(body.sheet) ? body.sheet : undefined;
   const version = typeof body.version === 'string' ? body.version : undefined;
   return new AutomationBatchError(message, response.status, sheet, version, !hostAnswer || GATEWAY_STATUSES.has(response.status));

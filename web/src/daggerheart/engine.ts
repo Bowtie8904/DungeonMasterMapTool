@@ -18,9 +18,9 @@ import { isAutomation, type Step as V2Step } from '../automation/schema';
 import { sheetRollEvent, type SheetRollInput } from './sheet-roll-event';
 import { migrateVitality } from './vitality';
 import { rollSourceFor } from './roll-source';
-import { countText, damageRollLabel, notEnoughTrackText, trackCountText } from './texts';
+import { damageRollLabel, notEnoughTrackText, trackCountText } from './texts';
 import type { ActionTexts } from './texts';
-import { sharedJoin, sharedText } from './text-catalog';
+import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
 import type { Automation, Effect as V2Effect } from '../automation/schema';
 
 /** `permanent`: an effect only sheet edit mode removes, reversing its `permanentGrants` (permanent-effect.ts). */
@@ -750,8 +750,8 @@ export function experienceModifier(mod: number, replacements: readonly Experienc
  */
 export function rollCostBlocker(c: CharacterSheet, costs: Readonly<Record<string, number>>, experience: boolean,
   replacements: readonly ExperienceCost[] = []): string | null {
-  if (replacements.length && !experience) return 'Select an Experience to use Adept';
-  if (replacements.length > 1) return 'Choose only one Experience cost replacement';
+  if (replacements.length && !experience) return sharedText('rollDialog.blocked.experienceReplacementNoExperience');
+  if (replacements.length > 1) return sharedText('rollDialog.blocked.experienceReplacementOne');
   const total: Record<string, number> = { ...costs };
   if (experience) total[experienceResource(replacements)] = (total[experienceResource(replacements)] ?? 0) + 1;
   for (const [res, n] of Object.entries(total)) {
@@ -774,10 +774,10 @@ export function experienceRefundResult(name: string, rule: { dice: string; min: 
   { refunded: boolean; contribution: RollContribution } {
   const result = roll(rule.dice);
   const refunded = result >= rule.min;
-  const resource = experienceResource(additional) === 'stress' ? 'Stress' : 'Hope';
+  const resource = sharedPlural(experienceResource(additional) === 'stress' ? 'track.stress' : 'track.hope', 1);
   return { refunded, contribution: {
     label: `${name}: ${rule.dice} = ${result}`.slice(0, 120), expression: '0',
-    notes: [{ label: 'Experience cost', impact: refunded ? `1 ${resource} refunded` : `1 ${resource} spent` }],
+    notes: [{ label: sharedText('roll.note.experienceCost'), impact: sharedText(refunded ? 'roll.note.experienceRefunded' : 'roll.note.experienceSpent', { resource }) }],
   } };
 }
 
@@ -789,7 +789,7 @@ export function traitContributions(c: CharacterSheet, name: TraitName): RollCont
 }
 
 export function damageContributions(c: CharacterSheet, weapon: CharacterSheet['activeWeapons'][number], bonus: RollBonus, proficiencyBonus = 0, extra: readonly ExtraDamagePool[] = []): RollContribution[] {
-  const label = weapon.generated === 'feature' ? damageRollLabel(weapon.name) : `${weapon.name} damage`;
+  const label = weapon.generated === 'feature' ? damageRollLabel(weapon.name) : sharedText('damage.rollLabel', { label: weapon.name });
   const proficiency = derivedStats(c).proficiency + proficiencyBonus;
   const pool = damagePool(weapon, extra);
   const applies = (p: ExtraDamagePool) => !p.proficiencyOnly || !weapon.fixedDice;
@@ -803,21 +803,21 @@ export function damageContributions(c: CharacterSheet, weapon: CharacterSheet['a
   const parts = /^((?:\d+d\d+(?:kh\d+)?\+)*\d+d\d+(?:kh\d+)?)([+-]\d+)?$/i.exec(base);
   const sources = statSources(c, 'proficiency');
   const raw = c.proficiency.on + sources.reduce((n, s) => n + s.value, 0);
-  const diceCount = (n: number) => `${n >= 0 ? '+' : ''}${n} ${Math.abs(n) === 1 ? 'die' : 'dice'}`;
+  const diceCount = (n: number) => sharedPlural('damage.breakdown.dice', Math.abs(n), { count: `${n >= 0 ? '+' : ''}${n}` });
   const notes = [
-    { label: 'Base Proficiency', impact: countText(c.proficiency.on, 'die', 'dice') },
-    ...(proficiencyBonus ? [{ label: 'Attack-linked Proficiency', impact: diceCount(proficiencyBonus) }] : []),
+    { label: sharedText('damage.breakdown.baseProficiency'), impact: sharedPlural('damage.breakdown.dice', c.proficiency.on, { count: c.proficiency.on }) },
+    ...(proficiencyBonus ? [{ label: sharedText('damage.breakdown.linkedProficiency'), impact: diceCount(proficiencyBonus) }] : []),
     ...sources.map((s) => ({ label: s.label.slice(0, 120), impact: diceCount(s.value) })),
     ...extra.filter(p => !additions.length && applies(p) && (p.extraDice || p.dropLowest)).map(p => ({
-      label: p.label.slice(0, 120), impact: `Each pool: roll ${p.extraDice} extra; discard ${p.dropLowest} lowest`,
+      label: p.label.slice(0, 120), impact: sharedText('damage.breakdown.extraPool', { extra: p.extraDice, drop: p.dropLowest }),
     })),
-    ...(raw < 1 ? [{ label: 'Minimum Proficiency', impact: diceCount(1 - raw) }] : []),
-    ...(weapon.profile ? [{ label: weapon.profile, impact: `Alternate statistics: ${weapon.trait}, ${weapon.range}, ${weapon.damage}`.slice(0, 120) }] : []),
-    ...(weapon.dieOverride ? [{ label: 'Attack option', impact: `d${weapon.dieOverride} damage dice for this attack` }] : []),
+    ...(raw < 1 ? [{ label: sharedText('damage.breakdown.minimumProficiency'), impact: diceCount(1 - raw) }] : []),
+    ...(weapon.profile ? [{ label: weapon.profile, impact: sharedText('damage.breakdown.profile', { trait: weapon.trait, range: weapon.range, damage: weapon.damage }).slice(0, 120) }] : []),
+    ...(weapon.dieOverride ? [{ label: sharedText('damage.breakdown.attackOption'), impact: sharedText('damage.breakdown.dieOverride', { die: weapon.dieOverride }) }] : []),
   ];
   return [
-    { label: `${label} (Proficiency ${proficiency})`.slice(0, 120), expression: parts?.[1] ?? base, rollSource: rollSourceFor(c, `weapon:${weapon.name}`), notes },
-    ...(parts?.[2] ? [{ label: `${label} bonus`.slice(0, 120), expression: parts[2], rollSource: rollSourceFor(c, `weapon:${weapon.name}`) }] : []),
+    { label: sharedText('damage.breakdown.proficiency', { label, proficiency }).slice(0, 120), expression: parts?.[1] ?? base, rollSource: rollSourceFor(c, `weapon:${weapon.name}`), notes },
+    ...(parts?.[2] ? [{ label: sharedText('damage.breakdown.bonus', { label }).slice(0, 120), expression: parts[2], rollSource: rollSourceFor(c, `weapon:${weapon.name}`) }] : []),
     ...additions.map(addition => ({
       label: addition.label.slice(0, 120),
       expression: [...weapon.damage.matchAll(/\d*d(\d+)/gi)].map(match => `${addition.count}d${match[1]}`).join('+'),

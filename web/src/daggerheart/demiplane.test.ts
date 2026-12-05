@@ -10,6 +10,7 @@ import { CLASS_GUIDES } from './guide';
 import { COMMON_BACKGROUND_FIELDS, normalizeSheet, TRAIT_ORDER } from './data';
 import type { CompendiumEntry } from './compendium';
 import { testCatalog, testEntry, testRulesData } from '../test-support/test-catalogs';
+import { sharedPlural } from './text-catalog';
 
 const entry = (category: string, id: string) => testEntry<CompendiumEntry>(category, id);
 const slug = (name: string) => name.toLowerCase().replaceAll(' ', '-');
@@ -479,7 +480,7 @@ describe('Demiplane reconstruction', () => {
     source.engines.find(e => e.key === forms[0])!.args.name = 'Unknown form';
     expect(() => recreateDemiplane(source, data, items)).toThrow('Unknown form');
     source.engines = source.engines.filter(e => e.args.sharedSelectionPoolID !== 'martial-artist-form');
-    expect(() => recreateDemiplane(source, data, items)).toThrow('Choose 2');
+    expect(() => recreateDemiplane(source, data, items)).toThrow(sharedPlural('mancer.problem.stances', 2, { count: 2, tier: 1 }));
   });
 
   it('never substitutes generic suggested traits for an unsupported class', () => {

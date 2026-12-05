@@ -200,8 +200,8 @@ it('marks loot rarity and carried tiers but keeps active equipment names plain',
       expect(container.querySelectorAll('img')).toHaveLength(0);
     } else {
       expect(grade(container)?.className.split(' ')).toContain(`inventory-grade-${level}`);
-      expect(grade(container)?.title).toBe(`Tier ${level}`);
-      expect(grade(container)?.text()).toContain(`(Tier ${level})`);
+      expect(grade(container)?.title).toBe(sharedText('inventory.grade.tier', { tier: level }));
+      expect(grade(container)?.text()).toContain(`(${sharedText('inventory.grade.tier', { tier: level })})`);
       expect(container.querySelectorAll('img')).toHaveLength(1);
     }
   }
@@ -223,22 +223,22 @@ it('marks loot rarity and carried tiers but keeps active equipment names plain',
   const classified = new Map([[2, 'inventory-grade-1'], [3, 'inventory-grade-3'], [4, 'inventory-grade-2'], [5, 'inventory-grade-4']]);
   for (const [index, expected] of classified) {
     expect(grade(rows()[index])?.className.match(/inventory-grade-[1-4]/)?.[0]).toBe(expected);
-    expect(grade(rows()[index])?.title).not.toBe('Unclassified rarity');
+    expect(grade(rows()[index])?.title).not.toBe(sharedText('inventory.grade.rarity.unclassified'));
   }
   for (const row of rows().filter((_, i) => !classified.has(i))) {
     expect(grade(row)?.className.split(' ')).toContain('inventory-grade-1');
-    expect(grade(row)?.title).toBe('Unclassified rarity');
-    expect(grade(row)?.text()).toContain('(Unclassified rarity)');
+    expect(grade(row)?.title).toBe(sharedText('inventory.grade.rarity.unclassified'));
+    expect(grade(row)?.text()).toContain(`(${sharedText('inventory.grade.rarity.unclassified')})`);
   }
   expect(rows()[4].querySelectorAll('img')[0].src).toBe('/item-icons/delapouite/backpack.svg');
   const toggle = rows()[4].querySelectorAll('button').find(button => button.className === 'loot-description-toggle')!;
-  expect(toggle.ariaLabel).toBe("Show Relic's description (Uncommon rarity)");
+  expect(toggle.ariaLabel).toBe(`Show Relic's description (${sharedText('inventory.grade.rarity.uncommon')})`);
   await toggle.click();
-  expect(toggle.ariaLabel).toBe("Hide Relic's description (Uncommon rarity)");
+  expect(toggle.ariaLabel).toBe(`Hide Relic's description (${sharedText('inventory.grade.rarity.uncommon')})`);
   const unclassifiedToggle = rows()[8].querySelectorAll('button').find(button => button.className === 'loot-description-toggle')!;
-  expect(unclassifiedToggle.ariaLabel).toBe("Show Without rarity's description (Unclassified rarity)");
+  expect(unclassifiedToggle.ariaLabel).toBe(`Show Without rarity's description (${sharedText('inventory.grade.rarity.unclassified')})`);
   await unclassifiedToggle.click();
-  expect(unclassifiedToggle.ariaLabel).toBe("Hide Without rarity's description (Unclassified rarity)");
+  expect(unclassifiedToggle.ariaLabel).toBe(`Hide Without rarity's description (${sharedText('inventory.grade.rarity.unclassified')})`);
 
   revision = '2';
   invalidateCompendium();
@@ -248,7 +248,7 @@ it('marks loot rarity and carried tiers but keeps active equipment names plain',
   await Promise.resolve();
   expect(grade(rows()[4])?.className.split(' ')).toContain('inventory-grade-4');
   expect(rows()[4].querySelectorAll('button').find(button => button.className === 'loot-description-toggle')?.ariaLabel)
-    .toBe("Hide Relic's description (Legendary rarity)");
+    .toBe(`Hide Relic's description (${sharedText('inventory.grade.rarity.legendary')})`);
   expect(JSON.stringify(c.inventory)).toBe(before);
   expect(changed).not.toHaveBeenCalled();
 });
@@ -298,7 +298,7 @@ it.each([
   const newRow = row('New custom item');
   expect(newRow.querySelectorAll('img')[0].src).toBe(image);
   expect(newRow.querySelectorAll('button').find(button => button.className === 'loot-description-toggle')!.text())
-    .toBe('New custom item (Unclassified rarity)');
+    .toBe(`New custom item (${sharedText('inventory.grade.rarity.unclassified')})`);
   await newRow.querySelectorAll('button').find(button => button.ariaLabel === 'Post New custom item to chat')!.click();
   expect(onShare).toHaveBeenLastCalledWith({ category: 'item', item });
   await newRow.querySelectorAll('button').find(button => button.ariaLabel === 'Offer New custom item for transfer')!.click();
