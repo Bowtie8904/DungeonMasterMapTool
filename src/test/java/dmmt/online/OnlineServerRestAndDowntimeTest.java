@@ -25,8 +25,8 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
     /**
      * A card whose token pool refills to the Spellcast trait at a new session (the cast records the spent tokens on the cast roll,
      * `requestRoll.record`). Its session refill runs on the host; the cast's token spend and the recorded roll commit through the
-     * batch (AutomationBatchArmorClearAndTokensTest, z4-batches.json), and the damage reads the cast's own record in the browser
-     * (z4-remaining.test.ts).
+     * batch (AutomationBatchArmorClearAndTokensTest), and the damage reads the cast's own record in the browser
+     * (armor-clear-reaction-and-attachment-rules.test.ts).
      */
     @Test
     void aSessionTokenCardRefillsItsTokensOnANewSession() throws Exception {

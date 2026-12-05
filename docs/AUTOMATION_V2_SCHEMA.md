@@ -4232,9 +4232,9 @@ paid in one request. A v2 attachment cannot join a v1 gear block (refused visibl
 random clears, rest repair, v1 actions, Valor-Touched damage rewards) and the runtime's clear (staged Hope and line), Valorstone's
 attach blocker and its Resilient option over 200 random damages, Hideous Retribution's conversion rules, and Unleash Chaos's cast
 (amount, spend, tags, blocker) and damage (count per recorded tokens, refusal, failed cast). `domain-card-view.test.ts` and
-`rollbuttons.test.ts` run Hideous Retribution's ally reaction from the chat card to the posted reaction roll. The runtime's batches are
-pinned in `z4-batches.json` and replayed by `AutomationBatchZ4Test`, which also checks the host's `armor.cleared` read against v1's
-`overflowHope`; `MitigationRulesTest` reads Valorstone's attached option on the armor like v1's; `OnlineSessionServerTest` runs the live
+`rollbuttons.test.ts` run Hideous Retribution's ally reaction from the chat card to the posted reaction roll. The host applies
+batches of the same mechanisms, built from test catalog entries, in `AutomationBatchArmorClearAndTokensTest`, which also checks the
+host's `armor.cleared` read; `MitigationRulesTest` reads Valorstone's attached option on the armor like v1's; `OnlineSessionServerTest` runs the live
 Reservoir Plate through the incoming-damage rewards and refills the live Unleash Chaos on a new session. The v1 host tests of Hideous
 Retribution and Unleash Chaos drive v1-only endpoints and are pinned to the v1 catalog (`V1_ENGINE_TESTS`). Additive wire changes
 only (roll tags); `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.

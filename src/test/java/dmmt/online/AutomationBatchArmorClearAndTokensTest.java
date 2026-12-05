@@ -2,13 +2,14 @@ package dmmt.online;
 
 import dmmt.online.text.TextTemplates;
 import dmmt.online.text.TextCatalog;
+import dmmt.testkit.Json;
 import dmmt.testkit.Sheets;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,14 +21,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The batches the browser runtime builds for Reservoir Plate, Hideous Retribution and Unleash Chaos, pinned by the browser test {@code z4-remaining.test.ts}
- * in {@code z4-batches.json}, apply on the host and leave the sheet as each scenario's {@code expected} says: an action's Armor clear
- * gains the Reservoir Plate's Overflowing Hope (on every Armor clear), Hideous Retribution's damage rule marks its
- * Stress, and Unleash Chaos's cast spends its tokens with the roll that records them ({@code v2record:tokens:<n>}). The host's own Armor clears read the armor's armor.cleared rule through {@link ArmorFeatureRules#armorClearedSteps}.
+ * The batches the browser runtime builds for an armor with an armor.cleared rule (Test Overflow Armor), an ally-damage reaction's
+ * damage rule (Test Ally Damage Reaction Card) and a cast that spends tokens (Test Cast Token Card) apply on the host and leave
+ * the sheet as each scenario expects: an action's Armor clear gains the armor's Hope (on every Armor clear), the reaction's
+ * damage rule marks its Stress, and the cast spends its tokens with the roll that records them ({@code v2record:tokens:<n>}).
+ * The host's own Armor clears read the armor's armor.cleared rule through {@link ArmorFeatureRules#armorClearedSteps}.
  */
 class AutomationBatchArmorClearAndTokensTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/z4-batches.json");
+    private static final JsonNode ARMOR = TestCatalogs.entry("armor", "test-overflow-armor");
+    private static final JsonNode REACTION = TestCatalogs.entry("domain-cards", "test-ally-damage-reaction-card");
+    private static final JsonNode CAST = TestCatalogs.entry("domain-cards", "test-cast-token-card");
+    private static final String POOL = "test-cast-tokens";
+
+    /** One batch: the sheet before it, the request and the sheet values it leaves ({@code hope}, {@code armor}, ...). */
+    private record Scenario(String name, ObjectNode start, ObjectNode request, ObjectNode expected) {
+    }
 
     private static ObjectNode sheet(JsonNode start) {
         return Sheets.heroWithAllFields(start);
@@ -39,30 +48,125 @@ class AutomationBatchArmorClearAndTokensTest {
         return out;
     }
 
-    private static JsonNode scenarios() throws Exception {
-        return MAPPER.readTree(TestBatches.labeled(MAPPER.readTree(FIXTURE.toFile())).toString().replace("ACTOR", "pc-1"));
+    /** A sheet with the given tracks (Hope, Armor and Stress marked, with their slots). */
+    private static ObjectNode start(int level, int stress, int hope, int armor, int armorSlots) {
+        return Sheets.blank().level(level).track("hp", 2, 6, 12).track("stress", stress, 6, 12).track("hope", hope, 6, 6)
+                .track("armorTrack", armor, armorSlots, 12).build();
+    }
+
+    /** A test feature whose action clears {@code amount} Armor, and the overflow armor worn. */
+    private static ObjectNode armorStart(int hope, int armor, int armorSlots, int amount) {
+        ObjectNode start = start(9, 4, hope, armor, armorSlots);
+        start.withArray("features").add(Json.obj("""
+                {'source':'Test','name':'Mend','text':'','instanceId':'feat-4','automation':{'rules':[{'id':'action-mend','label':'Mend',
+                 'trigger':{'type':'action','timing':'action','visibility':'sheet'},
+                 'steps':[{'type':'change','operation':'clear','resource':{'track':'armor'},'amount':%d}],
+                 'texts':{'button':'Mend','reportTitle':'{source} - Mend'}}]}}""".formatted(amount)));
+        ObjectNode worn = start.putObject("activeArmor").put("name", ARMOR.path("name").asText()).put("tier", ARMOR.path("tier").asInt());
+        ARMOR.path("armor").properties().forEach(field -> worn.set(field.getKey(), field.getValue()));
+        worn.set("feature", ARMOR.path("feature").deepCopy());
+        worn.set("automation", ARMOR.path("automation").deepCopy());
+        worn.put("instanceId", "armor-3");
+        return start;
+    }
+
+    /** A loadout row of a test card entry. */
+    private static ObjectNode card(JsonNode entry) {
+        return Json.obj().put("name", entry.path("name").asText()).put("level", entry.path("level").asInt())
+                .put("domain", entry.path("domain").asText()).put("type", entry.path("cardType").asText())
+                .put("recall", entry.path("recall").asInt()).put("text", "").put("instanceId", "card-1")
+                .set("automation", entry.path("automation").deepCopy());
+    }
+
+    private static ObjectNode request(String key, String name, String kind, String rule) {
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "pc-1").put("label", name).put("rule", rule);
+        request.putObject("source").put("key", key).put("name", name);
+        request.putObject("sources").putObject(key).putNull("expected").put("kind", kind).put("name", name);
+        request.putArray("operations");
+        return request;
+    }
+
+    private static ObjectNode change(ObjectNode request, String type, String track) {
+        ObjectNode op = request.withArray("operations").addObject().put("type", type);
+        op.putObject("resource").putObject("resource").put("actor", "pc-1").put("track", track);
+        return op;
+    }
+
+    private static List<Scenario> scenarios() {
+        List<Scenario> out = new ArrayList<>();
+        // An over-clear: 4 requested, 3 marked, so the armor's rule gains 1 Hope and reports it under the armor's source.
+        ObjectNode over = request("feat-4", "Mend", "feature", "action-mend");
+        ((ObjectNode) over.path("sources")).putObject("armor-3").putNull("expected").put("kind", "armor").put("name", ARMOR.path("name").asText());
+        change(over, "change", "armor").put("operation", "clear").put("requested", 4).put("amount", 3).put("before", 3).put("after", 0);
+        change(over, "change", "hope").put("operation", "gain").put("requested", 1).put("amount", 1).put("before", 3).put("after", 4);
+        over.withArray("operations").addObject().put("type", "report").put("source", "armor-3")
+                .put("text", gainedHope(ARMOR.path("feature").path("name").asText(), 1));
+        out.add(new Scenario("over-clear gains Hope", armorStart(3, 3, 5, 4), over, Json.obj("{'hope':4,'armor':0}")));
+        // An exact clear gains nothing.
+        ObjectNode exact = request("feat-4", "Mend", "feature", "action-mend");
+        change(exact, "change", "armor").put("operation", "clear").put("requested", 0).put("amount", 0).put("before", 1).put("after", 1);
+        out.add(new Scenario("exact clear gains nothing", armorStart(6, 1, 1, 0), exact, Json.obj("{'hope':6,'armor':1}")));
+        // The reaction's damage rule marks a Stress.
+        ObjectNode reactionStart = start(3, 0, 4, 1, 3);
+        reactionStart.withArray("loadout").add(card(REACTION));
+        ObjectNode damage = request("card-1", REACTION.path("name").asText(), "card", "trigger-damage");
+        change(damage, "spend", "stress").put("amount", 1).put("before", 0).put("after", 1);
+        out.add(new Scenario("reaction damage marks a Stress", reactionStart, damage, Json.obj("{'stress':1}")));
+        // The cast spends 2 of 3 tokens with the roll that records them.
+        out.add(new Scenario("the cast spends its tokens", castStart(), cast(), Json.obj("{'pool':'" + POOL + "','value':1}")));
+        return out;
+    }
+
+    private static ObjectNode castStart() {
+        ObjectNode start = start(3, 1, 4, 1, 3);
+        start.putObject("proficiency").put("slots", 6).put("total", 6).put("on", 2);
+        start.set("traits", Json.array("""
+                [{'name':'Agility','mod':2,'marked':false,'spellcast':false},{'name':'Strength','mod':-1,'marked':false,'spellcast':false},
+                 {'name':'Finesse','mod':1,'marked':true,'spellcast':false},{'name':'Instinct','mod':3,'marked':true,'spellcast':true},
+                 {'name':'Presence','mod':0,'marked':false,'spellcast':false},{'name':'Knowledge','mod':0,'marked':false,'spellcast':false}]"""));
+        start.withArray("loadout").add(card(CAST));
+        start.putObject("resources").put(POOL, 3);
+        return start;
+    }
+
+    private static ObjectNode cast() {
+        String name = CAST.path("name").asText();
+        ObjectNode cast = request("card-1", name, "card", "action-cast");
+        ObjectNode spend = cast.withArray("operations").addObject().put("type", "spend").put("amount", 2).put("before", 3).put("after", 1);
+        spend.putObject("resource").putObject("resource").put("actor", "pc-1").put("pool", POOL);
+        ObjectNode roll = Json.obj("""
+                {'kind':'action','weapon':false,'magic':false,'weaponName':'','weaponRange':'','ownWeapon':false,'damageSource':'',
+                 'spellCard':'','spellDomain':'','attackOutcome':'','total':16,'hasDuality':true,'hope':9,'fear':4,'critical':false,
+                 'outcome':'hope','successKnown':true,'success':true,'difficulty':12,
+                 'dice':[{'face':9,'sides':12,'kept':true,'source':'Hope die','pool':'hope'},
+                         {'face':4,'sides':12,'kept':true,'source':'Fear die','pool':'fear'}],'faces':[9,4]}""");
+        ArrayNode tags = roll.putArray("tags");
+        for (String tag : List.of("action", "featureAction:card:" + name + ":cast", "trait:Instinct", "spellcast", "card:" + name, "v2record:tokens:2"))
+            tags.add(tag);
+        cast.withArray("operations").addObject().put("type", "requestRoll").putObject("roll").set("roll", roll);
+        return cast;
     }
 
     @Test
     void batchesLeaveTheSheetAsExpected() throws Exception {
-        JsonNode scenarios = scenarios();
+        List<Scenario> scenarios = scenarios();
         assertEquals(4, scenarios.size());
-        for (JsonNode scenario : scenarios) {
-            String name = scenario.path("name").asText();
-            ObjectNode sheet = sheet(scenario.path("start"));
-            AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(sheet), 0);
-            JsonNode expected = scenario.path("expected");
+        for (Scenario scenario : scenarios) {
+            String name = scenario.name();
+            ObjectNode sheet = sheet(scenario.start());
+            AutomationBatch.apply(scenario.request(), "pc-1", sheets(sheet), 0);
+            JsonNode expected = scenario.expected();
             if (expected.has("hope")) assertEquals(expected.path("hope").asInt(), sheet.path("hope").path("on").asInt(), name + ": Hope");
             if (expected.has("armor")) assertEquals(expected.path("armor").asInt(), sheet.path("armorTrack").path("on").asInt(), name + ": Armor");
             if (expected.has("stress")) assertEquals(expected.path("stress").asInt(), sheet.path("stress").path("on").asInt(), name + ": Stress");
-            // Unleash Chaos: the cast spends the shared pool.
+            // The token cast spends the card's pool.
             if (expected.has("pool"))
                 assertEquals(expected.path("value").asInt(), sheet.path("resources").path(expected.path("pool").asText()).asInt(), name + ": pool");
         }
         // The over-clear batch carries the Hope gain and the armor's report line (a report of the armor's source).
-        JsonNode over = scenarios.get(0).path("request").path("operations");
+        JsonNode over = scenarios.get(0).request().path("operations");
         assertTrue(over.toString().contains("\"track\":\"hope\""), over.toString());
-        String armorKey = scenarios.get(0).path("start").path("activeArmor").path("instanceId").asText();
+        String armorKey = scenarios.get(0).start().path("activeArmor").path("instanceId").asText();
         boolean reported = false;
         for (JsonNode operation : over)
             reported |= "report".equals(operation.path("type").asText()) && armorKey.equals(operation.path("source").asText());
@@ -72,11 +176,11 @@ class AutomationBatchArmorClearAndTokensTest {
     @Test
     void aStaleHopeValueRefusesTheWholeBatch() throws Exception {
         // The server applies a batch to copies of the stored sheets and saves nothing when it is refused (AutomationBatchTest).
-        JsonNode scenario = scenarios().get(0);
-        ObjectNode sheet = sheet(scenario.path("start"));
+        Scenario scenario = scenarios().get(0);
+        ObjectNode sheet = sheet(scenario.start());
         sheet.withObject("/hope").put("on", sheet.path("hope").path("on").asInt() == 0 ? 1 : 0);
         AutomationBatch.Rejection rejection = assertThrows(AutomationBatch.Rejection.class,
-                () -> AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(sheet), 0));
+                () -> AutomationBatch.apply(scenario.request(), "pc-1", sheets(sheet), 0));
         assertTrue(rejection.getMessage().contains("changed"), rejection.getMessage());
     }
 
@@ -87,9 +191,9 @@ class AutomationBatchArmorClearAndTokensTest {
      */
     @Test
     void aTargetAlliesArmorClearRunsTheAlliesArmorRuleOnTheHost() throws Exception {
-        JsonNode scenario = scenarios().get(0);
-        ObjectNode request = (ObjectNode) scenario.path("request").deepCopy();
-        com.fasterxml.jackson.databind.node.ArrayNode operations = MAPPER.createArrayNode();
+        Scenario scenario = scenarios().get(0);
+        ObjectNode request = scenario.request().deepCopy();
+        ArrayNode operations = MAPPER.createArrayNode();
         ObjectNode clear = null;
         for (JsonNode op : request.path("operations"))
             if ("change".equals(op.path("type").asText()) && "armor".equals(op.path("resource").path("resource").path("track").asText()))
@@ -100,8 +204,8 @@ class AutomationBatchArmorClearAndTokensTest {
         request.set("operations", operations);
         request.remove("reports");
         for (boolean over : new boolean[] {true, false}) {
-            ObjectNode actor = sheet(scenario.path("start"));
-            ObjectNode ally = sheet(scenario.path("start")).put("name", "Ally");
+            ObjectNode actor = sheet(scenario.start());
+            ObjectNode ally = sheet(scenario.start()).put("name", "Ally");
             ally.withObject("/hope").put("on", 2);
             int before = clear.path("before").asInt();
             int requested = clear.path("requested").asInt();
@@ -116,8 +220,8 @@ class AutomationBatchArmorClearAndTokensTest {
             AutomationBatch.Result result = AutomationBatch.apply(request, "pc-1", sheets, 0);
             assertEquals(0, ally.path("armorTrack").path("on").asInt());
             assertEquals(over && requested > before ? 3 : 2, ally.path("hope").path("on").asInt(), "over " + over);
-            assertEquals(scenario.path("start").path("hope").path("on").asInt(), actor.path("hope").path("on").asInt());
-            String label = scenario.path("start").path("activeArmor").path("feature").path("name").asText();
+            assertEquals(scenario.start().path("hope").path("on").asInt(), actor.path("hope").path("on").asInt());
+            String label = scenario.start().path("activeArmor").path("feature").path("name").asText();
             assertEquals(over ? List.of(TextCatalog.sharedText("report.otherActor", Map.of("actor", "Ally", "line", gainedHope(label, 1)))) : List.of(),
                     result.reports());
         }
@@ -131,7 +235,7 @@ class AutomationBatchArmorClearAndTokensTest {
     @Test
     void theHostsArmorClearsReadTheArmorsOverflowRule() throws Exception {
         // A test armor whose armor.cleared rule gains 1 Hope when a clear asks for more than it clears.
-        JsonNode reservoir = TestCatalogs.entry("armor", "test-overflow-armor");
+        JsonNode reservoir = ARMOR;
         assertTrue(reservoir.path("automation").has("rules"));
         for (int hope = 0; hope <= 6; hope++)
             for (int requested = 0; requested <= 3; requested++)

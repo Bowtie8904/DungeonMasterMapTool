@@ -7,7 +7,7 @@
 // - Test Ally Damage Reaction Card (an action trigger `offer: "allyDamage"`): see also domain-card-view.test.ts and rollbuttons.test.ts
 //   for the chat card and the reaction roll; here the entry and the damage rule's batch.
 // - Test Cast Token Card (a requested roll's `record`): the cast records the spent tokens, which its damage rule reads.
-// The host replays batches of the same mechanisms from `z4-batches.json` (AutomationBatchArmorClearAndTokensTest).
+// The host applies batches of the same mechanisms, built from the same test entries (AutomationBatchArmorClearAndTokensTest).
 import { describe, expect, it } from 'vitest';
 import { testEntry } from '../test-support/test-catalogs';
 import { buildBatch } from './automation/batch';
