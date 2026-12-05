@@ -344,6 +344,7 @@ Tests use only test-owned data, by owner decision:
 - **Generic starting traits** stay in code (`GENERIC_TRAITS`).
 - **Legacy doubling labels and the "Death move - " title prefix** are kept: no stored data needs them, but tests pin them.
 - **Unconfirmed finding:** a rejected `AutomationBatch.apply` may leave `automationState` changed on the sheet object it was given. Worth a focused test.
+- **DM chat unread after a reconnect:** messages that arrive while the DM chat page is disconnected come back through `dmHistory` on reconnect and are not marked unread. Whether they should be is a product decision.
 - **Raw sandbox message:** the entry-editor sandbox shows a raw `blocked.unavailableCondition …` text when a condition depends on a pool whose source is not on the sheet.
 - **Test names that still carry real entry names:** `VowkeepersPanoplyWatchRulesTest`, `WitchItemsAndLinkedPoolsTest`, `MartialPreparationGrantsTest`, `z1-witch-linked.json`, `UPDATE_WITCH_ITEMS_FIXTURE`. Their data is fictional; only the names remain.
 - **Possible production performance work** found while profiling slow tests:
