@@ -350,129 +350,6 @@ abstract class OnlineServerTestBase {
         return sheet;
     }
 
-    JsonNode rewardDamage(String actorId, Path folder, String riseId, String effectOptionId) throws Exception {
-        return rewardDamage(actorId, folder, riseId, effectOptionId, 3);
-    }
-
-    JsonNode rewardDamage(String actorId, Path folder, String riseId, String effectOptionId, int valorCards) throws Exception {
-        campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Touched").ownerId(playerId()).build());
-        ObjectNode before = witchHostSheet();
-        before.putArray("features");
-        var cards = before.putArray("loadout");
-        for (JsonNode card : TestCatalogs.read(folder, "domain-cards").path("entries"))
-            if (List.of("test-rise-card", "blood-touched", "valor-touched").contains(card.path("id").asText()))
-                cards.add(((ObjectNode) card.deepCopy()).put("instanceId", "card-" + card.path("id").asText()));
-        for (int i = 1; i <= 3; i++) cards.addObject().put("name", "Blood card " + i).put("domain", "Blood");
-        for (int i = 1; i <= valorCards; i++) cards.addObject().put("name", "Valor card " + i).put("domain", "Valor");
-        // Reservoir Plate's Overflowing as the folder holds it (v1 overflowHope, or the live v2 armor.cleared rule).
-        ObjectNode armor = before.putObject("activeArmor").put("name", "Reservoir Plate").put("score", 3).put("instanceId", "armor-reservoir");
-        for (JsonNode entry : TestCatalogs.read(folder, "armor").path("entries"))
-            if ("reservoir-plate".equals(entry.path("id").asText())) {
-                armor.set("feature", entry.path("feature").deepCopy());
-                armor.set("automation", entry.path("automation").deepCopy());
-            }
-        assertTrue(armor.has("automation"));
-        before.putObject("armorTrack").put("on", 0).put("slots", 3);
-        before.withObject("/stress").put("on", 3);
-        before.withObject("/hope").put("on", 2).put("slots", 6);
-        // The held Soulweave Cloak effect (its passive physical resistance), as the item's action applies it in each version.
-        JsonNode cloak = null;
-        for (JsonNode item : TestCatalogs.read(folder, "items").path("entries"))
-            if ("soulweave-cloak".equals(item.path("id").asText())) cloak = item.path("automation");
-        assertNotNull(cloak);
-        ObjectNode effect = null;
-        java.util.ArrayDeque<JsonNode> queue = new java.util.ArrayDeque<>(List.of(cloak));
-        while (!queue.isEmpty()) {
-            JsonNode node = queue.poll();
-            if (node.isObject() && "Incorporeal (Soulweave Cloak)".equals(node.path("name").asText()) && node.has("kind")) effect = node.deepCopy();
-            node.forEach(queue::add);
-        }
-        assertNotNull(effect);
-        if (effect.has("duration")) effect.set("until", effect.remove("duration"));
-        effect.put("id", "cloak").put("source", "Soulweave Cloak");
-        before.withArray("effects").add(effect);
-        store.saveSheet(campaign.getId(), actorId, before.toString());
-        ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
-        ObjectNode damage = body.putObject("incomingDamage").put("report", "Damage taken.");
-        ObjectNode next = before.deepCopy();
-        next.withObject("/hp").put("on", 2);
-        damage.set("sheet", next);
-        damage.putObject("input").put("damage", 20).put("type", "physical").putArray("selected");
-        ObjectNode result = damage.putObject("result").put("armorUsed", 0).put("armorMarked", 0).put("hp", 2)
-                .put("hpBeforeReplace", 2).put("final", 2).put("damage", 10);
-        var applied = result.putArray("applied");
-        applied.addObject().put("key", "card:Test Rise Card").put("id", riseId);
-        applied.addObject().put("key", "effect:cloak").put("id", effectOptionId);
-        if (guardedCookie == null) guardedCookie = cookie();
-        var response = featureHttp(guardedCookie, body);
-        assertEquals(200, response.statusCode(), response.body());
-        return MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
-    }
-
-    JsonNode l2bDamage(String actorId, String automation, String prefix) throws Exception {
-        campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Guarded").ownerId(playerId()).build());
-        ObjectNode before = bloodSheet();
-        before.putObject("armorTrack").put("on", 0).put("slots", 6);
-        before.withObject("/stress").put("on", 3);
-        before.withObject("/hope").put("on", 4);
-        before.withArray("features").addObject().put("name", "Guard").set("automation", MAPPER.readTree(automation));
-        store.saveSheet(campaign.getId(), actorId, before.toString());
-        ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
-        ObjectNode damage = body.putObject("incomingDamage").put("report", "Damage taken.");
-        ObjectNode next = before.deepCopy();
-        next.withObject("/hp").put("on", 2);
-        damage.set("sheet", next);
-        ObjectNode input = damage.putObject("input").put("damage", 20).put("type", "physical").put("recovery", "stress");
-        input.putArray("selected").add("feat:Guard/" + prefix + "paid");
-        input.putObject("quantities").put("feat:Guard/" + prefix + "paid", 2);
-        ObjectNode result = damage.putObject("result").put("armorUsed", 0).put("armorMarked", 0).put("hp", 2)
-                .put("hpBeforeReplace", 2).put("final", 2);
-        var applied = result.putArray("applied");
-        for (String id : List.of("paid", "rec", "clr")) applied.addObject().put("key", "feat:Guard").put("id", prefix + id);
-        if (guardedCookie == null) guardedCookie = cookie();
-        var response = featureHttp(guardedCookie, body);
-        assertEquals(200, response.statusCode(), response.body());
-        return MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
-    }
-
-    JsonNode guardedDamage(String actorId, String automation, String paid, String plate) throws Exception {
-        var response = guardedDamageResponse(actorId, automation, true, paid, plate);
-        assertEquals(200, response.statusCode(), response.body());
-        return MAPPER.readTree(store.loadSheet(campaign.getId(), actorId));
-    }
-
-    java.net.http.HttpResponse<String> guardedDamageResponse(String actorId, String automation, boolean armor, String paid,
-                                                                      String plate) throws Exception {
-        campaign.getActors().add(Campaign.Actor.builder().id(actorId).name("Guarded").ownerId(playerId()).build());
-        ObjectNode before = bloodSheet("test-rise-card");
-        before.putObject("armorTrack").put("on", 0).put("slots", 6);
-        before.withObject("/stress").put("on", 1);
-        before.withObject("/hope").put("on", 6);
-        // An actor ID ending in "-armor" holds the source as its equipped armor (key armor:Guard, category inferred from the key).
-        boolean armorSlot = actorId.endsWith("-armor");
-        if (armorSlot) before.putObject("activeArmor").put("name", "Guard").put("score", 3).put("major", 5).put("severe", 11)
-                .put("tier", 1).set("automation", MAPPER.readTree(automation));
-        else before.withArray("features").addObject().put("name", "Guard").set("automation", MAPPER.readTree(automation));
-        String key = armorSlot ? "armor:Guard" : "feat:Guard";
-        store.saveSheet(campaign.getId(), actorId, before.toString());
-        ObjectNode body = MAPPER.createObjectNode().put("actorId", actorId);
-        ObjectNode damage = body.putObject("incomingDamage").put("report", "Damage taken.");
-        ObjectNode next = before.deepCopy();
-        next.withObject("/hp").put("on", 2);
-        next.withObject("/armorTrack").put("on", armor ? 1 : 0);
-        damage.set("sheet", next);
-        ObjectNode input = damage.putObject("input").put("damage", 20).put("type", "physical").put("armor", armor);
-        input.putArray("selected").add(key + "/" + paid);
-        ObjectNode result = damage.putObject("result").put("armorUsed", armor ? 1 : 0).put("armorMarked", armor ? 1 : 0)
-                .put("hp", 2).put("hpBeforeReplace", 2).put("final", 2);
-        var applied = result.putArray("applied");
-        applied.addObject().put("key", "card:Test Rise Card").put("id", "mitigation-rise");
-        applied.addObject().put("key", key).put("id", paid);
-        applied.addObject().put("key", key).put("id", plate);
-        if (guardedCookie == null) guardedCookie = cookie();
-        return featureHttp(guardedCookie, body);
-    }
-
     ObjectNode witchHostSheet() throws Exception {
         return (ObjectNode) MAPPER.readTree("""
                 {"className":"Witch","hope":{"on":6,"slots":6},"hp":{"on":0,"slots":6},
@@ -514,87 +391,6 @@ abstract class OnlineServerTestBase {
                 features.add(learned);
             }
         }
-        return sheet;
-    }
-
-    ObjectNode warriorSheet(String subclass) throws Exception {
-        ObjectNode sheet = communitySheet(COMMUNITY);
-        sheet.put("className", "Warrior").put("subclass", "Call of the " + subclass).put("level", 5);
-        sheet.putObject("proficiency").put("on", 3).put("slots", 6);
-        sheet.putArray("effects");
-        var features = sheet.putArray("features");
-        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries"))
-            if ("warrior".equals(entry.path("id").asText()) || entry.path("id").asText().startsWith("warrior-call-of-the-" + subclass.toLowerCase(java.util.Locale.ROOT))) {
-                for (JsonNode feature : entry.path("features")) {
-                    ObjectNode learned = feature.deepCopy();
-                    learned.put("source", "class".equals(entry.path("kind").asText()) ? "Class feature - Warrior"
-                            : "Subclass " + entry.path("stage").asText() + " - Call of the " + subclass);
-                    features.add(learned);
-                }
-            }
-        return sheet;
-    }
-
-    ObjectNode bardSheet(String subclass) throws Exception {
-        ObjectNode sheet = communitySheet(COMMUNITY);
-        sheet.put("className", "Bard").put("subclass", subclass).put("level", 5);
-        sheet.putArray("effects");
-        var features = sheet.putArray("features");
-        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries")) {
-            if ("bard".equals(entry.path("id").asText()) || entry.path("id").asText().startsWith("bard-" + subclass.toLowerCase(java.util.Locale.ROOT))) {
-                for (JsonNode feature : entry.path("features")) {
-                    ObjectNode learned = feature.deepCopy();
-                    learned.put("source", "class".equals(entry.path("kind").asText()) ? "Class feature - Bard"
-                            : "Subclass " + entry.path("stage").asText() + " - " + subclass);
-                    features.add(learned);
-                }
-            }
-        }
-        return sheet;
-    }
-
-    void guardianBuff(ObjectNode sheet, String featureName) {
-        for (JsonNode feature : sheet.path("features")) {
-            if (!featureName.equals(feature.path("name").asText())) continue;
-            ObjectNode effect = feature.path("automation").path("actions").path(0).path("steps").path(0).path("effect").deepCopy();
-            effect.put("id", "guardian-buff");
-            sheet.withArray("effects").add(effect);
-        }
-    }
-
-    ObjectNode seraphSheet(String subclass) throws Exception {
-        ObjectNode sheet = communitySheet(COMMUNITY);
-        sheet.put("className", "Seraph").put("subclass", subclass).put("level", 8);
-        sheet.putArray("effects");
-        var features = sheet.putArray("features");
-        String prefix = "seraph-" + subclass.toLowerCase(java.util.Locale.ROOT).replace(' ', '-') + "-";
-        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries")) {
-            if (!"seraph".equals(entry.path("id").asText()) && !entry.path("id").asText().startsWith(prefix)) continue;
-            for (JsonNode feature : entry.path("features")) {
-                ObjectNode learned = feature.deepCopy();
-                learned.put("source", "class".equals(entry.path("kind").asText()) ? "Class feature - Seraph"
-                        : "Subclass " + entry.path("stage").asText() + " - " + subclass);
-                features.add(learned);
-            }
-        }
-        return sheet;
-    }
-
-    ObjectNode sorcererSheet() throws Exception {
-        ObjectNode sheet = communitySheet(COMMUNITY);
-        sheet.put("className", "Sorcerer").put("subclass", "Primal Origin");
-        sheet.putArray("effects");
-        var features = sheet.putArray("features");
-        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries")) {
-            if (!"sorcerer".equals(entry.path("id").asText()) && !entry.path("id").asText().startsWith("sorcerer-primal-origin-")) continue;
-            for (JsonNode feature : entry.path("features")) {
-                ObjectNode learned = feature.deepCopy();
-                learned.put("source", "class".equals(entry.path("kind").asText()) ? "Class feature - Sorcerer"
-                        : "Subclass " + entry.path("stage").asText() + " - Primal Origin");
-                features.add(learned);
-            }
-        }
-        sheet.putArray("activeWeapons").addObject().put("name", "Wand").put("damageType", "magic");
         return sheet;
     }
 
@@ -686,39 +482,6 @@ abstract class OnlineServerTestBase {
     // The claim batches are the ones the claimant's sheet sends for the converted claim rules (g3b2-claims.json, produced and
     // checked by web/src/daggerheart/g3b2-claims.test.ts); only the report's message identity and the claimant are filled in.
 
-    JsonNode g3b2Fixture() throws Exception {
-        return MAPPER.readTree(getClass().getResourceAsStream("/daggerheart/automation-v2/g3b2-claims.json"));
-    }
-
-    JsonNode g3b2Converted(String id) throws Exception {
-        for (JsonNode entry : g3b2Fixture().path("converted")) if (id.equals(entry.path("id").asText())) return entry.path("automation");
-        throw new AssertionError(id);
-    }
-
-    JsonNode g3b2Claim(String name) throws Exception {
-        for (JsonNode item : g3b2Fixture().path("claims")) if (name.equals(item.path("name").asText())) return item;
-        throw new AssertionError(name);
-    }
-
-    /** The fixture's claim batch of case {@code name} for the report {@code message}, sent by {@code claimant}. */
-    ObjectNode fixtureClaim(String name, JsonNode message, String claimant) throws Exception {
-        String text = g3b2Claim(name).path("batch").toString();
-        if (!"ally".equals(claimant)) text = text.replace("\"ally\"", "\"" + claimant + "\"");
-        ObjectNode batch = (ObjectNode) MAPPER.readTree(text);
-        batch.remove("requestId");
-        ((ObjectNode) batch.path("claim").path("message")).put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong());
-        return batch;
-    }
-
-    /** The claimant sheet of fixture case {@code name}: the tracks (and effects) its claim batch was produced from. */
-    String fixtureClaimant(String name) throws Exception {
-        JsonNode item = g3b2Claim(name);
-        JsonNode values = item.path("claimant");
-        ObjectNode sheet = claimSheet(values.path("hope").asInt(), values.path("stress").asInt(), values.path("hp").asInt());
-        if (item.has("effects")) sheet.set("effects", item.path("effects").deepCopy());
-        return sheet.toString();
-    }
-
     static ObjectNode claimSheet(int hope, int stress, int hp) {
         ObjectNode sheet = MAPPER.createObjectNode().put("level", 1);
         sheet.putObject("hope").put("on", hope).put("slots", 6);
@@ -782,36 +545,6 @@ abstract class OnlineServerTestBase {
                 .PUT(HttpRequest.BodyPublishers.ofString(sheet.toString())).build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    String closeKnitReport(ObjectNode texts) throws Exception {
-        campaign.getActors().add(Campaign.Actor.builder().id("source").name("Giver").ownerId(playerId()).build());
-        campaign.getActors().add(Campaign.Actor.builder().id("target").name("Ally").ownerId(playerId()).build());
-        ObjectNode source = communitySheet("Hearthborne");
-        ObjectNode target = source.deepCopy();
-        ((ObjectNode) target.path("hope")).put("on", 1);
-        store.saveSheet(campaign.getId(), "source", source.toString());
-        store.saveSheet(campaign.getId(), "target", target.toString());
-        if (texts != null) {
-            ObjectNode catalog = (ObjectNode) TestCatalogs.read(catalogs, "communities.json");
-            for (JsonNode community : catalog.path("entries"))
-                for (JsonNode feature : community.path("features"))
-                    if ("Close-Knit".equals(feature.path("name").asText()))
-                        ((ObjectNode) feature.path("automation").path("actions").get(0)).set("texts", texts);
-            compendiumDir = temp.resolve("texts-compendium");
-            java.nio.file.Files.createDirectories(compendiumDir);
-            java.nio.file.Files.writeString(compendiumDir.resolve("communities.json"), catalog.toString());
-        }
-        String cookie = cookie();
-        Inbox inbox = new Inbox();
-        WebSocket ws = connect(cookie, inbox);
-        try {
-            ObjectNode request = MAPPER.createObjectNode().put("actorId", "source").put("key", "feat:Close-Knit")
-                    .put("actionId", "use").put("targetActorId", "target").put("amount", 3);
-            var result = featureHttp(cookie, request);
-            assertEquals(200, result.statusCode(), result.body());
-            return inbox.next("chat").path("text").asText();
-        } finally { ws.abort(); }
-    }
-
     String dmCompendiumData() throws Exception {
         compendiumDir = temp.resolve("dm-compendium");
         java.nio.file.Files.createDirectories(compendiumDir);
@@ -849,23 +582,6 @@ abstract class OnlineServerTestBase {
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    ObjectNode companionRewardSheet() throws Exception {
-        compendiumDir = catalogs;
-        rewardSheet(1, 3);
-        ObjectNode sheet = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "reward-actor"));
-        var features = sheet.putArray("features");
-        for (JsonNode entry : TestCatalogs.read(compendiumDir, "classes").path("entries"))
-            if ("ranger-beastbound-foundation".equals(entry.path("id").asText()))
-                for (JsonNode feature : entry.path("features")) features.add(feature.deepCopy());
-        features.addObject().put("name", "Pummeljoy");
-        ObjectNode companion = sheet.putObject("companion").put("name", "Ash").put("attack", "Bite").put("range", "Melee");
-        companion.putObject("stress").put("on", 0).put("slots", 3);
-        sheet.putArray("effects");
-        sheet.putObject("usage");
-        store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
-        return sheet;
-    }
-
     ObjectNode weaponSheet(String... weaponIds) throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("gunner").name("Gunner").ownerId(playerId()).build());
         ObjectNode sheet = communitySheet(COMMUNITY);
@@ -901,12 +617,6 @@ abstract class OnlineServerTestBase {
         sheet.putObject("hope").put("on", hope).put("slots", 6);
         sheet.putObject("stress").put("on", stress).put("slots", 6);
         store.saveSheet(campaign.getId(), "reward-actor", sheet.toString());
-    }
-
-    JsonNode catalogAutomation(String file, String id) throws Exception {
-        for (JsonNode entry : TestCatalogs.read(catalogs, file).path("entries"))
-            if (id.equals(entry.path("id").asText())) return entry.path("automation");
-        throw new AssertionError(id);
     }
 
     ObjectNode state(String mapId, double tokenX) {

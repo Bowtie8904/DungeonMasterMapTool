@@ -1,0 +1,275 @@
+{
+ "id": "test-circle-ward-card",
+ "name": "Test Circle Ward",
+ "cardType": "Spell",
+ "domain": "Blood",
+ "level": 6,
+ "recall": 1,
+ "text": "Mark a Hit Point for a circle of physical or magic resistance; allies can enter it while it lasts.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-physical",
+    "label": "Test label",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Circle Ward",
+       "name": "Test Circle Ward",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "Test text",
+       "ends": [
+        {
+         "event": "hp.marked",
+         "when": {
+          "expr": "event.marked.damage && event.marked.count >= 2"
+         }
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Test Circle Ward",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Test unavailable"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Test description",
+          "texts": {
+           "option": "Test option",
+           "name": "Test Circle Ward"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test button",
+     "reportTitle": "Test reportTitle"
+    },
+    "invite": {
+     "rules": [
+      "action-physical-claim-enter"
+     ]
+    }
+   },
+   {
+    "id": "action-magic",
+    "label": "Test label",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Circle Ward",
+       "name": "Test Circle Ward",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "text": "Test text",
+       "ends": [
+        {
+         "event": "hp.marked",
+         "when": {
+          "expr": "event.marked.damage && event.marked.count >= 2"
+         }
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Test Circle Ward",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"magic\""
+            },
+            "unavailable": "Test unavailable"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Test description",
+          "texts": {
+           "option": "Test option",
+           "name": "Test Circle Ward"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test button",
+     "reportTitle": "Test reportTitle"
+    },
+    "invite": {
+     "rules": [
+      "action-magic-claim-enter"
+     ]
+    }
+   },
+   {
+    "id": "action-physical-claim-enter",
+    "label": "Test label",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Circle Ward benefits",
+       "name": "Test Circle Ward benefits",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "requiresSourceEffect": "Test Circle Ward",
+       "text": "Test text",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Test Circle Ward",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"physical\""
+            },
+            "unavailable": "Test unavailable"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Test description",
+          "texts": {
+           "name": "Test Circle Ward",
+           "option": "Test option"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test chatButton",
+     "reportTitle": "Test reportTitle"
+    }
+   },
+   {
+    "id": "action-magic-claim-enter",
+    "label": "Test label",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Circle Ward benefits",
+       "name": "Test Circle Ward benefits",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceSource",
+       "requiresSourceEffect": "Test Circle Ward",
+       "text": "Test text",
+       "automation": {
+        "rules": [
+         {
+          "id": "mitigation-ward",
+          "trigger": {
+           "type": "event",
+           "event": "damage.before",
+           "activation": "automatic"
+          },
+          "label": "Test Circle Ward",
+          "steps": [
+           {
+            "type": "require",
+            "when": {
+             "expr": "event.damage.type == \"magic\""
+            },
+            "unavailable": "Test unavailable"
+           },
+           {
+            "type": "adjustDamage",
+            "operation": "halve"
+           }
+          ],
+          "description": "Test description",
+          "texts": {
+           "name": "Test Circle Ward",
+           "option": "Test option"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test chatButton",
+     "reportTitle": "Test reportTitle"
+    }
+   }
+  ]
+ }
+}
