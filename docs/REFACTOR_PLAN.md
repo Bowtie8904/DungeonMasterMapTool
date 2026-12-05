@@ -343,6 +343,9 @@ Tests use only test-owned data, by owner decision:
 - **Player-visible text still in code:** "Compendium - ", "ACTION USED", "Combo Strike rolls", the "DAMAGE TAKEN" protocol markers (these must stay parseable in stored history), and about 25 automation-authoring error messages.
 - **Generic starting traits** stay in code (`GENERIC_TRAITS`).
 - **Legacy doubling labels and the "Death move - " title prefix** are kept: no stored data needs them, but tests pin them.
+- **Unconfirmed finding:** a rejected `AutomationBatch.apply` may leave `automationState` changed on the sheet object it was given. Worth a focused test.
+- **Raw sandbox message:** the entry-editor sandbox shows a raw `blocked.unavailableCondition …` text when a condition depends on a pool whose source is not on the sheet.
+- **Test names that still carry real entry names:** `VowkeepersPanoplyWatchRulesTest`, `WitchItemsAndLinkedPoolsTest`, `MartialPreparationGrantsTest`, `z1-witch-linked.json`, `UPDATE_WITCH_ITEMS_FIXTURE`. Their data is fictional; only the names remain.
 - **Possible production performance work** found while profiling slow tests:
   - The Test-it sample sheets recompute derived stats repeatedly.
   - The automation tab revalidates the whole entry on every field.
