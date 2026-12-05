@@ -1,0 +1,97 @@
+{
+ "id": "test-beam-card",
+ "name": "Test Beam Card",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 1,
+ "recall": 1,
+ "text": "A fictional beam: after a Spellcast Roll, clear HP of chosen wounded allies, marking a Stress per HP cleared.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-heal",
+    "label": "Share the healing",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Beam Card",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (contains(event.roll.tags, \"spellcast\") && !contains(event.roll.tags, \"reaction\"))"
+    },
+    "steps": [
+     {
+      "type": "selectTargets",
+      "prompt": "Test: wounded allies",
+      "from": "allActors",
+      "includeSelf": false,
+      "min": 1,
+      "max": 100,
+      "as": "allies",
+      "filter": {
+       "expr": "candidate.tracks.hp.marked > candidate.tracks.permanentHp.marked"
+      }
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.allies"
+      },
+      "item": "ally",
+      "maxIterations": 100,
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "actor.tracks.stress.available >= 1"
+        },
+        "unavailable": "Test: no Stress left to mark."
+       },
+       {
+        "type": "requestAmount",
+        "prompt": "Test: HP to clear",
+        "min": 1,
+        "maxLimit": 1000,
+        "as": "healing",
+        "unavailable": "Test: no Stress left to mark.",
+        "max": {
+         "expr": "min(locals.ally.tracks.hp.marked - locals.ally.tracks.permanentHp.marked, actor.tracks.stress.available)"
+        }
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "track": "hp"
+        },
+        "amount": {
+         "expr": "results.healing"
+        },
+        "target": {
+         "expr": "locals.ally"
+        },
+        "as": "healed"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": {
+         "expr": "results.healed"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "chatButton": "Share the healing",
+     "reportTitle": "Test beam"
+    }
+   }
+  ]
+ }
+}

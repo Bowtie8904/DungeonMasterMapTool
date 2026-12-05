@@ -1,0 +1,173 @@
+{
+ "id": "test-summon-entities-class-manifest-path-foundation",
+ "name": "Test Summon Entities Class: Manifest Path",
+ "kind": "subclass",
+ "domains": [
+  "Blood",
+  "Splendor"
+ ],
+ "text": "A fictional subclass whose fourth-circle entity grants extra dice when summoned.",
+ "parent": "Test Summon Entities Class",
+ "stage": "foundation",
+ "spellcastTrait": "Knowledge",
+ "features": [
+  {
+   "name": "Test Entity B",
+   "text": "A fictional entity held in circle 2.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "test-summon-circle-2",
+        "pool": "test-summon-circle-2",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "entity",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "entityPool",
+        "resource": "test-summon-circle-2",
+        "name": "Test Imp"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Entity C",
+   "text": "A fictional entity held in circle 3.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "test-summon-circle-3",
+        "pool": "test-summon-circle-3",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "entity",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "entityPool",
+        "resource": "test-summon-circle-3",
+        "name": "Test Shade"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Entity D",
+   "text": "A fictional entity held in circle 4.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "test-summon-circle-4",
+        "pool": "test-summon-circle-4",
+        "access": "write"
+       },
+       {
+        "type": "bindPool",
+        "id": "test-summon-extra-dice",
+        "pool": "test-summon-extra-dice",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "entity",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "entityPool",
+        "resource": "test-summon-circle-4",
+        "name": "Test Colossus"
+       }
+      ]
+     },
+     {
+      "id": "entity-summoned",
+      "label": "Extra dice on arrival",
+      "trigger": {
+       "type": "event",
+       "event": "entities.summoned"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "test-summon-extra-dice"
+        },
+        "amount": 3
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Extra Dice",
+   "text": "Holds the extra dice a summoned entity grants.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "test-summon-extra-dice",
+        "label": "Test extra dice",
+        "initial": 0,
+        "pool": "test-summon-extra-dice",
+        "max": 3,
+        "cardOnly": true
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

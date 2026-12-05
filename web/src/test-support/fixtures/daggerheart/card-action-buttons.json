@@ -1,9 +1,9 @@
 {
- "squareUp": {
+ "hopeSpend": {
   "rules": [
    {
     "id": "action-use",
-    "label": "Square Up",
+    "label": "Stare Down",
     "trigger": {
      "type": "action",
      "timing": "action",
@@ -19,10 +19,10 @@
      }
     ],
     "texts": {
-     "button": "Square Up",
-     "chatButton": "Square Up",
-     "roll": "Square Up",
-     "reportTitle": "{source} - Square Up"
+     "button": "Stare Down",
+     "chatButton": "Stare Down",
+     "roll": "Stare Down",
+     "reportTitle": "{source} - Stare Down"
     }
    }
   ]

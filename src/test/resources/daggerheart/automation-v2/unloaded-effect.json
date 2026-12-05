@@ -1,16 +1,16 @@
 {
   "effect": {
     "id": "reload-1",
-    "key": "Blunderbuss: Unloaded",
-    "name": "Blunderbuss: Unloaded",
+    "key": "effect.unloaded.name Test Reloading Weapon",
+    "name": "effect.unloaded.name Test Reloading Weapon",
     "kind": "debuff",
     "stacking": "replaceKey",
-    "text": "You must mark a Stress to reload Blunderbuss before you can fire it again.",
+    "text": "effect.unloaded.text Test Reloading Weapon",
     "automation": {
       "rules": [
         {
           "id": "action-reload",
-          "label": "Reload",
+          "label": "effect.unloaded.reload",
           "trigger": {
             "type": "action"
           },
@@ -28,29 +28,29 @@
             }
           ],
           "texts": {
-            "button": "Reload",
-            "reportTitle": "Blunderbuss: Unloaded - Reload"
+            "button": "effect.unloaded.reload",
+            "reportTitle": "effect.unloaded.name Test Reloading Weapon - effect.unloaded.reload"
           }
         }
       ]
     },
     "until": "manual",
-    "unloadedWeapon": "Blunderbuss",
-    "source": "Blunderbuss"
+    "unloadedWeapon": "Test Reloading Weapon",
+    "source": "Test Reloading Weapon"
   },
   "request": {
     "version": 1,
     "actorId": "gunner",
     "source": {
       "key": "effect:reload-1",
-      "name": "Blunderbuss: Unloaded"
+      "name": "effect.unloaded.name Test Reloading Weapon"
     },
     "rule": "action-reload",
     "sources": {
       "effect:reload-1": {
         "expected": null,
         "kind": "effect",
-        "name": "Blunderbuss: Unloaded"
+        "name": "effect.unloaded.name Test Reloading Weapon"
       }
     },
     "operations": [
@@ -70,21 +70,21 @@
         "type": "removeEffect",
         "holder": "gunner",
         "id": "reload-1",
-        "key": "Blunderbuss: Unloaded",
+        "key": "effect.unloaded.name Test Reloading Weapon",
         "reason": "removed"
       }
     ],
-    "label": "Reload",
+    "label": "effect.unloaded.reload",
     "reports": [
       {
-        "title": "Blunderbuss: Unloaded - Reload",
+        "title": "effect.unloaded.name Test Reloading Weapon - effect.unloaded.reload",
         "lines": [
           "report.spent cost.part 1 track.stress.one",
-          "report.effect.ended Blunderbuss: Unloaded"
+          "report.effect.ended effect.unloaded.name Test Reloading Weapon"
         ],
         "rollSource": {
-          "name": "Blunderbuss: Unloaded",
-          "text": "You must mark a Stress to reload Blunderbuss before you can fire it again.",
+          "name": "effect.unloaded.name Test Reloading Weapon",
+          "text": "effect.unloaded.text Test Reloading Weapon",
           "source": "Active effect"
         }
       }

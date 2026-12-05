@@ -1,0 +1,229 @@
+{
+ "id": "test-class-drill-path-foundation",
+ "name": "Test Class: Drill Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass whose feature shares a downtime move with the whole party while it is held.",
+ "parent": "Test Class",
+ "stage": "foundation",
+ "spellcastTrait": "Strength",
+ "features": [
+  {
+   "name": "Test Party Drill",
+   "text": "While you hold this feature, every party member can drill during downtime to gain a d6 die.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "party-downtime-grant",
+      "label": "Share the drill",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "true"
+       },
+       "edge": "enter"
+      },
+      "condition": {
+       "expr": "!hasEffect(\"Test Party Drill (party)\")"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Party Drill (party)",
+         "name": "Test Party Drill (party)",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Test: the drill is shared with the party.",
+         "linked": {
+          "to": "party",
+          "effect": {
+           "key": "Test Shared Drill",
+           "name": "Test Shared Drill",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Test: your party can drill during downtime.",
+           "automation": {
+            "rules": [
+             {
+              "id": "pool-bindings",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "bindPool",
+                "id": "test-drill-dice",
+                "pool": "test-drill-dice",
+                "access": "write"
+               }
+              ]
+             },
+             {
+              "id": "action-drill",
+              "label": "Drill: gain a d6 die",
+              "trigger": {
+               "type": "action",
+               "timing": "downtime",
+               "visibility": "sheet"
+              },
+              "steps": [
+               {
+                "type": "branch",
+                "condition": {
+                 "expr": "hasPool(\"test-drill-dice\")"
+                },
+                "then": [
+                 {
+                  "type": "change",
+                  "operation": "gain",
+                  "resource": {
+                   "resource": "test-drill-dice"
+                  },
+                  "amount": 1
+                 }
+                ],
+                "else": [
+                 {
+                  "type": "applyEffect",
+                  "effect": {
+                   "key": "Test Drill Die",
+                   "name": "Test Drill Die",
+                   "kind": "buff",
+                   "duration": "manual",
+                   "stacking": "replaceKey",
+                   "text": "Test: spend this d6 on one attack or damage roll.",
+                   "automation": {
+                    "rules": [
+                     {
+                      "id": "option-attack",
+                      "label": "Spend the die",
+                      "trigger": {
+                       "type": "roll",
+                       "phase": "before",
+                       "on": "attack",
+                       "activation": "optional",
+                       "audience": "self",
+                       "scope": "any"
+                      },
+                      "steps": [
+                       {
+                        "type": "rollModifier",
+                        "dice": {
+                         "count": 1,
+                         "sides": 6
+                        },
+                        "diceResource": "test-drill-dice"
+                       },
+                       {
+                        "type": "removeEffect",
+                        "key": "Test Drill Die"
+                       }
+                      ],
+                      "texts": {
+                       "name": "Test Drill Die",
+                       "option": "Spend the die",
+                       "applied": "Test Drill Die - Spend the die"
+                      },
+                      "presentation": {
+                       "mergeRollModifier": true,
+                       "optionId": "attack"
+                      },
+                      "condition": {
+                       "expr": "contains(event.roll.tags, \"attack\")"
+                      }
+                     },
+                     {
+                      "id": "option-damage",
+                      "label": "Spend the die",
+                      "trigger": {
+                       "type": "roll",
+                       "phase": "before",
+                       "on": "damage",
+                       "activation": "optional",
+                       "audience": "self",
+                       "scope": "any"
+                      },
+                      "steps": [
+                       {
+                        "type": "rollModifier",
+                        "dice": {
+                         "count": 1,
+                         "sides": 6
+                        },
+                        "diceResource": "test-drill-dice"
+                       },
+                       {
+                        "type": "removeEffect",
+                        "key": "Test Drill Die"
+                       }
+                      ],
+                      "texts": {
+                       "name": "Test Drill Die",
+                       "option": "Spend the die",
+                       "applied": "Test Drill Die - Spend the die"
+                      },
+                      "presentation": {
+                       "mergeRollModifier": true,
+                       "optionId": "damage"
+                      },
+                      "condition": {
+                       "expr": "contains(event.roll.tags, \"damage\") && !contains(event.roll.tags, \"attack\")"
+                      }
+                     }
+                    ]
+                   }
+                  }
+                 }
+                ]
+               }
+              ],
+              "texts": {
+               "button": "Drill: gain a d6 die",
+               "chatButton": "Drill: gain a d6 die",
+               "roll": "Drill: gain a d6 die"
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      ],
+      "texts": {
+       "reportTitle": "Share the drill"
+      }
+     },
+     {
+      "id": "party-downtime-revoke",
+      "label": "Share the drill",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "true"
+       },
+       "edge": "exit"
+      },
+      "steps": [
+       {
+        "type": "removeEffect",
+        "key": "Test Party Drill (party)",
+        "fromSource": true
+       }
+      ],
+      "texts": {
+       "reportTitle": "Share the drill"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

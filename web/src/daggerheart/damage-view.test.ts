@@ -116,7 +116,7 @@ it('groups mitigation and Armor Slot counts beside independent checkboxes, and a
   expect(c.hope.on).toBe(5);
   expect(done).not.toHaveBeenCalled();
   const recovery = root.all(element => element.className === 'dh-roll-field')[0];
-  expect(recovery.text).toContain('Not Done Yet');
+  expect(recovery.text).toContain('Recovery (automatic on Severe damage)');
   expect(recovery.all(element => element.tag === 'select')).toHaveLength(1);
   const dialog = root.all(element => element.className.includes('dh-option-rolldlg'))[0];
   const options = dialog.all(element => element.className.includes('dh-roll-options'))[0];
@@ -125,7 +125,7 @@ it('groups mitigation and Armor Slot counts beside independent checkboxes, and a
   expect(options.all(element => element.className === 'dh-roll-option-row').length).toBeGreaterThan(0);
 });
 
-it('keeps Unyielding Armor faces out of every mitigation preview and reveals them only on Apply', async () => {
+it('keeps hidden mitigation faces out of every mitigation preview and reveals them only on Apply', async () => {
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   vi.spyOn(Math, 'random').mockReturnValue(0.999);
@@ -134,7 +134,7 @@ it('keeps Unyielding Armor faces out of every mitigation preview and reveals the
     c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.activeArmor = undefined;
     c.armorTrack = { on: 0, slots: 3, total: 3 };
     c.proficiency.on = 2;
-    c.features = [{ source: 'Test', name: 'Unyielding Armor', text: '', automation: fixture('Unyielding Armor') }];
+    c.features = [{ source: 'Test', name: 'Hidden Dice', text: '', automation: fixture('Hidden Dice') }];
     expect(syncAutomationState(c)).toBeUndefined();
     const root = new Element('root');
     const done = vi.fn();
@@ -146,7 +146,7 @@ it('keeps Unyielding Armor faces out of every mitigation preview and reveals the
     expect(done).not.toHaveBeenCalled();
     await root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0].onclick!();
     expect(done).toHaveBeenCalledOnce();
-    expect(done.mock.calls[0][0]).toContain(sharedText('damage.mitigationFaces', { label: 'Unyielding Armor', dice: [6, 6].join(sharedJoin('damage.facesJoin')) }));
+    expect(done.mock.calls[0][0]).toContain(sharedText('damage.mitigationFaces', { label: 'Hidden Dice', dice: [6, 6].join(sharedJoin('damage.facesJoin')) }));
   } finally { vi.restoreAllMocks(); }
 });
 

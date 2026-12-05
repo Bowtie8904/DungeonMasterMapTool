@@ -17,9 +17,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The browser converts, on load, v1 automation stored on sheet rows that no catalog names, and saves the
- * converted copy (q1-stored-copies.json, written by web/src/daggerheart/stored-copies.test.ts). The host has no converter; this
- * checks that it then reads the same v2 copy the browser runs: hydration against the catalogs (the test catalogs) keeps every converted row,
+ * The browser converted, on load, v1 automation stored on sheet rows that no catalog names, and saved the converted copy
+ * (q1-stored-copies.json: a fictional sheet, frozen since the browser converter is gone). The host has no converter; this
+ * checks that it reads the same v2 copy the browser ran: hydration against the catalogs (the test catalogs) keeps every converted row,
  * the action-scope lookup finds no catalog copy for any of them (so it reads the stored copy), and the host's totals for the
  * converted sheet equal those for the stored v1 sheet and the browser's derived values.
  */

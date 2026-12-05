@@ -21,16 +21,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The converted Martial Preparation (the Slayer mastery's {@code partyDowntime}) keeps two host-applied watch
- * rules; the host applies the grant effect when the feature appears ({@link EffectLifecycle#watch}), {@link LinkedGrants} gives every
- * party sheet the linked effect that carries the downtime action (the rest dialog lists it), and both go when the feature goes. v1's
- * {@link WarriorAutomation#synchronizeDowntime} reads only the v1 field, so it leaves a v2 sheet alone. The converted source comes
- * from {@code k4-party-downtime.json}, which the browser test writes from the converter's output of the real catalog entry.
+ * A feature sharing a downtime move with the party keeps two host-applied watch rules; the host applies the grant effect when the
+ * feature appears ({@link EffectLifecycle#watch}), {@link LinkedGrants} gives every party sheet the linked effect that carries the
+ * downtime action (the rest dialog lists it), and both go when the feature goes. The feature ("Test Party Drill" of the test subclass
+ * {@code test-class-drill-path-foundation}), its grant and the member's copy come from {@code k4-party-downtime.json}, which the
+ * browser test {@code party-downtime.test.ts} writes.
  */
 class MartialPreparationGrantsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Function<ObjectNode, PassiveStatFold> FOLDS = sheet -> CharacterSheetRules.lifecycleFold(sheet, 0, Set.of());
-    private static final String GRANT = "Martial Preparation (party)";
     private static final JsonNode FIXTURE;
 
     static {
@@ -41,13 +40,18 @@ class MartialPreparationGrantsTest {
         }
     }
 
-    private static ObjectNode sheet(boolean withFeature, boolean v1) throws Exception {
-        ObjectNode sheet = Sheets.character().level(5).put("className", "Warrior").put("subclass", "Call of the Slayer")
-                .emptyList("carriedArmor").put("ancestry", "Human").put("community", "Loreborne").build();
+    /** The feature's name (the grant's and the copies' source), the grant's key and the copy's key. */
+    private static final String FEATURE = FIXTURE.path("name").asText();
+    private static final String GRANT = FIXTURE.path("grant").path("key").asText();
+    private static final String SHARED = FIXTURE.path("copy").path("key").asText();
+
+    private static ObjectNode sheet(boolean withFeature) throws Exception {
+        ObjectNode sheet = Sheets.character().level(5).put("className", "Test Class").put("subclass", "Drill Path")
+                .emptyList("carriedArmor").put("ancestry", "Test Ancestry").put("community", "Test Community").build();
         if (withFeature) {
             ObjectNode feature = sheet.withArray("features").addObject();
-            feature.put("name", "Martial Preparation").put("source", "Subclass mastery").put("text", "").put("instanceId", "feat-1");
-            feature.set("automation", v1 ? FIXTURE.path("v1").deepCopy() : FIXTURE.path("automation").deepCopy());
+            feature.put("name", FEATURE).put("source", "Subclass").put("text", "").put("instanceId", "feat-1");
+            feature.set("automation", FIXTURE.path("automation").deepCopy());
         }
         return sheet;
     }
@@ -55,8 +59,8 @@ class MartialPreparationGrantsTest {
     private static Map<String, ObjectNode> party(ObjectNode holder) throws Exception {
         Map<String, ObjectNode> party = new LinkedHashMap<>();
         party.put("warrior", holder);
-        party.put("ally", sheet(false, false));
-        party.put("offline", sheet(false, false));
+        party.put("ally", sheet(false));
+        party.put("offline", sheet(false));
         return party;
     }
 
@@ -79,8 +83,8 @@ class MartialPreparationGrantsTest {
 
     /** The host's grant for a holder that gained the feature, and the copies every party sheet gets from it. */
     private static Map<String, ObjectNode> granted() throws Exception {
-        ObjectNode holder = sheet(true, false);
-        EffectLifecycle.Result result = EffectLifecycle.watch(holder, sheet(false, false), "warrior", FOLDS);
+        ObjectNode holder = sheet(true);
+        EffectLifecycle.Result result = EffectLifecycle.watch(holder, sheet(false), "warrior", FOLDS);
         assertEquals(List.of(), result.problems());
         Map<String, ObjectNode> party = party(holder);
         LinkedGrants.synchronize(party, copy(party));
@@ -91,12 +95,12 @@ class MartialPreparationGrantsTest {
     void theHostAppliesTheGrantWhenTheFeatureAppearsAndEveryMemberGetsTheSharedMove() throws Exception {
         Map<String, ObjectNode> party = granted();
         // The holder holds the grant (one effect, not removable by the sheet's own rules) and its own copy; the others a copy.
-        assertEquals(List.of(GRANT, "Martial Preparation"), keys(party.get("warrior")));
-        assertEquals(List.of("Martial Preparation"), keys(party.get("ally")));
-        assertEquals(List.of("Martial Preparation"), keys(party.get("offline")));
+        assertEquals(List.of(GRANT, SHARED), keys(party.get("warrior")));
+        assertEquals(List.of(SHARED), keys(party.get("ally")));
+        assertEquals(List.of(SHARED), keys(party.get("offline")));
         JsonNode grant = party.get("warrior").path("effects").path(0);
         assertEquals("manual", grant.path("until").asText());
-        assertEquals("Martial Preparation", grant.path("source").asText());
+        assertEquals(FEATURE, grant.path("source").asText());
         // The copy is what the browser's rest reads (the fixture's copy: the same effect, with the downtime action in its automation).
         for (String id : List.of("warrior", "ally", "offline")) {
             JsonNode copy = linkedCopy(party.get(id));
@@ -105,7 +109,7 @@ class MartialPreparationGrantsTest {
             for (String field : List.of("key", "name", "kind", "until", "stacking", "text", "automation"))
                 assertEquals(expected.path(field), copy.path(field), id + " " + field);
             assertEquals("warrior", copy.path("sourceActorId").asText(), id);
-            assertEquals("Martial Preparation", copy.path("source").asText(), id);
+            assertEquals(FEATURE, copy.path("source").asText(), id);
             assertEquals(0, copy.path("params").size(), id);
             JsonNode action = null;
             for (JsonNode rule : copy.path("automation").path("rules")) if ("action".equals(rule.path("trigger").path("type").asText())) action = rule;
@@ -129,7 +133,7 @@ class MartialPreparationGrantsTest {
         assertFalse(keys(dismissed).contains(GRANT));
         // Gaining the feature applies it again.
         ObjectNode regained = dismissed.deepCopy();
-        EffectLifecycle.watch(regained, sheet(false, false), "warrior", FOLDS);
+        EffectLifecycle.watch(regained, sheet(false), "warrior", FOLDS);
         assertTrue(keys(regained).contains(GRANT));
     }
 

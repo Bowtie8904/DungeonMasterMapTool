@@ -1,17 +1,17 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`transformations (Druid Beastform) > composes Agile Scout 1`] = `
+exports[`transformations (a class transformation family) > composes an ordinary form from its declaration 1`] = `
 {
   "canCast": false,
   "evasion": 2,
   "features": [
-    "Agile",
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Fragile",
+    "Test Evolution",
+    "Test Frail Frame",
+    "Test Shape Advantages",
+    "Test Shapechange",
+    "Test Swift Step",
   ],
-  "label": "Beastform",
+  "label": "Test Shape",
   "major": 10,
   "proficiency": 1,
   "severe": 20,
@@ -27,7 +27,7 @@ exports[`transformations (Druid Beastform) > composes Agile Scout 1`] = `
     "damage": "d4",
     "damageType": "phys",
     "hands": 2,
-    "name": "Beastform: Agile Scout",
+    "name": "Test Shape: Test Swift Form",
     "range": "Melee",
     "slot": "Primary",
     "trait": "Agility",
@@ -35,88 +35,18 @@ exports[`transformations (Druid Beastform) > composes Agile Scout 1`] = `
 }
 `;
 
-exports[`transformations (Druid Beastform) > composes Aquatic Predator 1`] = `
+exports[`transformations (a class transformation family) > composes the evolved form, with its own Stress 1`] = `
 {
   "canCast": false,
   "evasion": 4,
   "features": [
-    "Aquatic",
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Vicious Maul",
+    "Test Evolution",
+    "Test Hobbling Bite",
+    "Test Pack Tactics",
+    "Test Shape Advantages",
+    "Test Shapechange",
   ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 2,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d10+6",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Aquatic Predator",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Agility",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Aquatic Scout 1`] = `
-{
-  "canCast": false,
-  "evasion": 2,
-  "features": [
-    "Aquatic",
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Fragile",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 1,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d4",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Aquatic Scout",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Agility",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Armored Sentry 1`] = `
-{
-  "canCast": false,
-  "evasion": 1,
-  "features": [
-    "Armored Shell",
-    "Beastform",
-    "Beastform Advantages",
-    "Cannonball",
-    "Evolution",
-  ],
-  "label": "Beastform",
+  "label": "Test Shape",
   "major": 10,
   "proficiency": 1,
   "severe": 20,
@@ -126,364 +56,13 @@ exports[`transformations (Druid Beastform) > composes Armored Sentry 1`] = `
     "Instinct": 0,
     "Knowledge": 0,
     "Presence": 0,
-    "Strength": 1,
-  },
-  "weapon": {
-    "damage": "d8+2",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Armored Sentry",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Strength",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Epic Aquatic Beast 1`] = `
-{
-  "canCast": false,
-  "evasion": 3,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Ocean Master",
-    "Unyielding",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 3,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d10+10",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Epic Aquatic Beast",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Agility",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Great Predator 1`] = `
-{
-  "canCast": false,
-  "evasion": 2,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Carrier",
-    "Evolution",
-    "Vicious Maul",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 2,
-  },
-  "weapon": {
-    "damage": "d12+8",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Great Predator",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Strength",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Great Winged Beast 1`] = `
-{
-  "canCast": false,
-  "evasion": 3,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Bird's-Eye View",
-    "Carrier",
-    "Evolution",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 2,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d8+6",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Great Winged Beast",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Finesse",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Household Friend 1`] = `
-{
-  "canCast": false,
-  "evasion": 2,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Companion",
-    "Evolution",
-    "Fragile",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 0,
-    "Instinct": 1,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d6",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Household Friend",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Instinct",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Massive Behemoth 1`] = `
-{
-  "canCast": false,
-  "evasion": 1,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Carrier",
-    "Demolish",
-    "Evolution",
-    "Undaunted",
-  ],
-  "label": "Beastform",
-  "major": 12,
-  "proficiency": 1,
-  "severe": 22,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 3,
-  },
-  "weapon": {
-    "damage": "d12+12",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Massive Behemoth",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Strength",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Mighty Lizard 1`] = `
-{
-  "canCast": false,
-  "evasion": 1,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Physical Defense",
-    "Snapping Strike",
-  ],
-  "label": "Beastform",
-  "major": 13,
-  "proficiency": 1,
-  "severe": 23,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 0,
-    "Instinct": 2,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d10+7",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Mighty Lizard",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Instinct",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Mighty Strider 1`] = `
-{
-  "canCast": false,
-  "evasion": 2,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Carrier",
-    "Evolution",
-    "Trample",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 1,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
+    "Strength": 4,
   },
   "weapon": {
     "damage": "d8+1",
     "damageType": "phys",
     "hands": 2,
-    "name": "Beastform: Mighty Strider",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Agility",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Mythic Aerial Hunter 1`] = `
-{
-  "canCast": false,
-  "evasion": 4,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Carrier",
-    "Deadly Raptor",
-    "Evolution",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 3,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d10+11",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Mythic Aerial Hunter",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Finesse",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Nimble Grazer 1`] = `
-{
-  "canCast": false,
-  "evasion": 3,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Elusive Prey",
-    "Evolution",
-    "Fragile",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 1,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d6",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Nimble Grazer",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Agility",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Pack Predator 1`] = `
-{
-  "canCast": false,
-  "evasion": 1,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Hobbling Strike",
-    "Pack Hunting",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 2,
-  },
-  "weapon": {
-    "damage": "d8+2",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Pack Predator",
+    "name": "Test Shape: Test Greater Evolved Form (Test Hunter Form)",
     "range": "Melee",
     "slot": "Primary",
     "trait": "Strength",
@@ -491,263 +70,18 @@ exports[`transformations (Druid Beastform) > composes Pack Predator 1`] = `
 }
 `;
 
-exports[`transformations (Druid Beastform) > composes Pouncing Predator 1`] = `
+exports[`transformations (a class transformation family) > composes the hybrid form, with its own Stress 1`] = `
 {
   "canCast": false,
   "evasion": 3,
   "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Fleet",
-    "Takedown",
+    "Test Evolution",
+    "Test Frail Frame",
+    "Test Pack Tactics",
+    "Test Shape Advantages",
+    "Test Shapechange",
   ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 0,
-    "Instinct": 1,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d8+6",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Pouncing Predator",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Instinct",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Powerful Beast 1`] = `
-{
-  "canCast": false,
-  "evasion": 1,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Rampage",
-    "Thick Hide",
-  ],
-  "label": "Beastform",
-  "major": 12,
-  "proficiency": 1,
-  "severe": 22,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 3,
-  },
-  "weapon": {
-    "damage": "d10+4",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Powerful Beast",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Strength",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Stalking Arachnid 1`] = `
-{
-  "canCast": false,
-  "evasion": 2,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Venomous Bite",
-    "Webslinger",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 1,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d6+1",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Stalking Arachnid",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Finesse",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Striking Serpent 1`] = `
-{
-  "canCast": false,
-  "evasion": 2,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Venomous Strike",
-    "Warning Hiss",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 1,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d8+4",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Striking Serpent",
-    "range": "Very Close",
-    "slot": "Primary",
-    "trait": "Finesse",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Terrible Lizard 1`] = `
-{
-  "canCast": false,
-  "evasion": 2,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Devastating Strikes",
-    "Evolution",
-    "Massive Stride",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 3,
-  },
-  "weapon": {
-    "damage": "d12+10",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Terrible Lizard",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Strength",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes Winged Beast 1`] = `
-{
-  "canCast": false,
-  "evasion": 3,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Bird's-Eye View",
-    "Evolution",
-    "Hollow Bones",
-  ],
-  "label": "Beastform",
-  "major": 8,
-  "proficiency": 1,
-  "severe": 18,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 1,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d4+2",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Winged Beast",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Finesse",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes the evolved or hybrid Legendary Beast, with its Stress 1`] = `
-{
-  "canCast": false,
-  "evasion": 3,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Hobbling Strike",
-    "Pack Hunting",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 0,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 3,
-  },
-  "weapon": {
-    "damage": "d8+2",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Legendary Beast (Pack Predator)",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Strength",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > composes the evolved or hybrid Legendary Hybrid, with its Stress 1`] = `
-{
-  "canCast": false,
-  "evasion": 3,
-  "features": [
-    "Agile",
-    "Beastform",
-    "Beastform Advantages",
-    "Evolution",
-    "Rampage",
-  ],
-  "label": "Beastform",
+  "label": "Test Shape",
   "major": 10,
   "proficiency": 1,
   "severe": 20,
@@ -763,7 +97,7 @@ exports[`transformations (Druid Beastform) > composes the evolved or hybrid Lege
     "damage": "d10+8",
     "damageType": "phys",
     "hands": 2,
-    "name": "Beastform: Legendary Hybrid",
+    "name": "Test Shape: Test Hybrid Form",
     "range": "Melee",
     "slot": "Primary",
     "trait": "Strength",
@@ -771,67 +105,32 @@ exports[`transformations (Druid Beastform) > composes the evolved or hybrid Lege
 }
 `;
 
-exports[`transformations (Druid Beastform) > composes the evolved or hybrid Mythic Beast, with its Stress 1`] = `
-{
-  "canCast": false,
-  "evasion": 5,
-  "features": [
-    "Beastform",
-    "Beastform Advantages",
-    "Carrier",
-    "Evolution",
-    "Trample",
-  ],
-  "label": "Beastform",
-  "major": 10,
-  "proficiency": 1,
-  "severe": 20,
-  "traits": {
-    "Agility": 3,
-    "Finesse": 0,
-    "Instinct": 0,
-    "Knowledge": 0,
-    "Presence": 0,
-    "Strength": 0,
-  },
-  "weapon": {
-    "damage": "d10+1",
-    "damageType": "phys",
-    "hands": 2,
-    "name": "Beastform: Mythic Beast (Mighty Strider)",
-    "range": "Melee",
-    "slot": "Primary",
-    "trait": "Agility",
-  },
-}
-`;
-
-exports[`transformations (Druid Beastform) > transforms the Yeti Coat's wearer into the class catalog's Powerful Beast for the scene 1`] = `
+exports[`transformations (a class transformation family) > transforms the cloak's wearer into the class catalog's form for the scene 1`] = `
 {
   "canCast": false,
   "evasion": 1,
   "features": [
-    "Beastform Advantages",
-    "Rampage",
-    "Thick Hide",
+    "Test Hobbling Bite",
+    "Test Pack Tactics",
+    "Test Shape Advantages",
   ],
-  "label": "Beastform",
-  "major": 4,
+  "label": "Test Shape",
+  "major": 2,
   "proficiency": 1,
-  "severe": 6,
+  "severe": 4,
   "traits": {
     "Agility": 0,
     "Finesse": 0,
     "Instinct": 0,
     "Knowledge": 0,
     "Presence": 0,
-    "Strength": 3,
+    "Strength": 2,
   },
   "weapon": {
-    "damage": "d10+4",
+    "damage": "d6+1",
     "damageType": "phys",
     "hands": 2,
-    "name": "Beastform: Powerful Beast",
+    "name": "Test Shape: Test Hunter Form",
     "range": "Melee",
     "slot": "Primary",
     "trait": "Strength",

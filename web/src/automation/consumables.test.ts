@@ -1,6 +1,6 @@
-// Consumables and tokens: Boomberry Jam's portions and Confusing Aura's layer roll run through the runtime and the host's
-// commit (`AutomationBatch.apply`, mirrored in `commit` below). The entries are frozen in test-support/fixtures/automation/consumables.json; the
-// batches they produce are pinned in a fixture `OnlineSessionServerTest` replays against the host.
+// Consumables and tokens: the portions of a test jar and the layer roll of a test aura card run through the runtime and the
+// host's commit (`AutomationBatch.apply`, mirrored in `commit` below). The entries are the test catalog's test-portion-jar and
+// test-layer-aura-card; the batches they produce are pinned in a fixture `OnlineServerAutomationBatchTest` replays against the host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -12,12 +12,19 @@ import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { settleEffects } from '../daggerheart/automation/lifecycle';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Effect, Step } from './schema';
-import FIXTURES from '../test-support/fixtures/automation/consumables.json';
 import { sharedText } from '../daggerheart/text-catalog';
+import { testEntry } from '../test-support/test-catalogs';
 
 type Entry = { id: string; name: string; automation: Automation };
-/** The frozen entries, with their texts named by the row that holds them. */
-const ENTRIES = FIXTURES as unknown as Record<'boomberryJam' | 'confusingAura', Entry>;
+const ENTRIES = { jar: testEntry<Entry>('consumables', 'test-portion-jar'), aura: testEntry<Entry>('domain-cards', 'test-layer-aura-card') };
+/** The aura card's effect, as its activation applies it. */
+const AURA_EFFECT = 'Test Layer Aura';
+/** The layer roll's report lines, read from the card. */
+const LAYER_REPORTS = (() => {
+  const branch = ENTRIES.aura.automation.rules.find(item => item.id === 'action-defend')!.steps.find(step => step.type === 'branch') as Extract<Step, { type: 'branch' }>;
+  const text = (steps: Step[] | undefined) => (steps!.find(step => step.type === 'report') as Extract<Step, { type: 'report' }>).text;
+  return { saved: (remaining: number) => text(branch.then).replace('{remaining}', String(remaining)), ended: text(branch.else) };
+})();
 const automation = (entry: Entry): Automation => structuredClone(entry.automation);
 const rule = (automation: Automation, id: string) => automation.rules.find(item => item.id === id)!;
 
@@ -54,8 +61,8 @@ async function run(c: CharacterSheet, name: string, rule: string, rollDie?: () =
   return result;
 }
 
-describe('portions (Boomberry Jam)', () => {
-  const jam = ENTRIES.boomberryJam;
+describe('portions', () => {
+  const jam = ENTRIES.jar;
 
   function carry(c: CharacterSheet, qty: number): InventoryItem {
     const row: InventoryItem = { name: jam.name, type: 'consumable', qty, automation: automation(jam) };
@@ -66,7 +73,7 @@ describe('portions (Boomberry Jam)', () => {
   }
 
   // A pool nobody wrote yet holds the initial value its resource declares.
-  const state = (c: CharacterSheet) => ({ qty: c.inventory[0]?.qty ?? 0, pool: c.resources!.jam_portions ?? 5 });
+  const state = (c: CharacterSheet) => ({ qty: c.inventory[0]?.qty ?? 0, pool: c.resources!['test-portions'] ?? 5 });
 
   it.each([[2], [1]])('eats every portion and throws the jar with %i jars', async qty => {
     const c2 = sheet();
@@ -89,19 +96,19 @@ describe('portions (Boomberry Jam)', () => {
     expect(state(c2)).toEqual({ qty: 1, pool: 5 });
     await run(c2, jam.name, 'action-throw');
     expect(state(c2).qty).toBe(0);
-    expect(c2.resources!.jam_portions ?? 5).toBe(5);
+    expect(c2.resources!['test-portions'] ?? 5).toBe(5);
   });
 });
 
-describe('layer roll (Confusing Aura)', () => {
-  const aura = ENTRIES.confusingAura;
+describe('layer roll', () => {
+  const aura = ENTRIES.aura;
   const auraAutomation = automation(aura);
   const actionRule = rule(auraAutomation, 'action-defend');
 
   function carry(layers: number): CharacterSheet {
     const c = sheet();
     c.features.push({ source: 'Class', name: aura.name, text: '', automation: auraAutomation });
-    c.resources = { 'aura-layers': layers };
+    c.resources = { 'test-layers': layers };
     // The effect the activation trigger applies, as the host stores an applied effect.
     const applied = rule(auraAutomation, 'trigger-activate').steps.find(step => step.type === 'applyEffect') as Extract<Step, { type: 'applyEffect' }>;
     const { duration, ...definition } = applied.effect as Effect;
@@ -112,36 +119,35 @@ describe('layer roll (Confusing Aura)', () => {
 
   it('rolls the layers with a roll step, clears one layer or all of them and reports', () => {
     expect(actionRule.steps.map(step => step.type)).toEqual(['require', 'require', 'roll', 'forEach', 'branch']);
-    expect(actionRule.steps[2]).toEqual({ type: 'roll', dice: { count: { expr: 'resources["aura-layers"]' }, sides: 6 },
-      label: 'Roll Confusing Aura layers', as: 'layerRoll' });
+    expect(actionRule.steps[2]).toMatchObject({ type: 'roll', dice: { count: { expr: 'resources["test-layers"]' }, sides: 6 }, as: 'layerRoll' });
     expect(actionRule.presentation?.noReport).toBeUndefined();
     expect(actionRule.steps.some(step => step.type === 'spend' || step.type === 'use')).toBe(false);
   });
 
   it.each([
-    ['one die of 5 or higher destroys one layer', [1, 5, 2], 2, 'Attack fails; one layer is destroyed. 2 layers remain.'],
-    ['a single 6 destroys one layer', [6, 1, 1], 2, 'Attack fails; one layer is destroyed. 2 layers remain.'],
-    ['all dice of 4 or lower end the aura', [4, 4, 1], 0, 'All dice were 4 or lower: take the damage and Confusing Aura ends.'],
+    ['one die of 5 or higher destroys one layer', [1, 5, 2], 2, LAYER_REPORTS.saved(2)],
+    ['a single 6 destroys one layer', [6, 1, 1], 2, LAYER_REPORTS.saved(2)],
+    ['all dice of 4 or lower end the aura', [4, 4, 1], 0, LAYER_REPORTS.ended],
   ])('%s', async (_name, faces, pool, line) => {
     const c = carry(3);
     let next = 0;
     const result = await run(c, aura.name, 'action-defend', () => faces[next++]);
     expect(next).toBe(3);
-    expect(c.resources!['aura-layers']).toBe(pool);
+    expect(c.resources!['test-layers']).toBe(pool);
     expect(result.reports).toEqual([line]);
     const roll = result.operations.find(op => op.type === 'roll')!;
     expect((roll.roll as { roll: { dice: Array<{ face: number }> } }).roll.dice.map(die => die.face)).toEqual(faces);
     // The effect carries the layers as its while-condition: it ends when the last layer is gone.
     const ended = settleEffects(c);
     expect(ended.problems).toEqual([]);
-    expect(c.effects.map(effect => effect.name)).toEqual(pool > 0 ? ['Confusing Aura'] : []);
+    expect(c.effects.map(effect => effect.name)).toEqual(pool > 0 ? [AURA_EFFECT] : []);
   });
 
   it('removes the last layer on a save and ends the aura through its lifecycle', async () => {
     const c = carry(1);
     const result = await run(c, aura.name, 'action-defend', () => 6);
-    expect(result.reports).toEqual(['Attack fails; one layer is destroyed. 0 layers remain.']);
-    expect(settleEffects(c).ended.map(effect => effect.name)).toEqual(['Confusing Aura']);
+    expect(result.reports).toEqual([LAYER_REPORTS.saved(0)]);
+    expect(settleEffects(c).ended.map(effect => effect.name)).toEqual([AURA_EFFECT]);
   });
 
   it('is unavailable without layers or without the effect, before any roll', async () => {
@@ -157,13 +163,13 @@ describe('layer roll (Confusing Aura)', () => {
 });
 
 // ---- the real host path -------------------------------------------------------------------------------------------------------------
-// The batches the runtime produces for the entries (built by `buildBatch`, as the sheet sends them) are written to a
-// fixture that `OnlineSessionServerTest` replays against the host, so a batch the host rejects, or a sheet it stores differently from
+// The batches the runtime produces for the test entries (built by `buildBatch`, as the sheet sends them) are written to a
+// fixture that `OnlineServerAutomationBatchTest` replays against the host, so a batch the host rejects, or a sheet it stores differently from
 // the runtime's staged state, fails there. `ACTOR` stands for the Online Play character ID.
-describe('batches for the host (read by OnlineSessionServerTest)', () => {
+describe('batches for the host (read by OnlineServerAutomationBatchTest)', () => {
   const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3d-batches.json', import.meta.url));
-  const jam = ENTRIES.boomberryJam;
-  const aura = ENTRIES.confusingAura;
+  const jam = ENTRIES.jar;
+  const aura = ENTRIES.aura;
 
   async function scenario(name: string, c: CharacterSheet, sourceName: string, rule: string, rollDie?: () => number) {
     const sources = sheetSources(c).sources;
@@ -189,7 +195,7 @@ describe('batches for the host (read by OnlineSessionServerTest)', () => {
     const c = sheet();
     c.inventory.push({ name: jam.name, type: 'consumable', qty, automation: automation(jam) });
     syncResources(c);
-    c.resources = { jam_portions: pool };
+    c.resources = { 'test-portions': pool };
     expect(syncAutomationState(c)).toBeUndefined();
     return c;
   }
@@ -198,7 +204,7 @@ describe('batches for the host (read by OnlineSessionServerTest)', () => {
     const c = sheet();
     const auraAutomation = automation(aura);
     c.features.push({ source: 'Class', name: aura.name, text: '', automation: auraAutomation });
-    c.resources = { 'aura-layers': layers };
+    c.resources = { 'test-layers': layers };
     const applied = rule(auraAutomation, 'trigger-activate').steps.find(step => step.type === 'applyEffect') as Extract<Step, { type: 'applyEffect' }>;
     const { duration, ...definition } = applied.effect as Effect;
     c.effects.push({ ...definition, id: 'aura-1', until: duration, source: aura.name, sourceKey: 'aura', sourceActorId: 'ACTOR', params: {} } as unknown as ActiveEffect);

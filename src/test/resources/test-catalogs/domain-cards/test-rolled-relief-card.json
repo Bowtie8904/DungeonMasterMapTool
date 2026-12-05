@@ -1,0 +1,112 @@
+{
+ "id": "test-rolled-relief-card",
+ "name": "Test Rolled Relief Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 0,
+ "text": "Once per long rest, call out to your allies: each can clear a Stress and gain a Hope, or roll a d4 and clear that much Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Call Out",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "texts": {
+     "button": "Test Call Out",
+     "chatButton": "Test Call Out",
+     "roll": "Test Call Out",
+     "reportTitle": "Test reportTitle"
+    },
+    "invite": {
+     "rules": [
+      "action-use-claim-relief",
+      "action-use-claim-rolled"
+     ]
+    }
+   },
+   {
+    "id": "action-use-claim-relief",
+    "label": "Test claim: clear 1 Stress and gain 1 Hope",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Test claim: clear 1 Stress and gain 1 Hope",
+     "reportTitle": "Test claim: clear 1 Stress and gain 1 Hope"
+    }
+   },
+   {
+    "id": "action-use-claim-rolled",
+    "label": "Test claim: clear d4 Stress",
+    "trigger": {
+     "type": "claim"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "relief"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "max(0, results.relief.total)"
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test claim: clear d4 Stress",
+     "reportTitle": "Test claim: clear d4 Stress"
+    }
+   }
+  ]
+ }
+}

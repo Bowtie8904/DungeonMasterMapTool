@@ -24,7 +24,7 @@
      "activation": "optional",
      "defaultOn": true
     },
-    "label": "Flexible armor",
+    "label": "Bending plates",
     "steps": [
      {
       "type": "adjustDamage",
@@ -33,7 +33,7 @@
     ],
     "texts": {
      "name": "{source}",
-     "option": "Flexible armor"
+     "option": "Bending plates"
     }
    },
    {
@@ -84,7 +84,7 @@
     "steps": [
      {
       "type": "choose",
-      "prompt": "Not Done Yet (automatic on Severe damage)",
+      "prompt": "Recovery (automatic on Severe damage)",
       "min": 1,
       "max": 1,
       "as": "recovery",
@@ -102,7 +102,7 @@
        "default": {
         "expr": "actor.tracks.hope.current < actor.tracks.hope.max ? \"hope\" : \"stress\""
        },
-       "ariaLabel": "Not Done Yet recovery"
+       "ariaLabel": "Recovery choice"
       }
      },
      {
@@ -122,7 +122,7 @@
        },
        {
         "type": "report",
-        "text": "Not Done Yet: cleared {amount} Stress.",
+        "text": "Recover: cleared {amount} Stress.",
         "values": {
          "amount": {
           "expr": "results.cleared"
@@ -142,7 +142,7 @@
        },
        {
         "type": "report",
-        "text": "Not Done Yet: gained {amount} Hope.",
+        "text": "Recover: gained {amount} Hope.",
         "values": {
          "amount": {
           "expr": "results.gained"
@@ -173,7 +173,7 @@
      "activation": "optional",
      "defaultOn": true
     },
-    "label": "Octarine",
+    "label": "Spectrum",
     "steps": [
      {
       "type": "damageGate",
@@ -191,7 +191,7 @@
     ],
     "texts": {
      "name": "{source}",
-     "option": "Octarine"
+     "option": "Spectrum"
     }
    },
    {
@@ -201,7 +201,7 @@
      "event": "damage.before",
      "activation": "automatic"
     },
-    "label": "Rise Up",
+    "label": "Spring Back",
     "steps": [
      {
       "type": "damageGate",
@@ -232,7 +232,7 @@
     ],
     "texts": {
      "name": "{source}",
-     "option": "Rise Up"
+     "option": "Spring Back"
     }
    },
    {
@@ -243,7 +243,7 @@
      "activation": "optional",
      "defaultOn": true
     },
-    "label": "Unyielding",
+    "label": "Hidden Dice",
     "steps": [
      {
       "type": "damageGate",
@@ -268,7 +268,7 @@
     ],
     "texts": {
      "name": "{source}",
-     "option": "Unyielding"
+     "option": "Hidden Dice"
     }
    }
   ]
@@ -325,7 +325,7 @@
        },
        {
         "type": "report",
-        "text": "Ward: maximum Ward Die result; the trinket is destroyed after reducing this damage."
+        "text": "Ward: every Ward die spent."
        }
       ]
      }

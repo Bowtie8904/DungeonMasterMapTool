@@ -25,7 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Help an Ally, the host half of k1-help-ally.test.ts: the v2 help effect the host builds (the shared fixture, beside v1's),
+ * Help an Ally on the host: the v2 help effect the host builds (the shared fixture k1-help-ally.json, also put on sheets by
+ * help-ally-effect.test.ts),
  * the pool of a roll sent with v2 help against v1's transactional help roll, and the batch's {@code helpAlly} operation.
  */
 class HelpAllyTest {
@@ -143,8 +144,8 @@ class HelpAllyTest {
 
     private static ObjectNode batch(int die, String ally) throws Exception {
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "helper").put("rule", "action-help");
-        request.putObject("source").put("key", "f1").put("name", "Epic Poetry");
-        request.putObject("sources").putObject("f1").putNull("expected").put("kind", "feature").put("name", "Epic Poetry");
+        request.putObject("source").put("key", "f1").put("name", "Test Help Feature");
+        request.putObject("sources").putObject("f1").putNull("expected").put("kind", "feature").put("name", "Test Help Feature");
         ArrayNode operations = request.putArray("operations");
         operations.add(MAPPER.readTree("{\"type\":\"spend\",\"resource\":{\"resource\":{\"actor\":\"helper\",\"track\":\"hope\"}},\"amount\":1,\"before\":3,\"after\":2}"));
         operations.addObject().put("type", "helpAlly").put("source", "f1").put("die", die).put("ally", ally);
@@ -156,7 +157,7 @@ class HelpAllyTest {
         Map<String, ObjectNode> sheets = new LinkedHashMap<>();
         for (String id : List.of("helper", "ally")) {
             ObjectNode sheet = MAPPER.createObjectNode();
-            sheet.putArray("features").addObject().put("instanceId", "f1").put("name", "Epic Poetry");
+            sheet.putArray("features").addObject().put("instanceId", "f1").put("name", "Test Help Feature");
             sheet.putObject("hope").put("on", 3).put("slots", 6);
             sheets.put(id, sheet);
         }
@@ -164,7 +165,7 @@ class HelpAllyTest {
     }
 
     private static AutomationBatch.Result apply(ObjectNode request, Map<String, ObjectNode> sheets) throws Exception {
-        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(MAPPER.readTree(HELP_RULES), "Epic Poetry")).v2("classes", "Epic Poetry");
+        SourceAutomation.V2 rules = SourceAutomation.of(TestTexts.filled(MAPPER.readTree(HELP_RULES), "Test Help Feature")).v2("classes", "Test Help Feature");
         return AutomationBatch.apply(TestBatches.labeled(request), "helper", sheets, 0, null, Set.of(), (card, spell) -> false, key -> "f1".equals(key) ? rules : null);
     }
 

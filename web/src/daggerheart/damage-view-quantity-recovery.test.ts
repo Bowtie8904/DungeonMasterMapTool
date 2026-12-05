@@ -38,7 +38,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const stub = () => { vi.spyOn(Math, 'random').mockReturnValue(0.5); vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
   addEventListener: () => {}, removeEventListener: () => {} }); };
 
-it('shows and applies a v2 quantity and recovery option exactly like its v1 option', async () => {
+it('shows and applies a v2 quantity and recovery option', async () => {
   stub();
   const dialog = (automation: unknown) => {
     const c = mockCharacter();
@@ -60,16 +60,16 @@ it('shows and applies a v2 quantity and recovery option exactly like its v1 opti
     return { c, root, done, before, after: root.text, select };
   };
   const two = dialog(FIXTURES['quantity and recovery']);
-  expect(two.before).toContain('Not Done Yet (automatic on Severe damage)');
+  expect(two.before).toContain('Recovery (automatic on Severe damage)');
   expect(two.before).toContain(sharedText('damageDialog.withInfo', { text: 'Reduce by 1 per token', info: `${sharedText('cost.part', { amount: 1, resource: 'Tokens' })} each` }));
   expect(two.select.all(e => e.tag === 'option').map(e => e.text)).toEqual(['Gain 1 Hope', 'Clear 1 Stress']);
   await two.root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0].onclick!();
-  expect(two.done.mock.calls[0][0]).toContain('Not Done Yet: cleared 1 Stress.');
+  expect(two.done.mock.calls[0][0]).toContain('Recover: cleared 1 Stress.');
   expect({ before: two.before, after: two.after, done: two.done.mock.calls, resources: two.c.resources,
     tracks: [two.c.hp.on, two.c.stress.on, two.c.hope.on, two.c.armorTrack.on] }).toMatchSnapshot();
 });
 
-it('commits a v2 option that gives Fear, clears Stress or hides its roll through the host like its v1 option', async () => {
+it('commits a v2 option that gives Fear, clears Stress or hides its roll through the host', async () => {
   stub();
   const run = async (automation: unknown) => {
     const c = mockCharacter();
@@ -96,7 +96,7 @@ it('commits a v2 option that gives Fear, clears Stress or hides its roll through
     report: request.report, stress: request.sheet.stress.on }).toMatchSnapshot();
 });
 
-it('posts the counted dice of a v2 option that reports its roll like its v1 option', async () => {
+it('posts the counted dice of a v2 option that reports its roll', async () => {
   stub();
   const run = async (automation: unknown) => {
     vi.spyOn(Math, 'random').mockReturnValue(0.999);
@@ -114,6 +114,6 @@ it('posts the counted dice of a v2 option that reports its roll like its v1 opti
   };
   const two = await run(FIXTURES['reported roll']);
   expect(two.posted.mock.calls).toEqual([['Ward', 8]]);
-  expect(two.done.mock.calls[0][0]).toContain('the trinket is destroyed');
+  expect(two.done.mock.calls[0][0]).toContain('Ward: every Ward die spent.');
   expect({ done: two.done.mock.calls, resources: two.c.resources }).toMatchSnapshot();
 });

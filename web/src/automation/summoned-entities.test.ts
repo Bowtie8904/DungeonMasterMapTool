@@ -1,8 +1,9 @@
-// Generic entities and summons: the Summoner's `entityPool` declarations, `summonEntities` step and `entities.summoned` rules
-// run on Summoner sheets whose feature rows are frozen in test-support/fixtures/automation/summoned-entities.json; the expected pools, limits, problems,
-// blockers, results and report lines are literals. The batches the runtime builds are pinned in `j0-summon-batches.json`, which
-// `AutomationBatchJ0Test` replays against the host. A reuse fixture ("Beast Caller") shows a differently named feature using the
-// primitives with its own resource, names and limits.
+// Generic entities and summons: the `entityPool` declarations, `summonEntities` step and `entities.summoned` rules run on sheets of
+// "Test Summon Entities Class" and its subclass "Manifest Path" (test catalogs): four circles grouped up to the level, the fourth holding
+// one, a Stress cost, and an `entities.summoned` rule that gains extra dice on the fourth circle's entity. The shown texts come from the
+// entries and the texts in use. The batches the runtime builds are pinned in `j0-summon-batches.json`, which `AutomationBatchSummonTest`
+// replays against the host. A reuse fixture ("Beast Caller") shows a differently named feature using the primitives with its own
+// resource, names and limits.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -18,29 +19,50 @@ import { validateCatalog } from './validate';
 import { withTexts } from '../test-support/automation-texts';
 import { entityField, sourceRow, summonDialog } from '../daggerheart/automation/widgets';
 import { installFakeDom, openDialog, type FakeElement } from '../test-support/fake-dom';
-import FEATURES from '../test-support/fixtures/automation/summoned-entities.json';
+import { testEntry } from '../test-support/test-catalogs';
+import type { CompendiumEntry } from '../daggerheart/compendium';
+import { pluralName } from './text-source';
 import { sharedJoin, sharedPlural, sharedText } from '../daggerheart/text-catalog';
 import { trackCountText } from '../daggerheart/texts';
 
+type Step = { type: string; id?: string; label?: string; resource?: string; name?: string; unavailable?: string };
+const CLASS = testEntry<CompendiumEntry>('classes', 'test-summon-entities-class');
+const SUBCLASS = testEntry<CompendiumEntry>('classes', 'test-summon-entities-class-manifest-path-foundation');
+const FEATURES = [...CLASS.features!, ...SUBCLASS.features!];
+const steps = (feature: { automation?: unknown }) => ((feature.automation as Automation | undefined)?.rules ?? []).flatMap(rule => rule.steps as Step[]);
+const ALL_STEPS = FEATURES.flatMap(steps);
+/** The summoning feature (the circles and the summon action) and the circles' resource ids, labels and entity names. */
+const SUMMONING = FEATURES.find(feature => steps(feature).some(step => step.type === 'summonEntities'))!;
+const CIRCLES = ALL_STEPS.filter(step => step.type === 'resource' && /circle/.test(step.id!)).map(step => step.id!);
+const LABELS = CIRCLES.map(id => ALL_STEPS.find(step => step.id === id && step.type === 'resource')!.label!);
+const NAMES = CIRCLES.map(id => ALL_STEPS.find(step => step.type === 'entityPool' && step.resource === id)!.name!);
+/** The feature holding a circle's entity. */
+const ENTITY_FEATURES = CIRCLES.map(id => FEATURES.find(feature => steps(feature).some(step => step.type === 'entityPool' && step.resource === id))!.name);
+const EXTRA = ALL_STEPS.find(step => step.type === 'resource' && step.id !== undefined && !CIRCLES.includes(step.id))!;
+const FULL = ALL_STEPS.find(step => step.type === 'summonEntities')!.unavailable!;
+const POOLS = [...CIRCLES, EXTRA.id!];
+
 // The shown texts, built from the texts in use (the engine's own problem wording stays literal).
-const summoned = (count: number, name: string, label: string) => sharedText('report.summoned', { count, name, label });
+const summonedText = (count: number, name: string, label: string) => sharedText('report.summoned', { count, name, label });
+const summoned = (count: number, circle: number) => summonedText(count, count === 1 ? NAMES[circle] : pluralName(NAMES[circle]), LABELS[circle]);
 const spent = (track: string) => sharedText('report.spent', { cost: trackCountText(track, 1) });
-const extraHopeDice = sharedText('report.gain', { amount: 3, resource: 'Extra Hope dice' });
+const extraDice = sharedText('report.gain', { amount: 3, resource: EXTRA.label! });
 const totalProblem = (amount: number, room: number) => sharedPlural('blocked.summon.total', amount, { amount, room });
 
 const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/j0-summon-batches.json', import.meta.url));
 
-/** A Summoner of a subclass at `level`, with the class's and the subclass's feature rows. */
-function summoner(subclass: 'necromancy' | 'theurgy', level = 8, circles: number[] = [0, 0, 0, 0]): CharacterSheet {
+/** A summoner at `level`, with the class's and the subclass's feature rows, holding `circles` entities by circle. */
+function summoner(level = 8, circles: number[] = [0, 0, 0, 0]): CharacterSheet {
   const c = emptyCharacter('Summoner');
-  c.className = 'Summoner';
-  c.subclass = subclass === 'necromancy' ? 'Necromancy' : 'Theurgy';
+  c.className = CLASS.name;
+  c.subclass = SUBCLASS.name;
   c.level = level;
   c.hp.slots = 6; c.stress.slots = 6; c.stress.on = 0; c.hope.on = 4;
-  c.traits.find(t => t.name === 'Knowledge')!.spellcast = true;
-  c.features = structuredClone([...FEATURES.summoner, ...FEATURES[subclass]]) as unknown as Feature[];
+  c.traits.find(t => t.name === SUBCLASS.spellcastTrait)!.spellcast = true;
+  c.features = FEATURES.map(f => ({ name: f.name, text: f.text ?? '', source: f.type === 'subclass' ? SUBCLASS.name : CLASS.name,
+    automation: structuredClone(f.automation) })) as unknown as Feature[];
   syncDerived(c);
-  c.resources = { ...c.resources, ...Object.fromEntries(circles.map((n, i) => [`summoner-circle-${i + 1}`, n])) };
+  c.resources = { ...c.resources, ...Object.fromEntries(circles.map((n, i) => [CIRCLES[i], n])) };
   expect(syncAutomationState(c)).toBeUndefined();
   return c;
 }
@@ -53,59 +75,54 @@ function v2(c: CharacterSheet, answer?: (request: SummonRequest) => Record<strin
     requests.push(request);
     return answer ? answer(request) : CANCELLED;
   } } };
-  const source = sources.find(item => item.name === 'Summon Entity')!;
+  const source = sources.find(item => item.name === SUMMONING.name)!;
   const rule = source.automation.rules.find(item => item.id === 'action-summon')!;
   return { ctx, sources, source, rule, requests };
 }
 
-/** Pool IDs by circle resource. */
-const poolId = (resource: string) => `pool:${resource}`;
-const byPool = (additions: Record<string, number>) => Object.fromEntries(Object.entries(additions).map(([id, n]) => [poolId(id), n]));
+/** Pool IDs by circle index. */
+const poolId = (circle: number) => `pool:${CIRCLES[circle]}`;
+const byPool = (additions: Record<number, number>) => Object.fromEntries(Object.entries(additions).map(([i, n]) => [poolId(Number(i)), n]));
 
 describe('summons', () => {
-  const THEURGY = ['Fate Spirit', 'Angel', 'Archangel', 'Divine Manifestation'];
-  const NECROMANCY = ['Fate Spirit', 'Shambling Corpse', 'Ghost', 'Death Knight'];
-  const LABELS = ['First Circle', 'Second Circle', 'Third Circle', 'Fourth Circle'];
   it.each([
-    ['theurgy', 8, [0, 0, 0, 0], [8, 8, 8, 1], [8, 0, 8]], ['theurgy', 8, [2, 1, 3, 0], [6, 7, 5, 1], [8, 6, 2]],
-    ['theurgy', 3, [1, 0, 0, 0], [2, 3, 3, 1], [3, 1, 2]], ['necromancy', 8, [0, 2, 0, 1], [8, 6, 8, 0], [8, 3, 5]],
-    ['necromancy', 5, [0, 0, 0, 0], [5, 5, 5, 1], [5, 0, 5]],
-  ] as const)('offers the circles and limits (%s, level %i, circles %j)', (subclass, level, circles, space, limits) => {
-    const { ctx, source } = v2(summoner(subclass, level, [...circles]));
+    [8, [0, 0, 0, 0], [8, 8, 8, 1], [8, 0, 8]], [8, [2, 1, 3, 0], [6, 7, 5, 1], [8, 6, 2]],
+    [3, [1, 0, 0, 0], [2, 3, 3, 1], [3, 1, 2]], [8, [0, 2, 0, 1], [8, 6, 8, 0], [8, 3, 5]],
+  ] as const)('offers the circles and limits (level %i, circles %j)', (level, circles, space, limits) => {
+    const { ctx, source } = v2(summoner(level, [...circles]));
     const pools = summonPools(ctx, source);
-    const names = subclass === 'theurgy' ? THEURGY : NECROMANCY;
-    expect(pools.pools).toEqual(names.map((name, i) => ({ id: poolId(`summoner-circle-${i + 1}`), name, label: LABELS[i], held: circles[i], space: space[i] })));
+    expect(pools.pools).toEqual(NAMES.map((name, i) => ({ id: poolId(i), name, label: LABELS[i], held: circles[i], space: space[i] })));
     expect([pools.total ?? Infinity, pools.held, pools.room ?? Infinity]).toEqual(limits);
   });
 
   it('words every summon problem', () => {
-    const { ctx, source } = v2(summoner('theurgy', 8, [2, 1, 3, 0]));
+    const { ctx, source } = v2(summoner(8, [2, 1, 3, 0]));
     const request = { ...summonPools(ctx, source), perAction: 4 };
-    for (const [additions, problem] of <[Record<string, number>, string | null][]>[[{}, null], [{ 'summoner-circle-1': 1 }, null],
-      [{ 'summoner-circle-4': 2 }, sharedText('blocked.summon.poolSpace', { label: 'Fourth Circle', amount: 1, name: 'Divine Manifestation' })], [{ 'summoner-circle-1': 1.5 }, sharedText('blocked.summon.wholeNumbers')],
-      [{ 'summoner-circle-1': -1 }, sharedText('blocked.summon.wholeNumbers')], [{ 'summoner-circle-2': 3 }, totalProblem(8, 2)],
-      [{ 'summoner-circle-1': 2, 'summoner-circle-2': 1 }, totalProblem(8, 2)],
-      [{ 'summoner-circle-9': 1 }, sharedText('blocked.summon.notUnlocked')]])
-      expect(summonProblem(request, byPool(additions)), JSON.stringify(additions)).toBe(problem);
-    const fullV2 = v2(summoner('theurgy', 3, [1, 1, 1, 0]));
+    for (const [additions, problem] of <[Record<string, number>, string | null][]>[[{}, null], [byPool({ 0: 1 }), null],
+      [byPool({ 3: 2 }), sharedText('blocked.summon.poolSpace', { label: LABELS[3], amount: 1, name: NAMES[3] })], [byPool({ 0: 1.5 }), sharedText('blocked.summon.wholeNumbers')],
+      [byPool({ 0: -1 }), sharedText('blocked.summon.wholeNumbers')], [byPool({ 1: 3 }), totalProblem(8, 2)],
+      [byPool({ 0: 2, 1: 1 }), totalProblem(8, 2)],
+      [{ 'pool:test-summon-circle-9': 1 }, sharedText('blocked.summon.notUnlocked')]])
+      expect(summonProblem(request, additions), JSON.stringify(additions)).toBe(problem);
+    const fullV2 = v2(summoner(3, [1, 1, 1, 0]));
     const fullRequest = { ...summonPools(fullV2.ctx, fullV2.source), perAction: 1 };
-    expect(summonProblem(fullRequest, byPool({ 'summoner-circle-4': 1 }))).toBe(totalProblem(3, 0));
+    expect(summonProblem(fullRequest, byPool({ 3: 1 }))).toBe(totalProblem(3, 0));
   });
 
   it.each([[[3, 1, 2, 2], true], [[0, 0, 0, 1], false], [[2, 2, 2, 2], true]])('blocks the button when the Entity limit is reached (circles %j)', async (circles, full) => {
-    const { ctx, source, rule } = v2(summoner('theurgy', 8, circles));
-    expect(await ruleBlocker(ctx, source, rule) ?? null).toBe(full ? 'Your Entity limit is reached' : null);
+    const { ctx, source, rule } = v2(summoner(8, circles));
+    expect(await ruleBlocker(ctx, source, rule) ?? null).toBe(full ? FULL : null);
   });
 
   it('reports the Entity limit before an unpayable cost', async () => {
-    const two = summoner('theurgy', 2, [1, 1, 0, 0]);
+    const two = summoner(2, [1, 1, 0, 0]);
     two.stress.on = two.stress.slots;
     const { ctx, source, rule } = v2(two);
-    expect(await ruleBlocker(ctx, source, rule)).toBe('Your Entity limit is reached');
+    expect(await ruleBlocker(ctx, source, rule)).toBe(FULL);
   });
 
-  async function summon(subclass: 'necromancy' | 'theurgy', level: number, circles: number[], additions: Record<string, number>) {
-    const two = summoner(subclass, level, [...circles]);
+  async function summon(level: number, circles: number[], additions: Record<number, number>) {
+    const two = summoner(level, [...circles]);
     const run = v2(two, () => byPool(additions));
     const result = await runRule(run.ctx, run.source, 'action-summon');
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));
@@ -114,25 +131,20 @@ describe('summons', () => {
   }
 
   it.each([
-    ['theurgy', 8, [0, 0, 0, 0], { 'summoner-circle-1': 1, 'summoner-circle-2': 2 }, [1, 2, 0, 0, 0],
-      [summoned(1, 'Fate Spirit', 'First Circle'), summoned(2, 'Angels', 'Second Circle')]],
-    ['theurgy', 8, [1, 0, 0, 0], { 'summoner-circle-4': 1 }, [1, 0, 0, 1, 3],
-      [summoned(1, 'Divine Manifestation', 'Fourth Circle'), extraHopeDice]],
-    ['theurgy', 8, [0, 1, 0, 0], { 'summoner-circle-3': 2, 'summoner-circle-4': 1 }, [0, 1, 2, 1, 3],
-      [summoned(2, 'Archangels', 'Third Circle'), summoned(1, 'Divine Manifestation', 'Fourth Circle'), extraHopeDice]],
-    ['necromancy', 5, [0, 0, 0, 0], { 'summoner-circle-2': 3 }, [0, 3, 0, 0, 0], [summoned(3, 'Shambling Corpses', 'Second Circle')]],
-  ] as const)('summons: the circles, Stress, extra Hope dice and report lines (%s, level %i, %j, %j)',
-    async (subclass, level, circles, additions, pools, lines) => {
-      const { result, report } = await summon(subclass, level, [...circles], additions);
-      expect(['summoner-circle-1', 'summoner-circle-2', 'summoner-circle-3', 'summoner-circle-4', 'summoner-hallowed-hope']
-        .map(id => result.state.pools?.[id] ?? 0)).toEqual(pools);
+    [8, [0, 0, 0, 0], { 0: 1, 1: 2 }, [1, 2, 0, 0, 0], [summoned(1, 0), summoned(2, 1)]],
+    [8, [1, 0, 0, 0], { 3: 1 }, [1, 0, 0, 1, 3], [summoned(1, 3), extraDice]],
+    [8, [0, 1, 0, 0], { 2: 2, 3: 1 }, [0, 1, 2, 1, 3], [summoned(2, 2), summoned(1, 3), extraDice]],
+  ] as const)('summons: the circles, Stress, extra dice and report lines (level %i, %j, %j)',
+    async (level, circles, additions, pools, lines) => {
+      const { result, report } = await summon(level, [...circles], additions);
+      expect(POOLS.map(id => result.state.pools?.[id] ?? 0)).toEqual(pools);
       expect(result.state.actors.self.tracks.stress.marked).toBe(1);
       expect(report.lines).toEqual([spent('stress'), ...lines]);
     });
 
   it('refuses an answer that breaks a limit', async () => {
-    const two = summoner('theurgy', 3, [0, 0, 0, 0]);
-    const run = v2(two, () => byPool({ 'summoner-circle-1': 3 }));
+    const two = summoner(3, [0, 0, 0, 0]);
+    const run = v2(two, () => byPool({ 0: 3 }));
     const result = await runRule(run.ctx, run.source, 'action-summon');
     expect(result).toMatchObject({ status: 'failed', diagnostics: [{ code: 'interaction', message: sharedPlural('blocked.summon.perAction', 2, { amount: 2 }) }] });
     const none = v2(two, () => ({}));
@@ -141,15 +153,14 @@ describe('summons', () => {
   });
 
   it('commits a summon as one run per source, so each part is checked as its own source', async () => {
-    const { result, run } = await summon('theurgy', 8, [0, 0, 0, 0], { 'summoner-circle-1': 1, 'summoner-circle-4': 1 });
+    const { result, run } = await summon(8, [0, 0, 0, 0], { 0: 1, 3: 1 });
     const runs = commitRuns(run.ctx, run.sources, run.source, run.rule, result, { actor: 'Summoner' });
     expect(runs.map(item => [item.source.name, item.result.operations.map(op => op.type), item.folded.map(op => op.type)])).toEqual([
-      ['Summon Entity', ['spend'], []],
-      ['First Circle - Fate Spirit', ['change'], ['summonEntities']],
-      ['Fourth Circle - Divine Manifestation', ['change', 'change'], ['summonEntities']],
+      [SUMMONING.name, ['spend'], []],
+      [ENTITY_FEATURES[0], ['change'], ['summonEntities']],
+      [ENTITY_FEATURES[3], ['change', 'change'], ['summonEntities']],
     ]);
-    expect(runs[0].report.lines).toEqual([spent('stress'), summoned(1, 'Fate Spirit', 'First Circle'),
-      summoned(1, 'Divine Manifestation', 'Fourth Circle'), extraHopeDice]);
+    expect(runs[0].report.lines).toEqual([spent('stress'), summoned(1, 0), summoned(1, 3), extraDice]);
     expect(runs.slice(1).map(item => item.report.lines)).toEqual([[], []]);
     const request: CommitRequest = { actor: 'self', sources: run.sources, label: 'Summon Entities', runs };
     const batch = buildRequestBatch(request, { self: 'pc-1' });
@@ -157,24 +168,24 @@ describe('summons', () => {
     expect(batch.operations.map(op => op.type)).toEqual(['spend', 'change', 'change', 'change']);
   });
 
-  /** The start sheet the host reads: the whole Summoner sheet, with its features' saved state. */
+  /** The start sheet the host reads: the whole sheet, with its features' saved state. */
   const hostStart = (c: CharacterSheet) => structuredClone(c);
 
-  it('pins the batches of the runtime for the host, with the resulting circles, Stress and extra Hope dice', async () => {
-    const pinned = JSON.parse(readFileSync(FIXTURE, 'utf8')) as Array<{ name: string; expected: { resources: Record<string, number>; stressOn: number } }>;
+  it('pins the batches of the runtime for the host, with the resulting circles, Stress and extra dice', async () => {
     const scenarios = [];
-    for (const [name, subclass, level, circles, additions] of [
-      ['theurgy: a Fate Spirit and two Angels', 'theurgy', 8, [0, 0, 0, 0], { 'summoner-circle-1': 1, 'summoner-circle-2': 2 }],
-      ['theurgy: a Divine Manifestation gains three extra Hope dice', 'theurgy', 8, [1, 0, 0, 0], { 'summoner-circle-4': 1 }],
-      ['necromancy: three Shambling Corpses', 'necromancy', 5, [0, 0, 0, 0], { 'summoner-circle-2': 3 }],
+    // Scenario 1 must summon the fourth circle's entity (its extra dice are another feature's pool) and scenario 2 must be at
+    // level 5 summoning into one circle: AutomationBatchSummonTest edits those two.
+    for (const [name, level, circles, additions, pools] of [
+      ['an entity of the first circle and two of the second', 8, [0, 0, 0, 0], { 0: 1, 1: 2 }, [1, 2, 0, 0, 0]],
+      ['the fourth circle\'s entity gains three extra dice', 8, [1, 0, 0, 0], { 3: 1 }, [1, 0, 0, 1, 3]],
+      ['three entities of the second circle at level 5', 5, [0, 0, 0, 0], { 1: 3 }, [0, 3, 0, 0, 0]],
     ] as const) {
-      const { two, result, run } = await summon(subclass, level, [...circles], additions);
+      const { two, result, run } = await summon(level, [...circles], additions);
+      expect(POOLS.map(id => result.state.pools?.[id] ?? 0)).toEqual(pools);
       const runs = commitRuns(run.ctx, run.sources, run.source, run.rule, result, { actor: two.name });
       const request = buildRequestBatch({ actor: 'self', sources: run.sources, label: 'Summon Entities', runs }, { self: 'ACTOR' });
       delete request.requestId;
-      // The expected circles, Stress and extra Hope dice are kept as pinned.
-      const expected = pinned.find(item => item.name === name)!.expected;
-      expect(expected.stressOn).toBe(1);
+      const expected = { resources: Object.fromEntries(POOLS.map((id, i) => [id, pools[i]])), stressOn: 1 };
       scenarios.push({ name, start: hostStart(two), request, expected });
     }
     if (process.env.UPDATE_SUMMON_FIXTURE) writeFileSync(FIXTURE, `${JSON.stringify(scenarios, null, 2)}\n`);
@@ -225,7 +236,7 @@ describe('reuse: a differently named feature with local resources', () => {
     expect(result.state.sources[source.key].resources).toEqual({ pack: 2, flock: 2 });
     expect(result.segments).toBeUndefined();
     expect(actionReport(ctx, source, source.automation.rules[1], result, { actor: 'Ranger' }).lines)
-      .toEqual([spent('hope'), summoned(1, 'Wolf', 'Pack'), '1 wolves howl', summoned(1, 'Raven', 'Flock')]);
+      .toEqual([spent('hope'), summonedText(1, 'Wolf', 'Pack'), '1 wolves howl', summonedText(1, 'Raven', 'Flock')]);
   });
 
   it('names a summon inside a template by the rule that called it', async () => {
@@ -299,13 +310,13 @@ describe('summon dialog', () => {
   it('shows the rows, status and problems and resolves the entities per pool', async () => {
     const { body } = installFakeDom();
     const request: SummonRequest = { prompt: 'Summon Entities', perAction: 2, total: 8, held: 3, room: 5, pools: [
-      { id: 'pool:a', name: 'Fate Spirit', label: 'First Circle', held: 1, space: 7 },
-      { id: 'pool:b', name: 'Angel', label: 'Second Circle', held: 2, space: 6 }] };
+      { id: 'pool:a', name: 'Test Wisp', label: 'Circle A', held: 1, space: 7 },
+      { id: 'pool:b', name: 'Test Imp', label: 'Circle B', held: 2, space: 6 }] };
     const pending = summonDialog(request);
     const dialog = openDialog(body, 'Summon Entities')!;
     expect(dialog.classList.contains('dh-summon')).toBe(true);
     expect(dialog.querySelectorAll('.dh-summon-row span').map(span => span.text()))
-      .toEqual(['Fate Spirit - First Circle (1 held)', 'Angel - Second Circle (2 held)']);
+      .toEqual(['Test Wisp - Circle A (1 held)', 'Test Imp - Circle B (2 held)']);
     expect(dialog.querySelector('p')!.text()).toBe(sharedText('widgets.summon.status', { sum: 0, perAction: 2, held: 3, total: 8 }));
     expect(dialog.buttons(sharedText('widgets.summon.go'))[0].disabled).toBe(true);
     const [first, second] = dialog.querySelectorAll('input');

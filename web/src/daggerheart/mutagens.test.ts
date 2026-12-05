@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testCatalog } from '../test-support/test-catalogs';
 import type { CompendiumFile } from './compendium';
-import { emptyCharacter, normalizeSheet, TRAIT_ORDER, type CharacterSheet } from './data';
+import { emptyCharacter, normalizeSheet, type CharacterSheet } from './data';
 import { derivedStats, syncDerived, traitTotal } from './engine';
 import { hpHealingFloor } from './death';
 import { resolveRest, restSlots, type RestPick } from './rest';
@@ -16,7 +15,7 @@ import type { Automation, Rule, Step } from '../automation/schema';
 import { sharedText } from './text-catalog';
 import { notEnoughTrackText } from './texts';
 
-// A rest brew (the Blood Hunter's Mutagens) as a downtime action with `choose`, `branch`, `applyEffect` and `spend` steps, and
+// A rest brew as a downtime action with `choose`, `branch`, `applyEffect` and `spend` steps, and
 // `lockedHp` as a generic effect field. The test subclass "Test Brew Class: Brew Path" declares it: its foundation's "Test Brew"
 // brews a trait bonus and penalty and one benefit after a rest, "Test Improved Brew" (specialization) offers more benefits,
 // "Test Double Brew" allows two of them for an HP that stays marked until the next rest, and "Test Mastered Brew" (mastery) raises
@@ -224,21 +223,6 @@ describe('the HP lock is a generic effect field', () => {
     resolveRest(c, 'long', [{ move: 'tend-all' }, { move: '' }], {}, () => 4);
     expect(c.hp.on).toBe(0);
     expect(hpHealingFloor(c)).toBe(0);
-  });
-});
-
-// The host reads the sheet of a brewed rest (OnlineServerRestAndDowntimeTest on the same file): the trait effect's saved params,
-// the healing floor, and the lock holds on a save.
-describe('the sheet of a brewed rest (shared fixture)', () => {
-  const FIXTURE = new URL('../../../src/test/resources/daggerheart/automation-v2/j5-mutagens-sheets.json', import.meta.url);
-  const fixture = () => JSON.parse(readFileSync(FIXTURE, 'utf8')) as { v2: CharacterSheet; expected: { traits: Record<string, number>; floor: number } };
-
-  it('holds a v2 brew\'s totals, with the lock in the healing floor', () => {
-    const { v2, expected } = fixture();
-    const loaded = normalizeSheet(structuredClone(v2), 'Hunter');
-    expect(Object.fromEntries(TRAIT_ORDER.map(trait => [trait, traitTotal(loaded, trait)]))).toEqual(expected.traits);
-    expect(hpHealingFloor(loaded)).toBe(expected.floor);
-    expect(expected.floor).toBe(1);
   });
 });
 

@@ -1,0 +1,43 @@
+{
+ "id": "test-fear-turn-card",
+ "name": "Test Fear Turn Card",
+ "cardType": "Ability",
+ "domain": "Splendor",
+ "level": 1,
+ "recall": 1,
+ "text": "A fictional dread: turn an attack with Hope into one with Fear and give the GM a Fear.",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-dread",
+    "label": "Turn to Fear",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\") && (event.roll.hasDuality && !event.roll.critical)"
+    },
+    "steps": [
+     {
+      "type": "rollOutcome",
+      "outcome": "fear"
+     },
+     {
+      "type": "changeFear",
+      "operation": "gain",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "chatButton": "Turn to Fear",
+     "reportTitle": "Test dread"
+    }
+   }
+  ]
+ }
+}

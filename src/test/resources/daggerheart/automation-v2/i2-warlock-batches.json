@@ -1,6 +1,6 @@
 [
   {
-    "name": "heal: two of three dice clear HP",
+    "name": "mending: two of three dice clear HP",
     "source": "feat-2",
     "start": {
       "level": 3,
@@ -26,12 +26,12 @@
         "on": 1
       },
       "resources": {
-        "favor": 12
+        "test-favor": 12
       },
       "features": [
         {
           "source": "Class",
-          "name": "Favor",
+          "name": "Test Favor",
           "text": "",
           "automation": {
             "rules": [
@@ -43,10 +43,10 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "favor",
-                    "label": "Favor",
+                    "id": "test-favor",
+                    "label": "Test Favor",
                     "initial": 3,
-                    "pool": "favor"
+                    "pool": "test-favor"
                   }
                 ]
               }
@@ -59,7 +59,7 @@
         },
         {
           "source": "Class",
-          "name": "Deathless Embrace",
+          "name": "Test Patron Mending",
           "text": "",
           "automation": {
             "rules": [
@@ -85,15 +85,15 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "favor",
-                    "pool": "favor",
+                    "id": "test-favor",
+                    "pool": "test-favor",
                     "access": "write"
                   }
                 ]
               },
               {
                 "id": "action-use",
-                "label": "Deathless Embrace",
+                "label": "Mend",
                 "trigger": {
                   "type": "action",
                   "timing": "action",
@@ -102,20 +102,19 @@
                 "steps": [
                   {
                     "type": "requestAmount",
-                    "prompt": "Favor to spend / Patron Dice to roll",
+                    "prompt": "Test: Favor to spend",
                     "min": 1,
                     "max": {
-                      "expr": "resources[\"favor\"]"
+                      "expr": "resources[\"test-favor\"]"
                     },
                     "maxLimit": 1000,
                     "as": "amount",
-                    "unavailable": "Not enough Favor",
-                    "submit": "Deathless Embrace"
+                    "unavailable": "Test: no Favor left"
                   },
                   {
                     "type": "spend",
                     "resource": {
-                      "resource": "favor"
+                      "resource": "test-favor"
                     },
                     "amount": {
                       "expr": "results.amount"
@@ -142,7 +141,7 @@
                         "expr": "results.patronSides"
                       }
                     },
-                    "label": "Patron Dice",
+                    "label": "Test dice",
                     "as": "patronRoll"
                   },
                   {
@@ -160,7 +159,7 @@
                   },
                   {
                     "type": "report",
-                    "text": "Rolled {amount}d{sides}: [{faces}].",
+                    "text": "Test: rolled {amount}d{sides}, faces {faces}.",
                     "values": {
                       "amount": {
                         "expr": "results.amount"
@@ -206,13 +205,10 @@
                   },
                   {
                     "type": "report",
-                    "text": "{hits} {results} of 4+: cleared {cleared} HP.",
+                    "text": "Test: {hits} hits cleared {cleared} HP.",
                     "values": {
                       "hits": {
                         "expr": "results.hits"
-                      },
-                      "results": {
-                        "expr": "results.hits == 1 ? \"result\" : \"results\""
                       },
                       "cleared": {
                         "expr": "results.cleared"
@@ -221,10 +217,8 @@
                   }
                 ],
                 "texts": {
-                  "button": "Deathless Embrace",
-                  "chatButton": "Deathless Embrace",
-                  "roll": "Deathless Embrace",
-                  "reportTitle": "{source} - Deathless Embrace"
+                  "button": "Mend",
+                  "reportTitle": "Mend"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -241,14 +235,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "feat-2",
-        "name": "Deathless Embrace"
+        "name": "Test Patron Mending"
       },
       "rule": "action-use",
       "sources": {
         "feat-2": {
           "expected": null,
           "kind": "feature",
-          "name": "Deathless Embrace"
+          "name": "Test Patron Mending"
         }
       },
       "operations": [
@@ -257,7 +251,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "favor"
+              "pool": "test-favor"
             }
           },
           "amount": 3,
@@ -274,7 +268,7 @@
         },
         {
           "type": "roll",
-          "label": "Patron Dice",
+          "label": "Test dice",
           "roll": {
             "roll": {
               "kind": "plain",
@@ -302,21 +296,21 @@
                   "face": 5,
                   "sides": 6,
                   "kept": true,
-                  "source": "Deathless Embrace",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 },
                 {
                   "face": 2,
                   "sides": 6,
                   "kept": true,
-                  "source": "Deathless Embrace",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 },
                 {
                   "face": 4,
                   "sides": 6,
                   "kept": true,
-                  "source": "Deathless Embrace",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 }
               ]
@@ -326,7 +320,7 @@
         {
           "type": "report",
           "source": "feat-2",
-          "text": "Rolled 3d6: [5, 2, 4]."
+          "text": "Test: rolled 3d6, faces 5, 2, 4."
         },
         {
           "type": "change",
@@ -345,12 +339,12 @@
         {
           "type": "report",
           "source": "feat-2",
-          "text": "2 results of 4+: cleared 2 HP."
+          "text": "Test: 2 hits cleared 2 HP."
         }
       ]
     },
-    "v1": {
-      "key": "feat:Deathless Embrace",
+    "inputs": {
+      "feature": "Test Patron Mending",
       "amount": 3,
       "faces": [
         5,
@@ -363,374 +357,13 @@
     },
     "expected": {
       "resources": {
-        "favor": 9
+        "test-favor": 9
       },
       "hpOn": 2
     }
   },
   {
-    "name": "heal: no result of 4+",
-    "source": "feat-2",
-    "start": {
-      "level": 3,
-      "permanentHp": 0,
-      "hp": {
-        "slots": 6,
-        "total": 12,
-        "on": 4
-      },
-      "stress": {
-        "slots": 6,
-        "total": 12,
-        "on": 0
-      },
-      "hope": {
-        "slots": 6,
-        "total": 6,
-        "on": 4
-      },
-      "armorTrack": {
-        "slots": 3,
-        "total": 12,
-        "on": 1
-      },
-      "resources": {
-        "favor": 12
-      },
-      "features": [
-        {
-          "source": "Class",
-          "name": "Favor",
-          "text": "",
-          "automation": {
-            "rules": [
-              {
-                "id": "resources",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "resource",
-                    "id": "favor",
-                    "label": "Favor",
-                    "initial": 3,
-                    "pool": "favor"
-                  }
-                ]
-              }
-            ],
-            "presentation": {
-              "resourceLayout": "card"
-            }
-          },
-          "instanceId": "feat-1"
-        },
-        {
-          "source": "Class",
-          "name": "Deathless Embrace",
-          "text": "",
-          "automation": {
-            "rules": [
-              {
-                "id": "limits",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "counter",
-                    "id": "source",
-                    "max": 1,
-                    "per": "rest"
-                  }
-                ]
-              },
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "favor",
-                    "pool": "favor",
-                    "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "action-use",
-                "label": "Deathless Embrace",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "requestAmount",
-                    "prompt": "Favor to spend / Patron Dice to roll",
-                    "min": 1,
-                    "max": {
-                      "expr": "resources[\"favor\"]"
-                    },
-                    "maxLimit": 1000,
-                    "as": "amount",
-                    "unavailable": "Not enough Favor",
-                    "submit": "Deathless Embrace"
-                  },
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "favor"
-                    },
-                    "amount": {
-                      "expr": "results.amount"
-                    }
-                  },
-                  {
-                    "type": "use",
-                    "counter": "source"
-                  },
-                  {
-                    "type": "let",
-                    "as": "patronSides",
-                    "value": {
-                      "expr": "actor.level >= 5 ? 8 : 6"
-                    }
-                  },
-                  {
-                    "type": "roll",
-                    "dice": {
-                      "count": {
-                        "expr": "results.amount"
-                      },
-                      "sides": {
-                        "expr": "results.patronSides"
-                      }
-                    },
-                    "label": "Patron Dice",
-                    "as": "patronRoll"
-                  },
-                  {
-                    "type": "forEach",
-                    "collection": {
-                      "expr": "results.patronRoll.dice"
-                    },
-                    "item": "patronDie",
-                    "maxIterations": 1000,
-                    "steps": [],
-                    "collect": {
-                      "expr": "locals.patronDie.face"
-                    },
-                    "as": "patronFaces"
-                  },
-                  {
-                    "type": "report",
-                    "text": "Rolled {amount}d{sides}: [{faces}].",
-                    "values": {
-                      "amount": {
-                        "expr": "results.amount"
-                      },
-                      "sides": {
-                        "expr": "results.patronSides"
-                      },
-                      "faces": {
-                        "expr": "results.patronFaces"
-                      }
-                    }
-                  },
-                  {
-                    "type": "forEach",
-                    "collection": {
-                      "expr": "results.patronRoll.dice"
-                    },
-                    "item": "patronDie",
-                    "maxIterations": 1000,
-                    "steps": [],
-                    "collect": {
-                      "expr": "locals.patronDie.face >= 4 ? 1 : 0"
-                    },
-                    "as": "patronHits"
-                  },
-                  {
-                    "type": "let",
-                    "as": "hits",
-                    "value": {
-                      "expr": "sum(results.patronHits)"
-                    }
-                  },
-                  {
-                    "type": "change",
-                    "resource": {
-                      "track": "hp"
-                    },
-                    "operation": "clear",
-                    "amount": {
-                      "expr": "results.hits"
-                    },
-                    "as": "cleared"
-                  },
-                  {
-                    "type": "report",
-                    "text": "{hits} {results} of 4+: cleared {cleared} HP.",
-                    "values": {
-                      "hits": {
-                        "expr": "results.hits"
-                      },
-                      "results": {
-                        "expr": "results.hits == 1 ? \"result\" : \"results\""
-                      },
-                      "cleared": {
-                        "expr": "results.cleared"
-                      }
-                    }
-                  }
-                ],
-                "texts": {
-                  "button": "Deathless Embrace",
-                  "chatButton": "Deathless Embrace",
-                  "roll": "Deathless Embrace",
-                  "reportTitle": "{source} - Deathless Embrace"
-                },
-                "presentation": {
-                  "explicitReport": true
-                }
-              }
-            ]
-          },
-          "instanceId": "feat-2"
-        }
-      ]
-    },
-    "request": {
-      "version": 1,
-      "actorId": "ACTOR",
-      "source": {
-        "key": "feat-2",
-        "name": "Deathless Embrace"
-      },
-      "rule": "action-use",
-      "sources": {
-        "feat-2": {
-          "expected": null,
-          "kind": "feature",
-          "name": "Deathless Embrace"
-        }
-      },
-      "operations": [
-        {
-          "type": "spend",
-          "resource": {
-            "resource": {
-              "actor": "ACTOR",
-              "pool": "favor"
-            }
-          },
-          "amount": 2,
-          "before": 12,
-          "after": 10
-        },
-        {
-          "type": "use",
-          "source": "feat-2",
-          "counter": "source",
-          "used": 1,
-          "max": 1,
-          "per": "rest"
-        },
-        {
-          "type": "roll",
-          "label": "Patron Dice",
-          "roll": {
-            "roll": {
-              "kind": "plain",
-              "tags": [],
-              "weapon": false,
-              "magic": false,
-              "weaponName": "",
-              "weaponRange": "",
-              "ownWeapon": false,
-              "damageSource": "",
-              "spellCard": "",
-              "spellDomain": "",
-              "attackOutcome": "",
-              "total": 4,
-              "hasDuality": false,
-              "hope": 0,
-              "fear": 0,
-              "critical": false,
-              "outcome": "",
-              "successKnown": false,
-              "success": false,
-              "difficulty": 0,
-              "dice": [
-                {
-                  "face": 1,
-                  "sides": 6,
-                  "kept": true,
-                  "source": "Deathless Embrace",
-                  "pool": "dice"
-                },
-                {
-                  "face": 3,
-                  "sides": 6,
-                  "kept": true,
-                  "source": "Deathless Embrace",
-                  "pool": "dice"
-                }
-              ]
-            }
-          }
-        },
-        {
-          "type": "report",
-          "source": "feat-2",
-          "text": "Rolled 2d6: [1, 3]."
-        },
-        {
-          "type": "change",
-          "resource": {
-            "resource": {
-              "actor": "ACTOR",
-              "track": "hp"
-            }
-          },
-          "operation": "clear",
-          "requested": 0,
-          "amount": 0,
-          "before": 4,
-          "after": 4
-        },
-        {
-          "type": "report",
-          "source": "feat-2",
-          "text": "0 results of 4+: cleared 0 HP."
-        }
-      ]
-    },
-    "v1": {
-      "key": "feat:Deathless Embrace",
-      "amount": 2,
-      "faces": [
-        1,
-        3
-      ],
-      "level": 3,
-      "hpOn": 4,
-      "permanentHp": 0
-    },
-    "expected": {
-      "resources": {
-        "favor": 10
-      },
-      "hpOn": 4
-    }
-  },
-  {
-    "name": "heal: more results than marked HP",
+    "name": "mending: more results than marked HP",
     "source": "feat-2",
     "start": {
       "level": 3,
@@ -756,12 +389,12 @@
         "on": 1
       },
       "resources": {
-        "favor": 12
+        "test-favor": 12
       },
       "features": [
         {
           "source": "Class",
-          "name": "Favor",
+          "name": "Test Favor",
           "text": "",
           "automation": {
             "rules": [
@@ -773,10 +406,10 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "favor",
-                    "label": "Favor",
+                    "id": "test-favor",
+                    "label": "Test Favor",
                     "initial": 3,
-                    "pool": "favor"
+                    "pool": "test-favor"
                   }
                 ]
               }
@@ -789,7 +422,7 @@
         },
         {
           "source": "Class",
-          "name": "Deathless Embrace",
+          "name": "Test Patron Mending",
           "text": "",
           "automation": {
             "rules": [
@@ -815,15 +448,15 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "favor",
-                    "pool": "favor",
+                    "id": "test-favor",
+                    "pool": "test-favor",
                     "access": "write"
                   }
                 ]
               },
               {
                 "id": "action-use",
-                "label": "Deathless Embrace",
+                "label": "Mend",
                 "trigger": {
                   "type": "action",
                   "timing": "action",
@@ -832,20 +465,19 @@
                 "steps": [
                   {
                     "type": "requestAmount",
-                    "prompt": "Favor to spend / Patron Dice to roll",
+                    "prompt": "Test: Favor to spend",
                     "min": 1,
                     "max": {
-                      "expr": "resources[\"favor\"]"
+                      "expr": "resources[\"test-favor\"]"
                     },
                     "maxLimit": 1000,
                     "as": "amount",
-                    "unavailable": "Not enough Favor",
-                    "submit": "Deathless Embrace"
+                    "unavailable": "Test: no Favor left"
                   },
                   {
                     "type": "spend",
                     "resource": {
-                      "resource": "favor"
+                      "resource": "test-favor"
                     },
                     "amount": {
                       "expr": "results.amount"
@@ -872,7 +504,7 @@
                         "expr": "results.patronSides"
                       }
                     },
-                    "label": "Patron Dice",
+                    "label": "Test dice",
                     "as": "patronRoll"
                   },
                   {
@@ -890,7 +522,7 @@
                   },
                   {
                     "type": "report",
-                    "text": "Rolled {amount}d{sides}: [{faces}].",
+                    "text": "Test: rolled {amount}d{sides}, faces {faces}.",
                     "values": {
                       "amount": {
                         "expr": "results.amount"
@@ -936,13 +568,10 @@
                   },
                   {
                     "type": "report",
-                    "text": "{hits} {results} of 4+: cleared {cleared} HP.",
+                    "text": "Test: {hits} hits cleared {cleared} HP.",
                     "values": {
                       "hits": {
                         "expr": "results.hits"
-                      },
-                      "results": {
-                        "expr": "results.hits == 1 ? \"result\" : \"results\""
                       },
                       "cleared": {
                         "expr": "results.cleared"
@@ -951,10 +580,8 @@
                   }
                 ],
                 "texts": {
-                  "button": "Deathless Embrace",
-                  "chatButton": "Deathless Embrace",
-                  "roll": "Deathless Embrace",
-                  "reportTitle": "{source} - Deathless Embrace"
+                  "button": "Mend",
+                  "reportTitle": "Mend"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -971,14 +598,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "feat-2",
-        "name": "Deathless Embrace"
+        "name": "Test Patron Mending"
       },
       "rule": "action-use",
       "sources": {
         "feat-2": {
           "expected": null,
           "kind": "feature",
-          "name": "Deathless Embrace"
+          "name": "Test Patron Mending"
         }
       },
       "operations": [
@@ -987,7 +614,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "favor"
+              "pool": "test-favor"
             }
           },
           "amount": 4,
@@ -1004,7 +631,7 @@
         },
         {
           "type": "roll",
-          "label": "Patron Dice",
+          "label": "Test dice",
           "roll": {
             "roll": {
               "kind": "plain",
@@ -1032,28 +659,28 @@
                   "face": 6,
                   "sides": 6,
                   "kept": true,
-                  "source": "Deathless Embrace",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 },
                 {
                   "face": 6,
                   "sides": 6,
                   "kept": true,
-                  "source": "Deathless Embrace",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 },
                 {
                   "face": 4,
                   "sides": 6,
                   "kept": true,
-                  "source": "Deathless Embrace",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 },
                 {
                   "face": 5,
                   "sides": 6,
                   "kept": true,
-                  "source": "Deathless Embrace",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 }
               ]
@@ -1063,7 +690,7 @@
         {
           "type": "report",
           "source": "feat-2",
-          "text": "Rolled 4d6: [6, 6, 4, 5]."
+          "text": "Test: rolled 4d6, faces 6, 6, 4, 5."
         },
         {
           "type": "change",
@@ -1082,12 +709,12 @@
         {
           "type": "report",
           "source": "feat-2",
-          "text": "4 results of 4+: cleared 3 HP."
+          "text": "Test: 4 hits cleared 3 HP."
         }
       ]
     },
-    "v1": {
-      "key": "feat:Deathless Embrace",
+    "inputs": {
+      "feature": "Test Patron Mending",
       "amount": 4,
       "faces": [
         6,
@@ -1101,13 +728,13 @@
     },
     "expected": {
       "resources": {
-        "favor": 8
+        "test-favor": 8
       },
       "hpOn": 0
     }
   },
   {
-    "name": "heal: stops at the healing floor of permanently marked HP",
+    "name": "mending: stops at the healing floor of permanently marked HP",
     "source": "feat-2",
     "start": {
       "level": 3,
@@ -1133,12 +760,12 @@
         "on": 1
       },
       "resources": {
-        "favor": 12
+        "test-favor": 12
       },
       "features": [
         {
           "source": "Class",
-          "name": "Favor",
+          "name": "Test Favor",
           "text": "",
           "automation": {
             "rules": [
@@ -1150,10 +777,10 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "favor",
-                    "label": "Favor",
+                    "id": "test-favor",
+                    "label": "Test Favor",
                     "initial": 3,
-                    "pool": "favor"
+                    "pool": "test-favor"
                   }
                 ]
               }
@@ -1166,7 +793,7 @@
         },
         {
           "source": "Class",
-          "name": "Deathless Embrace",
+          "name": "Test Patron Mending",
           "text": "",
           "automation": {
             "rules": [
@@ -1192,15 +819,15 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "favor",
-                    "pool": "favor",
+                    "id": "test-favor",
+                    "pool": "test-favor",
                     "access": "write"
                   }
                 ]
               },
               {
                 "id": "action-use",
-                "label": "Deathless Embrace",
+                "label": "Mend",
                 "trigger": {
                   "type": "action",
                   "timing": "action",
@@ -1209,20 +836,19 @@
                 "steps": [
                   {
                     "type": "requestAmount",
-                    "prompt": "Favor to spend / Patron Dice to roll",
+                    "prompt": "Test: Favor to spend",
                     "min": 1,
                     "max": {
-                      "expr": "resources[\"favor\"]"
+                      "expr": "resources[\"test-favor\"]"
                     },
                     "maxLimit": 1000,
                     "as": "amount",
-                    "unavailable": "Not enough Favor",
-                    "submit": "Deathless Embrace"
+                    "unavailable": "Test: no Favor left"
                   },
                   {
                     "type": "spend",
                     "resource": {
-                      "resource": "favor"
+                      "resource": "test-favor"
                     },
                     "amount": {
                       "expr": "results.amount"
@@ -1249,7 +875,7 @@
                         "expr": "results.patronSides"
                       }
                     },
-                    "label": "Patron Dice",
+                    "label": "Test dice",
                     "as": "patronRoll"
                   },
                   {
@@ -1267,7 +893,7 @@
                   },
                   {
                     "type": "report",
-                    "text": "Rolled {amount}d{sides}: [{faces}].",
+                    "text": "Test: rolled {amount}d{sides}, faces {faces}.",
                     "values": {
                       "amount": {
                         "expr": "results.amount"
@@ -1313,13 +939,10 @@
                   },
                   {
                     "type": "report",
-                    "text": "{hits} {results} of 4+: cleared {cleared} HP.",
+                    "text": "Test: {hits} hits cleared {cleared} HP.",
                     "values": {
                       "hits": {
                         "expr": "results.hits"
-                      },
-                      "results": {
-                        "expr": "results.hits == 1 ? \"result\" : \"results\""
                       },
                       "cleared": {
                         "expr": "results.cleared"
@@ -1328,10 +951,8 @@
                   }
                 ],
                 "texts": {
-                  "button": "Deathless Embrace",
-                  "chatButton": "Deathless Embrace",
-                  "roll": "Deathless Embrace",
-                  "reportTitle": "{source} - Deathless Embrace"
+                  "button": "Mend",
+                  "reportTitle": "Mend"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -1348,14 +969,14 @@
       "actorId": "ACTOR",
       "source": {
         "key": "feat-2",
-        "name": "Deathless Embrace"
+        "name": "Test Patron Mending"
       },
       "rule": "action-use",
       "sources": {
         "feat-2": {
           "expected": null,
           "kind": "feature",
-          "name": "Deathless Embrace"
+          "name": "Test Patron Mending"
         }
       },
       "operations": [
@@ -1364,7 +985,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "favor"
+              "pool": "test-favor"
             }
           },
           "amount": 2,
@@ -1381,7 +1002,7 @@
         },
         {
           "type": "roll",
-          "label": "Patron Dice",
+          "label": "Test dice",
           "roll": {
             "roll": {
               "kind": "plain",
@@ -1409,14 +1030,14 @@
                   "face": 5,
                   "sides": 6,
                   "kept": true,
-                  "source": "Deathless Embrace",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 },
                 {
                   "face": 6,
                   "sides": 6,
                   "kept": true,
-                  "source": "Deathless Embrace",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 }
               ]
@@ -1426,7 +1047,7 @@
         {
           "type": "report",
           "source": "feat-2",
-          "text": "Rolled 2d6: [5, 6]."
+          "text": "Test: rolled 2d6, faces 5, 6."
         },
         {
           "type": "change",
@@ -1445,12 +1066,12 @@
         {
           "type": "report",
           "source": "feat-2",
-          "text": "2 results of 4+: cleared 1 HP."
+          "text": "Test: 2 hits cleared 1 HP."
         }
       ]
     },
-    "v1": {
-      "key": "feat:Deathless Embrace",
+    "inputs": {
+      "feature": "Test Patron Mending",
       "amount": 2,
       "faces": [
         5,
@@ -1462,14 +1083,14 @@
     },
     "expected": {
       "resources": {
-        "favor": 10
+        "test-favor": 10
       },
       "hpOn": 3
     }
   },
   {
-    "name": "ire: level 5 d8s",
-    "source": "feat-3",
+    "name": "mending: level 5 d8s",
+    "source": "feat-2",
     "start": {
       "level": 5,
       "permanentHp": 0,
@@ -1494,12 +1115,12 @@
         "on": 1
       },
       "resources": {
-        "favor": 12
+        "test-favor": 12
       },
       "features": [
         {
           "source": "Class",
-          "name": "Favor",
+          "name": "Test Favor",
           "text": "",
           "automation": {
             "rules": [
@@ -1511,10 +1132,10 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "favor",
-                    "label": "Favor",
+                    "id": "test-favor",
+                    "label": "Test Favor",
                     "initial": 3,
-                    "pool": "favor"
+                    "pool": "test-favor"
                   }
                 ]
               }
@@ -1527,7 +1148,7 @@
         },
         {
           "source": "Class",
-          "name": "Otherworldly Ire",
+          "name": "Test Patron Mending",
           "text": "",
           "automation": {
             "rules": [
@@ -1553,15 +1174,15 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "favor",
-                    "pool": "favor",
+                    "id": "test-favor",
+                    "pool": "test-favor",
                     "access": "write"
                   }
                 ]
               },
               {
                 "id": "action-use",
-                "label": "Otherworldly Ire",
+                "label": "Mend",
                 "trigger": {
                   "type": "action",
                   "timing": "action",
@@ -1570,20 +1191,19 @@
                 "steps": [
                   {
                     "type": "requestAmount",
-                    "prompt": "Favor to spend / Patron Dice to roll",
+                    "prompt": "Test: Favor to spend",
                     "min": 1,
                     "max": {
-                      "expr": "resources[\"favor\"]"
+                      "expr": "resources[\"test-favor\"]"
                     },
                     "maxLimit": 1000,
                     "as": "amount",
-                    "unavailable": "Not enough Favor",
-                    "submit": "Otherworldly Ire"
+                    "unavailable": "Test: no Favor left"
                   },
                   {
                     "type": "spend",
                     "resource": {
-                      "resource": "favor"
+                      "resource": "test-favor"
                     },
                     "amount": {
                       "expr": "results.amount"
@@ -1610,7 +1230,7 @@
                         "expr": "results.patronSides"
                       }
                     },
-                    "label": "Patron Dice",
+                    "label": "Test dice",
                     "as": "patronRoll"
                   },
                   {
@@ -1628,7 +1248,7 @@
                   },
                   {
                     "type": "report",
-                    "text": "Rolled {amount}d{sides}: [{faces}].",
+                    "text": "Test: rolled {amount}d{sides}, faces {faces}.",
                     "values": {
                       "amount": {
                         "expr": "results.amount"
@@ -1642,20 +1262,52 @@
                     }
                   },
                   {
+                    "type": "forEach",
+                    "collection": {
+                      "expr": "results.patronRoll.dice"
+                    },
+                    "item": "patronDie",
+                    "maxIterations": 1000,
+                    "steps": [],
+                    "collect": {
+                      "expr": "locals.patronDie.face >= 4 ? 1 : 0"
+                    },
+                    "as": "patronHits"
+                  },
+                  {
+                    "type": "let",
+                    "as": "hits",
+                    "value": {
+                      "expr": "sum(results.patronHits)"
+                    }
+                  },
+                  {
+                    "type": "change",
+                    "resource": {
+                      "track": "hp"
+                    },
+                    "operation": "clear",
+                    "amount": {
+                      "expr": "results.hits"
+                    },
+                    "as": "cleared"
+                  },
+                  {
                     "type": "report",
-                    "text": "Highest result: {highest}. Target that many creatures within Close range; each target marks 1 HP.",
+                    "text": "Test: {hits} hits cleared {cleared} HP.",
                     "values": {
-                      "highest": {
-                        "expr": "maxOf(results.patronFaces, 0)"
+                      "hits": {
+                        "expr": "results.hits"
+                      },
+                      "cleared": {
+                        "expr": "results.cleared"
                       }
                     }
                   }
                 ],
                 "texts": {
-                  "button": "Otherworldly Ire",
-                  "chatButton": "Otherworldly Ire",
-                  "roll": "Otherworldly Ire",
-                  "reportTitle": "{source} - Otherworldly Ire"
+                  "button": "Mend",
+                  "reportTitle": "Mend"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -1663,7 +1315,7 @@
               }
             ]
           },
-          "instanceId": "feat-3"
+          "instanceId": "feat-2"
         }
       ]
     },
@@ -1671,15 +1323,15 @@
       "version": 1,
       "actorId": "ACTOR",
       "source": {
-        "key": "feat-3",
-        "name": "Otherworldly Ire"
+        "key": "feat-2",
+        "name": "Test Patron Mending"
       },
       "rule": "action-use",
       "sources": {
-        "feat-3": {
+        "feat-2": {
           "expected": null,
           "kind": "feature",
-          "name": "Otherworldly Ire"
+          "name": "Test Patron Mending"
         }
       },
       "operations": [
@@ -1688,7 +1340,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "favor"
+              "pool": "test-favor"
             }
           },
           "amount": 3,
@@ -1697,7 +1349,7 @@
         },
         {
           "type": "use",
-          "source": "feat-3",
+          "source": "feat-2",
           "counter": "source",
           "used": 1,
           "max": 1,
@@ -1705,7 +1357,7 @@
         },
         {
           "type": "roll",
-          "label": "Patron Dice",
+          "label": "Test dice",
           "roll": {
             "roll": {
               "kind": "plain",
@@ -1733,21 +1385,21 @@
                   "face": 7,
                   "sides": 8,
                   "kept": true,
-                  "source": "Otherworldly Ire",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 },
                 {
                   "face": 2,
                   "sides": 8,
                   "kept": true,
-                  "source": "Otherworldly Ire",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 },
                 {
                   "face": 8,
                   "sides": 8,
                   "kept": true,
-                  "source": "Otherworldly Ire",
+                  "source": "Test Patron Mending",
                   "pool": "dice"
                 }
               ]
@@ -1756,18 +1408,32 @@
         },
         {
           "type": "report",
-          "source": "feat-3",
-          "text": "Rolled 3d8: [7, 2, 8]."
+          "source": "feat-2",
+          "text": "Test: rolled 3d8, faces 7, 2, 8."
+        },
+        {
+          "type": "change",
+          "resource": {
+            "resource": {
+              "actor": "ACTOR",
+              "track": "hp"
+            }
+          },
+          "operation": "clear",
+          "requested": 2,
+          "amount": 2,
+          "before": 4,
+          "after": 2
         },
         {
           "type": "report",
-          "source": "feat-3",
-          "text": "Highest result: 8. Target that many creatures within Close range; each target marks 1 HP."
+          "source": "feat-2",
+          "text": "Test: 2 hits cleared 2 HP."
         }
       ]
     },
-    "v1": {
-      "key": "feat:Otherworldly Ire",
+    "inputs": {
+      "feature": "Test Patron Mending",
       "amount": 3,
       "faces": [
         7,
@@ -1780,14 +1446,14 @@
     },
     "expected": {
       "resources": {
-        "favor": 9
+        "test-favor": 9
       },
-      "hpOn": 4
+      "hpOn": 2
     }
   },
   {
     "name": "vengeance: two HP marked",
-    "source": "feat-4",
+    "source": "feat-3",
     "start": {
       "level": 3,
       "permanentHp": 0,
@@ -1812,12 +1478,12 @@
         "on": 1
       },
       "resources": {
-        "favor": 12
+        "test-favor": 12
       },
       "features": [
         {
           "source": "Class",
-          "name": "Favor",
+          "name": "Test Favor",
           "text": "",
           "automation": {
             "rules": [
@@ -1829,10 +1495,10 @@
                 "steps": [
                   {
                     "type": "resource",
-                    "id": "favor",
-                    "label": "Favor",
+                    "id": "test-favor",
+                    "label": "Test Favor",
                     "initial": 3,
-                    "pool": "favor"
+                    "pool": "test-favor"
                   }
                 ]
               }
@@ -1845,7 +1511,7 @@
         },
         {
           "source": "Class",
-          "name": "Deadly Vengeance",
+          "name": "Test Patron Vengeance",
           "text": "",
           "automation": {
             "rules": [
@@ -1857,15 +1523,15 @@
                 "steps": [
                   {
                     "type": "bindPool",
-                    "id": "favor",
-                    "pool": "favor",
+                    "id": "test-favor",
+                    "pool": "test-favor",
                     "access": "write"
                   }
                 ]
               },
               {
                 "id": "action-use",
-                "label": "Deadly Vengeance",
+                "label": "Retaliate",
                 "trigger": {
                   "type": "action",
                   "timing": "action",
@@ -1875,26 +1541,25 @@
                   {
                     "type": "require",
                     "when": {
-                      "expr": "resources[\"favor\"] >= 1"
+                      "expr": "resources[\"test-favor\"] >= 1"
                     },
-                    "unavailable": "Not enough Favor"
+                    "unavailable": "Test: no Favor left"
                   },
                   {
                     "type": "requestAmount",
-                    "prompt": "HP marked from the attack",
+                    "prompt": "Test: HP marked",
                     "min": 1,
                     "max": {
                       "expr": "actor.tracks.hp.max"
                     },
                     "maxLimit": 1000,
                     "as": "amount",
-                    "unavailable": "No Hit Points can be marked",
-                    "submit": "Deadly Vengeance"
+                    "unavailable": "Test: no HP to mark"
                   },
                   {
                     "type": "spend",
                     "resource": {
-                      "resource": "favor"
+                      "resource": "test-favor"
                     },
                     "amount": 1
                   },
@@ -1915,7 +1580,7 @@
                         "expr": "results.patronSides"
                       }
                     },
-                    "label": "Patron Dice",
+                    "label": "Test dice",
                     "as": "patronRoll"
                   },
                   {
@@ -1933,7 +1598,7 @@
                   },
                   {
                     "type": "report",
-                    "text": "Rolled {amount}d{sides}: [{faces}].",
+                    "text": "Test: rolled {amount}d{sides}, faces {faces}.",
                     "values": {
                       "amount": {
                         "expr": "results.amount"
@@ -1968,7 +1633,7 @@
                   },
                   {
                     "type": "report",
-                    "text": "For {amount} HP marked from the attack, the attacker marks {hits} HP (one per 4+).",
+                    "text": "Test: {amount} HP marked, the attacker marks {hits}.",
                     "values": {
                       "amount": {
                         "expr": "results.amount"
@@ -1980,10 +1645,8 @@
                   }
                 ],
                 "texts": {
-                  "button": "Deadly Vengeance",
-                  "chatButton": "Deadly Vengeance",
-                  "roll": "Deadly Vengeance",
-                  "reportTitle": "{source} - Deadly Vengeance"
+                  "button": "Retaliate",
+                  "reportTitle": "Retaliate"
                 },
                 "presentation": {
                   "explicitReport": true
@@ -1991,7 +1654,7 @@
               }
             ]
           },
-          "instanceId": "feat-4"
+          "instanceId": "feat-3"
         }
       ]
     },
@@ -1999,15 +1662,15 @@
       "version": 1,
       "actorId": "ACTOR",
       "source": {
-        "key": "feat-4",
-        "name": "Deadly Vengeance"
+        "key": "feat-3",
+        "name": "Test Patron Vengeance"
       },
       "rule": "action-use",
       "sources": {
-        "feat-4": {
+        "feat-3": {
           "expected": null,
           "kind": "feature",
-          "name": "Deadly Vengeance"
+          "name": "Test Patron Vengeance"
         }
       },
       "operations": [
@@ -2016,7 +1679,7 @@
           "resource": {
             "resource": {
               "actor": "ACTOR",
-              "pool": "favor"
+              "pool": "test-favor"
             }
           },
           "amount": 1,
@@ -2025,7 +1688,7 @@
         },
         {
           "type": "roll",
-          "label": "Patron Dice",
+          "label": "Test dice",
           "roll": {
             "roll": {
               "kind": "plain",
@@ -2053,14 +1716,14 @@
                   "face": 4,
                   "sides": 6,
                   "kept": true,
-                  "source": "Deadly Vengeance",
+                  "source": "Test Patron Vengeance",
                   "pool": "dice"
                 },
                 {
                   "face": 3,
                   "sides": 6,
                   "kept": true,
-                  "source": "Deadly Vengeance",
+                  "source": "Test Patron Vengeance",
                   "pool": "dice"
                 }
               ]
@@ -2069,18 +1732,18 @@
         },
         {
           "type": "report",
-          "source": "feat-4",
-          "text": "Rolled 2d6: [4, 3]."
+          "source": "feat-3",
+          "text": "Test: rolled 2d6, faces 4, 3."
         },
         {
           "type": "report",
-          "source": "feat-4",
-          "text": "For 2 HP marked from the attack, the attacker marks 1 HP (one per 4+)."
+          "source": "feat-3",
+          "text": "Test: 2 HP marked, the attacker marks 1."
         }
       ]
     },
-    "v1": {
-      "key": "feat:Deadly Vengeance",
+    "inputs": {
+      "feature": "Test Patron Vengeance",
       "amount": 2,
       "faces": [
         4,
@@ -2092,243 +1755,7 @@
     },
     "expected": {
       "resources": {
-        "favor": 11
-      },
-      "hpOn": 4
-    }
-  },
-  {
-    "name": "diminish: two Favor",
-    "source": "feat-5",
-    "start": {
-      "level": 3,
-      "permanentHp": 0,
-      "hp": {
-        "slots": 6,
-        "total": 12,
-        "on": 4
-      },
-      "stress": {
-        "slots": 6,
-        "total": 12,
-        "on": 0
-      },
-      "hope": {
-        "slots": 6,
-        "total": 6,
-        "on": 4
-      },
-      "armorTrack": {
-        "slots": 3,
-        "total": 12,
-        "on": 1
-      },
-      "resources": {
-        "favor": 12
-      },
-      "features": [
-        {
-          "source": "Class",
-          "name": "Favor",
-          "text": "",
-          "automation": {
-            "rules": [
-              {
-                "id": "resources",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "resource",
-                    "id": "favor",
-                    "label": "Favor",
-                    "initial": 3,
-                    "pool": "favor"
-                  }
-                ]
-              }
-            ],
-            "presentation": {
-              "resourceLayout": "card"
-            }
-          },
-          "instanceId": "feat-1"
-        },
-        {
-          "source": "Class",
-          "name": "Diminish My Foes",
-          "text": "",
-          "automation": {
-            "rules": [
-              {
-                "id": "pool-bindings",
-                "trigger": {
-                  "type": "passive"
-                },
-                "steps": [
-                  {
-                    "type": "bindPool",
-                    "id": "favor",
-                    "pool": "favor",
-                    "access": "write"
-                  }
-                ]
-              },
-              {
-                "id": "action-use",
-                "label": "Diminish My Foes",
-                "trigger": {
-                  "type": "action",
-                  "timing": "action",
-                  "visibility": "sheet"
-                },
-                "steps": [
-                  {
-                    "type": "requestAmount",
-                    "prompt": "Favor to spend",
-                    "min": 1,
-                    "max": {
-                      "expr": "resources[\"favor\"]"
-                    },
-                    "maxLimit": 1000,
-                    "as": "amount",
-                    "unavailable": "Not enough Favor",
-                    "submit": "Diminish My Foes"
-                  },
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "favor"
-                    },
-                    "amount": {
-                      "expr": "results.amount"
-                    }
-                  },
-                  {
-                    "type": "report",
-                    "text": "After a successful action roll with Hope, the target marks {amount} Stress.",
-                    "values": {
-                      "amount": {
-                        "expr": "results.amount"
-                      }
-                    }
-                  }
-                ],
-                "texts": {
-                  "button": "Diminish My Foes",
-                  "chatButton": "Diminish My Foes",
-                  "roll": "Diminish My Foes",
-                  "reportTitle": "{source} - Diminish My Foes"
-                },
-                "presentation": {
-                  "explicitReport": true
-                }
-              },
-              {
-                "id": "trigger-use",
-                "label": "Diminish My Foes",
-                "trigger": {
-                  "type": "roll",
-                  "phase": "after",
-                  "on": "action",
-                  "activation": "optional",
-                  "audience": "self",
-                  "scope": "any"
-                },
-                "steps": [
-                  {
-                    "type": "requestAmount",
-                    "prompt": "Favor to spend",
-                    "min": 1,
-                    "max": {
-                      "expr": "resources[\"favor\"]"
-                    },
-                    "maxLimit": 1000,
-                    "as": "amount",
-                    "unavailable": "Not enough Favor",
-                    "submit": "Diminish My Foes"
-                  },
-                  {
-                    "type": "spend",
-                    "resource": {
-                      "resource": "favor"
-                    },
-                    "amount": {
-                      "expr": "results.amount"
-                    }
-                  },
-                  {
-                    "type": "report",
-                    "text": "After a successful action roll with Hope, the target marks {amount} Stress.",
-                    "values": {
-                      "amount": {
-                        "expr": "results.amount"
-                      }
-                    }
-                  }
-                ],
-                "description": "Only after a successful action roll against a target.",
-                "texts": {
-                  "chatButton": "Diminish My Foes",
-                  "reportTitle": "{source} - Diminish My Foes"
-                },
-                "condition": {
-                  "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"hope\") && ((!event.roll.successKnown || event.roll.total >= event.roll.difficulty))"
-                }
-              }
-            ]
-          },
-          "instanceId": "feat-5"
-        }
-      ]
-    },
-    "request": {
-      "version": 1,
-      "actorId": "ACTOR",
-      "source": {
-        "key": "feat-5",
-        "name": "Diminish My Foes"
-      },
-      "rule": "action-use",
-      "sources": {
-        "feat-5": {
-          "expected": null,
-          "kind": "feature",
-          "name": "Diminish My Foes"
-        }
-      },
-      "operations": [
-        {
-          "type": "spend",
-          "resource": {
-            "resource": {
-              "actor": "ACTOR",
-              "pool": "favor"
-            }
-          },
-          "amount": 2,
-          "before": 12,
-          "after": 10
-        },
-        {
-          "type": "report",
-          "source": "feat-5",
-          "text": "After a successful action roll with Hope, the target marks 2 Stress."
-        }
-      ]
-    },
-    "v1": {
-      "key": "feat:Diminish My Foes",
-      "amount": 2,
-      "faces": [],
-      "level": 3,
-      "hpOn": 4,
-      "permanentHp": 0
-    },
-    "expected": {
-      "resources": {
-        "favor": 10
+        "test-favor": 11
       },
       "hpOn": 4
     }

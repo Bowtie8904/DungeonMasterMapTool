@@ -1,16 +1,16 @@
 {
-  "comment": "The batch the browser builds for the converted Copycat borrowing a level 3 Flight (j3-card-borrowing.test.ts compares the browser's batch with it; CopycatBorrowingV2Test applies it on the host). ACTOR is the borrower, LENDER the lending character, ROW the Copycat card row's instance ID.",
+  "comment": "The batch the browser builds for the test borrowing card (test-borrowing-card) borrowing a level 3 card (card-borrowing.test.ts compares the browser's batch with it; AutomationBatchBorrowCardTest applies it on the host). ACTOR is the borrower, LENDER the lending character, ROW the borrowing card row's instance ID.",
   "request": {
     "version": 1,
     "actorId": "ACTOR",
-    "source": { "key": "ROW", "name": "Copycat" },
+    "source": { "key": "ROW", "name": "Test Borrowing Card" },
     "rule": "action-use",
-    "sources": { "ROW": { "expected": null, "kind": "card", "name": "Copycat" } },
+    "sources": { "ROW": { "expected": null, "kind": "card", "name": "Test Borrowing Card" } },
     "operations": [
-      { "type": "borrowCard", "source": "ROW", "actor": "LENDER", "card": "Flight", "level": 3, "maxLevel": 8 },
+      { "type": "borrowCard", "source": "ROW", "actor": "LENDER", "card": "Test Lent Card", "level": 3, "maxLevel": 8 },
       { "type": "spend", "resource": { "resource": { "actor": "ACTOR", "track": "hope" } }, "amount": 2, "before": 6, "after": 4 },
       { "type": "use", "source": "ROW", "counter": "source", "used": 1, "max": 1, "per": "longRest" },
-      { "type": "report", "source": "ROW", "text": "Copied Flight from Lena; ends on any rest or when that actor vaults the original card." }
+      { "type": "report", "source": "ROW", "text": "Copied Test Lent Card from Lena; ends on any rest or when that actor vaults the original card." }
     ]
   }
 }

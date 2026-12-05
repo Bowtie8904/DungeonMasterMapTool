@@ -95,6 +95,123 @@
           "max": 3,
           "stat": "evasion",
           "value": 2
+         },
+         {
+          "id": "quiet-moment",
+          "name": "Test Quiet Moment",
+          "text": "Once per rest, gain a Hope, or you and the companion each clear a Stress.",
+          "max": 1,
+          "automation": {
+           "rules": [
+            {
+             "id": "limits",
+             "trigger": {
+              "type": "passive"
+             },
+             "steps": [
+              {
+               "type": "counter",
+               "id": "source",
+               "max": 1,
+               "per": "rest"
+              }
+             ]
+            },
+            {
+             "id": "action-hope",
+             "label": "Rest Hope",
+             "trigger": {
+              "type": "action"
+             },
+             "steps": [
+              {
+               "type": "require",
+               "when": {
+                "expr": "companionAvailable()"
+               },
+               "unavailable": "Test: the companion is unavailable"
+              },
+              {
+               "type": "use",
+               "counter": "source"
+              },
+              {
+               "type": "change",
+               "resource": {
+                "track": "hope"
+               },
+               "operation": "gain",
+               "amount": 1
+              }
+             ],
+             "texts": {
+              "button": "Rest Hope",
+              "chatButton": "Rest Hope",
+              "roll": "Rest Hope",
+              "reportTitle": "Rest Hope"
+             }
+            },
+            {
+             "id": "action-stress",
+             "label": "Shared Stress clear",
+             "trigger": {
+              "type": "action"
+             },
+             "steps": [
+              {
+               "type": "require",
+               "when": {
+                "expr": "companionAvailable()"
+               },
+               "unavailable": "Test: the companion is unavailable"
+              },
+              {
+               "type": "use",
+               "counter": "source"
+              },
+              {
+               "type": "change",
+               "resource": {
+                "track": "stress"
+               },
+               "operation": "clear",
+               "amount": 1,
+               "as": "ownerCleared"
+              },
+              {
+               "type": "change",
+               "resource": {
+                "track": "companionStress"
+               },
+               "operation": "clear",
+               "amount": 1,
+               "as": "companionCleared"
+              },
+              {
+               "type": "report",
+               "text": "Test: owner {owner}, companion {companion}",
+               "values": {
+                "owner": {
+                 "expr": "results.ownerCleared"
+                },
+                "companion": {
+                 "expr": "results.companionCleared"
+                }
+               }
+              }
+             ],
+             "texts": {
+              "button": "Shared Stress clear",
+              "chatButton": "Shared Stress clear",
+              "roll": "Shared Stress clear",
+              "reportTitle": "Shared Stress clear"
+             },
+             "presentation": {
+              "explicitReport": true
+             }
+            }
+           ]
+          }
          }
         ],
         "texts": {

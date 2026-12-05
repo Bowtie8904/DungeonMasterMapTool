@@ -214,14 +214,14 @@ class AutomationBatchAfterRollExtrasTest {
 
     @Test
     void theOptionTagOfAContributionIsKeptOnItsBreakdownEntry() {
-        ArrayNode details = (ArrayNode) MAPPER.valueToTree(List.of(Map.of("label", "Hope die"), Map.of("label", "Superior Alconite Crystal"),
-                Map.of("label", "Superior Alconite Crystal")));
+        ArrayNode details = (ArrayNode) MAPPER.valueToTree(List.of(Map.of("label", "Hope die"), Map.of("label", "Test Expending Crystal"),
+                Map.of("label", "Test Expending Crystal")));
         JsonNode contributions = MAPPER.valueToTree(List.of(
-                Map.of("label", "Superior Alconite Crystal", "expression", "1d4", "option", "option:item:Superior Alconite Crystal:crystal"),
-                Map.of("label", "Superior Alconite Crystal", "expression", "1", "option", "not a tag"),
+                Map.of("label", "Test Expending Crystal", "expression", "1d4", "option", "option:item:Test Expending Crystal:crystal"),
+                Map.of("label", "Test Expending Crystal", "expression", "1", "option", "not a tag"),
                 Map.of("label", "Other", "expression", "1d6", "option", "option:item:Other:x")));
         DiceService.tagOptionDetails(details, contributions);
-        assertEquals("option:item:Superior Alconite Crystal:crystal", details.get(1).path("option").asText());
+        assertEquals("option:item:Test Expending Crystal:crystal", details.get(1).path("option").asText());
         assertEquals(false, details.get(0).has("option"));
         assertEquals(false, details.get(2).has("option"));
     }

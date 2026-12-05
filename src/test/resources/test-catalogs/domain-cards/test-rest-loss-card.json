@@ -1,0 +1,115 @@
+{
+ "id": "test-rest-loss-card",
+ "name": "Test Rest Loss Card",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 0,
+ "text": "Gain a surge token and an effect until your next rest. A long rest takes one token; when the effect ends at a rest, mark a Stress and clear the tokens.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-surge",
+      "label": "Test surge tokens",
+      "initial": 0,
+      "pool": "test-surge",
+      "max": 7,
+      "loss": 1
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Surge",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "change",
+      "operation": "gain",
+      "resource": {
+       "resource": "test-surge"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Surge",
+       "name": "Test Surge",
+       "kind": "buff",
+       "duration": "rest",
+       "stacking": "replaceSource",
+       "text": "Lasts until your next rest.",
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "test-surge",
+            "pool": "test-surge",
+            "access": "write"
+           }
+          ]
+         },
+         {
+          "id": "surge-rest",
+          "label": "Test Surge End",
+          "trigger": {
+           "type": "event",
+           "event": "effect.expired"
+          },
+          "condition": {
+           "expr": "event.effect.cause == \"duration\""
+          },
+          "steps": [
+           {
+            "type": "report",
+            "text": "Test text: the effect ends at a rest."
+           },
+           {
+            "type": "change",
+            "resource": {
+             "track": "stress"
+            },
+            "operation": "mark",
+            "amount": 1
+           },
+           {
+            "type": "change",
+            "resource": {
+             "resource": "test-surge"
+            },
+            "operation": "set",
+            "amount": 0
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Surge",
+     "chatButton": "Test Surge",
+     "roll": "Test Surge",
+     "reportTitle": "{source} - Test Surge"
+    }
+   }
+  ]
+ }
+}

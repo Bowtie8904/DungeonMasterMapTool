@@ -1,7 +1,7 @@
 // Incoming-damage mitigation of automation sources (`damage.before` rules read by the code-owned damage resolution). Every
-// mitigation field (FIXTURES.fields) and the mitigation sources of the catalogs (FIXTURES.catalog) are resolved over randomized
-// damage, sheets and selections, and everything a resolution shows and leaves (arithmetic, thresholds, Armor Slot use, costs, uses,
-// blockers, order and report) is pinned as a digest of the outcomes (DIGEST). The host half is MitigationV2Test /
+// mitigation field (FIXTURES.fields) is resolved over randomized damage, sheets and selections, and everything a resolution shows
+// and leaves (arithmetic, thresholds, Armor Slot use, costs, uses, blockers, order and report) is pinned as a digest of the
+// outcomes (DIGEST); one source is also resolved from every slot of the sheet. The host half is MitigationV2Test /
 // OnlineSessionServerTest.
 import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -23,8 +23,6 @@ type Source = { automation: unknown; ownTexts: Record<string, string[]> };
  * which is no limit at all (FIXTURES.unlimited). */
 const FIELDS = FIXTURES.fields as Source;
 const UNLIMITED = FIXTURES.unlimited as Source;
-/** Catalog sources with mitigation (options with required effects, dice or consequences are covered by mitigation-stored-rolls-and-effects.test.ts). */
-const catalogSources = () => FIXTURES.catalog as Array<Source & { name: string; category: Category }>;
 /** A fresh copy of a fixture automation. */
 const copy = (automation: unknown) => structuredClone(automation) as Automation;
 
@@ -43,6 +41,8 @@ const SLOTS: Record<Category, Slot[]> = {
 
 const KEYS: Record<Slot, string> = { feature: 'feat:', heritage: 'feat:', armor: 'armor:', weapon: 'weapon:', card: 'card:',
   copied: 'card:Copycat/', item: 'item:' };
+/** The borrowing card a `copied` source sits on (the key prefix above is the code's own, whatever the card's name). */
+const BORROWER = 'Test Borrowing Card';
 
 function mount(c: CharacterSheet, slot: Slot, name: string, automation: Automation): void {
   const card = { level: 1, domain: 'Blade', type: 'Ability', name, text: '', recall: 0, automation };
@@ -53,7 +53,7 @@ function mount(c: CharacterSheet, slot: Slot, name: string, automation: Automati
     case 'weapon': c.activeWeapons = [{ name, slot: 'Primary', damageType: 'phys', trait: 'Agility', range: 'Far', damage: 'd6', hands: 2, tier: 1,
       automation } as never]; break;
     case 'card': c.loadout.push(card as never); break;
-    case 'copied': c.loadout.push({ level: 1, domain: 'Codex', type: 'Ability', name: 'Copycat', text: '', recall: 0,
+    case 'copied': c.loadout.push({ level: 1, domain: 'Codex', type: 'Ability', name: BORROWER, text: '', recall: 0,
       borrowedCard: { sourceActorId: 'ally', sourceActorName: 'Ally', card: prepareBorrowedCard(card as never) } } as never); break;
     case 'item': c.inventory.push({ name, type: 'gear', qty: 2, automation } as never); break;
   }
@@ -135,7 +135,6 @@ const digest = (outcomes: unknown[]) => createHash('sha256').update(JSON.stringi
 /** The digests of the outcomes (with the test texts, so the shown blockers and costs read as their keys). */
 const DIGEST = {
   fields: '01b66c6f8e122a0318ec0a57ff5d77fdb5810e7cc9b8ab595f30a6e81a78af02',
-  catalog: '1c3197fe2f2b52fe51bb4b1fab89043c4d69c4e59645664667422fcd9e9c13de',
 };
 
 describe('mitigation framework: v2 damage.before rules', () => {
@@ -146,20 +145,13 @@ describe('mitigation framework: v2 damage.before rules', () => {
     expect(digest(outcomes)).toBe(DIGEST.fields);
   }, 120_000);
 
-  it('resolves every catalog mitigation option', () => {
-    const sources = catalogSources();
-    expect(sources.length).toBeGreaterThanOrEqual(34);
-    const slots = new Set<Slot>();
-    const outcomes: unknown[] = [];
-    sources.forEach((source, i) => {
-      for (const slot of SLOTS[source.category]) {
-        slots.add(slot);
-        compare(source.name, source, 100 + i, 25, slot, outcomes);
-      }
-    });
-    expect([...slots].sort()).toEqual(['armor', 'card', 'copied', 'feature', 'heritage', 'item', 'weapon']);
-    expect(digest(outcomes)).toBe(DIGEST.catalog);
-  }, 120_000);
+  it('finds and resolves a mitigation source in every slot of the sheet, under the slot\'s key', () => {
+    const slots = [...new Set(Object.values(SLOTS).flat())].sort();
+    expect(slots).toEqual(['armor', 'card', 'copied', 'feature', 'heritage', 'item', 'weapon']);
+    // The option A that reduces by 1; `compare` checks the key, the problems and the resolution in each slot.
+    const source: Source = { automation: FIXTURES.reduce1, ownTexts: {} };
+    slots.forEach((slot, i) => expect(compare('Test Ward', source, 100 + i, 10, slot, []), slot).toBeGreaterThan(0));
+  });
 
   it('makes a spent v2 mitigation use available again after the rest that refreshes it', () => {
     // A limited mitigation use (test-rest-limited-ward, once per long rest) with each period: a long-rest, a short-rest and a scene

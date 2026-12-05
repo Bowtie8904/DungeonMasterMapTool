@@ -12,7 +12,6 @@ import { endEffects, settleEffects } from '../daggerheart/automation/lifecycle';
 import { runRule, type Operation, type RuntimeSource } from './runtime';
 import type { Automation, Effect } from './schema';
 import { rollOptionViews } from '../daggerheart/automation/surfaces';
-import FIXTURES from '../test-support/fixtures/automation/effect-lifecycle.json';
 
 type Entry = { id: string; name: string; automation?: Automation; features?: Array<{ name: string; automation: Automation }> };
 const catalog = (file: string): Entry[] => testCatalog<{ entries: Entry[] }>(file).entries;
@@ -25,7 +24,15 @@ function sheet(): CharacterSheet {
   return c;
 }
 
-/** A stored effect instance of a frozen effect definition. */
+/** Test effect definitions: one ending on Severe damage, one on two HP marked by one hit, and a chain of required effects. */
+const ENDS_ON_SEVERE = { key: 'Test Glyph', name: 'Test Glyph', kind: 'buff', duration: 'manual', stacking: 'replaceKey',
+  ends: [{ event: 'damage.after', when: { expr: 'event.damage.amount > 0 && event.damage.severity >= 3' } }] };
+const ENDS_ON_TWO_HP = { key: 'Test Two Hit Ward', name: 'Test Two Hit Ward', kind: 'buff', duration: 'manual', stacking: 'replaceKey',
+  ends: [{ event: 'hp.marked', when: { expr: 'event.marked.damage && event.marked.count >= 2' } }] };
+const requiring = (name: string, required?: string) => ({ key: name, name, kind: 'buff', duration: 'manual', stacking: 'replaceKey',
+  ...required && { while: { expr: `hasEffect("${required}")` } } });
+
+/** A stored effect instance of an effect definition. */
 const stored = (effect: unknown, id: string, extra: Record<string, unknown> = {}): ActiveEffect => {
   const { duration, ...definition } = effect as Effect;
   return { ...definition, id, until: duration, ...extra } as unknown as ActiveEffect;
@@ -113,38 +120,38 @@ describe('damage.after and hp.marked end conditions (browser damage application)
     const c2 = sheet();
     c2.loadout = [{ name: glyph.name, domain: 'Blood', level: 1, recall: 0, type: 'Spell', text: '', automation: glyph.automation } as never];
     expect(syncAutomationState(c2)).toBeUndefined();
-    c2.effects.push(stored(FIXTURES.glyphOfHemorrhaging, 'glyph', { source: glyph.name }));
+    c2.effects.push(stored(ENDS_ON_SEVERE, 'glyph', { source: glyph.name }));
     damage(c2, amount);
-    expect(names(c2).includes('Glyph of Hemorrhaging')).toBe(keptGlyph);
+    expect(names(c2).includes('Test Glyph')).toBe(keptGlyph);
   });
 
   it('counts the HP of one hit for endOnMarkedHpCount and reports a negated hit as no damage', () => {
     for (const [hp, kept] of [[3, true], [10, false]] as const) {
       const c2 = sheet();
-      c2.effects.push(stored(FIXTURES.vitalWard, 'ward'));
+      c2.effects.push(stored(ENDS_ON_TWO_HP, 'ward'));
       damage(c2, hp);
-      expect(names(c2).includes('Vital Ward')).toBe(kept);
+      expect(names(c2).includes('Test Two Hit Ward')).toBe(kept);
     }
     const c = sheet();
-    c.effects.push(stored(FIXTURES.glyph, 'glyph'));
+    c.effects.push(stored(ENDS_ON_SEVERE, 'glyph'));
     expect(endEffects(c, { event: 'damage.after', data: { damage: { amount: 0, severity: 0, markedHp: 0, type: 'physical', armorMarked: 0 } } }).ended).toEqual([]);
     expect(endEffects(c, { event: 'damage.after', data: { damage: { amount: 20, severity: 3, markedHp: 3, type: 'physical', armorMarked: 0 } } }).ended)
-      .toEqual([{ id: 'glyph', key: 'Glyph', name: 'Glyph' }]);
+      .toEqual([{ id: 'glyph', key: 'Test Glyph', name: 'Test Glyph' }]);
   });
 
-  it('runs the Brawler stance end conditions: Severe damage or marking the last HP drops the stance', () => {
+  it('runs the end conditions of a stance: Severe damage or marking the last HP drops the stance', () => {
     const stance = () => {
       const c = sheet();
       c.hp = { slots: 6, total: 12, on: 0 };
       const ends = [{ event: 'damage.after', when: { expr: 'event.damage.amount > 0 && event.damage.severity >= 3' } },
         { event: 'hp.marked', when: { expr: 'event.marked.damage && actor.tracks.hp.marked >= actor.tracks.hp.max' } }];
-      c.effects.push({ id: 's', key: 'Reliable', name: 'Reliable', kind: 'buff', until: 'scene', stacking: 'replaceKey', ends } as unknown as ActiveEffect);
+      c.effects.push({ id: 's', key: 'Test Stance', name: 'Test Stance', kind: 'buff', until: 'scene', stacking: 'replaceKey', ends } as unknown as ActiveEffect);
       return c;
     };
     for (const [amount, kept] of [[3, true], [30, false]] as const) {
       const c2 = stance();
       damage(c2, amount);
-      expect(names(c2).includes('Reliable')).toBe(kept);
+      expect(names(c2).includes('Test Stance')).toBe(kept);
     }
     // Marking the last HP ends it too.
     const c2 = stance();
@@ -200,7 +207,7 @@ describe('state settling (token pools, required effects, resource while conditio
   it('ends an effect that requires another when that one ends, in turn', () => {
     // Aura requires Channel and Echo requires Aura: all three stay, then Aura and Echo end with Channel.
     const v2sheet = sheet();
-    v2sheet.effects.push(stored(FIXTURES.channel, 'a'), stored(FIXTURES.aura, 'b'), stored(FIXTURES.echo, 'c'));
+    v2sheet.effects.push(stored(requiring('Channel'), 'a'), stored(requiring('Aura', 'Channel'), 'b'), stored(requiring('Echo', 'Aura'), 'c'));
     syncEffectDependencies(v2sheet);
     expect(names(v2sheet)).toEqual(['Channel', 'Aura', 'Echo']);
     v2sheet.effects = v2sheet.effects.filter(e => e.name !== 'Channel');

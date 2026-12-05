@@ -1,19 +1,20 @@
 [
  {
-  "name": "imbue the Enchanted Talisman",
+  "name": "imbue the token talisman",
   "actor": "pc-1",
   "start": {
    "pc-1": {
-    "name": "Witch",
-    "pronouns": "she/her",
-    "className": "Ranger",
-    "subclass": "Wayfinder",
-    "domains": [
-     "Bone",
-     "Sage"
-    ],
-    "ancestry": "Human",
-    "community": "Wildborne",
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
+    "name": "Caster",
+    "pronouns": "",
+    "className": "",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
     "player": "",
     "level": 3,
     "evasion": 12,
@@ -42,60 +43,62 @@
     "proficiency": {
      "slots": 6,
      "total": 6,
-     "on": 2
+     "on": 1
     },
     "traits": [
      {
       "name": "Agility",
-      "mod": 2,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Strength",
-      "mod": -1,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Finesse",
       "mod": 1,
-      "marked": true
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Instinct",
       "mod": 1,
-      "marked": true,
+      "marked": false,
       "spellcast": true
      },
      {
       "name": "Presence",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Knowledge",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      }
     ],
-    "experiences": [
+    "experiences": [],
+    "features": [],
+    "heritage": [],
+    "activeWeapons": [],
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
+    "inventory": [],
+    "loadout": [
      {
-      "name": "Raised by Wolves",
-      "mod": 2
-     },
-     {
-      "name": "Pathfinder",
-      "mod": 2
-     },
-     {
-      "name": "Fast Learner, always the first to pick up a new trick on the trail",
-      "mod": 2
-     }
-    ],
-    "features": [
-     {
-      "name": "Enchanted Talisman",
-      "text": "Once per rest, you can imbue a small item with your protective essence. ** Spend any number of Hope **to place an equal number of tokens on this card. When the person holding the talisman takes damage, spend a token to reduce the number of Hit Points they mark by one. Clear all tokens from this card when you take a rest.",
-      "source": "Witch: Hedge",
+      "name": "Test Token Talisman",
+      "domain": "Sage",
+      "level": 1,
+      "type": "Spell",
+      "recall": 0,
+      "text": "Once per rest, spend Hope to put that many tokens on this card and create a talisman item. Whoever holds the talisman spends the tokens to mark fewer Hit Points. The talisman ends when its tokens are gone or you rest.",
       "automation": {
        "rules": [
         {
@@ -120,23 +123,23 @@
          "steps": [
           {
            "type": "resource",
-           "id": "enchanted-talisman",
-           "label": "Tokens",
+           "id": "test-talisman-tokens",
+           "label": "Test tokens",
            "initial": 0,
-           "pool": "enchanted-talisman",
+           "pool": "test-talisman-tokens",
            "reset": {
             "per": "rest"
            },
            "cardOnly": true,
            "while": {
-            "expr": "hasEffect(\"Enchanted Talisman source\")"
+            "expr": "hasEffect(\"Test Token Talisman source\")"
            }
           }
          ]
         },
         {
          "id": "action-use",
-         "label": "Imbue talisman",
+         "label": "Test imbue talisman",
          "trigger": {
           "type": "action",
           "timing": "action",
@@ -149,15 +152,15 @@
           },
           {
            "type": "requestAmount",
-           "prompt": "Hope to spend",
+           "prompt": "Test Hope to spend",
            "min": 1,
            "max": {
             "expr": "actor.tracks.hope.current"
            },
            "maxLimit": 1000,
            "as": "amount",
-           "unavailable": "Not enough Hope",
-           "submit": "Imbue talisman"
+           "unavailable": "Test: not enough Hope",
+           "submit": "Test imbue talisman"
           },
           {
            "type": "spend",
@@ -171,7 +174,7 @@
           {
            "type": "change",
            "resource": {
-            "resource": "enchanted-talisman"
+            "resource": "test-talisman-tokens"
            },
            "operation": "set",
            "amount": {
@@ -181,25 +184,25 @@
           {
            "type": "applyEffect",
            "effect": {
-            "key": "Enchanted Talisman source",
-            "name": "Enchanted Talisman source",
+            "key": "Test Token Talisman source",
+            "name": "Test Token Talisman source",
             "kind": "buff",
             "duration": "rest",
             "stacking": "replaceKey",
             "linked": {
              "to": "itemHolder",
              "item": {
-              "name": "Enchanted Talisman",
+              "name": "Test Token Talisman",
               "image": "/item-icons/lorc/gem-pendant.svg",
-              "note": "Imbued with protective essence. The holder can spend tokens to reduce HP marked by one per token. Tokens are tracked on the creator. Expires when the creator rests or its tokens are depleted."
+              "note": "Test talisman: its holder spends the creator's tokens to mark fewer Hit Points."
              },
              "effect": {
-              "key": "Enchanted Talisman benefits",
-              "name": "Enchanted Talisman benefits",
+              "key": "Test Token Talisman benefits",
+              "name": "Test Token Talisman benefits",
               "kind": "buff",
               "duration": "rest",
               "stacking": "replaceKey",
-              "text": "Protective essence from the talisman's creator. Spend tokens from the creator's Enchanted Talisman pool to reduce HP marked by one per token. Expires when the creator rests or this pool is depleted.",
+              "text": "Test benefits: spend the creator's tokens to mark one Hit Point fewer per token.",
               "automation": {
                "rules": [
                 {
@@ -210,26 +213,26 @@
                  "steps": [
                   {
                    "type": "bindPool",
-                   "id": "enchanted-talisman",
-                   "pool": "enchanted-talisman",
+                   "id": "test-talisman-tokens",
+                   "pool": "test-talisman-tokens",
                    "access": "write",
                    "actor": "source",
-                   "label": "Talisman tokens"
+                   "label": "Test talisman tokens"
                   }
                  ]
                 },
                 {
                  "id": "mitigation-protect",
+                 "label": "Test Token Talisman",
                  "trigger": {
                   "type": "event",
                   "event": "damage.before",
                   "activation": "optional"
                  },
-                 "label": "Enchanted Talisman",
                  "steps": [
                   {
                    "type": "requestAmount",
-                   "prompt": "How many to spend",
+                   "prompt": "Test tokens to spend",
                    "min": 1,
                    "max": 20,
                    "as": "quantity",
@@ -239,7 +242,7 @@
                   {
                    "type": "spend",
                    "resource": {
-                    "resource": "enchanted-talisman"
+                    "resource": "test-talisman-tokens"
                    },
                    "amount": 1
                   },
@@ -253,10 +256,9 @@
                    "amount": -1
                   }
                  ],
-                 "description": "Spend this talisman's tokens to reduce HP marked by one per token.",
                  "texts": {
-                  "name": "Enchanted Talisman benefits",
-                  "option": "Enchanted Talisman"
+                  "name": "Test Token Talisman benefits",
+                  "option": "Test Token Talisman"
                  }
                 }
                ]
@@ -264,7 +266,7 @@
              }
             },
             "while": {
-             "expr": "resources[\"enchanted-talisman\"] > 0"
+             "expr": "resources[\"test-talisman-tokens\"] > 0"
             },
             "automation": {
              "rules": [
@@ -276,8 +278,8 @@
                "steps": [
                 {
                  "type": "bindPool",
-                 "id": "enchanted-talisman",
-                 "pool": "enchanted-talisman",
+                 "id": "test-talisman-tokens",
+                 "pool": "test-talisman-tokens",
                  "access": "read"
                 }
                ]
@@ -288,22 +290,19 @@
           },
           {
            "type": "report",
-           "text": "Spent {amount} Hope to create an Enchanted Talisman with {amount} {tokens}.",
+           "text": "Test: imbued a talisman with {amount} tokens.",
            "values": {
             "amount": {
              "expr": "results.amount"
-            },
-            "tokens": {
-             "expr": "results.amount == 1 ? \"token\" : \"tokens\""
             }
            }
           }
          ],
          "texts": {
-          "button": "Imbue talisman",
-          "chatButton": "Imbue talisman",
-          "roll": "Imbue talisman",
-          "reportTitle": "Enchanted Talisman - Imbue talisman"
+          "button": "Test imbue talisman",
+          "chatButton": "Test imbue talisman",
+          "roll": "Test imbue talisman",
+          "reportTitle": "Test imbue talisman"
          },
          "presentation": {
           "explicitReport": true
@@ -311,103 +310,51 @@
         }
        ]
       },
-      "instanceId": "feat-1"
+      "instanceId": "card-1"
      }
     ],
-    "heritage": [],
-    "activeWeapons": [],
-    "carriedWeapons": [
-     {
-      "name": "Dagger",
-      "slot": "Secondary",
-      "damageType": "phys",
-      "trait": "Finesse",
-      "range": "Melee",
-      "damage": "d8+1",
-      "hands": 1,
-      "tier": 1,
-      "instanceId": "weapon-2"
-     },
-     {
-      "name": "Hunting Knife",
-      "slot": "Primary",
-      "damageType": "phys",
-      "trait": "Agility",
-      "range": "Melee",
-      "damage": "d8+2",
-      "hands": 1,
-      "tier": 1,
-      "feature": {
-       "name": "Quick",
-       "text": "Mark Stress to target another creature in range"
-      },
-      "instanceId": "weapon-3"
-     }
-    ],
-    "carriedArmor": [
-     {
-      "name": "Leather Armor",
-      "score": 3,
-      "major": 6,
-      "severe": 13,
-      "tier": 1,
-      "feature": {
-       "name": "Flexible",
-       "text": "+1 to Evasion."
-      },
-      "instanceId": "armor-4"
-     }
-    ],
-    "gold": 12,
-    "inventory": [],
-    "loadout": [],
     "vault": [],
     "description": {
-     "Name": "Mira Ashvale",
-     "Pronouns": "she/her",
-     "Age": "29",
-     "Height": "5'7\"",
-     "Eyes": "Grey",
-     "Hair": "Black, braided",
-     "Skin": "Tanned",
-     "Attire": "Green travel cloak"
+     "Name": "Caster",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
     },
-    "otherDetails": "Scar across the left hand, carries a wolf-tooth charm.",
+    "otherDetails": "",
     "notes": "",
-    "backgroundQuestions": [
-     "",
-     "",
-     ""
-    ],
-    "connections": [
-     "",
-     ""
-    ],
+    "backgroundQuestions": [],
+    "connections": [],
     "resources": {},
     "scars": 0,
     "permanentHp": 0,
-    "nextInstanceId": 5
+    "nextInstanceId": 2
    }
   },
   "request": {
    "version": 1,
    "actorId": "pc-1",
    "source": {
-    "key": "feat-1",
-    "name": "Enchanted Talisman"
+    "key": "card-1",
+    "name": "Test Token Talisman"
    },
    "rule": "action-use",
    "sources": {
-    "feat-1": {
+    "card-1": {
      "expected": null,
-     "kind": "feature",
-     "name": "Enchanted Talisman"
+     "kind": "card",
+     "name": "Test Token Talisman"
     }
    },
    "operations": [
     {
      "type": "use",
-     "source": "feat-1",
+     "source": "card-1",
      "counter": "source",
      "used": 1,
      "max": 1,
@@ -430,7 +377,7 @@
      "resource": {
       "resource": {
        "actor": "pc-1",
-       "pool": "enchanted-talisman"
+       "pool": "test-talisman-tokens"
       }
      },
      "operation": "set",
@@ -443,27 +390,27 @@
      "type": "applyEffect",
      "holder": "pc-1",
      "id": "z1-effect-0",
-     "source": "feat-1",
+     "source": "card-1",
      "effect": {
-      "key": "Enchanted Talisman source",
-      "name": "Enchanted Talisman source",
+      "key": "Test Token Talisman source",
+      "name": "Test Token Talisman source",
       "kind": "buff",
       "duration": "rest",
       "stacking": "replaceKey",
       "linked": {
        "to": "itemHolder",
        "item": {
-        "name": "Enchanted Talisman",
+        "name": "Test Token Talisman",
         "image": "/item-icons/lorc/gem-pendant.svg",
-        "note": "Imbued with protective essence. The holder can spend tokens to reduce HP marked by one per token. Tokens are tracked on the creator. Expires when the creator rests or its tokens are depleted."
+        "note": "Test talisman: its holder spends the creator's tokens to mark fewer Hit Points."
        },
        "effect": {
-        "key": "Enchanted Talisman benefits",
-        "name": "Enchanted Talisman benefits",
+        "key": "Test Token Talisman benefits",
+        "name": "Test Token Talisman benefits",
         "kind": "buff",
         "duration": "rest",
         "stacking": "replaceKey",
-        "text": "Protective essence from the talisman's creator. Spend tokens from the creator's Enchanted Talisman pool to reduce HP marked by one per token. Expires when the creator rests or this pool is depleted.",
+        "text": "Test benefits: spend the creator's tokens to mark one Hit Point fewer per token.",
         "automation": {
          "rules": [
           {
@@ -474,26 +421,26 @@
            "steps": [
             {
              "type": "bindPool",
-             "id": "enchanted-talisman",
-             "pool": "enchanted-talisman",
+             "id": "test-talisman-tokens",
+             "pool": "test-talisman-tokens",
              "access": "write",
              "actor": "source",
-             "label": "Talisman tokens"
+             "label": "Test talisman tokens"
             }
            ]
           },
           {
            "id": "mitigation-protect",
+           "label": "Test Token Talisman",
            "trigger": {
             "type": "event",
             "event": "damage.before",
             "activation": "optional"
            },
-           "label": "Enchanted Talisman",
            "steps": [
             {
              "type": "requestAmount",
-             "prompt": "How many to spend",
+             "prompt": "Test tokens to spend",
              "min": 1,
              "max": 20,
              "as": "quantity",
@@ -503,7 +450,7 @@
             {
              "type": "spend",
              "resource": {
-              "resource": "enchanted-talisman"
+              "resource": "test-talisman-tokens"
              },
              "amount": 1
             },
@@ -517,10 +464,9 @@
              "amount": -1
             }
            ],
-           "description": "Spend this talisman's tokens to reduce HP marked by one per token.",
            "texts": {
-            "name": "Enchanted Talisman benefits",
-            "option": "Enchanted Talisman"
+            "name": "Test Token Talisman benefits",
+            "option": "Test Token Talisman"
            }
           }
          ]
@@ -528,7 +474,7 @@
        }
       },
       "while": {
-       "expr": "resources[\"enchanted-talisman\"] > 0"
+       "expr": "resources[\"test-talisman-tokens\"] > 0"
       },
       "automation": {
        "rules": [
@@ -540,8 +486,8 @@
          "steps": [
           {
            "type": "bindPool",
-           "id": "enchanted-talisman",
-           "pool": "enchanted-talisman",
+           "id": "test-talisman-tokens",
+           "pool": "test-talisman-tokens",
            "access": "read"
           }
          ]
@@ -553,27 +499,28 @@
     },
     {
      "type": "report",
-     "source": "feat-1",
-     "text": "Spent 3 Hope to create an Enchanted Talisman with 3 tokens."
+     "source": "card-1",
+     "text": "Test: imbued a talisman with 3 tokens."
     }
    ]
   }
  },
  {
-  "name": "cast Lifeblood Talisman",
+  "name": "cast the life talisman",
   "actor": "pc-1",
   "start": {
    "pc-1": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
     "name": "Caster",
-    "pronouns": "she/her",
-    "className": "Ranger",
-    "subclass": "Wayfinder",
-    "domains": [
-     "Bone",
-     "Sage"
-    ],
-    "ancestry": "Human",
-    "community": "Wildborne",
+    "pronouns": "",
+    "className": "",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
     "player": "",
     "level": 3,
     "evasion": 12,
@@ -602,115 +549,67 @@
     "proficiency": {
      "slots": 6,
      "total": 6,
-     "on": 2
+     "on": 1
     },
     "traits": [
      {
       "name": "Agility",
-      "mod": 2,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Strength",
-      "mod": -1,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Finesse",
       "mod": 1,
-      "marked": true
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Instinct",
       "mod": 1,
-      "marked": true,
+      "marked": false,
       "spellcast": true
      },
      {
       "name": "Presence",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Knowledge",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      }
     ],
-    "experiences": [
-     {
-      "name": "Raised by Wolves",
-      "mod": 2
-     },
-     {
-      "name": "Pathfinder",
-      "mod": 2
-     },
-     {
-      "name": "Fast Learner, always the first to pick up a new trick on the trail",
-      "mod": 2
-     }
-    ],
+    "experiences": [],
     "features": [],
     "heritage": [],
     "activeWeapons": [],
-    "carriedWeapons": [
-     {
-      "name": "Dagger",
-      "slot": "Secondary",
-      "damageType": "phys",
-      "trait": "Finesse",
-      "range": "Melee",
-      "damage": "d8+1",
-      "hands": 1,
-      "tier": 1,
-      "instanceId": "weapon-2"
-     },
-     {
-      "name": "Hunting Knife",
-      "slot": "Primary",
-      "damageType": "phys",
-      "trait": "Agility",
-      "range": "Melee",
-      "damage": "d8+2",
-      "hands": 1,
-      "tier": 1,
-      "feature": {
-       "name": "Quick",
-       "text": "Mark Stress to target another creature in range"
-      },
-      "instanceId": "weapon-3"
-     }
-    ],
-    "carriedArmor": [
-     {
-      "name": "Leather Armor",
-      "score": 3,
-      "major": 6,
-      "severe": 13,
-      "tier": 1,
-      "feature": {
-       "name": "Flexible",
-       "text": "+1 to Evasion."
-      },
-      "instanceId": "armor-4"
-     }
-    ],
-    "gold": 12,
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
     "inventory": [],
     "loadout": [
      {
-      "name": "Lifeblood Talisman",
+      "name": "Test Life Talisman",
       "domain": "Blood",
       "level": 1,
       "type": "Spell",
       "recall": 0,
-      "text": "**Mark a Hit Point** to conjure a talisman infused with your life essence. The talisman appears in your hand, and whoever carries the talisman gains its benefit: Whenever the talisman’s bearer marks 2 or more Hit Points, they can **spend a Hope** to reduce the number of Hit Points marked by 1. The talisman disappears if you have no Hit Points marked or you use this spell again.",
+      "text": "Mark a Hit Point to create a talisman item. Whoever holds it can spend a Hope to mark one Hit Point fewer when marking 2 or more. The talisman ends when you have no marked Hit Points or cast this again.",
       "automation": {
        "rules": [
         {
          "id": "action-use",
-         "label": "Lifeblood Talisman",
+         "label": "Test Life Talisman",
          "trigger": {
           "type": "action",
           "timing": "action",
@@ -727,35 +626,35 @@
           {
            "type": "applyEffect",
            "effect": {
-            "key": "Lifeblood Talisman source",
-            "name": "Lifeblood Talisman source",
+            "key": "Test Life Talisman source",
+            "name": "Test Life Talisman source",
             "kind": "buff",
             "duration": "manual",
             "stacking": "replaceKey",
             "linked": {
              "to": "itemHolder",
              "item": {
-              "name": "Lifeblood Talisman",
+              "name": "Test Life Talisman",
               "image": "/item-icons/lorc/gem-pendant.svg",
-              "note": "Enchanted with the caster's life essence. When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Disappears when the caster has no marked HP or casts this spell again."
+              "note": "Test talisman: its holder spends a Hope to mark one Hit Point fewer."
              },
              "effect": {
-              "key": "Lifeblood Talisman benefits",
-              "name": "Lifeblood Talisman benefits",
+              "key": "Test Life Talisman benefits",
+              "name": "Test Life Talisman benefits",
               "kind": "buff",
               "duration": "manual",
               "stacking": "replaceKey",
-              "text": "When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Ends when the caster has no marked HP or casts Lifeblood Talisman again.",
+              "text": "Test benefits: when marking 2 or more Hit Points, spend a Hope to mark one fewer.",
               "automation": {
                "rules": [
                 {
                  "id": "mitigation-protect",
+                 "label": "Test Life Talisman",
                  "trigger": {
                   "type": "event",
                   "event": "damage.before",
                   "activation": "optional"
                  },
-                 "label": "Lifeblood Talisman",
                  "steps": [
                   {
                    "type": "spend",
@@ -776,8 +675,8 @@
                   }
                  ],
                  "texts": {
-                  "name": "Lifeblood Talisman benefits",
-                  "option": "Lifeblood Talisman"
+                  "name": "Test Life Talisman benefits",
+                  "option": "Test Life Talisman"
                  }
                 }
                ]
@@ -791,14 +690,14 @@
           },
           {
            "type": "report",
-           "text": "Created a Lifeblood Talisman. Give it from Loot to transfer its protection."
+           "text": "Test: created a life talisman."
           }
          ],
          "texts": {
-          "button": "Lifeblood Talisman",
-          "chatButton": "Lifeblood Talisman",
-          "roll": "Lifeblood Talisman",
-          "reportTitle": "Lifeblood Talisman"
+          "button": "Test Life Talisman",
+          "chatButton": "Test Life Talisman",
+          "roll": "Test Life Talisman",
+          "reportTitle": "Test Life Talisman"
          },
          "presentation": {
           "explicitReport": true
@@ -811,30 +710,25 @@
     ],
     "vault": [],
     "description": {
-     "Name": "Mira Ashvale",
-     "Pronouns": "she/her",
-     "Age": "29",
-     "Height": "5'7\"",
-     "Eyes": "Grey",
-     "Hair": "Black, braided",
-     "Skin": "Tanned",
-     "Attire": "Green travel cloak"
+     "Name": "Caster",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
     },
-    "otherDetails": "Scar across the left hand, carries a wolf-tooth charm.",
+    "otherDetails": "",
     "notes": "",
-    "backgroundQuestions": [
-     "",
-     "",
-     ""
-    ],
-    "connections": [
-     "",
-     ""
-    ],
+    "backgroundQuestions": [],
+    "connections": [],
     "resources": {},
     "scars": 0,
     "permanentHp": 0,
-    "nextInstanceId": 5
+    "nextInstanceId": 2
    }
   },
   "request": {
@@ -842,14 +736,14 @@
    "actorId": "pc-1",
    "source": {
     "key": "card-1",
-    "name": "Lifeblood Talisman"
+    "name": "Test Life Talisman"
    },
    "rule": "action-use",
    "sources": {
     "card-1": {
      "expected": null,
      "kind": "card",
-     "name": "Lifeblood Talisman"
+     "name": "Test Life Talisman"
     }
    },
    "operations": [
@@ -868,38 +762,38 @@
     {
      "type": "applyEffect",
      "holder": "pc-1",
-     "id": "lifeblood-1-0",
+     "id": "life-1-0",
      "source": "card-1",
      "effect": {
-      "key": "Lifeblood Talisman source",
-      "name": "Lifeblood Talisman source",
+      "key": "Test Life Talisman source",
+      "name": "Test Life Talisman source",
       "kind": "buff",
       "duration": "manual",
       "stacking": "replaceKey",
       "linked": {
        "to": "itemHolder",
        "item": {
-        "name": "Lifeblood Talisman",
+        "name": "Test Life Talisman",
         "image": "/item-icons/lorc/gem-pendant.svg",
-        "note": "Enchanted with the caster's life essence. When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Disappears when the caster has no marked HP or casts this spell again."
+        "note": "Test talisman: its holder spends a Hope to mark one Hit Point fewer."
        },
        "effect": {
-        "key": "Lifeblood Talisman benefits",
-        "name": "Lifeblood Talisman benefits",
+        "key": "Test Life Talisman benefits",
+        "name": "Test Life Talisman benefits",
         "kind": "buff",
         "duration": "manual",
         "stacking": "replaceKey",
-        "text": "When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Ends when the caster has no marked HP or casts Lifeblood Talisman again.",
+        "text": "Test benefits: when marking 2 or more Hit Points, spend a Hope to mark one fewer.",
         "automation": {
          "rules": [
           {
            "id": "mitigation-protect",
+           "label": "Test Life Talisman",
            "trigger": {
             "type": "event",
             "event": "damage.before",
             "activation": "optional"
            },
-           "label": "Lifeblood Talisman",
            "steps": [
             {
              "type": "spend",
@@ -920,8 +814,8 @@
             }
            ],
            "texts": {
-            "name": "Lifeblood Talisman benefits",
-            "option": "Lifeblood Talisman"
+            "name": "Test Life Talisman benefits",
+            "option": "Test Life Talisman"
            }
           }
          ]
@@ -937,27 +831,27 @@
     {
      "type": "report",
      "source": "card-1",
-     "text": "Created a Lifeblood Talisman. Give it from Loot to transfer its protection."
+     "text": "Test: created a life talisman."
     }
    ]
   }
  },
  {
-  "name": "recast Lifeblood Talisman",
+  "name": "recast the life talisman",
   "actor": "pc-1",
   "request": {
    "version": 1,
    "actorId": "pc-1",
    "source": {
     "key": "card-1",
-    "name": "Lifeblood Talisman"
+    "name": "Test Life Talisman"
    },
    "rule": "action-use",
    "sources": {
     "card-1": {
      "expected": null,
      "kind": "card",
-     "name": "Lifeblood Talisman"
+     "name": "Test Life Talisman"
     }
    },
    "operations": [
@@ -976,45 +870,45 @@
     {
      "type": "removeEffect",
      "holder": "pc-1",
-     "id": "lifeblood-1-0",
-     "key": "Lifeblood Talisman source",
+     "id": "life-1-0",
+     "key": "Test Life Talisman source",
      "reason": "replaced"
     },
     {
      "type": "applyEffect",
      "holder": "pc-1",
-     "id": "lifeblood-2-0",
+     "id": "life-2-0",
      "source": "card-1",
      "effect": {
-      "key": "Lifeblood Talisman source",
-      "name": "Lifeblood Talisman source",
+      "key": "Test Life Talisman source",
+      "name": "Test Life Talisman source",
       "kind": "buff",
       "duration": "manual",
       "stacking": "replaceKey",
       "linked": {
        "to": "itemHolder",
        "item": {
-        "name": "Lifeblood Talisman",
+        "name": "Test Life Talisman",
         "image": "/item-icons/lorc/gem-pendant.svg",
-        "note": "Enchanted with the caster's life essence. When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Disappears when the caster has no marked HP or casts this spell again."
+        "note": "Test talisman: its holder spends a Hope to mark one Hit Point fewer."
        },
        "effect": {
-        "key": "Lifeblood Talisman benefits",
-        "name": "Lifeblood Talisman benefits",
+        "key": "Test Life Talisman benefits",
+        "name": "Test Life Talisman benefits",
         "kind": "buff",
         "duration": "manual",
         "stacking": "replaceKey",
-        "text": "When marking 2 or more HP, spend 1 Hope to mark 1 fewer. Ends when the caster has no marked HP or casts Lifeblood Talisman again.",
+        "text": "Test benefits: when marking 2 or more Hit Points, spend a Hope to mark one fewer.",
         "automation": {
          "rules": [
           {
            "id": "mitigation-protect",
+           "label": "Test Life Talisman",
            "trigger": {
             "type": "event",
             "event": "damage.before",
             "activation": "optional"
            },
-           "label": "Lifeblood Talisman",
            "steps": [
             {
              "type": "spend",
@@ -1035,8 +929,8 @@
             }
            ],
            "texts": {
-            "name": "Lifeblood Talisman benefits",
-            "option": "Lifeblood Talisman"
+            "name": "Test Life Talisman benefits",
+            "option": "Test Life Talisman"
            }
           }
          ]
@@ -1052,7 +946,7 @@
     {
      "type": "report",
      "source": "card-1",
-     "text": "Created a Lifeblood Talisman. Give it from Loot to transfer its protection."
+     "text": "Test: created a life talisman."
     }
    ]
   }
@@ -1062,16 +956,17 @@
   "actor": "pc-2",
   "start": {
    "pc-1": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
     "name": "Caster",
-    "pronouns": "she/her",
-    "className": "Ranger",
-    "subclass": "Wayfinder",
-    "domains": [
-     "Bone",
-     "Sage"
-    ],
-    "ancestry": "Human",
-    "community": "Wildborne",
+    "pronouns": "",
+    "className": "",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
     "player": "",
     "level": 3,
     "evasion": 12,
@@ -1100,110 +995,62 @@
     "proficiency": {
      "slots": 6,
      "total": 6,
-     "on": 2
+     "on": 1
     },
     "traits": [
      {
       "name": "Agility",
-      "mod": 2,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Strength",
-      "mod": -1,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Finesse",
       "mod": 1,
-      "marked": true
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Instinct",
       "mod": 1,
-      "marked": true,
+      "marked": false,
       "spellcast": true
      },
      {
       "name": "Presence",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Knowledge",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      }
     ],
-    "experiences": [
-     {
-      "name": "Raised by Wolves",
-      "mod": 2
-     },
-     {
-      "name": "Pathfinder",
-      "mod": 2
-     },
-     {
-      "name": "Fast Learner, always the first to pick up a new trick on the trail",
-      "mod": 2
-     }
-    ],
+    "experiences": [],
     "features": [],
     "heritage": [],
     "activeWeapons": [],
-    "carriedWeapons": [
-     {
-      "name": "Dagger",
-      "slot": "Secondary",
-      "damageType": "phys",
-      "trait": "Finesse",
-      "range": "Melee",
-      "damage": "d8+1",
-      "hands": 1,
-      "tier": 1,
-      "instanceId": "weapon-2"
-     },
-     {
-      "name": "Hunting Knife",
-      "slot": "Primary",
-      "damageType": "phys",
-      "trait": "Agility",
-      "range": "Melee",
-      "damage": "d8+2",
-      "hands": 1,
-      "tier": 1,
-      "feature": {
-       "name": "Quick",
-       "text": "Mark Stress to target another creature in range"
-      },
-      "instanceId": "weapon-3"
-     }
-    ],
-    "carriedArmor": [
-     {
-      "name": "Leather Armor",
-      "score": 3,
-      "major": 6,
-      "severe": 13,
-      "tier": 1,
-      "feature": {
-       "name": "Flexible",
-       "text": "+1 to Evasion."
-      },
-      "instanceId": "armor-4"
-     }
-    ],
-    "gold": 12,
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
     "inventory": [],
     "loadout": [
      {
-      "name": "Forest Sprites",
+      "name": "Test Sprite Swarm",
       "domain": "Sage",
       "level": 8,
       "type": "Spell",
       "recall": 2,
-      "text": "Make a **Spellcast Roll (13)**. On a success, **spend any number of Hope** to create an equal number of small forest sprites who appear at points you choose within Far range, providing the following benefits:\n\n- Your allies gain a +3 bonus to attack rolls against adversaries within Melee range of a sprite.\n- An ally who marks an Armor Slot while within Melee range of a sprite can mark an additional Armor Slot.\nA sprite vanishes after granting a benefit or taking any damage.",
+      "text": "After a successful Spellcast Roll, spend Hope to summon that many sprites shared by the party: an ally spends one for +3 to an attack or to mark an additional Armor Slot.",
       "automation": {
        "rules": [
         {
@@ -1214,42 +1061,45 @@
          "steps": [
           {
            "type": "resource",
-           "id": "sprites",
-           "label": "Forest Sprites tokens",
+           "id": "test-sprites",
+           "label": "Test sprites",
            "initial": 0,
-           "pool": "sprites"
+           "pool": "test-sprites"
           }
          ]
         },
         {
          "id": "trigger-summon",
-         "label": "Summon Forest Sprites",
+         "label": "Test summon sprites",
          "trigger": {
           "type": "roll",
           "phase": "after",
-          "on": "source:card:Forest Sprites",
+          "on": "source:card:Test Sprite Swarm",
           "activation": "optional",
           "audience": "self",
           "scope": "any"
+         },
+         "condition": {
+          "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
          },
          "steps": [
           {
            "type": "require",
            "when": {
-            "expr": "(actor.tracks.hope.current) >= 1"
+            "expr": "actor.tracks.hope.current >= 1"
            },
-           "unavailable": "Not enough Hope"
+           "unavailable": "Test: not enough Hope"
           },
           {
            "type": "requestAmount",
-           "prompt": "Hope to spend",
+           "prompt": "Test Hope to spend",
            "min": 1,
            "max": {
             "expr": "actor.tracks.hope.current"
            },
            "maxLimit": 1000,
            "as": "amount",
-           "unavailable": "Not enough Hope"
+           "unavailable": "Test: not enough Hope"
           },
           {
            "type": "spend",
@@ -1261,18 +1111,9 @@
            }
           },
           {
-           "type": "report",
-           "text": "Selected {amount} Hope.",
-           "values": {
-            "amount": {
-             "expr": "results.amount"
-            }
-           }
-          },
-          {
            "type": "change",
            "resource": {
-            "resource": "sprites"
+            "resource": "test-sprites"
            },
            "operation": "clear",
            "amount": "all"
@@ -1280,7 +1121,7 @@
           {
            "type": "change",
            "resource": {
-            "resource": "sprites"
+            "resource": "test-sprites"
            },
            "operation": "gain",
            "amount": {
@@ -1290,20 +1131,21 @@
           {
            "type": "applyEffect",
            "effect": {
-            "key": "Forest Sprites source",
-            "name": "Forest Sprites source",
+            "key": "Test Sprite Swarm source",
+            "name": "Test Sprite Swarm source",
             "kind": "buff",
             "duration": "manual",
             "stacking": "replaceKey",
+            "text": "Test: the party shares the sprites.",
             "linked": {
              "to": "party",
              "effect": {
-              "key": "Forest Sprites benefits",
-              "name": "Forest Sprites benefits",
+              "key": "Test Sprite Swarm benefits",
+              "name": "Test Sprite Swarm benefits",
               "kind": "buff",
               "duration": "manual",
               "stacking": "replaceKey",
-              "text": "Use within Melee range of a sprite. Each benefit consumes one sprite shared by the party.",
+              "text": "Test benefits: each benefit spends one shared sprite.",
               "automation": {
                "rules": [
                 {
@@ -1314,17 +1156,17 @@
                  "steps": [
                   {
                    "type": "bindPool",
-                   "id": "sprites",
-                   "pool": "sprites",
+                   "id": "test-sprites",
+                   "pool": "test-sprites",
                    "access": "write",
                    "actor": "source",
-                   "label": "Forest Sprites tokens"
+                   "label": "Test sprites"
                   }
                  ]
                 },
                 {
                  "id": "option-sprite-attack",
-                 "label": "Forest Sprite nearby",
+                 "label": "Test sprite attack",
                  "trigger": {
                   "type": "roll",
                   "phase": "before",
@@ -1341,7 +1183,7 @@
                   {
                    "type": "spend",
                    "resource": {
-                    "resource": "sprites"
+                    "resource": "test-sprites"
                    },
                    "amount": 1
                   }
@@ -1351,24 +1193,24 @@
                   "optionId": "sprite-attack"
                  },
                  "texts": {
-                  "name": "Forest Sprites benefits",
-                  "option": "Forest Sprite nearby",
-                  "applied": "Forest Sprites benefits - Forest Sprite nearby"
+                  "name": "Test Sprite Swarm benefits",
+                  "option": "Test sprite attack",
+                  "applied": "Test Sprite Swarm benefits - Test sprite attack"
                  }
                 },
                 {
                  "id": "mitigation-sprite-armor",
+                 "label": "Test sprite armor",
                  "trigger": {
                   "type": "event",
                   "event": "damage.before",
                   "activation": "optional"
                  },
-                 "label": "Forest Sprite: additional Armor Slot",
                  "steps": [
                   {
                    "type": "spend",
                    "resource": {
-                    "resource": "sprites"
+                    "resource": "test-sprites"
                    },
                    "amount": 1
                   },
@@ -1383,17 +1225,16 @@
                   }
                  ],
                  "texts": {
-                  "name": "Forest Sprites benefits",
-                  "option": "Forest Sprite: additional Armor Slot"
+                  "name": "Test Sprite Swarm benefits",
+                  "option": "Test sprite armor"
                  }
                 }
                ]
               }
              }
             },
-            "text": "Use only within Melee range of a sprite. Each attack bonus or additional Armor Slot consumes one shared sprite.",
             "while": {
-             "expr": "resources[\"sprites\"] > 0"
+             "expr": "resources[\"test-sprites\"] > 0"
             },
             "automation": {
              "rules": [
@@ -1405,8 +1246,8 @@
                "steps": [
                 {
                  "type": "bindPool",
-                 "id": "sprites",
-                 "pool": "sprites",
+                 "id": "test-sprites",
+                 "pool": "test-sprites",
                  "access": "read"
                 }
                ]
@@ -1416,12 +1257,9 @@
            }
           }
          ],
-         "condition": {
-          "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
-         },
          "texts": {
-          "chatButton": "Summon Forest Sprites",
-          "reportTitle": "Forest Sprites - Summon Forest Sprites"
+          "chatButton": "Test summon sprites",
+          "reportTitle": "Test summon sprites"
          }
         }
        ],
@@ -1434,54 +1272,50 @@
     ],
     "vault": [],
     "description": {
-     "Name": "Mira Ashvale",
-     "Pronouns": "she/her",
-     "Age": "29",
-     "Height": "5'7\"",
-     "Eyes": "Grey",
-     "Hair": "Black, braided",
-     "Skin": "Tanned",
-     "Attire": "Green travel cloak"
+     "Name": "Caster",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
     },
-    "otherDetails": "Scar across the left hand, carries a wolf-tooth charm.",
+    "otherDetails": "",
     "notes": "",
-    "backgroundQuestions": [
-     "",
-     "",
-     ""
-    ],
-    "connections": [
-     "",
-     ""
-    ],
+    "backgroundQuestions": [],
+    "connections": [],
     "resources": {
-     "sprites": 2
+     "test-sprites": 2
     },
     "scars": 0,
     "permanentHp": 0,
-    "nextInstanceId": 5
+    "nextInstanceId": 2
    },
    "pc-2": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
     "name": "Holder",
-    "pronouns": "she/her",
-    "className": "Ranger",
-    "subclass": "Wayfinder",
-    "domains": [
-     "Bone",
-     "Sage"
-    ],
-    "ancestry": "Human",
-    "community": "Wildborne",
+    "pronouns": "",
+    "className": "",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
     "player": "",
     "level": 3,
     "evasion": 12,
     "effects": [
      {
-      "key": "Forest Sprites benefits",
-      "name": "Forest Sprites benefits",
+      "key": "Test Sprite Swarm benefits",
+      "name": "Test Sprite Swarm benefits",
       "kind": "buff",
       "stacking": "replaceKey",
-      "text": "Use within Melee range of a sprite. Each benefit consumes one sprite shared by the party.",
+      "text": "Test benefits: each benefit spends one shared sprite.",
       "automation": {
        "rules": [
         {
@@ -1492,17 +1326,17 @@
          "steps": [
           {
            "type": "bindPool",
-           "id": "sprites",
-           "pool": "sprites",
+           "id": "test-sprites",
+           "pool": "test-sprites",
            "access": "write",
            "actor": "source",
-           "label": "Forest Sprites tokens"
+           "label": "Test sprites"
           }
          ]
         },
         {
          "id": "option-sprite-attack",
-         "label": "Forest Sprite nearby",
+         "label": "Test sprite attack",
          "trigger": {
           "type": "roll",
           "phase": "before",
@@ -1519,7 +1353,7 @@
           {
            "type": "spend",
            "resource": {
-            "resource": "sprites"
+            "resource": "test-sprites"
            },
            "amount": 1
           }
@@ -1529,24 +1363,24 @@
           "optionId": "sprite-attack"
          },
          "texts": {
-          "name": "Forest Sprites benefits",
-          "option": "Forest Sprite nearby",
-          "applied": "Forest Sprites benefits - Forest Sprite nearby"
+          "name": "Test Sprite Swarm benefits",
+          "option": "Test sprite attack",
+          "applied": "Test Sprite Swarm benefits - Test sprite attack"
          }
         },
         {
          "id": "mitigation-sprite-armor",
+         "label": "Test sprite armor",
          "trigger": {
           "type": "event",
           "event": "damage.before",
           "activation": "optional"
          },
-         "label": "Forest Sprite: additional Armor Slot",
          "steps": [
           {
            "type": "spend",
            "resource": {
-            "resource": "sprites"
+            "resource": "test-sprites"
            },
            "amount": 1
           },
@@ -1561,15 +1395,15 @@
           }
          ],
          "texts": {
-          "name": "Forest Sprites benefits",
-          "option": "Forest Sprite: additional Armor Slot"
+          "name": "Test Sprite Swarm benefits",
+          "option": "Test sprite armor"
          }
         }
        ]
       },
       "id": "linked-pc-1:sprites-grant",
       "until": "manual",
-      "source": "Forest Sprites",
+      "source": "Test Sprite Swarm",
       "sourceActorId": "pc-1",
       "sourceKey": "card-1",
       "params": {},
@@ -1600,131 +1434,77 @@
     "proficiency": {
      "slots": 6,
      "total": 6,
-     "on": 2
+     "on": 1
     },
     "traits": [
      {
       "name": "Agility",
-      "mod": 2,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Strength",
-      "mod": -1,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Finesse",
       "mod": 1,
-      "marked": true
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Instinct",
       "mod": 1,
-      "marked": true,
+      "marked": false,
       "spellcast": true
      },
      {
       "name": "Presence",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Knowledge",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      }
     ],
-    "experiences": [
-     {
-      "name": "Raised by Wolves",
-      "mod": 2
-     },
-     {
-      "name": "Pathfinder",
-      "mod": 2
-     },
-     {
-      "name": "Fast Learner, always the first to pick up a new trick on the trail",
-      "mod": 2
-     }
-    ],
+    "experiences": [],
     "features": [],
     "heritage": [],
     "activeWeapons": [],
-    "carriedWeapons": [
-     {
-      "name": "Dagger",
-      "slot": "Secondary",
-      "damageType": "phys",
-      "trait": "Finesse",
-      "range": "Melee",
-      "damage": "d8+1",
-      "hands": 1,
-      "tier": 1,
-      "instanceId": "weapon-1"
-     },
-     {
-      "name": "Hunting Knife",
-      "slot": "Primary",
-      "damageType": "phys",
-      "trait": "Agility",
-      "range": "Melee",
-      "damage": "d8+2",
-      "hands": 1,
-      "tier": 1,
-      "feature": {
-       "name": "Quick",
-       "text": "Mark Stress to target another creature in range"
-      },
-      "instanceId": "weapon-2"
-     }
-    ],
-    "carriedArmor": [
-     {
-      "name": "Leather Armor",
-      "score": 3,
-      "major": 6,
-      "severe": 13,
-      "tier": 1,
-      "feature": {
-       "name": "Flexible",
-       "text": "+1 to Evasion."
-      },
-      "instanceId": "armor-3"
-     }
-    ],
-    "gold": 12,
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
     "inventory": [],
     "loadout": [],
     "vault": [],
     "description": {
-     "Name": "Mira Ashvale",
-     "Pronouns": "she/her",
-     "Age": "29",
-     "Height": "5'7\"",
-     "Eyes": "Grey",
-     "Hair": "Black, braided",
-     "Skin": "Tanned",
-     "Attire": "Green travel cloak"
+     "Name": "Holder",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
     },
-    "otherDetails": "Scar across the left hand, carries a wolf-tooth charm.",
+    "otherDetails": "",
     "notes": "",
-    "backgroundQuestions": [
-     "",
-     "",
-     ""
-    ],
-    "connections": [
-     "",
-     ""
-    ],
+    "backgroundQuestions": [],
+    "connections": [],
     "resources": {
-     "source:pc-1:sprites": 2
+     "source:pc-1:test-sprites": 2
     },
     "scars": 0,
-    "permanentHp": 0,
-    "nextInstanceId": 4
+    "permanentHp": 0
    }
   },
   "request": {
@@ -1732,14 +1512,14 @@
    "actorId": "pc-2",
    "source": {
     "key": "effect:linked-pc-1:sprites-grant",
-    "name": "Forest Sprites benefits"
+    "name": "Test Sprite Swarm benefits"
    },
    "rule": "option-sprite-attack",
    "sources": {
     "effect:linked-pc-1:sprites-grant": {
      "expected": null,
      "kind": "effect",
-     "name": "Forest Sprites benefits"
+     "name": "Test Sprite Swarm benefits"
     }
    },
    "operations": [
@@ -1748,7 +1528,7 @@
      "resource": {
       "resource": {
        "actor": "pc-2",
-       "pool": "source:pc-1:sprites"
+       "pool": "source:pc-1:test-sprites"
       }
      },
      "amount": 1,
@@ -1759,20 +1539,21 @@
   }
  },
  {
-  "name": "cast Invisibility on an ally",
+  "name": "cast the vanishing card on an ally",
   "actor": "pc-1",
   "start": {
    "pc-1": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
     "name": "Caster",
-    "pronouns": "she/her",
-    "className": "Ranger",
-    "subclass": "Wayfinder",
-    "domains": [
-     "Bone",
-     "Sage"
-    ],
-    "ancestry": "Human",
-    "community": "Wildborne",
+    "pronouns": "",
+    "className": "",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
     "player": "",
     "level": 3,
     "evasion": 12,
@@ -1801,110 +1582,62 @@
     "proficiency": {
      "slots": 6,
      "total": 6,
-     "on": 2
+     "on": 1
     },
     "traits": [
      {
       "name": "Agility",
-      "mod": 2,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Strength",
-      "mod": -1,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Finesse",
       "mod": 1,
-      "marked": true
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Instinct",
       "mod": 1,
-      "marked": true,
+      "marked": false,
       "spellcast": true
      },
      {
       "name": "Presence",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Knowledge",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      }
     ],
-    "experiences": [
-     {
-      "name": "Raised by Wolves",
-      "mod": 2
-     },
-     {
-      "name": "Pathfinder",
-      "mod": 2
-     },
-     {
-      "name": "Fast Learner, always the first to pick up a new trick on the trail",
-      "mod": 2
-     }
-    ],
+    "experiences": [],
     "features": [],
     "heritage": [],
     "activeWeapons": [],
-    "carriedWeapons": [
-     {
-      "name": "Dagger",
-      "slot": "Secondary",
-      "damageType": "phys",
-      "trait": "Finesse",
-      "range": "Melee",
-      "damage": "d8+1",
-      "hands": 1,
-      "tier": 1,
-      "instanceId": "weapon-2"
-     },
-     {
-      "name": "Hunting Knife",
-      "slot": "Primary",
-      "damageType": "phys",
-      "trait": "Agility",
-      "range": "Melee",
-      "damage": "d8+2",
-      "hands": 1,
-      "tier": 1,
-      "feature": {
-       "name": "Quick",
-       "text": "Mark Stress to target another creature in range"
-      },
-      "instanceId": "weapon-3"
-     }
-    ],
-    "carriedArmor": [
-     {
-      "name": "Leather Armor",
-      "score": 3,
-      "major": 6,
-      "severe": 13,
-      "tier": 1,
-      "feature": {
-       "name": "Flexible",
-       "text": "+1 to Evasion."
-      },
-      "instanceId": "armor-4"
-     }
-    ],
-    "gold": 12,
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
     "inventory": [],
     "loadout": [
      {
-      "name": "Invisibility",
+      "name": "Test Vanishing",
       "domain": "Grace",
       "level": 3,
       "type": "Spell",
       "recall": 1,
-      "text": "Make a **Spellcast Roll (10)**. On a success, **mark a Stress** and choose yourself or an ally within Melee range to become *Invisible*. An *Invisible* creature can’t be seen except through magical means and attack rolls against them are made with disadvantage. Place a number of tokens on this card equal to your Spellcast trait. When the *Invisible* creature takes an action, spend a token from this card. After the action that spends the last token is resolved, the effect ends.\n\nYou can only hold Invisibility on one creature at a time.",
+      "text": "After a successful Spellcast Roll (10), mark a Stress: a character of your choice vanishes, and this card holds tokens equal to your Spellcast trait. Each action roll of theirs spends a token; the effect ends with the last. Its tokens empty when the card leaves your loadout.",
       "automation": {
        "rules": [
         {
@@ -1915,24 +1648,27 @@
          "steps": [
           {
            "type": "resource",
-           "id": "invisibility",
-           "label": "Invisibility tokens",
+           "id": "test-vanishing",
+           "label": "Test vanishing tokens",
            "initial": 0,
-           "pool": "invisibility",
+           "pool": "test-vanishing",
            "emptiesOffLoadout": true
           }
          ]
         },
         {
          "id": "trigger-cast",
-         "label": "Choose Invisibility recipient",
+         "label": "Test choose who vanishes",
          "trigger": {
           "type": "roll",
           "phase": "after",
-          "on": "source:card:Invisibility",
+          "on": "source:card:Test Vanishing",
           "activation": "optional",
           "audience": "self",
           "scope": "any"
+         },
+         "condition": {
+          "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 10))"
          },
          "steps": [
           {
@@ -1944,7 +1680,7 @@
           },
           {
            "type": "selectTargets",
-           "prompt": "Choose a character",
+           "prompt": "Test: choose a character",
            "from": "anyActor",
            "includeSelf": true,
            "min": 1,
@@ -1953,7 +1689,7 @@
           },
           {
            "type": "report",
-           "text": "Prepared {tokens} Invisibility tokens on the caster's card.",
+           "text": "Test: {tokens} tokens on the card.",
            "values": {
             "tokens": {
              "expr": "max(0, actor.stats.spellcast)"
@@ -1963,7 +1699,7 @@
           {
            "type": "change",
            "resource": {
-            "resource": "invisibility"
+            "resource": "test-vanishing"
            },
            "operation": "set",
            "amount": {
@@ -1981,14 +1717,14 @@
             {
              "type": "applyEffect",
              "effect": {
-              "key": "Invisibility",
-              "name": "Invisibility",
+              "key": "Test Vanishing",
+              "name": "Test Vanishing",
               "kind": "buff",
               "duration": "manual",
               "stacking": "replaceSourceEverywhere",
-              "text": "Invisible: unseen except by magical means; attacks against you have disadvantage. Each selected action roll spends one token on the caster's Invisibility card. The effect ends after the last-token action resolves.",
+              "text": "Test: vanished; each action roll spends one of the caster's tokens.",
               "while": {
-               "expr": "resources[\"invisibility\"] > 0"
+               "expr": "resources[\"test-vanishing\"] > 0"
               },
               "automation": {
                "rules": [
@@ -2000,17 +1736,17 @@
                  "steps": [
                   {
                    "type": "bindPool",
-                   "id": "invisibility",
-                   "pool": "invisibility",
+                   "id": "test-vanishing",
+                   "pool": "test-vanishing",
                    "access": "write",
                    "actor": "source",
-                   "label": "Invisibility tokens"
+                   "label": "Test vanishing tokens"
                   }
                  ]
                 },
                 {
                  "id": "option-spend-token",
-                 "label": "Invisibility: spend token",
+                 "label": "Test vanishing: spend token",
                  "trigger": {
                   "type": "roll",
                   "phase": "before",
@@ -2028,20 +1764,19 @@
                   {
                    "type": "spend",
                    "resource": {
-                    "resource": "invisibility"
+                    "resource": "test-vanishing"
                    },
                    "amount": 1
                   }
                  ],
-                 "description": "The effect ends after the last token.",
-                 "texts": {
-                  "option": "Spend an Invisibility token on this action roll",
-                  "name": "Invisibility",
-                  "applied": "Invisibility: spend token"
-                 },
                  "presentation": {
                   "mergeRollModifier": true,
                   "optionId": "spend-token"
+                 },
+                 "texts": {
+                  "name": "Test Vanishing",
+                  "option": "Test: spend a token",
+                  "applied": "Test vanishing: spend token"
                  }
                 }
                ]
@@ -2055,11 +1790,8 @@
           }
          ],
          "texts": {
-          "chatButton": "Choose Invisibility recipient",
-          "reportTitle": "Invisibility - Choose Invisibility recipient"
-         },
-         "condition": {
-          "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 10))"
+          "chatButton": "Test choose who vanishes",
+          "reportTitle": "Test choose who vanishes"
          }
         }
        ],
@@ -2072,42 +1804,38 @@
     ],
     "vault": [],
     "description": {
-     "Name": "Mira Ashvale",
-     "Pronouns": "she/her",
-     "Age": "29",
-     "Height": "5'7\"",
-     "Eyes": "Grey",
-     "Hair": "Black, braided",
-     "Skin": "Tanned",
-     "Attire": "Green travel cloak"
+     "Name": "Caster",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
     },
-    "otherDetails": "Scar across the left hand, carries a wolf-tooth charm.",
+    "otherDetails": "",
     "notes": "",
-    "backgroundQuestions": [
-     "",
-     "",
-     ""
-    ],
-    "connections": [
-     "",
-     ""
-    ],
+    "backgroundQuestions": [],
+    "connections": [],
     "resources": {},
     "scars": 0,
     "permanentHp": 0,
-    "nextInstanceId": 5
+    "nextInstanceId": 2
    },
    "pc-2": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
     "name": "Ally",
-    "pronouns": "she/her",
-    "className": "Ranger",
-    "subclass": "Wayfinder",
-    "domains": [
-     "Bone",
-     "Sage"
-    ],
-    "ancestry": "Human",
-    "community": "Wildborne",
+    "pronouns": "",
+    "className": "",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
     "player": "",
     "level": 3,
     "evasion": 12,
@@ -2136,122 +1864,72 @@
     "proficiency": {
      "slots": 6,
      "total": 6,
-     "on": 2
+     "on": 1
     },
     "traits": [
      {
       "name": "Agility",
-      "mod": 2,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Strength",
-      "mod": -1,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Finesse",
       "mod": 1,
-      "marked": true
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Instinct",
       "mod": 1,
-      "marked": true,
+      "marked": false,
       "spellcast": true
      },
      {
       "name": "Presence",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Knowledge",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      }
     ],
-    "experiences": [
-     {
-      "name": "Raised by Wolves",
-      "mod": 2
-     },
-     {
-      "name": "Pathfinder",
-      "mod": 2
-     },
-     {
-      "name": "Fast Learner, always the first to pick up a new trick on the trail",
-      "mod": 2
-     }
-    ],
+    "experiences": [],
     "features": [],
     "heritage": [],
     "activeWeapons": [],
-    "carriedWeapons": [
-     {
-      "name": "Dagger",
-      "slot": "Secondary",
-      "damageType": "phys",
-      "trait": "Finesse",
-      "range": "Melee",
-      "damage": "d8+1",
-      "hands": 1,
-      "tier": 1
-     },
-     {
-      "name": "Hunting Knife",
-      "slot": "Primary",
-      "damageType": "phys",
-      "trait": "Agility",
-      "range": "Melee",
-      "damage": "d8+2",
-      "hands": 1,
-      "tier": 1,
-      "feature": {
-       "name": "Quick",
-       "text": "Mark Stress to target another creature in range"
-      }
-     }
-    ],
-    "carriedArmor": [
-     {
-      "name": "Leather Armor",
-      "score": 3,
-      "major": 6,
-      "severe": 13,
-      "tier": 1,
-      "feature": {
-       "name": "Flexible",
-       "text": "+1 to Evasion."
-      }
-     }
-    ],
-    "gold": 12,
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
     "inventory": [],
     "loadout": [],
     "vault": [],
     "description": {
-     "Name": "Mira Ashvale",
-     "Pronouns": "she/her",
-     "Age": "29",
-     "Height": "5'7\"",
-     "Eyes": "Grey",
-     "Hair": "Black, braided",
-     "Skin": "Tanned",
-     "Attire": "Green travel cloak"
+     "Name": "Ally",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
     },
-    "otherDetails": "Scar across the left hand, carries a wolf-tooth charm.",
+    "otherDetails": "",
     "notes": "",
-    "backgroundQuestions": [
-     "",
-     "",
-     ""
-    ],
-    "connections": [
-     "",
-     ""
-    ],
+    "backgroundQuestions": [],
+    "connections": [],
     "resources": {},
     "scars": 0,
     "permanentHp": 0
@@ -2262,14 +1940,14 @@
    "actorId": "pc-1",
    "source": {
     "key": "card-1",
-    "name": "Invisibility"
+    "name": "Test Vanishing"
    },
    "rule": "trigger-cast",
    "sources": {
     "card-1": {
      "expected": null,
      "kind": "card",
-     "name": "Invisibility"
+     "name": "Test Vanishing"
     }
    },
    "operations": [
@@ -2288,14 +1966,14 @@
     {
      "type": "report",
      "source": "card-1",
-     "text": "Prepared 1 Invisibility tokens on the caster's card."
+     "text": "Test: 1 tokens on the card."
     },
     {
      "type": "change",
      "resource": {
       "resource": {
        "actor": "pc-1",
-       "pool": "invisibility"
+       "pool": "test-vanishing"
       }
      },
      "operation": "set",
@@ -2310,14 +1988,14 @@
      "id": "z1-effect-0",
      "source": "card-1",
      "effect": {
-      "key": "Invisibility",
-      "name": "Invisibility",
+      "key": "Test Vanishing",
+      "name": "Test Vanishing",
       "kind": "buff",
       "duration": "manual",
       "stacking": "replaceSourceEverywhere",
-      "text": "Invisible: unseen except by magical means; attacks against you have disadvantage. Each selected action roll spends one token on the caster's Invisibility card. The effect ends after the last-token action resolves.",
+      "text": "Test: vanished; each action roll spends one of the caster's tokens.",
       "while": {
-       "expr": "resources[\"invisibility\"] > 0"
+       "expr": "resources[\"test-vanishing\"] > 0"
       },
       "automation": {
        "rules": [
@@ -2329,17 +2007,17 @@
          "steps": [
           {
            "type": "bindPool",
-           "id": "invisibility",
-           "pool": "invisibility",
+           "id": "test-vanishing",
+           "pool": "test-vanishing",
            "access": "write",
            "actor": "source",
-           "label": "Invisibility tokens"
+           "label": "Test vanishing tokens"
           }
          ]
         },
         {
          "id": "option-spend-token",
-         "label": "Invisibility: spend token",
+         "label": "Test vanishing: spend token",
          "trigger": {
           "type": "roll",
           "phase": "before",
@@ -2357,20 +2035,19 @@
           {
            "type": "spend",
            "resource": {
-            "resource": "invisibility"
+            "resource": "test-vanishing"
            },
            "amount": 1
           }
          ],
-         "description": "The effect ends after the last token.",
-         "texts": {
-          "option": "Spend an Invisibility token on this action roll",
-          "name": "Invisibility",
-          "applied": "Invisibility: spend token"
-         },
          "presentation": {
           "mergeRollModifier": true,
           "optionId": "spend-token"
+         },
+         "texts": {
+          "name": "Test Vanishing",
+          "option": "Test: spend a token",
+          "applied": "Test vanishing: spend token"
          }
         }
        ]
@@ -2383,20 +2060,21 @@
   "spellcast": 1
  },
  {
-  "name": "spend the last Invisibility token",
+  "name": "spend the last vanishing token",
   "actor": "pc-2",
   "start": {
    "pc-1": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
     "name": "Caster",
-    "pronouns": "she/her",
-    "className": "Ranger",
-    "subclass": "Wayfinder",
-    "domains": [
-     "Bone",
-     "Sage"
-    ],
-    "ancestry": "Human",
-    "community": "Wildborne",
+    "pronouns": "",
+    "className": "",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
     "player": "",
     "level": 3,
     "evasion": 12,
@@ -2425,110 +2103,62 @@
     "proficiency": {
      "slots": 6,
      "total": 6,
-     "on": 2
+     "on": 1
     },
     "traits": [
      {
       "name": "Agility",
-      "mod": 2,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Strength",
-      "mod": -1,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Finesse",
       "mod": 1,
-      "marked": true
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Instinct",
       "mod": 1,
-      "marked": true,
+      "marked": false,
       "spellcast": true
      },
      {
       "name": "Presence",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Knowledge",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      }
     ],
-    "experiences": [
-     {
-      "name": "Raised by Wolves",
-      "mod": 2
-     },
-     {
-      "name": "Pathfinder",
-      "mod": 2
-     },
-     {
-      "name": "Fast Learner, always the first to pick up a new trick on the trail",
-      "mod": 2
-     }
-    ],
+    "experiences": [],
     "features": [],
     "heritage": [],
     "activeWeapons": [],
-    "carriedWeapons": [
-     {
-      "name": "Dagger",
-      "slot": "Secondary",
-      "damageType": "phys",
-      "trait": "Finesse",
-      "range": "Melee",
-      "damage": "d8+1",
-      "hands": 1,
-      "tier": 1,
-      "instanceId": "weapon-2"
-     },
-     {
-      "name": "Hunting Knife",
-      "slot": "Primary",
-      "damageType": "phys",
-      "trait": "Agility",
-      "range": "Melee",
-      "damage": "d8+2",
-      "hands": 1,
-      "tier": 1,
-      "feature": {
-       "name": "Quick",
-       "text": "Mark Stress to target another creature in range"
-      },
-      "instanceId": "weapon-3"
-     }
-    ],
-    "carriedArmor": [
-     {
-      "name": "Leather Armor",
-      "score": 3,
-      "major": 6,
-      "severe": 13,
-      "tier": 1,
-      "feature": {
-       "name": "Flexible",
-       "text": "+1 to Evasion."
-      },
-      "instanceId": "armor-4"
-     }
-    ],
-    "gold": 12,
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
     "inventory": [],
     "loadout": [
      {
-      "name": "Invisibility",
+      "name": "Test Vanishing",
       "domain": "Grace",
       "level": 3,
       "type": "Spell",
       "recall": 1,
-      "text": "Make a **Spellcast Roll (10)**. On a success, **mark a Stress** and choose yourself or an ally within Melee range to become *Invisible*. An *Invisible* creature can’t be seen except through magical means and attack rolls against them are made with disadvantage. Place a number of tokens on this card equal to your Spellcast trait. When the *Invisible* creature takes an action, spend a token from this card. After the action that spends the last token is resolved, the effect ends.\n\nYou can only hold Invisibility on one creature at a time.",
+      "text": "After a successful Spellcast Roll (10), mark a Stress: a character of your choice vanishes, and this card holds tokens equal to your Spellcast trait. Each action roll of theirs spends a token; the effect ends with the last. Its tokens empty when the card leaves your loadout.",
       "automation": {
        "rules": [
         {
@@ -2539,24 +2169,27 @@
          "steps": [
           {
            "type": "resource",
-           "id": "invisibility",
-           "label": "Invisibility tokens",
+           "id": "test-vanishing",
+           "label": "Test vanishing tokens",
            "initial": 0,
-           "pool": "invisibility",
+           "pool": "test-vanishing",
            "emptiesOffLoadout": true
           }
          ]
         },
         {
          "id": "trigger-cast",
-         "label": "Choose Invisibility recipient",
+         "label": "Test choose who vanishes",
          "trigger": {
           "type": "roll",
           "phase": "after",
-          "on": "source:card:Invisibility",
+          "on": "source:card:Test Vanishing",
           "activation": "optional",
           "audience": "self",
           "scope": "any"
+         },
+         "condition": {
+          "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 10))"
          },
          "steps": [
           {
@@ -2568,7 +2201,7 @@
           },
           {
            "type": "selectTargets",
-           "prompt": "Choose a character",
+           "prompt": "Test: choose a character",
            "from": "anyActor",
            "includeSelf": true,
            "min": 1,
@@ -2577,7 +2210,7 @@
           },
           {
            "type": "report",
-           "text": "Prepared {tokens} Invisibility tokens on the caster's card.",
+           "text": "Test: {tokens} tokens on the card.",
            "values": {
             "tokens": {
              "expr": "max(0, actor.stats.spellcast)"
@@ -2587,7 +2220,7 @@
           {
            "type": "change",
            "resource": {
-            "resource": "invisibility"
+            "resource": "test-vanishing"
            },
            "operation": "set",
            "amount": {
@@ -2605,14 +2238,14 @@
             {
              "type": "applyEffect",
              "effect": {
-              "key": "Invisibility",
-              "name": "Invisibility",
+              "key": "Test Vanishing",
+              "name": "Test Vanishing",
               "kind": "buff",
               "duration": "manual",
               "stacking": "replaceSourceEverywhere",
-              "text": "Invisible: unseen except by magical means; attacks against you have disadvantage. Each selected action roll spends one token on the caster's Invisibility card. The effect ends after the last-token action resolves.",
+              "text": "Test: vanished; each action roll spends one of the caster's tokens.",
               "while": {
-               "expr": "resources[\"invisibility\"] > 0"
+               "expr": "resources[\"test-vanishing\"] > 0"
               },
               "automation": {
                "rules": [
@@ -2624,17 +2257,17 @@
                  "steps": [
                   {
                    "type": "bindPool",
-                   "id": "invisibility",
-                   "pool": "invisibility",
+                   "id": "test-vanishing",
+                   "pool": "test-vanishing",
                    "access": "write",
                    "actor": "source",
-                   "label": "Invisibility tokens"
+                   "label": "Test vanishing tokens"
                   }
                  ]
                 },
                 {
                  "id": "option-spend-token",
-                 "label": "Invisibility: spend token",
+                 "label": "Test vanishing: spend token",
                  "trigger": {
                   "type": "roll",
                   "phase": "before",
@@ -2652,20 +2285,19 @@
                   {
                    "type": "spend",
                    "resource": {
-                    "resource": "invisibility"
+                    "resource": "test-vanishing"
                    },
                    "amount": 1
                   }
                  ],
-                 "description": "The effect ends after the last token.",
-                 "texts": {
-                  "option": "Spend an Invisibility token on this action roll",
-                  "name": "Invisibility",
-                  "applied": "Invisibility: spend token"
-                 },
                  "presentation": {
                   "mergeRollModifier": true,
                   "optionId": "spend-token"
+                 },
+                 "texts": {
+                  "name": "Test Vanishing",
+                  "option": "Test: spend a token",
+                  "applied": "Test vanishing: spend token"
                  }
                 }
                ]
@@ -2679,11 +2311,8 @@
           }
          ],
          "texts": {
-          "chatButton": "Choose Invisibility recipient",
-          "reportTitle": "Invisibility - Choose Invisibility recipient"
-         },
-         "condition": {
-          "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 10))"
+          "chatButton": "Test choose who vanishes",
+          "reportTitle": "Test choose who vanishes"
          }
         }
        ],
@@ -2696,56 +2325,52 @@
     ],
     "vault": [],
     "description": {
-     "Name": "Mira Ashvale",
-     "Pronouns": "she/her",
-     "Age": "29",
-     "Height": "5'7\"",
-     "Eyes": "Grey",
-     "Hair": "Black, braided",
-     "Skin": "Tanned",
-     "Attire": "Green travel cloak"
+     "Name": "Caster",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
     },
-    "otherDetails": "Scar across the left hand, carries a wolf-tooth charm.",
+    "otherDetails": "",
     "notes": "",
-    "backgroundQuestions": [
-     "",
-     "",
-     ""
-    ],
-    "connections": [
-     "",
-     ""
-    ],
+    "backgroundQuestions": [],
+    "connections": [],
     "resources": {
-     "invisibility": 1
+     "test-vanishing": 1
     },
     "scars": 0,
     "permanentHp": 0,
-    "nextInstanceId": 5
+    "nextInstanceId": 2
    },
    "pc-2": {
+    "mancer": {
+     "done": true
+    },
+    "levelUps": [],
     "name": "Ally",
-    "pronouns": "she/her",
-    "className": "Ranger",
-    "subclass": "Wayfinder",
-    "domains": [
-     "Bone",
-     "Sage"
-    ],
-    "ancestry": "Human",
-    "community": "Wildborne",
+    "pronouns": "",
+    "className": "",
+    "subclass": "",
+    "domains": [],
+    "ancestry": "",
+    "community": "",
     "player": "",
     "level": 3,
     "evasion": 12,
     "effects": [
      {
-      "key": "Invisibility",
-      "name": "Invisibility",
+      "key": "Test Vanishing",
+      "name": "Test Vanishing",
       "kind": "buff",
       "stacking": "replaceSourceEverywhere",
-      "text": "Invisible: unseen except by magical means; attacks against you have disadvantage. Each selected action roll spends one token on the caster's Invisibility card. The effect ends after the last-token action resolves.",
+      "text": "Test: vanished; each action roll spends one of the caster's tokens.",
       "while": {
-       "expr": "resources[\"invisibility\"] > 0"
+       "expr": "resources[\"test-vanishing\"] > 0"
       },
       "automation": {
        "rules": [
@@ -2757,17 +2382,17 @@
          "steps": [
           {
            "type": "bindPool",
-           "id": "invisibility",
-           "pool": "invisibility",
+           "id": "test-vanishing",
+           "pool": "test-vanishing",
            "access": "write",
            "actor": "source",
-           "label": "Invisibility tokens"
+           "label": "Test vanishing tokens"
           }
          ]
         },
         {
          "id": "option-spend-token",
-         "label": "Invisibility: spend token",
+         "label": "Test vanishing: spend token",
          "trigger": {
           "type": "roll",
           "phase": "before",
@@ -2785,27 +2410,26 @@
           {
            "type": "spend",
            "resource": {
-            "resource": "invisibility"
+            "resource": "test-vanishing"
            },
            "amount": 1
           }
          ],
-         "description": "The effect ends after the last token.",
-         "texts": {
-          "option": "Spend an Invisibility token on this action roll",
-          "name": "Invisibility",
-          "applied": "Invisibility: spend token"
-         },
          "presentation": {
           "mergeRollModifier": true,
           "optionId": "spend-token"
+         },
+         "texts": {
+          "name": "Test Vanishing",
+          "option": "Test: spend a token",
+          "applied": "Test vanishing: spend token"
          }
         }
        ]
       },
-      "id": "invisible",
+      "id": "vanished",
       "until": "manual",
-      "source": "Invisibility",
+      "source": "Test Vanishing",
       "sourceActorId": "pc-1",
       "sourceKey": "card-1",
       "params": {}
@@ -2835,146 +2459,92 @@
     "proficiency": {
      "slots": 6,
      "total": 6,
-     "on": 2
+     "on": 1
     },
     "traits": [
      {
       "name": "Agility",
-      "mod": 2,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Strength",
-      "mod": -1,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Finesse",
       "mod": 1,
-      "marked": true
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Instinct",
       "mod": 1,
-      "marked": true,
+      "marked": false,
       "spellcast": true
      },
      {
       "name": "Presence",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      },
      {
       "name": "Knowledge",
-      "mod": 0,
-      "marked": false
+      "mod": 1,
+      "marked": false,
+      "spellcast": false
      }
     ],
-    "experiences": [
-     {
-      "name": "Raised by Wolves",
-      "mod": 2
-     },
-     {
-      "name": "Pathfinder",
-      "mod": 2
-     },
-     {
-      "name": "Fast Learner, always the first to pick up a new trick on the trail",
-      "mod": 2
-     }
-    ],
+    "experiences": [],
     "features": [],
     "heritage": [],
     "activeWeapons": [],
-    "carriedWeapons": [
-     {
-      "name": "Dagger",
-      "slot": "Secondary",
-      "damageType": "phys",
-      "trait": "Finesse",
-      "range": "Melee",
-      "damage": "d8+1",
-      "hands": 1,
-      "tier": 1,
-      "instanceId": "weapon-1"
-     },
-     {
-      "name": "Hunting Knife",
-      "slot": "Primary",
-      "damageType": "phys",
-      "trait": "Agility",
-      "range": "Melee",
-      "damage": "d8+2",
-      "hands": 1,
-      "tier": 1,
-      "feature": {
-       "name": "Quick",
-       "text": "Mark Stress to target another creature in range"
-      },
-      "instanceId": "weapon-2"
-     }
-    ],
-    "carriedArmor": [
-     {
-      "name": "Leather Armor",
-      "score": 3,
-      "major": 6,
-      "severe": 13,
-      "tier": 1,
-      "feature": {
-       "name": "Flexible",
-       "text": "+1 to Evasion."
-      },
-      "instanceId": "armor-3"
-     }
-    ],
-    "gold": 12,
+    "carriedWeapons": [],
+    "carriedArmor": [],
+    "gold": 0,
     "inventory": [],
     "loadout": [],
     "vault": [],
     "description": {
-     "Name": "Mira Ashvale",
-     "Pronouns": "she/her",
-     "Age": "29",
-     "Height": "5'7\"",
-     "Eyes": "Grey",
-     "Hair": "Black, braided",
-     "Skin": "Tanned",
-     "Attire": "Green travel cloak"
+     "Name": "Ally",
+     "Pronouns": "",
+     "Age": "",
+     "Height": "",
+     "Physique": "",
+     "Eyes": "",
+     "Hair": "",
+     "Skin / Fur": "",
+     "Attire": "",
+     "Attitude": ""
     },
-    "otherDetails": "Scar across the left hand, carries a wolf-tooth charm.",
+    "otherDetails": "",
     "notes": "",
-    "backgroundQuestions": [
-     "",
-     "",
-     ""
-    ],
-    "connections": [
-     "",
-     ""
-    ],
+    "backgroundQuestions": [],
+    "connections": [],
     "resources": {
-     "source:pc-1:invisibility": 1
+     "source:pc-1:test-vanishing": 1
     },
     "scars": 0,
-    "permanentHp": 0,
-    "nextInstanceId": 4
+    "permanentHp": 0
    }
   },
   "request": {
    "version": 1,
    "actorId": "pc-2",
    "source": {
-    "key": "effect:invisible",
-    "name": "Invisibility"
+    "key": "effect:vanished",
+    "name": "Test Vanishing"
    },
    "rule": "option-spend-token",
    "sources": {
-    "effect:invisible": {
+    "effect:vanished": {
      "expected": null,
      "kind": "effect",
-     "name": "Invisibility"
+     "name": "Test Vanishing"
     }
    },
    "operations": [
@@ -2983,7 +2553,7 @@
      "resource": {
       "resource": {
        "actor": "pc-2",
-       "pool": "source:pc-1:invisibility"
+       "pool": "source:pc-1:test-vanishing"
       }
      },
      "amount": 1,

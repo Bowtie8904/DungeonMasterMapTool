@@ -37,7 +37,7 @@ class EffectGroupParityTest {
     private static ObjectNode request(JsonNode fixture, JsonNode testCase, boolean withRemovals) {
         String key = fixture.path("source").path("key").asText();
         String name = fixture.path("source").path("name").asText();
-        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "action-channel").put("label", "Channel Fire");
+        ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "hero").put("rule", "action-channel").put("label", "Test Channel Fire");
         request.putObject("source").put("key", key).put("name", name);
         request.putObject("sources").putObject(key).putNull("expected").put("kind", "feature").put("name", name);
         var operations = request.putArray("operations");
@@ -96,7 +96,7 @@ class EffectGroupParityTest {
         JsonNode fixture = fixture();
         ObjectNode effects = MAPPER.createObjectNode();
         var list = effects.putArray("effects");
-        list.addObject().put("id", "dm").put("name", "Channeling: Air").put("kind", "buff").put("until", "manual")
+        list.addObject().put("id", "dm").put("name", "Test Channeling: Air").put("kind", "buff").put("until", "manual")
                 .put("group", "channel").put("dmManaged", true);
         ObjectNode testCase = MAPPER.createObjectNode();
         testCase.set("effects", list);

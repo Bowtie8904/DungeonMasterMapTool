@@ -16,15 +16,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The batches the browser runtime builds for a Summoner summon ({@code summonEntities}: the Stress cost as the summoning
- * feature's run, then each circle's gain, and the Divine Manifestation's extra Hope dice, as the run of the feature that counts those
- * Entities), pinned by the browser test {@code j0-entities.test.ts} in {@code j0-summon-batches.json}, apply on the host and leave the
- * sheet as each scenario's {@code expected} says for the same choices.
+ * The batches the browser runtime builds for a summon of "Test Summon Entities Class" ({@code summonEntities}: the Stress cost as the
+ * summoning feature's run, then each circle's gain, and the fourth circle's extra dice, as the run of the feature that holds those
+ * entities), pinned by the browser test {@code summoned-entities.test.ts} in {@code j0-summon-batches.json}, apply on the host and leave
+ * the sheet as each scenario's {@code expected} says for the same choices.
  */
 class AutomationBatchSummonTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/j0-summon-batches.json");
-    private static final String[] POOLS = {"summoner-circle-1", "summoner-circle-2", "summoner-circle-3", "summoner-circle-4", "summoner-hallowed-hope"};
+    private static final String[] POOLS = {"test-summon-circle-1", "test-summon-circle-2", "test-summon-circle-3", "test-summon-circle-4", "test-summon-extra-dice"};
 
     private static Map<String, ObjectNode> sheets(ObjectNode sheet) {
         Map<String, ObjectNode> out = new LinkedHashMap<>();
@@ -54,7 +54,7 @@ class AutomationBatchSummonTest {
 
     @Test
     void aCirclePartRunAsTheSummoningSourceIsRejectedWhenThatSourceCannotWriteThePool() throws Exception {
-        // The Divine Manifestation's extra Hope dice belong to Hallowed Hope's pool, which the Summon Entity feature does not bind:
+        // The fourth circle's extra dice belong to another feature's pool, which the summoning feature does not bind:
         // run as the summoning feature's part, the host refuses the whole batch and changes nothing.
         JsonNode scenario = scenario(1);
         ObjectNode request = (ObjectNode) scenario.path("request").deepCopy();
@@ -69,10 +69,10 @@ class AutomationBatchSummonTest {
 
     @Test
     void aSummonBeyondTheCirclesGroupLimitIsRejected() throws Exception {
-        // Level 5 holds at most 5 Entities in all circles: with 4 already held, a gain of 3 Shambling Corpses must not apply.
+        // Level 5 holds at most 5 entities in all circles: with 4 already held, a gain of 3 entities must not apply.
         JsonNode scenario = scenario(2);
         ObjectNode sheet = Sheets.copy(scenario.path("start"));
-        sheet.withObject("/resources").put("summoner-circle-1", 4);
+        sheet.withObject("/resources").put("test-summon-circle-1", 4);
         assertThrows(AutomationBatch.Rejection.class, () -> AutomationBatch.apply(scenario.path("request"), "pc-1", sheets(sheet), 0));
     }
 }

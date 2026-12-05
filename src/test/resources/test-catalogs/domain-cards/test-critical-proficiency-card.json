@@ -1,0 +1,41 @@
+{
+ "id": "test-critical-proficiency-card",
+ "name": "Test Critical Proficiency",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 1,
+ "text": "Your critical melee damage rolls one extra damage die.",
+ "automation": {
+  "rules": [
+   {
+    "id": "critical-melee-damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "automatic"
+    },
+    "condition": {
+     "expr": "lower(event.roll.weaponRange) == \"melee\""
+    },
+    "presentation": {
+     "hidden": true
+    },
+    "steps": [
+     {
+      "type": "outgoingDamage",
+      "proficiency": 1,
+      "critical": true
+     }
+    ],
+    "label": "Extra critical die",
+    "texts": {
+     "name": "Extra critical die",
+     "option": "Roll an extra critical die",
+     "applied": "Card - extra critical die"
+    }
+   }
+  ]
+ }
+}
