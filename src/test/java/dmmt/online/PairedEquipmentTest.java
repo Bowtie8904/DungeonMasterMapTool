@@ -74,12 +74,10 @@ class PairedEquipmentTest {
         }
     }
 
-    /** The files with the linked weapon holding the torch automation of the fixture shared with paired-equipment.test.ts. */
+    /** The files with the linked weapon holding its own v2 automation (the test weapon's token light). */
     private List<ObjectNode> sharedTorchFiles() throws Exception {
         List<ObjectNode> files = files();
-        JsonNode automation = MAPPER.readTree(Path.of("src", "test", "resources", "daggerheart", "automation-v2", "paired-torch-v2.json").toFile())
-                .path("automation");
-        torch(files).set("automation", automation.deepCopy());
+        assertTrue(torch(files).path("automation").has("rules"), "the linked test weapon carries v2 automation");
         return files;
     }
 

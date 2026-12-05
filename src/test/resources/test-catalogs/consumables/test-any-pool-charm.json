@@ -1,0 +1,90 @@
+{
+ "id": "test-any-pool-charm",
+ "name": "Test Any Pool Charm",
+ "rarity": "Common",
+ "text": "Applies an effect that rerolls one die of any pool (an editDice step declaring anyPool).",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Prepare test charm",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Any Pool Charm",
+       "name": "Test Any Pool Charm",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Reroll one die of any pool.",
+       "automation": {
+        "rules": [
+         {
+          "id": "trigger-reroll",
+          "label": "Test charm: reroll a die",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "any",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "steps": [
+           {
+            "type": "selectDice",
+            "roll": {
+             "expr": "event.roll"
+            },
+            "prompt": "Select one die to reroll.",
+            "where": {
+             "expr": "die.pool != \"maximized\""
+            },
+            "min": 1,
+            "max": 1,
+            "as": "dice"
+           },
+           {
+            "type": "editDice",
+            "roll": {
+             "expr": "event.roll"
+            },
+            "operation": "reroll",
+            "where": {
+             "expr": "contains(results.dice, die.index)"
+            },
+            "anyPool": true
+           },
+           {
+            "type": "removeEffect",
+            "key": "Test Any Pool Charm"
+           }
+          ],
+          "texts": {
+           "chatButton": "Test charm: reroll a die",
+           "reportTitle": "Test Any Pool Charm - Test charm: reroll a die"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Prepare test charm",
+     "chatButton": "Prepare test charm",
+     "roll": "Prepare test charm",
+     "reportTitle": "{source} - Prepare test charm"
+    }
+   }
+  ]
+ }
+}

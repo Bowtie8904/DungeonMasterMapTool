@@ -1,8 +1,8 @@
 /// Host-linked actor data. The sheet stages another character from its host-linked copy (`linkedActors`, the host's
 // `LinkedActors.snapshot`), so a target action, a Hope transfer or distribution and the Splendor healing kinds run as rules and
 // commit one batch that changes the other character's live sheet. `hostClear` below restates the host's track clear. The batches
-// are pinned in `k7-host-linked-batches.json`, which `AutomationBatchLinkedActorsTest` replays against the host (it names some of
-// the pinned scenarios and effects). So the sources stay those the batches carry, frozen with the fixtures: the entries (names,
+// are pinned in `k7-host-linked-batches.json` (the host applies batches of the same shapes, built from test entries, in
+// `AutomationBatchLinkedActorsTest`). So the sources stay those the batches carry, frozen with the fixtures: the entries (names,
 // texts, card data, features) in test-support/fixtures/automation/host-linked-actors-entries.json, and the automation the batches carry
 // where it differs from those, in test-support/fixtures/automation/host-linked-actors.json (keyed `<category>:<entry id>[:<feature>]`).
 // Nothing here reads the production catalogs.
@@ -370,8 +370,8 @@ describe('Shared uses and configured report texts', () => {
   });
 });
 
-// The batches the runtime builds (as the sheet sends them), replayed by `AutomationBatchK7Test` against the host on the start sheets.
-describe('Host-linked batches for the host (read by AutomationBatchK7Test)', () => {
+// The batches the runtime builds (as the sheet sends them), with the start sheets and the results.
+describe('Host-linked batches', () => {
   const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k7-host-linked-batches.json', import.meta.url));
   const tracks = (c: CharacterSheet) => structuredClone({ name: c.name, level: c.level, hp: c.hp, stress: c.stress, hope: c.hope,
     armorTrack: c.armorTrack, permanentHp: c.permanentHp, effects: c.effects });

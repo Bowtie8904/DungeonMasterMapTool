@@ -2,8 +2,8 @@
 // item the host creates (`Effect.linked {to: "itemHolder", item}`), Forest Sprites' effect every party sheet, and every recipient
 // spends the caster's token pool through a binding of the applying character's pool (`bindPool {actor: "source"}`), whose mirror
 // (`source:<caster>:<pool>`) the host keeps and settles (`LinkedGrants`); Invisibility's recipient spends the caster's pool in its
-// roll. The batches are pinned in z1-witch-linked.json, which the host tests (WitchItemsAndLinkedPoolsTest, OffLoadoutPoolsTest,
-// OnlineServerFeaturesTest) replay against the host. Every source the pinned batches carry is frozen in
+// roll. The batches are pinned in z1-witch-linked.json (the host tests WitchItemsAndLinkedPoolsTest, OffLoadoutPoolsTest and
+// OnlineServerFeaturesTest apply batches of the same mechanisms, built from test entries). Every source the pinned batches carry is frozen in
 // test-support/fixtures/automation/witch-items-and-linked-pools.json: its automation keyed `<category>:<entry id>[:<feature>]`, the entry
 // fields the sheet rows copy keyed `entry:<category>:<entry id>`.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -348,7 +348,7 @@ describe('Invisibility', () => {
     expect(isSourcePoolKey(sourcePoolKey(CASTER, 'invisibility'))).toBe(true);
   });
 
-  it('pins the batches the host replays (z1-witch-linked.json)', () => {
+  it('pins the batches (z1-witch-linked.json)', () => {
     expect(SCENARIOS.map(item => item.name)).toEqual(['imbue the Enchanted Talisman', 'cast Lifeblood Talisman', 'recast Lifeblood Talisman', 'spend a sprite on an attack', 'cast Invisibility on an ally',
       'spend the last Invisibility token']);
     const pinned = JSON.parse(JSON.stringify(SCENARIOS));

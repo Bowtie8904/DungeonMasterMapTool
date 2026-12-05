@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -28,7 +29,7 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
     @Test
     void blazeAndRiskPublishPublicReportsWithoutOrdinaryRollRewardsOrRecovery() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("dying").name("Aria").ownerId(playerId()).build());
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         ((ObjectNode) sheet.path("hp")).put("on", 6);
         store.saveSheet(campaign.getId(), "dying", sheet.toString());
         String cookie = cookie();
@@ -37,15 +38,16 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
         try {
             assertEquals(200, deathMoveHttp(cookie, "dying", "blaze").statusCode());
             JsonNode chat = inbox.next("chat");
-            assertTrue(chat.path("text").asText().startsWith("ACTION USED\nDeath move - Blaze of Glory\nAria"));
-            assertTrue(chat.path("text").asText().contains("critically succeeds"));
+            String text = chat.path("text").asText();
+            assertTrue(text.contains(TextCatalog.sharedText("death.title.blaze")) && text.contains("Aria"), text);
+            assertTrue(text.contains(TextCatalog.sharedText("death.text.blaze")), text);
             assertFalse(chat.has("toId"));
             assertEquals(200, deathMoveHttp(cookie, "dying", "risk").statusCode());
             JsonNode roll = inbox.next("roll");
             assertEquals("risk", roll.path("deathMove").asText());
             assertEquals(2, roll.path("rolls").size());
-            assertEquals("Hope die", roll.path("breakdown").get(0).path("label").asText());
-            assertEquals("Fear die", roll.path("breakdown").get(1).path("label").asText());
+            assertEquals(TextCatalog.sharedText("roll.breakdown.hopeDie"), roll.path("breakdown").get(0).path("label").asText());
+            assertEquals(TextCatalog.sharedText("roll.breakdown.fearDie"), roll.path("breakdown").get(1).path("label").asText());
             assertFalse(roll.has("rewardClaimed"));
             assertFalse(roll.has("toId"));
             assertEquals(400, rewardHttp(cookie, "dying", roll).statusCode());
@@ -65,15 +67,15 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
     @Test
     void deathExtensionsResolveCatalogBonusesAndClaimRecoveryOnceAcrossOwnerTabs() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("dying").name("Aria").ownerId(playerId()).build());
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         ((ObjectNode) sheet.path("hp")).put("on", 6);
         ((ObjectNode) sheet.path("hope")).put("total", 6);
         sheet.putArray("effects");
-        ObjectNode relic = (ObjectNode) deathEntry("items.json", "Reliquary of the Sightless Saint");
+        ObjectNode relic = (ObjectNode) deathEntry("items.json", "Test Hope Relic");
         relic.put("qty", 2);
         relic.withObject("/automation").withObject("/deathMove").put("bonus", 99);
         sheet.putArray("inventory").add(relic);
-        sheet.set("activeArmor", deathEntry("armor.json", "Hallowed Heroplate"));
+        sheet.set("activeArmor", deathEntry("armor.json", "Test Blessed Armor"));
         store.saveSheet(campaign.getId(), "dying", sheet.toString());
         String cookie = cookie();
         var options = http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/death-move/dying"))
@@ -101,7 +103,7 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
             for (Inbox inbox : List.of(first, second)) {
                 JsonNode update = inbox.next("rollUpdate");
                 assertTrue(update.path("deathResult").path("claimed").asBoolean());
-                assertTrue(update.path("featureRoll").path("consequence").asText().contains("cleared 3 HP and 2 Stress"));
+                assertTrue(update.path("featureRoll").path("consequence").asText().contains(TextCatalog.sharedText("death.recovery.applied", java.util.Map.of("hp", 3, "stress", 2))));
             }
             assertEquals(400, deathRequest(cookie, "/api/death-recovery", claim).statusCode());
             JsonNode saved = MAPPER.readTree(store.loadSheet(campaign.getId(), "dying"));
@@ -110,7 +112,7 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
             assertEquals(2, saved.path("hope").path("on").asInt());
             // Blessed's use is the Hallowed Heroplate's source counter, not an entry of usage.
             assertEquals(1, sourceUses(saved, saved.path("activeArmor")));
-            assertFalse(saved.path("usage").has("armor:Hallowed Heroplate"));
+            assertFalse(saved.path("usage").has("armor:Test Blessed Armor"));
             assertEquals(1, store.historyTail(campaign.getId(), 10).size());
             assertFalse(saved.has("pendingDeathRoll"));
             assertEquals(409, saveDeathSheet(cookie, "dying", sheet).statusCode());
@@ -120,7 +122,7 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
     @Test
     void deathExtensionsConvertFailedRiskAndProtectPermanentHpAgainstOrdinarySaves() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("dying").name("Aria").ownerId(playerId()).build());
-        ObjectNode sheet = transformationSheet("Reanimated");
+        ObjectNode sheet = transformationSheet("Test Undying Transformation");
         ((ObjectNode) sheet.path("hp")).put("on", 6);
         store.saveSheet(campaign.getId(), "dying", sheet.toString());
         String cookie = cookie();
@@ -152,7 +154,7 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
 
     /** The live Life Ward's batch: 3 Hope (from {@code hope}) and the card's ward effect on {@code target}. */
     private ObjectNode lifeWardBatch(JsonNode effect, String target, int hope, String id) {
-        ObjectNode request = k8Batch("caster", "ward", "Life Ward", "card", "action-use", null);
+        ObjectNode request = k8Batch("caster", "ward", "Test Ward Card", "card", "action-use", null);
         ObjectNode spend = request.withArray("operations").addObject().put("type", "spend").put("amount", 3).put("before", hope).put("after", hope - 3);
         spend.putObject("resource").putObject("resource").put("actor", "caster").put("track", "hope");
         ObjectNode apply = request.withArray("operations").addObject().put("type", "applyEffect").put("holder", target).put("id", id).put("source", "ward");
@@ -168,13 +170,13 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
      */
     @Test
     void lifeWardMovesOnRecastEndsOnTheCastersLongRestAndSavesAtLastHp() throws Exception {
-        splendorActor("caster", "Life Ward");
+        splendorActor("caster", "Test Ward Card");
         ObjectNode caster = k8Card("caster", "ward");
         JsonNode effect = k8Effect(caster.path("loadout").path(0).path("automation"), "action-use");
         campaign.getPlayers().add(Campaign.Player.builder().id("offline").name("Offline player").build());
         campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId("offline").build());
         campaign.getActors().add(Campaign.Actor.builder().id("other").name("Other").ownerId("offline").build());
-        ObjectNode ally = communitySheet("Seaborne");
+        ObjectNode ally = communitySheet(COMMUNITY);
         ally.putArray("effects");
         store.saveSheet(campaign.getId(), "ally", ally.toString());
         store.saveSheet(campaign.getId(), "other", ally.toString());
@@ -197,7 +199,8 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
         var rest = saveDeathSheet(cookie, "caster", caster);
         assertEquals(200, rest.statusCode(), rest.body());
         assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "other")).path("effects").isEmpty());
-        assertTrue(store.historyTail(campaign.getId(), 10).stream().anyMatch(m -> m.path("text").asText().contains("long rest ended all Life Wards")));
+        String restEnded = wardTexts().path("restEnded").asText().replace("{actor}", "caster");
+        assertTrue(store.historyTail(campaign.getId(), 10).stream().anyMatch(m -> m.path("text").asText().contains(restEnded.substring(restEnded.indexOf(':')))));
         // At the ally's last HP the ward clears 1 HP instead of a death move and ends.
         cast = automationBatchHttp(cookie, lifeWardBatch(effect, "ally", 6, "ward-3"));
         assertEquals(200, cast.statusCode(), cast.body());
@@ -210,7 +213,9 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
         assertEquals(awake.path("hp").path("slots").asInt() - 1, awake.path("hp").path("on").asInt());
         assertTrue(awake.path("effects").isEmpty());
         assertEquals(400, deathMoveHttp(cookie, "ally", "avoid").statusCode());
-        assertTrue(store.historyTail(campaign.getId(), 10).stream().anyMatch(m -> m.path("text").asText().contains("Life Ward from caster consumed")));
+        String consumed = wardTexts().path("consumed").asText();
+        String part = consumed.substring(consumed.indexOf(':'), consumed.indexOf("{amount}"));
+        assertTrue(store.historyTail(campaign.getId(), 10).stream().anyMatch(m -> m.path("text").asText().contains(part.replace("{caster}", "caster"))));
     }
 
     /**
@@ -220,7 +225,7 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
     @Test
     void aSheetWithLeftoverVersion1RowCopiesStillTakesEveryDeathMove() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("old").name("Old").ownerId(playerId()).build());
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         ((ObjectNode) sheet.path("hp")).put("on", 6);
         ((ObjectNode) sheet.path("hope")).put("on", 4).put("total", 6);
         sheet.putArray("effects");
@@ -231,8 +236,8 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
         JsonNode armor = MAPPER.readTree("""
                 {"deathMove":{"kind":"hopeSpend","moves":["risk"]},"uses":{"max":1,"per":"longRest"},
                  "actions":[{"id":"use","label":"Blessed","deathMove":"risk"}]}""");
-        sheet.putArray("loadout").add(MAPPER.createObjectNode().put("name", "Battle-Hardened").set("automation", card));
-        sheet.set("activeArmor", MAPPER.createObjectNode().put("name", "Hallowed Heroplate").put("score", 7).put("major", 13).put("severe", 35)
+        sheet.putArray("loadout").add(MAPPER.createObjectNode().put("name", "Test Hardened Card").set("automation", card));
+        sheet.set("activeArmor", MAPPER.createObjectNode().put("name", "Test Blessed Armor").put("score", 7).put("major", 13).put("severe", 35)
                 .set("automation", armor));
         store.saveSheet(campaign.getId(), "old", sheet.toString());
         String cookie = cookie();
@@ -249,6 +254,11 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
         assertEquals(400, deathMoveHttp(cookie, "old", "battleHardened").statusCode());
         var blaze = deathMoveHttp(cookie, "old", "avoid");
         assertEquals(200, blaze.statusCode(), blaze.body());
+    }
+
+    /** The lifeWard declaration's texts of the test ward card. */
+    private static JsonNode wardTexts() {
+        return DeathMoves.declarationTexts(TestCatalogs.entry("domain-cards", "test-ward-card"), "lifeWard");
     }
 
     /** The uses a death-move source has spent (its saved {@code source} counter), by its row's instance. */
@@ -272,15 +282,15 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
     @Test
     void deathExtensionsCatalogAlternativesConsumeEggVaultCardAndExpireSpectralState() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("hero").name("Hero").ownerId(playerId()).build());
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         ((ObjectNode) sheet.path("hp")).put("on", 6);
         sheet.putArray("effects");
-        ObjectNode egg = (ObjectNode) deathEntry("consumables.json", "Cathartoid Egg");
+        ObjectNode egg = (ObjectNode) deathEntry("consumables.json", "Test Death Egg");
         egg.put("qty", 1);
         sheet.putArray("inventory").add(egg);
-        sheet.putArray("loadout").add(deathEntry("domain-cards.json", "Battle-Hardened"))
-                .add(deathEntry("domain-cards.json", "Unbreakable"));
-        JsonNode spectral = deathFeature(LiveCatalogs.read(compendiumDir, "classes"), "Spectral Form");
+        sheet.putArray("loadout").add(deathEntry("domain-cards.json", "Test Hardened Card"))
+                .add(deathEntry("domain-cards.json", "Test Unbreakable Card"));
+        JsonNode spectral = deathFeature(TestCatalogs.read(compendiumDir, "classes"), "Test Spectral Form");
         assertNotNull(spectral);
         sheet.putArray("features").add(spectral);
         store.saveSheet(campaign.getId(), "hero", sheet.toString());
@@ -291,7 +301,8 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
         assertEquals(0, saved.path("inventory").get(0).path("qty").asInt());
         assertEquals(1, saved.path("inventoryRevision").asInt());
         assertEquals(6, saved.path("hp").path("on").asInt());
-        assertTrue(saved.path("deathNarrative").asText().contains("avian"));
+        assertEquals(egg.path("automation").path("rules").get(0).path("steps").get(0).path("texts").path("narrative").asText(),
+                saved.path("deathNarrative").asText());
         assertEquals(400, deathMoveHttp(cookie, "hero", "egg").statusCode());
         assertEquals(200, deathMoveHttp(cookie, "hero", "spectral").statusCode());
         saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "hero"));
@@ -309,17 +320,18 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
         assertEquals(4, saved.path("hope").path("on").asInt());
         // Battle-Hardened's use is its source counter, not an entry of usage.
         assertEquals(1, sourceUses(saved, saved.path("loadout").get(0)));
-        assertFalse(saved.path("usage").has("card:Battle-Hardened"));
+        assertFalse(saved.path("usage").has("card:Test Hardened Card"));
         ((ObjectNode) saved.path("hp")).put("on", 6);
         assertEquals(200, saveDeathSheet(cookie, "hero", saved).statusCode());
         assertEquals(400, deathMoveHttp(cookie, "hero", "battleHardened").statusCode());
         diceSeed(0);
         assertEquals(200, deathMoveHttp(cookie, "hero", "unbreakable").statusCode());
         saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "hero"));
-        assertEquals("Battle-Hardened", saved.path("loadout").get(0).path("name").asText());
-        assertEquals("Unbreakable", saved.path("vault").get(0).path("name").asText());
+        assertEquals("Test Hardened Card", saved.path("loadout").get(0).path("name").asText());
+        assertEquals("Test Unbreakable Card", saved.path("vault").get(0).path("name").asText());
         assertEquals(1, saved.path("compendiumRevision").asInt());
         assertEquals(2, saved.path("inventoryRevision").asInt());
-        assertTrue(store.historyTail(campaign.getId(), 20).stream().anyMatch(m -> m.path("text").asText().contains("Spectral Form ended")));
+        String ended = DeathMovesTest.catalogTexts("spectral").path("ended").asText().replace("{actor}", "Hero");
+        assertTrue(store.historyTail(campaign.getId(), 20).stream().anyMatch(m -> m.path("text").asText().contains(ended)));
     }
 }

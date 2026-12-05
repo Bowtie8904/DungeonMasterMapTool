@@ -1,0 +1,133 @@
+{
+ "id": "test-class-maintained-effect-foundation",
+ "name": "Test Class: Maintained Effect Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass whose feature applies an effect that ends on marked HP or dealt damage unless its maintain option is chosen (modelled on Night's Glamour).",
+ "parent": "Test Class",
+ "stage": "foundation",
+ "features": [
+  {
+   "name": "Test Maintained Glamour",
+   "text": "Apply the maintained test effect.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Maintained Glamour",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Maintained Glamour",
+         "name": "Test Maintained Glamour",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Test effect: ends when you mark HP or deal damage, unless you pay a Stress to maintain it.",
+         "ends": [
+          {
+           "event": "hp.marked",
+           "when": {
+            "expr": "event.marked.damage || event.marked.stress == 0"
+           },
+           "unlessOption": "maintain"
+          },
+          {
+           "event": "damage.dealt",
+           "unlessOption": "maintain"
+          }
+         ],
+         "automation": {
+          "rules": [
+           {
+            "id": "option-maintain",
+            "label": "Maintain when dealing damage",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "spend",
+              "resource": {
+               "track": "stress"
+              },
+              "amount": 1
+             }
+            ],
+            "texts": {
+             "option": "Test: maintain when dealing damage",
+             "name": "Test Maintained Glamour",
+             "applied": "Test Maintained Glamour - Maintain when dealing damage"
+            },
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "maintain"
+            }
+           },
+           {
+            "id": "mitigation-maintain",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "label": "Maintain",
+            "steps": [
+             {
+              "type": "spend",
+              "resource": {
+               "track": "stress"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageGate",
+              "gate": "markingHp"
+             },
+             {
+              "type": "damageGate",
+              "gate": "preserveOnHp"
+             }
+            ],
+            "texts": {
+             "option": "Test: maintain when marking HP",
+             "name": "Test Maintained Glamour"
+            },
+            "presentation": {
+             "optionId": "maintain"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test Maintained Glamour",
+       "chatButton": "Test Maintained Glamour",
+       "roll": "Test Maintained Glamour",
+       "reportTitle": "Test Maintained Glamour"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

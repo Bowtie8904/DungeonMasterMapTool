@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -75,8 +76,7 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
         ObjectNode original = (ObjectNode) MAPPER.readTree("""
                 {"name":"Mara","inventory":[{"name":"Potion","type":"consumable","note":"Clear **HP**","qty":2}]}
                 """);
-        String image = LiveCatalogs.read("consumables")
-                .path("entries").get(0).path("image").asText();
+        String image = TestCatalogs.entry("consumables", "test-pictured-draught").path("image").asText();
         ((ObjectNode) original.path("inventory").get(0)).put("image", image);
         store.saveSheet(campaign.getId(), "source", original.toString());
         store.saveSheet(campaign.getId(), "target", "{\"name\":\"Rook\",\"inventory\":[]}");
@@ -338,8 +338,7 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
     void compendiumChatLinksResolveHostDataWithoutInventoryAndCannotTransfer() throws Exception {
         Path dir = temp.resolve("chat-compendium");
         java.nio.file.Files.createDirectories(dir);
-        String image = LiveCatalogs.read("items")
-                .path("entries").get(0).path("image").asText();
+        String image = TestCatalogs.entry("items", "test-pictured-item").path("image").asText();
         java.nio.file.Files.writeString(dir.resolve("items.json"), """
                 {"category":"items","label":"Items","entries":[{"id":"potion","name":"Host potion","image":"%s","rarity":"Rare","text":"Clear **HP**."}]}
                 """.formatted(image));
@@ -363,7 +362,7 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
             assertEquals("Host potion", card.path("item").path("name").asText());
             assertEquals(image, card.path("item").path("image").asText());
             assertEquals("Compendium - Items", card.path("actorName").asText());
-            assertEquals(MAPPER.readTree("[\"gear\",\"Rare\"]"), card.path("badges"));
+            assertEquals(MAPPER.createArrayNode().add(TextCatalog.sharedText("share.badge.gear")).add("Rare"), card.path("badges"));
             assertFalse(card.path("item").has("badges"));
             assertEquals("Clear **HP**.", card.path("sections").get(0).path("text").asText());
             assertFalse(card.path("item").has("sections"));

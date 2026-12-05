@@ -1,0 +1,7 @@
+{
+ "id": "test-pictured-draught",
+ "image": "/item-icons/delapouite/backpack.svg",
+ "name": "Test Pictured Draught",
+ "rarity": "Common",
+ "text": "A consumable with bundled artwork (an image path)."
+}

@@ -1,0 +1,147 @@
+{
+ "id": "test-party-ancestry",
+ "name": "Test Party Ancestry",
+ "text": "A fictional ancestry with a reroll after a failed Experience roll and an exclusive effect for one character.",
+ "features": [
+  {
+   "name": "Test Adapt",
+   "text": "After a failed roll that used an Experience, mark a Stress to reroll it.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-reroll",
+      "label": "Test label",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:experience",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "section": "other"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.roll.hasDuality"
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "dualityDice",
+        "operation": "repeat",
+        "die": "duality"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "chatButton": "Test chatButton",
+       "reportTitle": "Test reportTitle",
+       "roll": "Test roll"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "Test Storm Eye",
+   "text": "Spend 2 Hope: a character gets +1 Evasion until you take Severe damage or use this again.",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test Storm Eye",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "selectTargets",
+        "prompt": "Test prompt",
+        "from": "connectedParty",
+        "includeSelf": true,
+        "min": 1,
+        "max": 1,
+        "as": "targets"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.targets"
+        },
+        "item": "target",
+        "maxIterations": 1,
+        "steps": [
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Storm Eye",
+           "name": "Test Storm Eye",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceSourceEverywhere",
+           "text": "Test text",
+           "ends": [
+            {
+             "event": "damage.after",
+             "actor": "source",
+             "when": {
+              "expr": "event.damage.severity >= 3"
+             }
+            }
+           ],
+           "automation": {
+            "rules": [
+             {
+              "id": "modifiers-0",
+              "trigger": {
+               "type": "passive"
+              },
+              "steps": [
+               {
+                "type": "modify",
+                "stat": "evasion",
+                "value": 1
+               }
+              ]
+             }
+            ]
+           }
+          },
+          "target": {
+           "expr": "locals.target"
+          }
+         }
+        ]
+       }
+      ],
+      "texts": {
+       "button": "Test Storm Eye",
+       "chatButton": "Test Storm Eye",
+       "roll": "Test Storm Eye",
+       "reportTitle": "Test reportTitle"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

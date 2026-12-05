@@ -1,5 +1,7 @@
 package dmmt.online.automation;
 
+import java.util.Map;
+import dmmt.online.text.TextCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -28,11 +30,25 @@ class RequiredTextDefaultsTest {
         for (JsonNode item : fixture().path("steps")) {
             String source = item.path("source").asText();
             ObjectNode step = (ObjectNode) item.path("step").deepCopy();
-            assertEquals(item.path("expected").asText(), RuleTexts.defaultStepText(step, source), item.path("name").asText());
+            String expected = expected(item);
+            assertEquals(expected, RuleTexts.defaultStepText(step, source), item.path("name").asText());
             ArrayNode steps = MAPPER.createArrayNode().add(step);
             RuleTexts.fillSteps(steps, source);
-            assertEquals(item.path("expected").asText(), step.path(item.path("field").asText()).asText(), item.path("name").asText());
+            assertEquals(expected, step.path(item.path("field").asText()).asText(), item.path("name").asText());
         }
+    }
+
+    /**
+     * A case's expected default: a shared phrase (the fixture's {@code text}, its key and variables) filled from the texts in use,
+     * else the fixture's literal {@code expected} (a name, a pool ID). A repost names its source as a template does: braces
+     * escaped, an unnamed source as the {@code {source}} placeholder (the fixture's variables).
+     */
+    private static String expected(JsonNode item) {
+        JsonNode text = item.path("text");
+        if (!text.isObject()) return item.path("expected").asText();
+        Map<String, Object> vars = new java.util.LinkedHashMap<>();
+        text.path("vars").properties().forEach(entry -> vars.put(entry.getKey(), entry.getValue().asText()));
+        return TextCatalog.sharedText(text.path("key").asText(), vars);
     }
 
     @Test

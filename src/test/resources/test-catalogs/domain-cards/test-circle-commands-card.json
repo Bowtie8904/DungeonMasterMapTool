@@ -1,0 +1,188 @@
+{
+ "id": "test-circle-commands-card",
+ "name": "Test Circle Commands",
+ "cardType": "Ability",
+ "domain": "Splendor",
+ "level": 1,
+ "recall": 0,
+ "text": "Command the entities of your summoning circles: a hit removes one of the second circle, a strike spends one of the second circle for extra damage, and a flight spends one of the third.",
+ "automation": {
+  "rules": [
+   {
+    "id": "pool-bindings",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "bindPool",
+      "id": "test-circle-2",
+      "pool": "test-circle-2",
+      "access": "write"
+     },
+     {
+      "type": "bindPool",
+      "id": "test-circle-3",
+      "pool": "test-circle-3",
+      "access": "write"
+     }
+    ]
+   },
+   {
+    "id": "action-roll",
+    "label": "Test command roll",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "roll",
+      "trait": "spellcast",
+      "attack": true,
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test command roll",
+     "reportTitle": "Test command roll",
+     "roll": "Test command roll"
+    }
+   },
+   {
+    "id": "trigger-hit",
+    "label": "Test circle hit",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Circle Commands",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "test-circle-2"
+      },
+      "amount": 1
+     },
+     {
+      "type": "report",
+      "text": "Test: one entity removed."
+     }
+    ],
+    "texts": {
+     "chatButton": "Test circle hit",
+     "reportTitle": "Test circle hit"
+    }
+   },
+   {
+    "id": "trigger-strike",
+    "label": "Test circle strike",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "test-circle-2"
+      },
+      "amount": 1
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Circle Strike damage",
+       "name": "Test Circle Strike damage",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "automation": {
+        "rules": [
+         {
+          "id": "option-damage",
+          "label": "Test extra damage",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any",
+           "defaultOn": true
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "dice": {
+             "count": 1,
+             "sides": 10
+            }
+           },
+           {
+            "type": "removeEffect",
+            "key": "Test Circle Strike damage"
+           }
+          ],
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "damage"
+          },
+          "texts": {
+           "name": "Test Circle Strike damage",
+           "option": "Test extra damage",
+           "applied": "Test Circle Strike damage - Test extra damage"
+          }
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test circle strike",
+     "reportTitle": "Test circle strike"
+    }
+   },
+   {
+    "id": "action-fly",
+    "label": "Test circle flight",
+    "trigger": {
+     "type": "action",
+     "timing": "action",
+     "visibility": "sheet"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "resource": "test-circle-3"
+      },
+      "amount": 1
+     },
+     {
+      "type": "report",
+      "text": "Test: fly an ally; move them manually."
+     }
+    ],
+    "texts": {
+     "button": "Test circle flight",
+     "reportTitle": "Test circle flight"
+    }
+   }
+  ]
+ }
+}

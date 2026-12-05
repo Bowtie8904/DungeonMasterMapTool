@@ -1,0 +1,87 @@
+{
+ "id": "test-stress-roll-card",
+ "name": "Test Stress Roll Card",
+ "cardType": "Ability",
+ "domain": "Grace",
+ "level": 2,
+ "recall": 2,
+ "text": "Make a Presence Roll; on a success roll d4s and keep the highest: the target marks that much Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test label",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "use",
+      "trait": "Presence",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test button",
+     "chatButton": "Test chatButton",
+     "roll": "Test roll",
+     "reportTitle": "Test reportTitle"
+    }
+   },
+   {
+    "id": "trigger-stress",
+    "label": "Test label",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:featureAction:card:Test Stress Roll Card:use",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestChatRoll",
+      "label": "Test label",
+      "count": {
+       "expr": "max(0, actor.stats.proficiency)"
+      },
+      "sides": 4,
+      "keep": 1,
+      "consequence": "Test consequence {result}",
+      "action": "stress"
+     },
+     {
+      "type": "use",
+      "counter": "source"
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Test chatButton",
+     "roll": "Test roll"
+    }
+   }
+  ]
+ }
+}

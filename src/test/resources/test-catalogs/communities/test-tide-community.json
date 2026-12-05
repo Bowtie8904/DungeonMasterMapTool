@@ -1,0 +1,119 @@
+{
+ "id": "test-tide-community",
+ "name": "Test Tide Community",
+ "text": "A fictional community whose feature keeps a session pool.",
+ "features": [
+  {
+   "name": "Test Tide",
+   "text": "On a roll with Fear, gain a token (up to your level); spend tokens for +1 each before an action roll. Clear them at the end of each session.",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "test-tide",
+        "label": "Test label",
+        "initial": {
+         "expr": "min(0, max(0, actor.level))"
+        },
+        "pool": "test-tide",
+        "max": {
+         "expr": "max(0, actor.level)"
+        },
+        "reset": {
+         "per": "session",
+         "to": 0
+        }
+       }
+      ]
+     },
+     {
+      "id": "option-tide",
+      "label": "Test label",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Test prompt",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"test-tide\"]"
+        },
+        "maxLimit": 1000,
+        "as": "quantity",
+        "inline": true,
+        "costSuffix": " per token",
+        "bonusSuffix": " per token"
+       },
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "(1) * results.quantity"
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "test-tide"
+        },
+        "amount": {
+         "expr": "(1) * results.quantity"
+        }
+       }
+      ],
+      "texts": {
+       "option": "Test option",
+       "name": "Test Tide",
+       "applied": "Test applied"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "test-tide"
+      }
+     },
+     {
+      "id": "trigger-gain",
+      "label": "Test label",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "test-tide"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "chatButton": "Test chatButton",
+       "reportTitle": "Test reportTitle"
+      },
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\")"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

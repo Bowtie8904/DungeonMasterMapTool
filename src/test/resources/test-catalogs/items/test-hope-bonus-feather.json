@@ -1,0 +1,26 @@
+{
+ "id": "test-hope-bonus-feather",
+ "name": "Test Hope Feather",
+ "rarity": "Common",
+ "text": "+1 to the Hope Die of Avoid Death (kind hopeBonus).",
+ "automation": {
+  "rules": [
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "hopeBonus",
+      "moves": [
+       "avoid"
+      ],
+      "bonus": 1
+     }
+    ]
+   }
+  ]
+ }
+}

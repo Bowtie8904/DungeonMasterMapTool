@@ -1,25 +1,186 @@
 {
- "description": "The options the host reads (MitigationRules.legacyOption) from the damage.before rules of maintained catalog entries and of the effects they apply; read by MitigationRulesTest. 'source' is the path of the automation inside the entry (/features/name=X/automation), 'effect' the key of an effect the entry applies.",
+ "description": "Test-owned damage.before rule shapes (fictional names, modelled on the catalog's mitigation options) and the options the host reads from them (MitigationRules.legacyOption); read by MitigationRulesTest. 'automation' is the source's automation; 'effect' the key of an effect it applies (read as held, category classes).",
  "gatesAndCosts": [
   {
-   "file": "ancestries.json",
-   "id": "galapa",
-   "source": "/features/name=Retract/automation",
+   "name": "Test Mitigation 1",
+   "category": "ancestries",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test option action-use",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Mitigation 1ed",
+         "name": "Test Mitigation 1ed",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Test text",
+         "automation": {
+          "rules": [
+           {
+            "id": "blocks-movement",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "tokenMovement",
+              "blocked": true
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test button",
+       "chatButton": "Test chatButton",
+       "roll": "Test roll",
+       "reportTitle": "Test reportTitle"
+      }
+     },
+     {
+      "id": "option-retracted",
+      "label": "Test option option-retracted",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "disadvantage"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 1",
+       "applied": "Test applied"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "retracted"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Test Mitigation 1ed\"))"
+      }
+     },
+     {
+      "id": "mitigation-retracted",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional",
+       "defaultOn": true
+      },
+      "label": "Test option mitigation-retracted",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Test Mitigation 1ed\")"
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"physical\""
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 1"
+      },
+      "condition": {
+       "expr": "hasEffect(\"Test Mitigation 1ed\")"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-retracted",
-     "label": "Retracted"
+     "label": "Test option mitigation-retracted"
     }
    ]
   },
   {
-   "file": "armor.json",
-   "id": "harrowbone-armor",
-   "source": "/automation",
+   "name": "Test Mitigation 2",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-resilient",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
+      "label": "Test option mitigation-resilient",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "lastArmor"
+       },
+       {
+        "type": "damageDice",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "success": 6
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "saveArmor",
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "name": "Test Mitigation 2",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-resilient",
-     "label": "Resilient",
+     "label": "Test option mitigation-resilient",
      "passive": true,
      "when": {
       "lastArmor": true
@@ -28,13 +189,53 @@
    ]
   },
   {
-   "file": "armor.json",
-   "id": "circle-forged-dreadplate",
-   "source": "/automation",
+   "name": "Test Mitigation 3",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-accursed",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
+      "label": "Test option mitigation-accursed",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "markingHp"
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 4
+        },
+        "as": "followUp"
+       },
+       {
+        "type": "report",
+        "text": "Test text {total}",
+        "values": {
+         "total": {
+          "expr": "results.followUp.total"
+         }
+        }
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 3",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-accursed",
-     "label": "Accursed",
+     "label": "Test option mitigation-accursed",
      "passive": true,
      "when": {
       "markingHp": true
@@ -43,13 +244,153 @@
    ]
   },
   {
-   "file": "classes.json",
-   "id": "sorcerer-primal-origin-mastery",
-   "source": "/features/name=Arcane Charge/automation",
+   "name": "Test Mitigation 4",
+   "category": "classes",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test option action-use",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 2
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test name 1",
+         "name": "Test name 1",
+         "kind": "buff",
+         "duration": "longRest",
+         "stacking": "replaceKey",
+         "text": "Test text"
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test button",
+       "chatButton": "Test chatButton",
+       "roll": "Test roll",
+       "reportTitle": "Test reportTitle"
+      }
+     },
+     {
+      "id": "action-magic-damage",
+      "label": "Test option action-magic-damage",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test name 1",
+         "name": "Test name 1",
+         "kind": "buff",
+         "duration": "longRest",
+         "stacking": "replaceKey",
+         "text": "Test text"
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test button",
+       "chatButton": "Test chatButton",
+       "roll": "Test roll",
+       "reportTitle": "Test reportTitle"
+      }
+     },
+     {
+      "id": "option-damage",
+      "label": "Test option option-damage",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 10
+       },
+       {
+        "type": "removeEffect",
+        "key": "Test name 1"
+       }
+      ],
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 4",
+       "applied": "Test applied"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "damage"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Test name 1\")) && (event.roll.magic)"
+      }
+     },
+     {
+      "id": "mitigation-charge",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional",
+       "defaultOn": true
+      },
+      "label": "Test option mitigation-charge",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "minor",
+         "major",
+         "severe",
+         "massive"
+        ]
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test name 1",
+         "name": "Test name 1",
+         "kind": "buff",
+         "duration": "longRest",
+         "stacking": "replaceKey",
+         "text": "Test text"
+        }
+       }
+      ],
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 4"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-charge",
-     "label": "Arcane Charge: become Charged",
+     "label": "Test option mitigation-charge",
      "when": {
       "severity": [
        "minor",
@@ -62,13 +403,109 @@
    ]
   },
   {
-   "file": "classes.json",
-   "id": "rogue-syndicate-mastery",
-   "source": "/features/name=Reliable Backup/automation",
+   "name": "Test Mitigation 5",
+   "category": "classes",
+   "automation": {
+    "rules": [
+     {
+      "id": "uses-overrides",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counterMax",
+        "source": "feat:Contacts Everywhere",
+        "counter": "source",
+        "max": 3
+       }
+      ]
+     },
+     {
+      "id": "option-presence",
+      "label": "Test option option-presence",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "trait:Presence",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": 0
+       },
+       {
+        "type": "dualityDice",
+        "operation": "replaceDie",
+        "die": "hope",
+        "size": 20
+       },
+       {
+        "type": "removeEffect",
+        "key": "Test name 2"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 5",
+       "applied": "Test applied"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "presence"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Test name 2\"))"
+      }
+     },
+     {
+      "id": "mitigation-shield",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-shield",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "hasEffect(\"Test name 2\")"
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "damageGate",
+        "gate": "markingHp"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "markedHp",
+        "amount": -1
+       },
+       {
+        "type": "removeEffect",
+        "key": "Test name 2"
+       }
+      ],
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 5"
+      },
+      "condition": {
+       "expr": "hasEffect(\"Test name 2\")"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-shield",
-     "label": "Reliable Backup: reduce HP marked by 1",
+     "label": "Test option mitigation-shield",
      "when": {
       "markingHp": true
      }
@@ -76,13 +513,83 @@
    ]
   },
   {
-   "file": "domain-cards.json",
-   "id": "shrug-it-off",
-   "source": "/automation",
+   "name": "Test Mitigation 6",
+   "category": "domain-cards",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test option action-use",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "button": "Test button",
+       "chatButton": "Test chatButton",
+       "roll": "Test roll",
+       "reportTitle": "Test reportTitle"
+      }
+     },
+     {
+      "id": "mitigation-shrug",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-shrug",
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "severity",
+        "amount": 1
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "as": "followUp"
+       },
+       {
+        "type": "report",
+        "text": "Test text {total}",
+        "values": {
+         "total": {
+          "expr": "results.followUp.total"
+         }
+        }
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 6"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-shrug",
-     "label": "Shrug It Off",
+     "label": "Test option mitigation-shrug",
      "cost": {
       "stress": 1
      }
@@ -90,24 +597,220 @@
    ]
   },
   {
-   "file": "items.json",
-   "id": "lightning-scarab",
-   "source": "/automation",
-   "options": [
-    {
-     "id": "mitigation-divert",
-     "label": "Divert into Lightning Scarab"
-    }
-   ]
-  },
-  {
-   "file": "transformations.json",
-   "id": "werewolf",
-   "source": "/features/name=Wolf Form/automation",
+   "name": "Test Mitigation 7",
+   "category": "transformations",
+   "automation": {
+    "rules": [
+     {
+      "id": "action-use",
+      "label": "Test option action-use",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Mitigation 7",
+         "name": "Test Mitigation 7",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "attack",
+             "activation": "automatic",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0,
+              "dice": {
+               "count": 1,
+               "sides": 10
+              }
+             }
+            ],
+            "texts": {
+             "applied": "Test applied"
+            }
+           },
+           {
+            "id": "modifiers-1",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "automatic",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0,
+              "dice": {
+               "count": 1,
+               "sides": 10
+              }
+             }
+            ],
+            "texts": {
+             "applied": "Test applied"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test button",
+       "chatButton": "Test chatButton",
+       "roll": "Test roll",
+       "reportTitle": "Test reportTitle"
+      }
+     },
+     {
+      "id": "trigger-hope-stress",
+      "label": "Test option trigger-hope-stress",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "duality",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "chatButton": "Test chatButton",
+       "reportTitle": "Test reportTitle"
+      },
+      "condition": {
+       "expr": "(hasEffect(\"Test Mitigation 7\")) && (event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\"))"
+      }
+     },
+     {
+      "id": "mitigation-wolf-form",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-wolf-form",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "!hasEffect(\"Test Mitigation 7\")"
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "markingHp"
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Mitigation 7",
+         "name": "Test Mitigation 7",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "automation": {
+          "rules": [
+           {
+            "id": "modifiers-0",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "attack",
+             "activation": "automatic",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0,
+              "dice": {
+               "count": 1,
+               "sides": 10
+              }
+             }
+            ],
+            "texts": {
+             "applied": "Test applied"
+            }
+           },
+           {
+            "id": "modifiers-1",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "damage",
+             "activation": "automatic",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0,
+              "dice": {
+               "count": 1,
+               "sides": 10
+              }
+             }
+            ],
+            "texts": {
+             "applied": "Test applied"
+            }
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 7"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-wolf-form",
-     "label": "Enter Wolf Form",
+     "label": "Test option mitigation-wolf-form",
      "when": {
       "markingHp": true
      },
@@ -120,13 +823,40 @@
  ],
  "hostSettled": [
   {
-   "file": "armor.json",
-   "id": "resonant-aegis",
-   "source": "/automation",
+   "name": "Test Mitigation 8",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-echoing",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
+      "label": "Test option mitigation-echoing",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "report",
+        "text": "Test text"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 8",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-echoing",
-     "label": "Echoing Plate",
+     "label": "Test option mitigation-echoing",
      "passive": true,
      "when": {
       "armor": true
@@ -135,13 +865,44 @@
    ]
   },
   {
-   "file": "armor.json",
-   "id": "prismhide-armor",
-   "source": "/automation",
+   "name": "Test Mitigation 9",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-glasslight",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
+      "label": "Test option mitigation-glasslight",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "damageGate",
+        "gate": "avoidsAll"
+       },
+       {
+        "type": "report",
+        "text": "Test text"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 9",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-glasslight",
-     "label": "Glasslight",
+     "label": "Test option mitigation-glasslight",
      "passive": true,
      "when": {
       "armor": true,
@@ -151,13 +912,54 @@
    ]
   },
   {
-   "file": "armor.json",
-   "id": "briarforged-armor",
-   "source": "/automation",
+   "name": "Test Mitigation 10",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-thornmail",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-thornmail",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"physical\""
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "armor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "noArmorSlot"
+       },
+       {
+        "type": "report",
+        "text": "Test text"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 10",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-thornmail",
-     "label": "Thornmail",
+     "label": "Test option mitigation-thornmail",
      "insteadOfArmor": true,
      "cost": {
       "armor": 1
@@ -166,13 +968,58 @@
    ]
   },
   {
-   "file": "armor.json",
-   "id": "ruinwake-aegis",
-   "source": "/automation",
+   "name": "Test Mitigation 11",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-cataclysm",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-cataclysm",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "report",
+        "text": "Test text"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 11",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-cataclysm",
-     "label": "Cataclysm Plate",
+     "label": "Test option mitigation-cataclysm",
      "when": {
       "armor": true
      }
@@ -180,13 +1027,63 @@
    ]
   },
   {
-   "file": "armor.json",
-   "id": "brightnerv-vest",
-   "source": "/automation",
+   "name": "Test Mitigation 12",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-flicker",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-flicker",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "damageGate",
+        "gate": "avoidsAll"
+       },
+       {
+        "type": "changeFear",
+        "operation": "gain",
+        "amount": 1
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 1,
+        "as": "hopeGained"
+       },
+       {
+        "type": "report",
+        "text": "Test text {gained}",
+        "values": {
+         "gained": {
+          "expr": "results.hopeGained"
+         }
+        }
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 12",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-flicker",
-     "label": "Flicker of Courage",
+     "label": "Test option mitigation-flicker",
      "when": {
       "armor": true,
       "avoidsAll": true
@@ -197,13 +1094,76 @@
    ]
   },
   {
-   "file": "armor.json",
-   "id": "gravefaith-harness",
-   "source": "/automation",
+   "name": "Test Mitigation 13",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-grim",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-grim",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 1,
+        "as": "hopeGained"
+       },
+       {
+        "type": "report",
+        "text": "Test text {gained}",
+        "values": {
+         "gained": {
+          "expr": "results.hopeGained"
+         }
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test text"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 13",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-grim",
-     "label": "Grim Confidence",
+     "label": "Test option mitigation-grim",
      "when": {
       "armor": true
      },
@@ -212,13 +1172,53 @@
    ]
   },
   {
-   "file": "armor.json",
-   "id": "banded-armor",
-   "source": "/automation",
+   "name": "Test Mitigation 14",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "evasion",
+        "value": -1
+       }
+      ]
+     },
+     {
+      "id": "mitigation-bulky",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
+      "label": "Test option mitigation-bulky",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "finalSevere"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "markStress",
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "name": "Test Mitigation 14",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-bulky",
-     "label": "Bulky",
+     "label": "Test option mitigation-bulky",
      "passive": true,
      "finalSevere": true,
      "markStress": 1
@@ -226,27 +1226,54 @@
    ]
   },
   {
-   "file": "armor.json",
-   "id": "legendary-banded-armor",
-   "source": "/automation",
-   "options": [
-    {
-     "id": "mitigation-bulky",
-     "label": "Bulky",
-     "passive": true,
-     "finalSevere": true,
-     "markStress": 1
-    }
-   ]
-  },
-  {
-   "file": "armor.json",
-   "id": "godbound-laminar",
-   "source": "/automation",
+   "name": "Test Mitigation 15",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-divine",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
+      "label": "Test option mitigation-divine",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": 1,
+        "as": "hopeGained"
+       },
+       {
+        "type": "report",
+        "text": "Test text {gained}",
+        "values": {
+         "gained": {
+          "expr": "results.hopeGained"
+         }
+        }
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 15",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-divine",
-     "label": "Divine",
+     "label": "Test option mitigation-divine",
      "passive": true,
      "when": {
       "armor": true
@@ -256,13 +1283,113 @@
    ]
   },
   {
-   "file": "classes.json",
-   "id": "brawler-juggernaut-mastery",
-   "source": "/features/name=Not Done Yet/automation",
+   "name": "Test Mitigation 16",
+   "category": "classes",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-recover",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
+      "label": "Test option mitigation-recover",
+      "steps": [
+       {
+        "type": "choose",
+        "prompt": "Test prompt",
+        "min": 1,
+        "max": 1,
+        "as": "recovery",
+        "options": [
+         {
+          "id": "hope",
+          "label": "Test name 3"
+         },
+         {
+          "id": "stress",
+          "label": "Test name 4"
+         }
+        ],
+        "inline": {
+         "default": {
+          "expr": "actor.tracks.hope.current < actor.tracks.hope.max ? \"hope\" : \"stress\""
+         },
+         "ariaLabel": "Test Mitigation 16 recovery"
+        }
+       },
+       {
+        "type": "damageGate",
+        "gate": "severity",
+        "severity": [
+         "severe",
+         "massive"
+        ]
+       },
+       {
+        "type": "damageGate",
+        "gate": "finalSevere"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "contains(results.recovery, \"stress\")"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "stress"
+          },
+          "operation": "clear",
+          "amount": 1,
+          "as": "cleared"
+         },
+         {
+          "type": "report",
+          "text": "Test text {amount}",
+          "values": {
+           "amount": {
+            "expr": "results.cleared"
+           }
+          }
+         }
+        ],
+        "else": [
+         {
+          "type": "change",
+          "resource": {
+           "track": "hope"
+          },
+          "operation": "gain",
+          "amount": 1,
+          "as": "gained"
+         },
+         {
+          "type": "report",
+          "text": "Test text {amount}",
+          "values": {
+           "amount": {
+            "expr": "results.gained"
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 16"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-recover",
-     "label": "Not Done Yet",
+     "label": "Test option mitigation-recover",
      "passive": true,
      "when": {
       "severity": [
@@ -276,13 +1403,96 @@
    ]
   },
   {
-   "file": "classes.json",
-   "id": "brawler-juggernaut-specialization",
-   "source": "/features/name=Eye for an Eye/automation",
+   "name": "Test Mitigation 17",
+   "category": "classes",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test option action-use",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       }
+      ],
+      "texts": {
+       "button": "Test button",
+       "chatButton": "Test chatButton",
+       "roll": "Test roll",
+       "reportTitle": "Test reportTitle"
+      }
+     },
+     {
+      "id": "mitigation-retaliate",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-retaliate",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "markingHp"
+       },
+       {
+        "type": "report",
+        "text": "Test text {hp}",
+        "values": {
+         "hp": {
+          "expr": "event.damage.markedHp"
+         }
+        }
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 17"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-retaliate",
-     "label": "Eye for an Eye",
+     "label": "Test option mitigation-retaliate",
      "when": {
       "markingHp": true
      },
@@ -293,13 +1503,241 @@
    ]
   },
   {
-   "file": "classes.json",
-   "id": "warlock-pact-of-the-wrathful-foundation",
-   "source": "/features/name=Deadly Vengeance/automation",
+   "name": "Test Mitigation 18",
+   "category": "classes",
+   "automation": {
+    "rules": [
+     {
+      "id": "pool-bindings",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "bindPool",
+        "id": "favor",
+        "pool": "favor",
+        "access": "write"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Test option action-use",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "resources[\"favor\"] >= 1"
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "requestAmount",
+        "prompt": "Test prompt",
+        "min": 1,
+        "max": {
+         "expr": "actor.tracks.hp.max"
+        },
+        "maxLimit": 1000,
+        "as": "amount",
+        "unavailable": "Test unavailable",
+        "submit": "Test submit"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "let",
+        "as": "patronSides",
+        "value": {
+         "expr": "actor.level >= 5 ? 8 : 6"
+        }
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": {
+          "expr": "results.amount"
+         },
+         "sides": {
+          "expr": "results.patronSides"
+         }
+        },
+        "label": "Test name 5",
+        "as": "patronRoll"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.patronRoll.dice"
+        },
+        "item": "patronDie",
+        "maxIterations": 1000,
+        "steps": [],
+        "collect": {
+         "expr": "locals.patronDie.face"
+        },
+        "as": "patronFaces"
+       },
+       {
+        "type": "report",
+        "text": "Test text {amount} {sides} {faces}",
+        "values": {
+         "amount": {
+          "expr": "results.amount"
+         },
+         "sides": {
+          "expr": "results.patronSides"
+         },
+         "faces": {
+          "expr": "results.patronFaces"
+         }
+        }
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.patronRoll.dice"
+        },
+        "item": "patronDie",
+        "maxIterations": 1000,
+        "steps": [],
+        "collect": {
+         "expr": "locals.patronDie.face >= 4 ? 1 : 0"
+        },
+        "as": "patronHits"
+       },
+       {
+        "type": "let",
+        "as": "hits",
+        "value": {
+         "expr": "sum(results.patronHits)"
+        }
+       },
+       {
+        "type": "report",
+        "text": "Test text {amount} {hits}",
+        "values": {
+         "amount": {
+          "expr": "results.amount"
+         },
+         "hits": {
+          "expr": "results.hits"
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test button",
+       "chatButton": "Test chatButton",
+       "roll": "Test roll",
+       "reportTitle": "Test reportTitle"
+      },
+      "presentation": {
+       "explicitReport": true
+      }
+     },
+     {
+      "id": "mitigation-vengeance",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-vengeance",
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "favor"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageGate",
+        "gate": "markingHp"
+       },
+       {
+        "type": "damageGate",
+        "gate": "marksHp"
+       },
+       {
+        "type": "roll",
+        "dice": {
+         "count": {
+          "expr": "event.damage.markedHp"
+         },
+         "sides": {
+          "expr": "actor.level >= 5 ? 8 : 6"
+         }
+        },
+        "as": "vengeanceRoll"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.vengeanceRoll.dice"
+        },
+        "item": "die",
+        "maxIterations": 1000,
+        "steps": [],
+        "collect": {
+         "expr": "locals.die.face"
+        },
+        "as": "vengeanceFaces"
+       },
+       {
+        "type": "forEach",
+        "collection": {
+         "expr": "results.vengeanceRoll.dice"
+        },
+        "item": "die",
+        "maxIterations": 1000,
+        "steps": [],
+        "collect": {
+         "expr": "locals.die.face >= 4 ? 1 : 0"
+        },
+        "as": "vengeanceHits"
+       },
+       {
+        "type": "report",
+        "text": "Test text {hp} {sides} {faces} {hp} {hits}",
+        "values": {
+         "hp": {
+          "expr": "event.damage.markedHp"
+         },
+         "sides": {
+          "expr": "actor.level >= 5 ? 8 : 6"
+         },
+         "faces": {
+          "expr": "results.vengeanceFaces"
+         },
+         "hits": {
+          "expr": "sum(results.vengeanceHits)"
+         }
+        }
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 18"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-vengeance",
-     "label": "Deadly Vengeance",
+     "label": "Test option mitigation-vengeance",
      "when": {
       "markingHp": true
      },
@@ -310,13 +1748,46 @@
    ]
   },
   {
-   "file": "consumables.json",
-   "id": "mirror-of-marigold",
-   "source": "/automation",
+   "name": "Test Mitigation 19",
+   "category": "consumables",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-mirror",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-mirror",
+      "steps": [
+       {
+        "type": "consumeItem",
+        "amount": 1
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "negate"
+       }
+      ],
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 19"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-mirror",
-     "label": "Mirror of Marigold",
+     "label": "Test option mitigation-mirror",
      "cost": {
       "hope": 1
      }
@@ -324,13 +1795,212 @@
    ]
   },
   {
-   "file": "domain-cards.json",
-   "id": "dark-army",
-   "source": "/automation",
+   "name": "Test Mitigation 20",
+   "category": "domain-cards",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "fiends",
+        "label": "Test Mitigation 20 fiends",
+        "initial": 0,
+        "pool": "fiends",
+        "max": 8,
+        "reset": {
+         "per": "rest"
+        }
+       }
+      ]
+     },
+     {
+      "id": "option-fiend",
+      "label": "Test option option-fiend",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Test prompt",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"fiends\"]"
+        },
+        "maxLimit": 1000,
+        "as": "quantity",
+        "inline": true,
+        "costSuffix": " per token",
+        "bonusSuffix": " per token"
+       },
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": {
+          "expr": "(1) * results.quantity"
+         },
+         "sides": 8
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "fiends"
+        },
+        "amount": {
+         "expr": "(1) * results.quantity"
+        }
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "applied": "Test applied {source}",
+       "name": "Test Mitigation 20"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "fiend"
+      }
+     },
+     {
+      "id": "trigger-summon",
+      "label": "Test option trigger-summon",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "source:card:Test Mitigation 20",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "fiends"
+        },
+        "amount": 8
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Mitigation 20",
+         "name": "Test Mitigation 20",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Test text",
+         "while": {
+          "expr": "resources[\"fiends\"] > 0"
+         },
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "fiends",
+              "pool": "fiends",
+              "access": "read"
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 14))"
+      },
+      "texts": {
+       "chatButton": "Test chatButton",
+       "reportTitle": "Test reportTitle"
+      }
+     },
+     {
+      "id": "mitigation-fiends",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-fiends",
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Test prompt",
+        "min": 1,
+        "max": 20,
+        "as": "quantity",
+        "inline": true,
+        "costSuffix": " each"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "fiends"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageDice",
+        "dice": {
+         "count": {
+          "expr": "results.quantity"
+         },
+         "sides": 8
+        }
+       }
+      ],
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 20"
+      }
+     }
+    ],
+    "presentation": {
+     "spellcastDifficulty": 14
+    }
+   },
    "options": [
     {
      "id": "mitigation-fiends",
-     "label": "Dark Army fiends",
+     "label": "Test option mitigation-fiends",
      "cost": {
       "fiends": 1
      },
@@ -339,13 +2009,154 @@
    ]
   },
   {
-   "file": "domain-cards.json",
-   "id": "never-upstaged",
-   "source": "/automation",
+   "name": "Test Mitigation 21",
+   "category": "domain-cards",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "upstaged",
+        "label": "Test Mitigation 21 tokens",
+        "initial": 0,
+        "pool": "upstaged",
+        "reset": {
+         "per": "rest"
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-clear",
+      "label": "Test option action-clear",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "resource": "upstaged"
+        },
+        "amount": "all"
+       }
+      ],
+      "texts": {
+       "button": "Test button",
+       "chatButton": "Test chatButton",
+       "roll": "Test roll",
+       "reportTitle": "Test reportTitle {source}"
+      }
+     },
+     {
+      "id": "option-upstaged",
+      "label": "Test option option-upstaged",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "defaultOn": true
+      },
+      "steps": [
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "resources[\"upstaged\"] * 5"
+        }
+       },
+       {
+        "type": "change",
+        "operation": "clear",
+        "resource": {
+         "resource": "upstaged"
+        },
+        "amount": "all"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 21",
+       "applied": "Test applied"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "upstaged",
+       "optionValue": 0
+      },
+      "condition": {
+       "expr": "(resources[\"upstaged\"] > 0)"
+      }
+     },
+     {
+      "id": "mitigation-tokens",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-tokens",
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "event.damage.markedHp > 0"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "resource": "upstaged"
+          },
+          "operation": "gain",
+          "amount": {
+           "expr": "event.damage.markedHp"
+          },
+          "as": "tokens"
+         },
+         {
+          "type": "report",
+          "text": "Test text {source} {tokens} {noun}",
+          "values": {
+           "tokens": {
+            "expr": "results.tokens"
+           },
+           "noun": {
+            "expr": "results.tokens == 1 ? \"Test Mitigation 21 token\" : \"Test Mitigation 21 tokens\""
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 21"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-tokens",
-     "label": "When marking HP from an attack: gain tokens",
+     "label": "Test option mitigation-tokens",
      "cost": {
       "stress": 1
      }
@@ -353,13 +2164,45 @@
    ]
   },
   {
-   "file": "domain-cards.json",
-   "id": "octarine-brace",
-   "source": "/automation",
+   "name": "Test Mitigation 22",
+   "category": "domain-cards",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-octarine",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-octarine",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "anyArmorSlots"
+       },
+       {
+        "type": "changeFear",
+        "operation": "gain",
+        "amount": 1
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 22"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-octarine",
-     "label": "Octarine Brace",
+     "label": "Test option mitigation-octarine",
      "when": {
       "armor": true
      },
@@ -368,13 +2211,73 @@
    ]
   },
   {
-   "file": "domain-cards.json",
-   "id": "rise-up",
-   "source": "/automation",
+   "name": "Test Mitigation 23",
+   "category": "domain-cards",
+   "automation": {
+    "rules": [
+     {
+      "id": "modifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "severeThreshold",
+        "value": {
+         "expr": "actor.base.proficiency"
+        }
+       }
+      ]
+     },
+     {
+      "id": "mitigation-rise",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
+      "label": "Test option mitigation-rise",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "markingHp"
+       },
+       {
+        "type": "damageGate",
+        "gate": "marksHp"
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "stress"
+        },
+        "operation": "clear",
+        "amount": 1,
+        "as": "stressCleared"
+       },
+       {
+        "type": "report",
+        "text": "Test text {source} {cleared}",
+        "values": {
+         "cleared": {
+          "expr": "results.stressCleared"
+         }
+        }
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 23"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-rise",
-     "label": "Rise Up",
+     "label": "Test option mitigation-rise",
      "passive": true,
      "when": {
       "markingHp": true
@@ -384,13 +2287,146 @@
    ]
   },
   {
-   "file": "domain-cards.json",
-   "id": "spellcharge",
-   "source": "/automation",
+   "name": "Test Mitigation 24",
+   "category": "domain-cards",
+   "automation": {
+    "rules": [
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "spellcharge",
+        "label": "Test Mitigation 24",
+        "initial": {
+         "expr": "min(0, max(0, actor.stats.spellcast))"
+        },
+        "pool": "spellcharge",
+        "max": {
+         "expr": "max(0, actor.stats.spellcast)"
+        }
+       }
+      ]
+     },
+     {
+      "id": "option-charge",
+      "label": "Test option option-charge",
+      "trigger": {
+       "type": "roll",
+       "phase": "before",
+       "on": "damage",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any"
+      },
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Test prompt",
+        "min": 1,
+        "max": {
+         "expr": "resources[\"spellcharge\"]"
+        },
+        "maxLimit": 1000,
+        "as": "quantity",
+        "inline": true,
+        "costSuffix": " per token",
+        "bonusSuffix": " per token"
+       },
+       {
+        "type": "rollModifier",
+        "dice": {
+         "count": {
+          "expr": "(1) * results.quantity"
+         },
+         "sides": 6
+        }
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "spellcharge"
+        },
+        "amount": {
+         "expr": "(1) * results.quantity"
+        }
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "applied": "Test applied {source}",
+       "name": "Test Mitigation 24"
+      },
+      "presentation": {
+       "mergeRollModifier": true,
+       "optionId": "charge"
+      }
+     },
+     {
+      "id": "mitigation-charge",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
+      "label": "Test option mitigation-charge",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "damageGate",
+        "gate": "markingHp"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "event.damage.markedHp > 0"
+        },
+        "then": [
+         {
+          "type": "change",
+          "resource": {
+           "resource": "spellcharge"
+          },
+          "operation": "gain",
+          "amount": {
+           "expr": "event.damage.markedHp"
+          },
+          "as": "tokens"
+         },
+         {
+          "type": "report",
+          "text": "Test text {source} {tokens}",
+          "values": {
+           "tokens": {
+            "expr": "results.tokens"
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 24"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-charge",
-     "label": "Spellcharge",
+     "label": "Test option mitigation-charge",
      "passive": true,
      "when": {
       "markingHp": true
@@ -399,20 +2435,133 @@
    ]
   },
   {
-   "file": "domain-cards.json",
-   "id": "splendor-touched",
-   "source": "/automation",
+   "name": "Test Mitigation 25",
+   "category": "domain-cards",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "longRest"
+       }
+      ]
+     },
+     {
+      "id": "conditionalModifiers-0",
+      "trigger": {
+       "type": "passive"
+      },
+      "condition": {
+       "expr": "(loadoutCount(\"Splendor\") >= 4)"
+      },
+      "steps": [
+       {
+        "type": "modify",
+        "stat": "severeThreshold",
+        "value": 3
+       }
+      ]
+     },
+     {
+      "id": "mitigation-stress",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-stress",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "loadoutCount(\"Splendor\") >= 4"
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": {
+         "expr": "event.damage.markedHp"
+        }
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "replaceHp"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 25",
+       "option": "Test option text"
+      }
+     },
+     {
+      "id": "mitigation-hope",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-hope",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "loadoutCount(\"Splendor\") >= 4"
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": {
+         "expr": "event.damage.markedHp"
+        }
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "replaceHp"
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 25",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-stress",
-     "label": "Splendor-Touched: mark Stress instead",
+     "label": "Test option mitigation-stress",
      "cost": {
       "stress": "@hp"
      }
     },
     {
      "id": "mitigation-hope",
-     "label": "Splendor-Touched: spend Hope instead",
+     "label": "Test option mitigation-hope",
      "cost": {
       "hope": "@hp"
      }
@@ -420,13 +2569,157 @@
    ]
   },
   {
-   "file": "domain-cards.json",
-   "id": "thorn-skin",
-   "source": "/automation",
+   "name": "Test Mitigation 26",
+   "category": "domain-cards",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "action-cast",
+        "max": 1,
+        "per": "rest"
+       }
+      ]
+     },
+     {
+      "id": "resources",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "resource",
+        "id": "thorns",
+        "label": "Test Mitigation 26 tokens",
+        "initial": 0,
+        "pool": "thorns",
+        "reset": {
+         "per": "rest"
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-cast",
+      "label": "Test option action-cast",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "hope"
+        },
+        "amount": 1
+       },
+       {
+        "type": "use",
+        "counter": "action-cast"
+       },
+       {
+        "type": "change",
+        "operation": "gain",
+        "resource": {
+         "resource": "thorns"
+        },
+        "amount": {
+         "expr": "max(0, actor.base.spellcast)"
+        }
+       },
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Mitigation 26",
+         "name": "Test Mitigation 26",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "text": "Test text",
+         "while": {
+          "expr": "resources[\"thorns\"] > 0"
+         },
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "thorns",
+              "pool": "thorns",
+              "access": "read"
+             }
+            ]
+           }
+          ]
+         }
+        }
+       }
+      ],
+      "texts": {
+       "button": "Test button",
+       "chatButton": "Test chatButton",
+       "roll": "Test roll",
+       "reportTitle": "Test reportTitle {source}"
+      }
+     },
+     {
+      "id": "mitigation-thorns",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-thorns",
+      "steps": [
+       {
+        "type": "requestAmount",
+        "prompt": "Test prompt",
+        "min": 1,
+        "max": 20,
+        "as": "quantity",
+        "inline": true,
+        "costSuffix": " each"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "resource": "thorns"
+        },
+        "amount": 1
+       },
+       {
+        "type": "damageDice",
+        "dice": {
+         "count": {
+          "expr": "results.quantity"
+         },
+         "sides": 6
+        }
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 26"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-thorns",
-     "label": "Thorn Skin",
+     "label": "Test option mitigation-thorns",
      "cost": {
       "thorns": 1
      },
@@ -435,13 +2728,53 @@
    ]
   },
   {
-   "file": "domain-cards.json",
-   "id": "unyielding-armor",
-   "source": "/automation",
+   "name": "Test Mitigation 27",
+   "category": "domain-cards",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-unyielding",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional",
+       "defaultOn": true
+      },
+      "label": "Test option mitigation-unyielding",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "armorMarked"
+       },
+       {
+        "type": "damageDice",
+        "dice": {
+         "count": {
+          "expr": "actor.base.proficiency"
+         },
+         "sides": 6
+        },
+        "success": 6,
+        "hidden": true
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "saveArmor",
+        "amount": 1
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "option": "Test option text",
+       "name": "Test Mitigation 27"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-unyielding",
-     "label": "Unyielding Armor",
+     "label": "Test option mitigation-unyielding",
      "when": {
       "armor": true
      },
@@ -452,25 +2785,179 @@
  ],
  "effects": [
   {
-   "file": "armor.json",
-   "id": "endure-all-bulwark",
-   "effect": "Last Bastion",
+   "name": "Test Mitigation 28",
+   "category": "armor",
+   "effect": {
+    "key": "Test Mitigation 28",
+    "name": "Test Mitigation 28",
+    "kind": "buff",
+    "duration": "scene",
+    "stacking": "stack",
+    "text": "Test text",
+    "automation": {
+     "rules": [
+      {
+       "id": "mitigation-bastion",
+       "trigger": {
+        "type": "event",
+        "event": "damage.before",
+        "activation": "automatic"
+       },
+       "label": "Test option mitigation-bastion",
+       "steps": [
+        {
+         "type": "adjustDamage",
+         "operation": "halve"
+        }
+       ],
+       "description": "Test description",
+       "texts": {
+        "name": "Test Mitigation 28",
+        "option": "Test option text"
+       }
+      }
+     ]
+    }
+   },
    "options": [
     {
      "id": "mitigation-bastion",
-     "label": "Last Bastion",
+     "label": "Test option mitigation-bastion",
      "passive": true
     }
    ]
   },
   {
-   "file": "classes.json",
-   "id": "witch-moon-foundation",
-   "effect": "Night's Glamour",
+   "name": "Test Mitigation 29",
+   "category": "classes",
+   "effect": {
+    "key": "Test Mitigation 29 Effect",
+    "name": "Test Mitigation 29 Effect",
+    "kind": "buff",
+    "duration": "manual",
+    "stacking": "replaceKey",
+    "text": "Test text",
+    "ends": [
+     {
+      "event": "hp.marked",
+      "when": {
+       "expr": "event.marked.damage || event.marked.stress == 0"
+      },
+      "unlessOption": "maintain"
+     },
+     {
+      "event": "damage.dealt",
+      "unlessOption": "maintain"
+     }
+    ],
+    "automation": {
+     "rules": [
+      {
+       "id": "option-appearance",
+       "label": "Test option option-appearance",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "trait",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "rollModifier",
+         "value": 0
+        },
+        {
+         "type": "dualityDice",
+         "operation": "advantage"
+        }
+       ],
+       "description": "Test description",
+       "texts": {
+        "option": "Test option text",
+        "name": "Test Mitigation 29 Effect",
+        "applied": "Test applied"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "appearance"
+       }
+      },
+      {
+       "id": "option-maintain",
+       "label": "Test option option-maintain",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "damage",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "rollModifier",
+         "value": 0
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "track": "stress"
+         },
+         "amount": 1
+        }
+       ],
+       "texts": {
+        "option": "Test option text",
+        "name": "Test Mitigation 29 Effect",
+        "applied": "Test applied"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "maintain"
+       }
+      },
+      {
+       "id": "mitigation-maintain",
+       "trigger": {
+        "type": "event",
+        "event": "damage.before",
+        "activation": "optional"
+       },
+       "label": "Test option mitigation-maintain",
+       "steps": [
+        {
+         "type": "spend",
+         "resource": {
+          "track": "stress"
+         },
+         "amount": 1
+        },
+        {
+         "type": "damageGate",
+         "gate": "markingHp"
+        },
+        {
+         "type": "damageGate",
+         "gate": "preserveOnHp"
+        }
+       ],
+       "texts": {
+        "option": "Test option text",
+        "name": "Test Mitigation 29 Effect"
+       },
+       "presentation": {
+        "optionId": "maintain"
+       }
+      }
+     ]
+    }
+   },
    "options": [
     {
      "id": "mitigation-maintain",
-     "label": "Maintain Glamour",
+     "label": "Test option mitigation-maintain",
      "when": {
       "markingHp": true
      },
@@ -481,13 +2968,62 @@
    ]
   },
   {
-   "file": "classes.json",
-   "id": "druid-warden-of-the-elements-mastery",
-   "effect": "Elemental Dominion: Earth",
+   "name": "Test Mitigation 30",
+   "category": "classes",
+   "effect": {
+    "key": "Test Mitigation 30 Effect",
+    "name": "Test Mitigation 30 Effect",
+    "kind": "buff",
+    "duration": "manual",
+    "stacking": "replaceKey",
+    "automation": {
+     "rules": [
+      {
+       "id": "mitigation-earth",
+       "trigger": {
+        "type": "event",
+        "event": "damage.before",
+        "activation": "optional"
+       },
+       "label": "Test option mitigation-earth",
+       "steps": [
+        {
+         "type": "damageGate",
+         "gate": "markingHp"
+        },
+        {
+         "type": "damageDice",
+         "dice": {
+          "count": {
+           "expr": "event.damage.markedHp"
+          },
+          "sides": 6
+         },
+         "success": 6,
+         "each": true
+        },
+        {
+         "type": "adjustDamage",
+         "operation": "markedHp",
+         "amount": -1
+        }
+       ],
+       "description": "Test description",
+       "texts": {
+        "option": "Test option text",
+        "name": "Test Mitigation 30 Effect"
+       }
+      }
+     ]
+    },
+    "while": {
+     "expr": "hasEffectTag(\"channel:Earth\")"
+    }
+   },
    "options": [
     {
      "id": "mitigation-earth",
-     "label": "Elemental Dominion: Earth",
+     "label": "Test option mitigation-earth",
      "when": {
       "markingHp": true
      }
@@ -495,175 +3031,711 @@
    ]
   },
   {
-   "file": "classes.json",
-   "id": "guardian",
-   "effect": "Unstoppable",
+   "name": "Test Mitigation 31",
+   "category": "classes",
+   "effect": {
+    "key": "Test Mitigation 31 Effect",
+    "name": "Test Mitigation 31 Effect",
+    "kind": "buff",
+    "duration": "scene",
+    "stacking": "replaceKey",
+    "text": "Test text",
+    "automation": {
+     "rules": [
+      {
+       "id": "effect-counter",
+       "trigger": {
+        "type": "passive"
+       },
+       "steps": [
+        {
+         "type": "state",
+         "id": "counter",
+         "valueType": "number",
+         "initial": 1,
+         "max": {
+          "expr": "actor.level >= 5 ? 6 : (4)"
+         }
+        }
+       ]
+      },
+      {
+       "id": "option-damage",
+       "label": "Test option option-damage",
+       "trigger": {
+        "type": "roll",
+        "phase": "before",
+        "on": "damage",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any",
+        "defaultOn": true
+       },
+       "steps": [
+        {
+         "type": "rollModifier",
+         "value": {
+          "expr": "state.counter"
+         }
+        }
+       ],
+       "texts": {
+        "option": "Test option text",
+        "name": "Test Mitigation 31 Effect",
+        "applied": "Test applied"
+       },
+       "presentation": {
+        "mergeRollModifier": true,
+        "optionId": "damage"
+       }
+      },
+      {
+       "id": "trigger-advance",
+       "label": "Test option trigger-advance",
+       "trigger": {
+        "type": "roll",
+        "phase": "after",
+        "on": "damage",
+        "activation": "optional",
+        "audience": "self",
+        "scope": "any"
+       },
+       "steps": [
+        {
+         "type": "let",
+         "as": "advanced",
+         "value": {
+          "expr": "state.counter + 1"
+         }
+        },
+        {
+         "type": "branch",
+         "condition": {
+          "expr": "results.advanced > (actor.level >= 5 ? 6 : (4))"
+         },
+         "then": [
+          {
+           "type": "removeEffect",
+           "key": "Test Mitigation 31 Effect"
+          },
+          {
+           "type": "report",
+           "text": "Test text {max}",
+           "values": {
+            "max": {
+             "expr": "actor.level >= 5 ? 6 : (4)"
+            }
+           }
+          }
+         ],
+         "else": [
+          {
+           "type": "setState",
+           "state": "counter",
+           "value": {
+            "expr": "results.advanced"
+           }
+          },
+          {
+           "type": "report",
+           "text": "Test text {value} {max}",
+           "values": {
+            "value": {
+             "expr": "results.advanced"
+            },
+            "max": {
+             "expr": "actor.level >= 5 ? 6 : (4)"
+            }
+           }
+          }
+         ]
+        }
+       ],
+       "description": "Test description",
+       "texts": {
+        "chatButton": "Test chatButton",
+        "reportTitle": "Test reportTitle"
+       },
+       "condition": {
+        "expr": "(hasEffect(\"Test Mitigation 31 Effect\"))"
+       }
+      },
+      {
+       "id": "mitigation-physical",
+       "trigger": {
+        "type": "event",
+        "event": "damage.before",
+        "activation": "optional",
+        "defaultOn": true
+       },
+       "label": "Test option mitigation-physical",
+       "steps": [
+        {
+         "type": "require",
+         "when": {
+          "expr": "event.damage.type == \"physical\""
+         },
+         "unavailable": "Test unavailable"
+        },
+        {
+         "type": "adjustDamage",
+         "operation": "severity",
+         "amount": 1
+        }
+       ],
+       "description": "Test description",
+       "texts": {
+        "option": "Test option text",
+        "name": "Test Mitigation 31 Effect"
+       }
+      }
+     ]
+    }
+   },
    "options": [
     {
      "id": "mitigation-physical",
-     "label": "Unstoppable"
+     "label": "Test option mitigation-physical"
     }
    ]
   },
   {
-   "file": "consumables.json",
-   "id": "circle-of-the-void",
-   "effect": "Circle of the Void",
-   "options": [
-    {
-     "id": "mitigation-void",
-     "label": "Inside the Circle of the Void"
+   "name": "Test Mitigation 32",
+   "category": "domain-cards",
+   "effect": {
+    "key": "Test Mitigation 32 Effect",
+    "name": "Test Mitigation 32 Effect",
+    "kind": "buff",
+    "duration": "manual",
+    "stacking": "replaceKey",
+    "text": "Test text",
+    "ends": [
+     {
+      "event": "damage.after",
+      "when": {
+       "expr": "event.damage.amount > 0"
+      },
+      "unlessOption": "keep"
+     }
+    ],
+    "automation": {
+     "rules": [
+      {
+       "id": "mitigation-reduce",
+       "trigger": {
+        "type": "event",
+        "event": "damage.before",
+        "activation": "automatic"
+       },
+       "label": "Test option mitigation-reduce",
+       "steps": [
+        {
+         "type": "adjustDamage",
+         "operation": "severity",
+         "amount": 1
+        }
+       ],
+       "texts": {
+        "option": "Test option text",
+        "name": "Test Mitigation 32 Effect"
+       }
+      },
+      {
+       "id": "mitigation-keep",
+       "trigger": {
+        "type": "event",
+        "event": "damage.before",
+        "activation": "optional"
+       },
+       "label": "Test option mitigation-keep",
+       "steps": [
+        {
+         "type": "require",
+         "when": {
+          "expr": "hasEffect(\"Test Mitigation 32 Effect\")"
+         },
+         "unavailable": "Test unavailable"
+        },
+        {
+         "type": "spend",
+         "resource": {
+          "track": "hope"
+         },
+         "amount": 1
+        },
+        {
+         "type": "damageGate",
+         "gate": "preserveOnDamage"
+        }
+       ],
+       "texts": {
+        "name": "Test Mitigation 32 Effect",
+        "option": "Test option text"
+       },
+       "condition": {
+        "expr": "hasEffect(\"Test Mitigation 32 Effect\")"
+       },
+       "presentation": {
+        "optionId": "keep"
+       }
+      }
+     ]
     }
-   ]
-  },
-  {
-   "file": "consumables.json",
-   "id": "pastries-of-warmth",
-   "effect": "Pastry Warmth",
-   "options": [
-    {
-     "id": "mitigation-cold",
-     "label": "Pastry Warmth: cold exposure"
-    }
-   ]
-  },
-  {
-   "file": "consumables.json",
-   "id": "vial-of-featherfall",
-   "effect": "Featherfall",
-   "options": [
-    {
-     "id": "mitigation-fall",
-     "label": "Featherfall: falling damage"
-    }
-   ]
-  },
-  {
-   "file": "domain-cards.json",
-   "id": "book-of-yarrow",
-   "effect": "Magic Immunity",
-   "options": [
-    {
-     "id": "mitigation-immune",
-     "label": "Magic Immunity",
-     "passive": true
-    }
-   ]
-  },
-  {
-   "file": "domain-cards.json",
-   "id": "conjure-swarm",
-   "effect": "Tekaira Armored Beetles",
+   },
    "options": [
     {
      "id": "mitigation-reduce",
-     "label": "Tekaira Armored Beetles",
+     "label": "Test option mitigation-reduce",
      "passive": true
     },
     {
      "id": "mitigation-keep",
-     "label": "Keep the beetles",
+     "label": "Test option mitigation-keep",
      "cost": {
       "hope": 1
      }
-    }
-   ]
-  },
-  {
-   "file": "domain-cards.json",
-   "id": "frenzy",
-   "effect": "Frenzied",
-   "options": [
-    {
-     "id": "mitigation-frenzied",
-     "label": "Frenzied: can't use Armor Slots",
-     "passive": true
-    }
-   ]
-  },
-  {
-   "file": "domain-cards.json",
-   "id": "specter-of-the-dark",
-   "effect": "Specter of the Dark",
-   "options": [
-    {
-     "id": "mitigation-immune",
-     "label": "Specter of the Dark",
-     "passive": true
-    }
-   ]
-  },
-  {
-   "file": "items.json",
-   "id": "soulweave-cloak",
-   "effect": "Incorporeal (Soulweave Cloak)",
-   "options": [
-    {
-     "id": "mitigation-incorporeal",
-     "label": "Incorporeal: physical resistance",
-     "passive": true
-    }
-   ]
-  },
-  {
-   "file": "items.json",
-   "id": "two-faced-aegis-brooch",
-   "effect": "Aegis: Physical Immunity",
-   "options": [
-    {
-     "id": "mitigation-aegis",
-     "label": "Two-Faced Aegis Brooch",
-     "passive": true
-    }
-   ]
-  },
-  {
-   "file": "items.json",
-   "id": "two-faced-aegis-brooch",
-   "effect": "Aegis: Magic Immunity",
-   "options": [
-    {
-     "id": "mitigation-aegis",
-     "label": "Two-Faced Aegis Brooch",
-     "passive": true
     }
    ]
   }
  ],
  "stored": [
   {
-   "file": "armor.json",
-   "id": "sparkleweave",
-   "source": "/automation",
+   "name": "Test Mitigation 33",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "mitigation-capacitor",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-capacitor",
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "damageDice",
+        "dice": {
+         "count": 1,
+         "sides": 8
+        },
+        "as": "dice"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "results.dice.total > 0"
+        },
+        "then": [
+         {
+          "type": "report",
+          "text": "Test text {stored}",
+          "values": {
+           "stored": {
+            "expr": "results.dice.total"
+           }
+          }
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Mitigation 33: Test Mitigation 33",
+           "name": "Test Mitigation 33: Test Mitigation 33",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Test text {stored}",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-stored",
+              "label": "Test Mitigation 33: stored",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": {
+                 "expr": "params.stored"
+                }
+               },
+               {
+                "type": "removeEffect",
+                "key": "Test Mitigation 33: Test Mitigation 33"
+               }
+              ],
+              "description": "Test description",
+              "texts": {
+               "name": "Test Mitigation 33",
+               "option": "Test option text",
+               "applied": "Test applied {source}"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "stored"
+              },
+              "condition": {
+               "expr": "(event.roll.magic)"
+              }
+             }
+            ]
+           },
+           "bindings": {
+            "stored": {
+             "expr": "results.dice.total"
+            }
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 33",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-capacitor",
-     "label": "Capacitor"
+     "label": "Test option mitigation-capacitor"
     }
-   ]
-  },
-  {
-   "file": "weapons.json",
-   "id": "claws-of-yifang",
-   "source": "/automation",
-   "options": [
+   ],
+   "storedEffects": [
     {
-     "id": "mitigation-channeling",
-     "label": "Channeling",
-     "cost": {
-      "stress": 1
+     "key": "Test Mitigation 33: Test Mitigation 33",
+     "name": "Test Mitigation 33: Test Mitigation 33",
+     "kind": "buff",
+     "duration": "manual",
+     "stacking": "replaceKey",
+     "text": "Test text {stored}",
+     "automation": {
+      "rules": [
+       {
+        "id": "option-stored",
+        "label": "Test Mitigation 33: stored",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "defaultOn": true
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": {
+           "expr": "params.stored"
+          }
+         },
+         {
+          "type": "removeEffect",
+          "key": "Test Mitigation 33: Test Mitigation 33"
+         }
+        ],
+        "description": "Test description",
+        "texts": {
+         "name": "Test Mitigation 33",
+         "option": "Test option text",
+         "applied": "Test applied {source}"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "stored"
+        },
+        "condition": {
+         "expr": "(event.roll.magic)"
+        }
+       }
+      ]
+     },
+     "bindings": {
+      "stored": {
+       "expr": "results.dice.total"
+      }
      }
     }
    ]
   },
   {
-   "file": "domain-cards.json",
-   "id": "shield-aura",
-   "effect": "Shield Aura",
+   "name": "Test Mitigation 34",
+   "category": "weapons",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-channeling",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test option mitigation-channeling",
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "event.damage.type == \"magic\""
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "halve"
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Test Mitigation 34: Test Mitigation 34\", \"stored\", 0) > 0"
+        },
+        "then": [
+         {
+          "type": "report",
+          "text": "Test text {amount} {total} {source}",
+          "values": {
+           "amount": {
+            "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2))"
+           },
+           "total": {
+            "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Test Mitigation 34: Test Mitigation 34\", \"stored\", 0)"
+           }
+          }
+         },
+         {
+          "type": "applyEffect",
+          "effect": {
+           "key": "Test Mitigation 34: Test Mitigation 34",
+           "name": "Test Mitigation 34: Test Mitigation 34",
+           "kind": "buff",
+           "duration": "rest",
+           "stacking": "replaceKey",
+           "text": "Test text {stored}",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-stored",
+              "label": "Test Mitigation 34: stored damage",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "damage",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any",
+               "defaultOn": true
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": {
+                 "expr": "params.stored"
+                }
+               },
+               {
+                "type": "removeEffect",
+                "key": "Test Mitigation 34: Test Mitigation 34"
+               }
+              ],
+              "description": "Test description",
+              "texts": {
+               "name": "Test Mitigation 34",
+               "option": "Test option text",
+               "applied": "Test applied {source}"
+              },
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "stored"
+              },
+              "condition": {
+               "expr": "(event.roll.ownWeapon && event.roll.weaponName == \"Test Mitigation 34\")"
+              }
+             }
+            ]
+           },
+           "bindings": {
+            "stored": {
+             "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Test Mitigation 34: Test Mitigation 34\", \"stored\", 0)"
+            }
+           }
+          }
+         }
+        ]
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 34",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
+   "options": [
+    {
+     "id": "mitigation-channeling",
+     "label": "Test option mitigation-channeling",
+     "cost": {
+      "stress": 1
+     }
+    }
+   ],
+   "storedEffects": [
+    {
+     "key": "Test Mitigation 34: Test Mitigation 34",
+     "name": "Test Mitigation 34: Test Mitigation 34",
+     "kind": "buff",
+     "duration": "rest",
+     "stacking": "replaceKey",
+     "text": "Test text {stored}",
+     "automation": {
+      "rules": [
+       {
+        "id": "option-stored",
+        "label": "Test Mitigation 34: stored damage",
+        "trigger": {
+         "type": "roll",
+         "phase": "before",
+         "on": "damage",
+         "activation": "optional",
+         "audience": "self",
+         "scope": "any",
+         "defaultOn": true
+        },
+        "steps": [
+         {
+          "type": "rollModifier",
+          "value": {
+           "expr": "params.stored"
+          }
+         },
+         {
+          "type": "removeEffect",
+          "key": "Test Mitigation 34: Test Mitigation 34"
+         }
+        ],
+        "description": "Test description",
+        "texts": {
+         "name": "Test Mitigation 34",
+         "option": "Test option text",
+         "applied": "Test applied {source}"
+        },
+        "presentation": {
+         "mergeRollModifier": true,
+         "optionId": "stored"
+        },
+        "condition": {
+         "expr": "(event.roll.ownWeapon && event.roll.weaponName == \"Test Mitigation 34\")"
+        }
+       }
+      ]
+     },
+     "bindings": {
+      "stored": {
+       "expr": "max(0, floor(event.damage.amount) - ceil(floor(event.damage.amount) / 2)) + effectParam(\"Test Mitigation 34: Test Mitigation 34\", \"stored\", 0)"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "name": "Test Mitigation 35",
+   "category": "domain-cards",
+   "effect": {
+    "key": "Test Mitigation 35 Effect",
+    "name": "Test Mitigation 35 Effect",
+    "kind": "buff",
+    "duration": "manual",
+    "stacking": "replaceSourceEverywhere",
+    "text": "Test text",
+    "automation": {
+     "rules": [
+      {
+       "id": "mitigation-aura",
+       "trigger": {
+        "type": "event",
+        "event": "damage.before",
+        "activation": "automatic"
+       },
+       "label": "Test option mitigation-aura",
+       "steps": [
+        {
+         "type": "damageGate",
+         "gate": "armorMarked"
+        },
+        {
+         "type": "adjustDamage",
+         "operation": "armorSeverity",
+         "amount": 1
+        },
+        {
+         "type": "branch",
+         "condition": {
+          "expr": "event.damage.markedHp == 0 && event.damage.markedHpWithout > 0"
+         },
+         "then": [
+          {
+           "type": "removeEffect",
+           "key": "Test Mitigation 35 Effect"
+          }
+         ]
+        }
+       ],
+       "description": "Test description",
+       "texts": {
+        "option": "Test option text",
+        "name": "Test Mitigation 35 Effect"
+       }
+      }
+     ]
+    }
+   },
    "options": [
     {
      "id": "mitigation-aura",
-     "label": "Shield Aura",
+     "label": "Test option mitigation-aura",
      "passive": true,
      "when": {
       "armor": true
@@ -674,7 +3746,40 @@
  ],
  "damageRewards": [
   {
-   "id": "blood-touched",
+   "name": "Test Mitigation 36",
+   "rules": [
+    {
+     "id": "damage-reward-1",
+     "trigger": {
+      "type": "event",
+      "event": "damage.after"
+     },
+     "condition": {
+      "expr": "(event.damage.markedHp >= 2) && (loadoutCount(\"Blood\") >= 4)"
+     },
+     "steps": [
+      {
+       "type": "change",
+       "resource": {
+        "track": "hope"
+       },
+       "operation": "gain",
+       "amount": 1,
+       "as": "hopeGained"
+      },
+      {
+       "type": "report",
+       "text": "Test text {source} {gained}",
+       "values": {
+        "gained": {
+         "expr": "results.hopeGained"
+        }
+       }
+      }
+     ],
+     "label": "damage-reward-1"
+    }
+   ],
    "rewards": [
     {
      "gainHope": 1,
@@ -683,7 +3788,43 @@
    ]
   },
   {
-   "id": "valor-touched",
+   "name": "Test Mitigation 37",
+   "rules": [
+    {
+     "id": "damage-reward-1",
+     "trigger": {
+      "type": "event",
+      "event": "damage.after"
+     },
+     "condition": {
+      "expr": "(event.damage.markedHp >= 1) && (loadoutCount(\"Valor\") >= 4) && (event.damage.armorMarked == 0)"
+     },
+     "steps": [
+      {
+       "type": "change",
+       "resource": {
+        "track": "armor"
+       },
+       "operation": "clear",
+       "amount": 1,
+       "as": "armorCleared"
+      },
+      {
+       "type": "report",
+       "text": "Test text {source} {cleared} {plural}",
+       "values": {
+        "cleared": {
+         "expr": "results.armorCleared"
+        },
+        "plural": {
+         "expr": "results.armorCleared == 1 ? \"\" : \"s\""
+        }
+       }
+      }
+     ],
+     "label": "damage-reward-1"
+    }
+   ],
    "rewards": [
     {
      "gainHope": 0,
@@ -694,12 +3835,49 @@
  ],
  "attached": [
   {
-   "file": "items.json",
-   "id": "valorstone",
+   "name": "Test Mitigation 38",
+   "category": "armor",
+   "automation": {
+    "rules": [
+     {
+      "id": "mitigation-resilient",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "automatic"
+      },
+      "label": "Test option mitigation-resilient",
+      "steps": [
+       {
+        "type": "damageGate",
+        "gate": "lastArmor"
+       },
+       {
+        "type": "damageDice",
+        "dice": {
+         "count": 1,
+         "sides": 6
+        },
+        "success": 6
+       },
+       {
+        "type": "adjustDamage",
+        "operation": "saveArmor",
+        "amount": 1
+       }
+      ],
+      "description": "Test description",
+      "texts": {
+       "name": "Test Mitigation 38",
+       "option": "Test option text"
+      }
+     }
+    ]
+   },
    "options": [
     {
      "id": "mitigation-resilient",
-     "label": "Resilient",
+     "label": "Test option mitigation-resilient",
      "passive": true,
      "when": {
       "lastArmor": true
@@ -707,5 +3885,152 @@
     }
    ]
   }
- ]
+ ],
+ "heldDie": {
+  "name": "Test Die Pool",
+  "effect": {
+   "key": "Test Die Pool",
+   "name": "Test Die Pool {n} ({value})",
+   "kind": "buff",
+   "duration": "session",
+   "stacking": "stack",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-spend",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "any",
+       "activation": "optional",
+       "audience": "any"
+      },
+      "label": "Test die: +{value}",
+      "description": "Test description",
+      "steps": [
+       {
+        "type": "removeEffect",
+        "self": true
+       },
+       {
+        "type": "rollModifier",
+        "value": {
+         "expr": "params.value"
+        }
+       }
+      ],
+      "texts": {
+       "chatButton": "Test chatButton {label}",
+       "reportTitle": "Test reportTitle {source} {label}"
+      }
+     },
+     {
+      "id": "mitigation-spend",
+      "trigger": {
+       "type": "event",
+       "event": "damage.before",
+       "activation": "optional"
+      },
+      "label": "Test die: reduce by {value}",
+      "steps": [
+       {
+        "type": "adjustDamage",
+        "operation": "reduce",
+        "amount": {
+         "expr": "params.value"
+        }
+       },
+       {
+        "type": "removeEffect",
+        "self": true
+       }
+      ],
+      "texts": {
+       "name": "{source}",
+       "option": "{label}"
+      }
+     },
+     {
+      "id": "action-hope",
+      "trigger": {
+       "type": "action"
+      },
+      "label": "Test name 6",
+      "description": "Test description {value}",
+      "texts": {
+       "button": "Test button",
+       "reportTitle": "Test reportTitle"
+      },
+      "presentation": {
+       "explicitReport": true
+      },
+      "steps": [
+       {
+        "type": "require",
+        "when": {
+         "expr": "actor.tracks.hope.current < actor.tracks.hope.max"
+        },
+        "unavailable": "Test unavailable"
+       },
+       {
+        "type": "removeEffect",
+        "self": true
+       },
+       {
+        "type": "change",
+        "resource": {
+         "track": "hope"
+        },
+        "operation": "gain",
+        "amount": {
+         "expr": "params.value"
+        },
+        "as": "gained"
+       },
+       {
+        "type": "report",
+        "text": "Test text {value} {gained}",
+        "values": {
+         "value": {
+          "expr": "params.value"
+         },
+         "gained": {
+          "expr": "results.gained"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "id": "action-remove",
+      "trigger": {
+       "type": "action"
+      },
+      "label": "Test name 7",
+      "description": "Test description {value}",
+      "texts": {
+       "button": "Test button"
+      },
+      "presentation": {
+       "noReport": true
+      },
+      "steps": [
+       {
+        "type": "removeEffect",
+        "self": true
+       }
+      ]
+     }
+    ]
+   },
+   "bindings": {
+    "n": {
+     "expr": "locals.poolIndex + 1"
+    },
+    "value": {
+     "expr": "locals.poolDie"
+    }
+   }
+  }
+ }
 }

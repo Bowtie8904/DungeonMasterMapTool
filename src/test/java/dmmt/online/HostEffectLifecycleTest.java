@@ -99,30 +99,33 @@ class HostEffectLifecycleTest {
         assertTrue(result.problems().getFirst().startsWith("Broken: end condition 1"), result.problems().toString());
     }
 
-    /** The live Night's Glamour effect (witch-moon-foundation) of the catalogs in {@code folder}. */
-    private static ObjectNode glamour(java.nio.file.Path folder, String id) throws Exception {
-        JsonNode catalog = LiveCatalogs.read(folder, "classes");
+    /** The maintained test effect (modelled on Night's Glamour), as held. */
+    private static final String GLAMOUR = "Test Maintained Glamour";
+
+    /** The effect of test-class-maintained-effect-foundation, held under {@code id}. */
+    private static ObjectNode glamour(String id) {
+        JsonNode catalog = TestCatalogs.entry("classes", "test-class-maintained-effect-foundation");
         java.util.ArrayDeque<JsonNode> queue = new java.util.ArrayDeque<>(List.of(catalog));
         while (!queue.isEmpty()) {
             JsonNode node = queue.poll();
-            if (node.isObject() && "Night's Glamour".equals(node.path("name").asText()) && node.has("kind")) {
+            if (node.isObject() && GLAMOUR.equals(node.path("name").asText()) && node.has("kind")) {
                 ObjectNode effect = node.deepCopy();
                 if (effect.has("duration")) effect.set("until", effect.remove("duration"));
                 return effect.put("id", id);
             }
             node.forEach(queue::add);
         }
-        throw new AssertionError("Night's Glamour");
+        throw new AssertionError(GLAMOUR);
     }
 
     /**
-     * The live Night's Glamour is an instance whose hp.marked end names its maintain option. A saved change that marks HP
+     * The maintained effect (modelled on Night's Glamour) is an instance whose hp.marked end names its maintain option. A saved change that marks HP
      * keeps it when Stress rose too and ends it otherwise; the browser's damage application keeps it
      * when the applied option's tag is passed (the option was chosen) and ends it otherwise.
      */
     @Test
     void nightsGlamourEndsOnMarkedHpUnlessMaintained() throws Exception {
-        ObjectNode live = glamour(java.nio.file.Path.of("dmmap-daggerheart"), "g");
+        ObjectNode live = glamour("g");
         assertEquals("maintain", live.path("ends").path(0).path("unlessOption").asText(), live.toString());
         for (boolean stressRose : new boolean[] { true, false }) {
             ObjectNode hero = sheet();
@@ -133,7 +136,7 @@ class HostEffectLifecycleTest {
                     Map.of("marked", Map.of("count", 1.0, "damage", false, "stress", stressRose ? 1.0 : 0.0)), List.of()), FOLDS);
             assertTrue(result.problems().isEmpty(), result.problems().toString());
             // Kept exactly when Stress rose too.
-            assertEquals(stressRose ? List.of("Night's Glamour") : List.of(), names(hero));
+            assertEquals(stressRose ? List.of(GLAMOUR) : List.of(), names(hero));
         }
         for (boolean maintained : new boolean[] { true, false }) {
             ObjectNode hero = sheet();
@@ -141,7 +144,7 @@ class HostEffectLifecycleTest {
             EffectLifecycle.end(hero, "a1", new EffectLifecycle.Event("hp.marked",
                     Map.of("marked", Map.of("count", 1.0, "damage", true, "stress", 1.0)),
                     maintained ? List.of("option:effect:g:maintain") : List.of()), FOLDS);
-            assertEquals(maintained ? List.of("Night's Glamour") : List.of(), names(hero), "maintained: " + maintained);
+            assertEquals(maintained ? List.of(GLAMOUR) : List.of(), names(hero), "maintained: " + maintained);
         }
     }
 
@@ -154,13 +157,13 @@ class HostEffectLifecycleTest {
     void nightsGlamourKeptByItsMaintenanceReceiptWhenStressWasClearedToo() throws Exception {
         for (boolean receipt : new boolean[] { true, false }) {
             ObjectNode before = sheet();
-            before.withArray("effects").add(glamour(java.nio.file.Path.of("dmmap-daggerheart"), "g"));
+            before.withArray("effects").add(glamour("g"));
             ObjectNode hero = before.deepCopy();
             hero.withObject("/hp").put("on", 1);
             if (receipt) ((ObjectNode) hero.path("effects").get(0)).put("hpMaintenance", 1);
             HostEffectLifecycle.afterChange(hero, before, "a1", Campaign.builder().id("campaign").build());
             // Kept exactly with the receipt.
-            assertEquals(receipt ? List.of("Night's Glamour") : List.of(), names(hero), "receipt: " + receipt);
+            assertEquals(receipt ? List.of(GLAMOUR) : List.of(), names(hero), "receipt: " + receipt);
         }
     }
 

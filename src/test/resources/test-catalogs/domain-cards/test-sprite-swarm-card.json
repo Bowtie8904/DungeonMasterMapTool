@@ -1,0 +1,225 @@
+{
+ "id": "test-sprite-swarm-card",
+ "name": "Test Sprite Swarm",
+ "cardType": "Spell",
+ "domain": "Sage",
+ "level": 8,
+ "recall": 2,
+ "text": "After a successful Spellcast Roll, spend Hope to summon that many sprites shared by the party: an ally spends one for +3 to an attack or to mark an additional Armor Slot.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-sprites",
+      "label": "Test sprites",
+      "initial": 0,
+      "pool": "test-sprites"
+     }
+    ]
+   },
+   {
+    "id": "trigger-summon",
+    "label": "Test summon sprites",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Sprite Swarm",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "actor.tracks.hope.current >= 1"
+      },
+      "unavailable": "Test: not enough Hope"
+     },
+     {
+      "type": "requestAmount",
+      "prompt": "Test Hope to spend",
+      "min": 1,
+      "max": {
+       "expr": "actor.tracks.hope.current"
+      },
+      "maxLimit": 1000,
+      "as": "amount",
+      "unavailable": "Test: not enough Hope"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "test-sprites"
+      },
+      "operation": "clear",
+      "amount": "all"
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "test-sprites"
+      },
+      "operation": "gain",
+      "amount": {
+       "expr": "results.amount"
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Test Sprite Swarm source",
+       "name": "Test Sprite Swarm source",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Test: the party shares the sprites.",
+       "linked": {
+        "to": "party",
+        "effect": {
+         "key": "Test Sprite Swarm benefits",
+         "name": "Test Sprite Swarm benefits",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceKey",
+         "text": "Test benefits: each benefit spends one shared sprite.",
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "test-sprites",
+              "pool": "test-sprites",
+              "access": "write",
+              "actor": "source",
+              "label": "Test sprites"
+             }
+            ]
+           },
+           {
+            "id": "option-sprite-attack",
+            "label": "Test sprite attack",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "attack",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any"
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 3
+             },
+             {
+              "type": "spend",
+              "resource": {
+               "resource": "test-sprites"
+              },
+              "amount": 1
+             }
+            ],
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "sprite-attack"
+            },
+            "texts": {
+             "name": "Test Sprite Swarm benefits",
+             "option": "Test sprite attack",
+             "applied": "Test Sprite Swarm benefits - Test sprite attack"
+            }
+           },
+           {
+            "id": "mitigation-sprite-armor",
+            "label": "Test sprite armor",
+            "trigger": {
+             "type": "event",
+             "event": "damage.before",
+             "activation": "optional"
+            },
+            "steps": [
+             {
+              "type": "spend",
+              "resource": {
+               "resource": "test-sprites"
+              },
+              "amount": 1
+             },
+             {
+              "type": "damageGate",
+              "gate": "armorMarked"
+             },
+             {
+              "type": "adjustDamage",
+              "operation": "armorSlots",
+              "amount": 1
+             }
+            ],
+            "texts": {
+             "name": "Test Sprite Swarm benefits",
+             "option": "Test sprite armor"
+            }
+           }
+          ]
+         }
+        }
+       },
+       "while": {
+        "expr": "resources[\"test-sprites\"] > 0"
+       },
+       "automation": {
+        "rules": [
+         {
+          "id": "pool-bindings",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "bindPool",
+            "id": "test-sprites",
+            "pool": "test-sprites",
+            "access": "read"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test summon sprites",
+     "reportTitle": "Test summon sprites"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 13
+  }
+ }
+}

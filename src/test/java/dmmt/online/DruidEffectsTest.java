@@ -15,17 +15,28 @@ import static org.junit.jupiter.api.Assertions.*;
 class DruidEffectsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    /** The Earth aura effect the catalog's aura benefit applies, with its party grant (the aura's held instance). */
+    /** The test aura feature: an aura whose applied effect grants every party member an optional roll bonus (a party grant). */
+    private static JsonNode auraFeature() {
+        for (JsonNode feature : TestCatalogs.entry("classes", "test-class-party-aura-specialization").path("features"))
+            if (feature.path("automation").toString().contains("partyGrant")) return feature;
+        throw new AssertionError("No party grant in the test catalog");
+    }
+
+    /** The granted effect's definition (the aura's partyGrant). */
+    private static JsonNode granted() {
+        return auraFeature().path("automation").path("rules").get(0).path("steps").get(0).path("effect").path("partyGrant");
+    }
+
+    /** The aura effect the test aura feature applies, with its party grant (the aura's held instance). */
     private static ObjectNode earthAura(String id) throws Exception {
-        JsonNode entry = MAPPER.readTree(java.nio.file.Path.of("dmmap-daggerheart", "classes", "druid-warden-of-the-elements-specialization.json").toFile());
-        for (JsonNode feature : entry.path("features"))
+        for (JsonNode feature : java.util.List.of(auraFeature()))
             if (feature.path("automation").toString().contains("partyGrant")) {
                 ObjectNode definition = (ObjectNode) feature.path("automation").path("rules").get(0).path("steps").get(0).path("effect").deepCopy();
                 definition.put("id", id).put("until", definition.path("duration").asText()).put("source", feature.path("name").asText());
                 definition.remove("duration");
                 return definition;
             }
-        throw new AssertionError("No party grant in the catalog");
+        throw new AssertionError("No party grant in the test catalog");
     }
 
     @Test
@@ -42,15 +53,16 @@ class DruidEffectsTest {
                     .filter(e -> e.has(PartyGrants.FROM)).findFirst().orElseThrow();
             // A v2 instance whose optional before-roll rule adds +1 to Strength rolls, from the aura's data.
             var rule = grant.path("automation").path("rules").get(0);
+            assertEquals(granted().path("effect").path("automation").path("rules").get(0), rule);
             assertEquals(1, rule.path("steps").get(0).path("value").asInt());
             assertEquals("optional", rule.path("trigger").path("activation").asText());
             assertEquals("trait:Strength", rule.path("trigger").path("on").asText());
-            assertEquals("Elemental Aura: Earth - Strength", grant.path("name").asText());
-            assertEquals("Elemental Aura: Earth", grant.path("source").asText());
+            assertEquals(granted().path("effect").path("name").asText(), grant.path("name").asText());
+            assertEquals(auraFeature().path("name").asText(), grant.path("source").asText());
             assertEquals("druid", grant.path("sourceActorId").asText());
             assertEquals("manual", grant.path("until").asText());
             assertFalse(grant.has("duration"));
-            assertTrue(grant.path(PartyGrants.DISMISS).asText().startsWith("Ends automatically"));
+            assertEquals(granted().path("dismiss").asText(), grant.path(PartyGrants.DISMISS).asText());
         }
         PartyGrants.synchronize(sheets);
         assertEquals(1, ally.path("effects").size());
@@ -101,7 +113,7 @@ class DruidEffectsTest {
         ObjectNode catalog = MAPPER.createObjectNode();
         catalog.putArray("rules").addObject().putArray("steps").addObject().put("type", "applyEffect")
                 .set("effect", earthAura("definition").put("duration", "rest"));
-        PartyGrants.migrateStored(druid, name -> "Elemental Aura: Earth".equals(name) ? catalog : null);
+        PartyGrants.migrateStored(druid, name -> auraFeature().path("name").asText().equals(name) ? catalog : null);
         assertEquals(grant, druid.path("effects").get(0).path("partyGrant"));
         PartyGrants.synchronize(sheets);
         // Its druid's aura now carries the grant: the old copy is replaced by the data-built one.

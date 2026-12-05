@@ -1,0 +1,170 @@
+{
+ "id": "test-vanishing-card",
+ "name": "Test Vanishing",
+ "cardType": "Spell",
+ "domain": "Grace",
+ "level": 3,
+ "recall": 1,
+ "text": "After a successful Spellcast Roll (10), mark a Stress: a character of your choice vanishes, and this card holds tokens equal to your Spellcast trait. Each action roll of theirs spends a token; the effect ends with the last. Its tokens empty when the card leaves your loadout.",
+ "automation": {
+  "rules": [
+   {
+    "id": "resources",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "resource",
+      "id": "test-vanishing",
+      "label": "Test vanishing tokens",
+      "initial": 0,
+      "pool": "test-vanishing",
+      "emptiesOffLoadout": true
+     }
+    ]
+   },
+   {
+    "id": "trigger-cast",
+    "label": "Test choose who vanishes",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Vanishing",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.total >= 10))"
+    },
+    "steps": [
+     {
+      "type": "spend",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": 1
+     },
+     {
+      "type": "selectTargets",
+      "prompt": "Test: choose a character",
+      "from": "anyActor",
+      "includeSelf": true,
+      "min": 1,
+      "max": 1,
+      "as": "targets"
+     },
+     {
+      "type": "report",
+      "text": "Test: {tokens} tokens on the card.",
+      "values": {
+       "tokens": {
+        "expr": "max(0, actor.stats.spellcast)"
+       }
+      }
+     },
+     {
+      "type": "change",
+      "resource": {
+       "resource": "test-vanishing"
+      },
+      "operation": "set",
+      "amount": {
+       "expr": "max(0, actor.stats.spellcast)"
+      }
+     },
+     {
+      "type": "forEach",
+      "collection": {
+       "expr": "results.targets"
+      },
+      "item": "target",
+      "maxIterations": 1,
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Vanishing",
+         "name": "Test Vanishing",
+         "kind": "buff",
+         "duration": "manual",
+         "stacking": "replaceSourceEverywhere",
+         "text": "Test: vanished; each action roll spends one of the caster's tokens.",
+         "while": {
+          "expr": "resources[\"test-vanishing\"] > 0"
+         },
+         "automation": {
+          "rules": [
+           {
+            "id": "pool-bindings",
+            "trigger": {
+             "type": "passive"
+            },
+            "steps": [
+             {
+              "type": "bindPool",
+              "id": "test-vanishing",
+              "pool": "test-vanishing",
+              "access": "write",
+              "actor": "source",
+              "label": "Test vanishing tokens"
+             }
+            ]
+           },
+           {
+            "id": "option-spend-token",
+            "label": "Test vanishing: spend token",
+            "trigger": {
+             "type": "roll",
+             "phase": "before",
+             "on": "action",
+             "activation": "optional",
+             "audience": "self",
+             "scope": "any",
+             "defaultOn": true
+            },
+            "steps": [
+             {
+              "type": "rollModifier",
+              "value": 0
+             },
+             {
+              "type": "spend",
+              "resource": {
+               "resource": "test-vanishing"
+              },
+              "amount": 1
+             }
+            ],
+            "presentation": {
+             "mergeRollModifier": true,
+             "optionId": "spend-token"
+            },
+            "texts": {
+             "name": "Test Vanishing",
+             "option": "Test: spend a token",
+             "applied": "Test vanishing: spend token"
+            }
+           }
+          ]
+         }
+        },
+        "target": {
+         "expr": "locals.target"
+        }
+       }
+      ]
+     }
+    ],
+    "texts": {
+     "chatButton": "Test choose who vanishes",
+     "reportTitle": "Test choose who vanishes"
+    }
+   }
+  ],
+  "presentation": {
+   "spellcastDifficulty": 10
+  }
+ }
+}

@@ -1,0 +1,36 @@
+{
+ "id": "test-undying-transformation",
+ "name": "Test Undying Transformation",
+ "text": "A fictional transformation whose feature lets a failed Risk It All succeed (kind undying).",
+ "features": [
+  {
+   "name": "Test Undying",
+   "text": "Permanently mark an HP to turn a failed Risk It All into a success.",
+   "automation": {
+    "rules": [
+     {
+      "id": "death-move",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "deathMove",
+        "kind": "undying",
+        "texts": {
+         "title": "Test Undying",
+         "confirm": "Confirm test undying",
+         "description": "Test undying: permanently mark one HP ({before} -> {after}).",
+         "result": "Test undying: succeeded; clear {amount} HP and/or Stress.",
+         "resultLast": "Test undying: the last HP is permanently marked.",
+         "applied": "Test undying; {recovery}",
+         "unavailable": "Test undying is not available."
+        }
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

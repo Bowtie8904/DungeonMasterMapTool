@@ -1,0 +1,75 @@
+{
+ "id": "test-blessed-armor",
+ "name": "Test Blessed Armor",
+ "tier": 1,
+ "armor": {
+  "score": 4,
+  "major": 7,
+  "severe": 15
+ },
+ "feature": {
+  "name": "Test Blessed",
+  "text": "Once per long rest, spend Hope before Risk It All for a bonus (kind hopeSpend)."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "death-move",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "deathMove",
+      "kind": "hopeSpend",
+      "moves": [
+       "risk"
+      ],
+      "counter": "source",
+      "texts": {
+       "field": "Test Hope spend",
+       "wrongMove": "Test Hope spend: Risk It All only.",
+       "notEnough": "Test Hope spend: not enough Hope."
+      }
+     }
+    ]
+   },
+   {
+    "id": "action-use",
+    "label": "Test Blessed",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source",
+      "deferred": true
+     },
+     {
+      "type": "deathMove",
+      "move": "risk"
+     }
+    ],
+    "texts": {
+     "button": "Test Blessed",
+     "reportTitle": "Test Blessed Armor - Test Blessed"
+    }
+   }
+  ]
+ }
+}

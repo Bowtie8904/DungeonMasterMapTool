@@ -5,13 +5,13 @@
   "body" : {
     "options" : [ {
       "move" : "blaze",
-      "label" : "Blaze of Glory"
+      "label" : "death.title.blaze"
     }, {
       "move" : "avoid",
-      "label" : "Avoid Death"
+      "label" : "death.title.avoid"
     }, {
       "move" : "risk",
-      "label" : "Risk It All"
+      "label" : "death.title.risk"
     } ],
     "bonuses" : [ ],
     "undying" : false
@@ -64,7 +64,7 @@
     "ts" : "<time>",
     "fromId" : "<id-3>",
     "from" : "Aria",
-    "text" : "ACTION USED\nDeath move - Blaze of Glory\nAria\n• Aria: Take one final action at the GM's discretion. It critically succeeds, then you cross through the veil of death.",
+    "text" : "ACTION USED\ndeath.reportTitle death.title.blaze\nAria\n• report.otherActor Aria death.text.blaze",
     "deathMoveReport" : true
   } ],
   "dm" : [ {
@@ -73,7 +73,7 @@
     "ts" : "<time>",
     "fromId" : "<id-3>",
     "from" : "Aria",
-    "text" : "ACTION USED\nDeath move - Blaze of Glory\nAria\n• Aria: Take one final action at the GM's discretion. It critically succeeds, then you cross through the veil of death.",
+    "text" : "ACTION USED\ndeath.reportTitle death.title.blaze\nAria\n• report.otherActor Aria death.text.blaze",
     "deathMoveReport" : true
   } ]
 }, {
@@ -81,6 +81,6 @@
   "status" : 400,
   "contentType" : "application/json",
   "body" : {
-    "error" : "Choose a death move."
+    "error" : "death.refuse.choose"
   }
 } ]

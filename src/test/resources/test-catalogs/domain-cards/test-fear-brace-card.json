@@ -1,0 +1,42 @@
+{
+ "id": "test-fear-brace-card",
+ "name": "Test Fear Brace",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 0,
+ "text": "When you mark an Armor Slot, mark any number more for a Fear to the GM (modelled on Octarine Brace).",
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-octarine",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "label": "Test Fear Brace",
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "armorMarked"
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "anyArmorSlots"
+     },
+     {
+      "type": "changeFear",
+      "operation": "gain",
+      "amount": 1
+     }
+    ],
+    "description": "Test: give the GM a Fear.",
+    "texts": {
+     "option": "Test: more Armor Slots for a Fear",
+     "name": "Test Fear Brace"
+    }
+   }
+  ]
+ }
+}

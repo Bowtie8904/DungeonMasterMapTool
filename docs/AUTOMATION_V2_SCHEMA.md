@@ -1523,8 +1523,8 @@ so a form's once-per-rest action (Bird's-Eye View) stays spent when the characte
 not pile up. An effect that is not such a form never takes the record. Saved records name only their source's kind and name, so the
 record's own family cannot be checked.
 
-The batches are pinned in `j1-transform-batches.json`; `AutomationBatchJ1Test` applies them on the host and compares the host's
-stat totals and last-HP drop with v1's sheet. Reuse fixture: "Elemental Form" (its own family, label, tiers, waiver, Stress and
+The batches are pinned in `j1-transform-batches.json`; `AutomationBatchTransformTest` applies a form batch built from a test
+catalog entry on the host and checks the host's stat totals, the last-HP drop and the refusal of a malformed form. Reuse fixture: "Elemental Form" (its own family, label, tiers, waiver, Stress and
 feature end) in the same test.
 
 **Differences from v1.** The run fails with the runtime's generic message when the Stress cannot be paid after the choice (v1:
@@ -1755,8 +1755,8 @@ anti-cheat; the K1 help effect is the precedent). A refusal of a stale copy answ
 
 **Parity.** `host-linked-actors.test.ts` runs each converted entry on a v2 sheet with linked party members and compares the result with a
 restatement of v1's host (`applyFeatureSteps`, `resolveFeatureTargets`, `resolveSplendorAction`), and pins the batches in
-`k7-host-linked-batches.json`; `AutomationBatchK7Test` replays them on the host on the start sheets (every character's tracks, effects and the
-Summoner's circles as v1's host left them), refuses a stale copy (409) and a target missing from the batch (403), and checks
+`k7-host-linked-batches.json`; `AutomationBatchLinkedActorsTest` applies batches of the same shapes, built from test catalog entries and
+fictional sources, on the host (every character's tracks, effects and the summoning circles' pools), refuses a stale copy (409) and a target missing from the batch (403), and checks
 `LinkedActors.snapshot`. The v1 host tests of these entries drive v1's feature endpoint and are pinned to the v1 catalog
 (`OnlineSessionServerTest.V1_ENGINE_TESTS`); `splendorInvigorationRestoresASpentUseOfALiveV2SourcesCounter` covers the live Invigoration restore,
 and the K7 tests run their shared uses (Sparing Touch, Mending Touch: `aSharedUseIsSpentOnceAndASecondUseIsRefused` on the host) and configured
@@ -1827,8 +1827,8 @@ sweep of `replaceSourceEverywhere` on other characters before the host's next co
 
 **Parity.** `host-linked-workflows.test.ts` runs each converted entry on a v2 sheet with host-linked party copies and NPC tokens and compares it
 with a restatement of v1 (`resolveFeatureTargets`, `applyFeatureSteps`'s die, `rollbuttons.ts`'s otherPlayerOnly gate, `resolveSplendorAction`),
-and pins the batches in `k8-host-linked-batches.json`; `AutomationBatchK8Test` replays them on the host, checks the sweep against v1's
-`removeSevereEffectsFromSource` predicate, the stale-save guard of a permanently vaulted card and the replaced-removal rule. The v1 host tests of
+and pins the batches in `k8-host-linked-batches.json`; `AutomationBatchPartyTargetsTest` applies batches of the same shapes, built from
+test catalog entries, on the host, checks the sweep of the caster's earlier effects, the stale-save guard of a permanently vaulted card and the replaced-removal rule. The v1 host tests of
 Resurrection, Reassurance and Rally drive v1's feature endpoint and are pinned to the v1 catalog (`V1_ENGINE_TESTS`); their live v2 counterparts
 are `liveV2ResurrectionVaultsItsCardForGoodThroughTheBatch`, `liveV2ReassuranceRerollsAnotherPlayersRollAndRefusesItsOwnPlayers` and
 `liveV2RallyGivesEveryCharacterWithASheetTheBardsDie`, and `liveV2ExclusiveEffectsMoveBetweenCharactersAndReachNpcTokens` runs Eye of the Storm's
@@ -1946,8 +1946,8 @@ roll, user decision); v1 spent it in the roll's transaction. v1's roll transacti
 **Parity.** `witch-items-and-linked-pools.test.ts` runs each converted entry against v1: the talisman action (amounts, pool, grant, report, blocker), the
 Lifeblood cast and recast, the holder's mitigations on v2 copies with mirrors beside v1's linked effects with `talisman-tokens` mirrors
 (`computeDamage`/`applyDamage`: HP marked, costs, the pool after, Rune Ward's 8), the sprites' attack option and the Invisibility cast and token
-spend, and pins the batches in `z1-witch-linked.json`. `Z1HostTest` replays them on the host with `normalizeDeathChanges`' passes: the item
-against v1's `WitchEffects` item, its transfer, spends, a refused stale or overspent mirror, the grant's end with the last token or HP, the
+spend, and pins the batches in `z1-witch-linked.json`. `WitchItemsAndLinkedPoolsTest` and `OffLoadoutPoolsTest` apply batches of the
+same mechanisms, built from test catalog entries, on the host with `normalizeDeathChanges`' passes: the item the grant declares, its transfer, spends, a refused stale or overspent mirror, the grant's end with the last token or HP, the
 Invisibility pool against v1's `prepareCast`, and the save check. The v1 host tests of Lifeblood Talisman and Invisibility drive v1's feature
 endpoint and roll transaction and are pinned to the v1 catalog (`V1_ENGINE_TESTS`); their live v2 counterparts are
 `liveV2LifebloodTalismanPaysHpAndARecastReplacesItsItem` and `liveV2InvisibilityTokensAreSpentByTheRecipientsBatch` (both also save the hydrated
@@ -2643,8 +2643,8 @@ attachment, `uses` beside a kind whose use v1's host never spends, and a Life Wa
 Potion, Phoenix Feather, Reliquary of the Sightless Saint, Mask of the Dance Master, the Order of the Ghost Slayer mastery (Spectral
 Form) and Reanimated (Won't Stay Dead). Browser parity: `death-moves.test.ts` (Doomsday against `rollDoomsday` with the same dice, the
 death-move buttons, blockers and dialog move on the rendered sheet against v1's, the declarations against v1's metadata, the Mask
-confirmation, Life Ward's targets and ward, the conversion's rejections) and the batches it pins in `rd4-death-batches.json`, replayed
-by `AutomationBatchRD4Test`. Host: `DeathMovesRD4Test` (every move with the same dice against the v1 originals, uses, a use spent while
+confirmation, Life Ward's targets and ward, the conversion's rejections); `AutomationBatchDeathItemsTest` applies batches of the same
+mechanisms, built from test catalog entries, on the host. Host: `DeathMovesRD4Test` (every move with the same dice against the v1 originals, uses, a use spent while
 the source was v1, a refused invalid copy, `isLifeWard`) and the live `OnlineSessionServerTest` death tests;
 `liveV2LifeWardMovesOnRecastEndsOnTheCastersLongRestAndSavesAtLastHp` is the v2 counterpart of the v1 Life Ward test, pinned to the
 v1 catalog (`V1_ENGINE_TESTS`).
@@ -2918,10 +2918,10 @@ line, and only a local resource whose value changes is saved.
 
 **Tests.** Browser: `rest-resets.test.ts` (the new pools in the shared fixture, `resetValue`/`minimumReset` parity with v1 over rests, the
 session/sessionHope conversion, the rejection cases), `rest-uses-and-resets.test.ts` (`rest-use` against v1's host rule on success, failure, critical and
-reaction rolls, the blocked button and its refresh by a long rest, grimoire spells, the rejections). Host: `OnlineSessionServerTest.
-sceneEndAndNewSessionMatchTheSharedPeriodResetFixture` (v1 and v2 sheets of the shared fixture, both left with the same session pools and Hope),
-`HostPeriodResetsTest` (the event producer, the period resets, the visible refusals). The shared fixture `period-resets.json` now also carries
-the Hope and pools the host leaves.
+reaction rolls, the blocked button and its refresh by a long rest, grimoire spells, the rejections). Host: `OnlineServerRestAndDowntimeTest.
+sceneEndAndNewSessionResetTheLimitsAndPoolsOfTheirPeriods` and `HostPeriodResetsTest` (the event producer, the period resets, the visible
+refusals), on a sheet of test catalog sources (`PeriodResetSheets`). The browser's fixture `period-resets.json` also carries the Hope and
+pools the host leaves.
 
 **Converted later.** Z2 built the proposed extensions above and RD2's: see [Z2: cross-actor and post-rest moves](#z2-cross-actor-and-post-rest-moves).
 
@@ -4232,9 +4232,9 @@ paid in one request. A v2 attachment cannot join a v1 gear block (refused visibl
 random clears, rest repair, v1 actions, Valor-Touched damage rewards) and the runtime's clear (staged Hope and line), Valorstone's
 attach blocker and its Resilient option over 200 random damages, Hideous Retribution's conversion rules, and Unleash Chaos's cast
 (amount, spend, tags, blocker) and damage (count per recorded tokens, refusal, failed cast). `domain-card-view.test.ts` and
-`rollbuttons.test.ts` run Hideous Retribution's ally reaction from the chat card to the posted reaction roll. The runtime's batches are
-pinned in `z4-batches.json` and replayed by `AutomationBatchZ4Test`, which also checks the host's `armor.cleared` read against v1's
-`overflowHope`; `MitigationRulesTest` reads Valorstone's attached option on the armor like v1's; `OnlineSessionServerTest` runs the live
+`rollbuttons.test.ts` run Hideous Retribution's ally reaction from the chat card to the posted reaction roll. The host applies
+batches of the same mechanisms, built from test catalog entries, in `AutomationBatchArmorClearAndTokensTest`, which also checks the
+host's `armor.cleared` read; `MitigationRulesTest` reads Valorstone's attached option on the armor like v1's; `OnlineSessionServerTest` runs the live
 Reservoir Plate through the incoming-damage rewards and refills the live Unleash Chaos on a new session. The v1 host tests of Hideous
 Retribution and Unleash Chaos drive v1-only endpoints and are pinned to the v1 catalog (`V1_ENGINE_TESTS`). Additive wire changes
 only (roll tags); `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unchanged.

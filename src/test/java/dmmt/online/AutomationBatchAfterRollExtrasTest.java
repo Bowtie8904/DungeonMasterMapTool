@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
 import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -82,6 +83,7 @@ class AutomationBatchAfterRollExtrasTest {
             String name = c.hope() + "/" + c.seed();
             ObjectNode expected = dualityRoll(c.hope());
             String line;
+            Map<String, Object> vars = Map.of("label", "Hallowed Hope", "die", TextCatalog.sharedText("roll.die.hope"), "extra", c.extra(), "before", c.hope());
             if (c.outcome() != null) {
                 expected.putArray("rolls").add(c.extra()).add(6);
                 expected.put("total", c.extra() + 8).put("outcome", c.outcome());
@@ -89,9 +91,9 @@ class AutomationBatchAfterRollExtrasTest {
                 hopeDie.putArray("rolls").add(c.extra());
                 hopeDie.put("total", c.extra());
                 hopeDie.putArray("notes").addObject().put("label", "Hallowed Hope")
-                        .put("impact", "Extra Hope die " + c.extra() + " replaced Hope die " + c.hope());
-                line = "Hallowed Hope: extra Hope die " + c.extra() + " beats " + c.hope() + ". Hope die is now " + c.extra() + ".";
-            } else line = "Hallowed Hope: extra Hope die " + c.extra() + " does not beat " + c.hope() + ". Hope die stays " + c.hope() + ".";
+                        .put("impact", TextCatalog.sharedText("roll.note.extraDieReplaced", vars));
+                line = TextCatalog.sharedText("roll.edit.extraDieReplaced", vars);
+            } else line = TextCatalog.sharedText("roll.edit.extraDieKept", vars);
             ObjectNode shared = dualityRoll(c.hope());
             List<String> sharedLines = new ArrayList<>();
             PostedRollEdits.extraDualityDie(shared, "hope", "Hallowed Hope", MAX_DICE, new Random(c.seed()), sharedLines);

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -24,9 +25,12 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
         return 0;
     }
 
-    /** A live (v2) catalog source by name, with a fixed instance ID for batches. */
+    private static final String HELP_DIE = "Test Help Die Card", FREE_HELP = "Test Free Help Card", SPELLCAST_AID = "Test Spellcast Aid Card",
+            HELP_ARMOR = "Test Help Armor", HELP_EXPERIENCES = "Test Help Experiences Card";
+
+    /** A test catalog source by name, with a fixed instance ID for batches. */
     private ObjectNode liveSource(String file, String name, String instanceId) throws Exception {
-        for (JsonNode entry : LiveCatalogs.read(compendiumDir, file).path("entries")) {
+        for (JsonNode entry : TestCatalogs.read(compendiumDir, file).path("entries")) {
             if (name.equals(entry.path("name").asText())) return ((ObjectNode) entry.deepCopy()).put("instanceId", instanceId);
             for (JsonNode feature : entry.path("features"))
                 if (name.equals(feature.path("name").asText())) return ((ObjectNode) feature.deepCopy()).put("instanceId", instanceId);
@@ -49,28 +53,28 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
 
     /**
      * Help rules help through the batch: the host gives the ally a help effect with the die raised by the helper's declarations
-     * (Epic Poetry's d10) and the helper's Experiences (Tactician), gives Love Guard's Evasion once per scene by spending its
-     * counter, and posts the Help an Ally announcement instead of an action report.
+     * (a helpDie card's d10) and the helper's Experiences (a helpExperiences card), gives the help armor's Evasion once per scene by
+     * spending its counter, and posts the Help an Ally announcement instead of an action report.
      */
     @Test
     void helpRulesHelpThroughTheBatchWithTheirDieEvasionAndAnnouncement() throws Exception {
         for (String id : List.of("helper", "ally")) {
             campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());
-            ObjectNode sheet = sageArcanaSheet(id.equals("helper") ? new String[]{"Tactician"} : new String[]{});
+            ObjectNode sheet = sageArcanaSheet(id.equals("helper") ? new String[]{HELP_EXPERIENCES} : new String[]{});
             sheet.withObject("/hope").put("on", 3);
             if (id.equals("helper")) {
                 sheet.putArray("experiences").addObject().put("name", "Teamwork").put("mod", 2);
-                sheet.withArray("features").add(liveSource("classes.json", "Epic Poetry", "epic-1"));
-                ObjectNode armor = liveSource("armor.json", "Love Guard", "armor-1");
+                sheet.withArray("loadout").add(liveSource("domain-cards.json", HELP_DIE, "epic-1"));
+                ObjectNode armor = liveSource("armor.json", HELP_ARMOR, "armor-1");
                 armor.put("score", armor.path("armor").path("score").asInt());
                 sheet.set("activeArmor", armor);
             }
             store.saveSheet(campaign.getId(), id, sheet.toString());
         }
         assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "helper")).path("activeArmor").path("automation").has("rules"),
-                "The live Love Guard is v2");
+                "The help armor is v2");
         String cookie = cookie();
-        var response = automationBatchHttp(cookie, helpBatch("armor-1", "Love Guard", "armor", "action-use", 6, 3));
+        var response = automationBatchHttp(cookie, helpBatch("armor-1", HELP_ARMOR, "armor", "action-use", 6, 3));
         assertEquals(200, response.statusCode(), response.body());
         JsonNode helper = MAPPER.readTree(store.loadSheet(campaign.getId(), "helper"));
         JsonNode ally = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"));
@@ -78,44 +82,45 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
         assertEquals(1, helper.path("automationState").path("sources").path("armor-1").path("counters").path("source").path("used").asInt(),
                 "The Evasion spent the armor's use");
         JsonNode buff = ally.path("effects").get(0);
-        assertEquals(10, helpBuffDie(buff), "Epic Poetry's helpDie raises the armor's d6");
-        assertTrue(buff.toString().contains("Tactician: Teamwork (+2)"), buff.toString());
+        assertEquals(10, helpBuffDie(buff), "The helpDie card raises the armor's d6");
+        assertTrue(buff.toString().contains("Teamwork") && buff.toString().contains("+2"), buff.toString());
+        String evasion = TextCatalog.sharedText("help.evasion.name");
         for (JsonNode sheet : List.of(helper, ally))
             assertEquals(1, java.util.stream.StreamSupport.stream(sheet.path("effects").spliterator(), false)
-                    .filter(effect -> "Helper".equals(effect.path("name").asText())).count());
+                    .filter(effect -> evasion.equals(effect.path("name").asText())).count());
         JsonNode announcement = store.historyTail(campaign.getId(), 10).stream()
                 .filter(entry -> entry.path("helpAlly").isObject()).reduce((first, second) -> second).orElseThrow();
-        assertEquals("Love Guard", announcement.path("helpAlly").path("feature").asText());
+        assertEquals(HELP_ARMOR, announcement.path("helpAlly").path("feature").asText());
         assertEquals(10, announcement.path("helpAlly").path("die").asInt());
         assertEquals(1, announcement.path("helpAlly").path("hopeSpent").asInt());
         assertEquals(1, announcement.path("helpAlly").path("evasion").asInt());
-        assertFalse(store.historyTail(campaign.getId(), 10).stream().anyMatch(entry -> entry.path("text").asText().startsWith("ACTION USED")),
+        assertFalse(store.historyTail(campaign.getId(), 10).stream().anyMatch(entry -> entry.has("report") || entry.path("text").asText().contains("Test armor help")),
                 "A help rule posts the announcement instead of a report");
 
-        response = automationBatchHttp(cookie, helpBatch("epic-1", "Epic Poetry", "feature", "action-help", 10, 2));
+        response = automationBatchHttp(cookie, helpBatch("epic-1", HELP_DIE, "card", "action-help", 10, 2));
         assertEquals(200, response.statusCode(), response.body());
         helper = MAPPER.readTree(store.loadSheet(campaign.getId(), "helper"));
         ally = MAPPER.readTree(store.loadSheet(campaign.getId(), "ally"));
         assertEquals(1, helper.path("hope").path("on").asInt());
         assertEquals(1, java.util.stream.StreamSupport.stream(ally.path("effects").spliterator(), false)
-                .filter(effect -> "Helper".equals(effect.path("name").asText())).count(), "The armor's Evasion is once per scene");
+                .filter(effect -> evasion.equals(effect.path("name").asText())).count(), "The armor's Evasion is once per scene");
         announcement = store.historyTail(campaign.getId(), 10).stream()
                 .filter(entry -> entry.path("helpAlly").isObject()).reduce((first, second) -> second).orElseThrow();
-        assertEquals("Epic Poetry", announcement.path("helpAlly").path("feature").asText());
+        assertEquals(HELP_DIE, announcement.path("helpAlly").path("feature").asText());
         assertFalse(announcement.path("helpAlly").has("evasion"));
-        assertEquals(403, automationBatchHttp(cookie, helpBatch("epic-1", "Epic Poetry", "feature", "action-help", 12, 1)).statusCode(),
+        assertEquals(403, automationBatchHttp(cookie, helpBatch("epic-1", HELP_DIE, "card", "action-help", 12, 1)).statusCode(),
                 "The rule's own die only");
     }
 
-    /** The helper and ally of the live (v2) help tests, the helper with the given live features at fixed instance IDs. */
-    private void helpParty(String... features) throws Exception {
+    /** The helper and ally of the help tests, the helper with the given test cards in its loadout at fixed instance IDs. */
+    private void helpParty(String... cards) throws Exception {
         for (String id : List.of("helper", "ally")) {
             campaign.getActors().add(Campaign.Actor.builder().id(id).name(id).ownerId(playerId()).build());
             ObjectNode sheet = sageArcanaSheet();
             sheet.put("name", id).withObject("/hope").put("on", 3);
             sheet.withObject("/proficiency").put("on", 1);
-            if (id.equals("helper")) for (int i = 0; i < features.length; i++)
-                sheet.withArray("features").add(liveSource("classes.json", features[i], "feature-" + i));
+            if (id.equals("helper")) for (int i = 0; i < cards.length; i++)
+                sheet.withArray("loadout").add(liveSource("domain-cards.json", cards[i], "feature-" + i));
             store.saveSheet(campaign.getId(), id, sheet.toString());
         }
     }
@@ -127,14 +132,14 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
     }
 
     /**
-     * Eloquent helps without Hope by spending its once-per-session use, and Enchanted Aid helps only a Spellcast action (its
-     * batch op and the host-built effect both carry spellcastOnly).
+     * A free help card (modelled on Eloquent) helps without Hope by spending its once-per-session use, and a spellcast aid card
+     * (modelled on Enchanted Aid) helps only a Spellcast action (its batch op and the host-built effect both carry spellcastOnly).
      */
     @Test
-    void eloquentHelpsFreeOncePerSessionAndEnchantedAidHelpsOnlySpellcasts() throws Exception {
-        helpParty("Eloquent", "Enchanted Aid");
+    void aFreeHelpOncePerSessionAndASpellcastAidHelpsOnlySpellcasts() throws Exception {
+        helpParty(FREE_HELP, SPELLCAST_AID);
         String cookie = cookie();
-        ObjectNode eloquent = helpBatch("feature-0", "Eloquent", "feature", "action-help", 6, 3);
+        ObjectNode eloquent = helpBatch("feature-0", FREE_HELP, "card", "action-help", 6, 3);
         ArrayNode operations = (ArrayNode) eloquent.path("operations");
         operations.set(0, MAPPER.createObjectNode().put("type", "use").put("source", "feature-0").put("counter", "source")
                 .put("used", 1).put("max", 1).put("per", "session"));
@@ -146,11 +151,12 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
         JsonNode announcement = store.historyTail(campaign.getId(), 10).stream()
                 .filter(entry -> entry.path("helpAlly").isObject()).reduce((first, second) -> second).orElseThrow();
         assertEquals(0, announcement.path("helpAlly").path("hopeSpent").asInt());
-        assertTrue(announcement.path("text").asText().endsWith("(no Hope spent)."), announcement.toString());
+        assertEquals(TextCatalog.sharedText("help.announce.actionNoHope", java.util.Map.of("actor", "helper", "ally", "ally", "die", 6, "amount", 0)),
+                announcement.path("text").asText());
         ((ObjectNode) eloquent.path("sources").path("feature-0")).set("expected", helperRecord("feature-0"));
         assertEquals(409, automationBatchHttp(cookie, eloquent).statusCode(), "Eloquent's use is once per session");
 
-        ObjectNode aid = helpBatch("feature-1", "Enchanted Aid", "feature", "action-use", 8, 3);
+        ObjectNode aid = helpBatch("feature-1", SPELLCAST_AID, "card", "action-use", 8, 3);
         ((ObjectNode) aid.path("operations").get(1)).put("spellcastOnly", true);
         response = automationBatchHttp(cookie, aid);
         assertEquals(200, response.statusCode(), response.body());
@@ -160,17 +166,18 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
         announcement = store.historyTail(campaign.getId(), 10).stream()
                 .filter(entry -> entry.path("helpAlly").isObject()).reduce((first, second) -> second).orElseThrow();
         assertTrue(announcement.path("helpAlly").path("spellcastOnly").asBoolean());
-        assertTrue(announcement.path("text").asText().contains("on a Spellcast action"));
-        ObjectNode plain = helpBatch("feature-1", "Enchanted Aid", "feature", "action-use", 8, 2);
+        assertEquals(TextCatalog.sharedText("help.announce.spellcastHope", java.util.Map.of("actor", "helper", "ally", "ally", "die", 8, "amount", 1)),
+                announcement.path("text").asText());
+        ObjectNode plain = helpBatch("feature-1", SPELLCAST_AID, "card", "action-use", 8, 2);
         assertEquals(403, automationBatchHttp(cookie, plain).statusCode(), "The rule helps only a Spellcast action");
     }
 
     /**
-     * Enchanted Aid swaps an ally's Spellcast Duality dice once per long rest, independently of its help (which spends no use).
+     * A spellcast aid card swaps an ally's Spellcast Duality dice once per long rest, independently of its help (which spends no use).
      */
     @Test
-    void enchantedAidSwapsAnAllysSpellcastDiceOncePerLongRestBesideItsHelp() throws Exception {
-        helpParty("Enchanted Aid");
+    void aSpellcastAidSwapsAnAllysSpellcastDiceOncePerLongRestBesideItsHelp() throws Exception {
+        helpParty(SPELLCAST_AID);
         String cookie = cookie();
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie, inbox);
@@ -188,11 +195,11 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
             };
             java.util.function.Function<JsonNode, ObjectNode> swap = roll -> {
                 ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "helper").put("rule", "trigger-swap");
-                request.putObject("source").put("key", "feature-0").put("name", "Enchanted Aid");
+                request.putObject("source").put("key", "feature-0").put("name", SPELLCAST_AID);
                 try {
                     request.putObject("sources").putObject("feature-0").set("expected", helperRecord("feature-0"));
                 } catch (Exception e) { throw new IllegalStateException(e); }
-                ((ObjectNode) request.path("sources").path("feature-0")).put("kind", "feature").put("name", "Enchanted Aid");
+                ((ObjectNode) request.path("sources").path("feature-0")).put("kind", "card").put("name", SPELLCAST_AID);
                 ArrayNode operations = request.putArray("operations");
                 operations.addObject().put("type", "use").put("source", "feature-0").put("counter", "source").put("used", 1).put("max", 1).put("per", "longRest");
                 operations.addObject().put("type", "dualityDice").put("source", "feature-0").put("operation", "swap");
@@ -216,7 +223,7 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
             assertEquals(roll.path("rolls").path(1), update.path("rolls").path(0));
             assertEquals(roll.path("total"), update.path("total"));
             // The help spends no use, so it still works after the swap.
-            ObjectNode help = withSpellcast(helpBatch("feature-0", "Enchanted Aid", "feature", "action-use", 8, 3));
+            ObjectNode help = withSpellcast(helpBatch("feature-0", SPELLCAST_AID, "card", "action-use", 8, 3));
             ((ObjectNode) help.path("sources").path("feature-0")).set("expected", helperRecord("feature-0"));
             response = automationBatchHttp(cookie, help);
             assertEquals(200, response.statusCode(), response.body());
@@ -242,8 +249,9 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
                 List.of(new HelpAllyRules.Experience("Teamwork", 2))));
         store.saveSheet(campaign.getId(), "ally", sheet.toString());
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", "ally").put("rule", "help");
-        request.putObject("source").put("key", "effect:help-1").put("name", "Help from Helper");
-        request.putObject("sources").putObject("effect:help-1").putNull("expected").put("kind", "effect").put("name", "Help from Helper");
+        String helpName = sheet.path("effects").get(0).path("name").asText();
+        request.putObject("source").put("key", "effect:help-1").put("name", helpName);
+        request.putObject("sources").putObject("effect:help-1").putNull("expected").put("kind", "effect").put("name", helpName);
         ArrayNode operations = request.putArray("operations");
         ObjectNode spend = operations.addObject().put("type", "spend").put("amount", 1).put("before", 3).put("after", 2);
         spend.putObject("resource").putObject("resource").put("actor", "ally").put("track", "hope");
@@ -269,10 +277,13 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
         try {
-            String help = "\"advantagePool\":{\"labels\":[\"Help from Helper\"],\"sourceKeys\":[\"effect:help-1\"]}";
+            // The helper die is labelled by the help effect's name, the roller's own die by the shared advantage label.
+            String helpLabel = sheet.path("effects").get(0).path("name").asText();
+            String advantage = TextCatalog.sharedText("roll.breakdown.advantage");
+            String help = "\"advantagePool\":{\"labels\":[\"" + helpLabel + "\"],\"sourceKeys\":[\"effect:help-1\"]}";
             String contributions = "\"contributions\":[{\"label\":\"Hope die\",\"expression\":\"1d12\"},{\"label\":\"Fear die\",\"expression\":\"1d12\"},"
-                    + "{\"label\":\"Advantage\",\"expression\":\"1d6\"},{\"label\":\"Agility\",\"expression\":\"3\"},"
-                    + "{\"label\":\"Help from Helper\",\"expression\":\"1d8\"}]";
+                    + "{\"label\":\"" + advantage + "\",\"expression\":\"1d6\"},{\"label\":\"Agility\",\"expression\":\"3\"},"
+                    + "{\"label\":\"" + helpLabel + "\",\"expression\":\"1d8\"}]";
             ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12+1d6+3+1d8\",\"source\":\"action,trait:Agility,option:effect:help-1:help\","
                     + "\"actorId\":\"ally\"," + contributions + "," + help + "}", true).join();
             JsonNode roll = inbox.next("roll");
@@ -283,7 +294,7 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
             assertEquals("effect:help-1", roll.path("helpAlly").path("sourceKeys").get(0).asText());
             ws.sendText("{\"type\":\"roll\",\"kind\":\"duality\",\"expression\":\"2d12+1d8\",\"source\":\"reaction\",\"actorId\":\"ally\","
                     + "\"contributions\":[{\"label\":\"Hope die\",\"expression\":\"1d12\"},{\"label\":\"Fear die\",\"expression\":\"1d12\"},"
-                    + "{\"label\":\"Help from Helper\",\"expression\":\"1d8\"}]," + help + "}", true).join();
+                    + "{\"label\":\"" + helpLabel + "\",\"expression\":\"1d8\"}]," + help + "}", true).join();
             assertTrue(inbox.next("error").path("message").asText().contains("never a reaction"));
         } finally {
             ws.sendClose(WebSocket.NORMAL_CLOSURE, "done").join();
@@ -297,7 +308,7 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
     @Test
     void dmEffectsAreCreatedAsInstancesWhoseOptionsCommitAfterTheRoll() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("blessed").name("Blessed").ownerId(playerId()).build());
-        store.saveSheet(campaign.getId(), "blessed", sageArcanaSheet("Flight").toString());
+        store.saveSheet(campaign.getId(), "blessed", sageArcanaSheet("Test Plain Card").toString());
         ObjectNode definition = MAPPER.createObjectNode().put("name", "Rally Die").put("kind", "buff").put("until", "scene").put("uses", 2);
         definition.putArray("parts").addObject().put("type", "option").put("target", "action").put("value", 0).put("dice", "1d6");
         server.applyDmEffect(List.of("blessed"), definition, false);
@@ -331,7 +342,7 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
     @Test
     void dmPenaltyDiceAreCreatedAsSubtractedDiceThatTheHostRollsNegative() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("cursed").name("Cursed").ownerId(playerId()).build());
-        store.saveSheet(campaign.getId(), "cursed", sageArcanaSheet("Flight").toString());
+        store.saveSheet(campaign.getId(), "cursed", sageArcanaSheet("Test Plain Card").toString());
         ObjectNode definition = MAPPER.createObjectNode().put("name", "Curse").put("kind", "debuff").put("until", "scene");
         definition.putArray("parts").addObject().put("type", "roll").put("target", "attack").put("value", 0).put("dice", "-1d6");
         server.applyDmEffect(List.of("cursed"), definition, false);
@@ -373,7 +384,7 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
     void dmEffectApplicationIsAtomicAndSceneExpiryIncludesDisabledCharacters() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("warded").name("Warded").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("unsaved").name("Unsaved").ownerId(playerId()).build());
-        store.saveSheet(campaign.getId(), "warded", sageArcanaSheet("Flight").toString());
+        store.saveSheet(campaign.getId(), "warded", sageArcanaSheet("Test Plain Card").toString());
         ObjectNode definition = MAPPER.createObjectNode().put("name", "Ward").put("kind", "buff").put("until", "scene");
         definition.putArray("parts").addObject().put("type", "stat").put("target", "evasion").put("value", 1);
         assertThrows(IllegalArgumentException.class,

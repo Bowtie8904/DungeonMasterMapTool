@@ -1,8 +1,8 @@
 /// Host-linked workflows on primitives, no handler: Resurrection (`moveCard {permanent}` after a rolled d6), Reassurance
 // (`audience: "otherPlayer"`), `selectTargets {all: true}` over the party or all actors, `selectTargets from: "anyActor"` (NPC
 // tokens known by identity only) and stacking `replaceSourceEverywhere`. `hostTargets` and the other restated expectations below
-// describe the host and chat card behaviour. The batches are pinned in `k8-host-linked-batches.json`, which
-// `AutomationBatchK8Test` replays against the host (it names some of the pinned scenarios and effects). So the sources stay those
+// describe the host and chat card behaviour. The batches are pinned in `k8-host-linked-batches.json` (the host applies batches
+// of the same shapes, built from test entries, in `AutomationBatchPartyTargetsTest`). So the sources stay those
 // the batches carry, frozen with the fixtures: the entries (names, texts, card data, features, spells) in
 // test-support/fixtures/automation/host-linked-workflows-entries.json, and the automation the batches carry where it differs from those, in
 // test-support/fixtures/automation/host-linked-workflows.json (keyed `<category>:<entry id>[:<feature or spell>]`). Nothing here reads the
@@ -285,8 +285,8 @@ describe('anyActor targets and replaceSourceEverywhere', () => {
   });
 });
 
-// The batches the runtime builds (as the sheet sends them), replayed by `AutomationBatchK8Test` against the host on the start sheets.
-describe('Host-linked workflow batches for the host (read by AutomationBatchK8Test)', () => {
+// The batches the runtime builds (as the sheet sends them), with the start sheets and the results.
+describe('Host-linked workflow batches', () => {
   const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k8-host-linked-batches.json', import.meta.url));
   const tracks = (c: CharacterSheet) => structuredClone({ name: c.name, level: c.level, hp: c.hp, stress: c.stress, hope: c.hope,
     armorTrack: c.armorTrack, permanentHp: c.permanentHp, effects: c.effects });

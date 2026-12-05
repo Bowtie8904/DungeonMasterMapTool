@@ -29,7 +29,7 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
         compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("torch-hero").name("Hero").ownerId(playerId()).build());
         ObjectNode initial = performanceSheet();
-        initial.putArray("inventory").addObject().put("name", "Torch").put("type", "gear").put("qty", 3);
+        initial.putArray("inventory").addObject().put("name", "Test Linked Lantern").put("type", "gear").put("qty", 3);
         initial.putArray("activeWeapons");
         initial.putArray("carriedWeapons");
         store.saveSheet(campaign.getId(), "torch-hero", initial.toString());
@@ -377,17 +377,16 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
     }
 
     /**
-     * Shapeshifter's Change Shape commits through the automation batch (the browser's run, pinned in
-     * i6-ancestry-batches.json): the host replaces the ancestry from its served catalog, and the replaced ancestry survives a
-     * hydrate-then-save of the sheet. A plain save that changes the ancestry is refused for a character that is not a testing
+     * A replaceAncestry run (Test Shape Change's Test Change Form, modelled on Shapeshifter's Change Shape) commits through the
+     * automation batch: the host replaces the ancestry from its served catalog (the test catalogs), and the replaced ancestry
+     * survives a hydrate-then-save of the sheet. A plain save that changes the ancestry is refused for a character that is not a testing
      * character.
      */
     @Test
     void shapeshifterAncestryReplacementCommitsThroughTheBatchAndSurvivesHydrateThenSave() throws Exception {
         compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("shifter").name("Shifter").ownerId(playerId()).build());
-        JsonNode scenario = MAPPER.readTree(MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/i6-ancestry-batches.json")
-                .toFile()).get(0).toString().replace("\"ACTOR\"", "\"shifter\""));
+        JsonNode scenario = ancestryReplacement("shifter");
         store.saveSheet(campaign.getId(), "shifter", scenario.path("start").toString());
         String cookie = cookie();
         var committed = automationBatchHttp(cookie, (ObjectNode) scenario.path("request").deepCopy());
@@ -409,7 +408,7 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
         URI uri = URI.create("http://localhost:" + port + "/api/sheet/shifter");
         JsonNode loaded = MAPPER.readTree(sheetRead(cookie, "shifter").body());
         ObjectNode sheet = (ObjectNode) loaded.path("sheet").deepCopy();
-        assertEquals("Giant", sheet.path("ancestry").asText());
+        assertEquals(scenario.path("expected").path("ancestry").asText(), sheet.path("ancestry").asText());
         var save = HttpRequest.newBuilder(uri).header("Cookie", cookie).header("Content-Type", "application/json")
                 .header("If-Match", loaded.path("version").asText());
         var saved = http.send(save.PUT(HttpRequest.BodyPublishers.ofString(sheet.toString())).build(), HttpResponse.BodyHandlers.ofString());
@@ -423,7 +422,7 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
 
         // A plain save that changes the ancestry is refused for a character that is not a testing one.
         loaded = MAPPER.readTree(sheetRead(cookie, "shifter").body());
-        ObjectNode changed = ((ObjectNode) loaded.path("sheet").deepCopy()).put("ancestry", "Human");
+        ObjectNode changed = ((ObjectNode) loaded.path("sheet").deepCopy()).put("ancestry", "Test Ancestry");
         var refused = http.send(HttpRequest.newBuilder(uri).header("Cookie", cookie).header("Content-Type", "application/json")
                 .header("If-Match", loaded.path("version").asText()).PUT(HttpRequest.BodyPublishers.ofString(changed.toString())).build(),
                 HttpResponse.BodyHandlers.ofString());
@@ -435,12 +434,62 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
         ObjectNode before = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "shifter"));
         ObjectNode request = MAPPER.createObjectNode().put("actorId", "shifter");
         ObjectNode rest = request.putObject("rest").put("kind", "long").put("report", "Long rest.");
-        rest.set("sheet", before.deepCopy().put("shortRestsInRow", 0).put("ancestry", "Human"));
+        rest.set("sheet", before.deepCopy().put("shortRestsInRow", 0).put("ancestry", "Test Ancestry"));
         rest.putArray("picks");
         var restRefused = featureHttp(cookie, request);
         assertEquals(400, restRefused.statusCode(), restRefused.body());
         assertTrue(restRefused.body().contains("Free class and heritage changes require a DM-marked testing character."), restRefused.body());
         assertEquals(before, MAPPER.readTree(store.loadSheet(campaign.getId(), "shifter")));
+    }
+
+    /** A heritage row of a test catalog feature, as the sheet holds it. */
+    private static ObjectNode heritageRow(String category, String id, String feature, String source, ObjectNode origin, String instanceId) {
+        for (JsonNode candidate : TestCatalogs.entry(category, id).path("features"))
+            if (feature.equals(candidate.path("name").asText())) {
+                ObjectNode row = MAPPER.createObjectNode().put("source", source);
+                row.set("origin", origin);
+                row.setAll((ObjectNode) candidate.deepCopy());
+                if (instanceId != null) row.put("instanceId", instanceId);
+                return row;
+            }
+        throw new AssertionError(id + " " + feature);
+    }
+
+    /**
+     * A character of Test Ancestry (its Test Sturdy Frame: +1 HP slot) holding Test Shape Change's Test Change Form, the batch
+     * that replaces the ancestry with Test Hardy Ancestry keeping Test Hardy Grit (+1 Stress slot), and the sheet it leaves.
+     */
+    private static JsonNode ancestryReplacement(String actor) throws Exception {
+        ObjectNode start = (ObjectNode) MAPPER.readTree("""
+                {"mancer":{"done":false},"levelUps":[],"name":"Shifter","className":"Test Class","subclass":"","domains":[],
+                 "ancestry":"Test Ancestry","ancestryFeature":"Test Sturdy Frame","transformation":"Test Shape Change","community":"",
+                 "level":1,"evasion":10,"effects":[],"usage":{},"resources":{},"armorTrack":{"slots":0,"total":12,"on":0},
+                 "hp":{"slots":7,"total":12,"on":2},"stress":{"slots":6,"total":12,"on":1},"hope":{"slots":6,"total":6,"on":2},
+                 "proficiency":{"slots":6,"total":6,"on":1},"traits":[],"experiences":[],"features":[],"activeWeapons":[],
+                 "carriedWeapons":[],"carriedArmor":[],"gold":0,"inventory":[],"loadout":[],"vault":[],"notes":"","nextInstanceId":3}""");
+        ObjectNode ancestry = MAPPER.createObjectNode().put("kind", "ancestry").put("name", "Test Ancestry").put("slot", "first");
+        ObjectNode form = MAPPER.createObjectNode().put("kind", "transformation").put("name", "Test Shape Change");
+        start.putArray("heritage")
+                .add(heritageRow("ancestries", "test-ancestry", "Test Sturdy Frame", "Ancestry - Test Ancestry (first)", ancestry, "heritage-1"))
+                .add(heritageRow("transformations", "test-shape-change", "Test Change Form", "Transformation - Test Shape Change", form, "heritage-2"));
+        ObjectNode request = (ObjectNode) MAPPER.readTree("""
+                {"version":1,"actorId":"%s","source":{"key":"heritage-2","name":"Test Change Form"},"rule":"action-change-ancestry",
+                 "label":"Test Change Form","sources":{"heritage-2":{"expected":null,"kind":"heritage","name":"Test Change Form"}},
+                 "operations":[{"type":"replaceAncestry","source":"heritage-2","ancestry":"Test Hardy Ancestry","feature":"Test Hardy Grit",
+                   "from":{"ancestry":"Test Ancestry","feature":"Test Sturdy Frame"}},
+                  {"type":"report","source":"heritage-2","text":"Test changed form: Test Hardy Ancestry - Test Hardy Grit"}]}""".formatted(actor));
+        ObjectNode expected = (ObjectNode) MAPPER.readTree("""
+                {"ancestry":"Test Hardy Ancestry","ancestryFeature":"Test Hardy Grit","evasion":10,
+                 "hp":{"slots":6,"total":12,"on":2},"stress":{"slots":7,"total":12,"on":1}}""");
+        ObjectNode hardy = MAPPER.createObjectNode().put("kind", "ancestry").put("name", "Test Hardy Ancestry").put("slot", "first");
+        expected.putArray("heritage")
+                .add(heritageRow("transformations", "test-shape-change", "Test Change Form", "Transformation - Test Shape Change", form, null))
+                .add(heritageRow("ancestries", "test-hardy-ancestry", "Test Hardy Grit", "Ancestry - Test Hardy Ancestry (first)", hardy, null));
+        ObjectNode scenario = MAPPER.createObjectNode();
+        scenario.set("start", start);
+        scenario.set("request", request);
+        scenario.set("expected", expected);
+        return scenario;
     }
 
     private HttpResponse<String> dmSheetHttp(String actorId, String token, JsonNode body, String version) throws Exception {

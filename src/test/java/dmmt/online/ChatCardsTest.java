@@ -1,5 +1,7 @@
 package dmmt.online;
 
+import java.util.Map;
+import dmmt.online.text.TextCatalog;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
@@ -85,10 +87,11 @@ class ChatCardsTest {
                 "activeWeapons":[],"carriedWeapons":[]}
                 """);
         ObjectNode attack = sheet("""
-                {"generated":"companion","name":"Ash: Bite","slot":"Primary","hands":1,
+                {"generated":"companion","name":"","slot":"Primary","hands":1,
                 "damageType":"magic","trait":"Instinct","range":"Close","damage":"d8","tier":1,
                 "feature":{"name":"Companion","text":"Commands use your Spellcast trait. Attacks inherit your applicable benefits, including Ranger's Focus."}}
                 """);
+        attack.put("name", TextCatalog.sharedText("companion.weaponName", Map.of("companion", "Ash", "attack", "Bite")));
         assertEquals(attack, ChatCards.resolve(source, "weapon", attack));
         assertEquals(0, ChatCards.available(source, "weapon", attack));
         assertThrows(IllegalArgumentException.class, () -> ChatCards.transfer(source, sheet("{}"), "weapon", attack));
@@ -113,21 +116,33 @@ class ChatCardsTest {
         ObjectNode original = document.deepCopy();
         ObjectNode bard = ChatCards.compendiumItem(document, "bard");
         assertEquals("Classes", bard.path("source").asText());
-        assertTrue(bard.path("badges").toString().contains("Grace & Codex"));
+        assertTrue(bard.path("badges").toString().contains("Grace" + TextCatalog.sharedJoin("share.domainsJoin") + "Codex"));
         assertFalse(bard.path("text").asText().contains("Domains:"));
         assertTrue(bard.path("text").asText().contains("**Rally**\nGain **Hope**."));
         assertEquals("Rally", bard.path("sections").get(0).path("name").asText());
         assertEquals("Gain **Hope**.", bard.path("sections").get(0).path("text").asText());
         ObjectNode armor = ChatCards.compendiumItem(document, "armor");
-        assertEquals(MAPPER.readTree("[\"Armor score 3\",\"Tier 1\",\"5 / 11\"]"), armor.path("badges"));
+        assertEquals(List.of(TextCatalog.sharedText("share.badge.armorScore", Map.of("amount", "3")), counted("tier", 1),
+                TextCatalog.sharedText("share.badge.thresholds", Map.of("major", "5", "severe", "11"))), texts(armor.path("badges")));
         assertEquals("**Flexible**\nMove freely.", armor.path("text").asText());
         ObjectNode weapon = ChatCards.compendiumItem(document, "weapon");
-        assertEquals(MAPPER.readTree("[\"Primary\",\"phys\",\"Agility\",\"Melee\",\"d8-1\",\"2H\",\"Tier 1\"]"),
-                weapon.path("badges"));
+        assertEquals(List.of(TextCatalog.sharedText("share.badge.primary"), TextCatalog.sharedText("share.badge.physical"), "Agility", "Melee",
+                "d8-1", TextCatalog.sharedText("share.badge.twoHanded"), counted("tier", 1)), texts(weapon.path("badges")));
         assertEquals("", weapon.path("text").asText());
         assertEquals(original, document);
         assertThrows(IllegalArgumentException.class, () -> ChatCards.compendiumItem(document, ""));
         assertThrows(IllegalArgumentException.class, () -> ChatCards.compendiumItem(document, "missing"));
+    }
+
+    /** A counted badge ("Tier 1") of the texts in use. */
+    private static String counted(String field, int value) {
+        return TextCatalog.sharedText("share.badge.counted", Map.of("label", TextCatalog.sharedText("share.field." + field), "value", value));
+    }
+
+    private static List<String> texts(com.fasterxml.jackson.databind.JsonNode values) {
+        List<String> out = new java.util.ArrayList<>();
+        values.forEach(value -> out.add(value.asText()));
+        return out;
     }
 
     @Test
@@ -163,14 +178,14 @@ class ChatCardsTest {
                 {"id":"card","name":"Spell","domain":"Codex","level":2,"cardType":"Spell","recall":1,"text":"Cast it."}]}
                 """);
         ObjectNode card = ChatCards.compendiumItem(cards, "card");
-        assertEquals(MAPPER.readTree("[\"Codex\",\"Level 2\",\"Spell\",\"Recall 1\"]"), card.path("badges"));
+        assertEquals(List.of("Codex", counted("level", 2), "Spell", counted("recall", 1)), texts(card.path("badges")));
         assertEquals("Cast it.", card.path("text").asText());
         ObjectNode items = sheet("""
                 {"category":"consumables","label":"Consumables","entries":[
                 {"id":"potion","name":"Potion","rarity":"Rare","text":"Drink it."}]}
                 """);
         ObjectNode potion = ChatCards.compendiumItem(items, "potion");
-        assertEquals(MAPPER.readTree("[\"consumable\",\"Rare\"]"), potion.path("badges"));
+        assertEquals(List.of(TextCatalog.sharedText("share.badge.consumable"), "Rare"), texts(potion.path("badges")));
         assertEquals("Drink it.", potion.path("text").asText());
     }
 

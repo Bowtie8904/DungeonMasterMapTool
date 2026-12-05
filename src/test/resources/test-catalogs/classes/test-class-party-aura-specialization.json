@@ -1,0 +1,98 @@
+{
+ "id": "test-class-party-aura-specialization",
+ "name": "Test Class: Party Aura Path",
+ "kind": "subclass",
+ "domains": [
+  "Valor",
+  "Blade"
+ ],
+ "text": "A fictional subclass whose aura grants every party member an optional roll bonus (a party grant).",
+ "parent": "Test Class",
+ "stage": "specialization",
+ "features": [
+  {
+   "name": "Test Party Aura",
+   "text": "While the test aura is active, every party member may select +1 on a Strength roll.",
+   "type": "subclass",
+   "automation": {
+    "rules": [
+     {
+      "id": "aura-benefit",
+      "trigger": {
+       "type": "watch",
+       "condition": {
+        "expr": "hasEffectTag(\"aura\") && hasEffectTag(\"channel:Test\")"
+       },
+       "edge": "enter"
+      },
+      "steps": [
+       {
+        "type": "applyEffect",
+        "effect": {
+         "key": "Test Party Aura",
+         "name": "Test Party Aura",
+         "kind": "buff",
+         "duration": "rest",
+         "stacking": "replaceKey",
+         "group": "aura",
+         "text": "Every party member may select +1 on a Strength roll.",
+         "while": {
+          "expr": "hasEffectTag(\"channel:Test\")"
+         },
+         "partyGrant": {
+          "effect": {
+           "key": "Test Party Aura - Strength",
+           "name": "Test Party Aura - Strength",
+           "kind": "buff",
+           "duration": "manual",
+           "stacking": "replaceKey",
+           "text": "Select +1 Strength while the test aura holds.",
+           "automation": {
+            "rules": [
+             {
+              "id": "option-strength",
+              "label": "Test aura: +1 Strength",
+              "trigger": {
+               "type": "roll",
+               "phase": "before",
+               "on": "trait:Strength",
+               "activation": "optional",
+               "audience": "self",
+               "scope": "any"
+              },
+              "steps": [
+               {
+                "type": "rollModifier",
+                "value": 1
+               }
+              ],
+              "description": "Select while the test aura holds.",
+              "presentation": {
+               "mergeRollModifier": true,
+               "optionId": "strength",
+               "selectionGroup": "test-aura"
+              },
+              "texts": {
+               "name": "Test Party Aura - Strength",
+               "option": "Test aura: +1 Strength",
+               "applied": "Test Party Aura - Strength - Test aura: +1 Strength"
+              }
+             }
+            ]
+           }
+          },
+          "dismiss": "Test grant: ends with the granting aura."
+         }
+        }
+       }
+      ],
+      "label": "Test Party Aura",
+      "texts": {
+       "reportTitle": "Test Class: Party Aura Path - Test Party Aura"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

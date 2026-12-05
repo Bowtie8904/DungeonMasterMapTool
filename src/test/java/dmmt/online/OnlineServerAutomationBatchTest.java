@@ -22,7 +22,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
     void automationBatchCommitsAtomicallyAndTrustsOnlyStructurallyValidRolls() throws Exception {
         Campaign.Actor actor = Campaign.Actor.builder().id("batch-hero").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         // The "Rally" below is a synthetic copy; the maintained catalog's Rally would win over it (catalog wins).
         compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         // The workflow source declares the state it writes (setState is checked against the v2 declarations).
@@ -128,7 +128,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
     void automationBatchPostsTheClientReportsWithItsRollsOrNothingForAnEmptyList() throws Exception {
         Campaign.Actor actor = Campaign.Actor.builder().id("report-hero").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Rally");
         store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
         String sessionCookie = cookie();
@@ -202,7 +202,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
     void automationBatchStoresStagedEntityStatsWithinBounds() throws Exception {
         Campaign.Actor actor = Campaign.Actor.builder().id("entity-hero").name("Hero").ownerId(playerId()).build();
         campaign.getActors().add(actor);
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Summon");
         store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
         String sessionCookie = cookie();
@@ -251,7 +251,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
     @Test
     void postRollConsequencesCommitWithTheRollChangeOrNotAtAll() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("hero").name("Hero").ownerId(playerId()).build());
-        ObjectNode hero = communitySheet("Seaborne");
+        ObjectNode hero = communitySheet(COMMUNITY);
         hero.putArray("loadout").add(claimsCard("Fateful Trick", "trick", MAPPER.readTree("""
                 {"rules":[{"id":"bonus","label":"Fateful Trick","trigger":{"type":"roll","phase":"after","on":"any","activation":"optional"},
                   "steps":[{"type":"rollModifier","value":2}]}]}""")));
@@ -335,12 +335,12 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
         JsonNode fixture = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/roll-claims-parity.json").toFile());
         campaign.getActors().add(Campaign.Actor.builder().id("hero").name("Hero").ownerId(playerId()).build());
         campaign.getActors().add(Campaign.Actor.builder().id("friend").name("Friend").ownerId(playerId()).build());
-        ObjectNode hero = communitySheet("Seaborne");
+        ObjectNode hero = communitySheet(COMMUNITY);
         hero.putArray("loadout").add(claimsCard("Endless Charisma", "charisma", fixture.path("endlessCharisma").path("automation")));
         hero.putArray("activeWeapons").addObject().put("name", "Blade").put("slot", "Primary").put("range", "Melee").put("damageType", "phy")
                 .put("instanceId", "blade");
         store.saveSheet(campaign.getId(), "hero", hero.toString());
-        ObjectNode friend = communitySheet("Seaborne");
+        ObjectNode friend = communitySheet(COMMUNITY);
         friend.putArray("loadout").add(claimsCard("Support Tank", "tank", fixture.path("supportTank").path("automation")));
         store.saveSheet(campaign.getId(), "friend", friend.toString());
         compendiumDir = null;
@@ -452,7 +452,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
         effect.put("until", effect.path("duration").asText()).remove("duration");
         effect.put("id", "aura-1").put("source", "Confusing Aura").put("sourceActorId", actor.getId()).put("sourceKey", "feature-1");
         effect.putObject("params");
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         // The converted copy stands in for the catalog's.
         compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         sheet.putArray("features").addObject().put("instanceId", "feature-1").put("name", "Confusing Aura").set("automation", converted.deepCopy());
@@ -512,7 +512,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
             JsonNode scenario = MAPPER.readTree(raw.toString().replace("ACTOR", id));
             String name = scenario.path("name").asText();
             JsonNode start = scenario.path("start");
-            ObjectNode sheet = communitySheet("Seaborne");
+            ObjectNode sheet = communitySheet(COMMUNITY);
             // The converted copies stand in for the catalog's.
             compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
             sheet.set("resources", start.path("resources").deepCopy());
@@ -546,7 +546,7 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
         Campaign.Actor actor = Campaign.Actor.builder().id("jam-v2").name("Alice").ownerId(playerId()).build();
         campaign.getActors().add(actor);
         JsonNode converted = MAPPER.readTree(G3D_FIXTURE.toFile()).path("boomberry-jam");
-        ObjectNode sheet = communitySheet("Seaborne");
+        ObjectNode sheet = communitySheet(COMMUNITY);
         // The converted copy stands in for the catalog's.
         compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
         sheet.putArray("inventory").addObject().put("instanceId", "jam-1").put("name", "Boomberry Jam").put("type", "consumable")

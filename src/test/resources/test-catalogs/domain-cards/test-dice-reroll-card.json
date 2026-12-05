@@ -1,0 +1,62 @@
+{
+ "id": "test-dice-reroll-card",
+ "name": "Test Dice Reroll Card",
+ "cardType": "Ability",
+ "domain": "Blade",
+ "level": 1,
+ "recall": 0,
+ "text": "After a damage roll, reroll selected low dice (an editDice step without anyPool).",
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-reroll",
+    "label": "Test reroll: low damage dice",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "repeatable": true
+    },
+    "steps": [
+     {
+      "type": "require",
+      "when": {
+       "expr": "contains(event.roll.tags, \"damage\") && !event.roll.hasDuality"
+      },
+      "unavailable": "Select dice from a damage roll."
+     },
+     {
+      "type": "selectDice",
+      "roll": {
+       "expr": "event.roll"
+      },
+      "prompt": "Select damage dice below 3 to reroll.",
+      "where": {
+       "expr": "die.pool != \"combo\" && die.pool != \"subtracted\" && die.pool != \"maximized\" && die.face > 0 && die.face < 3"
+      },
+      "min": 1,
+      "max": 1000,
+      "as": "dice"
+     },
+     {
+      "type": "editDice",
+      "roll": {
+       "expr": "event.roll"
+      },
+      "operation": "reroll",
+      "where": {
+       "expr": "contains(results.dice, die.index)"
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Test reroll: low damage dice",
+     "reportTitle": "Test reroll: low damage dice"
+    }
+   }
+  ]
+ }
+}

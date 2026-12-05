@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.online.text.TextCatalog;
 import dmmt.testkit.Sheets;
 import dmmt.online.automation.TestTexts;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -150,7 +151,7 @@ class AutomationBatchPostedRollTest {
                 dualityRoll(), rules(rule(AFTER, "[{\"type\":\"rollOutcome\",\"outcome\":\"fear\"}]")), 1);
         assertEquals("fear", outcome.postedRoll().path("outcome").asText());
         assertEquals(dualityRoll().path("rolls"), outcome.postedRoll().path("rolls"));
-        assertEquals(List.of("Changed the original roll to Fear."), outcome.reports());
+        assertEquals(List.of(TextCatalog.sharedText("roll.edit.outcome.fear")), outcome.reports());
     }
 
     @Test
@@ -163,7 +164,8 @@ class AutomationBatchPostedRollTest {
         assertEquals(List.of(2, 3, 4), faces(set.postedRoll()));
         assertEquals(3, set.postedRoll().path("breakdown").get(0).path("total").asInt());
         assertEquals(8, set.postedRoll().path("total").asInt());
-        assertEquals(List.of("Set die 1: 18 -> 2.", "Roll total: 23 -> 8."), set.reports());
+        assertEquals(List.of(TextCatalog.sharedText("roll.edit.die.set", Map.of("index", 1, "before", 18, "after", 2)),
+                TextCatalog.sharedText("report.rollTotal", Map.of("before", 23, "after", 8))), set.reports());
 
         // A dropped die can be edited; it changes the total only if it becomes kept.
         String reroll = edit.replace("\"set\"", "\"reroll\"").replace(",\"value\":2", "");
@@ -246,7 +248,7 @@ class AutomationBatchPostedRollTest {
 
     /** Hope 9, Fear 4, +2, and a Help Ally pool: the kept Advantage d6 (4) and the dropped helper d6 (2), stored by refreshPool. */
     private static ObjectNode helpAllyRoll() {
-        return obj("""
+        ObjectNode roll = obj("""
                 {"id":9,"ts":90,"type":"roll","kind":"duality","actorId":"hero","fromId":"p1","expression":"1d12+1d12+2+1d6+1d6",
                  "rolls":[9,4,4,2],"total":19,"outcome":"hope","source":"action,trait:Agility",
                  "helpAlly":{"highest":4,"helpers":1,"sourceKeys":["effect:help"],"labels":["Help - Ally"]},
@@ -255,6 +257,9 @@ class AutomationBatchPostedRollTest {
                               {"label":"Modifier","expression":"2","rolls":[],"total":2},
                               {"label":"Advantage","expression":"1d6","rolls":[4],"total":4,"dropped":[]},
                               {"label":"Help - Ally","expression":"1d6","rolls":[2],"total":0,"dropped":[0]}]}""");
+        // The roll's own advantage die carries the shared advantage label of the texts in use.
+        ((ObjectNode) roll.path("breakdown").get(3)).put("label", TextCatalog.sharedText("roll.breakdown.advantage"));
+        return roll;
     }
 
     @Test

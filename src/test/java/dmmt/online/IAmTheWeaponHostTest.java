@@ -14,8 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * "I Am The Weapon" after the data migration: the host's Evasion of a migrated character equals the browser's, whether the sheet
  * was just written by the migration (the converted v1 buff still gives the +1) or saved by the browser with the display-only
  * generated-weapon buff (the v2 step gives it; the buff adds nothing).
- * The cases come from {@code i-am-the-weapon-host.json}, written by {@code web/src/automation/i-am-the-weapon.test.ts} from a
- * copy of an affected character; that test fails when the fixture is stale.
+ * The cases come from {@code i-am-the-weapon-host.json}: frozen, self-contained sheets of an affected character (no catalog is
+ * read; the fixture's writer and source sheet are gone since the one-time migration).
  */
 class IAmTheWeaponHostTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
