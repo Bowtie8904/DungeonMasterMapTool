@@ -47,6 +47,42 @@ class CatalogFilesTest {
         }
     }
 
+    /** A class's optional creation guide: traits by name, gear by entry id or the granted weapon, and lists of texts. */
+    @Test
+    void validatesAnOptionalClassGuide() throws Exception {
+        ObjectNode catalog = file("""
+                [{"id":"class","name":"Example","kind":"class","domains":["Sage"],"startingHp":6,"startingEvasion":10}]
+                """);
+        catalog.put("category", "classes");
+        ObjectNode entry = (ObjectNode) catalog.path("entries").get(0);
+        for (String valid : List.of("{}", """
+                {"traits":{"Agility":2,"Strength":-1,"Knowledge":0},"primary":"test-blade","secondary":"test-shield",
+                 "armor":"test-armor","classItems":["A keepsake"],"background":["Why?"],"connections":[]}""",
+                """
+                {"primaryGranted":true,"armor":"test-armor"}""")) {
+            entry.set("guide", MAPPER.readTree(valid));
+            assertDoesNotThrow(() -> CatalogFiles.validate(catalog, "classes"), valid);
+        }
+        for (var invalid : List.of(
+                List.of("[]", "guide must be a group."),
+                List.of("{\"primaryWeapon\":\"blade\"}", "guide.primaryWeapon is not a guide field"),
+                List.of("{\"traits\":{\"Luck\":1}}", "guide.traits must give whole numbers"),
+                List.of("{\"traits\":{\"Agility\":1.5}}", "guide.traits must give whole numbers"),
+                List.of("{\"traits\":[2,1,1,0,0,-1]}", "guide.traits must give whole numbers"),
+                List.of("{\"primary\":\"Test Blade\"}", "guide.primary must be an entry id."),
+                List.of("{\"armor\":7}", "guide.armor must be an entry id."),
+                List.of("{\"primaryGranted\":\"yes\"}", "guide.primaryGranted must be true or false."),
+                List.of("{\"primaryGranted\":true,\"primary\":\"blade\"}", "guide.primary and guide.primaryGranted cannot both"),
+                List.of("{\"background\":\"Why?\"}", "guide.background must be a list of nonblank texts."),
+                List.of("{\"classItems\":[\" \"]}", "guide.classItems must be a list of nonblank texts."))) {
+            entry.set("guide", MAPPER.readTree(invalid.get(0)));
+            var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(catalog, "classes"), invalid.get(0));
+            assertEquals(400, rejected.status());
+            assertTrue(rejected.getMessage().startsWith("classes.json entries[0] (id \"class\", name \"Example\"): " + invalid.get(1)),
+                    rejected.getMessage());
+        }
+    }
+
     /** Leftover version-1 automation of an entry or of a nested feature is refused with its problem, never converted. */
     @Test
     void rejectsLeftoverVersionOneAutomationWithItsProblem() throws Exception {

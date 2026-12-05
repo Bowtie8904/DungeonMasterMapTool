@@ -1,15 +1,12 @@
-// The Character Mancer's suggestions and background fields: a class of the code guides (CLASS_GUIDES) gets its suggested gear
-// marked, a class without one (the test classes) falls back to the generic guide. The guided class is a copy of "Test Class"
-// named after a guide, with starter gear renamed to the guide's suggestions; its names are read from the guide.
+// The Character Mancer's suggestions and background fields: a class with a `guide` ("Test Guided Class") gets its suggested
+// gear marked, a class without one ("Test Class") falls back to the generic guide and suggests no gear.
 import { afterEach, expect, it, vi } from 'vitest';
 import { COMMON_BACKGROUND_FIELDS, emptyCharacter } from './data';
 import { openLevelUp, openMancer } from './mancer';
 import { buildCharacter, creationUnarmedWeapon, elementChoices, emptyChoices, subclassCard, guideFor, loadRulesData, shortSubclass, startingCards, subclassesOf, suggestedTraits, type RulesData } from './rules';
 import { testEntry, testRulesData } from '../test-support/test-catalogs';
-import { CLASS_GUIDES } from './guide';
 import { stanceCatalog } from './creation-declarations';
 import { sharedText } from './text-catalog';
-import type { CompendiumEntry } from './compendium';
 
 vi.mock('./rules', async importOriginal => ({
   ...await importOriginal<typeof import('./rules')>(),
@@ -46,6 +43,7 @@ class Element {
 const data: RulesData = testRulesData();
 const CLASS = 'Test Class';
 const SECOND_CLASS = 'Test Second Class';
+const GUIDED_CLASS = 'Test Guided Class';
 const heading = (body: Element) => body.all().find(node => node.tag === 'h2')?.text();
 const row = (body: Element, name: string) => body.all().find(node => node.tag === 'tr' && node.text().startsWith(name))!;
 const SUGGESTED = 'suggested';
@@ -75,45 +73,23 @@ async function open(className: string, d: RulesData = data) {
   return { body, heading: () => heading(body), button };
 }
 
-/**
- * The test data with a copy of "Test Class" (and its subclasses) named after a class of the code guides that suggests a primary
- * weapon, a secondary weapon and armor, and the starter gear renamed to the guide's suggestions; an extra unsuggested starter
- * weapon of each slot and an unsuggested starter armor stay as they are.
- */
-function guidedData() {
-  const [className, guide] = Object.entries(CLASS_GUIDES).find(([, g]) => g.primary && g.secondary && g.armor)!;
-  const d = structuredClone(data);
-  const copy = (e: CompendiumEntry): CompendiumEntry => ({ ...structuredClone(e), id: `${e.id}-guided`,
-    name: e.kind === 'class' ? className : e.name.replace(`${CLASS}:`, `${className}:`), ...(e.parent ? { parent: className } : {}) });
-  d.classes.push(...d.classes.filter(e => e.name === CLASS || e.parent === CLASS).map(copy));
-  const rename = (list: CompendiumEntry[], id: string, name: string) => {
-    const original = structuredClone(list.find(e => e.id === id)!);
-    list.push({ ...original, id: `${id}-guided`, name });
-  };
-  rename(d.weapons, 'test-blade', guide.primary!);
-  rename(d.weapons, 'test-starter-shield', guide.secondary!);
-  rename(d.armor, 'test-armor', guide.armor!);
-  return { d, className, guide };
-}
-
-it('highlights the guide\'s primary, secondary and armor suggestions without selecting them', async () => {
-  const { d, className, guide } = guidedData();
-  const { body, heading, button } = await open(className, d);
-  const primaryRow = row(body, guide.primary!);
+it('highlights the guide\'s primary, secondary and armor suggestions, named by catalog id, without selecting them', async () => {
+  const guide = data.classes.find(e => e.kind === 'class' && e.name === GUIDED_CLASS)!.guide!;
+  const { body, heading, button } = await open(GUIDED_CLASS);
+  const primaryRow = row(body, testEntry('weapons', guide.primary!).name);
   expect(primaryRow.text()).toContain(SUGGESTED);
   expect(primaryRow.className).not.toContain('sel');
-  expect(row(body, testEntry('weapons', 'test-blade').name).text()).not.toContain(SUGGESTED);
+  expect(row(body, testEntry('weapons', 'test-two-handed-starter-weapon').name).text()).not.toContain(SUGGESTED);
   primaryRow.click();
   button('Next').click();
   expect(heading()).toBe(sharedText('mancer.step.secondary.title'));
-  const secondaryRow = row(body, guide.secondary!);
+  const secondaryRow = row(body, testEntry('weapons', guide.secondary!).name);
   expect(secondaryRow.text()).toContain(SUGGESTED);
   expect(secondaryRow.className).not.toContain('sel');
   secondaryRow.click();
   button('Next').click();
   expect(heading()).toBe(sharedText('mancer.step.armor.title'));
-  expect(row(body, guide.armor!).text()).toContain(SUGGESTED);
-  expect(row(body, testEntry('armor', 'test-armor').name).text()).not.toContain(SUGGESTED);
+  expect(row(body, testEntry('armor', guide.armor!).name).text()).toContain(SUGGESTED);
 });
 
 it('does not offer the generated unarmed weapon in creation and requires an ordinary weapon', async () => {
@@ -144,7 +120,7 @@ function backgroundWizardSetup() {
   d.classes.find(e => e.kind === 'class' && e.name === CLASS)!.backgroundFields = ['Instrument'];
   d.classes.find(e => e.kind === 'class' && e.name === SECOND_CLASS)!.backgroundFields = ['instrument', 'Patron', 'Age', 'Sphere of influence'];
   vi.mocked(loadRulesData).mockResolvedValue(d);
-  const guide = guideFor(CLASS);
+  const guide = guideFor(d, CLASS);
   const choices = { ...emptyChoices(), name: 'Hero', className: CLASS, ...subclassChoices(d, CLASS),
     ancestry: d.ancestries[0].name, community: d.communities[0].name, traits: suggestedTraits(guide),
     primary: testEntry('weapons', 'test-two-handed-starter-weapon').name, armor: testEntry('armor', 'test-armor').name, experiences: ['Singer', 'Traveler'],

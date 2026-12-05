@@ -10,6 +10,32 @@
  "text": "As a brawler, you’ve honed your body into a lethal weapon, allowing you to deliverpowerful strikes that intimidate your foes.",
  "startingHp": 6,
  "startingEvasion": 10,
+ "guide": {
+  "traits": {
+   "Agility": 1,
+   "Strength": 1,
+   "Finesse": 0,
+   "Instinct": 2,
+   "Presence": 0,
+   "Knowledge": -1
+  },
+  "primaryGranted": true,
+  "armor": "brigandine-armor",
+  "classItems": [
+   "hand wraps from a mentor",
+   "a book about your secret hobby"
+  ],
+  "background": [
+   "Where did you spend time during your formative years that taught you, directly or indirectly, how to fight in the style you use?",
+   "What organization has vowed to kill you on sight, and what did you do to invoke their ire?",
+   "Who did you recently lose a fight to that you're desperate for a rematch against?"
+  ],
+  "connections": [
+   "What is one thing we're both afraid of?",
+   "What do I rely on you for during our travels? How do you feel about it?",
+   "I still haven't forgiven you for something you said to me. What was it, and why did you say it?"
+  ]
+ },
  "features": [
   {
    "name": "Square Up",

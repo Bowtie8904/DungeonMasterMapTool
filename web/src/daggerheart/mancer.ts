@@ -352,7 +352,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
   if (!ch.name) ch.name = c.name;
   const pickClass = (name: string) => {
     if (ch.className === name) return;
-    const g = guideFor(name);
+    const g = guideFor(data, name);
     ch.className = name;
     ch.subclass = '';
     ch.traits = suggestedTraits(g);
@@ -371,7 +371,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
   let mixedMode = !!ch.ancestry2 && ch.ancestry2 !== ch.ancestry;
 
   const steps = (): Step[] => {
-    const guide = guideFor(ch.className);
+    const guide = guideFor(data, ch.className);
     const creation = creationAllowances(data, ch);
     const list: Step[] = [];
 
@@ -582,8 +582,7 @@ export async function openMancer(host: HTMLElement, c: CharacterSheet, onDone: (
           choice(sharedText('mancer.step.supplies.healthPotion'), sharedText('mancer.step.supplies.healthPotionText'), ch.potion === 'health', () => { ch.potion = 'health'; redraw(); }),
           choice(sharedText('mancer.step.supplies.staminaPotion'), sharedText('mancer.step.supplies.staminaPotionText'), ch.potion === 'stamina', () => { ch.potion = 'stamina'; redraw(); }));
         const items = el('div', { class: 'cho-row' });
-        const options = guide.classItems.length ? guide.classItems : ['A keepsake from your past'];
-        for (const i of options) items.append(choice(cap(i), '', ch.classItem === cap(i), () => { ch.classItem = cap(i); redraw(); }));
+        for (const i of guide.classItems) items.append(choice(cap(i), '', ch.classItem === cap(i), () => { ch.classItem = cap(i); redraw(); }));
         body.append(section(sharedText('mancer.step.supplies.potion'), potions), section(sharedText('mancer.step.supplies.classItem'), items));
       },
     });

@@ -5,10 +5,10 @@ import { keepsOneAncestryFeature, transformationKeepsOneAncestryFeature } from '
 import {
   Advancement, AdvancementType, CharacterSheet, CreationChoices, Feature, LevelUpRecord, TRAIT_ORDER, TraitName, emptyCharacter, tierOf,
 } from './data';
-import { CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCategory, weaponFrom, syncPairedEquipment } from './compendium';
+import { ClassGuideData, CompendiumEntry, addToSheet, armorFrom, cardFrom, fetchCompendiumCategory, weaponFrom, syncPairedEquipment } from './compendium';
 import { syncDerived } from './engine';
 import { sharedText } from './text-catalog';
-import { CLASS_GUIDES, ClassGuide, GENERIC_GUIDE } from './guide';
+import { ClassGuide, GENERIC_TRAITS, genericGuide } from './guide';
 import { martialStances, setKnownStances, stanceProblems } from './brawler';
 import { creationGrant, ignoresBurden, stanceCatalog, type Stance } from './creation-declarations';
 import { applyCompanionTraining, buildCompanion, companionChoiceProblems, companionDeclaration, companionRules, companionTrainingCount, companionTrainingProblems } from './companion';
@@ -110,10 +110,30 @@ export const MAX_LEVEL = 10;
 export const MAX_TRACK = 12;
 export const LOADOUT_SIZE = 5;
 
-export function guideFor(className: string): ClassGuide {
-  const guide = CLASS_GUIDES[className];
-  if (!guide) return GENERIC_GUIDE;
-  return { ...guide, traits: guide.traits ?? GENERIC_GUIDE.traits, primary: guide.primary ?? '', armor: guide.armor ?? '' };
+/** The suggested traits of a class entry's guide in TRAIT_ORDER, or undefined when it suggests none. */
+export function guideTraits(guide: ClassGuideData | undefined): number[] | undefined {
+  const traits = guide?.traits;
+  return traits ? TRAIT_ORDER.map((name) => traits[name] ?? 0) : undefined;
+}
+
+/**
+ * The creation guidance of a class: its entry's `guide`, with gear ids resolved to the entries' names and whatever it leaves
+ * out (or a class without a guide entirely) taken from the generic guidance.
+ */
+export function guideFor(d: RulesData, className: string): ClassGuide {
+  const guide = findClass(d, className)?.guide;
+  const generic = genericGuide();
+  const nameOf = (entries: CompendiumEntry[], id: string | undefined) => (id && entries.find((e) => e.id === id)?.name) || '';
+  const primary = guide?.primaryGranted ? creationUnarmedWeapon(d, { ...emptyChoices(), className })?.name ?? '' : nameOf(d.weapons, guide?.primary);
+  return {
+    traits: guideTraits(guide) ?? generic.traits,
+    primary,
+    ...(guide?.secondary ? { secondary: nameOf(d.weapons, guide.secondary) } : {}),
+    armor: nameOf(d.armor, guide?.armor),
+    classItems: guide?.classItems?.length ? guide.classItems : generic.classItems,
+    background: guide?.background ?? generic.background,
+    connections: guide?.connections ?? generic.connections,
+  };
 }
 
 export const classEntries = (d: RulesData) => d.classes.filter((e) => e.kind === 'class').sort((a, b) => a.name.localeCompare(b.name));
@@ -228,14 +248,18 @@ export function traitsValid(t: Record<TraitName, number>): boolean {
 }
 
 export function suggestedTraits(guide: ClassGuide): Record<TraitName, number> {
+  return traitsFrom(guide.traits);
+}
+
+function traitsFrom(values: readonly number[]): Record<TraitName, number> {
   const out = {} as Record<TraitName, number>;
-  TRAIT_ORDER.forEach((n, i) => { out[n] = guide.traits[i] ?? 0; });
+  TRAIT_ORDER.forEach((n, i) => { out[n] = values[i] ?? 0; });
   return out;
 }
 
 export function emptyChoices(): CreationChoices {
   return {
-    className: '', subclass: '', ancestry: '', community: '', traits: suggestedTraits(GENERIC_GUIDE), primary: '', armor: '', potion: 'health',
+    className: '', subclass: '', ancestry: '', community: '', traits: traitsFrom(GENERIC_TRAITS), primary: '', armor: '', potion: 'health',
     classItem: '', experiences: ['', ''], cards: [], background: [], connections: [], name: '', pronouns: '', description: '',
   };
 }

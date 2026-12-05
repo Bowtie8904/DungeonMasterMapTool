@@ -10,6 +10,32 @@
  "text": "As an assassin, you blend expertise in stealth and a mastery over death, dealing fatal blows to the unwary with lethal accuracy.",
  "startingHp": 5,
  "startingEvasion": 12,
+ "guide": {
+  "traits": {
+   "Agility": 2,
+   "Strength": -1,
+   "Finesse": 1,
+   "Instinct": 0,
+   "Presence": 0,
+   "Knowledge": 1
+  },
+  "primary": "katana",
+  "armor": "brigandine-armor",
+  "classItems": [
+   "A list of names with several marked off",
+   "a rusted blade inscribed with an insignia"
+  ],
+  "background": [
+   "You once killed someone you were close to. What happened, and how did it change you?",
+   "What organization trained you in the art of killing, and how did you become a member?",
+   "Throughout your career, one target has eluded you. Who are they, and how have they slipped through your fingers?"
+  ],
+  "connections": [
+   "I've killed someone for you. Who were they?",
+   "How did you save me when I was on the brink of death? What have I promised you as repayment?",
+   "What secret about myself did I tell you, and how did it change your view of me?"
+  ]
+ },
  "features": [
   {
    "name": "Deadly Determination",

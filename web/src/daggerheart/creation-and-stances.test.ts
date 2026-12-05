@@ -28,7 +28,7 @@ const CREATION_CLASS = 'Test Creation Class';
 const isV2 = (automation: unknown) => !!automation && typeof automation === 'object' && Object.hasOwn(automation, 'rules');
 
 function choicesFor(d: RulesData, className: string, ancestry = 'Test Other Ancestry') {
-  const g = guideFor(className);
+  const g = guideFor(d, className);
   const ch = emptyChoices();
   ch.className = className;
   ch.subclass = subclassesOf(d, className)[0];

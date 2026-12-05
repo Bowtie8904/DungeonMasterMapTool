@@ -1,12 +1,13 @@
 // The Character Mancer's creation and level-up rules over the test catalogs. "Test Class" and "Test Second Class" are the
-// plain classes (the second one for multiclassing), "Test Stance Class" grants a generated unarmed weapon, the items flagged
+// plain classes (the second one for multiclassing), "Test Guided Class" carries a creation guide,
+// "Test Stance Class" grants a generated unarmed weapon, the items flagged
 // `startingKit: true` are the starting kit and the ancestries "Test Ancestry" / "Test Guarded Ancestry" grant at creation.
 import { describe, expect, it } from 'vitest';
 import { testEntry, testRulesData } from '../test-support/test-catalogs';
 import { emptyCharacter, LevelUpRecord, multiclassesOf, normalizeSheet, TRAIT_ORDER } from './data';
 import { plain } from './rich';
 import { derivedStats, statBreakdown } from './engine';
-import { CLASS_GUIDES, GENERIC_GUIDE } from './guide';
+import { genericGuide } from './guide';
 import { additionalBackgroundFields, backgroundFields, syncBackgroundDetails } from './background';
 import { updateCharacterAutomation } from './persist';
 import { COMMON_BACKGROUND_FIELDS } from './data';
@@ -22,12 +23,13 @@ const data = testRulesData();
 const CLASS = 'Test Class';
 const SECOND_CLASS = 'Test Second Class';
 const STANCE_CLASS = 'Test Stance Class';
+const GUIDED_CLASS = 'Test Guided Class';
 const ANCESTRY = 'Test Other Ancestry';
 
 const classOf = (d: RulesData, name: string) => d.classes.find(e => e.kind === 'class' && e.name === name)!;
 
 function choicesFor(className: string, d: RulesData = data) {
-  const g = guideFor(className);
+  const g = guideFor(d, className);
   const ch = emptyChoices();
   ch.className = className;
   ch.subclass = subclassesOf(d, className)[0];
@@ -135,10 +137,36 @@ describe('character mancer rules', () => {
     expect(creationProblems(data, ch)).toEqual([]);
   });
 
-  it('falls back to the generic guide and matches a typed keepsake to its item regardless of case and apostrophes', () => {
-    const [name, guide] = Object.entries(CLASS_GUIDES).find(([, g]) => g.traits && g.primary !== undefined && g.armor !== undefined)!;
-    expect(guideFor(name)).toEqual(guide);
-    expect(guideFor(CLASS)).toBe(GENERIC_GUIDE);
+  it('reads a class guide from its entry with gear by name, and falls back to the generic guide of texts.json', () => {
+    const guide = classOf(data, GUIDED_CLASS).guide!;
+    expect(guideFor(data, GUIDED_CLASS)).toEqual({
+      traits: TRAIT_ORDER.map(name => guide.traits![name]),
+      primary: testEntry('weapons', guide.primary!).name,
+      secondary: testEntry('weapons', guide.secondary!).name,
+      armor: testEntry('armor', guide.armor!).name,
+      classItems: guide.classItems, background: guide.background, connections: guide.connections,
+    });
+    expect(guideFor(data, CLASS)).toEqual(genericGuide());
+    expect(genericGuide()).toMatchObject({
+      primary: '', armor: '', classItems: [sharedText('guide.classItem')],
+      background: [1, 2, 3].map(n => sharedText(`guide.background.${n}`)),
+      connections: [1, 2, 3].map(n => sharedText(`guide.connection.${n}`)),
+    });
+    expect(suggestedTraits(genericGuide())).toEqual(emptyChoices().traits);
+  });
+
+  it('suggests the class\'s generated weapon for primaryGranted and takes what a guide leaves out from the generic guide', () => {
+    const d = structuredClone(data);
+    classOf(d, STANCE_CLASS).guide = { primaryGranted: true, armor: 'no-such-armor', background: ['Only question?'] };
+    const generic = genericGuide();
+    expect(guideFor(d, STANCE_CLASS)).toEqual({
+      ...generic, primary: creationUnarmedWeapon(d, { ...emptyChoices(), className: STANCE_CLASS })!.name, background: ['Only question?'],
+    });
+    classOf(d, CLASS).guide = { primaryGranted: true, classItems: [] };
+    expect(guideFor(d, CLASS)).toEqual(generic);
+  });
+
+  it('matches a typed keepsake to its item regardless of case and apostrophes', () => {
     const item = testEntry('items', 'test-apostrophe-item');
     const typed = buildCharacter(data, { ...choicesFor(CLASS), classItem: item.name.toUpperCase().replace(/’/g, "'") });
     expect(typed.inventory.find(i => i.name === item.name)).toMatchObject({ type: 'gear', qty: 1, note: item.text });
