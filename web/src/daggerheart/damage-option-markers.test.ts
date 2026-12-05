@@ -30,7 +30,7 @@ async function damageRequest(automation: Automation): Promise<RollRequest> {
   await settle();
   expect(bus.damage?.('Sword', false)).toBe(true);
   await settle();
-  const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+  const dialog = body.querySelector('dialog.dh-roll-dialog')!;
   for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) await row.querySelector('input[type="checkbox"]')!.toggle(true);
   await settle();
   await dialog.buttons(sharedText('rollDialog.go'))[0].click();

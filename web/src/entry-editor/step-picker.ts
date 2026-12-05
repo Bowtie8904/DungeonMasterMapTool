@@ -3,12 +3,11 @@
 // GM sets and an example from the catalog. Which steps fit comes from the descriptors' placements (`stepUnavailable`), which
 // mirror the validator's context rules.
 
-import { isKey } from '../chat';
 import { stepUnavailable, type StepPlace } from './contexts';
 import { COMMON_STEPS, STEP_GROUPS, STEPS } from './descriptors';
 import { EDITOR_WORDS, words } from './editor-words';
 import type { StepGroup } from './types';
-import { button, el } from '../core/dom';
+import { button, el, openDialog } from '../core/dom';
 
 export interface PickerStep { type: string; name: string; help: string; reason?: string }
 export interface PickerFamily { id: 'common' | StepGroup; name: string; steps: PickerStep[] }
@@ -43,10 +42,8 @@ export interface PickerOptions {
 
 /** Opens the picker as an in-app dialog. */
 export function openStepPicker(options: PickerOptions): HTMLDialogElement {
-  const previous = document.activeElement;
   const families = pickerFamilies(options.where);
-  const dialog = el('dialog', { class: 'app-message-dialog ee-picker' });
-  dialog.setAttribute('aria-label', words(EDITOR_WORDS.pickerTitle, { name: options.behaviour }));
+  const title = words(EDITOR_WORDS.pickerTitle, { name: options.behaviour });
   const nav = el('div', { class: 'ee-picker-families', role: 'tablist' });
   const cards = el('div', { class: 'ee-picker-cards' });
   const details = el('div', { class: 'ee-picker-details', role: 'region' });
@@ -112,21 +109,13 @@ export function openStepPicker(options: PickerOptions): HTMLDialogElement {
 
   const where = options.after === undefined ? EDITOR_WORDS.pickerWhere : words(EDITOR_WORDS.pickerWhereAfter, { n: options.after });
   const close = button(EDITOR_WORDS.close, () => dialog.close());
-  dialog.append(
-    el('div', { class: 'ee-picker-head' }, el('div', {}, el('h3', {}, words(EDITOR_WORDS.pickerTitle, { name: options.behaviour })),
-      el('p', { class: 'ee-muted' }, where)), close),
-    find,
-    el('div', { class: 'ee-picker-body' }, nav, cards, details),
-    el('p', { class: 'ee-muted' }, EDITOR_WORDS.pickerDisabled));
-  dialog.addEventListener('keydown', event => { if (isKey(event as KeyboardEvent, 'Escape')) dialog.close(); });
-  dialog.addEventListener('close', () => {
-    dialog.remove();
-    if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-  }, { once: true });
   drawNav();
   drawCards();
-  document.body.append(dialog);
-  dialog.showModal();
+  const dialog = openDialog({ class: 'app-message-dialog ee-picker', ariaLabel: title, cancel: close, restoreFocus: true, body: [
+    el('div', { class: 'ee-picker-head' }, el('div', {}, el('h3', {}, title), el('p', { class: 'ee-muted' }, where)), close),
+    find,
+    el('div', { class: 'ee-picker-body' }, nav, cards, details),
+    el('p', { class: 'ee-muted' }, EDITOR_WORDS.pickerDisabled)] });
   find.focus();
   void chosen;
   return dialog;

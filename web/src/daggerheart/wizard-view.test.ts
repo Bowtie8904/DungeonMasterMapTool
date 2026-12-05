@@ -26,6 +26,7 @@ class Element {
   append(...children: Array<Element | string>): void { this.children.push(...children); }
   replaceChildren(...children: Array<Element | string>): void { this.children = children; }
   setAttribute(name: string, value: string): void { this.attributes[name] = value; if (name === 'aria-label') this.ariaLabel = value; }
+  removeAttribute(name: string): void { delete this.attributes[name]; }
   addEventListener(event: string, handler: (event: { target: Element }) => void): void { this.listeners.set(event, handler); }
   querySelector(): null { return null; }
   querySelectorAll(selector: string): Element[] {

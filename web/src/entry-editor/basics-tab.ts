@@ -12,7 +12,8 @@ import { childPointer, type EntryModel } from './model';
 import {
   addPart, addSingleFeature, hasSingleFeature, movePart, partLists, removable, removePart, removeSingleFeature, renamePart, savedFeature, type PartList,
 } from './parts';
-import { ask, focusKey, row, select } from './ui';
+import { focusKey, row, select } from './ui';
+import { confirmDialog } from '../dialogs';
 
 export interface BasicsEnv {
   model: EntryModel;
@@ -209,7 +210,8 @@ function partGroup(model: EntryModel, key: PartList): HTMLElement | undefined {
       tools.append(partButton(EDITOR_WORDS.remove, words(PART_WORDS.removeLabel, { name }), `${at}#remove`, () => `/${key}#add`, async () => {
         const consequence = !features ? PART_WORDS.removeSpell
           : savedFeature(model, i) ? words(PART_WORDS.removeSaved, { name }) : PART_WORDS.removeNew;
-        if (await ask(words(PART_WORDS.removeTitle, { name }), consequence, PART_WORDS.removeYes, PART_WORDS.removeNo)) removePart(model, key, i);
+        if (await confirmDialog(consequence, words(PART_WORDS.removeTitle, { name }), PART_WORDS.removeYes, { danger: true, cancelLabel: PART_WORDS.removeNo }))
+          removePart(model, key, i);
       }));
     }
     const part = el('div', { class: 'ee-part' }, el('div', { class: 'ee-part-head' }, el('strong', {}, name), tools),
@@ -255,7 +257,8 @@ function singleFeature(model: EntryModel): HTMLElement | undefined {
     const kind = CATEGORY_KIND[model.category] ?? model.category;
     box.append(el('div', { class: 'ee-part-tools' }, partButton(EDITOR_WORDS.remove, words(PART_WORDS.removeLabel, { name }), '/feature#remove',
       () => '/feature#add', async () => {
-        if (await ask(words(PART_WORDS.removeTitle, { name }), words(PART_WORDS.removeSingle, { kind }), PART_WORDS.removeYes, PART_WORDS.removeNo))
+        if (await confirmDialog(words(PART_WORDS.removeSingle, { kind }), words(PART_WORDS.removeTitle, { name }), PART_WORDS.removeYes,
+          { danger: true, cancelLabel: PART_WORDS.removeNo }))
           removeSingleFeature(model);
       })));
   }

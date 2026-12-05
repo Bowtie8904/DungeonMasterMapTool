@@ -43,7 +43,7 @@ async function traitDialog(body: FakeElement, root: FakeElement, trait: string):
   await settle();
   await root.querySelectorAll('div.trait').find(node => node.text().includes(trait))!.click();
   await settle();
-  return body.querySelector('div.dh-rolldlg-backdrop')!;
+  return body.querySelector('dialog.dh-roll-dialog')!;
 }
 
 const optionRow = (dialog: FakeElement, text: string) =>
@@ -73,10 +73,9 @@ describe('Experience cost replacement and refund', () => {
       await settle();
       // The replacement needs an Experience.
       expect(dialog.buttons(ROLL())[0].disabled).toBe(true);
-      expect(dialog.text()).toContain(rollCostBlocker(c, {}, false, [cost] as never));
-      const select = dialog.querySelector('select')!;
-      select.value = '0';
-      await select.dispatch('change');
+      expect(dialog.text()).toContain(rollCostBlocker(c, {}, 0, [cost] as never));
+      await dialog.querySelector('button.dh-exp-add')!.click();
+      await dialog.querySelector('.popup-menu')!.buttons().find(item => item.text().includes('Trail'))!.click();
       await settle();
       vi.spyOn(Math, 'random').mockReturnValue(random);
       await dialog.buttons(ROLL())[0].click();
@@ -123,7 +122,7 @@ describe('inline amounts', () => {
     c.resources = { 'test-tokens': 2 };
   };
 
-  it('blocks an amount outside the tokens held and spends the chosen tokens for the bonus', async () => {
+  it('keeps the amount within the tokens held and spends the chosen tokens for the bonus', async () => {
     const { body } = installFakeDom();
     const c = hero(seaborne);
     const ui = render(c);
@@ -133,14 +132,13 @@ describe('inline amounts', () => {
     await row.querySelector('input[type="checkbox"]')!.toggle(true);
     await settle();
     const amount = row.querySelectorAll('input').find(input => input.type === 'number')!;
+    expect([amount.min, amount.max]).toEqual(['1', '2']);
+    // A typed amount beyond the tokens held is clamped to them.
     amount.value = '3';
-    await amount.dispatch('input');
+    await amount.dispatch('change');
     await settle();
-    expect(dialog.buttons(ROLL())[0].disabled).toBe(true);
-    expect(dialog.text()).toContain(sharedText('blocked.chooseAmount', { label: request.prompt, min: 1, max: 2 }));
-    amount.value = '2';
-    await amount.dispatch('input');
-    await settle();
+    expect(amount.value).toBe('2');
+    expect(dialog.text()).not.toContain(sharedText('blocked.chooseAmount', { label: request.prompt, min: 1, max: 2 }));
     await dialog.buttons(ROLL())[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(1);

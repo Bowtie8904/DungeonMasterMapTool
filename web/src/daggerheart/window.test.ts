@@ -34,7 +34,9 @@ class FakeElement {
       this.className = [...names].join(' ');
     },
     remove: (name: string) => this.classList.toggle(name, false),
+    add: (name: string) => this.classList.toggle(name, true),
   };
+  setAttribute(): void {}
   constructor(readonly tag: string) {}
   append(...nodes: Array<FakeElement | string>): void {
     for (const node of nodes) if (typeof node !== 'string') { node.parent = this; this.children.push(node); }
@@ -55,7 +57,7 @@ class FakeElement {
 afterEach(() => vi.unstubAllGlobals());
 
 it('routes Quick Access to the sheet bar or the unchanged external trigger', async () => {
-  vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), activeElement: null });
+  vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag), activeElement: null });
   const { SheetWindow } = await import('./window');
   const win = new SheetWindow({ character: {} } as never, 'Hero', () => {}, () => {});
   expect(win.isMinimised).toBe(false);
@@ -72,7 +74,7 @@ it('routes Quick Access to the sheet bar or the unchanged external trigger', asy
 });
 
 it('toggles minimise when the title bar is double-clicked, ignoring its buttons', async () => {
-  vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), activeElement: null });
+  vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag), activeElement: null });
   const { SheetWindow } = await import('./window');
   const win = new SheetWindow({ character: {} } as never, 'Hero', () => {}, () => {});
   const frame = win.element as unknown as FakeElement;

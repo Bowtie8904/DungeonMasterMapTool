@@ -5,9 +5,10 @@ import { testCatalog } from './test-catalogs';
 import { armorFrom, cardFrom, type CompendiumEntry, type CompendiumFile } from '../daggerheart/compendium';
 import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { syncDerived, type RestKind } from '../daggerheart/engine';
-import { restSlots, restPassives, type RestOptions } from '../daggerheart/rest';
+import { restSlots, restPassives, type RestContext, type RestOptions, type RestPick } from '../daggerheart/rest';
+import type { ActorSnapshot } from '../automation/evaluate';
 import { syncAutomationState } from '../daggerheart/automation-state';
-import { sheetSources } from '../daggerheart/automation/dispatch';
+import { linkedActorSnapshot, sheetSources } from '../daggerheart/automation/dispatch';
 import { sharedJoin, sharedText } from '../daggerheart/text-catalog';
 import { trackNoun } from '../automation/text-source';
 
@@ -110,13 +111,24 @@ export function state(c: CharacterSheet) {
 }
 
 /** Picks the moves named by ID or label (empty: no move), checking each is offered in its slot. */
-export function picksFor(c: CharacterSheet, kind: RestKind, labels: string[], options: RestOptions = {}, allies: boolean[] = []) {
+/** The actor ID of the other character a test aims a core move at (`allies` of {@link picksFor}, `true`). */
+export const REST_ALLY = 'rest-ally';
+
+/** The rest context with the host-linked copy of {@link REST_ALLY} (named "Ally"), beside `actors`. */
+export function restAllyContext(actors: Record<string, ActorSnapshot> = {}): RestContext {
+  return { actors: { ...actors, [REST_ALLY]: linkedActorSnapshot({ id: REST_ALLY, name: 'Ally', level: 1, hp: { on: 3, slots: 6 },
+    stress: { on: 1, slots: 6 }, hope: { on: 2, slots: 6 }, armorTrack: { on: 2, slots: 4 }, permanentHp: 0, lockedHp: 0, effects: [] }) } };
+}
+
+/** The picks of `labels` by slot; `allies[i]` aims the move at another character (`true`: {@link REST_ALLY}). */
+export function picksFor(c: CharacterSheet, kind: RestKind, labels: string[], options: RestOptions = {}, allies: Array<string | boolean> = []): RestPick[] {
   const slots = restSlots(c, kind, options);
   return labels.map((label, i) => {
     if (!label) return { move: '' };
     const move = slots[i].moves.find(item => item.id === label || item.label === label);
     expect(move, `${label} in ${slots[i].label}`).toBeTruthy();
-    return { move: move!.id, ...allies[i] && { ally: true } };
+    const ally = allies[i] === true ? REST_ALLY : allies[i] || undefined;
+    return { move: move!.id, ...ally && { ally } };
   });
 }
 

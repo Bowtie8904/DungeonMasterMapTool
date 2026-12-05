@@ -1,31 +1,25 @@
 import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
-import { el } from '../core/dom';
+import { CANCEL_LABEL, el, openDialog } from '../core/dom';
 import { CharacterSheet, TestingBuild } from './data';
 import { classEntries, findClass, loadRulesData, MAX_LEVEL, STAGES, subclassesOf } from './rules';
 import { applyTestingBuild, defaultTestingBuild, testingBuildProblems } from './testing';
 import { ancestryPicker } from './ancestry-choice';
-import { isKey } from '../keys';
 
 export async function openTestingEditor(host: HTMLElement, c: CharacterSheet, onDone: () => void): Promise<void> {
   if (!c.testingCharacter) throw new Error('This is not a testing character.');
-  const overlay = el('div', { class: 'dh dh-wiz-backdrop' });
-  const box = el('div', { class: 'dh-wiz', role: 'dialog', ariaLabel: 'Testing character builder' });
   const body = el('div', { class: 'dh-wiz-body' }, 'Loading compendium...');
   const error = el('p', { class: 'dh-wiz-warn', role: 'alert' });
-  const close = () => { overlay.remove(); document.removeEventListener('keydown', onKey); };
-  const onKey = (event: KeyboardEvent) => { if (isKey(event, 'Escape')) close(); };
-  const cancel = el('button', { type: 'button' }, 'Cancel');
-  cancel.addEventListener('click', close);
+  const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
   const apply = el('button', { type: 'button', class: 'primary', disabled: true }, 'Apply testing build');
-  box.append(el('div', { class: 'dh-wiz-head' }, el('h2', {}, 'Testing character')),
+  const dialog = openDialog({ class: 'dh dh-wiz', ariaLabel: 'Testing character builder', owner: host.ownerDocument, body: [
+    el('div', { class: 'dh-wiz-head' }, el('h2', {}, 'Testing character')),
     el('p', { class: 'dh-wiz-hint' }, 'Testing only. All cards in your domains are active, regardless of level. Class and heritage changes replace their features and resources; equipment and notes are kept.'),
-    body, el('div', { class: 'dh-wiz-foot' }, cancel, error, apply));
-  overlay.append(box);
-  host.ownerDocument.body.append(overlay);
-  document.addEventListener('keydown', onKey);
+    body, el('div', { class: 'dh-wiz-foot' }, error, el('div', { class: 'acts' }, cancel, apply))], cancel, primary: apply });
+  const close = () => dialog.close();
+  cancel.addEventListener('click', close);
   try {
     const data = await loadRulesData();
-    if (!overlay.isConnected) return;
+    if (!dialog.isConnected) return;
     const draft: TestingBuild = structuredClone(c.testingBuild ?? defaultTestingBuild(data));
     const traits = Object.fromEntries(c.traits.map(t => [t.name, t.mod]));
     const field = (label: string, values: string[], selected: string, change: (value: string) => void): HTMLElement => {

@@ -745,15 +745,32 @@ export function experienceModifier(mod: number, replacements: readonly Experienc
 }
 
 /**
- * Why the roll's own costs cannot be paid: the Experience spend (1 Hope, or Stress with a replacement) plus the track costs of
- * the selected automation options; null when they can.
+ * Which of a roll's chosen Experiences (their modifiers, in chosen order) a cost replacement applies to: the highest modifier,
+ * the first of equal ones, because the replacement multiplies it. -1 without a replacement or an Experience.
  */
-export function rollCostBlocker(c: CharacterSheet, costs: Readonly<Record<string, number>>, experience: boolean,
+export function replacedExperience(mods: readonly number[], replacements: readonly ExperienceCost[] = []): number {
+  if (!replacements.length || !mods.length) return -1;
+  return mods.reduce((best, mod, i) => mod > mods[best] ? i : best, 0);
+}
+
+/** What a roll's `count` Experiences cost: 1 Hope each, except 1 Stress for the one a replacement applies to. */
+export function experienceSpend(count: number, replacements: readonly ExperienceCost[] = []): { hope: number; stress: number } {
+  const replaced = replacements.length && count > 0 ? 1 : 0;
+  return { hope: count - replaced, stress: replaced };
+}
+
+/**
+ * Why the roll's own costs cannot be paid: the spend of its `experiences` chosen Experiences (see {@link experienceSpend}) plus
+ * the track costs of the selected automation options; null when they can.
+ */
+export function rollCostBlocker(c: CharacterSheet, costs: Readonly<Record<string, number>>, experiences: number,
   replacements: readonly ExperienceCost[] = []): string | null {
-  if (replacements.length && !experience) return sharedText('rollDialog.blocked.experienceReplacementNoExperience');
+  if (replacements.length && !experiences) return sharedText('rollDialog.blocked.experienceReplacementNoExperience');
   if (replacements.length > 1) return sharedText('rollDialog.blocked.experienceReplacementOne');
   const total: Record<string, number> = { ...costs };
-  if (experience) total[experienceResource(replacements)] = (total[experienceResource(replacements)] ?? 0) + 1;
+  const spend = experienceSpend(experiences, replacements);
+  if (spend.hope) total.hope = (total.hope ?? 0) + spend.hope;
+  if (spend.stress) total.stress = (total.stress ?? 0) + spend.stress;
   for (const [res, n] of Object.entries(total)) {
     if (!Number.isFinite(n) || n < 0) return sharedText('blocked.invalidCost', { resource: res });
     const t = res === 'hp' ? c.hp : res === 'stress' ? c.stress : res === 'hope' ? c.hope : res === 'armor' ? c.armorTrack : undefined;
@@ -763,7 +780,7 @@ export function rollCostBlocker(c: CharacterSheet, costs: Readonly<Record<string
   return null;
 }
 
-/** Pays the Experience spend of a roll once it was sent (1 Hope, or 1 Stress with a replacement), unless it was refunded. */
+/** Pays one Experience of a roll once it was sent (1 Hope, or 1 Stress with a replacement), unless it was refunded. */
 export function payExperience(c: CharacterSheet, replacements: readonly ExperienceCost[] = []): void {
   if (experienceResource(replacements) === 'stress') c.stress.on++;
   else c.hope.on--;

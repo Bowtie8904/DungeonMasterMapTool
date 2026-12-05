@@ -159,7 +159,7 @@ const OFFERED: Array<[string, Parameters<typeof helper>[0], boolean, () => unkno
 ];
 
 describe('the roll dialog with a help effect (sent first)', () => {
-  const backdrop = (body: FakeElement) => body.querySelector('div.dh-rolldlg-backdrop');
+  const backdrop = (body: FakeElement) => body.querySelector('dialog.dh-roll-dialog');
 
   async function roll(choose: (dialog: FakeElement) => Promise<void>) {
     const { body } = installFakeDom();

@@ -1,5 +1,6 @@
 // The Loot page: gold and the inventory table with quantities, item uses, attachments and custom items.
-import { el, openDialog } from '../../../core/dom';
+import { CANCEL_LABEL, el, openDialog, setDisabledReason } from '../../../core/dom';
+import { stepper, stepperField } from '../../../core/stepper';
 import { sharedText } from '../../text-catalog';
 import { INVENTORY_ITEM_ICONS } from '../../../item-artwork';
 import { InventoryItem, Weapon } from '../../data';
@@ -21,19 +22,19 @@ export function addCustomItem(ctx: SheetCtx): void {
   const note = el('textarea', { rows: 3, maxLength: 2000, ariaLabel: 'Item description' }) as HTMLTextAreaElement;
   const type = el('select', { ariaLabel: 'Item type' }, ...(['loot', 'gear', 'consumable', 'class item'] as const).map(t => el('option', { value: t }, t)));
   type.value = 'loot';
-  const amount = el('input', { type: 'number', min: '1', max: '99', step: '1', value: '1', required: true, ariaLabel: 'Quantity' });
-  type.addEventListener('change', () => { amount.max = type.value === 'consumable' ? '5' : '99'; });
-  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const amount = stepper({ value: 1, min: 1, max: 99, label: sharedText('sheet.loot.custom.quantity') });
+  type.addEventListener('change', () => amount.setLimits(1, type.value === 'consumable' ? 5 : 99));
+  const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
   const submit = el('button', { type: 'submit', class: 'primary' }, sharedText('sheet.loot.custom.add'));
   const form = el('form', {}, el('h3', {}, sharedText('sheet.loot.custom.title')),
     el('label', {}, sharedText('sheet.loot.custom.name'), name), el('label', {}, sharedText('sheet.loot.custom.description'), note),
-    el('label', {}, sharedText('sheet.loot.custom.type'), type), el('label', {}, sharedText('sheet.loot.custom.quantity'), amount), el('div', { class: 'row' }, cancel, submit));
+    el('label', {}, sharedText('sheet.loot.custom.type'), type), stepperField(sharedText('sheet.loot.custom.quantity'), amount), el('div', { class: 'acts' }, cancel, submit));
   cancel.addEventListener('click', () => dialog.close());
   form.addEventListener('submit', e => {
     e.preventDefault();
     if (!name.value.trim()) name.value = '';
     if (!form.reportValidity()) return;
-    const item: InventoryItem = { name: name.value.trim(), type: type.value as InventoryItem['type'], qty: amount.valueAsNumber, custom: true };
+    const item: InventoryItem = { name: name.value.trim(), type: type.value as InventoryItem['type'], qty: amount.value, custom: true };
     item.image = INVENTORY_ITEM_ICONS[item.type];
     if (note.value.trim()) item.note = note.value.trim();
     c.inventory.push(item);
@@ -41,23 +42,15 @@ export function addCustomItem(ctx: SheetCtx): void {
     opts.onChange?.();
     ctx.render();
   });
-  const dialog = openDialog({ class: 'inventory-picker', body: [form] });
+  const dialog = openDialog({ class: 'inventory-picker', ariaLabel: sharedText('sheet.loot.custom.title'), body: [form], cancel });
   name.focus();
 }
 
+/** An item's quantity stepper: 0 to 5 for a consumable, else to 99 (or the quantity held, when it is more). */
 export function qty(ctx: SheetCtx, item: InventoryItem): HTMLElement {
-  const out = el('span', { class: 'qty' });
-  const val = el('span', {}, String(item.qty));
-  const step = (d: number) => {
-    const b = el('button', { type: 'button' }, d < 0 ? '-' : '+');
-    b.addEventListener('click', () => {
-      item.qty = Math.max(0, Math.min(item.type === 'consumable' ? 5 : 99, item.qty + d));
-      ctx.render();
-    });
-    return b;
-  };
-  out.append(step(-1), val, step(1));
-  return out;
+  const limit = Math.max(item.type === 'consumable' ? 5 : 99, item.qty);
+  return stepper({ value: item.qty, min: 0, max: limit, label: sharedText('sheet.loot.quantityAria', { item: item.name }),
+    onChange: value => { item.qty = value; ctx.render(); } }).element;
 }
 
 // Only using an item up removes it; the stepper may rest at 0 so accidental clicks lose nothing.
@@ -85,12 +78,12 @@ export function openAttachDialog(ctx: SheetCtx, item: InventoryItem): void {
     });
     choices.append(button);
   }
-  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
   cancel.addEventListener('click', () => dialog.close());
   const dialog = openDialog({ class: 'dh dh-rolldlg dh-option-rolldlg', ariaLabel: sharedText('sheet.loot.attachTitle', { item: item.name }), heading: 'h4', title: sharedText('sheet.loot.attachTitle', { item: item.name }),
     body: [el('p', { class: 'muted' }, sharedText(def.to === 'weapon' ? 'sheet.loot.attachToWeaponPrompt' : 'sheet.loot.attachToArmorPrompt',
         { feature: def.feature?.name ?? (def.trait ? sharedText('sheet.loot.traitAttacks', { trait: def.trait }) : item.name) })),
-      choices, error, cancel] });
+      choices, error], actions: [cancel], cancel });
 }
 
 export function itemActions(ctx: SheetCtx, i: InventoryItem, quick = false): HTMLElement {
@@ -111,10 +104,7 @@ export function itemActions(ctx: SheetCtx, i: InventoryItem, quick = false): HTM
       });
     }
     const use = i.use && !i.custom ? el('button', { class: 'small', type: 'button' }, sharedText('sheet.loot.use')) : null;
-    if (use) {
-      use.disabled = i.qty <= 0 || !!c.pendingDeathRoll;
-      if (c.pendingDeathRoll) use.title = sharedText('sheet.blocked.pendingRiskTitle');
-    }
+    if (use) setDisabledReason(use, c.pendingDeathRoll ? sharedText('sheet.blocked.pendingRiskTitle') : i.qty <= 0 ? sharedText('blocked.noneLeft') : undefined);
     use?.addEventListener('click', () => {
       if (c.pendingDeathRoll) { opts.onLog?.(sharedText('sheet.blocked.pendingRisk')); return; }
       if (i.qty > 0) { i.qty--; dropIfEmpty(ctx, i); ctx.rolls.damage(i.name + (i.note ? ` (${i.note})` : ''), i.use!, rollSourceFor(c, `item:${i.name}`)); ctx.render(); }
@@ -123,9 +113,10 @@ export function itemActions(ctx: SheetCtx, i: InventoryItem, quick = false): HTM
     const attachDef = quick ? undefined : attachmentDef(i);
     const attach = attachDef ? el('button', { class: 'small primary', type: 'button' }, sharedText('sheet.loot.attach')) : null;
     if (attach && attachDef) {
-      attach.disabled = i.qty <= 0 || !attachTargets(c, attachDef).length;
-      attach.title = sharedText(attach.disabled ? attachDef.to === 'weapon' ? 'sheet.loot.noWeaponTarget' : 'sheet.loot.noArmorTarget'
-        : attachDef.to === 'weapon' ? 'sheet.loot.attachToWeapon' : 'sheet.loot.attachToArmor', { item: i.name });
+      const toWeapon = attachDef.to === 'weapon';
+      setDisabledReason(attach, i.qty <= 0 ? sharedText('blocked.noneLeft') : !attachTargets(c, attachDef).length
+        ? sharedText(toWeapon ? 'sheet.loot.noWeaponTarget' : 'sheet.loot.noArmorTarget', { item: i.name }) : undefined,
+      sharedText(toWeapon ? 'sheet.loot.attachToWeapon' : 'sheet.loot.attachToArmor', { item: i.name }));
       attach.addEventListener('click', () => openAttachDialog(ctx, i));
     }
     return el('div', { class: 'inventory-controls loot-actions' }, ...(equip ? [equip] : []), ...(use ? [use] : []), ...(attach ? [attach] : []), ...(actions ? [actions] : []));
@@ -133,22 +124,22 @@ export function itemActions(ctx: SheetCtx, i: InventoryItem, quick = false): HTM
 
 export function lootPage(ctx: SheetCtx): HTMLElement {
   const { c, opts } = ctx;
-  const input = el('input', { type: 'number', value: String(c.gold), min: '0' });
-  input.setAttribute('aria-label', sharedText('sheet.loot.goldAria'));
-  input.addEventListener('change', () => { c.gold = Math.max(0, Math.floor(Number(input.value) || 0)); input.value = String(c.gold); refreshActions(ctx); });
-  const adj = (d: number) => { const b = el('button', { type: 'button' }, d < 0 ? '-' : '+'); b.addEventListener('click', () => { c.gold = Math.max(0, c.gold + d); input.value = String(c.gold); refreshActions(ctx); }); return b; };
+  let transfer: HTMLButtonElement | undefined;
+  const coins = stepper({ value: c.gold, min: 0, max: Infinity, label: sharedText('sheet.loot.goldAria'), onChange: value => {
+    c.gold = value;
+    if (transfer) transfer.disabled = c.gold <= 0;
+    refreshActions(ctx);
+  } });
   const gold = el(
     'div', { class: 'card goldbar' },
     el('span', { class: 'coin' }), el('span', { class: 'cat' }, sharedText('sheet.loot.gold')),
-    el('span', { class: 'qty' }, adj(-1), input, adj(1)),
+    coins.element,
     el('span', { class: 'muted', style: 'font-size:11.5px' }, sharedText('sheet.loot.goldHint')),
   );
   if (opts.onShare) {
-    const transfer = iconButton('transfer', 'Offer gold for transfer', () => offerEntry(ctx, { category: 'gold', item: { name: sharedText('sheet.loot.gold') } }));
+    transfer = iconButton('transfer', 'Offer gold for transfer', () => offerEntry(ctx, { category: 'gold', item: { name: sharedText('sheet.loot.gold') } }));
     transfer.classList.add('share-icon', 'gold-transfer');
     transfer.disabled = c.gold <= 0;
-    input.addEventListener('change', () => { transfer.disabled = c.gold <= 0; });
-    gold.querySelectorAll('.qty button').forEach(b => b.addEventListener('click', () => { transfer.disabled = c.gold <= 0; }));
     gold.append(transfer);
   }
   const items = [...c.inventory].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));

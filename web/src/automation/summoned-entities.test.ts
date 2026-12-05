@@ -320,11 +320,11 @@ describe('summon dialog', () => {
     expect(dialog.querySelector('p')!.text()).toBe(sharedText('widgets.summon.status', { sum: 0, perAction: 2, held: 3, total: 8 }));
     expect(dialog.buttons(sharedText('widgets.summon.go'))[0].disabled).toBe(true);
     const [first, second] = dialog.querySelectorAll('input');
-    first.value = '2'; await first.dispatch('input');
-    second.value = '1'; await second.dispatch('input');
+    first.value = '2'; await first.dispatch('change');
+    second.value = '1'; await second.dispatch('change');
     expect(dialog.querySelector('.error')!.text()).toBe(sharedPlural('blocked.summon.perAction', 2, { amount: 2 }));
     expect(dialog.buttons(sharedText('widgets.summon.go'))[0].disabled).toBe(true);
-    second.value = '0'; await second.dispatch('input');
+    second.value = '0'; await second.dispatch('change');
     expect(dialog.querySelector('p')!.text()).toBe(sharedText('widgets.summon.status', { sum: 2, perAction: 2, held: 3, total: 8 }));
     await dialog.buttons(sharedText('widgets.summon.go'))[0].click();
     expect(await pending).toEqual({ 'pool:a': 2, 'pool:b': 0 });

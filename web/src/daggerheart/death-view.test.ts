@@ -20,9 +20,20 @@ class Element {
   get text(): string { return this.textContent + this.children.map(c => typeof c === 'string' ? c : c.text).join(''); }
   append(...children: Array<Element | string>): void { this.children.push(...children); }
   replaceChildren(...children: Array<Element | string>): void { this.children = children; }
+  title = '';
+  hidden = false;
+  tabIndex = 0;
+  classList = { toggle: () => {} };
   setAttribute(): void {}
+  removeAttribute(): void {}
+  focus(): void {}
   addEventListener(event: string, handler: () => unknown): void { this.listeners.set(event, handler); }
-  remove(): void { this.removed = true; }
+  remove(): void { this.removed = true; this.isConnected = false; }
+  /** The element stands in for the dialog's document body too. */
+  get ownerDocument(): unknown { return { body: this }; }
+  showModal(): void {}
+  close(): void { this.fire('close'); }
+  contains(): boolean { return true; }
   fire(event: string): unknown { return this.listeners.get(event)?.(); }
   all(tag: string): Element[] {
     return [...(this.tag === tag ? [this] : []), ...this.children.flatMap(c => typeof c === 'string' ? [] : c.all(tag))];
@@ -30,7 +41,7 @@ class Element {
 }
 
 function root(): HTMLElement {
-  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag) });
+  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag) });
   return new Element('root') as unknown as HTMLElement;
 }
 
@@ -44,10 +55,9 @@ describe('death-move dialogs', () => {
     const take = vi.fn().mockRejectedValueOnce(new Error('Host unavailable')).mockResolvedValueOnce(undefined);
     openDeathDialog(r, c, take);
     const box = r as unknown as Element;
-    const select = box.all('select')[0];
-    select.value = 'risk';
-    select.fire('change');
+    // The moves are cards with their descriptions.
     expect(box.text).toContain(sharedText('death.text.risk'));
+    box.all('button').find(b => b.text.startsWith(sharedText('death.title.risk')))!.fire('click');
     expect(take).not.toHaveBeenCalled();
     const confirm = box.all('button').find(b => b.text === sharedText('death.dialog.confirm'))!;
     const pending = confirm.fire('click');
@@ -57,7 +67,7 @@ describe('death-move dialogs', () => {
     expect(box.text).toContain('Host unavailable');
     expect(confirm.disabled).toBe(false);
     await confirm.fire('click');
-    expect(box.all('div')[0].removed).toBe(true);
+    expect(box.all('dialog')[0].removed).toBe(true);
   });
 
   it('cancels without taking a death move and rechecks HP before confirmation', async () => {
@@ -72,10 +82,10 @@ describe('death-move dialogs', () => {
     expect(take).not.toHaveBeenCalled();
     expect(box.text).toContain(sharedText('death.dialog.notAllowed'));
     box.all('button').find(b => b.text === sharedText('dialog.cancel'))!.fire('click');
-    expect(box.all('div')[0].removed).toBe(true);
+    expect(box.all('dialog')[0].removed).toBe(true);
   });
 
-  it('validates scar adjustments and makes healing an explicit GM-approved edit', () => {
+  it('keeps scar adjustments within the Hope slots and makes healing an explicit GM-approved edit', () => {
     const r = root();
     const c = emptyCharacter('Aria');
     c.scars = 2;
@@ -85,13 +95,13 @@ describe('death-move dialogs', () => {
     const amount = box.all('input')[0];
     const apply = box.all('button').find(b => b.text === sharedText('scarsDialog.save'))!;
     expect(box.text).toContain(sharedText('scarsDialog.heal'));
-    for (const value of ['', '-1', '1.5', '7']) {
-      amount.value = value;
-      apply.fire('click');
-      expect(c.scars).toBe(2);
-      expect(changed).not.toHaveBeenCalled();
+    // A typed amount is clamped to 0..Hope slots; anything that is not a number reverts.
+    for (const [typed, shown] of [['', '2'], ['-1', '0'], ['7', String(c.hope.total)], ['1.4', '1']]) {
+      amount.value = typed;
+      amount.fire('change');
+      expect(amount.value).toBe(shown);
     }
-    amount.value = '1';
+    expect(changed).not.toHaveBeenCalled();
     apply.fire('click');
     expect(c.scars).toBe(1);
     expect(changed).toHaveBeenCalledOnce();
@@ -120,6 +130,7 @@ describe('death-move dialogs', () => {
     expect(box.text).toContain('Optional Hope spend (Blessed)');
     expect(box.text).toContain('I confirm I am wearing the mask');
     spend.value = '2';
+    spend.fire('change');
     mask.checked = true;
     await confirm.fire('click');
     expect(take).not.toHaveBeenCalled();
@@ -155,15 +166,18 @@ describe('death-move dialogs', () => {
     const submit = vi.fn().mockResolvedValue(undefined);
     openDeathRecovery(r, c, roll, submit);
     const box = r as unknown as Element;
-    const [hp, , stress] = box.all('input');
-    hp.value = '5'; stress.value = '1';
+    const [hp, stress] = box.all('input');
+    const type = (input: Element, value: string) => { input.value = value; input.fire('change'); };
+    // Each track takes at most its nonpermanent marks and what the budget leaves after the other track.
+    type(hp, '5');
+    expect(hp.value).toBe('4');
+    type(stress, '3');
+    expect(stress.value).toBe('1');
+    expect(box.text).toContain(sharedText('death.recoveryDialog.allocated', { amount: 5, budget: 5 }));
+    type(hp, '2');
+    type(stress, '3');
+    expect([hp.value, stress.value, hp.max, stress.max]).toEqual(['2', '3', '2', '3']);
     const apply = box.all('button').find(b => b.text === sharedText('death.recoveryDialog.apply'))!;
-    await apply.fire('click');
-    expect(submit).not.toHaveBeenCalled();
-    hp.value = '3'; stress.value = '3';
-    await apply.fire('click');
-    expect(submit).not.toHaveBeenCalled();
-    hp.value = '2';
     await apply.fire('click');
     expect(submit).toHaveBeenCalledWith({ hp: 2, stress: 3 });
     const critical = root();

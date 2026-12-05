@@ -1,10 +1,11 @@
 // The Domain Cards page: loadout and vault as cards or a list, with search, drag and drop, and the cards' Spellcast
 // rolls and automation; also the domain card blocks Quick Access shows.
-import { el } from '../../../core/dom';
+import { el, setDisabledReason } from '../../../core/dom';
 import { sharedText } from '../../text-catalog';
+import type { CharacterSheet } from '../../data';
 import { DomainCard, Spell } from '../../data';
 import { asksSpellcastRoll, derivedStats } from '../../engine';
-import { canCastDomain } from '../../druid';
+import { domainCastBlocker } from '../../druid';
 import { rollSourceFor } from '../../roll-source';
 import { isAutomation } from '../../../automation/schema';
 import { rich } from '../../rich';
@@ -23,6 +24,12 @@ import { textMatches } from '../search';
 
 const CARD_DRAG = 'application/x-dmmt-domain-card';
 
+/** Why a card's Spellcast roll button is disabled: the card is in the vault, the character is transformed, or its counter is spent. */
+function spellcastBlocker(c: CharacterSheet, loadout: boolean, automation: object | undefined): string | undefined {
+  if (!loadout) return sharedText('sheet.cards.vaultBlocked');
+  return domainCastBlocker(c) ?? spellcastCounterBlocker(c, automation) ?? undefined;
+}
+
 /** A grimoire spell: its own text, Spellcast roll and automation buttons, independent of the other spells. */
 export function spellBlock(ctx: SheetCtx, d: DomainCard, s: Spell, loadout: boolean, cardKey = `card:${d.name}`, quick = false, introduction = ''): HTMLElement {
   const { c } = ctx;
@@ -30,9 +37,8 @@ export function spellBlock(ctx: SheetCtx, d: DomainCard, s: Spell, loadout: bool
   if (d.spellcast && !hidesProseControls(ctx, d.automation) && !hidesProseControls(ctx, s.automation)
     && asksSpellcastRoll(`${introduction}\n\n${s.text}`)) {
     const sp = el('button', { class: 'small primary', type: 'button' }, sharedText('sheet.cards.spellcast'));
-    const spent = spellcastCounterBlocker(c, s.automation); // A card's automation Spellcast counter
-    sp.disabled = !loadout || !canCastDomain(c) || !!spent;
-    if (spent) sp.title = spent;
+    // A card in the vault, a transformation form and a used-up automation Spellcast counter block the roll.
+    setDisabledReason(sp, spellcastBlocker(c, loadout, s.automation));
     sp.addEventListener('click', () => ctx.rolls.duality(sharedText('sheet.cards.spellcastRoll', { trait: d.spellcast!, name: s.name }).slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey, cardKey.startsWith('card:Copycat/') ? `${cardKey}/${s.name}` : `card:${s.name}`], undefined, rollSourceFor(c, `${cardKey}/${s.name}`), spellcastDifficulty(ctx, s.automation)));
     acts.append(sp);
   }
@@ -55,9 +61,7 @@ export function dcard(ctx: SheetCtx, d: DomainCard, loadout: boolean, embedded =
   if (!spells && d.spellcast && !hidesProseControls(ctx, d.automation)
     && asksSpellcastRoll(d.text)) {
     const sp = el('button', { class: 'small primary', type: 'button' }, sharedText('sheet.cards.spellcast'));
-    const spent = spellcastCounterBlocker(c, d.automation);
-    sp.disabled = !loadout || !canCastDomain(c) || !!spent;
-    if (spent) sp.title = spent;
+    setDisabledReason(sp, spellcastBlocker(c, loadout, d.automation));
     sp.addEventListener('click', () => ctx.rolls.duality(sharedText('sheet.cards.spellcastRoll', { trait: d.spellcast!, name: d.name }).slice(0, 80), d.spellcast!, ['spellcast', `trait:${d.spellcast}`, cardKey], undefined, rollSourceFor(c, cardKey), spellcastDifficulty(ctx, d.automation)));
     acts.append(sp);
   }

@@ -11,6 +11,7 @@ import { runRule, type RuntimeSource } from '../automation/runtime';
 import type { Automation } from '../automation/schema';
 import { actionReport } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
+import { chosenLabels, findChoice } from '../test-support/choice';
 import { syncAutomationState } from './automation-state';
 import { cardFrom, type CompendiumEntry } from './compendium';
 import { mockCharacter, type CharacterSheet } from './data';
@@ -96,8 +97,8 @@ describe('death-move actions', () => {
     if (!button!.disabled) {
       await button!.click();
       await settle();
-      const dialog = body.querySelectorAll('div').find(item => item.ariaLabel === sharedText('death.dialog.ariaLabel') && item.role === 'dialog');
-      view.chosen = dialog?.querySelector('select')?.value;
+      const dialog = body.querySelectorAll('dialog').find(item => item.ariaLabel === sharedText('death.dialog.ariaLabel'));
+      view.chosen = dialog && chosenLabels(findChoice(dialog, sharedText('death.dialog.ariaLabel'))!)[0];
     }
     return view;
   }

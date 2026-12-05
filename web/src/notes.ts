@@ -1,9 +1,10 @@
 import { notesRequest } from './api';
 import { bringToFront, makeDraggable, trackStacking } from './daggerheart/window';
-import { el, openDialog } from './core/dom';
+import { CANCEL_LABEL, el, openDialog } from './core/dom';
 import { openPopout } from './popout';
 import { folderSvg } from './handouts';
 import { isKey } from './keys';
+import { confirmDialog } from './dialogs';
 
 const noteIcon = 'M6 3h8l5 5v13H6Z M14 3v5h5 M9 13h7 M9 17h7';
 
@@ -35,17 +36,18 @@ export function noteChildren(entries: NoteEntry[], parent: string): NoteEntry[] 
     .sort((a, b) => Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name));
 }
 
-function ask(title: string, action: string, value?: string): Promise<string | null> {
+/** Asks for a note's or folder's name: resolves with the trimmed name, or null when cancelled. */
+function askName(title: string, action: string, value: string): Promise<string | null> {
   return new Promise(resolve => {
-    const input = value === undefined ? null : el('input', { type: 'text', value, maxLength: 96, required: true, ariaLabel: 'Name' });
-    const cancel = el('button', { type: 'button' }, 'Cancel');
+    const input = el('input', { type: 'text', value, maxLength: 96, required: true, ariaLabel: 'Name' });
+    const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
     const ok = el('button', { type: 'submit', class: 'primary' }, action);
-    const form = el('form', {}, el('h3', {}, title), ...(input ? [input] : []), el('div', { class: 'row' }, cancel, ok));
+    const form = el('form', {}, el('h3', {}, title), input, el('div', { class: 'acts' }, cancel, ok));
     let result: string | null = null;
-    form.addEventListener('submit', event => { event.preventDefault(); result = input?.value.trim() ?? ''; dialog.close(); });
+    form.addEventListener('submit', event => { event.preventDefault(); result = input.value.trim(); dialog.close(); });
     cancel.addEventListener('click', () => dialog.close());
-    const dialog = openDialog({ class: 'inventory-picker notes-dialog', ariaLabel: title, body: [form], onClose: () => resolve(result) });
-    input?.select();
+    const dialog = openDialog({ class: 'inventory-picker notes-dialog', ariaLabel: title, body: [form], cancel, primary: ok, onClose: () => resolve(result) });
+    input.select();
   });
 }
 
@@ -176,7 +178,7 @@ class NoteEditor {
   }
 
   private async reload(): Promise<void> {
-    if (this.busy || this.dirty && await ask('Discard your draft and reload this note?', 'Discard and reload') === null) return;
+    if (this.busy || this.dirty && !await confirmDialog('Discard your draft and reload this note?', 'Reload note', 'Discard and reload', { danger: true })) return;
     this.busy = true;
     this.textarea.readOnly = true;
     this.updateStatus('Loading...');
@@ -197,7 +199,7 @@ class NoteEditor {
 
   private async close(): Promise<void> {
     if (this.busy) { this.report('Wait for the note request to finish before closing.'); return; }
-    if (this.dirty && await ask('Discard unsaved changes to this note?', 'Discard') === null) return;
+    if (this.dirty && !await confirmDialog('Discard unsaved changes to this note?', 'Close note', 'Discard', { danger: true })) return;
     this.destroy();
     this.removed();
   }
@@ -351,7 +353,7 @@ export class NotesPanel {
 
   private async create(folder: boolean): Promise<void> {
     const parent = this.parent();
-    const name = await ask(folder ? 'New folder' : 'New note', 'Create', '');
+    const name = await askName(folder ? 'New folder' : 'New note', 'Create', '');
     if (name === null) return;
     try {
       const entry = await notesRequest<NoteEntry>('', { action: 'create', path: parent, name, folder });
@@ -390,7 +392,7 @@ export class NotesPanel {
     if ([...this.windows].some(w => withinNote(w.entry.path, entry.path) && w.saving)) {
       this.report('Wait for the note request to finish before renaming.'); return;
     }
-    const name = await ask(`Rename ${entry.folder ? 'folder' : 'note'}`, 'Rename', entry.name);
+    const name = await askName(`Rename ${entry.folder ? 'folder' : 'note'}`, 'Rename', entry.name);
     if (name === null) return;
     try {
       const renamed = await notesRequest<NoteEntry>('', { action: 'rename', path: entry.path, name });
@@ -409,7 +411,8 @@ export class NotesPanel {
     const affected = [...this.windows].filter(w => withinNote(w.entry.path, entry.path));
     if (affected.some(w => w.saving)) { this.report('Wait for the note request to finish before deleting.'); return; }
     const warning = entry.folder ? `Delete "${entry.name}" and all notes and folders inside it?` : `Delete "${entry.name}"?`;
-    if (await ask(warning + (affected.some(w => w.dirty) ? ' Unsaved drafts will also be lost.' : ''), 'Delete') === null) return;
+    if (!await confirmDialog(warning + (affected.some(w => w.dirty) ? ' Unsaved drafts will also be lost.' : ''),
+      entry.folder ? 'Delete folder' : 'Delete note', 'Delete', { danger: true })) return;
     try {
       await notesRequest('', { action: 'delete', path: entry.path });
       affected.forEach(w => { w.destroy(); this.windows.delete(w); });
@@ -420,7 +423,7 @@ export class NotesPanel {
 
   async confirmLeave(): Promise<boolean> {
     if ([...this.windows].some(w => w.saving)) { this.report('Wait for the note request to finish before logging out.'); return false; }
-    return ![...this.windows].some(w => w.dirty) || await ask('Log out and discard unsaved note changes?', 'Discard and log out') !== null;
+    return ![...this.windows].some(w => w.dirty) || await confirmDialog('Log out and discard unsaved note changes?', 'Log out', 'Discard and log out', { danger: true });
   }
 
   dispose(): void {

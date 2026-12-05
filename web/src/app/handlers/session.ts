@@ -7,6 +7,7 @@ import type { SidebarSection } from '../sidebar';
 export interface SessionHandlersHost {
   playerId: string;
   connectedPlayers: Set<string>;
+  playerColors: Map<string, string>;
   readonly view: { playerId: string; campaignId: string };
   readonly chat: {
     resetActionReports(): void;
@@ -50,6 +51,7 @@ export function sessionHandlers(app: SessionHandlersHost) {
     },
     roster: msg => {
       app.connectedPlayers = new Set(msg.players.filter(p => p.connections > 0).map(p => p.playerId));
+      app.playerColors = new Map(msg.players.flatMap(p => p.color ? [[p.playerId, p.color] as const] : []));
       app.chat.updateRecipients(msg.players);
       app.overlays.renderRoster(msg);
     },

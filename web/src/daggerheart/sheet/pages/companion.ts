@@ -1,10 +1,13 @@
 // The Companion page: the companion's fields, Stress, attack, Experiences and training, and its damage dialog.
 import { signed } from '../../../core/util/format';
 import { el, openDialog } from '../../../core/dom';
+import { choiceField } from '../../../core/choice';
+import { stepper, stepperField } from '../../../core/stepper';
 import { openCompanionMancer } from '../../mancer';
 import { companionAvailable, companionFeatures, companionRules, companionWeapon, armoredOptionName, armoredTraining, markCompanionDamage } from '../../companion';
 import { rich } from '../../rich';
 import { sharedText } from '../../text-catalog';
+import { damageTypeChoice } from '../../game-choice';
 import type { SheetCtx } from '../context';
 import { card, featureCard, pips, tag, vital } from '../widgets';
 import { actionRow } from '../automation-rows';
@@ -62,9 +65,8 @@ export function companionPage(ctx: SheetCtx): HTMLElement {
 
 export function openCompanionDamage(ctx: SheetCtx): void {
   const { c, opts } = ctx;
-  const amount = el('input', { type: 'number', min: '1', step: '1', value: '1', ariaLabel: sharedText('damageDialog.amountLabel') });
-  const type = el('select', { ariaLabel: sharedText('companion.damageDialog.typeLabel') },
-    el('option', { value: 'physical' }, sharedText('damageDialog.type.physical')), el('option', { value: 'magic' }, sharedText('damageDialog.type.magic')));
+  const amount = stepper({ value: 1, min: 1, max: Infinity, label: sharedText('damageDialog.amountLabel') });
+  const type = damageTypeChoice(sharedText('companion.damageDialog.typeLabel'), 'physical');
   const armoredName = armoredTraining(c);
   const armored = el('input', { type: 'checkbox', disabled: !armoredName || c.armorTrack.on >= c.armorTrack.slots });
   const error = el('div', { class: 'error', role: 'alert' });
@@ -72,7 +74,7 @@ export function openCompanionDamage(ctx: SheetCtx): void {
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   cancel.addEventListener('click', () => dialog.close());
   apply.addEventListener('click', () => {
-    if (!Number.isInteger(amount.valueAsNumber) || amount.valueAsNumber < 1) { error.textContent = sharedText('companion.damageDialog.invalidAmount'); return; }
+    if (!Number.isInteger(amount.value) || amount.value < 1) { error.textContent = sharedText('companion.damageDialog.invalidAmount'); return; }
     if (!companionAvailable(c)) { error.textContent = sharedText('companion.unavailable'); return; }
     try {
       const summary = markCompanionDamage(c, armored.checked);
@@ -82,9 +84,10 @@ export function openCompanionDamage(ctx: SheetCtx): void {
     catch (e) { error.textContent = (e as Error).message; }
   });
   const dialog = openDialog({ class: 'dh dh-rolldlg', ariaLabel: sharedText('companion.damageDialog.ariaLabel'), heading: 'h4',
-    title: sharedText('companion.damageDialog.title'), body: [el('label', {}, sharedText('damageDialog.amountLabel'), amount), type,
+    title: sharedText('companion.damageDialog.title'), body: [stepperField(sharedText('damageDialog.amountLabel'), amount),
+      choiceField(sharedText('companion.damageDialog.typeLabel'), type),
       // Named by the companion declaration's armored option (trained or not), not by code.
       el('label', { class: 'dh-roll-option' }, armored, el('span', {}, sharedText('companion.damageDialog.armored', { option: armoredOptionName(c) }))),
       error],
-    actions: [cancel, apply] });
+    actions: [cancel, apply], cancel, primary: apply });
 }

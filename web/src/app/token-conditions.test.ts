@@ -153,3 +153,27 @@ describe('linked condition removal persistence', () => {
       { id: 'restrained', type: 'restrained', name: 'Restrained', iconId: 'cond_restrained' }, false);
   });
 });
+
+describe('condition toggles of an actor sheet', () => {
+  it('toggles the built-in conditions on the actor tokens with the token menu command, and only where they differ', () => {
+    const f = fixture();
+    const toggles = f.conditions.forActor('actor');
+    expect([toggles.hasToken(), toggles.active('restrained'), toggles.active('hidden')]).toEqual([true, true, false]);
+    toggles.toggle('hidden', true);
+    toggles.toggle('restrained', true);
+    toggles.toggle('restrained', false);
+    toggles.toggle('unknown', true);
+    expect(f.sendCondition.mock.calls).toEqual([
+      ['token', { id: 'hidden', type: 'hidden', name: 'Hidden', iconId: 'cond_invisible' }, true],
+      ['token', { id: 'restrained', type: 'restrained', name: 'Restrained', iconId: 'cond_restrained' }, false],
+    ]);
+  });
+
+  it('has nothing to toggle for an actor without a token on the current map', () => {
+    const f = fixture();
+    const toggles = f.conditions.forActor('other');
+    toggles.toggle('hidden', true);
+    toggles.addCustom();
+    expect([toggles.hasToken(), toggles.active('restrained'), f.sendCondition.mock.calls]).toEqual([false, false, []]);
+  });
+});

@@ -1,6 +1,7 @@
-import { CUSTOM_CONDITION_ICON_IDS, DEFAULT_CUSTOM_CONDITION_ICON, conditionIconId, conditionIconUrl } from '../conditions';
-import { el, openDialog } from '../core/dom';
+import { BUILT_IN_CONDITIONS, CUSTOM_CONDITION_ICON_IDS, DEFAULT_CUSTOM_CONDITION_ICON, conditionIconId, conditionIconUrl } from '../conditions';
+import { CANCEL_LABEL, el, openDialog } from '../core/dom';
 import type { CharacterSheet } from '../daggerheart/data';
+import type { SheetConditions } from '../daggerheart/sheet/options';
 import { isKey } from '../keys';
 import type { Actor, Token } from '../protocol';
 import type { Store } from '../store';
@@ -8,8 +9,6 @@ import type { SheetHandle } from './sheet-host';
 
 /** A condition as the `setTokenCondition` command carries it; `id` is unset for a new custom condition. */
 type TokenCondition = { id?: string; type: string; name: string; iconId?: string };
-
-const BUILT_IN_CONDITIONS = [['hidden', 'Hidden'], ['restrained', 'Restrained'], ['vulnerable', 'Vulnerable']] as const;
 
 const CONDITION_TEXTS: ReadonlyMap<string, string> = new Map([
   ['hidden', 'Any rolls against a Hidden creature have disadvantage. After an adversary moves to where they would see you, you move into their line of sight, or you make an attack, you are no longer Hidden.'],
@@ -30,7 +29,8 @@ export interface TokenConditionsHost {
 /**
  * Conditions on the player's tokens. The token context menu toggles the built-in conditions and adds custom ones. Each
  * condition of an actor's token is mirrored as an effect on the actor's sheet (`onlineCondition`); deleting that effect
- * on the sheet removes the condition from the token.
+ * on the sheet removes the condition from the token. The sheet's Effects tab toggles the same conditions on the actor's
+ * tokens through `forActor`, so token and sheet follow one command.
  */
 export class TokenConditions {
   readonly menu = el('div', { class: 'condition-menu hidden', role: 'menu', ariaLabel: 'Token conditions' });
@@ -71,7 +71,7 @@ export class TokenConditions {
     const add = el('button', { type: 'button', role: 'menuitem', class: 'condition-menu-add' }, 'Custom...');
     add.addEventListener('click', () => {
       this.closeMenu();
-      this.showCustomDialog(token.id);
+      this.showCustomDialog([token.id]);
     });
     items.push(add);
     this.menu.replaceChildren(...items);
@@ -98,11 +98,40 @@ export class TokenConditions {
       enabled, mapId: state.mapId, levelId: state.levelId });
   }
 
-  /** Brings the actor's condition effects in line with its tokens, after reloading the sheet when conditions are involved. */
+  /**
+   * The condition toggles of an actor's sheet: they act on the actor's tokens on the current map with the same command as
+   * the token menu. Without such a token there is nothing to set a condition on (the mirror links each effect to a token).
+   */
+  forActor(actorId: string): SheetConditions {
+    const tokens = () => (this.host.store.state?.tokens ?? []).filter(token => token.actorId === actorId);
+    return {
+      hasToken: () => tokens().length > 0,
+      active: type => tokens().some(token => token.conditions?.some(condition => condition.type === type)),
+      toggle: (type, enabled) => {
+        const name = BUILT_IN_CONDITIONS.find(([builtIn]) => builtIn === type)?.[1];
+        if (!name) return;
+        for (const token of tokens()) {
+          if (token.conditions?.some(condition => condition.type === type) === enabled) continue;
+          this.sendCondition(token.id, { id: type, type, name, iconId: conditionIconId(type) }, enabled);
+        }
+      },
+      addCustom: () => {
+        const ids = tokens().map(token => token.id);
+        if (ids.length) this.showCustomDialog(ids);
+      },
+    };
+  }
+
+  /**
+   * Brings the actor's condition effects in line with its tokens, after reloading the sheet when conditions are involved.
+   * A change of the actor's tokens on the map repaints the sheet, whose condition toggles depend on them.
+   */
   syncEffects(actor: Actor, handle: SheetHandle): void {
     const conditions = this.actorConditions(actor);
-    const signature = JSON.stringify(conditions);
-    if (this.signatures.get(actor.id) === signature) return;
+    const tokenIds = (this.host.store.state?.tokens ?? []).filter(token => token.actorId === actor.id).map(token => token.id);
+    const signature = JSON.stringify({ tokenIds, conditions });
+    const previous = this.signatures.get(actor.id);
+    if (previous === signature) return;
     this.signatures.set(actor.id, signature);
     if (conditions.length || handle.character.effects.some(effect => !!effect.onlineCondition)) {
       void handle.save.refresh().then(() => this.applyEffects(actor, handle))
@@ -110,6 +139,7 @@ export class TokenConditions {
       return;
     }
     this.applyEffects(actor, handle);
+    if (previous !== undefined) handle.bus.notify(false);
   }
 
   /**
@@ -217,10 +247,11 @@ export class TokenConditions {
     return button;
   }
 
-  private showCustomDialog(tokenId: string): void {
+  /** Asks for a custom condition's name and icon and adds it to each of the tokens. */
+  private showCustomDialog(tokenIds: readonly string[]): void {
     const input = el('input', { type: 'text', maxLength: 80, autocomplete: 'off', required: true });
     const error = el('p', { class: 'condition-dialog-error', role: 'alert' });
-    const cancel = el('button', { type: 'button' }, 'Cancel');
+    const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
     const add = el('button', { type: 'submit', class: 'primary' }, 'Add condition');
     let selectedIconId = DEFAULT_CUSTOM_CONDITION_ICON;
     const iconChoices: HTMLButtonElement[] = CUSTOM_CONDITION_ICON_IDS.map(iconId => {
@@ -243,8 +274,8 @@ export class TokenConditions {
       el('label', {}, 'Condition name', input),
       el('div', { class: 'condition-icon-options', role: 'group', ariaLabel: 'Condition icon' }, ...iconChoices),
       error,
-      el('div', { class: 'condition-dialog-actions' }, cancel, add));
-    const dialog = openDialog({ class: 'condition-dialog', ariaLabel: 'Add custom condition', body: [form] });
+      el('div', { class: 'acts' }, cancel, add));
+    const dialog = openDialog({ class: 'condition-dialog', ariaLabel: 'Add custom condition', body: [form], cancel });
     cancel.addEventListener('click', () => dialog.close());
     form.addEventListener('submit', event => {
       event.preventDefault();
@@ -255,7 +286,7 @@ export class TokenConditions {
         return;
       }
       dialog.close();
-      this.sendCondition(tokenId, { type: 'custom', name, iconId: selectedIconId }, true);
+      for (const tokenId of tokenIds) this.sendCondition(tokenId, { type: 'custom', name, iconId: selectedIconId }, true);
     });
     input.focus();
   }

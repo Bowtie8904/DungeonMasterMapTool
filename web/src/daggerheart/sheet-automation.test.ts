@@ -159,7 +159,7 @@ describe('configured v2 feature on the live sheet', () => {
     void resolveRow(root).buttons(releaseButton())[0].click();
     await settle();
     const notice = openDialog(body, 'Release resolve')!;
-    expect(notice.className).toBe('app-message-dialog');
+    expect(notice.classList.contains('app-message-dialog')).toBe(true);
     expect(notice.querySelector('p')!.text()).toBe(COMMIT_UNAVAILABLE);
     expect(notice.querySelectorAll('li').map(item => item.text())).toEqual([spentLine(1, 'Resolve'), spendLine(2, 'Resolve'), 'Released 6 points.']);
     await notice.buttons('OK')[0].click();
@@ -191,7 +191,7 @@ describe('configured v2 roll option in the roll dialog', () => {
   async function openAgility(root: FakeElement, body: FakeElement) {
     await root.querySelector('div.trait')!.click();
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     const row = dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().includes('Guide Die'))!;
     return { dialog, row };
   }
@@ -237,7 +237,7 @@ describe('configured v2 roll option in the roll dialog', () => {
     expect(run.event).toMatchObject({ roll: { kind: 'action', tags: expect.arrayContaining(['trait:Agility', 'action']) } });
     expect(run.result.state.pools?.resolve).toBe(2); // Resolve after paying the option
     expect(run.result.state.sources[key].counters?.['option-guide-die']).toMatchObject({ used: 1 });
-    expect(body.querySelector('div.dh-rolldlg-backdrop')).toBeNull();
+    expect(body.querySelector('dialog.dh-roll-dialog')).toBeNull();
   });
 
   it('sends the roll first and says why its v2 costs were not applied while applying v2 results is unavailable', async () => {
@@ -290,7 +290,7 @@ describe('v2 roll options: staging, folding and committing', () => {
   async function openAgility(root: FakeElement, body: FakeElement) {
     await root.querySelector('div.trait')!.click();
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     const row = (text: string) => dialog.querySelectorAll('div.dh-roll-option-row').find(item => item.text().includes(text));
     return { dialog, row, roll: () => dialog.buttons(sharedText('rollDialog.go'))[0].click() };
   }
@@ -526,7 +526,7 @@ describe('v2 roll options: staging, folding and committing', () => {
       expect(request.contributions!.filter(part => part.label.includes('Steady'))).toHaveLength(1);
     }
     expect(c.automationState!.sources[c.features[0].instanceId!].resources?.charge).toBe(2);
-    expect(body.querySelector('div.dh-rolldlg-backdrop')).toBeNull();
+    expect(body.querySelector('dialog.dh-roll-dialog')).toBeNull();
   });
 
   it('waits for hidden automatic rules when rolled immediately after opening the dialog', async () => {
@@ -537,7 +537,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     const commit = applyingCommit(c);
     const { root, rolls } = render(c, { onCommit: commit });
     const opened = root.querySelector('div.trait')!.click();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await opened;
     expect(dialog.querySelectorAll('div.dh-roll-option-row')).toEqual([]);
@@ -593,7 +593,7 @@ describe('v2 roll options: staging, folding and committing', () => {
     await v2.root.buttons(sharedText('sheet.tab.equipment'))[0].click();
     await v2.root.querySelector('button.weapon-damage')!.click();
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     await dialog.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
 
@@ -630,7 +630,7 @@ describe('v2 requested rolls', () => {
     await settle();
     void actionButton(sheet.root, 'Scout', rule.steps[0] === spendCharge ? costPart(1, 'Charge') : undefined)!.click();
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     return { ...sheet, c, body, bus, commit, dialog };
   }
 
@@ -1088,7 +1088,7 @@ describe('v2 after-roll triggers on chat cards', () => {
 
     await root.querySelector('div.trait')!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
+    await body.querySelector('dialog.dh-roll-dialog')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     const message = postedMessage({ ref: rolls[0].ref });
     bus.deliverRoll(message);
@@ -1109,7 +1109,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     expect(await bus.rollActions!(postedMessage())).toEqual([]);
     await root.querySelector('div.trait')!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
+    await body.querySelector('dialog.dh-roll-dialog')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     const message = postedMessage({ ref: rolls[0].ref });
     bus.deliverRoll(message);
@@ -1121,7 +1121,7 @@ describe('v2 after-roll triggers on chat cards', () => {
     const none = await setup([]);
     await none.root.querySelector('div.trait')!.click();
     await settle();
-    await none.body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
+    await none.body.querySelector('dialog.dh-roll-dialog')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     none.bus.deliverRoll(postedMessage({ ref: none.rolls[0].ref }));
     await settle();
@@ -1164,7 +1164,7 @@ describe('the sheet commit path', () => {
     await settle();
     await v2.root.querySelector('div.trait')!.click();
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     for (const row of dialog.querySelectorAll('div.dh-roll-option-row')) await row.querySelector('input')!.toggle(true);
     await settle();
     await dialog.buttons(sharedText('rollDialog.go'))[0].click();
@@ -1265,7 +1265,7 @@ describe('the sheet commit path', () => {
     await settle();
     void actionButton(root, 'Strike', trackCountText('hope', 1))!.click();
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     await dialog.querySelectorAll('div.dh-roll-option-row').find(row => row.text().includes('Boost'))!.querySelector('input')!.toggle(true);
     await settle();
     await dialog.buttons(sharedText('rollDialog.go'))[0].click();
@@ -1295,7 +1295,7 @@ describe('the sheet commit path', () => {
     await settle();
     void actionButton(root, 'Strike', trackCountText('hope', 1))!.click();
     await settle();
-    const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+    const dialog = body.querySelector('dialog.dh-roll-dialog')!;
     await dialog.querySelectorAll('div.dh-roll-option-row').find(row => row.text().includes('Omen'))!.querySelector('input')!.toggle(true);
     await settle();
     await dialog.buttons(sharedText('rollDialog.go'))[0].click();
@@ -1328,7 +1328,7 @@ describe('send-first edges', () => {
     await settle();
     void actionButton(root, 'Scout', costPart(1, 'Charge'))!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
+    await body.querySelector('dialog.dh-roll-dialog')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     return { body, c, bus, rolls, logs, commit: stub };
   }
@@ -1439,7 +1439,7 @@ describe('gated requested rolls, trigger order and group room', () => {
     await settle();
     void actionButton(sheet.root, 'Scout', costPart(1, 'Charge'))!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
+    await body.querySelector('dialog.dh-roll-dialog')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     const message = postedMessage({ ref: sheet.rolls[0].ref });
     // The host delivers the roll to the bus's watchers and to the posted-roll hook at the same time.
@@ -1468,7 +1468,7 @@ describe('gated requested rolls, trigger order and group room', () => {
     await settle();
     void actionButton(sheet.root, 'Scout', costPart(1, 'Charge'))!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
+    await body.querySelector('dialog.dh-roll-dialog')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(sheet.rolls).toHaveLength(1);
     expect(commit).toHaveBeenCalledOnce();
@@ -1556,7 +1556,7 @@ describe('posted-roll changes and shared pools through the host batch', () => {
     await settle();
     await sheet.root.querySelector('div.trait')!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
+    await body.querySelector('dialog.dh-roll-dialog')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     bus.deliverRoll(postedMessage({ ref: sheet.rolls[0].ref }));
     await settle();
@@ -1584,7 +1584,7 @@ describe('posted-roll changes and shared pools through the host batch', () => {
     await settle();
     void actionButton(sheet.root, 'Scout', costPart(1, 'Favor'))!.click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
+    await body.querySelector('dialog.dh-roll-dialog')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     bus.deliverRoll(postedMessage({ ref: sheet.rolls[0].ref }));
     await settle();

@@ -1,6 +1,7 @@
-// The Effects page: active effects with their modifiers, features and actions, and a form to add a manual effect.
+// The Effects page: active effects with their modifiers, features and actions, the token condition toggles and a form to
+// add a manual effect.
 import { signed } from '../../../core/util/format';
-import { el } from '../../../core/dom';
+import { el, setDisabledReason } from '../../../core/dom';
 import { randomId } from '../../../random-id';
 import { ActiveEffect } from '../../engine';
 import { effectFeatures, isTransformationEffect } from '../../engine';
@@ -11,6 +12,8 @@ import { isVitalityEffect, removeVitality } from '../../vitality';
 import { isPermanentEffect, removePermanentEffect } from '../../permanent-effect';
 import { rich } from '../../rich';
 import { sharedText } from '../../text-catalog';
+import { BUILT_IN_CONDITIONS, conditionIconId, conditionIconUrl } from '../../../conditions';
+import type { SheetConditions } from '../options';
 import { actorAutomationAvailable } from '../../copycat';
 import { UNSUPPORTED_AUTOMATION, unsupportedEffectAutomation } from '../../../automation/catalog';
 import { GENERATED_WEAPON_EFFECT, generatedWeaponEffectModifiers } from '../../generated-weapon';
@@ -91,6 +94,31 @@ export function effectsPage(ctx: SheetCtx): HTMLElement {
   return el(
     'div', {},
     card(sharedText('effects.title'), el('span', { class: 'muted' }, sharedText('effects.subtitle')), ...(rows.length ? rows : [el('span', { class: 'muted' }, sharedText('effects.empty'))])),
+    ...ctx.opts.conditions ? [conditionToggles(ctx.opts.conditions)] : [],
     card(sharedText('effects.add.title'), null, el('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' }, name, kind, text, add)),
   );
+}
+
+/**
+ * A pill per built-in token condition and one for a custom condition. They set the condition on the character's tokens on
+ * the current map, which the sheet then shows as an effect; without a token they are disabled and say why.
+ */
+function conditionToggles(conditions: SheetConditions): HTMLElement {
+  const noToken = conditions.hasToken() ? undefined : sharedText('effects.conditions.noToken');
+  const pill = (label: string, icon: string | undefined, title: string, onClick: () => void, pressed?: boolean) => {
+    const node = el('button', { type: 'button', class: 'condition-pill' }, ...icon ? [el('img', { src: icon, alt: '' })] : [], label);
+    setDisabledReason(node, noToken, title);
+    if (pressed !== undefined) node.setAttribute('aria-pressed', String(pressed));
+    node.addEventListener('click', () => { if (!node.disabled) onClick(); });
+    return node;
+  };
+  const pills = BUILT_IN_CONDITIONS.map(([type, name]) => {
+    const active = conditions.active(type);
+    return pill(name, conditionIconUrl(conditionIconId(type)),
+      sharedText(active ? 'effects.conditions.turnOff' : 'effects.conditions.turnOn', { condition: name }),
+      () => conditions.toggle(type, !active), active);
+  });
+  pills.push(pill(sharedText('effects.conditions.custom'), undefined, sharedText('effects.conditions.customTitle'), () => conditions.addCustom()));
+  return card(sharedText('effects.conditions.title'), null, el('div', { class: 'condition-pills', role: 'group',
+    ariaLabel: sharedText('effects.conditions.title') }, ...pills));
 }

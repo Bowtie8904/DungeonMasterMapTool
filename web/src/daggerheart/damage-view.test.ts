@@ -13,6 +13,7 @@ class Element {
   textContent = '';
   type = '';
   value = '';
+  get valueAsNumber(): number { return this.value.trim() === '' ? NaN : Number(this.value); }
   checked = false;
   disabled = false;
   onclick?: () => Promise<void>;
@@ -23,9 +24,15 @@ class Element {
   append(...children: Array<Element | string>): void { this.children.push(...children); }
   replaceChildren(...children: Array<Element | string>): void { this.children = children; }
   setAttribute(): void {}
+  removeAttribute(): void {}
   addEventListener(event: string, handler: () => void): void { this.listeners.set(event, handler); }
   focus(): void {}
   remove(): void {}
+  /** The element stands in for the dialog's document body too. */
+  get ownerDocument(): unknown { return { body: this }; }
+  showModal(): void {}
+  close(): void { this.fire('close'); }
+  contains(): boolean { return true; }
   fire(event: string): void { this.listeners.get(event)?.(); }
   get text(): string { return this.textContent + this.children.map(child => typeof child === 'string' ? child : child.text).join(''); }
   all(predicate: (element: Element) => boolean): Element[] {
@@ -39,7 +46,7 @@ afterEach(() => vi.unstubAllGlobals());
 const fixture = (name: keyof typeof FIXTURES): Automation => structuredClone(FIXTURES[name]) as unknown as Automation;
 
 it.each([false, true])('marks ordinary damage reports for ally reactions, excluding negated damage (%s)', async negated => {
-  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
+  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   const c = mockCharacter();
   c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.features = [];
@@ -55,7 +62,7 @@ it.each([false, true])('marks ordinary damage reports for ally reactions, exclud
 });
 
 it('recomputes a host-backed damage result against a refreshed sheet using the original selections', async () => {
-  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
+  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   const c = mockCharacter();
   c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.features = [];
@@ -84,7 +91,7 @@ it('recomputes a host-backed damage result against a refreshed sheet using the o
 });
 
 it('groups mitigation and Armor Slot counts beside independent checkboxes, and aligns recovery dropdowns', () => {
-  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
+  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   const c = mockCharacter();
   c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = [];
@@ -105,9 +112,11 @@ it('groups mitigation and Armor Slot counts beside independent checkboxes, and a
   expect(controls.map(control => control.text)).toEqual([sharedText('damageDialog.armorSlotsLabel'), 'How many to spend']);
   for (const row of rows().filter(row => row.all(element => element.type === 'number').length)) {
     const labels = row.all(element => element.tag === 'label');
-    expect(labels).toHaveLength(2);
+    expect(labels).toHaveLength(1);
     expect(labels[0].all(element => element.tag === 'input').map(input => input.type)).toEqual(['checkbox']);
-    expect(labels[1].all(element => element.tag === 'input').map(input => input.type)).toEqual(['number']);
+    const control = row.all(element => element.className === 'dh-roll-option-control');
+    expect(control[0].all(element => element.tag === 'input').map(input => input.type)).toEqual(['number']);
+    expect(control[0].all(element => element.className === 'stepper')).toHaveLength(1);
   }
   const quantity = controls[1].all(element => element.type === 'number')[0];
   quantity.value = '2';
@@ -115,9 +124,9 @@ it('groups mitigation and Armor Slot counts beside independent checkboxes, and a
   expect(rows().find(row => row.text.includes('Spend protection'))!.all(element => element.type === 'checkbox')[0].checked).toBe(true);
   expect(c.hope.on).toBe(5);
   expect(done).not.toHaveBeenCalled();
-  const recovery = root.all(element => element.className === 'dh-roll-field')[0];
+  const recovery = root.all(element => element.className.includes('dh-roll-field'))[0];
   expect(recovery.text).toContain('Recovery (automatic on Severe damage)');
-  expect(recovery.all(element => element.tag === 'select')).toHaveLength(1);
+  expect(recovery.all(element => element.className === 'choice')).toHaveLength(1);
   const dialog = root.all(element => element.className.includes('dh-option-rolldlg'))[0];
   const options = dialog.all(element => element.className.includes('dh-roll-options'))[0];
   expect(dialog.children.some(child => child instanceof Element && child.children.includes(recovery))).toBe(true);
@@ -126,7 +135,7 @@ it('groups mitigation and Armor Slot counts beside independent checkboxes, and a
 });
 
 it('keeps hidden mitigation faces out of every mitigation preview and reveals them only on Apply', async () => {
-  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
+  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   vi.spyOn(Math, 'random').mockReturnValue(0.999);
   try {
@@ -151,7 +160,7 @@ it('keeps hidden mitigation faces out of every mitigation preview and reveals th
 });
 
 it('shows a v2 damage.before option exactly like its v1 option did, and applies it the same way', async () => {
-  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag),
+  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
   const dialog = (automation: unknown) => {
     const c = mockCharacter();

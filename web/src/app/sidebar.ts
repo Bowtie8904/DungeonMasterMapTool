@@ -1,5 +1,5 @@
 import { el } from '../core/dom';
-import { iconButton } from '../icons';
+import { closeButton, iconButton } from '../icons';
 
 export type SidebarSection = 'chat' | 'actors' | 'notes' | 'files' | 'settings';
 
@@ -50,7 +50,7 @@ export class Sidebar {
     }
     this.sectionButtons.get('files')?.classList.add('hidden');
     this.panel.append(el('header', { class: 'panel-heading' }, this.sectionTitle,
-      iconButton('close', 'Collapse sidebar', () => {
+      closeButton(() => {
         const previous = this.section; this.show(null);
         if (previous) this.sectionButtons.get(previous)?.focus();
       })), ...this.sections.values());

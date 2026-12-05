@@ -3,101 +3,73 @@ import { readFileSync } from 'node:fs';
 import { chooseCopycatCard } from './copycat-view';
 import { emptyCharacter, type DomainCard } from './data';
 import { sharedText } from './text-catalog';
+import { installFakeDom, openDialog, type FakeElement } from '../test-support/fake-dom';
+import { choiceButtons, findChoice, pickChoice } from '../test-support/choice';
 
-class Element {
-  className = '';
-  private content = '';
-  get textContent(): string { return this.content; }
-  set textContent(value: string) { this.content = value; this.children = []; }
-  value = '';
-  get valueAsNumber(): number { return Number(this.value); }
-  disabled = false;
-  hidden = false;
-  open = false;
-  ariaLabel = '';
-  style = { cssText: '', setProperty: () => {} };
-  classList = { toggle: () => {}, add: () => {}, contains: (name: string) => this.className.split(' ').includes(name) };
-  dataset: Record<string, string> = {};
-  children: Array<Element | string> = [];
-  get childElementCount(): number { return this.children.filter(child => typeof child !== 'string').length; }
-  listeners = new Map<string, () => unknown>();
-  constructor(readonly tag: string) {}
-  append(...children: Array<Element | string>): void { this.children.push(...children); }
-  replaceChildren(...children: Array<Element | string>): void { this.children = children; }
-  addEventListener(event: string, handler: () => unknown): void { this.listeners.set(event, handler); }
-  setAttribute(): void {}
-  showModal(): void { this.open = true; }
-  close(): void { this.open = false; this.listeners.get('close')?.(); }
-  remove(): void {}
-  focus(): void {}
-  select(): void {}
-  querySelector(): null { return null; }
-  querySelectorAll(selector: string): Element[] {
-    return this.children.flatMap(child => typeof child === 'string' ? [] :
-      [...(selector.split(',').includes(child.tag) ? [child] : []), ...child.querySelectorAll(selector)]);
-  }
-  text(): string { return this.textContent + this.children.map(child => typeof child === 'string' ? child : child.text()).join(''); }
-  async click(): Promise<void> { if (!this.disabled) await this.listeners.get('click')?.(); }
-}
-
-function dom(): Element {
-  const body = new Element('body');
-  vi.stubGlobal('document', { body, createElement: (tag: string) => new Element(tag),
-    createElementNS: (_namespace: string, tag: string) => new Element(tag), addEventListener: () => {} });
-  vi.stubGlobal('ResizeObserver', class { observe(): void {} disconnect(): void {} });
-  vi.stubGlobal('requestAnimationFrame', () => {});
-  return body;
-}
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 const card = (name: string, level: number): DomainCard => ({ name, level, domain: 'Grace', type: 'Ability', recall: 1, text: '' });
 
 it('filters cards case-insensitively and restores all cards when search is cleared', async () => {
   const css = readFileSync(new URL('./sheet.css', import.meta.url), 'utf8');
   expect(css).toMatch(/\.dh-copycat-dialog\s+\.dh-copycat-list\s+\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
-  const body = dom();
+  const { body } = installFakeDom();
   const c = emptyCharacter('Caster');
   const closed = chooseCopycatCard(c, [
     { actorId: 'one', actorName: 'Mage', card: { ...card('Fire spell', 2), domain: 'Codex' } },
     { actorId: 'two', actorName: 'Bard', card: card('Song', 3) },
   ], vi.fn(async () => {}));
-  const dialog = body.querySelectorAll('dialog')[0];
-  const input = dialog.querySelectorAll('input')[0];
-  const rows = dialog.querySelectorAll('div').filter(node => node.className === 'dcard');
+  const dialog = openDialog(body)!;
+  const input = dialog.querySelector('input')!;
+  expect(input.placeholder).toBe(sharedText('copycat.searchPlaceholder'));
+  const cards = choiceButtons(findChoice(dialog, sharedText('copycat.title'))!);
   input.value = 'CODEX fire';
-  input.listeners.get('input')?.();
-  expect(rows.map(row => row.hidden)).toEqual([false, true]);
+  await input.dispatch('input');
+  expect(cards.map(row => row.hidden)).toEqual([false, true]);
+  input.value = 'bard';
+  await input.dispatch('input');
+  expect(cards.map(row => row.hidden)).toEqual([true, false]);
   input.value = 'missing';
-  input.listeners.get('input')?.();
-  expect(rows.every(row => row.hidden)).toBe(true);
+  await input.dispatch('input');
+  expect(cards.every(row => row.hidden)).toBe(true);
   expect(dialog.querySelectorAll('p').find(node => node.text() === sharedText('copycat.noMatch'))!.hidden).toBe(false);
   input.value = '';
-  input.listeners.get('input')?.();
-  expect(rows.every(row => !row.hidden)).toBe(true);
-  await dialog.querySelectorAll('button').find(button => button.text() === sharedText('dialog.cancel'))!.click();
+  await input.dispatch('input');
+  expect(cards.every(row => !row.hidden)).toBe(true);
+  await dialog.buttons(sharedText('dialog.cancel'))[0].click();
   await closed;
 });
 
 it('disables unaffordable copies and leaves Hope untouched when submission fails or is canceled', async () => {
-  const body = dom();
+  const { body } = installFakeDom();
   const c = emptyCharacter('Caster');
   c.hope.on = 2;
   const submit = vi.fn(async () => { throw new Error('Source card was vaulted.'); });
   const closed = chooseCopycatCard(c, [card('One', 1), card('Five', 5)].map(card => ({ actorId: 'other', actorName: 'Other', card })), submit);
-  const dialog = body.querySelectorAll('dialog')[0];
+  const dialog = openDialog(body)!;
   expect(dialog.className).toContain('dh-copycat-dialog');
-  const list = dialog.children.find(child => child instanceof Element && child.className.includes('dh-copycat-list'));
-  const footer = dialog.children.at(-1) as Element;
-  expect(list).toBeDefined();
+  expect(dialog.classList.contains('wide')).toBe(true);
+  const picker = findChoice(dialog, sharedText('copycat.title'))!;
+  expect(picker.classList.contains('dh-copycat-list')).toBe(true);
+  // Each card's description: the character it comes from as the subtitle, then the card text.
+  expect(choiceButtons(picker)[0].querySelector('.card-subtitle')!.text()).toBe(sharedText('copycat.from', { actor: 'Other' }));
+  expect(choiceButtons(picker)[0].querySelector('.card-feature-text')).not.toBeNull();
+  const footer = dialog.children.at(-1) as FakeElement;
   expect(footer.className).toBe('acts');
-  expect(footer.text()).toBe(sharedText('dialog.cancel'));
-  const buttons = dialog.querySelectorAll('button');
-  expect(buttons.find(button => button.text() === sharedText('copycat.copy', { cost: 3 }))?.disabled).toBe(true);
-  await buttons.find(button => button.text() === sharedText('copycat.copy', { cost: 1 }))!.click();
+  // One primary copy button in the footer, enabled once an affordable card is chosen; it names that card's cost.
+  const copy = footer.querySelectorAll('button')[1];
+  expect([copy.className, copy.disabled]).toEqual(['primary', true]);
+  const five = choiceButtons(picker)[1];
+  expect([five.getAttribute('aria-disabled'), five.title]).toEqual(['true', sharedText('copycat.requires', { cost: 3, hope: 2 })]);
+  await pickChoice(picker, 'Five');
+  expect(copy.disabled).toBe(true);
+  await pickChoice(picker, 'One');
+  expect([copy.text(), copy.disabled]).toEqual([sharedText('copycat.copy', { cost: 1 }), false]);
+  await copy.click();
   expect(submit).toHaveBeenCalledOnce();
   expect(dialog.text()).toContain('Source card was vaulted.');
   expect(dialog.open).toBe(true);
   expect(c.hope.on).toBe(2);
-  await buttons.find(button => button.text() === sharedText('dialog.cancel'))!.click();
+  await dialog.buttons(sharedText('dialog.cancel'))[0].click();
   await closed;
   expect(c.hope.on).toBe(2);
 });

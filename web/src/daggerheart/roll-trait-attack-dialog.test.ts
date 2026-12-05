@@ -3,6 +3,7 @@
 // second swap are frozen in test-support/fixtures/daggerheart/roll-trait-attack-dialog.json.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
+import { chosenLabels, optionLabels, pickChoice } from '../test-support/choice';
 import type { Automation } from '../automation/schema';
 import type { CommitRequest } from './automation/surfaces';
 import { syncAutomationState } from './automation-state';
@@ -53,24 +54,23 @@ async function play(c: Sheet, how: Play) {
   await settle();
   await root.buttons().find(button => button.text().startsWith(sharedText('sheet.equip.attack', { modifier: '' })))!.click();
   await settle();
-  const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+  const dialog = body.querySelector('dialog.dh-roll-dialog')!;
   const rows = dialog.querySelectorAll('div.dh-roll-option-row');
   for (const [name, trait] of Object.entries(how.choices)) {
-    const select = rows.find(row => row.text().includes(name))!.querySelector('select')!;
-    select.value = trait;
-    await select.dispatch('change');
+    // The inline trait choice is the shared picker; an option's label may carry its value ("Finesse (+2)").
+    const picker = rows.find(row => row.text().includes(name))!.querySelector('.choice')!;
+    await pickChoice(picker, optionLabels(picker).find(label => label === trait || label.startsWith(`${trait} (`))!);
   }
   if (how.experience) {
-    // The Experience control is the select that lists the sheet's Experiences, not a trait choice of an option row.
-    const select = dialog.querySelectorAll('select').find(candidate => candidate.querySelectorAll('option').some(option => option.text().includes('Trail')))!;
-    select.value = '0';
-    await select.dispatch('change');
+    await dialog.querySelector('button.dh-exp-add')!.click();
+    await dialog.querySelector('.popup-menu')!.buttons().find(item => item.text().includes('Trail'))!.click();
   }
   if (how.advantage) await dialog.buttons().find(button => button.text() === sharedText('rollDialog.advantage', { die: 6 }))!.click();
   await settle();
   const preview = dialog.querySelectorAll('div.muted').map(node => node.text()).find(text => text.includes(sharedText('rollDialog.preview.modifier', { modifier: '' }).trim()));
   // Rows are compared as a set, whatever their source order.
-  const defaults = rows.map(row => `${row.text().split(' - ')[0]}=${row.querySelector('select')?.value}`).sort();
+  const chosen = (row: FakeElement) => { const picker = row.querySelector('.choice'); return picker ? chosenLabels(picker)[0]?.split(' (')[0] : undefined; };
+  const defaults = rows.map(row => `${row.text().split(' - ')[0]}=${chosen(row)}`).sort();
   vi.spyOn(Math, 'random').mockReturnValue(0);
   await dialog.buttons(sharedText('rollDialog.go'))[0].click();
   await settle();

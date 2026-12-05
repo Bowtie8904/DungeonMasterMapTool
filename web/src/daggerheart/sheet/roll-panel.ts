@@ -12,6 +12,8 @@ import { commitRun, emptyBeforeRollFold, foldBeforeRoll, needsCommit, passiveDam
 import { type Rule, type Step } from '../../automation/schema';
 import { NESTED_OPTION_TABLE } from '../../automation/validate';
 import { inlineMessage, rollOptionRow } from '../automation/widgets';
+import { choiceField, type ChoiceControl } from '../../core/choice';
+import { gameChoice } from '../game-choice';
 import { ruleText } from '../../automation/required-texts';
 import { sharedText } from '../text-catalog';
 import { sourceInstances } from '../automation-state';
@@ -173,7 +175,7 @@ export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, 
   const duality = event.roll.kind === 'action' || event.roll.kind === 'reaction';
   const element = el('div', { class: 'v2-roll-options' });
   const rows: { view: RollRuleView; input?: HTMLInputElement; amount?: HTMLInputElement;
-    choices?: Map<string, HTMLSelectElement>; cost?: CostPart[]; maximize?: HTMLSelectElement;
+    choices?: Map<string, ChoiceControl>; cost?: CostPart[]; maximize?: ChoiceControl;
     preview?: { value: number; dice: string[] }; trait?: string; rank?: number }[] = [];
   const listeners: ((advantage: boolean) => void)[] = [];
   let pools: ExtraDamagePool[] = [];
@@ -262,11 +264,8 @@ export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, 
           listeners.forEach(listener => listener(advantage));
         });
         const maximize = event.roll.kind === 'damage' && input.weapon && outgoingDamageSettings(view.rule, '')?.maximizeDie
-          ? el('select', { ariaLabel: sharedText('v2sheet.maximizeAria') }) : undefined;
-        if (maximize) {
-          maximize.addEventListener('change', () => listeners.forEach(listener => listener(false)));
-          option.row.append(el('label', { class: 'dh-roll-option-control' }, sharedText('v2sheet.maximizeLabel'), maximize));
-        }
+          ? gameChoice({ label: sharedText('v2sheet.maximizeAria'), options: [], onChange: () => listeners.forEach(listener => listener(false)) }) : undefined;
+        if (maximize) option.row.append(choiceField(sharedText('v2sheet.maximizeLabel'), maximize, 'dh-roll-option-control'));
         rows.push({ view, rank: index(view.source), input: option.input, amount: option.amount, choices: option.choices, ...maximize && { maximize } });
         element.append(option.row);
       }
@@ -440,12 +439,11 @@ export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, 
         ...row.maximize && { maximize: Number(row.maximize.value) }, ...tag && { tag } }] : [];
     }),
     refreshMaximizable: dice => {
-      for (const { maximize: select } of rows) {
-        if (!select) continue;
-        const previous = select.value;
-        select.replaceChildren(...dice.map(die => el('option', { value: String(die.index) }, sharedText('v2sheet.maximizeOption', { number: die.index + 1, sides: die.sides }))));
-        if (dice.some(die => String(die.index) === previous)) select.value = previous;
-        else if (dice.length) select.value = String(dice[0].index);
+      for (const { maximize: picker } of rows) {
+        if (!picker) continue;
+        const previous = picker.value;
+        picker.setOptions(dice.map(die => ({ id: String(die.index), label: sharedText('v2sheet.maximizeOption', { number: die.index + 1, sides: die.sides }) })),
+          dice.some(die => String(die.index) === previous) ? [previous] : dice.length ? [String(dice[0].index)] : []);
       }
     },
     damagePools: () => pools,

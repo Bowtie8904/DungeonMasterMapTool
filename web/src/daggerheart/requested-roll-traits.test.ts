@@ -46,7 +46,7 @@ describe('requested rolls with the Beastform trait', () => {
     expect(button(ui.root).disabled).toBe(false);
     void button(ui.root).click();
     await settle();
-    await body.querySelector('div.dh-rolldlg-backdrop')!.buttons(sharedText('rollDialog.go'))[0].click();
+    await body.querySelector('dialog.dh-roll-dialog')!.buttons(sharedText('rollDialog.go'))[0].click();
     await settle();
     expect(ui.rolls).toHaveLength(1);
     expect(ui.rolls[0].source!.split(',')).toEqual(expect.arrayContaining(['attack', 'trait:Finesse']));

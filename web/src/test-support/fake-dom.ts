@@ -5,7 +5,7 @@ import { vi } from 'vitest';
 type Listener = (event: FakeEvent) => unknown;
 export interface FakeEvent { type: string; target: FakeElement; preventDefault(): void; stopPropagation(): void }
 
-const ATTRIBUTE_PROPERTIES: Record<string, keyof FakeElement> = { 'aria-label': 'ariaLabel', role: 'role', type: 'type', name: 'name' };
+const ATTRIBUTE_PROPERTIES: Record<string, keyof FakeElement> = { 'aria-label': 'ariaLabel', role: 'role', type: 'type', name: 'name', open: 'open' };
 
 function compoundMatches(node: FakeElement, compound: string): boolean {
   const tag = /^[a-z][a-z0-9-]*/i.exec(compound)?.[0];
@@ -39,6 +39,8 @@ export class FakeElement {
   max = '';
   step = '';
   scrollTop = 0;
+  tabIndex = 0;
+  placeholder = '';
   clientWidth = 0;
   clientHeight = 0;
   style = { cssText: '', setProperty: () => {} };

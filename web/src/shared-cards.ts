@@ -1,7 +1,8 @@
 import { cardRequest } from './api';
 import type { Armor, DomainCard, Feature, InventoryItem, Weapon } from './daggerheart/data';
 import { rich } from './daggerheart/rich';
-import { el, openDialog } from './core/dom';
+import { CANCEL_LABEL, el, openDialog } from './core/dom';
+import { stepper, stepperField } from './core/stepper';
 import { INVENTORY_ITEM_ICONS, itemName } from './item-artwork';
 import { drawingId } from './tools';
 
@@ -73,22 +74,22 @@ export type GrabQuantity = number | 'all';
 export function pickGrabQuantity(card: SharedCard): Promise<number | null> {
   if (card.available <= 1) return Promise.resolve(1);
   return new Promise(resolve => {
-    const input = el('input', { type: 'number', min: '1', max: String(card.available), step: '1', value: '1', required: true, ariaLabel: 'Quantity to grab' });
-    const cancel = el('button', { type: 'button' }, 'Cancel');
+    const quantity = stepper({ value: 1, min: 1, max: card.available, label: 'Quantity to grab' });
+    const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
     const submit = el('button', { type: 'submit', class: 'primary' }, 'Grab');
     const form = el('form', {}, el('h3', {}, `Grab ${card.item.name}`),
-      el('label', {}, `Quantity (up to ${card.available})`, input), el('div', { class: 'row' }, cancel, submit));
+      stepperField(`Quantity (up to ${card.available})`, quantity), el('div', { class: 'acts' }, cancel, submit));
     let result: number | null = null;
     cancel.addEventListener('click', () => dialog.close());
     form.addEventListener('submit', e => {
       e.preventDefault();
       if (!form.reportValidity()) return;
-      result = input.valueAsNumber;
+      result = quantity.value;
       dialog.close();
     });
-    const dialog = openDialog({ class: 'inventory-picker grab-picker', body: [form], onClose: () => resolve(result) });
-    input.focus();
-    input.select();
+    const dialog = openDialog({ class: 'inventory-picker grab-picker', ariaLabel: `Grab ${card.item.name}`, body: [form], cancel, onClose: () => resolve(result) });
+    quantity.focus();
+    quantity.input.select();
   });
 }
 

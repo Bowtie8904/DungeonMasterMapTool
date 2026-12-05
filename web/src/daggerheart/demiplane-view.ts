@@ -1,6 +1,8 @@
 import { getDemiplaneCharacter } from '../api';
 import { noticeDialog } from '../dialogs';
-import { el } from '../core/dom';
+import { el, openDialog } from '../core/dom';
+import { choiceField, type ChoiceControl } from '../core/choice';
+import { gameChoice } from './game-choice';
 import { fetchCompendiumCategory } from './compendium';
 import { CharacterSheet } from './data';
 import { DemiplaneAncestryChoiceRequired, recreateDemiplane } from './demiplane';
@@ -9,8 +11,6 @@ import { sharedJoin, sharedText } from './text-catalog';
 
 export function openDemiplaneImport(actorId: string, canImport: () => boolean,
                                     save: (character: CharacterSheet, portrait?: string) => Promise<string | void>): void {
-  const previous = document.activeElement;
-  const dialog = el('dialog', { class: 'app-message-dialog demiplane-dialog', ariaLabel: sharedText('demiplane.dialog.title') });
   const input = el('input', { type: 'url', required: true, ariaLabel: sharedText('demiplane.dialog.linkAria'),
     placeholder: sharedText('demiplane.dialog.linkPlaceholder') });
   const error = el('p', { class: 'error', role: 'alert' });
@@ -24,7 +24,7 @@ export function openDemiplaneImport(actorId: string, canImport: () => boolean,
     el('label', { class: 'dh-roll-field' }, sharedText('demiplane.dialog.linkLabel'), input), choiceArea, status, error,
     el('div', { class: 'acts' }, cancel, submit));
   let busy = false;
-  let choice: { position: 0 | 1; select: HTMLSelectElement } | undefined;
+  let choice: { position: 0 | 1; select: ChoiceControl } | undefined;
   let choices: Partial<Record<0 | 1, string>> = {};
   let pending: [Awaited<ReturnType<typeof getDemiplaneCharacter>>, Awaited<ReturnType<typeof loadRulesData>>,
     Awaited<ReturnType<typeof fetchCompendiumCategory>>] | undefined;
@@ -35,12 +35,9 @@ export function openDemiplaneImport(actorId: string, canImport: () => boolean,
     choiceArea.replaceChildren();
     error.textContent = '';
   });
+  const dialog = openDialog({ class: 'app-message-dialog demiplane-dialog', ariaLabel: sharedText('demiplane.dialog.title'), body: [form],
+    restoreFocus: true, cancel });
   cancel.addEventListener('click', () => dialog.close());
-  dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
-  dialog.addEventListener('close', () => {
-    dialog.remove();
-    if (previous instanceof HTMLElement && previous.isConnected) previous.focus();
-  }, { once: true });
   form.addEventListener('submit', event => {
     event.preventDefault();
     if (busy) return;
@@ -77,12 +74,12 @@ export function openDemiplaneImport(actorId: string, canImport: () => boolean,
       } catch (e) {
         status.textContent = '';
         if (e instanceof DemiplaneAncestryChoiceRequired) {
-          const select = el('select', { required: true, ariaLabel: sharedText('demiplane.dialog.ancestryAria', { feature: e.feature }) },
-            el('option', { value: '' }, sharedText('demiplane.dialog.chooseAncestry')),
-            ...e.candidates.map(name => el('option', { value: name }, name)));
+          const select = gameChoice({ label: sharedText('demiplane.dialog.ancestryAria', { feature: e.feature }),
+            placeholder: sharedText('demiplane.dialog.chooseAncestry'), options: e.candidates.map(name => ({ id: name, label: name })) });
           choice = { position: e.position, select };
-          choiceArea.replaceChildren(el('label', { class: 'dh-roll-field' },
-            sharedText(e.position === 0 ? 'demiplane.dialog.firstFeature' : 'demiplane.dialog.secondFeature', { feature: e.feature }), select));
+          dialog.classList.toggle('wide', select.presentation === 'cards');
+          choiceArea.replaceChildren(choiceField(
+            sharedText(e.position === 0 ? 'demiplane.dialog.firstFeature' : 'demiplane.dialog.secondFeature', { feature: e.feature }), select, 'dh-roll-field'));
           error.textContent = e.message;
         } else error.textContent = (e as Error).message;
       } finally {
@@ -93,8 +90,5 @@ export function openDemiplaneImport(actorId: string, canImport: () => boolean,
       }
     })();
   });
-  dialog.append(form);
-  document.body.append(dialog);
-  dialog.showModal();
   input.focus();
 }

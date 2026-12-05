@@ -11,6 +11,9 @@ import { emptyChoices } from './rules';
 import { syncAutomationState } from './automation-state';
 import { sharedText } from './text-catalog';
 import EFFECTS from '../test-support/fixtures/daggerheart/domain-card-view.json';
+import { confirmDialog } from '../dialogs';
+
+vi.mock('../dialogs', async () => ({ ...await vi.importActual<typeof import('../dialogs')>('../dialogs'), confirmDialog: vi.fn(async () => true) }));
 
 let effectCounter = 0;
 const automationOf = (effect: unknown) => (effect as { automation?: unknown } | undefined)?.automation;
@@ -56,6 +59,7 @@ class Element {
   replaceChildren(...children: Array<Element | string>): void { this.children = children; }
   addEventListener(event: string, handler: () => unknown): void { this.listeners.set(event, handler); }
   setAttribute(name: string, value: string): void { this.attributes[name] = value; if (name === 'aria-label') this.ariaLabel = value; }
+  removeAttribute(name: string): void { delete this.attributes[name]; }
   showModal(): void { this.open = true; }
   close(): void { this.open = false; this.listeners.get('close')?.(); }
   remove(): void {}
@@ -735,13 +739,21 @@ it('deletes domain cards only from this character in Card and List views', async
   await root.querySelectorAll('button').find(b => b.text() === sharedText('sheet.tab.cards'))!.click();
   expect(root.querySelectorAll('button').some(b => b.ariaLabel.startsWith('Remove '))).toBe(false);
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Edit mode')!.click();
+  vi.mocked(confirmDialog).mockResolvedValueOnce(false);
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'Remove Active from this character')!.click();
+  // Removing a card asks first, as a destructive action; declining keeps it.
+  expect(vi.mocked(confirmDialog)).toHaveBeenCalledWith(sharedText('sheet.cards.removeText', { card: 'Active' }),
+    sharedText('sheet.cards.removeTitle', { card: 'Active' }), sharedText('sheet.cards.removeButton'), expect.objectContaining({ danger: true }));
+  expect(c.loadout).toHaveLength(1);
+  await root.querySelectorAll('button').find(b => b.ariaLabel === 'Remove Active from this character')!.click();
+  await Promise.resolve();
   expect(c.loadout).toHaveLength(0);
   expect(other.loadout).toHaveLength(1);
   await root.querySelectorAll('button').find(b => b.ariaLabel === 'List view')!.click();
   const summary = root.querySelectorAll('summary')[0];
   expect(summary.querySelectorAll('button').some(b => b.ariaLabel === 'Remove Vaulted from this character')).toBe(true);
   await summary.querySelectorAll('button').find(b => b.ariaLabel === 'Remove Vaulted from this character')!.click();
+  await Promise.resolve();
   expect(c.vault).toHaveLength(0);
   expect(other.vault).toHaveLength(1);
 });

@@ -28,6 +28,10 @@ class Element {
   replaceChildren(...children: Array<Element | string>): void { this.children = children; }
   addEventListener(event: string, handler: () => void): void { this.listeners[event] = handler; }
   remove(): void { this.isConnected = false; }
+  setAttribute(): void {}
+  showModal(): void {}
+  close(): void { this.listeners.close?.(); }
+  contains(): boolean { return true; }
   all(tag: string): Element[] {
     return this.children.flatMap(child => typeof child === 'string' ? [] : [...(child.tag === tag ? [child] : []), ...child.all(tag)]);
   }

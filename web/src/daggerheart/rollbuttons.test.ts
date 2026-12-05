@@ -24,6 +24,7 @@ class FakeElement {
   value = '';
   max = '';
   setAttribute(key: string, value: string): void { this.attrs.set(key, value); }
+  removeAttribute(key: string): void { this.attrs.delete(key); }
   getAttribute(key: string): string | null { return this.attrs.get(key) ?? null; }
   open = false;
   removed = false;
@@ -127,7 +128,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('automation v2 chat-card triggers', () => {
   it('asks every sheet the client controls for v2 after-roll controls and places them in their section', async () => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);
     const bus = new SheetBus();
     const control = new FakeElement('span');
@@ -163,7 +164,7 @@ describe('automation v2 chat-card triggers', () => {
 
 describe('cross-player roll buttons', () => {
   it('offers a v2 sheet\'s allyDamage actions on allied incoming-damage reports, disabled by their blocker', async () => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const c = character('Caster', undefined);
     const run = vi.fn(async () => '');
     const reactions = vi.fn(async () => [{ key: 'card-1/action-reaction', text: 'Hideous Retribution reaction', run },
@@ -198,7 +199,7 @@ describe('cross-player roll buttons', () => {
   });
 
   it('carries the linked-damage source snapshot to damage and resolves it from the card without one', async () => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const c = character('Fighter', undefined);
     c.loadout = [{ name: 'Rage Up', domain: 'Blade', level: 6, type: 'Ability', recall: 1, text: 'Current rules' }];
     const damage = vi.fn((..._args: unknown[]) => true);
@@ -231,7 +232,7 @@ describe('cross-player roll buttons', () => {
   });
 
   it('carries Honed Proficiency from only the clicked attack into damage', async () => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);
     const { host } = hostFor({ 'actor-b': c });
     const sheet = await host.sheet('actor-b');
@@ -244,7 +245,7 @@ describe('cross-player roll buttons', () => {
   });
 
   it('reports a v2 roll reward bonus that cannot be evaluated once per source, not on every repaint', async () => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);
     const bus = new SheetBus();
     bus.chatRollReward = () => ({ hope: 0, stress: 0, rules: [], problems: [{ source: 'feat-f4', message: 'Crushing Joy: broken' }] });
@@ -264,7 +265,7 @@ describe('cross-player roll buttons', () => {
 
   it('offers sender-only pending Risk recovery and flushes before the idempotent claim', async () => {
     const body = new FakeElement('body');
-    vi.stubGlobal('document', { body, createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { body, createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const order: string[] = [];
     const fetch = vi.fn().mockImplementation(async () => { order.push('claim'); return new Response(null, { status: 204 }); });
     vi.stubGlobal('fetch', fetch);
@@ -285,8 +286,10 @@ describe('cross-player roll buttons', () => {
     expect(box.queryAll('button').map(b => b.text)).toEqual([sharedText('death.recoveryDialog.apply')]);
     await box.queryAll('button')[0].click();
     const inputs = body.queryAll('input');
-    inputs[0].value = '2';
-    inputs[2].value = '2';
+    for (const input of inputs.slice(0, 2)) {
+      input.value = '2';
+      for (const callback of input.listeners.get('change') ?? []) await callback();
+    }
     await body.queryAll('button').find(b => b.text === sharedText('death.recoveryDialog.apply'))!.click();
     expect(order).toEqual(['flush', 'claim']);
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ actorId: 'actor-b', roll: { id: 21, ts: 1000 }, hp: 2, stress: 2 });
@@ -296,7 +299,7 @@ describe('cross-player roll buttons', () => {
 
   it('requires permanent-cost confirmation before undying conversion and hides stale pending claims', async () => {
     const body = new FakeElement('body');
-    vi.stubGlobal('document', { body, createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { body, createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetch);
     const c = character('Bob', undefined);
@@ -360,7 +363,7 @@ describe('cross-player roll buttons', () => {
     [[7, 7], true, 7],
     [[4, 18], false, 18],
   ] as const)('passes the clicked attack Fear Die into Damage (%s)', async (rolls, critical, fear) => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);
     const { host } = hostFor({ 'actor-b': c });
     const sheet = await host.sheet('actor-b');
@@ -373,7 +376,7 @@ describe('cross-player roll buttons', () => {
   });
 
   it('claims a Hope reward once through the host without locally granting Hope', async () => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const fetch = vi.fn(async (_input: string, _init?: RequestInit) => ({ ok: true, status: 200 }));
     vi.stubGlobal('fetch', fetch);
     const c = character('Bob', undefined);
@@ -396,7 +399,7 @@ describe('cross-player roll buttons', () => {
   });
 
   it.each([[9, 3], [8, 8]])('never offers standard rewards on reaction rolls (%s)', async (hope, fear) => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const { host } = hostFor({ 'actor-b': character('Bob', undefined) });
     const box = rollButtons({ ...original, source: 'trait:Agility,reaction', rolls: [hope, fear], rewardClaimed: false }, {
       ...host, playerId: 'player-b',
@@ -406,7 +409,7 @@ describe('cross-player roll buttons', () => {
   });
 
   it('offers critical recovery at capped Hope only when Stress is marked, and refreshes after resource edits', async () => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);
     c.hope.on = c.hope.slots;
     const { host } = hostFor({ 'actor-b': c });
@@ -423,7 +426,7 @@ describe('cross-player roll buttons', () => {
   });
 
   it('reports a failed claim and allows retry without changing resources or consuming the reward', async () => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const fetch = vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: 'Could not save reward' }), { status: 500 }));
     vi.stubGlobal('fetch', fetch);
     const c = character('Bob', undefined);
@@ -447,7 +450,7 @@ describe('cross-player roll buttons', () => {
     ['legacy roll', [9, 3], undefined, 'player-b'],
     ['other roller', [9, 3], false, 'player-a'],
   ] as const)('does not offer reward for %s', async (_name, rolls, rewardClaimed, playerId) => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const { host } = hostFor({ 'actor-b': character('Bob', undefined) });
     const box = rollButtons({ ...original, rolls: [...rolls], rewardClaimed }, {
       ...host, playerId,
@@ -457,7 +460,7 @@ describe('cross-player roll buttons', () => {
   });
 
   it('offers converted Hope rewards and disables capped Hope until a resource refresh', async () => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);
     c.hope.on = c.hope.slots;
     const { host } = hostFor({ 'actor-b': c });
@@ -473,7 +476,7 @@ describe('cross-player roll buttons', () => {
   });
 
   it('offers a host-built chat option (Forager\'s consumable choice) and claims it by its ID', async () => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const c = character('Gatherer', undefined);
     const action = vi.fn(async () => undefined);
     const { host } = hostFor({ forager: c });
@@ -493,7 +496,7 @@ describe('cross-player roll buttons', () => {
   });
 
   it('offers a player reaction button that opens the character reaction roll without a Difficulty', async () => {
-    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag) });
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
     const c = character('Bob', undefined);
     const reactionRoll = vi.fn(() => true);
     const { host } = hostFor({ 'actor-b': c });

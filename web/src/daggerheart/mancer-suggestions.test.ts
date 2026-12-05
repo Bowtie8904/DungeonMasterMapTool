@@ -17,7 +17,7 @@ class Element {
   className = '';
   value = '';
   disabled = false;
-  classList = { toggle() {} };
+  classList = { toggle() {}, add() {} };
   textContent = '';
   children: Array<Element | string> = [];
   parent?: Element;
@@ -38,6 +38,10 @@ class Element {
   all(): Element[] { return [this, ...this.children.flatMap(child => child instanceof Element ? child.all() : [])]; }
   text(): string { return this.textContent + this.children.map(child => typeof child === 'string' ? child : child.text()).join(''); }
   click() { this.listeners.click?.({ preventDefault() {} }); }
+  setAttribute() {}
+  showModal() {}
+  close() { this.listeners.close?.({ preventDefault() {} }); }
+  contains() { return true; }
 }
 
 const data: RulesData = testRulesData();
@@ -60,7 +64,8 @@ function subclassChoices(d: RulesData, className: string): { subclass: string; s
 
 async function open(className: string, d: RulesData = data) {
   const body = new Element('body');
-  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), addEventListener() {}, removeEventListener() {} });
+  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
+    addEventListener() {}, removeEventListener() {} });
   vi.mocked(loadRulesData).mockResolvedValue(d);
   const choices = { ...emptyChoices(), className, ...subclassChoices(d, className), ancestry: d.ancestries[0].name, community: d.communities[0].name };
   const character = emptyCharacter('Hero');
@@ -115,7 +120,8 @@ it('suggests nothing for a class without a guide and skips the secondary step fo
 
 function backgroundWizardSetup() {
   const body = new Element('body');
-  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), addEventListener() {}, removeEventListener() {} });
+  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
+    addEventListener() {}, removeEventListener() {} });
   const d = structuredClone(data);
   d.classes.find(e => e.kind === 'class' && e.name === CLASS)!.backgroundFields = ['Instrument'];
   d.classes.find(e => e.kind === 'class' && e.name === SECOND_CLASS)!.backgroundFields = ['instrument', 'Patron', 'Age', 'Sphere of influence'];

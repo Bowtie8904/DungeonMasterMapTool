@@ -21,6 +21,10 @@ class Element {
   replaceChildren(...nodes: Array<Element | string>) { this.children = nodes; }
   addEventListener(type: string, listener: () => unknown) { this.listeners.set(type, listener); }
   setAttribute() {}
+  removeAttribute() {}
+  showModal() {}
+  close() { void this.listeners.get('close')?.(); }
+  contains() { return true; }
   querySelector() { return null; }
   querySelectorAll() { return []; }
   focus() {}

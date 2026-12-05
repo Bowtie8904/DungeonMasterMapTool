@@ -111,7 +111,7 @@ describe('disabled roll option rows', () => {
         await settle();
         await ui.root.querySelector('div.trait')!.click();
         await settle();
-        const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+        const dialog = body.querySelector('dialog.dh-roll-dialog')!;
         const row = dialog.querySelector('div.dh-roll-option-row')!;
         const box = row.querySelector('input[type="checkbox"]')!;
         const transcript: Record<string, unknown> = { text: row.text(), disabled: box.disabled, checked: box.checked,
@@ -140,7 +140,7 @@ describe('disabled roll option rows', () => {
       await settle();
       await ui.root.querySelector('div.trait')!.click();
       await settle();
-      const dialog = body.querySelector('div.dh-rolldlg-backdrop')!;
+      const dialog = body.querySelector('dialog.dh-roll-dialog')!;
       const box = dialog.querySelector('div.dh-roll-option-row')!.querySelector('input[type="checkbox"]')!;
       expect([box.disabled, box.checked]).toEqual([true, false]);
       expect(dialog.buttons(sharedText('rollDialog.go'))[0].disabled).toBe(false);

@@ -5,6 +5,7 @@ import { el } from '../core/dom';
 import { startSession, type SheetSession } from '../core/session';
 import { addToSheet } from '../daggerheart/compendium';
 import type { CharacterSheet } from '../daggerheart/data';
+import type { SheetConditions } from '../daggerheart/sheet/options';
 import { installHostTexts, retryTexts, sharedText, TextsLoadError } from '../daggerheart/text-catalog';
 import { ToolWindow } from '../daggerheart/window';
 import { HandoutsPanel } from '../handouts';
@@ -49,6 +50,8 @@ export class App {
   playerId = '';
   /** Players with at least one open connection. */
   connectedPlayers = new Set<string>();
+  /** The roster's player colours, by player ID. */
+  playerColors = new Map<string, string>();
   readonly stageEl = el('div', { class: 'stage' });
   readonly audio = new OnlineAudio(
     () => ({ master: settings.volume, music: settings.musicVolume, effects: settings.effectsVolume, muted: settings.muted }),
@@ -70,7 +73,7 @@ export class App {
   readonly shortcuts = new PlayerShortcuts(this);
   readonly settingsPanel: SettingsPanel;
   readonly compendium = new CompendiumPanel({
-    actors: () => this.actors.enabled().map((a) => ({ id: a.id, name: a.name })),
+    actors: () => this.actors.enabled().map((a) => ({ id: a.id, name: a.name, ...a.artwork && { artwork: a.artwork } })),
     add: async (id, category, entry) => {
       const actor = this.actors.mine.find((a) => a.id === id && !a.disabled);
       if (!actor) return null;
@@ -177,6 +180,7 @@ export class App {
   sendMissingConditionEffects(actorId: string, character: CharacterSheet): void {
     void this.conditions.sendMissingEffects(actorId, character);
   }
+  conditionsFor(actorId: string): SheetConditions { return this.conditions.forActor(actorId); }
   shareEntry(actorId: string, entry: SharedEntry, offerQuantity?: number): Promise<void> {
     return this.chat.shareEntry(actorId, entry, offerQuantity);
   }

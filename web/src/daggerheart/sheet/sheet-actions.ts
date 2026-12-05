@@ -124,10 +124,10 @@ export function automationSourceRow(c: CharacterSheet, opts: AutomationSheetOpti
     const view = await sourceView(runtimeContext(c, opts, all), source, sourceLabels(c, source));
     if (mine !== generation) return;
     const filled = sourceRow(view, input.label, action => run(action.rule), row,
-      input.part ?? (view.resourceLayout === 'card' ? 'actions' : 'all'), editState, opts.commit && (async (resource, value) => {
+      input.part ?? (view.resourceLayout === 'card' ? 'actions' : 'all'), editState, opts.commit && !opts.readOnly?.() ? async (resource, value) => {
         if (await adjustSourceResource(c, opts, source.key, resource.id, value)) input.onAdjusted?.();
         await refresh();
-      }));
+      } : undefined);
     if (!filled) row.replaceChildren();
     if (opts.readOnly?.()) row.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLSelectElement>('button, input, select').forEach(control => { control.disabled = true; });
     if (!message.hidden) row.append(message);

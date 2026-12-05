@@ -37,6 +37,7 @@ class Element {
   replaceChildren(...children: Array<Element | string>): void { this.children = children; }
   addEventListener(event: string, handler: () => unknown): void { this.listeners.set(event, handler); }
   setAttribute(name: string, value: string): void { this.attributes[name] = value; }
+  removeAttribute(name: string): void { delete this.attributes[name]; }
   showModal(): void { this.open = true; }
   close(): void { this.open = false; this.listeners.get('close')?.(); }
   remove(): void { this.removed = true; }
@@ -180,12 +181,16 @@ describe('Help an Ally dialogs', () => {
       openHelpAlly(body as unknown as HTMLElement, c, () => [{ id: 'ally', name: 'Ally', ownerId: 'player' }], send);
       const dialog = body.querySelectorAll('dialog')[0];
       const [allyAria, featureAria] = [sharedText('help.dialog.allyAria'), sharedText('help.dialog.featureAria')];
-      const target = dialog.querySelectorAll('select').find(e => e.ariaLabel === allyAria)!;
-      expect(dialog.querySelectorAll('select').map(e => e.ariaLabel)).toEqual([allyAria, featureAria]);
-      expect(dialog.querySelectorAll('select').find(e => e.ariaLabel === featureAria)!.className).toBe('dh-help-feature');
+      // The ally is a character picker: a row per ally with its portrait and name.
+      const target = dialog.querySelectorAll('div').find(e => e.attributes['aria-label'] === allyAria)!;
+      expect(dialog.querySelectorAll('select')).toHaveLength(0);
+      expect(target.querySelectorAll('button').map(e => [e.attributes.role, e.attributes['aria-checked']])).toEqual([['radio', 'false']]);
+      // The help choice is the shared picker: here only the standard help.
+      const feature = dialog.querySelectorAll('div').find(e => e.attributes['aria-label'] === featureAria)!;
+      expect(feature.querySelectorAll('button').map(e => [e.text(), e.attributes['aria-pressed']])).toEqual([[sharedText('help.standardOption'), 'true']]);
       expect(dialog.querySelectorAll('textarea')).toHaveLength(0);
       expect(dialog.text()).toContain(sharedText('help.guidance.action', { die: 6 }));
-      target.value = 'ally';
+      target.querySelectorAll('button')[0].click();
       const hope = c.hope.on;
       dialog.querySelectorAll('button').find(e => e.text() === sharedText('help.dialog.go'))!.click();
       await settle();

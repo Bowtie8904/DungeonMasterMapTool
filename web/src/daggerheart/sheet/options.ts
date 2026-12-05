@@ -52,6 +52,8 @@ export interface SheetViewOptions {
   onCommit?: SheetCommit;
   /** `onCommit` posts each request's chat reports itself, with the commit; the sheet then does not log them. */
   commitPostsReports?: boolean;
+  /** The portrait, player colour and ownership of an actor by ID, which the character pickers show. */
+  identities?: import('../game-choice').CharacterIdentities;
   /** The party `selectTargets` steps offer beside this character. */
   partyMembers?: () => readonly PartyMember[];
   /** Snapshots of the party members a workflow can act on (their host-linked copies), by actor ID. */
@@ -63,6 +65,20 @@ export interface SheetViewOptions {
    * (the sheet runs its browser-run watch rules from it, `runWatchRules`). Without it no browser watch rule runs.
    */
   watchSaves?: (listener: (previous: CharacterSheet) => void) => void;
+  /** The token conditions the Effects tab toggles (Online Play). Without it the tab shows no condition toggles. */
+  conditions?: SheetConditions;
+}
+
+/** The conditions of the character's tokens on the current map, set with the same command as the token menu. */
+export interface SheetConditions {
+  /** Whether the character has a token on the current map; the toggles need one. */
+  hasToken(): boolean;
+  /** Whether one of those tokens has the condition of this type. */
+  active(type: string): boolean;
+  /** Turns a built-in condition on or off on each of those tokens. */
+  toggle(type: string, enabled: boolean): void;
+  /** Opens the token menu's custom condition dialog for those tokens. */
+  addCustom(): void;
 }
 
 /** What the roll and dialog helpers of a rendered sheet work with. */

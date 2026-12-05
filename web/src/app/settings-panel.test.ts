@@ -53,7 +53,7 @@ it('adds a compact informational Shortcuts button to Settings and lists only imp
   f.button.click();
   const dialog = f.body.all().find(node => node.tag === 'dialog')!;
   expect(dialog.open).toBe(true);
-  expect(dialog.className).toBe('app-message-dialog');
+  expect(dialog.className.split(' ')).toContain('app-message-dialog');
   expect(dialog.text()).toContain('Player shortcuts');
   const reference = dialog.all().find(node => node.className === 'shortcut-help')!;
   expect(reference.tabIndex).toBe(0);

@@ -11,6 +11,24 @@ import { sheetlessActor } from '../automation/evaluate';
 import type { Actor, LinkedActor, LinkedActorsMessage } from '../protocol';
 import type { SheetSave } from './persist';
 import type { SheetViewOptions } from './sheet/options';
+import type { CharacterIdentities } from './game-choice';
+
+/** This login's player and the roster's player colours, which the character pickers show. */
+export interface PickerPlayers { playerId(): string; color(playerId: string): string | undefined }
+
+/**
+ * The portrait, owning player's colour and ownership of the actors, which the character pickers show. The colour is the
+ * roster's for a connected player, else the one the actor carries: the roster lists only players with an open connection.
+ */
+export function actorIdentities(actors: () => readonly Actor[], players?: PickerPlayers): CharacterIdentities {
+  return actorId => {
+    const actor = actors().find(item => item.id === actorId);
+    if (!actor) return undefined;
+    const color = actor.ownerId ? players?.color(actor.ownerId) ?? actor.ownerColor : undefined;
+    return { ...actor.artwork && { image: actor.artwork }, ...color && { color },
+      ...!!actor.ownerId && actor.ownerId === players?.playerId() && { mine: true } };
+  };
+}
 
 /** This client's host-linked copies of the party members' sheets, by actor ID. */
 export type LinkedActors = Map<string, LinkedActor>;
@@ -25,10 +43,12 @@ export function applyLinkedActors(linked: LinkedActors, message: LinkedActorsMes
 /**
  * Sheet options that commit runs of character `actorId` through the host. `save` is the sheet's synchronizer (pending edits
  * are saved before a batch, and the committed sheet is shown after it or after a conflict). The party is every other active
- * player character; `connected` tells whether its player is online.
+ * player character; `connected` tells whether its player is online. `players` gives the character pickers this login's player
+ * and the player colours (`identities`).
  */
 export function hostSheetOptions(actorId: string, save: () => SheetSave | undefined, actors: () => readonly Actor[],
-  connected: (playerId: string) => boolean, linked?: LinkedActors): Pick<SheetViewOptions, 'onCommit' | 'commitPostsReports' | 'partyMembers' | 'watchSaves' | 'partyActors' | 'selfSpentUses'> {
+  connected: (playerId: string) => boolean, linked?: LinkedActors, players?: PickerPlayers):
+  Pick<SheetViewOptions, 'onCommit' | 'commitPostsReports' | 'partyMembers' | 'watchSaves' | 'partyActors' | 'selfSpentUses' | 'identities'> {
   const party = (): PartyMember[] => actors().filter(actor => !actor.disabled && actor.id !== actorId && !!actor.ownerId)
     .map(actor => ({ id: actor.id, name: actor.name, connected: connected(actor.ownerId) }));
   // Every other active actor, NPC tokens included; those without a host-linked copy are known by identity only
@@ -36,6 +56,7 @@ export function hostSheetOptions(actorId: string, save: () => SheetSave | undefi
   const others = () => actors().filter(actor => !actor.disabled && actor.id !== actorId);
   return {
     partyMembers: party,
+    identities: actorIdentities(actors, players),
     // The party members a workflow can act on, staged from their host-linked copies.
     ...linked && { partyActors: () => ({ ...Object.fromEntries(others().map(actor => [actor.id, sheetlessActor(actor.id, actor.name)])),
       ...Object.fromEntries(party().flatMap(member => {

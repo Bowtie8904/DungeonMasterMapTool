@@ -10,7 +10,7 @@ import FIXTURES from '../test-support/fixtures/daggerheart/cross-actor-rest.json
 import { canTakeLongMovesInShortRest, resolveRest, restPassives, restSlots } from './rest';
 import { restChoices, restTargetQuestion } from './rest-rules';
 import { syncAutomationState } from './automation-state';
-import { catalogFiles, dice, lookup, nameOf, optionsFor, picksFor, ruleLabel, ruleLine, sheet, state, trackChange, uses } from '../test-support/rest';
+import { catalogFiles, dice, lookup, nameOf, optionsFor, picksFor, restAllyContext, ruleLabel, ruleLine, sheet, state, trackChange, uses } from '../test-support/rest';
 import { linkedActorSnapshot, sheetContext, sheetSources } from './automation/dispatch';
 import { runRule } from '../automation/runtime';
 import type { ActorSnapshot } from '../automation/evaluate';
@@ -71,7 +71,7 @@ describe('an automatic move benefit repairing every other character\'s armor, ca
 
   it('does nothing for a repair aimed at an ally, for another move, or without host-linked characters (the host gate)', () => {
     const c = sheet([REPAIRER], c => { c.armorTrack.on = 3; });
-    const ally = resolveRest(structuredClone(c), 'short', picksFor(c, 'short', ['repair'], {}, [true]), {}, dice(2), { actors: party(...allies) });
+    const ally = resolveRest(structuredClone(c), 'short', picksFor(c, 'short', ['repair'], {}, [true]), {}, dice(2), restAllyContext(party(...allies)));
     expect(ally.allies).toBeUndefined();
     const other = resolveRest(structuredClone(c), 'short', picksFor(c, 'short', ['stress'], {}), {}, dice(2), { actors: party(...allies) });
     expect(other.allies).toBeUndefined();

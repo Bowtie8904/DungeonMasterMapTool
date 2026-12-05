@@ -8,6 +8,7 @@ import { parseRestReport } from './rest-summary';
 import { sharedPlural, sharedText } from './text-catalog';
 import { testEntry } from '../test-support/test-catalogs';
 import FIXTURES from '../test-support/fixtures/daggerheart/rest.json';
+import { REST_ALLY, restAllyContext } from '../test-support/rest';
 
 const fixed = (n: number) => () => n;
 interface Entry { name: string; automation?: Automation; features?: Array<{ name: string; automation?: Automation }> }
@@ -95,7 +96,7 @@ describe('daggerheart rests', () => {
     const weed = item('consumables', 'test-stress-bonus-weed', 'consumable', 2);
     c.inventory.push(weed);
     const o = { passives: { [`item:${weed.name}|rest-smoke`]: true } };
-    const result = resolveRest(c, 'short', [{ move: 'tend', ally: true }], o, () => 2);
+    const result = resolveRest(c, 'short', [{ move: 'tend', ally: REST_ALLY }], o, () => 2, restAllyContext());
     expect(c.hp.on).toBe(2);
     expect(result.lines[0]).toContain(sharedText('rest.line.bonus', { amount: 1, sources: 'Test Ally Tend Bonus Card' }));
     expect(c.inventory.find((i) => i.name === weed.name)!.qty).toBe(2);
@@ -117,7 +118,7 @@ describe('daggerheart rests', () => {
     expect(restPassives(c, 'short').map(p => p.id)).toEqual([`item:${potion.name}|rest-drink`]);
     expect(restSlots(c, 'short', o)).toHaveLength(4);
     const before = structuredClone(c);
-    expect(() => resolveRest(c, 'short', [{ move: 'tend' }, { move: 'tend' }], o)).toThrow();
+    expect(() => resolveRest(c, 'short', [{ move: 'tend' }, { move: 'no-such-move' }], o)).toThrow();
     expect(c).toEqual(before);
     resolveRest(c, 'short', [], o);
     expect(c.hope.on).toBe(2);
@@ -167,11 +168,14 @@ describe('daggerheart rests', () => {
     expect(availableMoves(d, 'short').map((m) => m.id)).toContain('repair-all');
   });
 
-  it('rejects choosing the same move twice', () => {
+  it('allows choosing the same move twice', () => {
     const c = mockCharacter();
-    expect(() => resolveRest(c, 'short', [{ move: 'tend' }, { move: 'tend' }])).toThrow(sharedText('rest.blocked.alreadyChosen'));
-    expect(() => resolveRest(c, 'short', [{ move: 'prepare' }, { move: 'prepare-group' }])).toThrow(sharedText('rest.blocked.alreadyChosen'));
-    expect(moveBlocker('short', [{ move: 'tend' }, { move: '' }], 1, 'tend')).toBe(sharedText('rest.blocked.alreadyChosen'));
+    c.stress.on = 5;
+    expect(moveBlocker('short', [{ move: 'stress' }, { move: '' }], 1, 'stress')).toBeNull();
+    const once = structuredClone(c);
+    resolveRest(once, 'short', [{ move: 'stress' }], {}, fixed(1));
+    resolveRest(c, 'short', [{ move: 'stress' }, { move: 'stress' }], {}, fixed(1));
+    expect(c.stress.on).toBe(5 - 2 * (5 - once.stress.on));
   });
 
   it('allows only one long-rest move in a short rest', () => {

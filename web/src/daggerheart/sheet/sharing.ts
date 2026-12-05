@@ -1,11 +1,13 @@
 // The tools on sheet entries: post to chat, offer for transfer, drag to another character, favorite and delete.
-import { el, openDialog } from '../../core/dom';
+import { CANCEL_LABEL, el, openDialog } from '../../core/dom';
+import { stepper, stepperField } from '../../core/stepper';
 import { confirmDialog } from '../../dialogs';
 import { DomainCard } from '../data';
 import { iconButton } from '../../icons';
 import { INVENTORY_DRAG, prepareInventoryDrag, transferable, type SharedEntry } from '../../shared-cards';
 import { favoriteKey, isFavorite, type FavoriteCategory } from '../quick-access';
 import type { SheetCtx } from './context';
+import { sharedText } from '../text-catalog';
 
 export function favoriteButton(ctx: SheetCtx, category: FavoriteCategory, item: { name: string; source?: string }): HTMLButtonElement {
   const { c, opts } = ctx;
@@ -33,7 +35,8 @@ export function share(ctx: SheetCtx, node: HTMLElement, entry: SharedEntry, offe
     : node.querySelector('td, .ft, .top, .hd') ?? node);
   const remove = offer ? iconButton('delete', `Delete ${entry.item.name}`, async () => {
     const quantity = entry.category === 'item' && entry.item.qty > 1 ? ` (all ${entry.item.qty})` : '';
-    if (!await confirmDialog(`Delete ${entry.item.name}${quantity} from this character's inventory?`, 'Delete item', 'Delete')) return;
+    if (!await confirmDialog(`Delete ${entry.item.name}${quantity} from this character's inventory?`, 'Delete item', 'Delete',
+      { danger: true, owner: ctx.root.ownerDocument })) return;
     if (opts.readOnly?.() || !ctx.root.isConnected) return;
     const list = (entry.category === 'item' ? c.inventory : entry.category === 'weapon' ? c.carriedWeapons : c.carriedArmor) as unknown[];
     const index = list.indexOf(entry.item);
@@ -89,27 +92,29 @@ export function offerEntry(ctx: SheetCtx, entry: SharedEntry): void {
       .reduce((n, item) => n + ('qty' in item ? item.qty : 1), 0);
   if (available <= 0) return;
   if (available <= 1) { opts.onShare?.(entry, 1); return; }
-  const input = el('input', { type: 'number', min: '1', max: String(available), step: '1', value: String(available), required: true, ariaLabel: 'Quantity to offer' });
-  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const quantity = stepper({ value: available, min: 1, max: available, label: 'Quantity to offer' });
+  const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
   const submit = el('button', { type: 'submit', class: 'primary' }, 'Offer transfer');
   const form = el('form', {}, el('h3', {}, `Offer ${entry.item.name}`),
-    el('label', {}, `Quantity (up to ${available})`, input), el('div', { class: 'row' }, cancel, submit));
+    stepperField(`Quantity (up to ${available})`, quantity), el('div', { class: 'acts' }, cancel, submit));
   cancel.addEventListener('click', () => dialog.close());
   form.addEventListener('submit', e => {
     e.preventDefault();
     if (!form.reportValidity()) return;
-    opts.onShare?.(entry, input.valueAsNumber);
+    opts.onShare?.(entry, quantity.value);
     dialog.close();
   });
-  const dialog = openDialog({ class: 'inventory-picker', body: [form] });
-  input.focus();
-  input.select();
+  const dialog = openDialog({ class: 'inventory-picker', ariaLabel: `Offer ${entry.item.name}`, body: [form], cancel });
+  quantity.focus();
+  quantity.input.select();
 }
 
 export function deleteCardButton(ctx: SheetCtx, d: DomainCard): HTMLButtonElement {
   const { c } = ctx;
-  const button = iconButton('delete', `Remove ${d.name} from this character`, () => {
-    if (!ctx.canEdit()) return;
+  const button = iconButton('delete', `Remove ${d.name} from this character`, async () => {
+    if (!await confirmDialog(sharedText('sheet.cards.removeText', { card: d.name }), sharedText('sheet.cards.removeTitle', { card: d.name }),
+      sharedText('sheet.cards.removeButton'), { danger: true, owner: ctx.root.ownerDocument })) return;
+    if (!ctx.canEdit() || !ctx.root.isConnected) return;
     const list = c.loadout.includes(d) ? c.loadout : c.vault;
     const index = list.indexOf(d);
     if (index < 0) return;

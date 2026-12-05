@@ -2,21 +2,23 @@
 // roll, the weapon's damage with its critical and the options' outgoing-damage settings. It builds the roll request and
 // hands it to the sheet's sender; options commit only after the roll was sent.
 import { signed } from '../../core/util/format';
-import { el } from '../../core/dom';
+import { el, openDialog } from '../../core/dom';
+import { choiceField } from '../../core/choice';
+import { damageTypeChoice } from '../game-choice';
 import { noticeDialog } from '../../dialogs';
-import { isKey } from '../../keys';
 import type { RollContribution } from '../../protocol';
 import type { NestedRuns } from '../../automation/runtime';
-import { type Advantage, type CharacterSheet, type TraitName, type Weapon, dualityExpression } from '../data';
-import { type RollBonus, activeFeatures, criticalBonus, damageContributions, damagePool, damageRollFormula, derivedStats, EXPERIENCE_ROLL_TAG,
-  experienceModifier, experienceRefundResult, maximizableDamageDice, maximizeDamageDie, payExperience, rollBonus, rollCostBlocker,
-  rollOptionSourceIndex, rollTargets, signedDice, traitContributions, unflooredProficiency, weaponDamageRules } from '../engine';
+import { type Advantage, type CharacterSheet, type Experience, type TraitName, type Weapon, dualityExpression } from '../data';
+import { type ExperienceCost, type RollBonus, activeFeatures, criticalBonus, damageContributions, damagePool, damageRollFormula, derivedStats,
+  EXPERIENCE_ROLL_TAG, experienceModifier, experienceRefundResult, maximizableDamageDice, maximizeDamageDie, payExperience, replacedExperience,
+  rollBonus, rollCostBlocker, rollOptionSourceIndex, rollTargets, signedDice, traitContributions, unflooredProficiency, weaponDamageRules } from '../engine';
 import { comboDie } from '../brawler';
 import { rollSourceFor } from '../roll-source';
 import { sourceInstances } from '../automation-state';
 import { addHelperDice } from '../help-ally';
 import { sharedJoin, sharedText } from '../text-catalog';
 import { addRollParts, type ModifierPart, type RollPanel, type RollStage } from './roll-panel';
+import { experiencePicker } from './experience-picker';
 import { rollOptionTag } from './automation-context';
 import type { SheetRollInput } from '../sheet-roll-event';
 import type { RollRequest } from './sheet-bus';
@@ -55,6 +57,18 @@ function previewModifier(modifier: string, dice: string[]): string {
 function experienceLabelText(name: string, companion: boolean, adept: boolean): string {
   const label = sharedText(companion ? 'roll.breakdown.companionExperience' : 'roll.breakdown.experience', { name });
   return adept ? sharedText('roll.breakdown.adeptDoubled', { label }) : label;
+}
+
+/**
+ * The roll's chosen Experiences, each with its modifier: a cost replacement applies to one of them (see
+ * {@link replacedExperience}) and multiplies its modifier.
+ */
+function experienceUses(chosen: readonly Experience[], replacements: readonly ExperienceCost[]) {
+  const replaced = replacedExperience(chosen.map(experience => experience.mod), replacements);
+  return chosen.map((experience, i) => {
+    const replacement = i === replaced ? replacements : [];
+    return { experience, replacement, modifier: experienceModifier(experience.mod, replacement) };
+  });
 }
 
 /** What {@link openRollDialog} rolls and where the roll goes. */
@@ -101,11 +115,7 @@ export function openRollDialog(options: RollDialogOptions): void {
   const ownAdvantage = el('input', { type: 'checkbox', ariaLabel: sharedText('rollDialog.ownAdvantageAria') });
   ownAdvantage.addEventListener('change', () => { suggest(true); update(); });
   const ownAdvantageRow = el('label', { class: 'dh-roll-option' }, ownAdvantage, sharedText('rollDialog.ownAdvantage'));
-  const experiences = targets.includes('companion') ? c.companion?.experienceStats ?? [] : c.experiences;
-  const exp = el('select', {}, el('option', { value: '' }, sharedText('rollDialog.noExperience')),
-    ...experiences.map((x, i) => el('option', { value: String(i) }, sharedText('rollDialog.experienceOption', { name: x.name, modifier: signed(x.mod) }))));
-  const experienceLabel = el('span');
-  const backdrop = el('div', { class: 'dh dh-rolldlg-backdrop' });
+  let dialog: HTMLDialogElement | undefined;
   let sending = false;
   let v2Panel: RollPanel | undefined;
   const v2Pools = () => v2Panel?.damagePools() ?? [];
@@ -120,8 +130,7 @@ export function openRollDialog(options: RollDialogOptions): void {
   const damageOptionTags = () => [...new Set(v2Outgoing().flatMap(s => s.tag ? [s.tag] : []))];
   /** Selected options that start a Combo Strike: only one Combo cost can be chosen. */
   const combos = () => v2Outgoing().filter(s => s.combo).length;
-  const close = () => { if (!sending) { backdrop.remove(); document.removeEventListener('keydown', onKey); onClose?.(); } };
-  const onKey = (e: KeyboardEvent) => { if (isKey(e, 'Escape')) close(); };
+  const close = () => { if (!sending) dialog?.close(); };
   const go = el('button', { class: 'primary', type: 'button' }, sharedText('rollDialog.go'));
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   const error = el('div', { class: 'error', role: 'alert' });
@@ -187,12 +196,26 @@ export function openRollDialog(options: RollDialogOptions): void {
       if (changed) return changed;
     }
     // The roll's own costs: the Experience spend, the options' track costs and the cost of the action this roll belongs to.
+    return rollCostBlocker(c, otherCosts(), chosenExperiences().length, v2Panel?.experiences());
+  };
+  /** The roll's own track costs besides its Experiences: the selected options' and the cost of the action it belongs to. */
+  const otherCosts = (): Record<string, number> => {
     const costs: Record<string, number> = {};
     for (const part of v2Panel?.costs() ?? []) if ('track' in part.pool && part.pool.actor === 'self')
       costs[part.pool.track] = (costs[part.pool.track] ?? 0) + part.amount;
     for (const [res, n] of Object.entries(v2Pending?.cost() ?? {})) costs[res] = (costs[res] ?? 0) + n;
-    return rollCostBlocker(c, costs, !weapon && exp.value !== '', v2Panel?.experiences());
+    return costs;
   };
+  const experiences = experiencePicker({
+    experiences: targets.includes('companion') ? c.companion?.experienceStats ?? [] : c.experiences,
+    companion: targets.includes('companion'),
+    offersReplacement: () => !!v2Panel?.offersExperience(),
+    replacements: () => v2Panel?.experiences() ?? [],
+    hopeAvailable: () => c.hope.on - (otherCosts().hope ?? 0),
+    onChange: () => update(),
+  });
+  /** A damage roll uses no Experience. */
+  const chosenExperiences = () => weapon ? [] : experiences.chosen();
   const preview = el('div', { class: 'muted' });
   /** A selected option maximizes a damage die: it reports the die its row chose. */
   const maximizing = () => v2Outgoing().some(s => s.maximizeDie);
@@ -207,12 +230,11 @@ export function openRollDialog(options: RollDialogOptions): void {
     // An option with `minimumProficiency: 0` scales by the unfloored Proficiency (Deathrun's floor of 0).
     + (v2Outgoing().some(s => s.minimumProficiency === 0) ? unflooredProficiency(c) - derivedStats(c).proficiency : 0);
   const magicDamage = () => v2Outgoing().some(s => s.magic);
-  const damageType = el('select', { ariaLabel: sharedText('rollDialog.damageTypeAria') },
-    el('option', { value: 'physical' }, sharedText('rollDialog.damageType.physical')), el('option', { value: 'magic' }, sharedText('rollDialog.damageType.magic')));
-  damageType.value = weapon?.damageType === 'magic' ? 'magic' : 'physical';
+  const damageType = damageTypeChoice(sharedText('rollDialog.damageTypeAria'), weapon?.damageType === 'magic' ? 'magic' : 'physical', undefined,
+    { physical: sharedText('rollDialog.damageType.physical'), magic: sharedText('rollDialog.damageType.magic') });
   // The physical/magic choice of an active passive `damageRules typeChoice`.
   const otherworldly = () => !!weapon && !!v2Panel?.damageTypeChoice();
-  const damageTypeField = el('label', { class: 'dh-roll-field' }, sharedText('rollDialog.damageTypeLabel'), damageType);
+  const damageTypeField = choiceField(sharedText('rollDialog.damageTypeLabel'), damageType, 'dh-roll-field');
   damageTypeField.hidden = !otherworldly();
   const damageText = (b: RollBonus) => {
     const base = damageContributions(c, weapon!, b, proficiencyExtra(), v2Pools())
@@ -269,8 +291,7 @@ export function openRollDialog(options: RollDialogOptions): void {
   };
   const update = () => {
     refreshPending();
-    experienceLabel.textContent = sharedText(targets.includes('companion') ? 'rollDialog.companionExperience' : 'rollDialog.experience',
-      { cost: sharedText(v2Panel?.offersExperience() ? 'rollDialog.experienceCostAdept' : 'rollDialog.experienceCost') });
+    experiences.refresh();
     const hasHelp = (v2Panel?.votes().helpers ?? 0) > 0;
     ownAdvantageRow.hidden = !hasHelp;
     const advantageDie = v2Panel?.votes().advantageDie ?? 6;
@@ -287,18 +308,18 @@ export function openRollDialog(options: RollDialogOptions): void {
     const previewBonus = orderedBonus({ ...b, value: b.value + (v2Bonus?.value ?? 0) }, v2Bonus?.records);
     preview.textContent = weapon
       ? damageParts(previewBonus).expression
-      : previewModifier(signed(currentMod() + previewBonus.value + experienceModifier(exp.value === '' ? 0 : experiences[Number(exp.value)]?.mod ?? 0, v2Panel?.experiences())),
-        previewBonus.dice);
+      : previewModifier(signed(currentMod() + previewBonus.value
+        + experienceUses(chosenExperiences(), v2Panel?.experiences() ?? []).reduce((n, use) => n + use.modifier, 0)), previewBonus.dice);
     error.textContent = blocker() ?? '';
     go.disabled = sending || !!error.textContent;
   };
-  exp.addEventListener('change', update);
   crit.addEventListener('change', update);
   cancel.addEventListener('click', close);
   const setSending = (value: boolean) => {
     sending = value;
     go.disabled = cancel.disabled = optionFieldset.disabled = value;
-    for (const control of [...advButtons, ownAdvantage, exp, crit, damageType]) control.disabled = value;
+    for (const control of [...advButtons, ownAdvantage, crit, damageType]) control.disabled = value;
+    experiences.setDisabled(value);
     modeButtons.forEach(button => { button.disabled = value || !!v2Panel?.committed(); });
   };
   go.addEventListener('click', async () => {
@@ -324,16 +345,15 @@ export function openRollDialog(options: RollDialogOptions): void {
         if (changed) { error.textContent = changed; return; }
       }
       const fold = staged?.fold;
-      const e = weapon || exp.value === '' ? undefined : experiences[Number(exp.value)];
       const b = orderedBonus(combined(), staged?.modifier.merged);
-      const replacement = staged?.experiences ?? [];
-      const expMod = experienceModifier(e?.mod ?? 0, replacement);
       const refunds = panel?.refunds() ?? [];
-      const refundFeature = e ? [...activeFeatures(c), ...c.heritage].find(feature =>
-        refunds.some(item => Object.is(item.source.automation, feature.automation))) : undefined;
+      const refundFeature = [...activeFeatures(c), ...c.heritage].find(feature =>
+        refunds.some(item => Object.is(item.source.automation, feature.automation)));
       const v2Refund = refunds.find(item => Object.is(item.source.automation, refundFeature?.automation));
-      const refund = refundFeature && v2Refund ? experienceRefundResult(refundFeature.name, { dice: v2Refund.dice, min: v2Refund.min }, undefined, replacement) : undefined;
-      const total = currentMod() + b.value + (staged?.modifier.value ?? 0) + expMod;
+      // Each Experience is its own use: it has its own breakdown line and its own refund roll.
+      const uses = experienceUses(chosenExperiences(), staged?.experiences ?? []).map(use => ({ ...use,
+        refund: refundFeature && v2Refund ? experienceRefundResult(refundFeature.name, { dice: v2Refund.dice, min: v2Refund.min }, undefined, use.replacement) : undefined }));
+      const total = currentMod() + b.value + (staged?.modifier.value ?? 0) + uses.reduce((n, use) => n + use.modifier, 0);
       const requestedAdvantage = Number(advantage) as Advantage;
       const actualAdvantage = requestedAdvantage === -1 && fold?.ignoreDisadvantage.length ? 0 : requestedAdvantage;
       // The helpers' dice, rolled in this roll beside the roller's own advantage die (the host keeps the highest).
@@ -379,7 +399,7 @@ export function openRollDialog(options: RollDialogOptions): void {
       } : {
         label,
         source: [...effectiveTargets(),
-          ...(e && !targets.includes('companion') ? [EXPERIENCE_ROLL_TAG] : []),
+          ...(uses.length && !targets.includes('companion') ? [EXPERIENCE_ROLL_TAG] : []),
           ...selectedOptionTags(staged),
           ...(v2Outgoing().some(s => s.proficiency)
             ? [`proficiency:${v2Outgoing().reduce((n, s) => n + (s.proficiency ?? 0), 0)}`] : []),
@@ -401,8 +421,8 @@ export function openRollDialog(options: RollDialogOptions): void {
             notes: ignored.map(name => ({ label: name, impact: sharedText('roll.breakdown.disadvantageNotRolled') })) }] : []),
           ...currentTrait(),
           ...b.contributions,
-          ...(e ? [{ label: experienceLabelText(e.name, targets.includes('companion'), replacement.length > 0).slice(0, 120), expression: String(expMod) }] : []),
-          ...(refund ? [refund.contribution] : []),
+          ...uses.flatMap(use => [{ label: experienceLabelText(use.experience.name, targets.includes('companion'), use.replacement.length > 0).slice(0, 120),
+            expression: String(use.modifier) }, ...use.refund ? [use.refund.contribution] : []]),
         ],
       };
       if (staged) addRollParts(request, staged.modifier.separate);
@@ -414,8 +434,8 @@ export function openRollDialog(options: RollDialogOptions): void {
       const result = onRoll(request);
       const sent = typeof result === 'boolean' ? result : await result;
       if (sent) {
-        // The Experience is paid once the roll was sent (unless its cost was refunded); the options commit below.
-        if (e && !refund?.refunded) payExperience(c, replacement);
+        // The Experiences are paid once the roll was sent (each unless its cost was refunded); the options commit below.
+        for (const use of uses) if (!use.refund?.refunded) payExperience(c, use.replacement);
         const afterSend = async () => {
           try {
             if (panel && staged) {
@@ -502,15 +522,14 @@ export function openRollDialog(options: RollDialogOptions): void {
       applied.hidden = bonus.names.length === 0;
       showBonusProblems();
       heading.textContent = sharedText('rollDialog.heading', { label, modifier: signed(mod + bonus.value) });
+      dialog?.setAttribute('aria-label', heading.textContent);
       suggest();
       update();
     });
     return button;
   });
-  backdrop.addEventListener('click', (ev) => { if (ev.target === backdrop) close(); });
-  backdrop.append(
-    el(
-      'div', { class: 'dh-rolldlg dh-option-rolldlg' },
+  dialog = openDialog({ class: 'dh dh-rolldlg dh-option-rolldlg dh-roll-dialog', ariaLabel: heading.textContent,
+    owner: host.ownerDocument, cancel, primary: go, onClose, actions: [cancel, go], body: [
       heading,
       applied,
       bonusProblems,
@@ -520,17 +539,13 @@ export function openRollDialog(options: RollDialogOptions): void {
         el('div', { class: 'dh-adv-row' }, el('span', {}, sharedText('rollDialog.rollWith')), adv),
         ...(canChooseReaction ? [el('div', { class: 'dh-adv-row' }, el('span', {}, sharedText('rollDialog.rollType')),
           el('div', { class: 'dh-adv dh-roll-type', role: 'group', ariaLabel: sharedText('rollDialog.rollType') }, ...modeButtons))] : []),
-        el('label', { class: 'dh-roll-field' }, experienceLabel, exp),
+        experiences.element,
       ]),
       ...(weapon ? [damageTypeField] : []),
       optionContainer,
       preview,
       error,
-      el('div', { class: 'acts' }, cancel, go),
-    ),
-  );
-  document.addEventListener('keydown', onKey);
-  (host.ownerDocument.body).append(backdrop);
+    ] });
   update();
   go.focus();
 }

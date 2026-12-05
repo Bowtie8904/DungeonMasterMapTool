@@ -45,7 +45,7 @@ async function attackDialog(ui: ReturnType<typeof render>, body: FakeElement) {
   await settle();
   await ui.root.buttons().find(button => button.text().startsWith(sharedText('sheet.equip.attack', { modifier: '' })))!.click();
   await settle();
-  return body.querySelector('div.dh-rolldlg-backdrop')!;
+  return body.querySelector('dialog.dh-roll-dialog')!;
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
