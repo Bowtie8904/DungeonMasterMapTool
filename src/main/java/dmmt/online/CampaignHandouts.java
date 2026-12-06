@@ -316,12 +316,17 @@ public final class CampaignHandouts {
     }
 
     /** Stores a new image; a duplicate name gets a numeric suffix so drops and pastes never fail on names. */
-    public synchronized FileEntry addImage(String folder, String name, byte[] data) throws IOException {
+    public FileEntry addImage(String folder, String name, byte[] data) throws IOException {
+        // Decoding runs outside the lock so player requests are not held up by a large image.
+        return addImage(folder, name, prepare(data));
+    }
+
+    /** Stores an image already validated by {@link #prepare}. */
+    public synchronized FileEntry addImage(String folder, String name, Prepared prepared) throws IOException {
         Index index = load();
         folder = normalizeFolder(folder);
         requireFolder(index, folder);
         if (index.files.size() >= MAX_FILES) throw new Rejected(409, "The handout library is full.");
-        Prepared prepared = prepare(data);
         FileEntry entry = new FileEntry();
         entry.id = UUID.randomUUID().toString();
         entry.name = freeName(index, folder, checkName(name));

@@ -65,24 +65,40 @@ public final class ShippedCatalogs {
         static Report none() { return new Report(List.of(), List.of(), List.of()); }
     }
 
+    /** Hears how far an update is: {@code done} of {@code total} shipped files compared (called on the updating thread). */
+    @FunctionalInterface
+    public interface Listener {
+        Listener NONE = (done, total) -> { };
+
+        void progress(int done, int total);
+    }
+
     /**
      * The catalog folder the host uses for the configured setting: the configured folder, or (setting empty) the working
      * folder beside the settings file, updated from the shipped folder once per run when one is installed.
      */
     public static Path compendiumFolder(Path settingsFile, String configured) {
+        return compendiumFolder(settingsFile, configured, Listener.NONE);
+    }
+
+    /**
+     * {@link #compendiumFolder(Path, String)} reporting the once-per-run update to {@code listener}; a later call in the same
+     * run returns at once. Hosting calls it off the JavaFX thread first, so the first start of a fresh install shows progress.
+     */
+    public static Path compendiumFolder(Path settingsFile, String configured, Listener listener) {
         Path working = AppSettings.resolveConfiguredFolder(settingsFile, configured, DEFAULT_FOLDER);
         if (configured != null && !configured.isBlank()) return working;
         Path shipped = AppSettings.resolveConfiguredFolder(settingsFile, "", SHIPPED_FOLDER);
         if (!Files.isDirectory(shipped)) return working;
-        updateOnce(shipped, working);
+        updateOnce(shipped, working, listener);
         return Files.isDirectory(working) ? working : shipped;
     }
 
-    private static void updateOnce(Path shipped, Path working) {
+    private static void updateOnce(Path shipped, Path working, Listener listener) {
         synchronized (UPDATED) {
             if (!UPDATED.add(working)) return;
             try {
-                Report report = update(shipped, working);
+                Report report = update(shipped, working, listener);
                 if (!report.added().isEmpty() || !report.updated().isEmpty())
                     LOG.info("Catalog update from " + shipped.getFileName() + ": " + report.added().size() + " new and "
                             + report.updated().size() + " updated files in " + working + ".");
@@ -95,12 +111,17 @@ public final class ShippedCatalogs {
 
     /** Brings {@code working} up to the shipped catalogs in {@code shipped}; see the class comment. Nothing to do: an empty report. */
     static Report update(Path shipped, Path working) throws IOException {
+        return update(shipped, working, Listener.NONE);
+    }
+
+    static Report update(Path shipped, Path working, Listener listener) throws IOException {
         synchronized (CatalogFolders.LOCK) {
             Map<String, Path> files = shippedFiles(shipped);
             String stamp = stamp(files);
             ObjectNode manifest = readManifest(working);
             if (stamp.equals(manifest.path("stamp").asText(null)) && Files.isDirectory(working)) return Report.none();
-            Progress progress = new Progress(manifest.path("files"));
+            Progress progress = new Progress(manifest.path("files"), listener, files.size());
+            progress.report();
             JsonNode baseHeaders = manifest.path("headers");
             ObjectNode nextHeaders = MAPPER.createObjectNode();
             Files.createDirectories(working);
@@ -108,7 +129,10 @@ public final class ShippedCatalogs {
             for (String relative : files.keySet()) if (relative.indexOf('/') > 0) categories.add(relative.substring(0, relative.indexOf('/')));
             // The shared texts file at the root updates by the same rules as an entry file.
             Path shippedTexts = files.get(TextCatalog.FILE);
-            if (shippedTexts != null) updateTextsFile(shippedTexts, working, progress);
+            if (shippedTexts != null) {
+                updateTextsFile(shippedTexts, working, progress);
+                progress.step();
+            }
             for (String category : categories)
                 updateCategory(category, files, shipped, working, baseHeaders.get(category), nextHeaders, progress);
             writeManifestAndReport(shipped, working, stamp, progress, nextHeaders);
@@ -123,9 +147,24 @@ public final class ShippedCatalogs {
         final List<String> added = new ArrayList<>();
         final List<String> updated = new ArrayList<>();
         final List<String> kept = new ArrayList<>();
+        private final Listener listener;
+        private final int total;
+        private int done;
 
-        Progress(JsonNode base) {
+        Progress(JsonNode base, Listener listener, int total) {
             this.base = base;
+            this.listener = listener;
+            this.total = total;
+        }
+
+        /** Counts one shipped file as compared. */
+        void step() {
+            done++;
+            report();
+        }
+
+        void report() {
+            listener.progress(Math.min(done, total), total);
         }
     }
 
@@ -163,6 +202,7 @@ public final class ShippedCatalogs {
         for (var file : files.entrySet()) {
             String relative = file.getKey();
             if (!relative.startsWith(category + "/") || relative.endsWith("/" + CatalogFolders.CATEGORY_FILE)) continue;
+            progress.step();
             byte[] bytes = Files.readAllBytes(file.getValue());
             String hash = CampaignStore.sha256(bytes);
             Path target = working.resolve(relative);
@@ -187,6 +227,8 @@ public final class ShippedCatalogs {
             updateExistingFile(target, relative, bytes, hash, conflict, progress);
         }
         Path header = shipped.resolve(category).resolve(CatalogFolders.CATEGORY_FILE);
+        if (!files.containsKey(category + "/" + CatalogFolders.CATEGORY_FILE)) return;
+        progress.step();
         if (Files.isRegularFile(header))
             header(category, Files.readAllBytes(header), folder, baseHeader, nextHeaders, progress.updated, progress.kept);
     }

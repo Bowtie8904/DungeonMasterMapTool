@@ -30,6 +30,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
@@ -161,6 +162,21 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     @Override
     public Path compendiumDirectory() {
         return compendiumDirectory.get();
+    }
+
+    private Consumer<ShippedCatalogs.Listener> catalogPreparation = listener -> { };
+
+    /** What {@link #prepareCatalogs} runs: brings the catalog folder up to date, reporting progress (see ShippedCatalogs). */
+    public void setCatalogPreparation(Consumer<ShippedCatalogs.Listener> preparation) {
+        this.catalogPreparation = preparation;
+    }
+
+    /**
+     * Brings the catalog folder up to date before {@link #start}; call it off the JavaFX thread (the first start of a fresh
+     * install copies every catalog file). Later {@link #compendiumDirectory()} reads in the same run return at once.
+     */
+    public void prepareCatalogs(ShippedCatalogs.Listener listener) {
+        catalogPreparation.accept(listener);
     }
 
     public CampaignStore store() {

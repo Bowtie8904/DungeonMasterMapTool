@@ -7,8 +7,9 @@ import { autosave, loadCharacter, saveImportedCharacter, useSheetAction, type Sh
 import { hostSheetOptions, tagTeamSheetOption, type LinkedActors } from '../daggerheart/online-sheet-options';
 import { SheetBus, type RollUpdate } from '../daggerheart/sheet/sheet-bus';
 import type { SheetConditions, SheetViewOptions } from '../daggerheart/sheet/options';
-import { SheetWindow } from '../daggerheart/window';
-import { iconButton } from '../icons';
+import { bringToFront, SheetWindow, trackStacking } from '../daggerheart/window';
+import { el, loadingNote, whileBusy } from '../core/dom';
+import { closeButton, iconButton } from '../icons';
 import type { Actor, RollMessage } from '../protocol';
 import type { SharedEntry } from '../shared-cards';
 import type { Store } from '../store';
@@ -44,6 +45,9 @@ export interface SheetHostApp {
   shareEntry(actorId: string, entry: SharedEntry, offerQuantity?: number): Promise<void>;
 }
 
+/** How long a sheet must take to load before its loading window appears. */
+const LOADING_WINDOW_DELAY_MS = 250;
+
 /**
  * The character sheets of the player's actors: each is loaded once, autosaved, and shown in its own window on the stage.
  * Sheet actions that the host applies (help, rest, damage, death moves, transactional rolls) flush the sheet first.
@@ -55,6 +59,8 @@ export class SheetHost {
   readonly linkedActors: LinkedActors = new Map();
   readonly quickAccessButton = iconButton('star', 'Quick Access', () => this.toggleQuickAccess());
   private readonly loads = new Map<string, Promise<SheetHandle>>();
+  /** The loading windows of sheets asked for before they were loaded, by actor ID. */
+  private readonly pending = new Map<string, { close: () => void; closed: boolean }>();
 
   constructor(private readonly app: SheetHostApp) {}
 
@@ -68,17 +74,53 @@ export class SheetHost {
     return load;
   }
 
+  /** Opens the actor's sheet; while it still loads, a window with a spinner stands in for it (closing that one cancels the opening). */
   openSheet(a: Actor): void {
-    this.ensureSheet(a).then(() => this.windows.get(a.id)!.setOpen(true))
-      .catch((e: Error) => this.app.toast(sharedText('sheet.error.load', { problem: e.message })));
+    const loading = this.handles.has(a.id) ? undefined : this.loadingWindow(a);
+    this.ensureSheet(a).then(() => {
+      if (loading) loading.close();
+      if (!loading?.closed) this.windows.get(a.id)!.setOpen(true);
+    }, (e: Error) => {
+      loading?.close();
+      this.app.toast(sharedText('sheet.error.load', { problem: e.message }));
+    });
   }
 
   toggleQuickAccess(): void {
     const actor = this.app.activeActor();
     if (!actor) return;
     for (const [id, win] of this.windows) if (id !== actor.id) win.closeQuickAccess();
-    this.ensureSheet(actor).then(() => this.windows.get(actor.id)?.toggleQuickAccess(this.quickAccessButton))
+    const load = this.handles.has(actor.id) ? this.ensureSheet(actor) : whileBusy(this.quickAccessButton, () => this.ensureSheet(actor));
+    load.then(() => this.windows.get(actor.id)?.toggleQuickAccess(this.quickAccessButton))
       .catch((e: Error) => this.app.toast(sharedText('sheet.error.load', { problem: e.message })));
+  }
+
+  /**
+   * A stand-in sheet window with a spinner, shown after a short wait so a sheet that loads at once never flashes it. One per
+   * actor: a second request while it is open reuses it. `close` removes it; `closed` is set when the player closed it.
+   */
+  private loadingWindow(a: Actor): { close: () => void; closed: boolean } {
+    const existing = this.pending.get(a.id);
+    if (existing) return existing;
+    let frame: HTMLElement | null = null;
+    const state = {
+      closed: false,
+      close: () => {
+        window.clearTimeout(timer);
+        frame?.remove();
+        if (this.pending.get(a.id) === state) this.pending.delete(a.id);
+      },
+    };
+    const timer = window.setTimeout(() => {
+      const title = el('div', { class: 'dh-win-title' }, el('h2', {}, a.name), closeButton(() => { state.closed = true; state.close(); }));
+      frame = el('section', { class: 'dh-win', ariaLabel: a.name, ariaBusy: 'true' }, title,
+        el('div', { class: 'dh-win-body' }, loadingNote(sharedText('sheet.loading'), { centered: true })));
+      trackStacking(frame);
+      this.app.mount(frame);
+      bringToFront(frame);
+    }, LOADING_WINDOW_DELAY_MS);
+    this.pending.set(a.id, state);
+    return state;
   }
 
   /** Points the rail's Quick Access star at the active actor and closes the trays of the others. */

@@ -1,9 +1,13 @@
+import { downloadWithProgress, type LoadProgress } from './load-progress';
+
 const MAX_TILES = 128;
 
 /** Decoded images of the map: whole images stay cached, pyramid tiles live in a small LRU. */
 export class ImageCache {
   private images = new Map<string, HTMLImageElement>();
   private tiles = new Map<string, HTMLImageElement>();
+  /** When set, whole images download through fetch so their bytes can be counted (the map loading screen). */
+  progress: LoadProgress | null = null;
 
   /** {@code onLoad} runs whenever an image finishes loading, so the view can redraw. */
   constructor(private readonly onLoad: () => void) {}
@@ -13,10 +17,33 @@ export class ImageCache {
     if (!img) {
       img = new Image();
       img.onload = this.onLoad;
-      img.src = url;
       this.images.set(url, img);
+      this.load(img, url);
     }
     return img;
+  }
+
+  /** Starts loading {@code url} into {@code img}; with a progress tracker, through a counted download first. */
+  private load(img: HTMLImageElement, url: string): void {
+    const progress = this.progress;
+    if (!progress || url.startsWith('data:') || url.startsWith('blob:')) {
+      img.src = url;
+      return;
+    }
+    progress.begin(url);
+    const finished = () => progress.finish(url);
+    img.addEventListener('load', finished, { once: true });
+    img.addEventListener('error', finished, { once: true });
+    downloadWithProgress(url, (loaded, total) => progress.bytes(url, loaded, total)).then(blob => {
+      const objectUrl = URL.createObjectURL(blob);
+      const release = () => URL.revokeObjectURL(objectUrl);
+      img.addEventListener('load', release, { once: true });
+      img.addEventListener('error', release, { once: true });
+      img.src = objectUrl;
+    }, () => {
+      // A failed counted download falls back to the plain load, which fails or succeeds as it did before.
+      img.src = url;
+    });
   }
 
   /** An already requested image, without starting a load. */

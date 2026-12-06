@@ -574,6 +574,11 @@
     -fx-text-fill: -dm-text;
 }
 
+.status-bar .status-progress {
+    -fx-pref-width: 160;
+    -fx-pref-height: 12;
+}
+
 .status-bar .status-heading {
     -fx-text-fill: -dm-muted;
     -fx-font-size: 10px;

@@ -163,6 +163,9 @@ final class OnlinePlayController {
         // catalogs once per run (entries the DM saved or edited are kept and reported, never replaced).
         app.onlineController.setCompendiumDirectory(() -> ShippedCatalogs.compendiumFolder(app.preferences.getFile(),
                 Tuning.ONLINE_DAGGERHEART_DIR.get()));
+        // Starting a session runs this update off the JavaFX thread first, with progress (a fresh install copies every file).
+        app.onlineController.setCatalogPreparation(listener -> ShippedCatalogs.compendiumFolder(app.preferences.getFile(),
+                Tuning.ONLINE_DAGGERHEART_DIR.get(), listener));
         try {
             app.onlineController.refreshEquipmentLights(app.state.getProject());
         } catch (IOException | IllegalArgumentException ex) {

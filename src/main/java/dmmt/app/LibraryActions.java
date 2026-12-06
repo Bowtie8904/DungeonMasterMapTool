@@ -19,7 +19,9 @@ import dmmt.fx.Icons;
 import dmmt.ui.MapBrowser;
 import dmmt.ui.MapBrowserHost;
 import dmmt.ui.MapLocationDialog;
+import dmmt.ui.BusyWork;
 import dmmt.ui.MapTagsDialog;
+import dmmt.ui.ProgressRelay;
 import javafx.application.Platform;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Tooltip;
@@ -376,8 +378,10 @@ final class LibraryActions {
                 .filter(map -> openFile.toAbsolutePath().normalize().startsWith(map.path().toAbsolutePath().normalize()))
                 .map(MapLibraryService.Entry::path).findFirst().orElse(null);
         MapExportService exporter = new MapExportService(app.mapLibrary);
+        ProgressRelay progress = ProgressRelay.onFx(app::statusProgress);
         app.mapSession.runLibraryOperation("Exporting maps...", affected, () -> {
-            exporter.export(maps, exportTarget);
+            exporter.export(maps, exportTarget, (index, total, name) ->
+                    progress.step(index, total, "Exporting " + index + "/" + total + ": " + name + "..."));
             return new MapLibraryService.Result(Map.of(), null);
         }, result -> app.status("Exported " + (maps.size() == 1 ? maps.getFirst().name() : maps.size() + " maps")
                 + " to " + exportTarget.getFileName() + "."));
@@ -472,9 +476,14 @@ final class LibraryActions {
             return sources;
         }
         List<Path> duplicates;
+        DuplicateCheckService checker = app.duplicateCheckService;
         try {
-            duplicates = app.duplicateCheckService.findDuplicates(sources);
-        } catch (IOException ex) {
+            // Scanning a large library takes a while; the window waits with a busy card instead of freezing.
+            duplicates = BusyWork.await(owner, "Checking for duplicates", "Scanning the map library...",
+                    progress -> checker.findDuplicates(sources));
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Exception ex) {
             return sources;
         }
         if (duplicates.isEmpty()) {
@@ -517,8 +526,11 @@ final class LibraryActions {
         rememberImportDirectory(folder.toPath());
         List<Path> maps;
         try {
-            maps = BatchImportService.findMaps(folder.toPath());
-        } catch (IOException ex) {
+            maps = BusyWork.await(app.primaryStage, "Finding maps", "Scanning " + folder.getName() + " for maps...",
+                    progress -> BatchImportService.findMaps(folder.toPath()));
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Exception ex) {
             app.statusFailure("Could not read the folder: " + ex.getMessage(), ex);
             return;
         }
@@ -553,9 +565,10 @@ final class LibraryActions {
             return;
         }
         BatchImportService batch = new BatchImportService(app.mapLibrary, app.projectService, app.dd2vttImportService);
+        ProgressRelay progress = ProgressRelay.onFx(app::statusProgress);
         app.background.run("Importing " + sources.size() + " maps...", "Import failed: ", () -> batch.importAll(
                 sources, target.get(), sourceRoot,
-                (index, total, name) -> Platform.runLater(() -> app.status("Importing " + index + "/" + total + ": " + name + "..."))),
+                (index, total, name) -> progress.step(index, total, "Importing " + index + "/" + total + ": " + name + "...")),
                 result -> {
                     app.mapBrowser.refresh();
                     if (!result.imported().isEmpty()) {

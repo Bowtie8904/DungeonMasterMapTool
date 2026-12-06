@@ -182,6 +182,9 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
 
         @Override
         public void ioBusyChanged() {
+            if (!state.isIoBusy()) {
+                statusBarView.showProgress(Double.NaN);
+            }
             onlineMaps.updateOnlineMapControls();
         }
 
@@ -531,6 +534,18 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     public void statusFailure(String text, Throwable failure) {
         LOG.warn("{}", text, failure);
         showStatus(text);
+    }
+
+    /**
+     * Shows the progress of the running background file operation in the status bar (a negative fraction is
+     * indeterminate); the bar hides when the operation ends. Ignored when no operation runs.
+     */
+    void statusProgress(double fraction, String text) {
+        if (!state.isIoBusy()) {
+            return;
+        }
+        status(text);
+        statusBarView.showProgress(fraction);
     }
 
     private void showStatus(String text) {

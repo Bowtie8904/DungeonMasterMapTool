@@ -38,13 +38,21 @@ public class MapExportService {
 
     /** Writes {@code maps} to {@code target}; returns the number of exported maps. */
     public int export(List<MapLibraryService.Entry> maps, Path target) throws IOException {
+        return export(maps, target, (index, total, name) -> { });
+    }
+
+    /** Like {@link #export(List, Path)}, reporting each map (1-based) before it is packed. */
+    public int export(List<MapLibraryService.Entry> maps, Path target, BatchImportService.Progress progress)
+            throws IOException {
         if (maps.isEmpty()) {
             throw new IOException("There is nothing to export.");
         }
         Path temp = Files.createTempDirectory("dmmt-export");
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(target))) {
             Set<String> usedNames = new HashSet<>();
+            int index = 0;
             for (MapLibraryService.Entry map : maps) {
+                progress.report(++index, maps.size(), map.name());
                 String top = uniqueName(usedNames, map.name());
                 Path source;
                 if (Files.isDirectory(map.path())) {

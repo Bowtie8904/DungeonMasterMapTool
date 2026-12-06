@@ -7,13 +7,19 @@ import dmmt.render.TokenArt;
 import dmmt.service.TokenLibraryService;
 import dmmt.fx.RemoteImages;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.event.ActionEvent;
+import javafx.scene.Cursor;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.*;
 import javafx.scene.image.Image;
 import javafx.scene.input.Clipboard;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
@@ -38,7 +44,7 @@ public final class TokenEditor
     private double lastX, lastY;
     private final boolean remote;
     private long imageRequest;
-    private boolean loadingImage;
+    private final BooleanProperty loadingImage = new SimpleBooleanProperty();
 
     private TokenEditor(TokenDefinition original)
     {
@@ -78,12 +84,6 @@ public final class TokenEditor
         return editor.dialog(owner);
     }
 
-    public static Image chooseImage(Window owner) throws IOException
-    {
-        File file = chooseImageFile(owner);
-        return file == null ? null : readImage(file);
-    }
-
     public static File chooseImageFile(Window owner)
     {
         FileChooser chooser = new FileChooser();
@@ -94,6 +94,7 @@ public final class TokenEditor
         return chooser.showOpenDialog(owner);
     }
 
+    /** Reads an image file; safe to call off the JavaFX application thread. */
     static Image readImage(File file) throws IOException
     {
         Image image = new Image(file.toURI().toString());
@@ -154,34 +155,28 @@ public final class TokenEditor
         });
         Button file = new Button("Choose image...");
         file.setOnAction(e -> attempt(() -> {
-            if (remote)
-            {
-                File selected = chooseImageFile(owner);
-                if (selected != null)
-                {
-                    long request = ++imageRequest;
-                    loadingImage = true;
-                    error.setText("Reading image...");
-                    CompletableFuture.supplyAsync(() -> {
-                        try { return RemoteImages.read(selected.toPath(), false, 0); }
-                        catch (IOException failure) { throw new CompletionException(failure); }
-                    }).whenCompleteAsync((image, failure) -> {
-                        if (request != imageRequest)
-                            return;
-                        loadingImage = false;
-                        if (!dialog.isShowing())
-                            return;
-                        if (failure != null)
-                            error.setText(failure.getCause() == null ? failure.getMessage() : failure.getCause().getMessage());
-                        else
-                            attempt(() -> replace(image));
-                    }, Platform::runLater);
-                }
+            File selected = chooseImageFile(owner);
+            if (selected == null)
                 return;
-            }
-            Image image = chooseImage(owner);
-            if (image != null)
-                replace(image);
+            // Decoding a large image takes a while; it runs in the background while the preview shows a spinner
+            // and saving waits.
+            long request = ++imageRequest;
+            loadingImage.set(true);
+            error.setText("Reading image...");
+            CompletableFuture.supplyAsync(() -> {
+                try { return remote ? RemoteImages.read(selected.toPath(), false, 0) : readImage(selected); }
+                catch (IOException failure) { throw new CompletionException(failure); }
+            }).whenCompleteAsync((image, failure) -> {
+                if (request != imageRequest)
+                    return;
+                loadingImage.set(false);
+                if (!dialog.isShowing())
+                    return;
+                if (failure != null)
+                    error.setText(failure.getCause() == null ? failure.getMessage() : failure.getCause().getMessage());
+                else
+                    attempt(() -> replace(image));
+            }, Platform::runLater);
         }));
         Button paste = new Button("Paste image");
         paste.setOnAction(e -> attempt(() -> {
@@ -193,7 +188,7 @@ public final class TokenEditor
         Button remove = new Button("No image");
         remove.setOnAction(e -> {
             imageRequest++;
-            loadingImage = false;
+            loadingImage.set(false);
             source = null;
             token.setSourceImage(null);
             token.setImage(null);
@@ -233,7 +228,7 @@ public final class TokenEditor
         VBox content = new VBox(10, new Label("Name"), name,
                                 new HBox(8, new Label("Color"), color, new Label("Tiles"), size),
                                 new HBox(8, new Label("Shape"), shape, border),
-                                preview, zoom, new HBox(8, file, paste, remove), hint, error);
+                                previewPane(), zoom, new HBox(8, file, paste, remove), hint, error);
         preview.setId("token-preview");
         dialog.getDialogPane().setContent(content);
         preview.setFocusTraversable(true);
@@ -248,10 +243,12 @@ public final class TokenEditor
         });
         ButtonType save = new ButtonType("Save token", ButtonBar.ButtonData.OK_DONE);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.CANCEL, save);
+        dialog.getDialogPane().lookupButton(save).disableProperty().bind(loadingImage);
+        file.disableProperty().bind(loadingImage);
         dialog.getDialogPane().lookupButton(save).addEventFilter(ActionEvent.ACTION, e -> {
             try
             {
-                if (loadingImage)
+                if (loadingImage.get())
                     throw new IOException("Wait for the token image to finish loading.");
                 token.setName(name.getText());
                 token.setSizeTiles(size.getValue());
@@ -276,6 +273,19 @@ public final class TokenEditor
         return dialog;
     }
 
+    /** The crop preview with a spinner on top while an image is being read. */
+    private StackPane previewPane()
+    {
+        ProgressIndicator spinner = new ProgressIndicator();
+        spinner.setMaxSize(48, 48);
+        spinner.visibleProperty().bind(loadingImage);
+        spinner.setMouseTransparent(true);
+        StackPane pane = new StackPane(preview, spinner);
+        pane.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        pane.cursorProperty().bind(Bindings.when(loadingImage).then(Cursor.WAIT).otherwise((Cursor) null));
+        return pane;
+    }
+
     private void replace(Image image)
     {
         try
@@ -286,7 +296,7 @@ public final class TokenEditor
                     || image.getWidth() * image.getHeight() > RemoteImages.MAX_IMAGE_PIXELS))
                 throw new IOException("Image exceeds the remote artwork pixel limit.");
             imageRequest++;
-            loadingImage = false;
+            loadingImage.set(false);
             String data = TokenArt.storeImage(image);
             source = image;
             token.setSourceImage(data);

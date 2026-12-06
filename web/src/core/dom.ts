@@ -25,6 +25,44 @@ export function button(text: string, onClick: () => unknown,
   return item;
 }
 
+/** A rotating ring showing that something loads (`.spinner` in base.css); `small` for inline use in text and buttons. */
+export function spinner(small = false): HTMLElement {
+  const ring = el('span', { class: small ? 'spinner small' : 'spinner' });
+  ring.setAttribute('aria-hidden', 'true');
+  return ring;
+}
+
+/**
+ * A spinner with `text` in place of content that is still loading, announced politely. `delayed` shows it only after a short
+ * wait (CSS), so a load that ends at once never flashes it; `centered` for a window or dialog body.
+ */
+export function loadingNote(text: string, options: { delayed?: boolean; centered?: boolean } = {}): HTMLElement {
+  const note = el('p', { class: `loading-note${options.delayed ? ' delayed' : ''}${options.centered ? ' centered' : ''}`, role: 'status' },
+    spinner(true), text);
+  return note;
+}
+
+/**
+ * Marks `control` busy until `work` settles: disabled, `aria-busy`, and a small spinner in place of its icon (`button.busy`).
+ * Afterwards it is enabled again unless it was disabled before. Returns the result of `work`.
+ */
+export async function whileBusy<T>(control: HTMLButtonElement, work: () => Promise<T>): Promise<T> {
+  const wasDisabled = control.disabled;
+  const ring = spinner(true);
+  control.disabled = true;
+  control.classList.add('busy');
+  control.setAttribute('aria-busy', 'true');
+  control.prepend(ring);
+  try {
+    return await work();
+  } finally {
+    ring.remove();
+    control.classList.remove('busy');
+    control.removeAttribute('aria-busy');
+    control.disabled = wasDisabled;
+  }
+}
+
 /**
  * Enables a control, or disables it for a reason. The control keeps its label: the reason becomes its tooltip and its
  * accessible description, so the label never turns into the explanation. An enabled control shows `title`, its normal tooltip.

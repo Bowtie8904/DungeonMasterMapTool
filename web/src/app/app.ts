@@ -21,6 +21,7 @@ import { ActorsPanel } from './actors-panel';
 import { DrawingHistory } from './drawing-history';
 import { EffectsOverlay } from './effects-overlay';
 import { FogSync } from './fog-sync';
+import { LoadingOverlay } from './loading-overlay';
 import { chatHandlers } from './handlers/chat';
 import { mapHandlers } from './handlers/map';
 import { sessionHandlers } from './handlers/session';
@@ -62,6 +63,8 @@ export class App {
   readonly notes = new NotesPanel(element => this.stageEl.append(element), text => this.toast(text));
   readonly handouts = new HandoutsPanel(element => this.stageEl.append(element));
   readonly overlays = new StatusOverlays();
+  /** The loading screen while the page joins the session and while a map's images download. */
+  readonly loading = new LoadingOverlay();
   readonly drawings = new DrawingHistory(this);
   readonly moves = new TokenMoves(this);
   readonly fog = new FogSync(this);
@@ -128,6 +131,8 @@ export class App {
   private batchingState = false;
   private deferredAfterState: boolean | null = null;
   private batchedChanges = new Set<string>();
+  /** The map and level whose images the loading screen last waited for. */
+  private loadingMapKey = '';
 
   constructor(root: HTMLElement, private readonly onLoggedOut: () => void) {
     const canvas = el('canvas', { class: 'map' });
@@ -136,10 +141,11 @@ export class App {
       files: this.handouts.element, settings: this.settingsPanel.element });
     const left = this.tools.build(this.sheets.quickAccessButton, this.effects.element);
     const { overlays } = this;
-    this.stageEl.append(canvas, left, this.tools.flyout, overlays.roster, overlays.fear, overlays.countdowns, this.tagTeams.element, right,
+    this.stageEl.append(canvas, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear, overlays.countdowns, this.tagTeams.element, right,
       this.compendiumWindow.element, overlays.banner, this.toastEl, this.conditions.menu);
     root.replaceChildren(el('div', { class: 'app' }, this.stageEl, this.overlay));
     this.view = new MapView(canvas);
+    this.view.trackImageLoads(this.loading.progress);
     applyEffectSettings(this.view);
     this.view.smoothMovement = settings.smoothTokens;
     this.view.showMoveLine = settings.moveLine;
@@ -160,13 +166,17 @@ export class App {
   }
 
   start(): void {
+    this.loading.joining();
     // The shared texts are loaded once, before the socket connects, so every chat card, sheet and roll reads them
     // without a host round trip. Before login the host refuses them (401) and the login screen appears, as for the socket.
     // A failed load (network, host restart, 500) is retried with the connection's backoff; the socket starts once it succeeds.
     void retryTexts(() => installHostTexts(path => hostFetch(path, { credentials: 'same-origin' })), (error, attempt) => {
       this.overlays.setReconnecting();
       if (attempt === 0) this.toast(error.message);
-    }, backoffDelay).then(() => this.conn.start(), (error: Error) => {
+    }, backoffDelay).then(() => {
+      this.loading.texts();
+      this.conn.start();
+    }, (error: Error) => {
       if (error instanceof TextsLoadError && error.status === 401) this.status('unauthorized');
       else this.toast(error.message);
     });
@@ -310,8 +320,13 @@ export class App {
     const s = this.store.state;
     if (!s) return;
     const changed = (...paths: string[]) => full || paths.some(path => this.store.changed.has(path));
-    this.drawings.showMap(`${s.mapId}/${s.levelId}`);
+    const mapKey = `${s.mapId}/${s.levelId}`;
+    this.drawings.showMap(mapKey);
     this.view.setState(s);
+    if (mapKey !== this.loadingMapKey) {
+      this.loadingMapKey = mapKey;
+      this.loading.mapChanged();
+    }
     this.session.setGmFear(s.fear);
     setLiveTagTeams(s.tagTeams);
     this.setPaused(s.paused);
@@ -335,6 +350,7 @@ export class App {
   }
 
   private dispose(): void {
+    this.loading.dispose();
     this.notes.dispose();
     this.chat.dispose();
     this.tools.dispose();

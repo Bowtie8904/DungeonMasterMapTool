@@ -1,4 +1,5 @@
-import { el } from './core/dom';
+import { el, loadingNote, whileBusy } from './core/dom';
+import { sharedText } from './daggerheart/text-catalog';
 import { iconButton } from './icons';
 import { itemName } from './item-artwork';
 import { pickActor, type ActorChoice } from './actor-picker';
@@ -180,22 +181,36 @@ export class CompendiumPanel {
   private filterValues = new Map<string, Map<string, string>>();
   private loading = false;
   private error = '';
+  /** Counts the category requests (a tab click or a reload); only the latest one may show its result. */
+  private request = 0;
 
   constructor(private readonly host: CompendiumHost) {}
 
   refreshActors(): void { this.render(); }
 
+  /**
+   * Downloads the category list and the shown category again (the DM pop-out polls it). A background refresh: the current
+   * table stays until the new data arrived, and a tab clicked meanwhile wins over it.
+   */
   async reload(): Promise<void> {
     invalidateCompendium();
-    this.files.clear();
-    this.error = '';
+    const request = ++this.request;
+    const shown = this.files.get(this.category);
+    this.files = new Map(shown ? [[this.category, shown]] : []);
+    let category = this.category;
+    let error = '';
     try {
-      this.index = await fetchCompendiumIndex(this.host.request);
-      if (!this.index.some(item => item.category === this.category)) this.category = this.index[0]?.category ?? '';
-      if (this.category) await this.load(this.category);
-    } catch (error) { this.error = (error as Error).message; }
+      const index = await fetchCompendiumIndex(this.host.request);
+      this.index = index;
+      if (!index.some(item => item.category === category)) category = index[0]?.category ?? '';
+      if (category) this.files.set(category, await fetchCompendiumCategory(category, this.host.request));
+    } catch (e) { error = (e as Error).message; }
+    if (request === this.request) {
+      this.category = category;
+      this.error = error;
+    }
     this.render();
-    if (this.error) throw new Error(this.error);
+    if (error) throw new Error(error);
   }
 
   async revalidate(): Promise<void> {
@@ -210,7 +225,7 @@ export class CompendiumPanel {
     try {
       this.index = await fetchCompendiumIndex(this.host.request);
       this.category = this.index[0]?.category ?? '';
-      if (this.category) await this.load(this.category);
+      if (this.category) this.files.set(this.category, await fetchCompendiumCategory(this.category, this.host.request));
     } catch (e) {
       this.error = (e as Error).message;
     }
@@ -218,21 +233,30 @@ export class CompendiumPanel {
     this.render();
   }
 
-  private async load(category: string): Promise<void> {
-    if (this.files.has(category)) return;
-    this.files.set(category, await fetchCompendiumCategory(category, this.host.request));
-  }
-
+  /**
+   * Shows a category: its tab is marked at once, with a loading note in the table area until its file arrived. When tabs
+   * are clicked quickly, only the last click shows its result (or its error).
+   */
   private async select(category: string): Promise<void> {
     this.category = category;
     this.error = '';
-    try { await this.load(category); } catch (e) { this.error = (e as Error).message; }
+    if (this.files.has(category)) { this.render(); return; }
+    const request = ++this.request;
+    this.render();
+    try {
+      const file = await fetchCompendiumCategory(category, this.host.request);
+      if (request !== this.request) return;
+      this.files.set(category, file);
+    } catch (e) {
+      if (request !== this.request) return;
+      this.error = (e as Error).message;
+    }
     this.render();
   }
 
   private render(): void {
     this.element.replaceChildren();
-    if (this.loading) { this.element.append(el('p', { class: 'muted cmp-note' }, 'Loading compendium...')); return; }
+    if (this.loading) { this.element.append(loadingNote(sharedText('compendium.loading'), { delayed: true, centered: true })); return; }
     if (!this.index?.length) {
       this.element.append(el('p', { class: `${this.error ? 'error' : 'muted'} cmp-note` }, this.error || 'The DM has no compendium data configured.'));
       return;
@@ -254,7 +278,11 @@ export class CompendiumPanel {
   private renderMain(main: HTMLElement): void {
     if (this.error) main.append(el('p', { class: 'error cmp-note' }, this.error));
     const file = this.files.get(this.category);
-    if (!file) return;
+    if (!file) {
+      const label = this.index?.find(item => item.category === this.category)?.label ?? this.category;
+      if (!this.error) main.append(loadingNote(sharedText('compendium.loadingCategory', { category: label }), { delayed: true, centered: true }));
+      return;
+    }
     const layout = layoutFor(this.category, file.entries);
     const values = this.filterValues.get(this.category) ?? new Map<string, string>();
     this.filterValues.set(this.category, values);
@@ -323,7 +351,7 @@ export class CompendiumPanel {
     if (addable) {
       const label = ADDABLE[this.category];
       const add = iconButton('add', `${label}: ${e.name}`, () => {
-        void this.addEntry(e).catch((error: Error) => this.host.toast(error.message));
+        void this.addEntry(e, add).catch((error: Error) => this.host.toast(error.message));
       });
       add.classList.add('cmp-add-icon');
       add.addEventListener('click', ev => ev.stopPropagation());
@@ -349,10 +377,12 @@ export class CompendiumPanel {
     body.append(row);
   }
 
-  private async addEntry(e: CompendiumEntry): Promise<void> {
+  /** Adds the entry to the picked character's sheet; `control` shows that it is busy while the sheet loads and saves. */
+  private async addEntry(e: CompendiumEntry, control: HTMLButtonElement): Promise<void> {
+    const category = this.category;
     const actor = await pickActor(this.host.actors(), `Add ${e.name} to`, 'Add');
     if (!actor) return;
-    const where = await this.host.add(actor.id, this.category, e);
+    const where = await whileBusy(control, async () => this.host.add(actor.id, category, e));
     this.host.toast(where ? `${e.name} added to ${where}.` : 'This entry cannot be added to a sheet.');
   }
 

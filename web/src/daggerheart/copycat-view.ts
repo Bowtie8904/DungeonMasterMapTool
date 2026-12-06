@@ -1,30 +1,35 @@
-import { el, openDialog } from '../core/dom';
+import { el, loadingNote, openDialog } from '../core/dom';
 import type { CharacterSheet } from './data';
 import { copycatCost, fetchCopycatCandidates, type CopycatCandidate } from './copycat';
 import { rich } from './rich';
 import { sharedText } from './text-catalog';
-import type { ChoiceOption } from '../core/choice';
+import type { ChoiceControl, ChoiceOption } from '../core/choice';
 import { gameChoice } from './game-choice';
 import { cardSections, cardSubtitle, cardText } from './card-sections';
 
 /** The card the player picks for a `borrowCard` step, from the host's list of other characters' cards of level `maxLevel` or lower. */
 export async function pickCopycatCard(c: CharacterSheet, actorId: string, maxLevel: number): Promise<CopycatCandidate | undefined> {
-  const candidates = await fetchCopycatCandidates(actorId, maxLevel);
   let picked: CopycatCandidate | undefined;
-  await chooseCopycatCard(c, candidates, async candidate => { picked = candidate; });
+  await chooseCopycatCard(c, fetchCopycatCandidates(actorId, maxLevel), async candidate => { picked = candidate; });
   return picked;
 }
 
 /**
  * The Copycat dialog: the candidates as a searchable card picker (an unaffordable card is greyed with the Hope it needs) and the
  * copy button, which names the chosen card's cost and runs `submit`; a failed submit keeps the dialog open with its message.
+ * Given a pending list, the dialog opens at once with a loading note and fills in when the list arrives (a failed download
+ * shows its message, and the player cancels).
  */
-export function chooseCopycatCard(c: CharacterSheet, candidates: CopycatCandidate[], submit: (candidate: CopycatCandidate) => Promise<void>): Promise<void> {
+export function chooseCopycatCard(c: CharacterSheet, pending: CopycatCandidate[] | Promise<CopycatCandidate[]>,
+  submit: (candidate: CopycatCandidate) => Promise<void>): Promise<void> {
   return new Promise(resolve => {
     const error = el('div', { class: 'error', role: 'alert' });
     const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
     const go = el('button', { type: 'button', class: 'primary' });
+    const content = el('div', {}, loadingNote(sharedText('copycat.loading'), { delayed: true }));
     let busy = false;
+    let picker: ChoiceControl | undefined;
+    let candidates: CopycatCandidate[] = [];
     const options = (): ChoiceOption[] => candidates.map((candidate, index) => {
       const card = candidate.card;
       const cost = copycatCost(card.level);
@@ -33,16 +38,14 @@ export function chooseCopycatCard(c: CharacterSheet, candidates: CopycatCandidat
         keywords: `${card.domain} ${card.type} ${card.level} ${candidate.actorName} ${(card.spells ?? []).map(spell => `${spell.name} ${spell.text}`).join(' ')}`,
         ...cost > c.hope.on && { disabled: sharedText('copycat.requires', { cost, hope: c.hope.on }) } };
     });
-    const chosen = () => picker.value === '' ? undefined : candidates[Number(picker.value)];
+    const chosen = () => !picker || picker.value === '' ? undefined : candidates[Number(picker.value)];
     const paint = () => {
       const candidate = chosen();
       const cost = candidate ? copycatCost(candidate.card.level) : 0;
       go.textContent = sharedText('copycat.copy', { cost });
       go.disabled = busy || !candidate || cost > c.hope.on;
-      picker.disabled = busy;
+      if (picker) picker.disabled = busy;
     };
-    const picker = gameChoice({ label: sharedText('copycat.title'), options: options(), presentation: 'cards', search: true, class: 'dh-copycat-list',
-      searchLabel: sharedText('copycat.searchPlaceholder'), noMatch: sharedText('copycat.noMatch'), onChange: () => { error.textContent = ''; paint(); } });
     go.addEventListener('click', async () => {
       const candidate = chosen();
       if (busy || !candidate || copycatCost(candidate.card.level) > c.hope.on) { paint(); return; }
@@ -54,9 +57,23 @@ export function chooseCopycatCard(c: CharacterSheet, candidates: CopycatCandidat
     cancel.addEventListener('click', () => dialog.close());
     paint();
     const dialog = openDialog({ class: 'dh dh-rolldlg dh-copycat-dialog', wide: true, ariaLabel: sharedText('copycat.ariaLabel'), heading: 'h4',
-      title: sharedText('copycat.title'), body: [el('p', { class: 'muted' }, sharedText('copycat.text')),
-        candidates.length ? picker.element : el('p', { class: 'muted' }, sharedText('copycat.none')), error],
+      title: sharedText('copycat.title'), body: [el('p', { class: 'muted' }, sharedText('copycat.text')), content, error],
       actions: [cancel, go], cancel, primary: go, onClose: resolve });
-    if (candidates.length) picker.focus();
+    const fill = (list: CopycatCandidate[]) => {
+      if (!dialog.open) return;
+      candidates = list;
+      if (candidates.length) picker = gameChoice({ label: sharedText('copycat.title'), options: options(), presentation: 'cards', search: true,
+        class: 'dh-copycat-list', searchLabel: sharedText('copycat.searchPlaceholder'), noMatch: sharedText('copycat.noMatch'),
+        onChange: () => { error.textContent = ''; paint(); } });
+      content.replaceChildren(picker ? picker.element : el('p', { class: 'muted' }, sharedText('copycat.none')));
+      paint();
+      picker?.focus();
+    };
+    if (Array.isArray(pending)) fill(pending);
+    else pending.then(fill, (e: Error) => {
+      if (!dialog.open) return;
+      content.replaceChildren();
+      error.textContent = e.message;
+    });
   });
 }

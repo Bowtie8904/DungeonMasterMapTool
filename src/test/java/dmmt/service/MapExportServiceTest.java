@@ -28,7 +28,10 @@ class MapExportServiceTest {
                 first.getParent(), first, List.of());
         MapExportService exporter = new MapExportService(library);
         Path pack = temp.resolve("cave" + MapExportService.EXTENSION);
-        assertEquals(1, exporter.export(List.of(entry), pack));
+        List<String> reported = new java.util.ArrayList<>();
+        assertEquals(1, exporter.export(List.of(entry), pack,
+                (index, total, name) -> reported.add(index + "/" + total + " " + name)));
+        assertEquals(List.of("1/1 Cave"), reported);
 
         Path target = root.resolve("Imported");
         Files.createDirectories(target);

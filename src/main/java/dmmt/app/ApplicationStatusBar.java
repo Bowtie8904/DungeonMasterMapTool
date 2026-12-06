@@ -5,6 +5,7 @@ import dmmt.render.PerformanceMode;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.OverrunStyle;
+import javafx.scene.control.ProgressBar;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
@@ -24,6 +25,8 @@ final class ApplicationStatusBar {
     /** Shows the current activity; package-private for tests. */
     Label statusLabel;
     private Tooltip statusTooltip;
+    /** Progress of a long library operation (map pack export, batch import); hidden otherwise. */
+    final ProgressBar progressBar = new ProgressBar();
 
     ApplicationStatusBar(DungeonMasterMapToolApplication app) {
         this.app = app;
@@ -63,8 +66,11 @@ final class ApplicationStatusBar {
         app.extraApiControls.put("ui.performance", performanceToggle);
         app.extraApiControls.put("ui.diagnostics", diagnosticsToggle);
         app.extraApiControls.put("ui.settings", settingsButton);
+        progressBar.getStyleClass().add("status-progress");
+        progressBar.setFocusTraversable(false);
+        showProgress(Double.NaN);
         HBox statusBar = new HBox(app.sidebarToggle, performanceToggle, diagnosticsToggle, settingsButton, activityHeading,
-                statusLabel, app.playerControls.outputLabel);
+                statusLabel, progressBar, app.playerControls.outputLabel);
         HBox.setHgrow(statusLabel, Priority.ALWAYS);
         return statusBar;
     }
@@ -81,6 +87,17 @@ final class ApplicationStatusBar {
             app.status(on ? "Performance mode on." : "Performance mode off.");
         });
         return performanceToggle;
+    }
+
+    /**
+     * Shows {@code fraction} (0..1) in the progress bar next to the activity text; a negative value shows an
+     * indeterminate bar and NaN hides it.
+     */
+    void showProgress(double fraction) {
+        boolean visible = !Double.isNaN(fraction);
+        progressBar.setVisible(visible);
+        progressBar.setManaged(visible);
+        progressBar.setProgress(!visible ? 0 : fraction < 0 ? ProgressBar.INDETERMINATE_PROGRESS : Math.min(1.0, fraction));
     }
 
     /** Shows the text as the current activity, once the bar exists. */

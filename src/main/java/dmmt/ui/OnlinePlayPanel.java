@@ -114,6 +114,8 @@ public final class OnlinePlayPanel extends VBox {
     private Map<String, OnlineSessionServer.RosterEntry> rosterByPlayer = Map.of();
     private Campaign current;
     private boolean updating;
+    /** True while the catalogs are prepared off the JavaFX thread before the session starts. */
+    private boolean starting;
     private Consumer<String> campaignMemory;
     private Runnable campaignCloseHandler;
     private String rememberedCampaign = "";
@@ -481,7 +483,7 @@ public final class OnlinePlayPanel extends VBox {
             if (running) statusDot.getStyleClass().add(controller.paused() ? "busy" : "live");
             statusText.setText(statusLine(running));
             linkText.setText(running ? controller.inviteLink() : "");
-            start.setDisable(running || current == null);
+            start.setDisable(running || starting || current == null);
             stop.setDisable(!running);
             closeCampaign.setVisible(current != null);
             closeCampaign.setManaged(current != null);
@@ -769,14 +771,61 @@ public final class OnlinePlayPanel extends VBox {
         Clipboard.getSystemClipboard().setContent(content);
     }
 
+    /**
+     * Starts hosting {@code current}. The catalog folder is brought up to the shipped catalogs first on a worker thread (on a
+     * fresh install that copies every catalog file), with a progress dialog, so the window stays responsive; the server then
+     * starts on the JavaFX thread.
+     */
     private void startSession() {
-        if (current == null) return;
-        try {
-            controller.start(current);
-        } catch (IOException | RuntimeException ex) {
-            Dialogs.error(window(), "Could not start the online session", ex.getMessage());
-        }
+        if (current == null || starting || controller.running()) return;
+        Campaign selected = current;
+        starting = true;
         refresh();
+        RemoteBusyDialog busy = new RemoteBusyDialog(window());
+        Runnable finished = busy.begin("Starting the online session", "Preparing the Daggerheart catalogs...");
+        CatalogProgress progress = new CatalogProgress(busy);
+        Thread worker = new Thread(() -> {
+            try {
+                controller.prepareCatalogs(progress);
+            } catch (RuntimeException ex) {
+                LOG.warn("Could not prepare the catalogs before hosting", ex);
+            }
+            Platform.runLater(() -> {
+                finished.run();
+                starting = false;
+                try {
+                    if (current == selected) controller.start(selected);
+                } catch (IOException | RuntimeException ex) {
+                    Dialogs.error(window(), "Could not start the online session", ex.getMessage());
+                }
+                refresh();
+            });
+        }, "online-catalog-prepare");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    /** Forwards catalog update progress to the busy dialog, at most one pending JavaFX update at a time. */
+    private static final class CatalogProgress implements dmmt.online.ShippedCatalogs.Listener {
+        private final RemoteBusyDialog busy;
+        private final java.util.concurrent.atomic.AtomicLong latest = new java.util.concurrent.atomic.AtomicLong(-1);
+
+        CatalogProgress(RemoteBusyDialog busy) {
+            this.busy = busy;
+        }
+
+        @Override
+        public void progress(int done, int total) {
+            long packed = ((long) done << 32) | (total & 0xffffffffL);
+            if (latest.getAndSet(packed) != -1) return;
+            Platform.runLater(() -> {
+                long value = latest.getAndSet(-1);
+                int shownDone = (int) (value >>> 32);
+                int shownTotal = (int) value;
+                busy.progress(shownTotal <= 0 ? -1 : (double) shownDone / shownTotal,
+                        shownDone + " of " + shownTotal + " catalog files");
+            });
+        }
     }
 
     private static String systemOf(Campaign campaign) {

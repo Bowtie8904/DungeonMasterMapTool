@@ -7,6 +7,7 @@ import type { Polygon } from '../vision';
 import { applyWeatherConfig, flashStyle, lightningFlash, weatherKind } from '../weather';
 import { Camera, Viewport } from './camera';
 import { ImageCache } from './image-cache';
+import type { LoadProgress } from './load-progress';
 import { MapInput, MoveCommit } from './input';
 import { drawToolAnnotations } from './layers/annotations';
 import { doorVisible, drawDoorBadge } from './layers/doors';
@@ -128,6 +129,11 @@ export class MapView {
   private get glowCache(): LightingLayer['glowCache'] { return this.lighting.glowCache; }
   protected get sights(): MapVision['sights'] { return this.vision.sights; }
   protected get movingPolys(): MapVision['movingPolys'] { return this.vision.movingPolys; }
+
+  /** Counts the bytes of the map's image downloads in {@code progress} (the player page's map loading screen). */
+  trackImageLoads(progress: LoadProgress): void {
+    this.images.progress = progress;
+  }
 
   setTokenResources(show: boolean, values: Map<string, TokenResources>): void {
     this.showResources = show;

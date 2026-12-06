@@ -1,5 +1,6 @@
 import { bringToFront, makeDraggable, trackStacking } from './daggerheart/window';
-import { el } from './core/dom';
+import { el, loadingNote } from './core/dom';
+import { sharedText } from './daggerheart/text-catalog';
 import { closeButton } from './icons';
 import type { HandoutFile } from './protocol';
 import { isKey } from './keys';
@@ -90,11 +91,14 @@ export class HandoutsPanel {
     const bar = el('div', { class: 'dh-win-title' }, el('h2', {}, title),
       mk('\u2013', 'Minimise', () => win.classList.toggle('minimised')),
       closeButton(() => { win.remove(); this.windows.delete(id); }));
-    const image = el('img', { class: 'handout-image', src: handoutUrl(id), alt: title, draggable: false });
+    // The image stays hidden behind a spinner until it downloaded (a cached one shows at once, without the spinner).
+    const image = el('img', { class: 'handout-image hidden', src: handoutUrl(id), alt: title, draggable: false });
+    const loading = loadingNote(sharedText('handout.loading'), { delayed: true });
     image.addEventListener('dblclick', () => image.classList.toggle('actual'));
+    image.addEventListener('load', () => { loading.remove(); image.classList.remove('hidden'); });
     const failed = el('p', { class: 'muted hidden' }, 'This image is no longer available.');
-    image.addEventListener('error', () => { image.classList.add('hidden'); failed.classList.remove('hidden'); });
-    win.append(bar, el('div', { class: 'dh-win-body handout-body' }, image, failed));
+    image.addEventListener('error', () => { loading.remove(); image.classList.add('hidden'); failed.classList.remove('hidden'); });
+    win.append(bar, el('div', { class: 'dh-win-body handout-body' }, loading, image, failed));
     trackStacking(win);
     makeDraggable(win, bar);
     const offset = this.windows.size * 24;

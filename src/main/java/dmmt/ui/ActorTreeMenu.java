@@ -161,12 +161,16 @@ final class ActorTreeMenu {
         chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Images", "*.png", "*.jpg", "*.jpeg", "*.gif"));
         java.io.File file = chooser.showOpenDialog(dock.window());
         if (file == null) return;
-        try {
-            actor.setArtwork(dock.controller.store().storeArtwork(current.getId(), Files.readAllBytes(file.toPath())));
-            dock.persist();
-        } catch (IOException | RuntimeException ex) {
-            Dialogs.error(dock.window(), "Could not use this image", ex.getMessage());
-        }
+        var store = dock.controller.store();
+        // Decoding and downsizing a large image takes a while; the dock waits with a busy card instead of freezing.
+        BusyWork.run(dock.window(), "Actor artwork", "Preparing " + file.getName() + "...",
+                progress -> store.storeArtwork(current.getId(), Files.readAllBytes(file.toPath())),
+                hash -> {
+                    if (dock.campaigns.get() != current || !current.getActors().contains(actor)) return;
+                    actor.setArtwork(hash);
+                    dock.persist();
+                },
+                ex -> Dialogs.error(dock.window(), "Could not use this image", ex.getMessage()));
     }
 
     Function<String, String> folderNameProblem(String parent, String except) {

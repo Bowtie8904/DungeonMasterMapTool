@@ -60,6 +60,8 @@ public final class HandoutsPanel extends VBox {
     private CampaignHandouts handouts;
     private final Consumer<String> listener = id -> Platform.runLater(this::refresh);
     private CampaignHandouts.Listing listing = new CampaignHandouts.Listing(List.of(), List.of());
+    /** True while images are being added in the background. */
+    private boolean adding;
 
     public HandoutsPanel(Supplier<StackPane> desktop, Consumer<String> status) {
         this.desktop = desktop;
@@ -231,22 +233,61 @@ public final class HandoutsPanel extends VBox {
     }
 
     private void addFiles(List<File> files, String folder) {
-        for (File file : files) {
-            if (file.isDirectory()) continue;
-            attempt("Could not add " + file.getName(), () -> {
-                String name = file.getName();
-                int dot = name.lastIndexOf('.');
-                handouts.addImage(folder, dot > 0 ? name.substring(0, dot) : name, Files.readAllBytes(file.toPath()));
-                expanded.add(folder);
-            });
+        CampaignHandouts target = handouts;
+        if (target == null) return;
+        List<File> images = files.stream().filter(file -> !file.isDirectory()).toList();
+        if (images.isEmpty()) return;
+        if (adding) {
+            status.accept("Still adding handout images.");
+            return;
         }
+        adding = true;
+        // Expanded before the work so the refreshes it triggers already show the folder open.
+        expanded.add(folder);
+        int total = images.size();
+        BusyWork.run(window(), "Adding handouts",
+                total == 1 ? "Adding " + images.getFirst().getName() + "..." : "Adding " + total + " images...", progress -> {
+                    Map<File, RuntimeException> failures = new LinkedHashMap<>();
+                    for (int i = 0; i < total; i++) {
+                        File file = images.get(i);
+                        progress.step(i + 1, total, "Adding image " + (i + 1) + " of " + total + "...");
+                        try {
+                            target.addImage(folder, baseName(file.getName()), Files.readAllBytes(file.toPath()));
+                        } catch (IOException e) {
+                            failures.put(file, new IllegalArgumentException(e.getMessage(), e));
+                        } catch (IllegalArgumentException e) {
+                            failures.put(file, e);
+                        }
+                    }
+                    return failures;
+                }, failures -> {
+                    adding = false;
+                    failures.forEach((file, e) -> {
+                        LOG.warn("Could not add " + file.getName(), e);
+                        Dialogs.error(window(), "Could not add " + file.getName(), e.getMessage());
+                    });
+                }, e -> {
+                    adding = false;
+                    LOG.warn("Could not add handout images", e);
+                    Dialogs.error(window(), "Could not add the images", e.getMessage());
+                });
+    }
+
+    static String baseName(String fileName) {
+        int dot = fileName.lastIndexOf('.');
+        return dot > 0 ? fileName.substring(0, dot) : fileName;
     }
 
     private void pasteImage() {
-        if (handouts == null) return;
+        CampaignHandouts target = handouts;
+        if (target == null) return;
         Clipboard clipboard = Clipboard.getSystemClipboard();
         if (clipboard.hasFiles()) {
             addFiles(clipboard.getFiles(), selectedFolder());
+            return;
+        }
+        if (adding) {
+            status.accept("Still adding handout images.");
             return;
         }
         Image image = clipboard.getImage();
@@ -266,19 +307,37 @@ public final class HandoutsPanel extends VBox {
                         }
                     });
             if (name.isEmpty()) return;
-            handouts.addImage(folder, name.get(), png(image));
+            // The clipboard image is read here on the JavaFX thread; only the PNG encoding moves to the background.
+            Pixels pixels = Pixels.of(image);
+            adding = true;
             expanded.add(folder);
+            BusyWork.run(window(), "Adding handouts", "Adding the pasted image...",
+                    progress -> target.addImage(folder, name.get(), png(pixels)),
+                    entry -> adding = false,
+                    e -> {
+                        adding = false;
+                        LOG.warn("Could not paste the image", e);
+                        Dialogs.error(window(), "Could not paste the image", e.getMessage());
+                    });
         });
     }
 
-    static byte[] png(Image image) throws IOException {
-        int width = (int) image.getWidth();
-        int height = (int) image.getHeight();
-        if (width <= 0 || height <= 0) throw new IOException("The image is empty.");
-        int[] pixels = new int[width * height];
-        image.getPixelReader().getPixels(0, 0, width, height, PixelFormat.getIntArgbInstance(), pixels, 0, width);
-        BufferedImage buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        buffered.setRGB(0, 0, width, height, pixels, 0, width);
+    /** ARGB pixels copied from a JavaFX image, so they can be encoded off the JavaFX thread. */
+    record Pixels(int width, int height, int[] argb) {
+        static Pixels of(Image image) throws IOException {
+            int width = (int) image.getWidth();
+            int height = (int) image.getHeight();
+            if (width <= 0 || height <= 0) throw new IOException("The image is empty.");
+            int[] argb = new int[width * height];
+            image.getPixelReader().getPixels(0, 0, width, height, PixelFormat.getIntArgbInstance(), argb, 0, width);
+            return new Pixels(width, height, argb);
+        }
+    }
+
+    static byte[] png(Pixels pixels) throws IOException {
+        if (pixels.width() <= 0 || pixels.height() <= 0) throw new IOException("The image is empty.");
+        BufferedImage buffered = new BufferedImage(pixels.width(), pixels.height(), BufferedImage.TYPE_INT_ARGB);
+        buffered.setRGB(0, 0, pixels.width(), pixels.height(), pixels.argb(), 0, pixels.width());
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         if (!ImageIO.write(buffered, "png", out)) throw new IOException("The image could not be converted.");
         return out.toByteArray();

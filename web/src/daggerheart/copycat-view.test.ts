@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { chooseCopycatCard } from './copycat-view';
 import { emptyCharacter, type DomainCard } from './data';
 import { sharedText } from './text-catalog';
-import { installFakeDom, openDialog, type FakeElement } from '../test-support/fake-dom';
+import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
 import { choiceButtons, findChoice, pickChoice } from '../test-support/choice';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -72,4 +72,28 @@ it('disables unaffordable copies and leaves Hope untouched when submission fails
   await dialog.buttons(sharedText('dialog.cancel'))[0].click();
   await closed;
   expect(c.hope.on).toBe(2);
+});
+
+it('opens at once with a loading note while the cards download, then shows them or the download error', async () => {
+  const { body } = installFakeDom();
+  const c = emptyCharacter('Caster');
+  let deliver!: (list: Array<{ actorId: string; actorName: string; card: DomainCard }>) => void;
+  const closed = chooseCopycatCard(c, new Promise(resolve => { deliver = resolve; }), vi.fn(async () => {}));
+  const dialog = openDialog(body)!;
+  expect(dialog.querySelector('.loading-note')!.text()).toBe(sharedText('copycat.loading'));
+  expect(findChoice(dialog, sharedText('copycat.title'))).toBeUndefined();
+  deliver([{ actorId: 'other', actorName: 'Other', card: card('One', 1) }]);
+  await settle();
+  expect(dialog.querySelector('.loading-note')).toBeNull();
+  expect(choiceButtons(findChoice(dialog, sharedText('copycat.title'))!)).toHaveLength(1);
+  await dialog.buttons(sharedText('dialog.cancel'))[0].click();
+  await closed;
+
+  const failed = chooseCopycatCard(c, Promise.reject(new Error('Host unreachable.')), vi.fn(async () => {}));
+  const second = openDialog(body)!;
+  await settle();
+  expect(second.querySelector('.loading-note')).toBeNull();
+  expect(second.text()).toContain('Host unreachable.');
+  await second.buttons(sharedText('dialog.cancel'))[0].click();
+  await failed;
 });

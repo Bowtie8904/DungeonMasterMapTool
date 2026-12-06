@@ -1,4 +1,4 @@
-import { el, openDialog } from '../core/dom';
+import { el, loadingNote, openDialog } from '../core/dom';
 import { CompendiumEntry, fetchCompendiumCategory } from './compendium';
 import { ancestryFeatureChoices } from './rules';
 import { rich } from './rich';
@@ -28,10 +28,16 @@ export function ancestryPicker(entries: CompendiumEntry[], choice: AncestryChoic
     choiceField(sharedText('ancestryChoice.featureLabel'), feature));
 }
 
-export async function chooseAncestryFeature(host: HTMLElement, ancestry: string, allowAncestry: boolean, currentFeature?: string): Promise<{ choice: AncestryChoice; entries: CompendiumEntry[] } | null> {
-  const { entries } = await fetchCompendiumCategory('ancestries');
+/**
+ * The ancestry feature dialog of a downtime move. It opens at once with a loading note and shows the pickers once the
+ * ancestries arrived; a failed download shows its message, and the player cancels.
+ */
+export function chooseAncestryFeature(host: HTMLElement, ancestry: string, allowAncestry: boolean, currentFeature?: string): Promise<{ choice: AncestryChoice; entries: CompendiumEntry[] } | null> {
   return new Promise((resolve) => {
     const choice = { ancestry: allowAncestry ? '' : ancestry, feature: '' };
+    let entries: CompendiumEntry[] = [];
+    const content = el('div', { class: 'dh-roll-options' }, loadingNote(sharedText('ancestryChoice.loading'), { delayed: true }));
+    const error = el('div', { class: 'error', role: 'alert' });
     const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
     const go = el('button', { type: 'button', class: 'primary' }, sharedText('ancestryChoice.choose'));
     go.disabled = true;
@@ -43,7 +49,15 @@ export async function chooseAncestryFeature(host: HTMLElement, ancestry: string,
     });
     const dialog = openDialog({ class: 'dh dh-rolldlg dh-option-rolldlg', wide: true, owner: host.ownerDocument, heading: 'h4',
       title: sharedText(allowAncestry ? 'ancestryChoice.title.changeShape' : 'ancestryChoice.title.skinDeep'),
-      body: [el('div', { class: 'dh-roll-options' }, ancestryPicker(entries, choice, () => { go.disabled = !choice.feature; }, allowAncestry, allowAncestry ? undefined : currentFeature))],
-      actions: [cancel, go], cancel, primary: go, onClose: () => resolve(null) });
+      body: [content, error], actions: [cancel, go], cancel, primary: go, onClose: () => resolve(null) });
+    fetchCompendiumCategory('ancestries').then((file) => {
+      if (!dialog.open) return;
+      entries = file.entries;
+      content.replaceChildren(ancestryPicker(entries, choice, () => { go.disabled = !choice.feature; }, allowAncestry, allowAncestry ? undefined : currentFeature));
+    }, (e: Error) => {
+      if (!dialog.open) return;
+      content.replaceChildren();
+      error.textContent = e.message;
+    });
   });
 }

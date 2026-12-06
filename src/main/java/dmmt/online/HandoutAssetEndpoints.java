@@ -290,6 +290,8 @@ final class HandoutAssetEndpoints extends SessionService {
         long size = Files.size(asset.file());
         long[] range = parseRange(ctx.header("Range"), size);
         if (range == null) {
+            // The size lets the player page show how many megabytes of a map are still to come.
+            ctx.header("Content-Length", String.valueOf(size));
             ctx.result(Files.newInputStream(asset.file()));
             return;
         }

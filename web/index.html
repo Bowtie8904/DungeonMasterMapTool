@@ -4,9 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Dungeon Master Map Tool - Online Play</title>
+    <style>
+      /* Shown until the page's script replaces #app, so a slow connection does not stare at a blank page. */
+      html, body { margin: 0; height: 100%; background: #0f1216; }
+      .boot-spinner { position: fixed; top: 50%; left: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; border: 3px solid #2a313b; border-top-color: #4fc3f7; border-radius: 50%; animation: boot-spin 0.9s linear infinite; }
+      @keyframes boot-spin { to { transform: rotate(360deg); } }
+    </style>
   </head>
   <body>
-    <div id="app"></div>
+    <div id="app"><div class="boot-spinner" role="status" aria-label="Loading"></div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

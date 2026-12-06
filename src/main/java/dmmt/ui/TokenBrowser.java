@@ -470,13 +470,25 @@ public final class TokenBrowser extends VBox
                 }
                 return;
             }
-            javafx.scene.image.Image image = fromFile ? TokenEditor.chooseImage(window())
-                                                      : fromClipboard ? Clipboard.getSystemClipboard().getImage() : null;
-            if (fromFile && image == null)
+            TokenDefinition token = TokenDefinition.builder().id(UUID.randomUUID().toString()).name("New token").build();
+            if (fromFile)
+            {
+                java.io.File file = TokenEditor.chooseImageFile(window());
+                if (file == null)
+                    return;
+                // Decoding a large image takes a while; the browser waits with a busy card instead of freezing.
+                BusyWork.run(window(), "Token image", "Reading " + file.getName() + "...",
+                        progress -> TokenEditor.readImage(file),
+                        image -> TokenEditor.show(window(), token, image).ifPresent(result -> save(result, folder, context)),
+                        error -> {
+                            LOG.warn("Token operation failed", error);
+                            Dialogs.error(window(), "Token operation failed", message(error));
+                        });
                 return;
+            }
+            javafx.scene.image.Image image = fromClipboard ? Clipboard.getSystemClipboard().getImage() : null;
             if (fromClipboard && image == null)
                 throw new IOException("The clipboard does not contain an image.");
-            TokenDefinition token = TokenDefinition.builder().id(UUID.randomUUID().toString()).name("New token").build();
             TokenEditor.show(window(), token, image).ifPresent(result -> save(result, folder, context));
         });
     }
@@ -495,34 +507,28 @@ public final class TokenBrowser extends VBox
                 editImportedAdversary(token, folder, context);
                 return;
             }
-            CompletableFuture.supplyAsync(() -> {
-                try
-                {
-                    return DaggerheartAdversaryClipboard.downloadLocalImage(imported.imageUrl());
-                }
-                catch (InterruptedException error)
-                {
-                    Thread.currentThread().interrupt();
-                    throw new CompletionException(error);
-                }
-                catch (IOException | IllegalArgumentException error)
-                {
-                    throw new CompletionException(error);
-                }
-            }).whenCompleteAsync((reference, error) -> attempt(() -> {
-                requireContext(context);
-                if (error != null)
-                {
-                    LOG.warn("Could not import adversary artwork", error);
-                    Dialogs.error(window(), "Could not import adversary artwork",
-                            message(error) + "\nThe adversary can still be imported; choose an image in the token editor.");
-                }
-                else
-                    TokenArt.applySource(token, TokenArt.decode(reference), reference);
-                editImportedAdversary(token, folder, context);
-            }), Platform::runLater);
+            // The artwork download can take seconds; the browser shows a busy card and ignores input meanwhile.
+            BusyWork.run(window(), "Importing adversary", "Downloading the artwork for " + token.getName() + "...",
+                    progress -> {
+                        String reference = DaggerheartAdversaryClipboard.downloadLocalImage(imported.imageUrl());
+                        return new DownloadedArtwork(reference, TokenArt.decode(reference));
+                    },
+                    artwork -> attempt(() -> {
+                        requireContext(context);
+                        TokenArt.applySource(token, artwork.image(), artwork.reference());
+                        editImportedAdversary(token, folder, context);
+                    }),
+                    error -> attempt(() -> {
+                        requireContext(context);
+                        LOG.warn("Could not import adversary artwork", error);
+                        Dialogs.error(window(), "Could not import adversary artwork",
+                                message(error) + "\nThe adversary can still be imported; choose an image in the token editor.");
+                        editImportedAdversary(token, folder, context);
+                    }));
         });
     }
+
+    private record DownloadedArtwork(String reference, javafx.scene.image.Image image) { }
 
     private void editImportedAdversary(TokenDefinition token, String folder, EditContext context)
     {
