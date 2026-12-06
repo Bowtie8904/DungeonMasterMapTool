@@ -186,6 +186,28 @@ describe('v2 roll rows', () => {
       ['muted', `When it matters. ${usesLeft(0, 2)}`], ['error', noUsesLeftText('session')]]);
   });
 
+  it('shows an inline choice compactly: a pill toggle for up to three options, a select for more, the prompt as its name', async () => {
+    installFakeDom();
+    const { c, ctx, sources } = setup();
+    const [boost] = await rollOptionViews(ctx, sources, event(), { actor: ctx.actor }, () => ({ actor: c.name }));
+    const traits = (ids: string[]) => ids.map((id, i) => ({ id, label: id, detail: i - 1 }));
+    const changes: boolean[] = [];
+    const few = rollOptionRow({ ...boost, choices: [{ binding: 'trait', label: 'Damage bonus trait', ariaLabel: 'Damage bonus trait',
+      value: 'Agility', options: traits(['Finesse', 'Agility']) }] }, (_checked, control) => changes.push(control));
+    const fewRow = few.row as unknown as FakeElement;
+    expect(fewRow.querySelectorAll('.choice-caption')).toHaveLength(0);
+    const toggle = fewRow.querySelector('.choice-seg')!;
+    expect(toggle.getAttribute('aria-label')).toBe('Damage bonus trait');
+    expect(chosenLabels(fewRow.querySelector('.choice')!)).toEqual(['Agility +0']);
+    await pickChoice(fewRow.querySelector('.choice')!, 'Finesse -1');
+    expect([few.choices.get('trait')!.value, changes]).toEqual(['Finesse', [true]]);
+    const many = rollOptionRow({ ...boost, choices: [{ binding: 'trait', label: 'Weapon trait', ariaLabel: 'Weapon trait',
+      value: 'Agility', options: traits(['Agility', 'Strength', 'Finesse', 'Instinct']) }] }).row as unknown as FakeElement;
+    const select = many.querySelector('.dh-roll-option-control select')!;
+    expect([select.getAttribute('aria-label'), many.querySelectorAll('.choice-seg').length]).toEqual(['Weapon trait', 0]);
+    expect(chosenLabels(many.querySelector('.choice')!)).toEqual(['Agility -1']);
+  });
+
   it('renders after-roll triggers as section-styled buttons with costs', async () => {
     installFakeDom();
     const { c, ctx, sources } = setup();

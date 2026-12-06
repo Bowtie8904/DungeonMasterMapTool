@@ -11,8 +11,8 @@ import { collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type
 import { commitRun, emptyBeforeRollFold, foldBeforeRoll, needsCommit, passiveDamagePools, passiveDamageTypeChoice, rollModifierParts, rollModifierValues, outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollVotes, ruleCost, ruleRollTitle, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView, type RollVotes, type SurfaceLabels, type CommitRequest, type CommitRun } from '../automation/surfaces';
 import { type Rule, type Step } from '../../automation/schema';
 import { NESTED_OPTION_TABLE } from '../../automation/validate';
-import { inlineMessage, rollOptionRow } from '../automation/widgets';
-import { choiceField, type ChoiceControl } from '../../core/choice';
+import { inlineMessage, ROLL_TOGGLE_MAX, rollOptionRow } from '../automation/widgets';
+import type { ChoiceControl } from '../../core/choice';
 import { gameChoice } from '../game-choice';
 import { ruleText } from '../../automation/required-texts';
 import { sharedText } from '../text-catalog';
@@ -264,8 +264,9 @@ export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, 
           listeners.forEach(listener => listener(advantage));
         });
         const maximize = event.roll.kind === 'damage' && input.weapon && outgoingDamageSettings(view.rule, '')?.maximizeDie
-          ? gameChoice({ label: sharedText('v2sheet.maximizeAria'), options: [], onChange: () => listeners.forEach(listener => listener(false)) }) : undefined;
-        if (maximize) option.row.append(choiceField(sharedText('v2sheet.maximizeLabel'), maximize, 'dh-roll-option-control'));
+          ? gameChoice({ label: sharedText('v2sheet.maximizeAria'), options: [], toggleMax: ROLL_TOGGLE_MAX, class: 'choice-compact',
+            onChange: () => listeners.forEach(listener => listener(false)) }) : undefined;
+        if (maximize) option.row.append(el('div', { class: 'dh-roll-option-control' }, maximize.element));
         rows.push({ view, rank: index(view.source), input: option.input, amount: option.amount, choices: option.choices, ...maximize && { maximize } });
         element.append(option.row);
       }

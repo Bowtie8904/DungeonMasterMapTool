@@ -205,6 +205,9 @@ export function optionRowText(view: RollRuleView): string {
 }
 
 /** Roll-dialog option row with a checkbox; returns the row and its input. */
+/** The most options a roll option's inline choice shows as a pill toggle; more become a compact select. */
+export const ROLL_TOGGLE_MAX = 3;
+
 export function rollOptionRow(view: RollRuleView, onChange?: (checked: boolean, controlChanged: boolean) => void):
   { row: HTMLElement; input: HTMLInputElement; amount?: HTMLInputElement; choices: Map<string, ChoiceControl> } {
   const input = el('input', { type: 'checkbox', checked: view.checked, disabled: view.disabled });
@@ -216,11 +219,14 @@ export function rollOptionRow(view: RollRuleView, onChange?: (checked: boolean, 
   const amount = view.amount && stepper({ value: view.amount.value, min: view.amount.min, max: view.amount.max, label: view.amount.label,
     onChange: () => onChange?.(input.checked, true) });
   const choices = new Map<string, ChoiceControl>();
+  // An inline choice sits in the control column without a caption (its prompt is the accessible name): up to
+  // ROLL_TOGGLE_MAX options as a small pill toggle, more as a compact select.
   const controls = (view.choices ?? []).map(control => {
     const picker = gameChoice({ label: control.ariaLabel, value: [control.value], onChange: () => onChange?.(input.checked, true),
-      options: control.options.map(option => ({ id: option.id, label: `${option.label}${option.detail === undefined ? '' : ` (${signed(option.detail)})`}` })) });
+      toggleMax: ROLL_TOGGLE_MAX, class: 'choice-compact',
+      options: control.options.map(option => ({ id: option.id, label: `${option.label}${option.detail === undefined ? '' : ` ${signed(option.detail)}`}` })) });
     choices.set(control.binding, picker);
-    return choiceField(control.label, picker, 'dh-roll-option-control');
+    return el('div', { class: 'dh-roll-option-control' }, picker.element);
   });
   return { row: el('div', { class: 'dh-roll-option-row' }, choice,
     ...amount ? [el('div', { class: 'dh-roll-option-control' }, el('span', {}, view.amount!.label), amount.element)] : [], ...controls), input,

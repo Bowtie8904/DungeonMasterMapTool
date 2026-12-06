@@ -33,6 +33,13 @@ describe('choice presentation', () => {
     expect(choicePresentation(plain('A label much longer than a segment'))).toBe('cards');
   });
 
+  it('with toggleMax uses segmented buttons up to that many options and a select beyond, also after new options', () => {
+    const picker = choice({ label: 'Die', toggleMax: 3, options: plain('A', 'B', 'C') });
+    expect(picker.presentation).toBe('segmented');
+    picker.setOptions(plain('A', 'B', 'C', 'D'));
+    expect(picker.presentation).toBe('select');
+  });
+
   it('renders each presentation with its roles and states', () => {
     const seg = choice({ label: 'Trait', options: plain('Agility', 'Strength'), value: ['strength'] });
     expect(node(seg).querySelector('.choice-seg')!.getAttribute('role')).toBe('group');

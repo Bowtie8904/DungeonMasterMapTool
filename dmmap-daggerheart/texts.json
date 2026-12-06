@@ -1200,7 +1200,6 @@
   "v2sheet.error.refundSource": "Experience refund source is no longer available",
   "v2sheet.helpNotHere": "Help an Ally is not available here.",
   "v2sheet.maximizeAria": "Damage die to maximize",
-  "v2sheet.maximizeLabel": "Damage die",
   "v2sheet.maximizeOption": "Die {number} (d{sides})",
   "v2sheet.notApplied": "{label} was not applied.",
   "v2sheet.prefixPaid": "Its costs up to the roll were already paid and the roll was posted.",

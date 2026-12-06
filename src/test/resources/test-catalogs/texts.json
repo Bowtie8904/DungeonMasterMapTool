@@ -1296,7 +1296,6 @@
   "v2sheet.error.refundSource": "v2sheet.error.refundSource",
   "v2sheet.helpNotHere": "v2sheet.helpNotHere",
   "v2sheet.maximizeAria": "v2sheet.maximizeAria",
-  "v2sheet.maximizeLabel": "v2sheet.maximizeLabel",
   "v2sheet.maximizeOption": "v2sheet.maximizeOption {number} {sides}",
   "v2sheet.notApplied": "v2sheet.notApplied {label}",
   "v2sheet.prefixPaid": "v2sheet.prefixPaid",

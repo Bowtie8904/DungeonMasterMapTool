@@ -57,9 +57,9 @@ async function play(c: Sheet, how: Play) {
   const dialog = body.querySelector('dialog.dh-roll-dialog')!;
   const rows = dialog.querySelectorAll('div.dh-roll-option-row');
   for (const [name, trait] of Object.entries(how.choices)) {
-    // The inline trait choice is the shared picker; an option's label may carry its value ("Finesse (+2)").
+    // The inline trait choice is the shared picker; an option's label may carry its value ("Finesse +2").
     const picker = rows.find(row => row.text().includes(name))!.querySelector('.choice')!;
-    await pickChoice(picker, optionLabels(picker).find(label => label === trait || label.startsWith(`${trait} (`))!);
+    await pickChoice(picker, optionLabels(picker).find(label => label === trait || label.startsWith(`${trait} `))!);
   }
   if (how.experience) {
     await dialog.querySelector('button.dh-exp-add')!.click();
@@ -69,7 +69,7 @@ async function play(c: Sheet, how: Play) {
   await settle();
   const preview = dialog.querySelectorAll('div.muted').map(node => node.text()).find(text => text.includes(sharedText('rollDialog.preview.modifier', { modifier: '' }).trim()));
   // Rows are compared as a set, whatever their source order.
-  const chosen = (row: FakeElement) => { const picker = row.querySelector('.choice'); return picker ? chosenLabels(picker)[0]?.split(' (')[0] : undefined; };
+  const chosen = (row: FakeElement) => { const picker = row.querySelector('.choice'); return picker ? chosenLabels(picker)[0]?.split(' ')[0] : undefined; };
   const defaults = rows.map(row => `${row.text().split(' - ')[0]}=${chosen(row)}`).sort();
   vi.spyOn(Math, 'random').mockReturnValue(0);
   await dialog.buttons(sharedText('rollDialog.go'))[0].click();

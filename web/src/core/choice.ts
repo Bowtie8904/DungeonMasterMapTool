@@ -58,6 +58,8 @@ export interface ChoiceConfig {
   counter?: (count: number, max: number) => string;
   /** The presentation; picked from the options when unset. */
   presentation?: ChoicePresentation;
+  /** For a single choice without `presentation`: segmented buttons for at most this many options, else a select. */
+  toggleMax?: number;
   /** Whether a card grid or portrait list has a search box; by default when it lists more than {@link SEARCH_FROM} - 1 options. */
   search?: boolean;
   /** The search box's placeholder and accessible name. */
@@ -247,7 +249,8 @@ export function choice(config: ChoiceConfig): ChoiceControl {
   };
 
   function build(): void {
-    presentation = config.presentation ?? choicePresentation(options, max);
+    presentation = config.presentation ?? (config.toggleMax !== undefined && single
+      ? options.length <= config.toggleMax ? 'segmented' : 'select' : choicePresentation(options, max));
     if (presentation === 'select' && !single) presentation = 'cards';
     items = [];
     tools = [];

@@ -376,8 +376,15 @@ dialog.modal.dh-restdlg, dialog.modal.dh-sorcerer-dialog { width: 560px; }
 .dh-roll-option-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 8px 0; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel2); }
 .dh-rolldlg .dh-roll-option-row > .dh-roll-option { min-width: 0; margin: 0; }
 .dh-rolldlg .dh-roll-option-control { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 128px; text-align: right; font-size: 11px; overflow-wrap: anywhere; }
-/* A roll option's inline picker (core/choice.ts) spans the row below the option's text. */
-.dh-rolldlg .dh-roll-option-row > .choice-field { grid-column: 1 / -1; font-size: 12px; }
+/* A roll option's inline choice (widgets.ts rollOptionRow) in the control column: a small pill toggle or a compact select. */
+.dh-rolldlg .choice-compact { gap: 0; }
+.dh-rolldlg .choice-compact > .choice-seg { flex-wrap: nowrap; gap: 0; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.dh-rolldlg .choice-compact > .choice-seg > button { padding: 2px 9px; border: 0; border-radius: 0; background: transparent; color: var(--muted); font-size: 11px; font-weight: 400; line-height: 18px; white-space: nowrap; }
+.dh-rolldlg .choice-compact > .choice-seg > button + button { border-left: 1px solid var(--border); }
+.dh-rolldlg .choice-compact > .choice-seg > button:hover { color: var(--text); }
+.dh-rolldlg .choice-compact > .choice-seg > button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.dh-rolldlg .choice-compact > select { width: auto; max-width: 128px; min-width: 0; padding: 2px 4px; font-size: 12px; }
+.dh-rolldlg .dh-roll-option-control:has(> .choice-compact) { max-width: none; }
 .dh-rolldlg label.dh-roll-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .dh-rolldlg .dh-roll-field select { width: 100%; min-width: 0; justify-self: end; }
 /* The Experiences row (sheet/experience-picker.ts): label, chosen Experiences as chips with the Add button, and their cost. */

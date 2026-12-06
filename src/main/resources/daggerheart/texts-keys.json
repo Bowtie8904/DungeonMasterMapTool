@@ -1255,7 +1255,6 @@
     "v2sheet.error.refundSource": {"kind": "template", "placeholders": []},
     "v2sheet.helpNotHere": {"kind": "template", "placeholders": []},
     "v2sheet.maximizeAria": {"kind": "template", "placeholders": []},
-    "v2sheet.maximizeLabel": {"kind": "template", "placeholders": []},
     "v2sheet.maximizeOption": {"kind": "template", "placeholders": ["number", "sides"]},
     "v2sheet.notApplied": {"kind": "template", "placeholders": ["label"]},
     "v2sheet.prefixPaid": {"kind": "template", "placeholders": []},
