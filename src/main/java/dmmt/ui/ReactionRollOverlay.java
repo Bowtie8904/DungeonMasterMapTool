@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The DM's live Reaction Roll window at the top centre of the map while a campaign is hosted: the hidden Difficulty, each recorded
+ * The DM's live Reaction Roll window below the countdowns at the top right of the map while a campaign is hosted: the hidden Difficulty, each recorded
  * roll's total and result with buttons to set it, and an End button ({@link ReactionRollPanelModel}). Hidden while no reaction roll
  * is open.
  */

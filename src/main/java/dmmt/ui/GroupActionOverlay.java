@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The DM's live Group Action Roll window at the top centre of the map while a campaign is hosted: the hidden Difficulty, the
+ * The DM's live Group Action Roll window below the countdowns at the top right of the map while a campaign is hosted: the hidden Difficulty, the
  * leader, each supporter's roll total and result with buttons to set it, the lead roll's bonus and an End button
  * ({@link GroupActionPanelModel}). Hidden while no group action runs.
  */

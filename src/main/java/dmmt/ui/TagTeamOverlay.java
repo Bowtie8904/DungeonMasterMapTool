@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The DM's live Tag Team Roll window at the top centre of the map while a campaign is hosted: the same information the players'
+ * The DM's live Tag Team Roll window below the countdowns at the top right of the map while a campaign is hosted: the same information the players'
  * Tag Team Roll panel shows (web/src/app/tag-team-overlay.ts), read-only, one card per running Tag Team Roll ({@link TagTeamPanelModel}).
  * Hidden while no Tag Team Roll runs.
  */

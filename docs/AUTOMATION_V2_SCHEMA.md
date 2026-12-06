@@ -1968,7 +1968,7 @@ whose Hope the finish granted). A finish without linked damage and `end` post no
 
 **State.** The Tag Team Rolls are campaign state (`Campaign.tagTeams`), saved with the sheet changes and chat messages of an action in
 one store transaction (`CampaignStore.saveSheetsAndTagTeams`, the `$tagTeams` journal entry), published as the map state key
-`tagTeams` and shown read-only to the DM at the top centre of the map (`Host.tagTeamsChanged`, `dmmt.ui.TagTeamOverlay`). A new
+`tagTeams` and shown read-only to the DM below the countdowns at the top right of the map (`Host.tagTeamsChanged`, `dmmt.ui.TagTeamOverlay`). A new
 session and the end of a scene clear them (no refund; the effects last until the end of the scene).
 
 ### Group Action Rolls

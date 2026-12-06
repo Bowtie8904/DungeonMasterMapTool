@@ -1,4 +1,4 @@
-// The Group Action Roll panel on the map: the running group action (map state `groupActions`) at the top centre, above the Tag
+// The Group Action Roll panel on the map: the running group action (map state `groupActions`) below the countdowns, above the Tag
 // Team Rolls. Everyone sees the leader, each support roll (its label and total) with its result and the lead roll's current bonus,
 // never the Difficulty. The player's other characters get Support and, while nobody leads, Lead; the leader's player gets Roll lead
 // (the requested trait) and Step down.

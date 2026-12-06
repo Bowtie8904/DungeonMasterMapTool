@@ -1632,7 +1632,7 @@
     -fx-icon-color: #b79cf0;
 }
 
-/* DM-side live Tag Team Roll window, top centre of the map while a campaign is hosted (read-only). */
+/* DM-side live Tag Team Roll window, below the countdowns at the top right of the map while a campaign is hosted (read-only). */
 .tag-team-panel {
     -fx-background-color: rgba(23, 27, 33, 0.92);
     -fx-border-color: #2a313b;

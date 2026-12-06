@@ -170,7 +170,7 @@ chat and compendium pages, or a tool pop-out.
     the condition effects on sheets), `status-overlays` (roster, Fear, countdowns, pause banner), `effects-overlay`,
     `tag-team-overlay` (the running Tag Team Rolls and their participants' buttons), `group-action-overlay` (the running
     Group Action Roll: the leader and the support rolls, Support, Lead, and the leader's Roll lead and Step down),
-    `reaction-roll-overlay` (the open Reaction Roll: the recorded rolls and the roll button), all stacked in `.map-top-panels`;
+    `reaction-roll-overlay` (the open Reaction Roll: the recorded rolls and the roll button), all stacked in `.map-roll-panels` below the countdowns (`.map-right-column`);
   - sidebar: `sidebar` (section rail), `player-chat`, `actors-panel`, `settings-panel`;
   - sheets: `sheet-host` (loading, autosave and windows of the player's sheets, Quick Access);
   - `player-shortcuts` (keyboard shortcuts).

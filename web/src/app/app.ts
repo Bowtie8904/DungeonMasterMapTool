@@ -165,8 +165,9 @@ export class App {
       files: this.handouts.element, settings: this.settingsPanel.element });
     const left = this.tools.build(this.sheets.quickAccessButton, this.effects.element);
     const { overlays } = this;
-    this.stageEl.append(canvas, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear, overlays.countdowns,
-      el('div', { class: 'map-top-panels' }, this.reactionRolls.element, this.groupActions.element, this.tagTeams.element), right,
+    this.stageEl.append(canvas, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear,
+      el('div', { class: 'map-right-column' }, overlays.countdowns,
+        el('div', { class: 'map-roll-panels' }, this.reactionRolls.element, this.groupActions.element, this.tagTeams.element)), right,
       this.compendiumWindow.element, overlays.banner, this.toastEl, this.conditions.menu);
     root.replaceChildren(el('div', { class: 'app' }, this.stageEl, this.overlay));
     this.view = new MapView(canvas);

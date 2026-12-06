@@ -1,4 +1,4 @@
-// The Reaction Roll panel on the map: the open reaction roll the GM asked for (map state `reactionRolls`) at the top centre, above
+// The Reaction Roll panel on the map: the open reaction roll the GM asked for (map state `reactionRolls`) below the countdowns, above
 // the Group Action and Tag Team Rolls. Everyone sees each recorded roll (its label and total) with its result once judged, never
 // the Difficulty. The player's characters that have not rolled yet get the roll button, the same one the chat prompt offers.
 import { el } from '../core/dom';

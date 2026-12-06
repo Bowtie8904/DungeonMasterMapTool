@@ -312,20 +312,14 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         return center;
     }
 
-    /**
-     * The paused-online-play and unlocked-image-layer banners, which take no space while hidden, and below them the live Tag Team
-     * Roll window of online play.
-     */
+    /** The paused-online-play and unlocked-image-layer banners, which take no space while hidden. */
     private VBox createTopBanners() {
         HBox imageUnlockBanner = imageLayers.createImageUnlockBanner();
         onlinePausedBanner = onlinePlay.createOnlinePausedBanner();
         for (Region banner : List.of(onlinePausedBanner, imageUnlockBanner)) {
             banner.managedProperty().bind(banner.visibleProperty());
         }
-        tagTeamOverlay = new TagTeamOverlay();
-        groupActionOverlay = onlinePlay.createGroupActionOverlay();
-        reactionRollOverlay = onlinePlay.createReactionRollOverlay();
-        VBox topBanners = new VBox(6, onlinePausedBanner, imageUnlockBanner, reactionRollOverlay, groupActionOverlay, tagTeamOverlay);
+        VBox topBanners = new VBox(6, onlinePausedBanner, imageUnlockBanner);
         topBanners.setAlignment(Pos.TOP_CENTER);
         topBanners.setPickOnBounds(false);
         topBanners.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
@@ -334,7 +328,10 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         return topBanners;
     }
 
-    /** Fear, connected players and countdowns of online play; countdowns sit left of the DM controls. */
+    /**
+     * Fear, connected players and countdowns of online play; countdowns sit left of the DM controls, with the live Reaction Roll,
+     * Group Action Roll and Tag Team Roll windows below them.
+     */
     private void addOnlineOverlays(StackPane center, Region controlsRegion) {
         fearOverlay = new FearOverlay(delta -> {
             if (onlineController != null) onlineController.adjustFear(delta);
@@ -355,10 +352,17 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         countdownOverlay = new CountdownOverlay(onlinePlay::createCountdown,
                 (id, delta) -> onlinePlay.editCountdown(() -> onlineController.stepCountdown(id, delta)),
                 id -> onlinePlay.editCountdown(() -> onlineController.deleteCountdown(id)));
-        StackPane.setAlignment(countdownOverlay, Pos.TOP_RIGHT);
-        countdownOverlay.translateXProperty().bind(controlsRegion.widthProperty().add(20).negate());
-        StackPane.setMargin(countdownOverlay, new Insets(10, 0, 0, 0));
-        center.getChildren().add(countdownOverlay);
+        tagTeamOverlay = new TagTeamOverlay();
+        groupActionOverlay = onlinePlay.createGroupActionOverlay();
+        reactionRollOverlay = onlinePlay.createReactionRollOverlay();
+        VBox rightColumn = new VBox(8, countdownOverlay, reactionRollOverlay, groupActionOverlay, tagTeamOverlay);
+        rightColumn.setAlignment(Pos.TOP_RIGHT);
+        rightColumn.setPickOnBounds(false);
+        rightColumn.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        StackPane.setAlignment(rightColumn, Pos.TOP_RIGHT);
+        rightColumn.translateXProperty().bind(controlsRegion.widthProperty().add(20).negate());
+        StackPane.setMargin(rightColumn, new Insets(10, 0, 0, 0));
+        center.getChildren().add(rightColumn);
         dmControlVisibility.register("online.countdowns.add", countdownOverlay.addButton());
     }
 

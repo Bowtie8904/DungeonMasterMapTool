@@ -1,5 +1,5 @@
-// The Tag Team Roll panel on the map: every running Tag Team Roll (map state `tagTeams`) at the top centre, between the tool
-// rail and the countdowns. Everyone sees it; only the players of the participants get its buttons (cancel, pick, Gain Hope,
+// The Tag Team Roll panel on the map: every running Tag Team Roll (map state `tagTeams`) below the countdowns and the
+// other roll panels. Everyone sees it; only the players of the participants get its buttons (cancel, pick, Gain Hope,
 // damage, No damage and finish), which go to the host (`POST /api/tag-team`). The host links the rolls and damage rolls; the
 // panel's damage buttons run what the damaging roll's chat card runs (its weapon damage and its after-roll damage actions).
 import { tagTeamAction, type TagTeamRequest } from '../api';
