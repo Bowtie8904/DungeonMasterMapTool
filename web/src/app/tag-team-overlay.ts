@@ -1,17 +1,18 @@
-// The Tag Team panel on the map: every running Tag Team Roll (map state `tagTeams`) at the top centre, between the tool rail
-// and the countdowns. Everyone sees it; only the players of the participants get its buttons (cancel, pick, Gain Hope, damage
-// and finish), which go to the host (`POST /api/tag-team`). The host links the rolls and damage rolls; the panel never rolls.
+// The Tag Team Roll panel on the map: every running Tag Team Roll (map state `tagTeams`) at the top centre, between the tool
+// rail and the countdowns. Everyone sees it; only the players of the participants get its buttons (cancel, pick, Gain Hope,
+// damage, No damage and finish), which go to the host (`POST /api/tag-team`). The host links the rolls and damage rolls; the
+// panel's damage buttons run what the damaging roll's chat card runs (its weapon damage and its after-roll damage actions).
 import { tagTeamAction, type TagTeamRequest } from '../api';
-import { el } from '../core/dom';
+import { el, setDisabledReason } from '../core/dom';
 import type { Actor, GameState, RollMessage, TagTeam, TagTeamParticipant } from '../protocol';
 import { damageTypeChoice } from '../daggerheart/game-choice';
 import { isWeaponAttack, rollWeaponDamage, type RollButtonSheet } from '../daggerheart/rollbuttons';
 import { damageTypeTag, tagTeamBadges, tagTeamNames } from '../daggerheart/tag-team-card';
-import { tagTeamAttackers, tagTeamChosen, tagTeamDamageReady, tagTeamDamageTotal, tagTeamDamageType, tagTeamHasRoll,
+import { tagTeamChosen, tagTeamDamageReady, tagTeamDamageTotal, tagTeamDamageType, tagTeamDamaging, tagTeamHasRoll,
   tagTeamNeedsDamage, tagTeamPicking, tagTeamTypesDiffer } from '../daggerheart/tag-team-state';
 import { sharedJoin, sharedText } from '../daggerheart/text-catalog';
 
-/** What the Tag Team panel needs from the App shell. */
+/** What the Tag Team Roll panel needs from the App shell. */
 export interface TagTeamOverlayHost {
   readonly store: { readonly state: GameState | null };
   /** This login's player ID; the panel's buttons are for the participants this player owns. */
@@ -19,13 +20,13 @@ export interface TagTeamOverlayHost {
   toast(text: string): void;
   /** A posted roll in the chat log, by ID and timestamp. */
   roll(id: number, ts: number): RollMessage | undefined;
-  /** The sheet of one of the player's own characters, loaded if needed (Roll damage opens its damage dialog). */
+  /** The sheet of one of the player's own characters, loaded if needed (its damage actions roll the damage). */
   sheet(actorId: string): Promise<RollButtonSheet | undefined>;
   /** Saves the pending edits of the player's own character before the host changes its sheet. */
   flush(actorId: string): Promise<void>;
 }
 
-/** The Tag Team panel; `send` is the host request (the real one unless a test replaces it). */
+/** The Tag Team Roll panel; `send` is the host request (the real one unless a test replaces it). */
 export class TagTeamOverlay {
   readonly element = el('aside', { class: 'tag-team-overlay hidden', role: 'region' });
   /** The teams the player collapsed to their heading line (view state only). */
@@ -100,7 +101,7 @@ export class TagTeamOverlay {
     return [el('div', { class: 'tag-team-actions' }, ...buttons)];
   }
 
-  /** The result of the picked roll, Gain Hope, the damage of the attackers and the button that finishes the Tag Team. */
+  /** The result of the picked roll, Gain Hope, the damage of the damaging rolls and the button that finishes the Tag Team Roll. */
   private afterPick(team: TagTeam, own: TagTeamParticipant[]): HTMLElement[] {
     const chosen = tagTeamChosen(team);
     const outcome = team.outcome ?? chosen?.roll?.outcome ?? 'hope';
@@ -124,7 +125,9 @@ export class TagTeamOverlay {
     const finishers = own.map(p => p.actorId);
     const total = tagTeamDamageTotal(team);
     const type = tagTeamDamageType(team);
-    const finish = !needsDamage ? this.button(sharedText('tagTeam.panel.done'), { actorId, action: 'finish', teamId: team.id }, finishers, true)
+    // Every damaging participant chose No damage: nothing is dealt, the Tag Team Roll is done.
+    const finish = !needsDamage || tagTeamDamageReady(team) && !team.participants.some(p => p.damage)
+      ? this.button(sharedText('tagTeam.panel.done'), { actorId, action: 'finish', teamId: team.id }, finishers, true)
       : tagTeamDamageReady(team) ? this.button(sharedText('tagTeam.panel.deal', { total, type: sharedText(`tagTeam.card.typeName.${type}`) }),
         { actorId, action: 'finish', teamId: team.id }, finishers, true)
       : this.button(sharedText('tagTeam.panel.end'), { actorId, action: 'end', teamId: team.id }, []);
@@ -132,13 +135,18 @@ export class TagTeamOverlay {
     return parts;
   }
 
-  /** The attackers' damage rows, the combined total and, when the types differ, the damage type choice. */
+  /** The damaging rolls' damage rows, the combined total and, when the types differ, the damage type choice. */
   private damage(team: TagTeam, own: TagTeamParticipant[]): HTMLElement[] {
-    const attackers = tagTeamAttackers(team);
-    const rows = attackers.map(p => el('div', { class: 'tag-team-damage-row' }, this.portrait(p.actorId, p.name, true),
-      el('span', {}, p.roll?.label ?? p.name),
-      ...p.damage ? [damageTypeTag(p.damage.type), el('strong', {}, String(p.damage.total))] : this.rollDamage(p, own.includes(p))));
-    if (attackers.some(p => p.damage) && attackers.length > 1) rows.push(el('div', { class: 'tag-team-damage-row total' }, el('span', {}),
+    const damaging = tagTeamDamaging(team);
+    const rows = damaging.flatMap(p => {
+      const row = el('div', { class: 'tag-team-damage-row' }, this.portrait(p.actorId, p.name, true), el('span', {}, p.roll?.label ?? p.name));
+      if (p.damage) row.append(damageTypeTag(p.damage.type), el('strong', {}, String(p.damage.total)));
+      else if (p.damageSkipped) row.append(el('span', { class: 'muted' }, sharedText('tagTeam.panel.damageSkipped')));
+      else if (!own.includes(p)) row.append(el('span', { class: 'muted' }, sharedText('tagTeam.panel.damageWaitingFor', { name: p.name })));
+      else return [row, this.damageActions(team, p)];
+      return [row];
+    });
+    if (damaging.filter(p => p.damage).length > 1) rows.push(el('div', { class: 'tag-team-damage-row total' }, el('span', {}),
       el('span', {}, sharedText('tagTeam.panel.combined')), el('strong', {}, String(tagTeamDamageTotal(team)))));
     const parts = [el('div', { class: 'tag-team-section' }, sharedText('tagTeam.panel.damage')), el('div', { class: 'tag-team-damage' }, ...rows)];
     if (tagTeamTypesDiffer(team)) {
@@ -154,19 +162,45 @@ export class TagTeamOverlay {
     return parts;
   }
 
-  /** An attacker's damage before it is in: Roll damage for the player's own attack roll card, else a hint or a wait note. */
-  private rollDamage(p: TagTeamParticipant, own: boolean): HTMLElement[] {
-    if (!own || !p.roll) return [el('span', { class: 'muted' }, sharedText('tagTeam.panel.damageWaiting'))];
-    const m = this.host.roll(p.roll.id, p.roll.ts);
-    if (!m || !isWeaponAttack(m)) return [el('span', { class: 'muted' }, sharedText('tagTeam.panel.rollDamageHint'))];
-    const button = el('button', { type: 'button', class: 'small primary' }, sharedText('tagTeam.panel.rollDamage'));
-    button.addEventListener('click', () => {
-      void this.host.sheet(p.actorId).then(sheet => {
-        if (sheet) rollWeaponDamage(m, sheet, this.host);
-        else this.host.toast(sharedText('tagTeam.panel.rollDamageHint'));
-      }, (e: Error) => this.host.toast(e.message));
-    });
-    return [button];
+  /**
+   * The damage buttons of the player's own damaging roll before its damage is in: the weapon damage of an attack and each
+   * after-roll action of the roll whose rule rolls damage (a click runs the roll card's own button), then No damage. They come
+   * from the roll's chat card and the character's sheet, so they are filled in once the sheet answers.
+   */
+  private damageActions(team: TagTeam, p: TagTeamParticipant): HTMLElement {
+    const skip = this.button(sharedText('tagTeam.panel.noDamage'), { actorId: p.actorId, action: 'skipDamage', teamId: team.id }, []);
+    const box = el('div', { class: 'tag-team-actions tag-team-damage-actions' }, skip);
+    const hint = () => el('span', { class: 'muted tag-team-hint' }, sharedText('tagTeam.panel.rollDamageHint'));
+    const m = p.roll && this.host.roll(p.roll.id, p.roll.ts);
+    if (!m) {
+      box.prepend(hint());
+      return box;
+    }
+    void this.loadDamageActions(m, p.actorId).then(buttons => box.prepend(...buttons.length ? buttons : [hint()]),
+      (e: Error) => { box.prepend(hint()); this.host.toast(e.message); });
+    return box;
+  }
+
+  /** The damage buttons of a damaging roll `m` of the player's character `actorId` (see {@link damageActions}). */
+  private async loadDamageActions(m: RollMessage, actorId: string): Promise<HTMLButtonElement[]> {
+    const sheet = await this.host.sheet(actorId);
+    if (!sheet) return [];
+    const buttons: HTMLButtonElement[] = [];
+    if (isWeaponAttack(m)) {
+      const weapon = el('button', { type: 'button', class: 'small primary', disabled: this.pending,
+        title: sharedText('rollButtons.damageTitle', { weapon: m.weapon! }) }, sharedText('tagTeam.panel.rollDamage'));
+      weapon.addEventListener('click', () => rollWeaponDamage(m, sheet, this.host));
+      buttons.push(weapon);
+    }
+    for (const action of await sheet.bus.rollActions?.(m, this.host.playerId()) ?? []) {
+      const source = action.damage;
+      if (!source) continue;
+      const button = el('button', { type: 'button', class: 'small primary', disabled: this.pending || source.disabled }, source.textContent ?? '');
+      if (source.disabled && source.title) setDisabledReason(button, source.title);
+      button.addEventListener('click', () => source.click());
+      buttons.push(button);
+    }
+    return buttons;
   }
 
   /** A participant's button; `flush` names the player's characters whose sheets the host changes with this request. */

@@ -320,10 +320,10 @@ export interface TagTeamPartnerOption { actorId: string; partnerHope?: number; p
 /** What the Tag Team dialog offers: the session uses, the initiator's current Hope, the ways and the possible partners. */
 export interface TagTeamOptions { used: number; max: number; hope: number; ways: TagTeamWayOption[]; partners: TagTeamPartnerOption[] }
 
-/** A Tag Team action of the caller's own character `actorId` (`start` needs `way` and `partners`). */
+/** A Tag Team Roll action of the caller's own character `actorId` (`start` needs `way` and `partners`). */
 export interface TagTeamRequest {
   actorId: string;
-  action: 'start' | 'cancel' | 'pick' | 'hope' | 'damageType' | 'finish' | 'end';
+  action: 'start' | 'cancel' | 'pick' | 'hope' | 'damageType' | 'skipDamage' | 'finish' | 'end';
   teamId?: string; way?: string; partners?: string[]; pick?: string; damageType?: 'physical' | 'magic';
 }
 

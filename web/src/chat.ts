@@ -11,7 +11,7 @@ import { isDeathMoveReport, parseActionReport } from './daggerheart/action-summa
 import { undyingTexts } from './daggerheart/death';
 import { rich } from './daggerheart/rich';
 import { isKey } from './keys';
-import { tagTeamRollMarks, tagTeamSummaryCard } from './daggerheart/tag-team-card';
+import { tagTeamEventCard, tagTeamRollMarks } from './daggerheart/tag-team-card';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
 let previewId = 0;
@@ -346,7 +346,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   const action = plainChat && !report && !damage ? parseActionReport(e.m.text) : null;
   const reaction = e.kind === 'chat' && plainChat && !report && !damage && !action && e.m.reactionPrompt ? e.m.reactionPrompt : null;
   const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' && isCriticalRoll(e.m) ? ' critical-roll' : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
-  if (e.kind === 'chat' && e.m.tagTeam && !m.toId) return tagTeamSummaryCard(card, e.m.tagTeam);
+  if (e.kind === 'chat' && e.m.tagTeamEvent && !m.toId) return tagTeamEventCard(card, e.m.tagTeamEvent, e.m.actorId);
   if (m.toId) {
     card.append(el('div', { class: 'message-recipient' }, el('span', { class: 'whisper-label' },
       sharedText('chat.whisperTo', { recipient: m.toId === 'dm' ? sharedText('chat.gmName') : m.to ?? (m.toId === playerId ? sharedText('chat.whisperYou') : m.toId) }))));

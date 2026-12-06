@@ -33,6 +33,7 @@ import { SheetHost } from './sheet-host';
 import { Sidebar } from './sidebar';
 import { StatusOverlays, type ConnectionStatus } from './status-overlays';
 import { TagTeamOverlay } from './tag-team-overlay';
+import { setLiveTagTeams } from '../daggerheart/tag-team-state';
 import { TokenConditions } from './token-conditions';
 import { TokenMoves } from './token-moves';
 import { ToolsPanel } from './tools-panel';
@@ -312,10 +313,12 @@ export class App {
     this.drawings.showMap(`${s.mapId}/${s.levelId}`);
     this.view.setState(s);
     this.session.setGmFear(s.fear);
+    setLiveTagTeams(s.tagTeams);
     this.setPaused(s.paused);
     if (changed('fear')) this.overlays.renderFear(s.fear);
     // Chat cards show a trigger that removes Fear as unavailable while there is none (`gm.fear`); they follow the live Fear.
-    if (this.store.changed.has('fear')) this.chat.scheduleRollActions();
+    // A Tag Team roll's card follows its team's pick: its after-roll actions read the picked roll's result.
+    if (this.store.changed.has('fear') || this.store.changed.has('tagTeams')) this.chat.scheduleRollActions();
     if (changed('countdowns')) this.overlays.renderCountdowns(s.countdowns);
     if (changed('tagTeams', 'actors')) this.tagTeams.render();
     if (changed('dmFog', 'fogGrid', 'fogMemory')) void this.fog.load(s);

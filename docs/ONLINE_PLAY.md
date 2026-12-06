@@ -29,12 +29,14 @@ On the character sheet, the **Loot** tab lists inventory items alphabetically an
 
 ## Tag Team Rolls
 
-**Tag Team…** sits next to **Help ally** in the sheet header. The player picks a partner (Belt of Unity: two) and a way (standard 3 Hope, 2 Hope with a Camaraderie partner, Rings of Alliance, Belt of Unity), and the host spends the cost and the session use. Each player can start one per session, more with `tagTeamBonus` features (see [automation](AUTOMATION_V2_SCHEMA.md#tag-team)).
+**Tag Team Roll…** sits next to **Help ally** in the sheet header. The player picks a partner (Belt of Unity: two) and a way (standard 3 Hope, 2 Hope with a Camaraderie partner, Rings of Alliance, Belt of Unity), and the host spends the cost and the session use. Each player can start one Tag Team Roll per session, more with `tagTeamBonus` features (see [automation](AUTOMATION_V2_SCHEMA.md#tag-team)).
 
-- Every participant gets a "Tag Team with …" effect. Their next action roll, made with their usual buttons, carries its **Tag Team** option (on by default) and joins the team. The roll card shows a Tag Team badge and has no Gain Hope button.
-- The live team is a panel at the top of the map, seen by every player; only participants get its buttons. Either participant can cancel with a full refund until the first roll, then pick the roll that counts for everyone. With Hope each participant gains a Hope (a critical also clears a Stress); with Fear the host adds 1 Fear per participant.
-- On a successful attack, each attacker rolls damage from the panel or the roll card. The panel adds the totals and offers the damage type when they differ. **Deal damage** (or **Done** without damage) grants any unclaimed Hope, closes the panel and posts a summary card to chat; the DM applies the damage. **End** closes a team without refund.
-- Teams end at the end of the scene and on New Session. Tag Team counts as one action roll.
+- Every participant gets a "Tag Team Roll with …" effect. Their next action roll, made with their usual buttons, carries its **Tag Team Roll** option (on by default) and joins the Tag Team Roll. The roll card shows a Tag Team Roll badge and has no Gain Hope button.
+- The live Tag Team Roll is a panel at the top of the map, seen by every player; only participants get its buttons. Either participant can cancel with a full refund until the first roll, then pick the roll that counts for everyone. With Hope each participant gains a Hope (a critical also clears a Stress); with Fear the host adds 1 Fear per participant.
+- Once a roll is picked, each Tag Team roll counts with the picked result: the after-roll buttons on its roll card (such as a spell's damage on a success) and its weapon damage follow the picked roll's total, outcome and critical.
+- On a success, every participant whose roll can deal damage (a weapon attack, or a roll of a card or feature whose after-roll automation rolls damage) rolls it from the panel, which offers the roll card's damage buttons, or chooses **No damage**. The panel adds the totals and offers the damage type when they differ. **Deal damage** (or **Done** without damage) grants any unclaimed Hope and closes the panel; the DM applies the damage. **End** closes a Tag Team Roll without refund.
+- Chat documents each step on a compact card, also on the DM chat page: the start (Hope spent), a cancel (Hope refunded), the pick (the picked roll, who picked it, the rolls not used and the Hope, Stress or Fear it brings), the combined damage, and an early end.
+- Tag Team Rolls end at the end of the scene and on New Session. A Tag Team Roll counts as one action roll.
 
 ## Character automation and older data
 
