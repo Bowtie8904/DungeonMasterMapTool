@@ -124,6 +124,10 @@ abstract class SessionService {
         return session.groupActions;
     }
 
+    final ReactionRollService reactionRolls() {
+        return session.reactionRolls;
+    }
+
     final AutomationBatchEndpoint batches() {
         return session.batches;
     }

@@ -32,11 +32,13 @@ canvas.map { width: 100%; height: 100%; display: block; min-width: 0; }
 .countdown-row { display: flex; align-items: baseline; gap: 10px; padding: 5px 8px; margin-bottom: 4px; background: var(--countdown-row-bg); border-radius: 4px; color: var(--pressed-bg); font-size: 12px; }
 .countdown-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .countdown-value { flex-shrink: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
-/* The Group Action Roll and Tag Team Roll panels, stacked at the top centre between the tool rail and the countdowns. */
+/* The Reaction Roll, Group Action Roll and Tag Team Roll panels, stacked at the top centre between the tool rail and the countdowns. */
 .map-top-panels { position: absolute; top: 20px; left: 100px; right: 305px; margin: 0 auto; max-width: 340px; max-height: calc(100dvh - 140px); overflow-y: auto; z-index: 1; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .stage.sidebar-open .map-top-panels { right: calc(305px + min(320px, calc(100vw - 150px))); }
-.tag-team-overlay, .group-action-overlay { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
-.tag-team-overlay.hidden, .group-action-overlay.hidden { display: none; }
+.tag-team-overlay, .group-action-overlay, .reaction-roll-overlay { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+.tag-team-overlay.hidden, .group-action-overlay.hidden, .reaction-roll-overlay.hidden { display: none; }
+.reaction-roll-panel { border-left-color: var(--chat-reaction-stripe); }
+.reaction-roll-panel .tag-team-slot .roll-outcomes { margin-top: 0; flex-shrink: 0; }
 .group-action-panel { border-left-color: var(--group-action-stripe); }
 .group-action-trait { text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--overlay-text); }
 .group-action-panel .tag-team-slot .roll-outcomes { margin-top: 0; flex-shrink: 0; }

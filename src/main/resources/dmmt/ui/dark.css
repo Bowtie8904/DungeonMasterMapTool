@@ -1746,6 +1746,10 @@
 .group-action-panel {
     -fx-border-color: #3d6a73;
 }
+/* DM-side Reaction Roll window: the reaction prompt's gold. */
+.reaction-roll-panel {
+    -fx-border-color: #7a6a3a;
+}
 .tag-team-badge.open {
     -fx-text-fill: -dm-muted;
 }

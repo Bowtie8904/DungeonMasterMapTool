@@ -18,6 +18,7 @@ import { DICE_RESOURCE_NOTE, type RollRewardBonus } from './automation/surfaces'
 import type { Actor } from '../protocol';
 import { isTagTeamRoll, liveTagTeams, withTagTeamResult } from './tag-team-state';
 import { groupActionButtons, liveGroupAction } from './group-action';
+import { liveReactionRoll, reactionRollButtons } from './reaction-roll';
 
 export interface RollButtonSheet {
   character: CharacterSheet;
@@ -538,32 +539,24 @@ function groupPromptButtons(m: ChatMessage, host: RollButtonHost): HTMLElement |
   return box;
 }
 
+/**
+ * The roll buttons of a reaction prompt for the player's characters; while its reaction roll is open (map state `reactionRolls`)
+ * they record the roll and go once a character rolled for it, afterwards they open a plain reaction roll.
+ */
 function reactionPromptButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
-  const trait = m.reactionPrompt?.trait;
-  if (!trait) return null;
-  const actorIds = host.actorIds?.() ?? [];
-  if (!actorIds.length) return null;
-  const actors = host.targetActors?.() ?? [];
+  const prompt = m.reactionPrompt;
+  if (!prompt) return null;
+  if (!(host.actorIds?.() ?? []).length) return null;
   const box = el('div', { class: 'roll-actions reaction-prompt-actions' });
-  for (const actorId of actorIds) {
-    const actor = actors.find(value => value.id === actorId);
-    const label = sharedText('rollButtons.reaction.label', { actor: actor?.name ?? actorId, trait });
-    const button = el('button', { class: 'small primary', type: 'button' },
-      actorIds.length === 1 ? sharedText('rollButtons.reaction.button', { trait }) : label);
-    button.title = actorIds.length === 1 ? sharedText('rollButtons.reaction.title', { trait, actor: actor?.name ?? actorId }) : label;
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      try {
-        const sheet = await host.sheet(actorId);
-        if (!sheet?.bus.reactionRoll) throw new Error(sharedText('rollButtons.reaction.openSheet'));
-        if (!sheet.bus.reactionRoll(trait, trait)) throw new Error(sharedText('rollButtons.reaction.notOpened'));
-        button.disabled = false;
-      } catch (error) {
-        host.toast((error as Error).message);
-        button.disabled = false;
-      }
-    });
-    box.append(button);
-  }
+  const paint = () => {
+    const actorIds = host.actorIds?.() ?? [];
+    const actors = host.targetActors?.() ?? [];
+    const own = actorIds.map(id => actors.find(actor => actor.id === id) ?? { id, name: id } as Actor);
+    const buttons = reactionRollButtons(prompt.trait, liveReactionRoll(prompt.id), { ownActors: () => own, sheet: id => host.sheet(id), toast: text => host.toast(text) });
+    box.replaceChildren(...buttons);
+    box.hidden = !buttons.length;
+  };
+  box.addEventListener('refresh-roll-actions', paint);
+  paint();
   return box;
 }

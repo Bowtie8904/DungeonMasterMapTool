@@ -149,6 +149,8 @@ final class SceneService extends SessionService {
             tagTeams().clearTeams();
             // So do the Group Action Rolls (the leader effect lasts until the end of the scene).
             groupActions().clearGroups();
+            // And the open Reaction Roll.
+            reactionRolls().clear();
             return null;
         } catch (IOException | RuntimeException e) {
             return "Could not reset " + (session ? "the session" : "the scene") + ": " + e.getMessage();

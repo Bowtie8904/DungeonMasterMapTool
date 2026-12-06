@@ -503,6 +503,15 @@ class DmChatServerTest {
             assertEquals("Agility", prompt.path("reactionPrompt").path("trait").asText());
             assertEquals(TextCatalog.sharedText("chat.reactionPrompt", java.util.Map.of("trait", "Agility")), prompt.path("text").asText());
             assertTrue(command(dmWs, dm, cmd("dmReaction").put("trait", "Luck")).path("error").asText().startsWith("Use /reaction"));
+            // With a hidden Difficulty, and /reaction end.
+            assertTrue(command(dmWs, dm, cmd("dmReaction").put("trait", "strength").put("difficulty", 12)).path("ok").asBoolean());
+            JsonNode judged = alice.next("chat");
+            assertFalse(judged.path("reactionPrompt").has("difficulty"), judged.toString());
+            assertTrue(judged.path("reactionPrompt").path("id").isTextual());
+            assertEquals("Use /reaction followed by a trait and an optional Difficulty, such as /reaction agility 14.",
+                    command(dmWs, dm, cmd("dmReaction").put("trait", "strength").put("difficulty", "high")).path("error").asText());
+            assertTrue(command(dmWs, dm, cmd("dmReaction").put("action", "end")).path("ok").asBoolean());
+            assertEquals("No reaction roll is running.", command(dmWs, dm, cmd("dmReaction").put("action", "end")).path("error").asText());
 
             // Group Action Roll prompt: the Difficulty stays on the host; /group end ends it.
             assertTrue(command(dmWs, dm, cmd("dmGroup").put("trait", "agility").put("difficulty", 14)).path("ok").asBoolean());

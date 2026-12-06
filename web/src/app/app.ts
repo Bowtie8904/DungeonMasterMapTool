@@ -36,6 +36,8 @@ import { StatusOverlays, type ConnectionStatus } from './status-overlays';
 import { TagTeamOverlay } from './tag-team-overlay';
 import { GroupActionOverlay } from './group-action-overlay';
 import { setLiveGroupActions } from '../daggerheart/group-action';
+import { ReactionRollOverlay } from './reaction-roll-overlay';
+import { setLiveReactionRolls } from '../daggerheart/reaction-roll';
 import { setLiveTagTeams } from '../daggerheart/tag-team-state';
 import { TokenConditions } from './token-conditions';
 import { TokenMoves } from './token-moves';
@@ -101,6 +103,16 @@ export class App {
       return actor ? this.sheets.ensureSheet(actor) : undefined;
     },
   });
+  /** The open Reaction Roll the GM asked for, on the map above the Group Action Roll. */
+  readonly reactionRolls = new ReactionRollOverlay({
+    store: this.store,
+    ownActors: () => this.actors.enabled(),
+    toast: text => this.toast(text),
+    sheet: async actorId => {
+      const actor = this.actors.mine.find(a => a.id === actorId && !a.disabled);
+      return actor ? this.sheets.ensureSheet(actor) : undefined;
+    },
+  });
   readonly sidebar = new Sidebar(this);
   readonly shortcuts = new PlayerShortcuts(this);
   readonly settingsPanel: SettingsPanel;
@@ -154,7 +166,7 @@ export class App {
     const left = this.tools.build(this.sheets.quickAccessButton, this.effects.element);
     const { overlays } = this;
     this.stageEl.append(canvas, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear, overlays.countdowns,
-      el('div', { class: 'map-top-panels' }, this.groupActions.element, this.tagTeams.element), right,
+      el('div', { class: 'map-top-panels' }, this.reactionRolls.element, this.groupActions.element, this.tagTeams.element), right,
       this.compendiumWindow.element, overlays.banner, this.toastEl, this.conditions.menu);
     root.replaceChildren(el('div', { class: 'app' }, this.stageEl, this.overlay));
     this.view = new MapView(canvas);
@@ -343,6 +355,7 @@ export class App {
     this.session.setGmFear(s.fear);
     setLiveTagTeams(s.tagTeams);
     setLiveGroupActions(s.groupActions);
+    setLiveReactionRolls(s.reactionRolls);
     this.setPaused(s.paused);
     if (changed('fear')) this.overlays.renderFear(s.fear);
     // Chat cards show a trigger that removes Fear as unavailable while there is none (`gm.fear`); they follow the live Fear.
@@ -351,6 +364,11 @@ export class App {
     if (changed('countdowns')) this.overlays.renderCountdowns(s.countdowns);
     if (changed('tagTeams', 'actors')) this.tagTeams.render();
     // The chat's Group Action Roll prompts offer Lead and Support while their group action runs.
+    // The chat's reaction prompts offer the roll to the characters that have not rolled for their open reaction roll yet.
+    if (changed('reactionRolls', 'actors')) {
+      this.reactionRolls.render();
+      this.chat.scheduleRollActions();
+    }
     if (changed('groupActions', 'actors')) {
       this.groupActions.render();
       this.chat.scheduleRollActions();

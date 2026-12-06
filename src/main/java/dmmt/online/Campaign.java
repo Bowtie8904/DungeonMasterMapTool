@@ -76,6 +76,14 @@ public class Campaign {
     @Builder.Default
     private List<ObjectNode> groupActions = new ArrayList<>();
 
+    /**
+     * The open Reaction Roll the DM asked for (at most one), with its hidden Difficulty and the rolls recorded for it
+     * ({@code ReactionRollService}; map state key {@code reactionRolls} without the Difficulty); a new session and the end of a
+     * scene clear it.
+     */
+    @Builder.Default
+    private List<ObjectNode> reactionRolls = new ArrayList<>();
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Countdown(String id, String name, int initialValue, int value) {
         public Countdown {

@@ -38,6 +38,15 @@ On the character sheet, the **Loot** tab lists inventory items alphabetically an
 - Chat documents each step on a compact card, also on the DM chat page: the start (Hope spent), a cancel (Hope refunded), the pick (the picked roll, who picked it, the rolls not used and the Hope, Stress or Fear it brings), and the combined damage.
 - Tag Team Rolls end at the end of the scene and on New Session. A Tag Team Roll counts as one action roll.
 
+## Reaction Rolls
+
+The DM asks for a reaction roll from the DM chat with `/reaction <trait> <difficulty>`, for example `/reaction agility 14`, or from an adversary's reaction feature. The Difficulty is optional and stays hidden from the players. `/reaction end` ends the open reaction roll, and a new reaction prompt replaces it.
+
+- Chat shows a **Reaction Roll** prompt with a roll button for each of the player's characters. The same buttons are on the Reaction Roll panel at the top of the map, above any Group Action and Tag Team Roll. Every player sees the panel.
+- The panel lists each character that made the reaction roll from the prompt or the panel, with its trait and total, and Success or Failure once judged: against the hidden Difficulty (a critical always succeeds), or by the DM. Each character's first roll counts; a character that rolled loses its button while the reaction roll is open.
+- The DM's panel on the map also shows the hidden Difficulty. Its ✓ and ✗ buttons set a result, **Use Difficulty** goes back to the host's judgement, and **End reaction roll** closes it. After the end, the chat prompt's buttons still open a reaction roll, but it is no longer recorded.
+- Reaction rolls end at the end of the scene and on New Session.
+
 ## Group Action Rolls
 
 The DM starts a group action from the DM chat with `/group <trait> <difficulty>`, for example `/group agility 14`. Every roll of the group action uses that trait, and the Difficulty stays hidden from the players. The Difficulty is optional: without it, the DM sets each support result. `/group end` ends the running group action. Only one group action runs at a time.

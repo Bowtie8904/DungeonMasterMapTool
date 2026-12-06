@@ -233,7 +233,8 @@ export interface ActionBenefitSourceActor { id: string; name: string;
 export interface ChatMessage {
   helpAlly?: { helper: string; ally: string; die: number; feature?: string; spellcastOnly?: boolean; hopeSpent: number; evasion?: number };
   incomingDamage?: boolean;
-  reactionPrompt?: { trait: 'Strength' | 'Agility' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge' };
+  /** The DM's reaction prompt: the trait and, from hosts that record the rolls, its reaction roll (map state `reactionRolls`). */
+  reactionPrompt?: { id?: string; trait: 'Strength' | 'Agility' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge' };
   /** The DM's Group Action Roll prompt: the group action (map state `groupActions`) and the trait its rolls use. */
   groupActionPrompt?: { id: string; trait: 'Strength' | 'Agility' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge' };
   id: string | number;
@@ -456,11 +457,32 @@ export interface GroupActionSupporter {
   marked?: boolean;
 }
 
+/**
+ * The open Reaction Roll the GM asked for (map state `reactionRolls`, at most one); the host owns it and keeps its Difficulty to
+ * itself. `judged`: the host judges the rolls against the hidden Difficulty, else the GM sets each result.
+ */
+export interface ReactionRoll {
+  id: string; createdTs: number;
+  trait: 'Strength' | 'Agility' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
+  judged: boolean;
+  rolls: ReactionRollEntry[];
+}
+
+/** A recorded reaction roll and, once judged or set by the GM (`marked`), its result. */
+export interface ReactionRollEntry {
+  actorId: string; name: string;
+  roll: { id: number; ts: number; label: string; total: number; crit: boolean };
+  success?: boolean;
+  marked?: boolean;
+}
+
 export interface GameState {
   /** The running Tag Team Rolls; omitted by older hosts. */
   tagTeams?: TagTeam[];
   /** The running Group Action Rolls; omitted by older hosts. */
   groupActions?: GroupAction[];
+  /** The open Reaction Roll; omitted by older hosts. */
+  reactionRolls?: ReactionRoll[];
   effectTextures?: EffectTexture[];
   penWidthCells?: number;
   /** Fear tokens the GM holds (0-12); absent when the host predates the Fear counter. */

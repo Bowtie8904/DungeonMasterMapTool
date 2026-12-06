@@ -161,6 +161,7 @@ final class DiceService extends SessionService {
         if (toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) chat().toDm(update);
         tagTeams().rollUpdated(roll);
         groupActions().rollUpdated(roll);
+        reactionRolls().rollUpdated(roll);
     }
 
     static boolean containsText(ArrayNode list, String value) {
@@ -340,6 +341,7 @@ final class DiceService extends SessionService {
             chat().deliver(out, to, !persisted);
             tagTeams().afterRoll(client.playerId, out);
             groupActions().afterRoll(client.playerId, out);
+            reactionRolls().afterRoll(client.playerId, out);
         } catch (IOException | IllegalArgumentException e) {
             sessionRolls.remove(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
             channels().sendTo(client.ctx, channels().error("Could not apply the automatic feature: " + e.getMessage()));

@@ -2001,6 +2001,28 @@ does not check the trait or the entries.
 **DM.** `OnlineSessionServer.dmGroupActionStart(trait, difficulty)`, `dmGroupActionMark(id, actorId, success)` (null: back to the
 Difficulty) and `dmGroupActionEnd(id)`.
 
+### Reaction Rolls
+
+A Reaction Roll the DM asks for (`/reaction`, [DM chat](DM_CHAT.md), or `OnlineSessionServer.dmReactionPrompt` from an adversary's
+reaction feature) is run by the host (`ReactionRollService`). No JSON markers take part.
+
+**State.** At most one open reaction roll: `{id, createdTs, trait, judged, difficulty?, rolls: [{actorId, name, roll, success?, marked?}]}`.
+A new prompt replaces it. It is campaign state (`Campaign.reactionRolls`), saved with its prompt in one store transaction
+(`CampaignStore.saveReactionRolls`, the `$reactionRolls` journal entry), reported in full to the DM's window (`Host.reactionRollsChanged`,
+`dmmt.ui.ReactionRollOverlay`) and published without `difficulty` as the map state key `reactionRolls`. A new session and the end of a
+scene clear it.
+
+**Prompt.** The DM chat message carries `reactionPrompt: {id, trait}` (text `chat.reactionPrompt`); older prompts have no `id`.
+
+**Rolls (no host round trip before them).** While the prompt's reaction roll is open, its buttons (chat card and map panel) open a
+reaction roll tagged `reactionPrompt:<id>`. The first such reaction Duality roll of a character is recorded as `roll {id, ts, label,
+total, crit}`, judged like a group action's support roll (`crit || total >= difficulty`; without a Difficulty `success` stays open until
+the DM sets it, `marked`). A roll update refreshes the slot and the judgement. Without an open reaction roll the buttons open an
+untagged reaction roll.
+
+**DM.** `OnlineSessionServer.dmReactionStart(trait, difficulty)`, `dmReactionMark(id, actorId, success)` (null: back to the Difficulty)
+and `dmReactionEnd(id)`.
+
 ### Host-linked actors
 
 The browser holds a current copy of every party member (the host-linked actor data, read alongside the host's party map described in

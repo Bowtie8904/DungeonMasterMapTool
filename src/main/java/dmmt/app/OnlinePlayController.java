@@ -39,6 +39,8 @@ import dmmt.ui.OnlinePlayPanel;
 import dmmt.ui.TagTeamPanelModel;
 import dmmt.ui.GroupActionOverlay;
 import dmmt.ui.GroupActionPanelModel;
+import dmmt.ui.ReactionRollOverlay;
+import dmmt.ui.ReactionRollPanelModel;
 import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Objects;
@@ -258,6 +260,34 @@ final class OnlinePlayController {
         app.groupActionOverlay.setGroups(GroupActionPanelModel.groups(shown));
     }
 
+    /** The DM's Reaction Roll window; its buttons set a roll's result and end the reaction roll. */
+    ReactionRollOverlay createReactionRollOverlay() {
+        return new ReactionRollOverlay(new ReactionRollOverlay.Actions() {
+            @Override public void mark(String id, String actorId, Boolean success) {
+                report(app.onlineController == null ? null : app.onlineController.markReactionRoll(id, actorId, success));
+            }
+
+            @Override public void end(String id) {
+                report(app.onlineController == null ? null : app.onlineController.endReactionRoll(id));
+            }
+
+            private void report(String error) {
+                if (error != null) app.status(error);
+            }
+        });
+    }
+
+    /**
+     * Shows the open Reaction Roll while a campaign is hosted: {@code reactions} as the host reported them, or null to read the
+     * campaign's (hosting started or stopped).
+     */
+    void updateReactionRollOverlay(JsonNode reactions) {
+        if (app.reactionRollOverlay == null) return;
+        boolean hosted = app.onlineController != null && app.onlineController.running() && app.onlineController.campaign() != null;
+        JsonNode shown = !hosted ? null : reactions != null ? reactions : JsonMappers.MAPPER.valueToTree(app.onlineController.campaign().getReactionRolls());
+        app.reactionRollOverlay.setReactions(ReactionRollPanelModel.reactions(shown));
+    }
+
     void updateCountdownOverlay() {
         if (app.countdownOverlay == null) return;
         boolean hosted = app.onlineController != null && app.onlineController.running() && app.onlineController.campaign() != null;
@@ -446,12 +476,14 @@ final class OnlinePlayController {
             updateFearOverlay();
             updateTagTeamOverlay(null);
             updateGroupActionOverlay(null);
+            updateReactionRollOverlay(null);
             app.controls.applySectionVisibility();
             app.onlineMaps.updateOnlineMapControls();
             if (app.mapBrowser != null) app.mapBrowser.updateCurrentMap();
         }
         @Override public void tagTeamsChanged(JsonNode teams) { updateTagTeamOverlay(teams); }
         @Override public void groupActionsChanged(JsonNode groups) { updateGroupActionOverlay(groups); }
+        @Override public void reactionRollsChanged(JsonNode reactions) { updateReactionRollOverlay(reactions); }
         @Override public void actorLightSettingsChanged(String campaignId, String actorId,
                                                        Campaign.ActorLightSettings settings) {
             if (app.onlinePanel != null) app.onlinePanel.actorLightSettingsChanged(campaignId, actorId, settings);

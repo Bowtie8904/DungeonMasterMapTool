@@ -169,6 +169,10 @@ describe('DM chat page', () => {
     expect(dmCommand('/r 1d8', undefined, true)).toEqual({ type: 'dmRoll', expression: '1d8', secret: true });
     expect(dmCommand('/r', undefined, false)).toEqual({ error: 'Enter dice such as 2d6+3 first.' });
     expect(dmCommand('/reaction agility', 'p1', false)).toEqual({ type: 'dmReaction', trait: 'agility' });
+    expect(dmCommand('/reaction 12 strength', undefined, false)).toEqual({ type: 'dmReaction', trait: 'strength', difficulty: 12 });
+    expect(dmCommand('/reaction END', undefined, false)).toEqual({ type: 'dmReaction', action: 'end' });
+    for (const bad of ['/reaction', '/reaction 14', '/reaction agility strength', '/reaction agility 140'])
+      expect(dmCommand(bad, undefined, false)).toEqual({ error: 'Use /reaction followed by a trait and an optional Difficulty, such as /reaction agility 14.' });
     expect(dmCommand('/group agility 14', 'p1', false)).toEqual({ type: 'dmGroup', trait: 'agility', difficulty: 14 });
     expect(dmCommand('/group 12 Strength', undefined, false)).toEqual({ type: 'dmGroup', trait: 'Strength', difficulty: 12 });
     expect(dmCommand('/group End', undefined, false)).toEqual({ type: 'dmGroup', action: 'end' });

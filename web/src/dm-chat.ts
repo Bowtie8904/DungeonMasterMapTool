@@ -73,6 +73,30 @@ export type DmCommand = Record<string, unknown> & { type: string };
 
 const REACTION = /^\/reaction(?:\s|$)/i;
 
+const REACTION_USAGE = 'Use /reaction followed by a trait and an optional Difficulty, such as /reaction agility 14.';
+
+/**
+ * `/reaction <trait> [difficulty]` (in either order) asks for a reaction roll and records the rolls made for it; `/reaction end`
+ * ends the open one. The host checks the trait and the Difficulty's range.
+ */
+function reactionCommand(args: string): DmCommand | { error: string } {
+  if (/^end$/i.test(args)) return { type: 'dmReaction', action: 'end' };
+  const parsed = traitAndDifficulty(args);
+  return parsed ? { type: 'dmReaction', ...parsed } : { error: REACTION_USAGE };
+}
+
+/** A trait word and an optional one- or two-digit Difficulty, in either order; null when the words are anything else. */
+function traitAndDifficulty(args: string): { trait: string; difficulty?: number } | null {
+  let trait: string | undefined;
+  let difficulty: number | undefined;
+  for (const word of args.split(/\s+/).filter(Boolean)) {
+    if (/^\d{1,2}$/.test(word) && difficulty === undefined) difficulty = Number(word);
+    else if (/^[a-z]+$/i.test(word) && trait === undefined) trait = word;
+    else return null;
+  }
+  return trait === undefined ? null : { trait, ...difficulty !== undefined && { difficulty } };
+}
+
 const GROUP_USAGE = 'Use /group followed by a trait and an optional Difficulty, such as /group agility 14.';
 
 /**
@@ -81,15 +105,8 @@ const GROUP_USAGE = 'Use /group followed by a trait and an optional Difficulty, 
  */
 function groupCommand(args: string): DmCommand | { error: string } {
   if (/^end$/i.test(args)) return { type: 'dmGroup', action: 'end' };
-  let trait: string | undefined;
-  let difficulty: number | undefined;
-  for (const word of args.split(/\s+/).filter(Boolean)) {
-    if (/^\d{1,2}$/.test(word) && difficulty === undefined) difficulty = Number(word);
-    else if (/^[a-z]+$/i.test(word) && trait === undefined) trait = word;
-    else return { error: GROUP_USAGE };
-  }
-  if (trait === undefined) return { error: GROUP_USAGE };
-  return { type: 'dmGroup', trait, ...difficulty !== undefined && { difficulty } };
+  const parsed = traitAndDifficulty(args);
+  return parsed ? { type: 'dmGroup', ...parsed } : { error: GROUP_USAGE };
 }
 
 /** Parses the composer text into one DM command (protocol "Page to server"), or a local error. */
@@ -97,7 +114,7 @@ export function dmCommand(text: string, toId: string | undefined, secretRoll: bo
   const command = (name: string) => new RegExp(`^${name}(?:\\s|$)`, 'i').test(text);
   const rest = (name: string) => text.slice(name.length).trim();
   const to = toId ? { toId } : {};
-  if (REACTION.test(text)) return { type: 'dmReaction', trait: rest('/reaction') };
+  if (REACTION.test(text)) return reactionCommand(rest('/reaction'));
   if (command('/group')) return groupCommand(rest('/group'));
   if (command('/gold')) {
     const amount = rest('/gold');
@@ -161,7 +178,7 @@ export class DmChatPage {
     this.chat = new ChatPanel({
       renderCard: entry => this.renderCard(entry),
       submit: text => this.submit(text),
-      placeholder: 'Message, /em, /r 2d6+3, /sr 1d20, /reaction Agility, /group Agility 14 or /gold 500',
+      placeholder: 'Message, /em, /r 2d6+3, /sr 1d20, /reaction Agility 12, /group Agility 14 or /gold 500',
       fixedRecipients: [{ value: '', label: 'Everyone' }],
       composerControls: [this.secretToggle],
       statusLine: true,

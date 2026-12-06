@@ -120,6 +120,9 @@ public final class OnlineSessionServer {
 
         /** The open Group Action Rolls changed ({@code groups}: a copy with their hidden Difficulty); may run on a server thread. */
         default void groupActionsChanged(JsonNode groups) { }
+
+        /** The open Reaction Roll changed ({@code reactions}: a copy with its hidden Difficulty); may run on a server thread. */
+        default void reactionRollsChanged(JsonNode reactions) { }
     }
 
     private final ServerContext session;
@@ -450,9 +453,27 @@ public final class OnlineSessionServer {
         session.chat.dmChat(text, toPlayerId);
     }
 
-    /** Sends a public, clickable reaction-roll prompt without publishing a target Difficulty. */
+    /** Sends a public, clickable reaction-roll prompt without a Difficulty and records the rolls made for it. */
     public void dmReactionPrompt(String trait) {
         session.chat.dmReactionPrompt(trait);
+    }
+
+    /**
+     * Sends a reaction-roll prompt and records the rolls made for it ({@code difficulty} the hidden Difficulty or null; a running
+     * reaction roll ends); returns an error message or {@code null}.
+     */
+    public String dmReactionStart(String trait, Integer difficulty) {
+        return session.reactionRolls.start(trait, difficulty);
+    }
+
+    /** Ends a Reaction Roll: its prompt records no more rolls; returns an error message or {@code null}. */
+    public String dmReactionEnd(String id) {
+        return session.reactionRolls.end(id);
+    }
+
+    /** Sets a reaction roll's result ({@code success} null: judged by the Difficulty again); returns an error message or {@code null}. */
+    public String dmReactionMark(String id, String actorId, Boolean success) {
+        return session.reactionRolls.mark(id, actorId, success);
     }
 
     /**

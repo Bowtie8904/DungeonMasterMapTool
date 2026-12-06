@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.protocol.ServerMessage;
-import dmmt.online.text.TextCatalog;
 import io.javalin.websocket.WsConnectContext;
 
 import java.io.IOException;
@@ -14,7 +13,6 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Chat: player messages, whispers and emotes, the DM's own chat page and its commands, message IDs, delivery to
@@ -68,14 +66,16 @@ final class ChatService extends SessionService {
         deliver(message, toPlayerId);
     }
 
-    /** Sends a public, clickable reaction-roll prompt without publishing a target Difficulty. */
+    /**
+     * Sends a public, clickable reaction-roll prompt without a Difficulty; the rolls made for it are recorded
+     * ({@link ReactionRollService}).
+     */
     void dmReactionPrompt(String trait) {
-        if (!List.of("Strength", "Agility", "Finesse", "Instinct", "Presence", "Knowledge").contains(trait)) {
+        if (!REACTION_TRAITS.contains(trait)) {
             throw new IllegalArgumentException("Unsupported reaction trait.");
         }
-        ObjectNode message = chatMessage("dm", "DM", null, TextCatalog.sharedText("chat.reactionPrompt", Map.of("trait", trait)));
-        message.set("reactionPrompt", MAPPER.createObjectNode().put("trait", trait));
-        deliver(message, null);
+        String error = reactionRolls().start(trait, null);
+        if (error != null) throw new IllegalStateException(error);
     }
 
     /** Host-only moderation; deliberately not exposed through any player HTTP or socket command. */
@@ -423,11 +423,18 @@ final class ChatService extends SessionService {
                 yield dice().dmRoll(expression, dmChatRecipient(msg), msg.path("secret").asBoolean(false));
             }
             case "dmReaction" -> {
+                if ("end".equals(msg.path("action").asText(""))) {
+                    List<ObjectNode> open = campaign().getReactionRolls();
+                    if (open.isEmpty()) yield "No reaction roll is running.";
+                    yield reactionRolls().end(open.getFirst().path("id").asText());
+                }
+                JsonNode difficulty = msg.get("difficulty");
+                if (difficulty != null && !difficulty.isNull() && !difficulty.isIntegralNumber())
+                    yield "Use /reaction followed by a trait and an optional Difficulty, such as /reaction agility 14.";
                 String trait = dmChatText(msg, "trait").strip();
                 String canonical = REACTION_TRAITS.stream().filter(t -> t.equalsIgnoreCase(trait)).findFirst().orElse(null);
                 if (canonical == null) yield "Use /reaction followed by Strength, Agility, Finesse, Instinct, Presence or Knowledge.";
-                dmReactionPrompt(canonical);
-                yield null;
+                yield reactionRolls().start(canonical, difficulty == null || difficulty.isNull() ? null : difficulty.asInt());
             }
             case "dmGroup" -> {
                 if ("end".equals(msg.path("action").asText(""))) {
