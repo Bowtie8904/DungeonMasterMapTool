@@ -40,7 +40,7 @@ On the character sheet, the **Loot** tab lists inventory items alphabetically an
 
 ## Reaction Rolls
 
-The DM asks for a reaction roll from the DM chat with `/reaction <trait> <difficulty>`, for example `/reaction agility 14`, or from an adversary's reaction feature. The Difficulty is optional and stays hidden from the players. `/reaction end` ends the open reaction roll, and a new reaction prompt replaces it.
+The DM asks for a reaction roll from the DM chat with `/reaction <trait> <difficulty>`, for example `/reaction agility 14`, or from an adversary's reaction feature, which uses that adversary's Difficulty. The Difficulty is optional and stays hidden from the players. `/reaction end` ends the open reaction roll, and a new reaction prompt replaces it.
 
 - Chat shows a **Reaction Roll** prompt with a roll button for each of the player's characters. The same buttons are on the Reaction Roll panel at the top of the map, above any Group Action and Tag Team Roll. Every player sees the panel.
 - The panel lists each character that made the reaction roll from the prompt or the panel, with its trait and total, and Success or Failure once judged: against the hidden Difficulty (a critical always succeeds), or by the DM. Each character's first roll counts; a character that rolled loses its button while the reaction roll is open.

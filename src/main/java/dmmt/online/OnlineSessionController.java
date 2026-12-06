@@ -1115,6 +1115,15 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         if (current != null) current.dmReactionPrompt(trait);
     }
 
+    /**
+     * Sends a reaction prompt judged against the hidden {@code difficulty} (null: the DM judges each roll); returns an error
+     * message or {@code null}.
+     */
+    public String sendReactionPrompt(String trait, Integer difficulty) {
+        OnlineSessionServer current = server;
+        return current == null ? "No online session is running." : current.dmReactionStart(trait, difficulty);
+    }
+
     /** Ends a Reaction Roll: its prompt records no more rolls; returns an error message or {@code null}. */
     public String endReactionRoll(String id) {
         OnlineSessionServer current = server;

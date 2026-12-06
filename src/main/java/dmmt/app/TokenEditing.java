@@ -197,7 +197,14 @@ final class TokenEditing {
                     if (host.onlineController() == null || !host.onlineController().running()) {
                         reporter.status("Start an online session to send player reaction prompts.");
                     } else {
-                        host.onlineController().sendReactionPrompt(trait);
+                        DmProject.TokenInstance current = findToken(id);
+                        DmProject.TokenDefinition currentDefinition = current == null ? null
+                                : state.getProject().getTokenDefinitions().get(current.getDefinitionId());
+                        Integer difficulty = currentDefinition == null || currentDefinition.getAdversary() == null
+                                || currentDefinition.getAdversary().getDifficulty() < 1 ? null
+                                : currentDefinition.getAdversary().getDifficulty();
+                        String error = host.onlineController().sendReactionPrompt(trait, difficulty);
+                        if (error != null) reporter.status(error);
                     }
                 },
                 (adversaryName, name, classification, text) -> {
