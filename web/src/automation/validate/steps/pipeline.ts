@@ -169,9 +169,9 @@ export function checkAttach(v: Checker, step: Extract<Step, { type: 'attach' }>,
   if (step.automation) v.automation(step.automation, `${at}/automation`, false);
 }
 
-export function checkTokenMarker(_v: Checker, _step: Extract<Step, { type: 'tokenLight' | 'tokenMovement' }>, at: string, context: Context, place: StepPlace): void {
+export function checkTokenMarker(_v: Checker, _step: Extract<Step, { type: 'tokenLight' | 'tokenMovement' | 'tokenAppearance' }>, at: string, context: Context, place: StepPlace): void {
   if (!place.topLevel || context.trigger?.type !== 'passive')
-    reject(at, 'context', 'Token light and movement markers must be directly in a passive rule');
+    reject(at, 'context', 'Token markers must be directly in a passive rule');
 }
 
 export function checkCounterMax(_v: Checker, _step: Extract<Step, { type: 'counterMax' }>, at: string, context: Context, place: StepPlace): void {

@@ -53,7 +53,7 @@ export const STEP_HANDLERS: StepHandlers = {
   rollTrait: emitDeclaration, rollDifficulty: emitDeclaration, dualityDice: emitDeclaration, adjustDamage: emitDeclaration,
   damageGate: emitDeclaration, damageRules: emitDeclaration, weaponProfile: emitDeclaration, generatedWeapon: emitDeclaration,
   rollReward: emitDeclaration, reloading: emitDeclaration, weaponRestriction: emitDeclaration, attach: emitDeclaration,
-  tokenLight: emitDeclaration, tokenMovement: emitDeclaration, counterMax: emitDeclaration, entityPool: emitDeclaration,
+  tokenLight: emitDeclaration, tokenMovement: emitDeclaration, tokenAppearance: emitDeclaration, counterMax: emitDeclaration, entityPool: emitDeclaration,
   helpDie: emitDeclaration, helpExperiences: emitDeclaration, helpEvasion: emitDeclaration, form: emitDeclaration,
   formWaiver: emitDeclaration, tagTeamBonus: emitDeclaration, tagTeamWay: emitDeclaration,
   // Declarations only the sheet or the host reads; no run supports them

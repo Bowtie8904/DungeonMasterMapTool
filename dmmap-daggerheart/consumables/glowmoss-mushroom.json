@@ -21,7 +21,29 @@
        "kind": "buff",
        "duration": "longRest",
        "stacking": "replaceKey",
-       "text": "The broken mushroom glows bright blue until your next long rest."
+       "text": "The broken mushroom glows bright blue until your next long rest.",
+       "automation": {
+        "rules": [
+         {
+          "id": "token-light",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "tokenLight",
+            "preset": "torch",
+            "rangeTiles": 4,
+            "color": "#4FA8FF",
+            "brightness": 0.9,
+            "flicker": 0,
+            "castsShadows": true,
+            "revealMode": "WHILE_LIT"
+           }
+          ]
+         }
+        ]
+       }
       }
      },
      {

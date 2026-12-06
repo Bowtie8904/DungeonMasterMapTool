@@ -72,7 +72,7 @@ public final class HistoryFeedback {
             double diameter = TokenGeometry.halfExtent(project, token) * 2;
             put(snapshot, "token:" + token.getId(), true,
                     bounds(token.getX() - diameter / 2, token.getY() - diameter / 2, diameter, diameter),
-                    token.getX(), token.getY(), token.getSizeTiles(), token.getRotationDeg(),
+                    token.getX(), token.getY(), token.effectiveSizeTiles(), token.getRotationDeg(),
                     token.isPlayerVisible(), token.isNameVisible());
         }
         for (var portal : project.getInteractables()) {

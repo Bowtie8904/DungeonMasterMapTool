@@ -698,7 +698,10 @@ export type Step =
       flickerSpeed?: number; castsShadows?: boolean; revealMode?: 'WHILE_LIT' | 'PERSISTENT' | 'NONE';
       /** Only the players controlling the token see the light (the DM and the local player screen always do). */
       ownerOnly?: boolean }
-  | { type: 'tokenMovement'; blocked: boolean }
+  /** `blocked`: the player cannot move the token; `phase`: its moves pass through walls and closed doors. */
+  | { type: 'tokenMovement'; blocked?: boolean; phase?: boolean }
+  /** An effect's token look: the token is drawn at `sizeMultiplier` times its size. */
+  | { type: 'tokenAppearance'; sizeMultiplier: number }
   | { type: 'attach'; to: 'weapon' | 'armor';
       requires?: { noFeature?: boolean; range?: string; nameIncludes?: string[]; damageType?: 'phys' | 'magic' };
       trait?: Trait; feature?: { name: string; text: string }; automation?: Automation }

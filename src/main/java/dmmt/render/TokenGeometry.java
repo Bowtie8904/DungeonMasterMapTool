@@ -25,7 +25,7 @@ public final class TokenGeometry {
 
     public static boolean contains(DmProject project, DmProject.TokenInstance token, double x, double y) {
         Point2D local = toLocal(token, x, y);
-        double r = token.getSizeTiles() * project.getMap().getGrid().getPixelsPerCell() / 2;
+        double r = token.effectiveSizeTiles() * project.getMap().getGrid().getPixelsPerCell() / 2;
         var definition = project.getTokenDefinitions().get(token.getDefinitionId());
         return definition != null && definition.getShape() == DmProject.TokenShape.SQUARE
                 ? Math.abs(local.getX()) <= r && Math.abs(local.getY()) <= r
@@ -33,7 +33,7 @@ public final class TokenGeometry {
     }
 
     public static double halfExtent(DmProject project, DmProject.TokenInstance token) {
-        double r = token.getSizeTiles() * project.getMap().getGrid().getPixelsPerCell() / 2;
+        double r = token.effectiveSizeTiles() * project.getMap().getGrid().getPixelsPerCell() / 2;
         var definition = project.getTokenDefinitions().get(token.getDefinitionId());
         if (definition == null || definition.getShape() != DmProject.TokenShape.SQUARE)
             return r;

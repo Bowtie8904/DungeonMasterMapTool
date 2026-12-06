@@ -75,7 +75,7 @@ function declaredCounter(automation: Automation, id: string): Extract<Step, { ty
 /** The checks of the host-read markers and source-level declarations of a rule's top-level step. */
 function markerChecks(v: Checker, automation: Automation, rule: Rule, step: Step, at: string, once: SourceOnce): void {
   if ((HOST_MARKERS as readonly string[]).includes(step.type) && rule.condition !== undefined)
-    reject(at, 'context', 'Token light and movement markers require an unconditional passive rule');
+    reject(at, 'context', 'Token markers require an unconditional passive rule');
   if (step.type === 'counterMax' && rule.condition !== undefined) reject(at, 'context', COUNTER_MAX_CONTEXT);
   if (step.type === 'companion' || step.type === 'companionTraining' || step.type === 'unarmoredBase'
     || step.type === 'creation' || step.type === 'ignoreWeaponBurden') {

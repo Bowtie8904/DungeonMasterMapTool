@@ -104,6 +104,12 @@ public class DmProject {
         private double y;
         @Builder.Default
         private double sizeTiles = 1;
+        /**
+         * Factor the actor's effects scale this token by (Online Play {@code tokenAppearance.sizeMultiplier}), derived from the
+         * character sheet like {@link #conditions}; {@code null} when none. {@link #sizeTiles} stays the DM's own size.
+         */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private Double sizeMultiplier;
         private double rotationDeg;
         private boolean playerVisible;
         private boolean nameVisible;
@@ -130,6 +136,11 @@ public class DmProject {
                 light.setY(y);
             }
             return light;
+        }
+
+        /** The diameter in tiles the token is drawn and hit-tested with: {@link #sizeTiles} times its effect multiplier. */
+        public double effectiveSizeTiles() {
+            return sizeMultiplier == null ? sizeTiles : sizeTiles * sizeMultiplier;
         }
 
         public LightSource getEquipmentLight() {

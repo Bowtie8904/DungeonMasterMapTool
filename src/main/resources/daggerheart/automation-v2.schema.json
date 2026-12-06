@@ -379,7 +379,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "restoreUse", "helpAlly", "helpDie", "helpExperiences", "helpEvasion", "tagTeamBonus", "tagTeamWay"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "tokenAppearance", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "restoreUse", "helpAlly", "helpDie", "helpExperiences", "helpEvasion", "tagTeamBonus", "tagTeamWay"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -410,6 +410,7 @@
         { "if": { "properties": { "type": { "const": "reloading" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/reloadingStep" } },
         { "if": { "properties": { "type": { "const": "tokenLight" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/tokenLightStep" } },
         { "if": { "properties": { "type": { "const": "tokenMovement" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/tokenMovementStep" } },
+        { "if": { "properties": { "type": { "const": "tokenAppearance" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/tokenAppearanceStep" } },
         { "if": { "properties": { "type": { "const": "attach" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/attachStep" } },
         { "if": { "properties": { "type": { "const": "restConfig" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/restConfigStep" } },
         { "if": { "properties": { "type": { "const": "deathMove" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/deathMoveStep" } },
@@ -703,8 +704,15 @@
       }
     },
     "tokenMovementStep": {
-      "type": "object", "required": ["type", "blocked"], "additionalProperties": false,
-      "properties": { "type": { "const": "tokenMovement" }, "blocked": { "type": "boolean" } }
+      "type": "object", "required": ["type"], "minProperties": 2, "additionalProperties": false,
+      "properties": { "type": { "const": "tokenMovement" }, "blocked": { "type": "boolean" }, "phase": { "type": "boolean" } }
+    },
+    "tokenAppearanceStep": {
+      "type": "object", "required": ["type", "sizeMultiplier"], "additionalProperties": false,
+      "properties": {
+        "type": { "const": "tokenAppearance" },
+        "sizeMultiplier": { "type": "number", "minimum": 0.25, "maximum": 4 }
+      }
     },
     "attachStep": {
       "type": "object", "required": ["type", "to"], "additionalProperties": false,

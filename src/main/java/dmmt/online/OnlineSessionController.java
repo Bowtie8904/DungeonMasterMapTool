@@ -604,6 +604,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 token.setConditions(conditions);
             }
         }
+        ActorEffectMarkers.synchronizeSize(token, sheet);
     }
 
     public void inheritActorConditions(Campaign source, DmProject.TokenInstance token, double pixelsPerCell) throws IOException {
@@ -636,6 +637,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             }
             ActorEquipmentLights.synchronize(token, sheets.get(key), project.getMap().getGrid().getPixelsPerCell(),
                     actor == null ? null : actor.getEquipmentLightSettings());
+            ActorEffectMarkers.synchronizeSize(token, sheets.get(key));
         }
     }
 
@@ -644,7 +646,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         for (var token : project.getTokens()) {
             Campaign.Actor actor = OnlineStateBuilder.actorOf(token, campaign);
             if (actor == null) {
-                if (ActorEquipmentLights.synchronize(token, null, project.getMap().getGrid().getPixelsPerCell())) {
+                boolean light = ActorEquipmentLights.synchronize(token, null, project.getMap().getGrid().getPixelsPerCell());
+                if (ActorEffectMarkers.synchronizeSize(token, null) | light) {
                     app.playerStateChanged(project);
                     app.changed();
                 }
@@ -654,8 +657,9 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 sheets.put(actor.getId(), sheetSnapshot(campaign.getId(), actor.getId()));
             }
             JsonNode sheet = sheets.get(actor.getId());
-            if (ActorEquipmentLights.synchronize(token, sheet, project.getMap().getGrid().getPixelsPerCell(),
-                    actor.getEquipmentLightSettings())) {
+            boolean light = ActorEquipmentLights.synchronize(token, sheet, project.getMap().getGrid().getPixelsPerCell(),
+                    actor.getEquipmentLightSettings());
+            if (ActorEffectMarkers.synchronizeSize(token, sheet) | light) {
                 app.playerStateChanged(project);
                 app.changed();
             }

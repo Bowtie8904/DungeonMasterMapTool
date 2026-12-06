@@ -213,7 +213,7 @@ final class TokenEditing {
 
     static DmProject.TokenInstance cloneToken(DmProject.TokenInstance token) {
         return DmProject.TokenInstance.builder().id(token.getId()).definitionId(token.getDefinitionId())
-                .x(token.getX()).y(token.getY()).sizeTiles(token.getSizeTiles())
+                .x(token.getX()).y(token.getY()).sizeTiles(token.getSizeTiles()).sizeMultiplier(token.getSizeMultiplier())
                 .rotationDeg(token.getRotationDeg())
                 .playerVisible(token.isPlayerVisible()).nameVisible(token.isNameVisible())
                 .actorId(token.getActorId()).campaignId(token.getCampaignId())
@@ -342,14 +342,14 @@ final class TokenEditing {
 
     boolean onTokenHandle(DmProject.TokenInstance token, double x, double y, double zoom) {
         if (token == null) return false;
-        double r = token.getSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
+        double r = token.effectiveSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
         var point = TokenGeometry.toWorld(token, r, r);
         return EditorMath.distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
     }
 
     boolean onTokenRotationHandle(DmProject.TokenInstance token, double x, double y, double zoom) {
         if (token == null) return false;
-        double r = token.getSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
+        double r = token.effectiveSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() / 2;
         var point = TokenGeometry.toWorld(token, 0, -r - 24 / Math.max(.01, zoom));
         return EditorMath.distance(x, y, point.getX(), point.getY()) <= 10 / Math.max(.01, zoom);
     }
@@ -590,7 +590,7 @@ final class TokenEditing {
         var camera = state.getProject().getViews().getDmCamera();
         double x = renderer.worldToScreenX(token.getX(), view.dmCanvas.getWidth(), camera);
         double y = renderer.worldToScreenY(token.getY(), view.dmCanvas.getHeight(), camera);
-        double r = token.getSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() * camera.getZoom() / 2;
+        double r = token.effectiveSizeTiles() * state.getProject().getMap().getGrid().getPixelsPerCell() * camera.getZoom() / 2;
         gc.save();
         gc.translate(x, y);
         gc.rotate(token.getRotationDeg());
@@ -726,7 +726,9 @@ final class TokenEditing {
             }
         } else {
             var local = TokenGeometry.toLocal(moving, worldX, worldY);
-            double radius = Math.max(Math.abs(local.getX()), Math.abs(local.getY()));
+            // The handle sits on the drawn (effect-scaled) edge; the DM's size is the drawn size without the effects' factor.
+            double radius = Math.max(Math.abs(local.getX()), Math.abs(local.getY()))
+                    / (moving.getSizeMultiplier() == null ? 1 : moving.getSizeMultiplier());
             moving.setSizeTiles(Math.max(.5, Math.round(radius * 4 / state.getProject().getMap().getGrid().getPixelsPerCell()) / 2.0));
         }
     }

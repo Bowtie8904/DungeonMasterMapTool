@@ -17,7 +17,7 @@
       "type": "applyEffect",
       "effect": {
        "key": "Invisible",
-       "name": "Invisible",
+       "name": "Hidden",
        "kind": "buff",
        "duration": "rest",
        "stacking": "replaceKey",
@@ -26,7 +26,11 @@
         {
          "event": "damage.dealt"
         }
-       ]
+       ],
+       "onlineCondition": {
+        "id": "hidden",
+        "iconId": "cond_invisible"
+       }
       }
      },
      {

@@ -1385,12 +1385,29 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
     placement: place(['passive'], 'Only directly in an always-on behaviour without an "Only if" condition.', { unconditional: true, topLevel: true }),
   },
   tokenMovement: {
-    name: 'Token cannot move', group: 'equipment', help: 'The player cannot move the character\'s token.',
+    name: 'Token movement', group: 'equipment',
+    help: 'The player cannot move the character\'s token, or its moves pass through walls and closed doors.',
     example: { category: 'ancestries', entry: 'galapa' },
-    fields: { blocked: field('Blocked', 'toggle', 'Movement is blocked.') },
+    fields: {
+      blocked: field('Blocked', 'toggle', 'Movement is blocked.'),
+      phase: field('Through walls', 'toggle', 'The player\'s moves of the token pass through walls and closed doors (not off the map).'),
+    },
     defaults: { blocked: true },
     summary: 'The token cannot move[{blocked|blocked}].',
     phrases: { blocked: { false: ' (off)' } },
+    variants: [{ when: ['blocked', 'phase'], summary: 'The token cannot move (through walls once it can).' },
+      { when: 'phase', summary: 'The token moves through walls and closed doors.' }],
+    placement: place(['passive'], 'Only directly in an always-on behaviour without an "Only if" condition.', { unconditional: true, topLevel: true }),
+  },
+  tokenAppearance: {
+    name: 'Token size', group: 'equipment',
+    help: 'While the effect lasts, the character\'s token is drawn bigger or smaller.',
+    example: { category: 'consumables', entry: 'growing-potion' },
+    fields: {
+      sizeMultiplier: field('Size multiplier', 'decimal', 'The token\'s size is multiplied by this, from 0.25 to 4 (2 doubles it, 0.5 halves it).'),
+    },
+    defaults: { sizeMultiplier: 2 },
+    summary: 'The token is shown at {sizeMultiplier} times its size.',
     placement: place(['passive'], 'Only directly in an always-on behaviour without an "Only if" condition.', { unconditional: true, topLevel: true }),
   },
   ignoreWeaponBurden: {

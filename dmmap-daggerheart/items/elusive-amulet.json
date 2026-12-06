@@ -35,11 +35,15 @@
       "type": "applyEffect",
       "effect": {
        "key": "Hidden (Elusive Amulet)",
-       "name": "Hidden (Elusive Amulet)",
+       "name": "Hidden",
        "kind": "buff",
        "duration": "manual",
        "stacking": "replaceKey",
-       "text": "Hidden until you move. You remain unseen even if an adversary moves to where they would normally see you. Remove this effect when you move."
+       "text": "Hidden until you move. You remain unseen even if an adversary moves to where they would normally see you. Remove this effect when you move.",
+       "onlineCondition": {
+        "id": "hidden",
+        "iconId": "cond_invisible"
+       }
       }
      }
     ],

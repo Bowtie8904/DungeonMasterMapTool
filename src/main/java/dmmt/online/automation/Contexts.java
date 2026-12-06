@@ -22,13 +22,13 @@ final class Contexts {
 
     static final List<String> DECLARATIONS = List.of("resource", "bindPool", "counter", "state");
     /** Host-read marker steps. */
-    static final List<String> HOST_MARKERS = List.of("tokenLight", "tokenMovement");
+    static final List<String> HOST_MARKERS = List.of("tokenLight", "tokenMovement", "tokenAppearance");
     static final Set<String> UNSPENDABLE_TRACKS = Set.of("scars", "permanentHp");
     /** Tracks that hold an amount rather than marks (Hope and gold): gained, cleared or set, never marked. */
     static final Set<String> CURRENT_TRACKS = Set.of("hope", "gold");
     static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
-            "counterMax", "entityPool", "form", "formWaiver", "companion", "companionTraining", "helpDie", "helpExperiences", "helpEvasion",
+            "tokenAppearance", "counterMax", "entityPool", "form", "formWaiver", "companion", "companionTraining", "helpDie", "helpExperiences", "helpEvasion",
             "tagTeamBonus", "tagTeamWay", "unarmoredBase", "creation", "ignoreWeaponBurden");
     static final Set<String> PASSIVE_STEPS = union(PASSIVE_ONLY, Set.of("grant", "let", "branch", "forEach", "call"));
     /** Steps a claim rule may run: only the claimant's own tracks and effects change. */

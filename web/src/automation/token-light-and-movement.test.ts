@@ -37,6 +37,36 @@ describe('token light', () => {
   });
 });
 
+describe('token appearance', () => {
+  const marker = (step: object) => ({ rules: [{ id: 'look', trigger: { type: 'passive' }, steps: [{ type: 'tokenAppearance', ...step }] }] });
+  const applied = (automation: unknown) => catalog({ rules: [{ id: 'use', label: 'Use', trigger: { type: 'action' },
+    texts: { button: 'Use', reportTitle: 'Host - Use' },
+    steps: [{ type: 'applyEffect', effect: { key: 'Look', name: 'Look', kind: 'buff', duration: 'scene', stacking: 'replaceKey', automation } }] }] }, 'items');
+
+  it('validates size markers of an applied effect', () => {
+    expect(() => validateCatalog(applied(marker({ sizeMultiplier: 2 })))).not.toThrow();
+    expect(() => validateCatalog(applied(marker({ sizeMultiplier: 0.5 })))).not.toThrow();
+  });
+
+  it('rejects an empty marker, an out-of-range size and a conditional rule', () => {
+    expect(problem(() => validateCatalog(applied(marker({}))))).toMatchObject({ code: 'schema' });
+    expect(problem(() => validateCatalog(applied(marker({ sizeMultiplier: 5 }))))).toMatchObject({ code: 'schema' });
+    expect(problem(() => validateCatalog(applied({ rules: [{ id: 'look', trigger: { type: 'passive' }, condition: { expr: 'true' },
+      steps: [{ type: 'tokenAppearance', sizeMultiplier: 2 }] }] })))).toMatchObject({ code: 'context' });
+  });
+
+  it('validates a phasing movement marker and rejects an empty one', () => {
+    const movement = (step: object) => applied({ rules: [{ id: 'move', trigger: { type: 'passive' }, steps: [{ type: 'tokenMovement', ...step }] }] });
+    expect(() => validateCatalog(movement({ phase: true }))).not.toThrow();
+    expect(problem(() => validateCatalog(movement({})))).toMatchObject({ code: 'schema' });
+  });
+
+  it('validates a light of an applied effect', () => {
+    expect(() => validateCatalog(applied({ rules: [{ id: 'light', trigger: { type: 'passive' },
+      steps: [{ type: 'tokenLight', preset: 'torch', rangeTiles: 4 }] }] }))).not.toThrow();
+  });
+});
+
 describe('effect movement block', () => {
   for (const item of fixture.effects) it(`validates the applied effect "${item.name}"`, () => {
     const effect = structuredClone(item.v2);

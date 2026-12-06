@@ -23,17 +23,33 @@ export interface TokenLayerInput {
   isMine(t: Token): boolean;
 }
 
-/** Tokens with their image or placeholder figure, border, defeated cross and condition badges. */
+/** How opaque a Hidden token the player controls is drawn. */
+const HIDDEN_ALPHA = 0.45;
+
+/** Whether the token has the Hidden condition (from an effect or set by the DM). */
+export function isHidden(t: Token): boolean {
+  return !!t.conditions?.some(condition => condition.type === 'hidden');
+}
+
+/**
+ * Tokens with their image or placeholder figure, border, defeated cross and condition badges. A Hidden token is left out unless
+ * the player controls it, and then drawn faded; the DM's own views always show it.
+ */
 export function drawTokens(ctx: CanvasRenderingContext2D, s: GameState, ppc: number, view: TokenLayerInput): void {
   for (const t of s.tokens) {
     const mine = view.isMine(t);
+    const hidden = isHidden(t);
+    if (!mine && hidden) continue;
     if (!mine && view.fogOn && !view.fog.isVisibleOrRevealed(t.x, t.y)) continue;
     const pos = view.shown.get(t.id) ?? t;
     const diameter = t.sizeTiles * ppc;
     const rotation = view.rotation?.tokenId === t.id ? view.rotation.angle : t.rotationDeg ?? 0;
+    ctx.save();
+    if (hidden) ctx.globalAlpha = HIDDEN_ALPHA;
     drawTokenBody(ctx, t, pos, diameter, rotation, view.images);
     if (t.defeated) drawDefeated(ctx, pos, diameter);
     drawConditionBadges(ctx, t, pos, diameter / 2, 18 / view.scale, view.images);
+    ctx.restore();
   }
 }
 

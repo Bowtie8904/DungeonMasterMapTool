@@ -88,6 +88,25 @@
            "mergeRollModifier": true,
            "optionId": "influence"
           }
+         },
+         {
+          "id": "token-light",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "tokenLight",
+            "preset": "torch",
+            "rangeTiles": 3,
+            "color": "#FFB35C",
+            "brightness": 0.8,
+            "flicker": 0.25,
+            "flickerSpeed": 1.6,
+            "castsShadows": true,
+            "revealMode": "WHILE_LIT"
+           }
+          ]
          }
         ]
        }

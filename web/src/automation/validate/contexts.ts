@@ -62,7 +62,7 @@ export const RESTORE_USE_CONTEXT = 'restoreUse requires an action rule or an aft
 /** Where the stacking that replaces the caster's effect on every character may be used. */
 export const REPLACE_EVERYWHERE_CONTEXT = 'replaceSourceEverywhere stacking requires an applyEffect step of an action, roll or claim rule';
 /** Host-read marker steps: the host reads them from the source without running a rule, so they sit directly in an unconditional passive rule. */
-export const HOST_MARKERS = ['tokenLight', 'tokenMovement'] as const;
+export const HOST_MARKERS = ['tokenLight', 'tokenMovement', 'tokenAppearance'] as const;
 export const COUNTER_MAX_CONTEXT = 'counterMax must be directly in an unconditional passive rule';
 /** A death-move declaration (`kind`), read by the code-owned death resolution, and a death-move action (`move`). */
 export const DEATH_MOVE_CONTEXT = 'A death-move declaration (kind) must be directly in an unconditional passive rule';

@@ -12,7 +12,7 @@ type Declaration<T extends Step['type']> = (ex: Execution, frame: Frame, step: E
 
 type PipelineStep = 'modify' | 'grant' | 'experienceCost' | 'outgoingDamage' | 'experienceRefund' | 'rollModifier' | 'rollOutcome'
   | 'rollTrait' | 'rollDifficulty' | 'dualityDice' | 'adjustDamage' | 'damageGate' | 'damageRules' | 'weaponProfile' | 'generatedWeapon'
-  | 'rollReward' | 'reloading' | 'weaponRestriction' | 'attach' | 'restConfig' | 'deathMove' | 'tokenLight' | 'tokenMovement'
+  | 'rollReward' | 'reloading' | 'weaponRestriction' | 'attach' | 'restConfig' | 'deathMove' | 'tokenLight' | 'tokenMovement' | 'tokenAppearance'
   | 'counterMax' | 'entityPool' | 'helpDie' | 'helpExperiences' | 'helpEvasion' | 'form' | 'formWaiver'
   | 'tagTeamBonus' | 'tagTeamWay';
 
@@ -144,7 +144,7 @@ const DECLARATIONS: { readonly [T in PipelineStep]: Declaration<T> } = {
   form: (ex, frame, step) => ex.emit({ type: 'form', source: frame.source.key, group: step.group, name: step.name }),
   formWaiver: (ex, frame, step) => ex.emit({ type: 'formWaiver', source: frame.source.key, group: step.group, forms: [...step.forms] }),
   damageGate: copied, weaponRestriction: copied, attach: copied, restConfig: copied, deathMove: copied, tokenLight: copied,
-  tokenMovement: copied, counterMax: copied, entityPool: copied, helpDie: copied, helpExperiences: copied, helpEvasion: copied,
+  tokenMovement: copied, tokenAppearance: copied, counterMax: copied, entityPool: copied, helpDie: copied, helpExperiences: copied, helpEvasion: copied,
   tagTeamBonus: copied, tagTeamWay: copied,
 };
 

@@ -430,7 +430,7 @@ public class CanvasMapRenderer {
         List<TokenDecorations.TokenDecorationState> tokens = project == null ? List.of() : project.getTokens().stream()
                 .filter(token -> !token.isPlayerVisible() || token.isNameVisible() || tokenDecorations.hudOf(project, token) != null)
                 .filter(token -> project.getTokenDefinitions().get(token.getDefinitionId()) != null)
-                .map(token -> new TokenDecorations.TokenDecorationState(token.getX(), token.getY(), token.getSizeTiles(),
+                .map(token -> new TokenDecorations.TokenDecorationState(token.getX(), token.getY(), token.effectiveSizeTiles(),
                         token.getRotationDeg(), project.getTokenDefinitions().get(token.getDefinitionId()).getShape(),
                         token.isPlayerVisible(), token.isNameVisible(),
                         project.getTokenDefinitions().get(token.getDefinitionId()).getName(), tokenDecorations.hudOf(project, token))).toList();

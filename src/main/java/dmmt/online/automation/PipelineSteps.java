@@ -52,6 +52,7 @@ final class PipelineSteps {
                 entry("rollReward", PipelineSteps::rollReward), entry("reloading", PipelineSteps::reloading),
                 entry("weaponRestriction", PipelineSteps::weaponRestriction), entry("attach", PipelineSteps::attach),
                 entry("tokenLight", PipelineSteps::tokenMarker), entry("tokenMovement", PipelineSteps::tokenMarker),
+                entry("tokenAppearance", PipelineSteps::tokenMarker),
                 entry("counterMax", PipelineSteps::counterMax), entry("entityPool", PipelineSteps::entityPool),
                 entry("helpDie", StepChecks.NO_CHECKS), entry("helpExperiences", PipelineSteps::helpMarker),
                 entry("helpEvasion", PipelineSteps::helpMarker), entry("form", PipelineSteps::form),
@@ -259,7 +260,7 @@ final class PipelineSteps {
 
     private static ValueType tokenMarker(Checker v, JsonNode step, String at, Context context, StepPlace place) {
         if (!directlyPassive(context, place))
-            throw reject(at, "context", "Token light and movement markers must be directly in a passive rule");
+            throw reject(at, "context", "Token markers must be directly in a passive rule");
         return null;
     }
 

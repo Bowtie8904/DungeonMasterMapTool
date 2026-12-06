@@ -49,8 +49,14 @@ public final class MoveValidator {
         return !effect.has("key") && effect.path("blocksMovement").asBoolean();
     }
 
+    /**
+     * Whether the holder's player moves pass through walls and closed doors: a stored effect's passive
+     * {@code tokenMovement {phase: true}} step ({@link ActorEffectMarkers}), or the host-written Spectral Form of a death move.
+     */
     static boolean phaseMovement(JsonNode saved) {
         if (saved == null) return false;
+        if (ActorEffectMarkers.steps(saved, "tokenMovement").stream().anyMatch(step -> step.path("phase").asBoolean()))
+            return true;
         boolean spectral = false;
         for (JsonNode effect : saved.path("effects")) {
             if (effect.has("spectralHp") && effect.path("phaseMovement").asBoolean()) {

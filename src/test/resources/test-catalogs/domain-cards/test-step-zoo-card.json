@@ -1136,6 +1136,18 @@
     ]
    },
    {
+    "id": "zoo-tokenAppearance",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "tokenAppearance",
+      "sizeMultiplier": 2
+     }
+    ]
+   },
+   {
     "id": "zoo-unarmoredBase",
     "trigger": {
      "type": "passive"

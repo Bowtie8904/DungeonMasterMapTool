@@ -222,6 +222,9 @@ Always:
   1. The token cannot move.
 
 Always:
+  1. The token is shown at 2 times its size.
+
+Always:
   1. Without armor: Armor Score 3 + Strength.
 
 Always:

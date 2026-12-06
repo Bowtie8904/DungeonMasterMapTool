@@ -49,6 +49,18 @@
             "value": 1
            }
           ]
+         },
+         {
+          "id": "token-appearance",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "tokenAppearance",
+            "sizeMultiplier": 2
+           }
+          ]
          }
         ]
        }

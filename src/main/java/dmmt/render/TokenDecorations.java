@@ -59,11 +59,17 @@ final class TokenDecorations {
                       DmProject.TokenShape shape, boolean border, boolean visible, List<String> conditions, boolean dead) {
         static TokenState of(DmProject.TokenInstance token, DmProject project) {
             var definition = project.getTokenDefinitions().get(token.getDefinitionId());
-            return new TokenState(token.getDefinitionId(), token.getX(), token.getY(), token.getSizeTiles(), token.getRotationDeg(),
+            return new TokenState(token.getDefinitionId(), token.getX(), token.getY(), token.effectiveSizeTiles(), token.getRotationDeg(),
                     definition == null ? null : definition.getImage(), definition == null ? null : definition.getColor(),
                     definition == null ? null : definition.getShape(), definition != null && definition.isBorder(),
                     token.isPlayerVisible(), conditionState(token), isDefeated(token));
         }
+    }
+
+    /** Whether the token has the Hidden condition (from an Online Play effect or set by the DM). */
+    static boolean hasHiddenCondition(DmProject.TokenInstance token) {
+        return token.getConditions() != null && token.getConditions().stream()
+                .anyMatch(condition -> condition != null && "hidden".equals(condition.getType()));
     }
 
     static boolean isDefeated(DmProject.TokenInstance token) {
@@ -101,12 +107,13 @@ final class TokenDecorations {
             if (definition == null) continue;
             double x = renderer.worldToScreenX(token.getX(), width, camera);
             double y = renderer.worldToScreenY(token.getY(), height, camera);
-            double diameter = token.getSizeTiles() * project.getMap().getGrid().getPixelsPerCell() * camera.getZoom();
+            double diameter = token.effectiveSizeTiles() * project.getMap().getGrid().getPixelsPerCell() * camera.getZoom();
             double radius = TokenGeometry.halfExtent(project, token) * camera.getZoom();
             if (x + radius < 0 || y + radius < 0 || x - radius > width || y - radius > height) continue;
             if (!decorations) {
                 gc.save();
-                if (!playerMode && !token.isPlayerVisible()) gc.setGlobalAlpha(.55);
+                // The DM sees tokens hidden from the players, and tokens with the Hidden condition, faded.
+                if (!playerMode && (!token.isPlayerVisible() || hasHiddenCondition(token))) gc.setGlobalAlpha(.55);
                 gc.translate(x, y);
                 gc.rotate(token.getRotationDeg());
                 TokenArt.draw(gc, definition, 0, 0, diameter);

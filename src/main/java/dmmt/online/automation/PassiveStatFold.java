@@ -133,7 +133,7 @@ public final class PassiveStatFold {
             "carriedWeapons", "activeArmor", "carriedArmor", "inventory");
     private static final Set<String> PASSIVE_ONLY = Set.of("resource", "bindPool", "counter", "state", "modify", "experienceRefund",
             "damageRules", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement",
-            "counterMax", "helpDie", "helpExperiences", "helpEvasion", "tagTeamBonus", "tagTeamWay");
+            "tokenAppearance", "counterMax", "helpDie", "helpExperiences", "helpEvasion", "tagTeamBonus", "tagTeamWay");
     private static final Set<String> PASSIVE_STEPS;
 
     static {

@@ -101,7 +101,7 @@ final class SourceDeclarations {
     private static void markerChecks(Checker v, List<JsonNode> rules, JsonNode rule, JsonNode step, String at, SourceOnce once) {
         String kind = type(step);
         if (HOST_MARKERS.contains(kind) && present(rule, "condition"))
-            throw reject(at, "context", "Token light and movement markers require an unconditional passive rule");
+            throw reject(at, "context", "Token markers require an unconditional passive rule");
         if ("counterMax".equals(kind) && present(rule, "condition")) throw reject(at, "context", COUNTER_MAX_CONTEXT);
         if ("companion".equals(kind) || "companionTraining".equals(kind) || "unarmoredBase".equals(kind)
                 || "creation".equals(kind) || "ignoreWeaponBurden".equals(kind)) {

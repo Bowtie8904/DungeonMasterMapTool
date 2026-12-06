@@ -37,6 +37,39 @@
      {
       "type": "use",
       "counter": "action-use"
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Veilcloak Light",
+       "name": "Veilcloak Light",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "Your cloak shines with dim light up to Close range. Creatures outside that range must mark a Stress to see inside.",
+       "automation": {
+        "rules": [
+         {
+          "id": "token-light",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "tokenLight",
+            "preset": "torch",
+            "rangeTiles": 6,
+            "color": "#C9D6FF",
+            "brightness": 0.45,
+            "flicker": 0,
+            "castsShadows": true,
+            "revealMode": "WHILE_LIT"
+           }
+          ]
+         }
+        ]
+       }
+      }
      }
     ],
     "texts": {

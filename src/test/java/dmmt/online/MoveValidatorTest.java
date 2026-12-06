@@ -106,6 +106,35 @@ class MoveValidatorTest {
         assertNull(blockReason(released));
     }
 
+    @Test
+    void anEffectWithAPhaseMarkerMovesThroughWalls() throws Exception {
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var phasing = instance(mapper.readTree("""
+                {"key":"Mist","name":"Mist","kind":"buff","automation":{"rules":[{"id":"token-movement",
+                 "trigger":{"type":"passive"},"steps":[{"type":"tokenMovement","phase":true}]}]}}
+                """));
+        var sheet = mapper.createObjectNode();
+        sheet.putArray("effects").add(phasing);
+        assertTrue(MoveValidator.phaseMovement(sheet));
+        assertNull(MoveValidator.movementBlockReason(sheet), "phasing does not block movement");
+        var conditional = instance(mapper.readTree("""
+                {"key":"Mist","name":"Mist","kind":"buff","automation":{"rules":[{"id":"token-movement",
+                 "trigger":{"type":"passive"},"condition":{"expr":"true"},"steps":[{"type":"tokenMovement","phase":true}]}]}}
+                """));
+        var invalid = mapper.createObjectNode();
+        invalid.putArray("effects").add(conditional);
+        assertFalse(MoveValidator.phaseMovement(invalid), "a marker the validator rejects is ignored");
+        assertFalse(MoveValidator.phaseMovement(mapper.readTree("{\"effects\":[]}")));
+
+        // With the marker, a move across a wall is allowed, without it refused.
+        Campaign c = campaign();
+        DmProject project = new DmProject();
+        project.getWalls().add(DmProject.WallSegment.builder().x1(5).y1(-10).x2(5).y2(10).build());
+        DmProject.TokenInstance t = token(c, true);
+        assertNotNull(MoveValidator.check(project, c, "m", "p1", t, 10, 0, false));
+        assertNull(MoveValidator.check(project, c, "m", "p1", t, 10, 0, MoveValidator.phaseMovement(sheet)));
+    }
+
     private static Campaign campaign() {
         Campaign c = new Campaign();
         c.setName("c");

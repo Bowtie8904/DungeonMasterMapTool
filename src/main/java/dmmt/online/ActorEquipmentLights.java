@@ -6,6 +6,7 @@ import dmmt.model.DmProject;
 import dmmt.model.Tuning;
 import dmmt.online.automation.SourceAutomation;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -23,10 +24,14 @@ final class ActorEquipmentLights {
         return synchronize(token, sheet, pixelsPerCell, null);
     }
 
+    /**
+     * Sets the token's character light from the sheet: the {@code tokenLight} of each active weapon (its first one) and of each
+     * stored effect ({@link ActorEffectMarkers}). A token carries one character light, so the one that reaches farthest wins;
+     * on a tie the earlier one (weapons before effects, in sheet order). The DM's {@code override} replaces its settings.
+     */
     static boolean synchronize(DmProject.TokenInstance token, JsonNode sheet, double pixelsPerCell,
                                Campaign.ActorLightSettings override) {
-        JsonNode torch = null;
-        JsonNode settings = null;
+        List<JsonNode> candidates = new ArrayList<>();
         if (sheet != null) for (JsonNode weapon : sheet.path("activeWeapons")) {
             SourceAutomation automation = SourceAutomation.of(weapon.path("automation"));
             // A weapon still in v1 form (a v1 light key) grants no light; it is logged, never read.
@@ -50,12 +55,19 @@ final class ActorEquipmentLights {
                 continue;
             }
             var steps = validation.automation().steps("passive", "tokenLight");
-            if (steps.isEmpty()) continue;
-            ObjectNode step = steps.get(0).node().deepCopy();
+            if (!steps.isEmpty()) candidates.add(steps.get(0).node());
+        }
+        candidates.addAll(ActorEffectMarkers.steps(sheet, "tokenLight"));
+        double presetRange = Tuning.lightPreset("torch").rangeTiles().get();
+        JsonNode torch = null;
+        for (JsonNode candidate : candidates)
+            if (torch == null || candidate.path("rangeTiles").asDouble(presetRange) > torch.path("rangeTiles").asDouble(presetRange))
+                torch = candidate;
+        JsonNode settings = null;
+        if (torch != null) {
+            ObjectNode step = torch.deepCopy();
             step.remove(List.of("type", "preset"));
-            torch = steps.get(0).node();
             settings = step;
-            break;
         }
         DmProject.LightSource light = null;
         if (torch != null) {

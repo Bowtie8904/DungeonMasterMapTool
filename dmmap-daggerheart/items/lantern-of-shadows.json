@@ -39,7 +39,30 @@
        "kind": "buff",
        "duration": "scene",
        "stacking": "replaceKey",
-       "text": "See through illusions and see secret doors and passageways within Close range. The lantern goes out when you roll with Fear or the scene ends; remove this effect then."
+       "text": "See through illusions and see secret doors and passageways within Close range. The lantern goes out when you roll with Fear or the scene ends; remove this effect then.",
+       "automation": {
+        "rules": [
+         {
+          "id": "token-light",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "tokenLight",
+            "preset": "torch",
+            "rangeTiles": 6,
+            "color": "#A88CFF",
+            "brightness": 0.8,
+            "flicker": 0.15,
+            "flickerSpeed": 1,
+            "castsShadows": true,
+            "revealMode": "WHILE_LIT"
+           }
+          ]
+         }
+        ]
+       }
       }
      }
     ],

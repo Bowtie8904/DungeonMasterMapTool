@@ -121,6 +121,39 @@ class CanvasMapRendererTest {
     }
 
     @Test
+    void theDmSeesATokenWithTheHiddenConditionFadedLikeATokenHiddenFromPlayers() throws Exception {
+        FutureTask<Void> task = new FutureTask<>(() -> {
+            var project = DmProject.builder().build();
+            project.getMap().getGrid().setPixelsPerCell(64);
+            var camera = DmProject.CameraState.builder().x(80).y(80).zoom(1).build();
+            project.getTokenDefinitions().put("hero", DmProject.TokenDefinition.builder().id("hero").name("Hero")
+                    .color("#3366cc").build());
+            var token = DmProject.TokenInstance.builder().id("token").definitionId("hero")
+                    .x(80).y(80).sizeTiles(1).playerVisible(true).build();
+            project.getTokens().add(token);
+            var renderer = new CanvasMapRenderer(new LightingEngine());
+            var canvas = new Canvas(160, 160);
+            var state = new CanvasMapRenderer.TokenLayerState();
+            java.util.function.IntSupplier centerAlpha = () -> {
+                renderer.renderTokenLayer(canvas.getGraphicsContext2D(), state, project, 160, 160, camera, false);
+                return transparentSnapshot(canvas).getPixelReader().getArgb(80, 80) >>> 24;
+            };
+            int shown = centerAlpha.getAsInt();
+            assertTrue(shown > 200, "a plain token is drawn opaque");
+            token.setConditions(new java.util.ArrayList<>(java.util.List.of(DmProject.TokenCondition.builder()
+                    .id("hidden").type("hidden").name("Hidden").build())));
+            int hidden = centerAlpha.getAsInt();
+            assertTrue(hidden < shown - 50, "a Hidden token is drawn faded for the DM");
+            token.getConditions().clear();
+            token.setPlayerVisible(false);
+            assertEquals(hidden, centerAlpha.getAsInt(), 2, "as faded as a token hidden from the players");
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(30, TimeUnit.SECONDS);
+    }
+
+    @Test
     void actorResourceBarsAreDmOnlyUprightAndInvalidateRetainedForeground() throws Exception {
         FutureTask<Void> task = new FutureTask<>(() -> {
             var project = DmProject.builder().build();

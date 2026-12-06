@@ -109,14 +109,34 @@ Every field is optional; omitted fields and legacy entries without this group ke
 torch preset defaults. Explicit catalog values are independent of the **Add light** preset.
 Catalog edits refresh linked weapons when their sheets are loaded/saved; after a direct file edit,
 reload the character sheet and save an equipment change to update existing map tokens.
-If multiple light-granting weapons are equipped, the first in `activeWeapons` supplies the light.
+An applied effect can light the token the same way: put the passive `tokenLight` rule in the effect's own `automation`
+(Glowmoss Mushroom, Warding Candle, Lantern of Shadows, Chanting Candle and Veilcloak do). The light lasts as long as the effect.
+A token has one character light: of all equipped weapons' and active effects' lights, the one with the largest `rangeTiles`
+supplies it (the earlier one on a tie, weapons before effects).
+
+An effect can also change the size of the character's tokens while it lasts, with a passive rule holding a
+`tokenAppearance` step: `sizeMultiplier` (0.25–4) scales the token (the Growing Potion uses 2, the Shrinking Potion 0.5;
+several effects multiply):
+
+```json
+{ "rules": [ { "id": "token-appearance", "trigger": { "type": "passive" },
+  "steps": [ { "type": "tokenAppearance", "sizeMultiplier": 2 } ] } ] }
+```
+
+An effect's passive `tokenMovement` step changes how the player may move the token while it lasts: `blocked: true` stops
+the player's moves, and `phase: true` lets them pass through walls and closed doors, like a death move's Spectral Form (the
+Soulweave Cloak's Incorporeal effect uses it).
+
+Of the token conditions only Hidden, Restrained and Vulnerable come from automation (an effect's `onlineCondition`); other
+effects show no token icon. A Hidden token, from an effect (the Invisibility Potion, the Elusive Amulet) or set by the DM on any
+token, adversaries included, is left off the map of every player who does not control it; its controllers and the DM see it faded.
 
 The DM can override the effective light from a token's **Light** submenu (**Character light**
 when the token also has a manually attached light). This stores a full `equipmentLightSettings`
 override on the campaign actor, not on the player-owned weapon or sheet. Its radius is in tiles;
 all tokens for that character use the same values even on maps with different grid scales.
 The override survives restarts, sheet saves, and unequip/re-equip; it does not grant a light
-while the character has no light-granting weapon equipped. **Reset character light** removes
+while the character has no light-granting weapon equipped or lit effect. **Reset character light** removes
 the override and restores the equipped weapon's saved light values. Manual token lights remain independent.
 
 The derived `equipmentLight` is separate from a token's manual `light`, follows its center, and is

@@ -35,7 +35,7 @@
       "type": "applyEffect",
       "effect": {
        "key": "Incorporeal (Soulweave Cloak)",
-       "name": "Incorporeal (Soulweave Cloak)",
+       "name": "Incorporeal",
        "kind": "buff",
        "duration": "scene",
        "stacking": "replaceKey",
@@ -68,6 +68,18 @@
            "name": "Soulweave Cloak",
            "option": "Resist physical damage while incorporeal"
           }
+         },
+         {
+          "id": "token-movement",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "tokenMovement",
+            "phase": true
+           }
+          ]
          }
         ]
        }

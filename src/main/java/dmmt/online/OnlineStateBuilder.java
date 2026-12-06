@@ -393,7 +393,7 @@ public final class OnlineStateBuilder {
             ObjectNode node = tokens.addObject();
             node.put("id", token.getId());
             node.put("x", token.getX()).put("y", token.getY());
-            node.put("sizeTiles", token.getSizeTiles());
+            node.put("sizeTiles", token.effectiveSizeTiles());
             node.put("rotationDeg", token.getRotationDeg());
             if (token.getAdversaryState() != null && token.getAdversaryState().isDead()) {
                 node.put("defeated", true);

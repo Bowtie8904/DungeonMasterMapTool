@@ -21,7 +21,30 @@
        "kind": "buff",
        "duration": "manual",
        "stacking": "replaceKey",
-       "text": "For an hour, a halo of light fills the area within Close range; a creature outside with ill intent toward someone inside can’t enter it."
+       "text": "For an hour, a halo of light fills the area within Close range; a creature outside with ill intent toward someone inside can’t enter it.",
+       "automation": {
+        "rules": [
+         {
+          "id": "token-light",
+          "trigger": {
+           "type": "passive"
+          },
+          "steps": [
+           {
+            "type": "tokenLight",
+            "preset": "torch",
+            "rangeTiles": 6,
+            "color": "#FFE2A8",
+            "brightness": 1,
+            "flicker": 0.12,
+            "flickerSpeed": 1.2,
+            "castsShadows": true,
+            "revealMode": "WHILE_LIT"
+           }
+          ]
+         }
+        ]
+       }
       }
      },
      {

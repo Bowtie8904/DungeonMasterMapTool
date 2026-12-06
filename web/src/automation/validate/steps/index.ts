@@ -63,7 +63,7 @@ export const STEP_VALIDATORS: StepValidators = {
   rollTrait: checkRollTrait, rollDifficulty: checkRollDifficulty, dualityDice: checkDualityDice, adjustDamage: checkAdjustDamage,
   damageGate: checkDamageGate, damageRules: checkDamageRules, weaponProfile: checkWeaponProfile, generatedWeapon: checkGeneratedWeapon,
   rollReward: checkRollReward, reloading: checkReloading, weaponRestriction: checkWeaponRestriction, attach: checkAttach,
-  tokenLight: checkTokenMarker, tokenMovement: checkTokenMarker, counterMax: checkCounterMax, entityPool: checkEntityPool,
+  tokenLight: checkTokenMarker, tokenMovement: checkTokenMarker, tokenAppearance: checkTokenMarker, counterMax: checkCounterMax, entityPool: checkEntityPool,
   helpDie: NO_CHECKS, helpExperiences: checkHelpMarker, helpEvasion: checkHelpMarker, form: checkForm, formWaiver: checkFormWaiver,
   tagTeamBonus: checkTagTeamMarker, tagTeamWay: checkTagTeamMarker,
   // Declarations only the sheet or the host reads

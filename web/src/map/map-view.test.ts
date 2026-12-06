@@ -973,6 +973,26 @@ describe('map interaction cursors', () => {
     expect(ctx.strokeText).not.toHaveBeenCalled();
   });
 
+  it('leaves out a Hidden token the player does not control and draws an own Hidden token faded', () => {
+    vi.stubGlobal('Image', class { onload: (() => void) | null = null; src = ''; complete = false; naturalWidth = 0; });
+    const alphas: number[] = [];
+    const ctx = Object.assign(document.createElement('canvas').getContext('2d')!, {
+      save: vi.fn(), restore: vi.fn(), translate: vi.fn(), rotate: vi.fn(), beginPath: vi.fn(),
+      arc: vi.fn(), rect: vi.fn(), clip: vi.fn(), fill: vi.fn(), fillRect: vi.fn(), ellipse: vi.fn(),
+      stroke: vi.fn(), strokeRect: vi.fn(), fillText: vi.fn(), strokeText: vi.fn(),
+    });
+    Object.defineProperty(ctx, 'globalAlpha', { set: (value: number) => { alphas.push(value); }, get: () => 1 });
+    current.tokens = [{ ...current.tokens[0], conditions: [{ id: 'hidden', type: 'hidden', name: 'Hidden' }], controlledBy: [] }];
+    view['drawTokens'](ctx, current, current.grid.pixelsPerCell);
+    expect(ctx.arc).not.toHaveBeenCalled();
+
+    current.tokens = [{ ...current.tokens[0], controlledBy: [view['playerId']] }];
+    view['drawTokens'](ctx, current, current.grid.pixelsPerCell);
+    expect(ctx.arc).toHaveBeenCalled();
+    expect(alphas.some(alpha => alpha < 1)).toBe(true);
+    vi.unstubAllGlobals();
+  });
+
   it.each(['door', 'window'])('only toggles unlocked %s badges in unpaused Select', kind => {
     current.doors = [{ id: 'portal', x1: 650, y1: 700, x2: 750, y2: 700, kind, open: false }];
     view.setState(current);

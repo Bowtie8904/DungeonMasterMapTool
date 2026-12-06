@@ -16,12 +16,12 @@
      {
       "type": "applyEffect",
       "effect": {
-       "key": "Damage Thresholds +5, Proficiency +1",
-       "name": "Damage Thresholds +5, Proficiency +1",
+       "key": "Drakemantle",
+       "name": "Drakemantle",
        "kind": "buff",
        "duration": "scene",
        "stacking": "replaceKey",
-       "text": "Your damage thresholds increase by 5 and your Proficiency increases by 1.",
+       "text": "Until the end of the scene you have draconic characteristics: you can fly, your damage thresholds increase by 5 and your Proficiency increases by 1.",
        "automation": {
         "rules": [
          {
