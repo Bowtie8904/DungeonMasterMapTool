@@ -16,6 +16,7 @@ import { actionButtonText, type RollActionSection, type RollContext } from './en
 import type { RollRequest, SheetBus, ChatRollAction } from './sheet/sheet-bus';
 import { DICE_RESOURCE_NOTE, type RollRewardBonus } from './automation/surfaces';
 import type { Actor } from '../protocol';
+import { isTagTeamRoll, liveTagTeams, withTagTeamResult } from './tag-team-state';
 
 export interface RollButtonSheet {
   character: CharacterSheet;
@@ -384,6 +385,40 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
   return box;
 }
 
+/** Whether a posted roll is a weapon attack, whose card offers the weapon's Damage button. */
+export function isWeaponAttack(m: RollMessage): boolean {
+  return !!m.weapon && !!m.source?.split(',').includes('attack');
+}
+
+/**
+ * Opens the weapon damage roll of a weapon attack `m` on the roller's sheet (the roll card's Damage button, and the Tag Team
+ * Roll panel's Roll damage): the attack's outcome, Fear die, Proficiency, linked damage and attack options carry over. A Tag
+ * Team roll whose team picked a roll deals its damage with the picked roll's critical, Fear die and outcome.
+ */
+export function rollWeaponDamage(m: RollMessage, sheet: RollButtonSheet, host: Pick<RollButtonHost, 'toast'>): void {
+  const ctx = rollContext(withTagTeamResult(m, liveTagTeams()));
+  const critical = !!ctx && ctx.kind !== 'damage' && ctx.hope === ctx.fear;
+  const proficiency = Number(m.source?.split(',').find(tag => /^proficiency:\d+$/.test(tag))?.split(':')[1] ?? 0);
+  const linkedBonus = Number(m.source?.split(',').find(tag => /^linkedDamage:-?\d+$/.test(tag))?.split(':')[1] ?? 0);
+  const attack = attackDamageContext(m);
+  const fear = ctx?.kind !== 'damage' ? ctx?.fear : undefined;
+  const outcome = critical ? 'critical' : ctx?.outcome ?? (ctx && ctx.hope > ctx.fear ? 'hope' : 'fear');
+  const extra = attack ? [attack] as const : [] as const;
+  const tags = m.source?.split(',') ?? [];
+  // The option that added the linked damage names its source (`linkedDamageSource:<sheet key>`): the roll's own snapshot of
+  // it, else the sheet's current one.
+  const linkedKey = tags.find(tag => tag.startsWith('linkedDamageSource:'))?.slice('linkedDamageSource:'.length);
+  const linkedName = linkedKey?.slice(linkedKey.indexOf(':') + 1).split('/').at(-1);
+  const linkedSource = linkedBonus && linkedKey ? m.breakdown?.find(detail => detail.rollSource?.name === linkedName)?.rollSource
+    ?? rollSourceFor(sheet.character, linkedKey) : undefined;
+  const opened = linkedBonus && linkedSource
+    ? sheet.bus.damage?.(m.weapon!, critical, fear, proficiency, linkedBonus, undefined, outcome, attack, linkedSource)
+    : linkedBonus
+    ? sheet.bus.damage?.(m.weapon!, critical, fear, proficiency, linkedBonus, undefined, outcome, ...extra)
+    : sheet.bus.damage?.(m.weapon!, critical, fear, proficiency, undefined, undefined, outcome, ...extra);
+  if (!opened) host.toast(`${m.weapon} is no longer equipped.`);
+}
+
 /** Reports a source whose roll reward bonus could not be evaluated once per connection: a card repaints often. */
 function reportRewardProblem(host: RollButtonHost, key: string, message: string): void {
   const reportedRewardProblems = currentSession().reportedRewardProblems;
@@ -400,7 +435,6 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
   if (m.deathMove) return deathButtons(m, host);
   const actorId = m.actorId;
   const ctx = rollContext(m);
-  const isAttack = m.source?.split(',').includes('attack');
   if (!(ctx || actorId || host.actorIds?.().length)) return null;
   const box = el('div', { class: 'roll-actions' });
   let claiming = false;
@@ -412,7 +446,8 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
     const critical = !!ctx && ctx.kind !== 'damage' && ctx.hope === ctx.fear;
     const withHope = !!ctx && ctx.kind !== 'damage' && !ctx.source.split(',').includes('reaction')
       && (critical || (ctx.outcome ?? (ctx.hope > ctx.fear ? 'hope' : 'fear')) === 'hope');
-    if (rolledActor && withHope && m.fromId === host.playerId && m.rewardClaimed === false) {
+    // A Tag Team roll's Hope is claimed on the Tag Team Roll panel (the host refuses its roll reward).
+    if (rolledActor && withHope && m.fromId === host.playerId && m.rewardClaimed === false && !isTagTeamRoll(m)) {
       const { character: c, save } = rolledActor.sheet;
       // Automation roll reward bonuses join the same claim; the host reads their amounts from the named rules.
       let bonus: RollRewardBonus = { hope: 0, stress: 0, rules: [] };
@@ -444,30 +479,10 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
       });
       buttons.push(reward);
     }
-    if (rolledActor && isAttack && m.weapon) {
-      const damage = el('button', { class: 'small primary', type: 'button', title: sharedText('rollButtons.damageTitle', { weapon: m.weapon }) },
+    if (rolledActor && isWeaponAttack(m)) {
+      const damage = el('button', { class: 'small primary', type: 'button', title: sharedText('rollButtons.damageTitle', { weapon: m.weapon! }) },
         sharedText('rollButtons.damage'));
-      damage.addEventListener('click', () => {
-        const proficiency = Number(m.source?.split(',').find(tag => /^proficiency:\d+$/.test(tag))?.split(':')[1] ?? 0);
-        const linkedBonus = Number(m.source?.split(',').find(tag => /^linkedDamage:-?\d+$/.test(tag))?.split(':')[1] ?? 0);
-        const attack = attackDamageContext(m);
-        const fear = ctx?.kind !== 'damage' ? ctx?.fear : undefined;
-        const outcome = critical ? 'critical' : ctx?.outcome ?? (ctx && ctx.hope > ctx.fear ? 'hope' : 'fear');
-        const extra = attack ? [attack] as const : [] as const;
-        const tags = m.source?.split(',') ?? [];
-        // The option that added the linked damage names its source (`linkedDamageSource:<sheet key>`): the roll's own snapshot of
-        // it, else the sheet's current one.
-        const linkedKey = tags.find(tag => tag.startsWith('linkedDamageSource:'))?.slice('linkedDamageSource:'.length);
-        const linkedName = linkedKey?.slice(linkedKey.indexOf(':') + 1).split('/').at(-1);
-        const linkedSource = linkedBonus && linkedKey ? m.breakdown?.find(detail => detail.rollSource?.name === linkedName)?.rollSource
-          ?? rollSourceFor(rolledActor.sheet.character, linkedKey) : undefined;
-        const opened = linkedBonus && linkedSource
-          ? rolledActor.sheet.bus.damage?.(m.weapon!, critical, fear, proficiency, linkedBonus, undefined, outcome, attack, linkedSource)
-          : linkedBonus
-          ? rolledActor.sheet.bus.damage?.(m.weapon!, critical, fear, proficiency, linkedBonus, undefined, outcome, ...extra)
-          : rolledActor.sheet.bus.damage?.(m.weapon!, critical, fear, proficiency, undefined, undefined, outcome, ...extra);
-        if (!opened) host.toast(`${m.weapon} is no longer equipped.`);
-      });
+      damage.addEventListener('click', () => rollWeaponDamage(m, rolledActor.sheet, host));
       buttons.push(actionPreview(damage, rollSourceFor(rolledActor.sheet.character, `weapon:${m.weapon}`)));
     }
 

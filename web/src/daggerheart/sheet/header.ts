@@ -1,4 +1,4 @@
-// The sheet header: portrait, name and identity, rest, death-move and Help an Ally buttons, level and tier, Hope,
+// The sheet header: portrait, name and identity, rest, death-move, Help an Ally and Tag Team buttons, level and tier, Hope,
 // Proficiency and the header resources of automation sources; and the banners shown instead of the pages before the sheet is ready.
 import { el, setDisabledReason } from '../../core/dom';
 import { sharedText } from '../text-catalog';
@@ -155,7 +155,7 @@ function identity(ctx: SheetCtx): HTMLElement[] {
   ];
 }
 
-/** The rest and death-move buttons, and Help an Ally. */
+/** The rest and death-move buttons, Help an Ally and Tag Team. */
 function headerActions(ctx: SheetCtx): HTMLElement[] {
   const { c, opts } = ctx;
   const death = el('button', { class: 'small', type: 'button' }, sharedText('sheet.header.deathMove'));
@@ -186,7 +186,17 @@ function headerActions(ctx: SheetCtx): HTMLElement[] {
   const help = el('button', { class: 'small', type: 'button' }, sharedText('sheet.header.helpAlly'));
   setDisabledReason(help, opts.onHelpAlly ? undefined : sharedText('sheet.header.helpAllyUnavailable'), sharedText('sheet.header.helpAllyTitle'));
   help.addEventListener('click', () => { void ctx.dialogs.help().catch((e: Error) => opts.onLog?.(sharedText('sheet.error.helpAlly', { problem: e.message }))); });
-  return [restActions, el('div', { class: 'header-actions' }, help)];
+  return [restActions, el('div', { class: 'header-actions' }, help, tagTeamButton(ctx))];
+}
+
+/** The Tag Team button: unavailable without the host's Tag Team requests or another character in play (the dialog shows the rest). */
+function tagTeamButton(ctx: SheetCtx): HTMLButtonElement {
+  const { opts } = ctx;
+  const button = el('button', { class: 'small', type: 'button' }, sharedText('sheet.header.tagTeam'));
+  setDisabledReason(button, !opts.tagTeam ? sharedText('sheet.header.tagTeamUnavailable')
+    : !opts.restActors?.().length ? sharedText('sheet.header.tagTeamNoAllies') : undefined, sharedText('sheet.header.tagTeamTitle'));
+  button.addEventListener('click', () => ctx.dialogs.tagTeam());
+  return button;
 }
 
 /**

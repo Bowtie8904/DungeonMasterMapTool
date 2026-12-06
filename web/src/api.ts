@@ -312,3 +312,33 @@ export async function notesRequest<T>(path = '', body?: unknown): Promise<T> {
   if (!res.ok) throw await readError(res);
   return await res.json() as T;
 }
+
+/** A way to start a Tag Team Roll: the standard way (no name) or one a source of the initiator grants. */
+export interface TagTeamWayOption { id: string; name?: string; hope: number; partners: number; sessionLimit: boolean; pair?: string; usesLeft?: number }
+/** A character the initiator may team up with; `partnerHope` is the reduced cost of the standard way with it. */
+export interface TagTeamPartnerOption { actorId: string; partnerHope?: number; pairs: string[]; busy: boolean }
+/** What the Tag Team dialog offers: the session uses, the initiator's current Hope, the ways and the possible partners. */
+export interface TagTeamOptions { used: number; max: number; hope: number; ways: TagTeamWayOption[]; partners: TagTeamPartnerOption[] }
+
+/** A Tag Team Roll action of the caller's own character `actorId` (`start` needs `way` and `partners`). */
+export interface TagTeamRequest {
+  actorId: string;
+  action: 'start' | 'cancel' | 'pick' | 'hope' | 'damageType' | 'skipDamage' | 'finish' | 'end';
+  teamId?: string; way?: string; partners?: string[]; pick?: string; damageType?: 'physical' | 'magic';
+}
+
+export async function tagTeamOptions(actorId: string): Promise<TagTeamOptions> {
+  const res = await hostFetch(`/api/tag-team/options?actorId=${encodeURIComponent(actorId)}`, { credentials: 'same-origin' });
+  if (!res.ok) throw await readError(res);
+  return await res.json() as TagTeamOptions;
+}
+
+export async function tagTeamAction(body: TagTeamRequest): Promise<void> {
+  const res = await hostFetch('/api/tag-team', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await readError(res);
+}

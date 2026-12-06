@@ -1,0 +1,26 @@
+{
+ "id": "test-tag-team-card",
+ "name": "Test Tag Team Card",
+ "cardType": "Ability",
+ "domain": "Valor",
+ "level": 1,
+ "recall": 1,
+ "text": "You can start one more Tag Team Roll per session, and an ally starting one with you spends only 2 Hope.",
+ "automation": {
+  "rules": [
+   {
+    "id": "tag-team",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "tagTeamBonus",
+      "extraUses": 1,
+      "partnerHope": 2
+     }
+    ]
+   }
+  ]
+ }
+}

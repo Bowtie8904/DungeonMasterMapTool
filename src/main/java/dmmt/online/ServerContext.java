@@ -49,6 +49,7 @@ final class ServerContext {
     final FeatureClaims claims;
     final SceneService scenes;
     final FeatureService features;
+    final TagTeamService tagTeams;
     final AutomationBatchEndpoint batches;
     final CatalogEndpoints catalog;
     final HandoutAssetEndpoints files;
@@ -80,6 +81,7 @@ final class ServerContext {
         this.claims = new FeatureClaims(this);
         this.scenes = new SceneService(this);
         this.features = new FeatureService(this);
+        this.tagTeams = new TagTeamService(this);
         this.batches = new AutomationBatchEndpoint(this);
         this.catalog = new CatalogEndpoints(this);
         this.files = new HandoutAssetEndpoints(this);
@@ -89,7 +91,7 @@ final class ServerContext {
     /** Every service, in construction order (each registers its own routes). */
     List<SessionService> services() {
         return List.of(channels, players, maps, chat, dice, sheets, commits, linked, sheetApi, deaths, cards, steps, rest, claims,
-                scenes, features, batches, catalog, files, socket);
+                scenes, features, tagTeams, batches, catalog, files, socket);
     }
 
     Campaign campaign() {

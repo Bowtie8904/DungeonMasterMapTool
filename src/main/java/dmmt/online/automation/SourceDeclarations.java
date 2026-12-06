@@ -112,15 +112,18 @@ final class SourceDeclarations {
         }
         if (("helpExperiences".equals(kind) || "helpEvasion".equals(kind)) && present(rule, "condition"))
             throw reject(at, "context", HELP_MARKER_CONTEXT);
+        if (("tagTeamBonus".equals(kind) || "tagTeamWay".equals(kind)) && present(rule, "condition"))
+            throw reject(at, "context", TAG_TEAM_CONTEXT);
         if ("helpAlly".equals(kind) && (!"action".equals(type(rule.get("trigger")))
                 || list(rule, "steps").stream().filter(item -> "helpAlly".equals(type(item))).count() > 1))
             throw reject(at, "context", HELP_ALLY_CONTEXT);
-        if ("helpEvasion".equals(kind)) {
-            // The host spends a use of this counter when it gives the Evasion, so its maximum must be a number it can read.
+        if ("helpEvasion".equals(kind) || "tagTeamWay".equals(kind)) {
+            // The host spends a use of this counter when it gives the Evasion or starts the Tag Team Roll, so its maximum must be a
+            // number it can read.
             String counterId = text(step, "counter");
             JsonNode counter = declaredCounter(rules, counterId);
             if (counter == null) throw reject(at + "/counter", "reference", "Undeclared counter \"" + counterId + "\"");
-            if (!counter.path("max").isNumber()) throw reject(at + "/counter", "value", "The counter of helpEvasion needs a literal maximum");
+            if (!counter.path("max").isNumber()) throw reject(at + "/counter", "value", "The counter of " + kind + " needs a literal maximum");
         }
         if ("deathMove".equals(kind)) deathMoveChecks(v, rules, rule, step, at, once);
         if ("entityPool".equals(kind)) {

@@ -7,7 +7,7 @@ import { walkSteps } from '../step-tree';
 import type { Checker } from './checker';
 import { COMPANION_CONTEXT, COUNTER_MAX_CONTEXT, CREATION_CONTEXT, DEATH_MOVE_ACTION_CONTEXT, DEATH_MOVE_CONTEXT, DEATH_MOVE_FIELDS,
   DEATH_MOVE_SHAPE, DECLARATIONS, ENTITY_POOL_CONTEXT, FORM_CONTEXT, HELP_ALLY_CONTEXT, HELP_MARKER_CONTEXT, HOST_MARKERS,
-  LIFE_WARD_CONTEXT, UNARMORED_CONTEXT } from './contexts';
+  LIFE_WARD_CONTEXT, TAG_TEAM_CONTEXT, UNARMORED_CONTEXT } from './contexts';
 import { declarations, storable, type Declarations } from './scope';
 
 /** What a source may declare once, collected over its rules. */
@@ -86,13 +86,16 @@ function markerChecks(v: Checker, automation: Automation, rule: Rule, step: Step
   }
   if ((step.type === 'helpExperiences' || step.type === 'helpEvasion') && rule.condition !== undefined)
     reject(at, 'context', HELP_MARKER_CONTEXT);
+  if ((step.type === 'tagTeamBonus' || step.type === 'tagTeamWay') && rule.condition !== undefined)
+    reject(at, 'context', TAG_TEAM_CONTEXT);
   if (step.type === 'helpAlly' && (rule.trigger.type !== 'action' || rule.steps.filter(item => item.type === 'helpAlly').length > 1))
     reject(at, 'context', HELP_ALLY_CONTEXT);
-  if (step.type === 'helpEvasion') {
-    // The host spends a use of this counter when it gives the Evasion, so its maximum must be a number it can read.
+  if (step.type === 'helpEvasion' || step.type === 'tagTeamWay') {
+    // The host spends a use of this counter when it gives the Evasion or starts the Tag Team Roll, so its maximum must be a
+    // number it can read.
     const counter = declaredCounter(automation, step.counter);
     if (!counter) reject(`${at}/counter`, 'reference', `Undeclared counter "${step.counter}"`);
-    if (typeof counter.max !== 'number') reject(`${at}/counter`, 'value', 'The counter of helpEvasion needs a literal maximum');
+    if (typeof counter.max !== 'number') reject(`${at}/counter`, 'value', `The counter of ${step.type} needs a literal maximum`);
   }
   if (step.type === 'deathMove') deathMoveChecks(v, automation, rule, step, at, once);
   if (step.type === 'entityPool') {

@@ -793,6 +793,19 @@ export type Step =
    */
   | { type: 'helpEvasion'; amount: number; counter: string }
   /**
+   * Tag Team Rolls of this character: `extraUses` more Tag Team Rolls it may initiate per session, and `partnerHope`, the Hope an
+   * ally pays to initiate a standard Tag Team Roll with this character (the smallest of the partner's markers counts). A host-read
+   * marker: directly in an unconditional passive rule, with at least one field.
+   */
+  | { type: 'tagTeamBonus'; extraUses?: number; partnerHope?: number }
+  /**
+   * Another way for this character to initiate a Tag Team Roll: it costs `hope` Hope, takes `partners` partners (1 or 2), spends a
+   * use of the source's counter `counter` (a literal maximum) and, unless `sessionLimit` is false, counts against the session limit.
+   * With `pair`, every partner must hold an active `tagTeamWay` with the same `pair`. A host-read marker: directly in an
+   * unconditional passive rule.
+   */
+  | { type: 'tagTeamWay'; hope: number; partners: number; counter: string; sessionLimit?: boolean; pair?: string }
+  /**
    * Start a GM countdown of the session at `start` (a whole number from 1 to 100), named by `name` (formatted with
    * `values` like a report, at most 100 characters once formatted; the host clips longer names). Applied by the host batch.
    */

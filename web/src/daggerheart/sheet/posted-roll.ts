@@ -10,6 +10,7 @@ import { companionAvailable, companionWeapon } from '../companion';
 import type { CharacterSheet } from '../data';
 import { activeWeapons, weaponWithProfile } from '../engine';
 import { sheetRollEvent } from '../sheet-roll-event';
+import { liveTagTeams, tagTeamResultKey, withTagTeamResult } from '../tag-team-state';
 import type { SentSheetRoll } from './sheet-bus';
 
 /** A roll already in chat, as its roller's sheet sees it. */
@@ -23,6 +24,11 @@ export interface PostedRoll {
   ref: PostedRollRef;
   /** The roll message, which a repeat of the roll posts again. */
   message: RollMessage;
+  /**
+   * Set when the roll counts with another result than its own (a Tag Team roll after its team's pick); it changes with that
+   * result, so the chat controls built for the roll's own result are not reused.
+   */
+  result?: string;
 }
 
 
@@ -124,18 +130,28 @@ function foreignRoll(m: RollMessage, viewerPlayer?: string): PostedRoll | undefi
   return finishedRoll(m, { roll, meta });
 }
 
-function finishedRoll(m: RollMessage, event: { roll: RollContextData; meta: RollMeta }): PostedRoll | undefined {
-  const values = Array.isArray(m.rolls) ? m.rolls.filter((v): v is number => typeof v === 'number') : [];
+/**
+ * The posted roll with its `event.roll`. A Tag Team roll whose team picked a roll counts with the picked roll's result
+ * (`withTagTeamResult`: faces, total, outcome, difficulty); its `ref` still names the message's own faces and total, which
+ * host-applied changes address.
+ */
+function finishedRoll(posted: RollMessage, event: { roll: RollContextData; meta: RollMeta }): PostedRoll | undefined {
+  const teams = liveTagTeams();
+  const m = withTagTeamResult(posted, teams);
+  const own = (message: RollMessage) => Array.isArray(message.rolls) ? message.rolls.filter((v): v is number => typeof v === 'number') : [];
+  const values = own(m);
   if (m.kind === 'duality' && values.length < 2) return undefined;
   const { dice, index } = postedDice(m, event.roll.kind);
   const duality = m.kind === 'duality' ? { hope: values[0], fear: values[1] } : undefined;
   const fallback = duality && !dice.length ? (['hope', 'fear'] as const).map((pool, i) => ({ face: values[i],
     sides: Number(/d(\d+)/.exec(m.expression.split('+')[i] ?? '')?.[1] ?? 12), kept: true,
     source: pool === 'hope' ? 'Hope die' : 'Fear die', pool })) : dice;
-  const ref: PostedRollRef = { id: m.id, ts: m.ts, rolls: values, total: m.total, dice: duality && !dice.length ? [0, 1] : index };
+  const ref: PostedRollRef = { id: posted.id, ts: posted.ts, rolls: own(posted), total: posted.total, dice: duality && !dice.length ? [0, 1] : index };
+  const team = tagTeamResultKey(posted, teams);
   try {
-    return { key: `${m.id}:${m.ts}`, meta: event.meta, ref, message: m, roll: rollEventData(event.roll, { total: m.total, dice: fallback, faces: values,
-      ...duality && { duality, ...m.difficulty !== undefined && { difficulty: m.difficulty }, ...m.outcome && { outcome: m.outcome } } }) };
+    return { key: `${m.id}:${m.ts}`, meta: event.meta, ref, message: posted, ...team && { result: team },
+      roll: rollEventData(event.roll, { total: m.total, dice: fallback, faces: values,
+        ...duality && { duality, ...m.difficulty !== undefined && { difficulty: m.difficulty }, ...m.outcome && { outcome: m.outcome } } }) };
   } catch {
     return undefined;
   }

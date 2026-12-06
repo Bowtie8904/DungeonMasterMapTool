@@ -1,0 +1,40 @@
+{
+ "id": "test-tag-team-ring",
+ "name": "Test Tag Team Ring",
+ "rarity": "Legendary",
+ "text": "Once per session, start a Tag Team Roll with the wearer of the other ring for no Hope, without counting against the session limit.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "session"
+     }
+    ]
+   },
+   {
+    "id": "tag-team",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "tagTeamWay",
+      "hope": 0,
+      "partners": 1,
+      "counter": "source",
+      "sessionLimit": false,
+      "pair": "test-ring"
+     }
+    ]
+   }
+  ]
+ }
+}

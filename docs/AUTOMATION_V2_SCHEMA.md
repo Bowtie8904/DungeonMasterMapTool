@@ -195,6 +195,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `companion {evasion, stress, maxStress, damage, range, dice, ranges, options}` / `companionTraining {count}` / `companionIntercept {armored?}` | The companion declaration and extra training picks the code-owned companion lifecycle reads (directly in an unconditional passive rule, one each per source), and the mitigation declaration of the companion taking the hit (`damage.before` only). See [Companion lifecycle](#companion-lifecycle). |
 | `entityPool {resource, name}` / `summonEntities {count, unavailable?}` | Counted entities in a resource pool, and the action step that adds them to the active sources' entity pools within their limits, running each pool's source's `entities.summoned` rules. See [Entities](#entities). |
 | `helpAlly {die, spellcastOnly?}` / `helpDie {die}` / `helpExperiences` / `helpEvasion {amount, counter}` | A way to Help an Ally (directly in an action rule, run from the core Help an Ally dialog, which names the ally), and the helper's passive help die, Experiences and Evasion markers. See [Help an Ally](#help-an-ally). |
+| `tagTeamBonus {extraUses?, partnerHope?}` / `tagTeamWay {hope, partners, counter, sessionLimit?, pair?}` | Host-read Tag Team Roll markers (directly in an unconditional passive rule): more Tag Team Rolls per session or a lower Hope cost for allies, and another way to start a Tag Team Roll. See [Tag Team](#tag-team). |
 | `report {text, values?}` | Format explicit scalar substitutions using the existing brace escaping. A value may also be a bounded array of scalars, which is listed as its items joined by ", " (for example the faces of a roll collected with `forEach`). Missing substitutions fail; report text never executes mechanics. |
 
 `resource` references are `{track: "hp"|"stress"|"hope"|"armor"|"scars"|"permanentHp"|"gold"|"companionStress"}` (`companionStress` is the companion's Stress), `{resource: "<local ID>"}` (a declared resource or a pool binding),
@@ -1913,6 +1914,62 @@ protected against sheet edits.
 **Wire and compatibility.** Additive: `helpAlly` is a batch operation and `advantagePool` an optional roll field; a v2 help effect
 exists only on a host that builds them, which also pools the roll, so no capability flag is needed. `OnlineProtocol.VERSION` and
 `RemoteCompatibility.VERSION` are unchanged.
+
+### Tag Team
+
+A Tag Team Roll is a core move (each player may initiate one per session for 3 Hope, with one other player character); the host
+runs it (`TagTeamService`), and JSON only adds markers the host reads from the active sources.
+
+**Steps.** Both are host-read markers, directly in an unconditional passive rule (code `context`, TS and Java validators and the
+shared conformance fixtures); the browser runtime emits them unchanged (`copied`) and the host reads them with
+`PassiveStatFold.activePassiveOperations`.
+- `tagTeamBonus {extraUses?: 1..10, partnerHope?: 0..10}` (at least one field): `extraUses` more Tag Team Rolls the character may
+  initiate per session (Camaraderie); `partnerHope` is the Hope an ally pays to initiate a standard Tag Team Roll with this character
+  (the smallest of the partner's markers counts).
+- `tagTeamWay {hope: 0..10, partners: 1..2, counter, sessionLimit?, pair?}`: another way to initiate a Tag Team Roll, offered beside the
+  standard one: it costs `hope` Hope, takes `partners` partners, spends a use of the source's counter `counter` (a counter of the source
+  with a literal maximum, codes `reference` and `value` as for `helpEvasion`) and counts against the session limit unless `sessionLimit`
+  is `false`. With `pair`, every partner must hold an active `tagTeamWay` with the same `pair` (Rings of Alliance).
+
+**Options (`GET /api/tag-team/options?actorId=`).** `{used, max, hope, ways, partners}`: `used` is the sheet's `usage.tagTeam.used`,
+`max` 1 plus the active `extraUses`, `hope` the current Hope. `ways` starts with `{id: "standard", hope: 3, partners: 1, sessionLimit:
+true}`, then one way per active `tagTeamWay` (`id` `<source instance key>:<step path>`, `name` the source's name, `usesLeft` its
+counter's uses left). `partners` lists every other enabled character with an owner and a saved sheet: `partnerHope` (its smallest
+active `partnerHope`), `pairs` (the `pair` of its active ways) and `busy` (already in a Tag Team Roll). Other characters' tracks are
+not sent.
+
+**Actions (`POST /api/tag-team`, `{actorId, action, teamId?, way?, partners?, pick?, damageType?}`).** The caller owns `actorId`; every
+action but `start` needs a participant. `start` checks the blockers (session limit, uses left, pair, busy characters, Hope, partner
+count), spends the Hope (a standard way with one partner costs that partner's `partnerHope`, else 3; another way its `hope`), the
+session use (`usage.tagTeam`, per session) and the way's counter, and gives every participant a Tag Team Roll effect. `cancel` refunds
+all of it while no roll is linked. `pick` chooses the roll that applies to everyone; with Fear the GM gains 1 Fear per participant (up
+to the Fear maximum). `hope` claims a participant's Hope (and on a critical clears 1 Stress). `damageType` sets the type of the summed
+damage. `skipDamage` lets a damaging participant of a picked Tag Team Roll go without a damage roll. `finish` (after the damage, when
+the picked roll needs it) grants every unclaimed Hope and removes the leftover effects; `end` closes the Tag Team Roll after a roll
+without a refund.
+
+**The participants' rolls (no host round trip before them).** The Tag Team Roll effect (`TagTeamRules.effect`, until the end of the
+scene) has one optional before-roll option `tag-team` on the next action roll (never a reaction or damage roll), on by default, that
+removes the effect. The effect carries the tag `tag-team`, which Tactician's d20 Hope Die option requires (`hasEffectTag("tag-team")`).
+A roll carrying the option's tag `option:effect:tagteam-<team>-<index>:tag-team` is that participant's Tag Team roll: after posting it
+the host fills the participant's roll slot (its dice, total, outcome, success against the difficulty and `damaging`), refreshing it on a
+roll update until a roll is picked. A roll is `damaging` when it is tagged `attack`, or when it names a source of the roller (its
+`feat:`, `card:`, `item:`, `weapon:` or `armor:` tags, the key of a `featureAction:` tag, or its roll source's name) whose automation,
+or a spell of that card, has an after-roll rule for the roller's own roll that reacts to the roll (`on`) with a `requestDamage` step
+anywhere in its steps. After the pick, unless the picked roll failed, every damaging participant rolls damage or skips it: their next
+damage roll (tagged `damage`; magic when tagged `magicdamage`, as a spell's `requestDamage` roll is) fills their damage. Damage rolls
+before the pick are not linked. `/api/roll-reward` refuses a Tag Team roll; its Hope is claimed on the Tag Team Roll.
+
+**Chat.** The host posts and saves one chat message per event, from the acting character's owner with `actorId` the acting character,
+a plain text (`tagTeam.event.<kind>`) and `tagTeamEvent: {kind, team, hopeSpent?, fearAdded?, hopeGained?, damageTotal?, damageType?}`
+(`team` as it is at that moment): `start` (with the Hope spent), `cancel` (with the Hope refunded), `pick` (saved in the same store
+transaction as the Fear it adds, with `fearAdded`) and `damage` (on a finish with linked damage: the total, the type and the participants
+whose Hope the finish granted). A finish without linked damage and `end` post nothing.
+
+**State.** The Tag Team Rolls are campaign state (`Campaign.tagTeams`), saved with the sheet changes and chat messages of an action in
+one store transaction (`CampaignStore.saveSheetsAndTagTeams`, the `$tagTeams` journal entry), published as the map state key
+`tagTeams` and shown read-only to the DM at the top centre of the map (`Host.tagTeamsChanged`, `dmmt.ui.TagTeamOverlay`). A new
+session and the end of a scene clear them (no refund; the effects last until the end of the scene).
 
 ### Host-linked actors
 

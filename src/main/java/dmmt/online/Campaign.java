@@ -2,6 +2,7 @@ package dmmt.online;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.model.DmProject;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -60,6 +61,13 @@ public class Campaign {
 
     @Builder.Default
     private List<Countdown> countdowns = new ArrayList<>();
+
+    /**
+     * The open Tag Team Rolls of the session, in their wire shape (map state key {@code tagTeams}, {@code TagTeamService}); a new
+     * session and the end of a scene clear them.
+     */
+    @Builder.Default
+    private List<ObjectNode> tagTeams = new ArrayList<>();
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Countdown(String id, String name, int initialValue, int value) {

@@ -32,6 +32,8 @@ import { applyEffectSettings, SettingsPanel } from './settings-panel';
 import { SheetHost } from './sheet-host';
 import { Sidebar } from './sidebar';
 import { StatusOverlays, type ConnectionStatus } from './status-overlays';
+import { TagTeamOverlay } from './tag-team-overlay';
+import { setLiveTagTeams } from '../daggerheart/tag-team-state';
 import { TokenConditions } from './token-conditions';
 import { TokenMoves } from './token-moves';
 import { ToolsPanel } from './tools-panel';
@@ -69,6 +71,21 @@ export class App {
   readonly conditions = new TokenConditions(this);
   readonly effects = new EffectsOverlay(this);
   readonly chat = new PlayerChat(this);
+  /** The running Tag Team Rolls, on the map. */
+  readonly tagTeams = new TagTeamOverlay({
+    store: this.store,
+    playerId: () => this.playerId,
+    toast: text => this.toast(text),
+    roll: (id, ts) => {
+      const entry = this.chat.log.find(e => e.kind === 'roll' && String(e.m.id) === String(id) && e.m.ts === ts);
+      return entry?.kind === 'roll' ? entry.m : undefined;
+    },
+    sheet: async actorId => {
+      const actor = this.actors.mine.find(a => a.id === actorId && !a.disabled);
+      return actor ? this.sheets.ensureSheet(actor) : undefined;
+    },
+    flush: async actorId => { await this.sheets.handles.get(actorId)?.save.flush(); },
+  });
   readonly sidebar = new Sidebar(this);
   readonly shortcuts = new PlayerShortcuts(this);
   readonly settingsPanel: SettingsPanel;
@@ -119,7 +136,7 @@ export class App {
       files: this.handouts.element, settings: this.settingsPanel.element });
     const left = this.tools.build(this.sheets.quickAccessButton, this.effects.element);
     const { overlays } = this;
-    this.stageEl.append(canvas, left, this.tools.flyout, overlays.roster, overlays.fear, overlays.countdowns, right,
+    this.stageEl.append(canvas, left, this.tools.flyout, overlays.roster, overlays.fear, overlays.countdowns, this.tagTeams.element, right,
       this.compendiumWindow.element, overlays.banner, this.toastEl, this.conditions.menu);
     root.replaceChildren(el('div', { class: 'app' }, this.stageEl, this.overlay));
     this.view = new MapView(canvas);
@@ -296,11 +313,14 @@ export class App {
     this.drawings.showMap(`${s.mapId}/${s.levelId}`);
     this.view.setState(s);
     this.session.setGmFear(s.fear);
+    setLiveTagTeams(s.tagTeams);
     this.setPaused(s.paused);
     if (changed('fear')) this.overlays.renderFear(s.fear);
     // Chat cards show a trigger that removes Fear as unavailable while there is none (`gm.fear`); they follow the live Fear.
-    if (this.store.changed.has('fear')) this.chat.scheduleRollActions();
+    // A Tag Team roll's card follows its team's pick: its after-roll actions read the picked roll's result.
+    if (this.store.changed.has('fear') || this.store.changed.has('tagTeams')) this.chat.scheduleRollActions();
     if (changed('countdowns')) this.overlays.renderCountdowns(s.countdowns);
+    if (changed('tagTeams', 'actors')) this.tagTeams.render();
     if (changed('dmFog', 'fogGrid', 'fogMemory')) void this.fog.load(s);
     if (changed('actors', 'tokens')) {
       if (changed('actors')) {

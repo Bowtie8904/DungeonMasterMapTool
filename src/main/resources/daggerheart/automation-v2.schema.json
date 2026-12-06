@@ -379,7 +379,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "restoreUse", "helpAlly", "helpDie", "helpExperiences", "helpEvasion"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "restoreUse", "helpAlly", "helpDie", "helpExperiences", "helpEvasion", "tagTeamBonus", "tagTeamWay"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -445,6 +445,8 @@
         { "if": { "properties": { "type": { "const": "helpDie" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpDieStep" } },
         { "if": { "properties": { "type": { "const": "helpExperiences" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpExperiencesStep" } },
         { "if": { "properties": { "type": { "const": "helpEvasion" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/helpEvasionStep" } },
+        { "if": { "properties": { "type": { "const": "tagTeamBonus" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/tagTeamBonusStep" } },
+        { "if": { "properties": { "type": { "const": "tagTeamWay" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/tagTeamWayStep" } },
         { "if": { "properties": { "type": { "const": "spend" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/spendStep" } },
         { "if": { "properties": { "type": { "const": "change" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/changeStep" } },
         { "if": { "properties": { "type": { "const": "use" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/useStep" } },
@@ -808,6 +810,17 @@
     "helpEvasionStep": {
       "type": "object", "required": ["type", "amount", "counter"], "additionalProperties": false,
       "properties": { "type": { "const": "helpEvasion" }, "amount": { "type": "integer", "minimum": 1, "maximum": 100 }, "counter": { "$ref": "#/$defs/id" } }
+    },
+    "tagTeamBonusStep": {
+      "type": "object", "required": ["type"], "additionalProperties": false, "minProperties": 2,
+      "properties": { "type": { "const": "tagTeamBonus" }, "extraUses": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "partnerHope": { "type": "integer", "minimum": 0, "maximum": 10 } }
+    },
+    "tagTeamWayStep": {
+      "type": "object", "required": ["type", "hope", "partners", "counter"], "additionalProperties": false,
+      "properties": { "type": { "const": "tagTeamWay" }, "hope": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "partners": { "type": "integer", "minimum": 1, "maximum": 2 }, "counter": { "$ref": "#/$defs/id" },
+        "sessionLimit": { "type": "boolean" }, "pair": { "$ref": "#/$defs/id" } }
     },
     "counterMaxStep": {
       "type": "object", "required": ["type", "source", "counter", "max"], "additionalProperties": false,

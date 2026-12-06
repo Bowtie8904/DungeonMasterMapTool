@@ -25,6 +25,8 @@ export interface SheetViewOptions {
   onRest?: (rest: NonNullable<import('../../api').FeatureRequest['rest']>,
     rebase?: (sheet: CharacterSheet) => NonNullable<import('../../api').FeatureRequest['rest']>) => Promise<void>;
   restActors?: () => import('../../protocol').Actor[];
+  /** The host's Tag Team Rolls of this character (Online Play); without it the header's Tag Team button is unavailable. */
+  tagTeam?: SheetTagTeam;
   /** Posts a short message (action results) to the shared chat. */
   onLog?: (text: string, rollSource?: RollSource, restDice?: import('../rest').RestDie[], incomingDamage?: boolean) => void;
   onDamageTaken?: (severity: number) => Promise<void>;
@@ -67,6 +69,16 @@ export interface SheetViewOptions {
   watchSaves?: (listener: (previous: CharacterSheet) => void) => void;
   /** The token conditions the Effects tab toggles (Online Play). Without it the tab shows no condition toggles. */
   conditions?: SheetConditions;
+}
+
+/** The Tag Team requests of a sheet's character, sent to the host after the sheet is saved. */
+export interface SheetTagTeam {
+  /** The host's options for a new Tag Team (`GET /api/tag-team/options`). */
+  options(): Promise<import('../../api').TagTeamOptions>;
+  /** Starts a Tag Team with `partners` the `way` way; throws the host's message when it did not start. */
+  start(way: string, partners: string[]): Promise<void>;
+  /** Whether the character already takes part in a running Tag Team (map state `tagTeams`). */
+  busy(): boolean;
 }
 
 /** The conditions of the character's tokens on the current map, set with the same command as the token menu. */

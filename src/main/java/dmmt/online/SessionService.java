@@ -116,6 +116,10 @@ abstract class SessionService {
         return session.features;
     }
 
+    final TagTeamService tagTeams() {
+        return session.tagTeams;
+    }
+
     final AutomationBatchEndpoint batches() {
         return session.batches;
     }

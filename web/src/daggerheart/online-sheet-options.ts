@@ -2,15 +2,17 @@
 // batch that also posts the request's chat reports, and the party is offered to target selection.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Host batch transactions" and "Sheet UI surfaces".
 
-import type { CommittedSheetState } from '../api';
+import { tagTeamAction, tagTeamOptions, type CommittedSheetState } from '../api';
 import { confirmDialog, noticeDialog } from '../dialogs';
 import { hostCommit } from './automation/batch';
 import type { PartyMember } from '../automation/runtime';
 import { linkedActorSnapshot } from './automation/dispatch';
 import { sheetlessActor } from '../automation/evaluate';
-import type { Actor, LinkedActor, LinkedActorsMessage } from '../protocol';
+import type { Actor, LinkedActor, LinkedActorsMessage, TagTeam } from '../protocol';
 import type { SheetSave } from './persist';
-import type { SheetViewOptions } from './sheet/options';
+import type { SheetTagTeam, SheetViewOptions } from './sheet/options';
+import { inTagTeam } from './tag-team-state';
+import { sharedText } from './text-catalog';
 import type { CharacterIdentities } from './game-choice';
 
 /** This login's player and the roster's player colours, which the character pickers show. */
@@ -27,6 +29,26 @@ export function actorIdentities(actors: () => readonly Actor[], players?: Picker
     const color = actor.ownerId ? players?.color(actor.ownerId) ?? actor.ownerColor : undefined;
     return { ...actor.artwork && { image: actor.artwork }, ...color && { color },
       ...!!actor.ownerId && actor.ownerId === players?.playerId() && { mine: true } };
+  };
+}
+
+/**
+ * The Tag Team requests of character `actorId` (Online Play): the sheet is saved before each (the host changes its Hope), a start
+ * needs the connection (`connected`), and `teams` are the running Tag Teams of the map state.
+ */
+export function tagTeamSheetOption(actorId: string, save: () => SheetSave | undefined, connected: () => boolean,
+  teams: () => readonly TagTeam[] | undefined): SheetTagTeam {
+  return {
+    options: async () => {
+      await save()?.flush();
+      return tagTeamOptions(actorId);
+    },
+    start: async (way, partners) => {
+      if (!connected()) throw new Error(sharedText('tagTeam.dialog.notConnected'));
+      await save()?.flush();
+      await tagTeamAction({ actorId, action: 'start', way, partners });
+    },
+    busy: () => inTagTeam(teams(), actorId),
   };
 }
 

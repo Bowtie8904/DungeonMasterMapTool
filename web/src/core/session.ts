@@ -2,6 +2,8 @@
 export interface RememberedChatAction {
   section: 'result' | 'feature' | 'other';
   element: HTMLElement;
+  /** The control's button when its rule rolls damage (a `requestDamage` step); the Tag Team Roll panel clicks it. */
+  damage?: HTMLButtonElement;
 }
 
 /** The after-roll claims this client took on posted rolls, and the controls it offered for them. */

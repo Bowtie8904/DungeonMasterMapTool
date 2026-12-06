@@ -15,7 +15,7 @@ import { checkAdjustDamage, checkAttach, checkCompanion, checkCompanionIntercept
   checkCreationDeclaration, checkDamageGate, checkDamageRules, checkDualityDice, checkEntityPool, checkExperienceCost,
   checkExperienceRefund, checkForm, checkFormWaiver, checkGeneratedWeapon, checkGrant, checkHelpMarker, checkModify,
   checkOutgoingDamage, checkReloading, checkRestConfig, checkRollDifficulty, checkRollModifier, checkRollReward, checkRollTrait,
-  checkTokenMarker, checkUnarmoredBase, checkWeaponProfile, checkWeaponRestriction } from './pipeline';
+  checkTagTeamMarker, checkTokenMarker, checkUnarmoredBase, checkWeaponProfile, checkWeaponRestriction } from './pipeline';
 import { checkReport, checkStartCountdown } from './report';
 import { checkRequestChatRoll, checkRequestDamage, checkRequestRoll } from './requests';
 import { checkChangeFear, checkConsumeItem, checkSetState, checkSpendOrChange, checkUse } from './resources';
@@ -65,6 +65,7 @@ export const STEP_VALIDATORS: StepValidators = {
   rollReward: checkRollReward, reloading: checkReloading, weaponRestriction: checkWeaponRestriction, attach: checkAttach,
   tokenLight: checkTokenMarker, tokenMovement: checkTokenMarker, counterMax: checkCounterMax, entityPool: checkEntityPool,
   helpDie: NO_CHECKS, helpExperiences: checkHelpMarker, helpEvasion: checkHelpMarker, form: checkForm, formWaiver: checkFormWaiver,
+  tagTeamBonus: checkTagTeamMarker, tagTeamWay: checkTagTeamMarker,
   // Declarations only the sheet or the host reads
   companion: checkCompanion, companionTraining: checkCompanionTraining, companionIntercept: checkCompanionIntercept,
   unarmoredBase: checkUnarmoredBase, creation: checkCreationDeclaration, ignoreWeaponBurden: checkCreationDeclaration,

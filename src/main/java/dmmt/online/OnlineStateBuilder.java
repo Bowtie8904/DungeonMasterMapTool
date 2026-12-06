@@ -100,6 +100,8 @@ public final class OnlineStateBuilder {
                 countdowns.addObject().put("id", countdown.id()).put("name", countdown.name())
                         .put("initialValue", countdown.initialValue()).put("value", countdown.value());
             }
+            ArrayNode tagTeams = state.putArray("tagTeams");
+            for (ObjectNode team : campaign.getTagTeams()) tagTeams.add(team.deepCopy());
         }
         ArrayNode overlays = state.putArray("overlays");
         for (DmProject.OverlayShape shape : project.getOverlays()) {

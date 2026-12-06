@@ -4,7 +4,7 @@
 import { pointer } from '../../../core/util/json';
 import { reject } from '../../diagnostics';
 import { HELP_DICE, TRAITS, UNSPENDABLE_TRACKS, type FormStep, type Step, type Trigger } from '../../schema';
-import { UNARMORED_CONTEXT, CREATION_CONTEXT, CREATION_CATEGORIES, HELP_MARKER_CONTEXT, FORM_CONTEXT, ENTITY_POOL_CONTEXT, COMPANION_CONTEXT, COUNTER_MAX_CONTEXT, DAMAGE_AMOUNT, restRule, REST_CONFIG_CONTEXT, INSTEAD_REWARD_CONTEXT } from '../contexts';
+import { UNARMORED_CONTEXT, CREATION_CONTEXT, CREATION_CATEGORIES, HELP_MARKER_CONTEXT, TAG_TEAM_CONTEXT, FORM_CONTEXT, ENTITY_POOL_CONTEXT, COMPANION_CONTEXT, COUNTER_MAX_CONTEXT, DAMAGE_AMOUNT, restRule, REST_CONFIG_CONTEXT, INSTEAD_REWARD_CONTEXT } from '../contexts';
 import { declarations, type Context, type StepPlace, scopeFor } from '../scope';
 import type { Checker } from '../checker';
 
@@ -180,6 +180,10 @@ export function checkCounterMax(_v: Checker, _step: Extract<Step, { type: 'count
 
 export function checkHelpMarker(_v: Checker, _step: Extract<Step, { type: 'helpExperiences' | 'helpEvasion' }>, at: string, context: Context, place: StepPlace): void {
   if (!place.topLevel || context.trigger?.type !== 'passive') reject(at, 'context', HELP_MARKER_CONTEXT);
+}
+
+export function checkTagTeamMarker(_v: Checker, _step: Extract<Step, { type: 'tagTeamBonus' | 'tagTeamWay' }>, at: string, context: Context, place: StepPlace): void {
+  if (!place.topLevel || context.trigger?.type !== 'passive') reject(at, 'context', TAG_TEAM_CONTEXT);
 }
 
 export function checkEntityPool(_v: Checker, _step: Extract<Step, { type: 'entityPool' }>, at: string, context: Context, place: StepPlace): void {

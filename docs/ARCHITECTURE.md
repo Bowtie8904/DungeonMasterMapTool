@@ -167,7 +167,8 @@ chat and compendium pages, or a tool pop-out.
   interface instead of the whole App:
   - map: `tools-panel` (tool rail, drawing and measuring options), `drawing-history` (drawing commands and undo),
     `token-moves` (move commands until the host's state catches up), `fog-sync`, `token-conditions` (the token menu and
-    the condition effects on sheets), `status-overlays` (roster, Fear, countdowns, pause banner), `effects-overlay`;
+    the condition effects on sheets), `status-overlays` (roster, Fear, countdowns, pause banner), `effects-overlay`,
+    `tag-team-overlay` (the running Tag Team Rolls and their participants' buttons);
   - sidebar: `sidebar` (section rail), `player-chat`, `actors-panel`, `settings-panel`;
   - sheets: `sheet-host` (loading, autosave and windows of the player's sheets, Quick Access);
   - `player-shortcuts` (keyboard shortcuts).

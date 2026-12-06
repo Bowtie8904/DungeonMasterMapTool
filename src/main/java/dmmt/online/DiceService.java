@@ -159,6 +159,7 @@ final class DiceService extends SessionService {
                 if (client.playerId.equals(toId) || client.playerId.equals(fromId)) channels().sendTo(client.ctx, json);
         }
         if (toId.isEmpty() || "dm".equals(toId) || "dm".equals(fromId)) chat().toDm(update);
+        tagTeams().rollUpdated(roll);
     }
 
     static boolean containsText(ArrayNode list, String value) {
@@ -336,6 +337,7 @@ final class DiceService extends SessionService {
             boolean persisted = applyAutomaticFeatureTriggers(client, out);
             if (persisted && invisibilityRef != null) invisibilityRolls.put(invisibilityRef, out.deepCopy());
             chat().deliver(out, to, !persisted);
+            tagTeams().afterRoll(client.playerId, out);
         } catch (IOException | IllegalArgumentException e) {
             sessionRolls.remove(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
             channels().sendTo(client.ctx, channels().error("Could not apply the automatic feature: " + e.getMessage()));
