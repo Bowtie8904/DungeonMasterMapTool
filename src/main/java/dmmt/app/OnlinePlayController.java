@@ -37,6 +37,8 @@ import dmmt.ui.CompendiumWindow;
 import dmmt.ui.OnlineDialogs;
 import dmmt.ui.OnlinePlayPanel;
 import dmmt.ui.TagTeamPanelModel;
+import dmmt.ui.GroupActionOverlay;
+import dmmt.ui.GroupActionPanelModel;
 import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Objects;
@@ -228,6 +230,34 @@ final class OnlinePlayController {
         app.tagTeamOverlay.setTeams(TagTeamPanelModel.teams(shown));
     }
 
+    /** The DM's Group Action Roll window; its buttons set a supporter's result and end a group action. */
+    GroupActionOverlay createGroupActionOverlay() {
+        return new GroupActionOverlay(new GroupActionOverlay.Actions() {
+            @Override public void mark(String groupId, String actorId, Boolean success) {
+                report(app.onlineController == null ? null : app.onlineController.markGroupSupport(groupId, actorId, success));
+            }
+
+            @Override public void end(String groupId) {
+                report(app.onlineController == null ? null : app.onlineController.endGroupAction(groupId));
+            }
+
+            private void report(String error) {
+                if (error != null) app.status(error);
+            }
+        });
+    }
+
+    /**
+     * Shows the running Group Action Rolls while a campaign is hosted: {@code groups} as the host reported them, or null to read the
+     * campaign's (hosting started or stopped).
+     */
+    void updateGroupActionOverlay(JsonNode groups) {
+        if (app.groupActionOverlay == null) return;
+        boolean hosted = app.onlineController != null && app.onlineController.running() && app.onlineController.campaign() != null;
+        JsonNode shown = !hosted ? null : groups != null ? groups : JsonMappers.MAPPER.valueToTree(app.onlineController.campaign().getGroupActions());
+        app.groupActionOverlay.setGroups(GroupActionPanelModel.groups(shown));
+    }
+
     void updateCountdownOverlay() {
         if (app.countdownOverlay == null) return;
         boolean hosted = app.onlineController != null && app.onlineController.running() && app.onlineController.campaign() != null;
@@ -415,11 +445,13 @@ final class OnlinePlayController {
             updateOnlinePausedBanner();
             updateFearOverlay();
             updateTagTeamOverlay(null);
+            updateGroupActionOverlay(null);
             app.controls.applySectionVisibility();
             app.onlineMaps.updateOnlineMapControls();
             if (app.mapBrowser != null) app.mapBrowser.updateCurrentMap();
         }
         @Override public void tagTeamsChanged(JsonNode teams) { updateTagTeamOverlay(teams); }
+        @Override public void groupActionsChanged(JsonNode groups) { updateGroupActionOverlay(groups); }
         @Override public void actorLightSettingsChanged(String campaignId, String actorId,
                                                        Campaign.ActorLightSettings settings) {
             if (app.onlinePanel != null) app.onlinePanel.actorLightSettingsChanged(campaignId, actorId, settings);

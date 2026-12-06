@@ -32,9 +32,15 @@ canvas.map { width: 100%; height: 100%; display: block; min-width: 0; }
 .countdown-row { display: flex; align-items: baseline; gap: 10px; padding: 5px 8px; margin-bottom: 4px; background: var(--countdown-row-bg); border-radius: 4px; color: var(--pressed-bg); font-size: 12px; }
 .countdown-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .countdown-value { flex-shrink: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
-.tag-team-overlay { position: absolute; top: 20px; left: 100px; right: 305px; margin: 0 auto; max-width: 340px; max-height: calc(100dvh - 140px); overflow-y: auto; z-index: 1; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
-.stage.sidebar-open .tag-team-overlay { right: calc(305px + min(320px, calc(100vw - 150px))); }
-.tag-team-overlay.hidden { display: none; }
+/* The Group Action Roll and Tag Team Roll panels, stacked at the top centre between the tool rail and the countdowns. */
+.map-top-panels { position: absolute; top: 20px; left: 100px; right: 305px; margin: 0 auto; max-width: 340px; max-height: calc(100dvh - 140px); overflow-y: auto; z-index: 1; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.stage.sidebar-open .map-top-panels { right: calc(305px + min(320px, calc(100vw - 150px))); }
+.tag-team-overlay, .group-action-overlay { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
+.tag-team-overlay.hidden, .group-action-overlay.hidden { display: none; }
+.group-action-panel { border-left-color: var(--group-action-stripe); }
+.group-action-trait { text-transform: none; letter-spacing: 0; font-size: 11px; color: var(--overlay-text); }
+.group-action-panel .tag-team-slot .roll-outcomes { margin-top: 0; flex-shrink: 0; }
+.group-action-bonus { font-weight: 600; color: var(--text); }
 .tag-team-panel { display: flex; flex-direction: column; gap: 7px; padding: 9px 10px 10px; background: var(--fear-overlay-bg); border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 8px; color: var(--overlay-text); font-size: 12px; box-shadow: 0 6px 20px var(--black-45pct); }
 .tag-team-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 9px; letter-spacing: 1.3px; text-transform: uppercase; color: var(--overlay-heading-text); }
 .tag-team-collapse { width: 22px; height: 22px; padding: 0; background: transparent; border: 1px solid var(--border); border-radius: 5px; color: var(--overlay-text); line-height: 1; cursor: pointer; }

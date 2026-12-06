@@ -92,13 +92,19 @@ export interface RollDialogOptions {
   onClose?: () => void;
   lockRequestedReaction?: boolean;
   v2Pending?: PendingAction;
+  /** Entries the roll always adds after its own bonus, whatever options are chosen (a Group Action Roll's supporters). */
+  fixedContributions?: readonly RollContribution[];
 }
 
 /** Small modal: advantage and Experience spend; posts the duality roll to the chat. */
 export function openRollDialog(options: RollDialogOptions): void {
   const { host, character: c, label, trait, onRoll, onSent, targets, weapon, actionWeapon, critical = false,
-    proficiencyBonus = 0, halfProficiency = false, v2, onClose, lockRequestedReaction = false, v2Pending } = options;
-  let bonus = options.bonus;
+    proficiencyBonus = 0, halfProficiency = false, v2, onClose, lockRequestedReaction = false, v2Pending, fixedContributions = [] } = options;
+  /** The roll bonus with the fixed entries added (every recomputed bonus gets them again). */
+  const withFixed = (b: RollBonus): RollBonus => fixedContributions.length ? { ...b,
+    value: b.value + fixedContributions.reduce((n, part) => n + Number(part.expression), 0),
+    names: [...b.names, ...fixedContributions.map(part => part.label)], contributions: [...b.contributions, ...fixedContributions] } : b;
+  let bonus = withFixed(options.bonus);
   const mod = trait.reduce((n, s) => n + Number(s.expression), 0);
   let reaction = targets.includes('reaction');
   const canChooseReaction = !lockRequestedReaction && !weapon && !targets.includes('attack') && targets.some((target) => target.startsWith('trait:'));
@@ -146,7 +152,7 @@ export function openRollDialog(options: RollDialogOptions): void {
   };
   const currentMod = () => currentTrait().reduce((n, s) => n + Number(s.expression), 0);
   const combined = () => chosenRollTrait()
-    ? rollBonus(c, effectiveTargets(), actionWeapon, false, v2?.rollInput?.(effectiveTargets())) : bonus;
+    ? withFixed(rollBonus(c, effectiveTargets(), actionWeapon, false, v2?.rollInput?.(effectiveTargets()))) : bonus;
   /** The roll's bonus with the selected options' parts after it, in sheet source order. */
   const orderedBonus = (b: RollBonus, modern: readonly ModifierPart[] = []): RollBonus => {
     const instances = sourceInstances(c);
@@ -512,7 +518,7 @@ export function openRollDialog(options: RollDialogOptions): void {
         b.classList.toggle('on', i === (reaction ? 1 : 0));
         b.setAttribute('aria-pressed', String(i === (reaction ? 1 : 0)));
       });
-      bonus = rollBonus(c, currentTargets(), actionWeapon, false, v2?.rollInput?.(currentTargets()));
+      bonus = withFixed(rollBonus(c, currentTargets(), actionWeapon, false, v2?.rollInput?.(currentTargets())));
       optionFieldset.replaceChildren(el('legend', {}, sharedText('rollDialog.optionsLegend')));
       optionFieldset.hidden = true;
       optionContainer.hidden = optionFieldset.hidden;

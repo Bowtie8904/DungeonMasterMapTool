@@ -69,6 +69,13 @@ public class Campaign {
     @Builder.Default
     private List<ObjectNode> tagTeams = new ArrayList<>();
 
+    /**
+     * The open Group Action Rolls of the session, with their hidden Difficulty ({@code GroupActionService}; map state key
+     * {@code groupActions} without it); a new session and the end of a scene clear them.
+     */
+    @Builder.Default
+    private List<ObjectNode> groupActions = new ArrayList<>();
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Countdown(String id, String name, int initialValue, int value) {
         public Countdown {

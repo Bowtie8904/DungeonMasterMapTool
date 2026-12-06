@@ -2,7 +2,7 @@
 // the roll performers rules use (requested rolls, plain chat rolls, damage requests, card borrowing). `connect`
 // installs the performers in the sheet's options and the roll hooks on its SheetBus.
 import { noticeDialog, confirmDialog } from '../../dialogs';
-import type { RollSource, SpellDamageSpec } from '../../protocol';
+import type { RollContribution, RollSource, SpellDamageSpec } from '../../protocol';
 import type { RollData } from '../../automation/evaluate';
 import type { RollGate } from '../automation/interactions';
 import type { NestedRuns, RollRequest as V2RollRequest } from '../../automation/runtime';
@@ -86,7 +86,8 @@ export class SheetRolls {
   }
 
   /** Opens the roll dialog of a duality action roll (a trait, an attack, a spellcast). */
-  duality(label: string, trait: TraitName | null, targets: string[], weapon?: Weapon, rollSource?: RollSource, difficulty?: number): void {
+  duality(label: string, trait: TraitName | null, targets: string[], weapon?: Weapon, rollSource?: RollSource, difficulty?: number,
+    fixed?: { contributions: readonly RollContribution[]; lockAction: boolean }): void {
     const { c, root } = this.sheet;
     const allTargets = [...targets, 'action', ...(weapon?.profile ? [`weaponProfile:${weapon.profile}`] : [])];
     const source = rollSource ?? (targets.includes('companion') ? rollSourceFor(c, 'companion') : weapon ? rollSourceFor(c, `weapon:${weapon.name}`) : undefined);
@@ -95,7 +96,8 @@ export class SheetRolls {
     const send = this.send(allTargets.join(','), weapon?.name, source, undefined, { tags: allTargets, ...(weapon && { weapon }), ...(source && { rollSource: source }) });
     openRollDialog({ host: root, character: c, label, trait: trait ? traitContributions(c, trait) : [], bonus,
       onRoll: request => send(request.difficulty !== undefined || difficulty === undefined ? request : { ...request, difficulty }),
-      onSent: () => { this.sheet.render(); }, targets: allTargets, actionWeapon: weapon, v2 });
+      onSent: () => { this.sheet.render(); }, targets: allTargets, actionWeapon: weapon, v2,
+      ...fixed && { fixedContributions: fixed.contributions, lockRequestedReaction: fixed.lockAction } });
   }
 
   /** Sends a plain damage roll (an item's use). */
@@ -362,8 +364,12 @@ export class SheetRolls {
 
   private connectBus(bus: SheetBus): void {
     const { c, opts, v2 } = this.sheet;
-    bus.reactionRoll = (label, trait) => {
-      this.duality(label, trait, ['reaction']);
+    bus.reactionRoll = (label, trait, tags = []) => {
+      this.duality(label, trait, ['reaction', ...tags]);
+      return true;
+    };
+    bus.actionRoll = (label, trait, tags, contributions) => {
+      this.duality(label, trait, [`trait:${trait}`, ...tags], undefined, undefined, undefined, { contributions, lockAction: true });
       return true;
     };
     v2.performRoll = (request, title, requestedBy, nested) => this.performRoll(bus, request, title, requestedBy, nested);

@@ -1971,6 +1971,36 @@ one store transaction (`CampaignStore.saveSheetsAndTagTeams`, the `$tagTeams` jo
 `tagTeams` and shown read-only to the DM at the top centre of the map (`Host.tagTeamsChanged`, `dmmt.ui.TagTeamOverlay`). A new
 session and the end of a scene clear them (no refund; the effects last until the end of the scene).
 
+### Group Action Rolls
+
+A Group Action Roll is a core move the DM starts (`/group`, [DM chat](DM_CHAT.md)); the host runs it (`GroupActionService`,
+`GroupActionRules`). No JSON markers take part.
+
+**State.** At most one open group action: `{id, createdTs, trait, judged, difficulty?, leader?: {actorId, name}, supporters: [{actorId,
+name, roll, success?, marked?}]}`. `trait` is the trait the DM requested for every roll. `difficulty` is the DM's hidden Difficulty. It is campaign state (`Campaign.groupActions`), saved with an action's chat
+message in one store transaction (`CampaignStore.saveGroupActions`, the `$groupActions` journal entry), and reported in full to the DM's window
+(`Host.groupActionsChanged`, `dmmt.ui.GroupActionOverlay`). It is published without `difficulty` as the map state key `groupActions`.
+`judged` says whether a Difficulty was set. A new session and the end of a scene clear the group actions.
+
+**Prompt.** `start` posts and saves a DM chat message with `groupActionPrompt: {id, trait}` (text `chat.groupActionPrompt`).
+
+**Support rolls (no host round trip before them).** A reaction Duality roll tagged `groupSupport:<id>` from a character that neither
+supports nor leads yet joins the group action as a supporter. Its slot is `roll {id, ts, label, total, crit}` and `success` is
+`crit || total >= difficulty`. Without a Difficulty `success` stays open until the DM sets it (`marked`). A roll update refreshes the slot
+and the judgement.
+
+**The leader.** `POST /api/group-action {actorId, groupId, action: lead | stepDown}`. The caller owns `actorId`. `lead` needs a free
+lead and a character that did not support; `stepDown` frees the lead again before the lead roll.
+
+**The lead roll (no host round trip before it).** The leader's Roll lead button opens an action roll of the requested trait, tagged
+`trait:<trait>` and `groupLead:<id>` (`SheetBus.actionRoll`). The roll dialog adds one fixed breakdown entry per judged supporter
+(`groupAction.lead.contribution`, `1` or `-1`, from the live group action when the dialog opens; `RollDialogOptions.fixedContributions`)
+and cannot be switched to a reaction roll. The leader's action Duality roll tagged `groupLead:<id>` ends the group action. The host
+does not check the trait or the entries.
+
+**DM.** `OnlineSessionServer.dmGroupActionStart(trait, difficulty)`, `dmGroupActionMark(id, actorId, success)` (null: back to the
+Difficulty) and `dmGroupActionEnd(id)`.
+
 ### Host-linked actors
 
 The browser holds a current copy of every party member (the host-linked actor data, read alongside the host's party map described in

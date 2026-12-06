@@ -169,6 +169,12 @@ describe('DM chat page', () => {
     expect(dmCommand('/r 1d8', undefined, true)).toEqual({ type: 'dmRoll', expression: '1d8', secret: true });
     expect(dmCommand('/r', undefined, false)).toEqual({ error: 'Enter dice such as 2d6+3 first.' });
     expect(dmCommand('/reaction agility', 'p1', false)).toEqual({ type: 'dmReaction', trait: 'agility' });
+    expect(dmCommand('/group agility 14', 'p1', false)).toEqual({ type: 'dmGroup', trait: 'agility', difficulty: 14 });
+    expect(dmCommand('/group 12 Strength', undefined, false)).toEqual({ type: 'dmGroup', trait: 'Strength', difficulty: 12 });
+    expect(dmCommand('/group End', undefined, false)).toEqual({ type: 'dmGroup', action: 'end' });
+    for (const bad of ['/group', '/group 14', '/group agility strength', '/group 12 14', '/group 140', '/group agi-lity'])
+      expect(dmCommand(bad, undefined, false)).toEqual({ error: 'Use /group followed by a trait and an optional Difficulty, such as /group agility 14.' });
+    expect(dmCommand('/groupie', undefined, false)).toEqual({ type: 'dmChat', text: '/groupie' });
     expect(dmCommand('/gold 500', 'p1', false)).toEqual({ type: 'dmGold', amount: 500, toId: 'p1' });
     for (const bad of ['/gold', '/gold 0', '/gold 1.5', '/gold 1000000000', '/gold -3'])
       expect(dmCommand(bad, undefined, false)).toEqual({ error: 'Enter a whole amount of gold, such as /gold 500.' });

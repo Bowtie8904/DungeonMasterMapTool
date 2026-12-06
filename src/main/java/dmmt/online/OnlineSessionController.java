@@ -125,6 +125,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         default void actorResourcesChanged() { }
         /** The open Tag Team Rolls changed ({@code teams}: their wire shape); runs on the JavaFX thread. */
         default void tagTeamsChanged(JsonNode teams) { }
+        /** The open Group Action Rolls changed ({@code groups}: their wire shape with the hidden Difficulty); runs on the JavaFX thread. */
+        default void groupActionsChanged(JsonNode groups) { }
         default void actorLightSettingsChanged(String campaignId, String actorId, Campaign.ActorLightSettings settings) { }
         default void equipmentLightRevealChanged(DmProject project, String lightId) { }
     }
@@ -1039,6 +1041,11 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     }
 
     @Override
+    public void groupActionsChanged(JsonNode groups) {
+        Platform.runLater(() -> app.groupActionsChanged(groups));
+    }
+
+    @Override
     public void actorSheetChanged(String actorId) {
         if (!resourceRefreshPending.compareAndSet(false, true)) return;
         Platform.runLater(() -> {
@@ -1099,6 +1106,18 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     public void sendReactionPrompt(String trait) {
         OnlineSessionServer current = server;
         if (current != null) current.dmReactionPrompt(trait);
+    }
+
+    /** Ends a Group Action Roll without a lead roll; returns an error message or {@code null}. */
+    public String endGroupAction(String groupId) {
+        OnlineSessionServer current = server;
+        return current == null ? "No online session is running." : current.dmGroupActionEnd(groupId);
+    }
+
+    /** Sets a supporter's result ({@code success} null: judged by the Difficulty again); returns an error message or {@code null}. */
+    public String markGroupSupport(String groupId, String actorId, Boolean success) {
+        OnlineSessionServer current = server;
+        return current == null ? "No online session is running." : current.dmGroupActionMark(groupId, actorId, success);
     }
 
     /** Links an adversary feature in the chat; returns an error message or {@code null}. */

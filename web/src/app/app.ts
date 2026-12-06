@@ -34,6 +34,8 @@ import { SheetHost } from './sheet-host';
 import { Sidebar } from './sidebar';
 import { StatusOverlays, type ConnectionStatus } from './status-overlays';
 import { TagTeamOverlay } from './tag-team-overlay';
+import { GroupActionOverlay } from './group-action-overlay';
+import { setLiveGroupActions } from '../daggerheart/group-action';
 import { setLiveTagTeams } from '../daggerheart/tag-team-state';
 import { TokenConditions } from './token-conditions';
 import { TokenMoves } from './token-moves';
@@ -89,6 +91,16 @@ export class App {
     },
     flush: async actorId => { await this.sheets.handles.get(actorId)?.save.flush(); },
   });
+  /** The running Group Action Roll, on the map above the Tag Team Rolls. */
+  readonly groupActions = new GroupActionOverlay({
+    store: this.store,
+    ownActors: () => this.actors.enabled(),
+    toast: text => this.toast(text),
+    sheet: async actorId => {
+      const actor = this.actors.mine.find(a => a.id === actorId && !a.disabled);
+      return actor ? this.sheets.ensureSheet(actor) : undefined;
+    },
+  });
   readonly sidebar = new Sidebar(this);
   readonly shortcuts = new PlayerShortcuts(this);
   readonly settingsPanel: SettingsPanel;
@@ -141,7 +153,8 @@ export class App {
       files: this.handouts.element, settings: this.settingsPanel.element });
     const left = this.tools.build(this.sheets.quickAccessButton, this.effects.element);
     const { overlays } = this;
-    this.stageEl.append(canvas, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear, overlays.countdowns, this.tagTeams.element, right,
+    this.stageEl.append(canvas, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear, overlays.countdowns,
+      el('div', { class: 'map-top-panels' }, this.groupActions.element, this.tagTeams.element), right,
       this.compendiumWindow.element, overlays.banner, this.toastEl, this.conditions.menu);
     root.replaceChildren(el('div', { class: 'app' }, this.stageEl, this.overlay));
     this.view = new MapView(canvas);
@@ -329,6 +342,7 @@ export class App {
     }
     this.session.setGmFear(s.fear);
     setLiveTagTeams(s.tagTeams);
+    setLiveGroupActions(s.groupActions);
     this.setPaused(s.paused);
     if (changed('fear')) this.overlays.renderFear(s.fear);
     // Chat cards show a trigger that removes Fear as unavailable while there is none (`gm.fear`); they follow the live Fear.
@@ -336,6 +350,11 @@ export class App {
     if (this.store.changed.has('fear') || this.store.changed.has('tagTeams')) this.chat.scheduleRollActions();
     if (changed('countdowns')) this.overlays.renderCountdowns(s.countdowns);
     if (changed('tagTeams', 'actors')) this.tagTeams.render();
+    // The chat's Group Action Roll prompts offer Lead and Support while their group action runs.
+    if (changed('groupActions', 'actors')) {
+      this.groupActions.render();
+      this.chat.scheduleRollActions();
+    }
     if (changed('dmFog', 'fogGrid', 'fogMemory')) void this.fog.load(s);
     if (changed('actors', 'tokens')) {
       if (changed('actors')) {

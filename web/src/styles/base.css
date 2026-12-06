@@ -165,6 +165,13 @@
   --help-ally-bonus-text: #9fe0bb;
   --chat-reaction-border: #7a6a3a;
   --chat-reaction-stripe: #e0b64a;
+  --group-action-stripe: #5fc7d6;
+  --group-action-border: #3d6a73;
+  --group-action-glow: #5fc7d622;
+  --group-action-from: #172a2e;
+  --group-action-to: #141c20;
+  --group-action-text: #8fdde8;
+  --group-action-badge-bg: #5fc7d614;
   --chat-reaction-glow: #e0b64a22;
   --chat-reaction-from: #2a2619;
   --chat-reaction-to: #1c1a14;

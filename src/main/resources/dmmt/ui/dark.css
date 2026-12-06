@@ -1742,6 +1742,13 @@
     -fx-font-weight: bold;
     -fx-padding: 2 0 0 0;
 }
+/* DM-side Group Action Roll window: the Tag Team window's look, with the supporters' result buttons. */
+.group-action-panel {
+    -fx-border-color: #3d6a73;
+}
+.tag-team-badge.open {
+    -fx-text-fill: -dm-muted;
+}
 
 .compendium-window {
     -fx-background-color: #171b21;

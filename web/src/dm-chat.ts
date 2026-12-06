@@ -73,12 +73,32 @@ export type DmCommand = Record<string, unknown> & { type: string };
 
 const REACTION = /^\/reaction(?:\s|$)/i;
 
+const GROUP_USAGE = 'Use /group followed by a trait and an optional Difficulty, such as /group agility 14.';
+
+/**
+ * `/group <trait> [difficulty]` (in either order) starts a Group Action Roll; `/group end` ends the running one. The host checks
+ * the trait and the Difficulty's range.
+ */
+function groupCommand(args: string): DmCommand | { error: string } {
+  if (/^end$/i.test(args)) return { type: 'dmGroup', action: 'end' };
+  let trait: string | undefined;
+  let difficulty: number | undefined;
+  for (const word of args.split(/\s+/).filter(Boolean)) {
+    if (/^\d{1,2}$/.test(word) && difficulty === undefined) difficulty = Number(word);
+    else if (/^[a-z]+$/i.test(word) && trait === undefined) trait = word;
+    else return { error: GROUP_USAGE };
+  }
+  if (trait === undefined) return { error: GROUP_USAGE };
+  return { type: 'dmGroup', trait, ...difficulty !== undefined && { difficulty } };
+}
+
 /** Parses the composer text into one DM command (protocol "Page to server"), or a local error. */
 export function dmCommand(text: string, toId: string | undefined, secretRoll: boolean): DmCommand | { error: string } {
   const command = (name: string) => new RegExp(`^${name}(?:\\s|$)`, 'i').test(text);
   const rest = (name: string) => text.slice(name.length).trim();
   const to = toId ? { toId } : {};
   if (REACTION.test(text)) return { type: 'dmReaction', trait: rest('/reaction') };
+  if (command('/group')) return groupCommand(rest('/group'));
   if (command('/gold')) {
     const amount = rest('/gold');
     if (!/^\d{1,9}$/.test(amount) || Number(amount) <= 0) return { error: 'Enter a whole amount of gold, such as /gold 500.' };
@@ -141,7 +161,7 @@ export class DmChatPage {
     this.chat = new ChatPanel({
       renderCard: entry => this.renderCard(entry),
       submit: text => this.submit(text),
-      placeholder: 'Message, /em, /r 2d6+3, /sr 1d20, /reaction Agility or /gold 500',
+      placeholder: 'Message, /em, /r 2d6+3, /sr 1d20, /reaction Agility, /group Agility 14 or /gold 500',
       fixedRecipients: [{ value: '', label: 'Everyone' }],
       composerControls: [this.secretToggle],
       statusLine: true,

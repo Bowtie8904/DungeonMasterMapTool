@@ -106,6 +106,22 @@ describe('Automatic Duality dice', () => {
     expect(requests[1].contributions).toContainEqual({ label: sharedText('roll.breakdown.disadvantage'), expression: '-1d6' });
   });
 
+  it('adds fixed entries (the supporters of a Group Action Roll lead roll) to the total and the breakdown, and keeps the roll an action roll', () => {
+    const body = setup();
+    const requests: RollRequest[] = [];
+    const targets = ['action', 'trait:Agility', 'groupLead:grp123'];
+    const fixed = [{ label: 'Group action: Bex', expression: '1' }, { label: 'Group action: Cor', expression: '1' },
+      { label: 'Group action: Dax', expression: '-1' }];
+    openRollDialog({ host: body as unknown as HTMLElement, character: emptyCharacter('Hero'), label: 'Agility',
+      trait: [{ label: 'Agility', expression: '3' }], bonus: rollBonus(emptyCharacter('Hero'), targets, undefined, false),
+      onRoll: request => { requests.push(request); return false; }, onSent: () => {}, targets, fixedContributions: fixed, lockRequestedReaction: true });
+    const dialog = body.querySelector('.dh-rolldlg')!;
+    dialog.querySelectorAll('button').find(item => item.text() === sharedText('rollDialog.go'))!.click();
+    expect(requests[0].expression).toBe('2d12+4');
+    for (const entry of fixed) expect(requests[0].contributions).toContainEqual(entry);
+    expect(requests[0].source ?? 'action').not.toContain('reaction');
+  });
+
 });
 
 // "Test Grouped Feature Class": "Test Feature Family" grants three features and groups them under itself (the first has a long-rest

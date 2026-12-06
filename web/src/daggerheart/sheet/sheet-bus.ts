@@ -97,7 +97,13 @@ export interface DamageAttack { profile?: string; damageDie?: number; weaponRule
 export class SheetBus {
   artwork?: string;
   featureAction?: (name: string, id: string) => boolean;
-  reactionRoll?: (label: string, trait: TraitName) => boolean;
+  /** Opens a reaction roll of `trait`; `tags` are extra roll tags (a Group Action Roll's `groupSupport:<id>`). */
+  reactionRoll?: (label: string, trait: TraitName, tags?: string[]) => boolean;
+  /**
+   * Opens an action roll of `trait` with extra roll `tags` and fixed breakdown `contributions` (a Group Action Roll's lead roll:
+   * `groupLead:<id>` and one entry per judged supporter); it cannot be switched to a reaction roll.
+   */
+  actionRoll?: (label: string, trait: TraitName, tags: string[], contributions: RollContribution[]) => boolean;
   /** Opens incoming-damage mitigation without requiring a visible sheet. */
   takeDamage?: () => boolean;
   private listeners: Array<(save?: boolean) => void> = [];

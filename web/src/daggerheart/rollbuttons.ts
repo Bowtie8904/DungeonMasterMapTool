@@ -17,6 +17,7 @@ import type { RollRequest, SheetBus, ChatRollAction } from './sheet/sheet-bus';
 import { DICE_RESOURCE_NOTE, type RollRewardBonus } from './automation/surfaces';
 import type { Actor } from '../protocol';
 import { isTagTeamRoll, liveTagTeams, withTagTeamResult } from './tag-team-state';
+import { groupActionButtons, liveGroupAction } from './group-action';
 
 export interface RollButtonSheet {
   character: CharacterSheet;
@@ -429,7 +430,7 @@ function reportRewardProblem(host: RollButtonHost, key: string, message: string)
 
 export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost): HTMLElement | null {
   if ('text' in m) {
-    const children = [reactionPromptButtons(m, host), benefitButtons(m, host), restButtons(m, host), chatDamageButtons(m, host), chatFollowUpButtons(m, host), incomingReactionButtons(m, host)].filter((node): node is HTMLElement => !!node);
+    const children = [reactionPromptButtons(m, host), groupPromptButtons(m, host), benefitButtons(m, host), restButtons(m, host), chatDamageButtons(m, host), chatFollowUpButtons(m, host), incomingReactionButtons(m, host)].filter((node): node is HTMLElement => !!node);
     return children.length === 1 ? children[0] : children.length ? el('div', {}, ...children) : null;
   }
   if (m.deathMove) return deathButtons(m, host);
@@ -514,6 +515,27 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
   void paintFor().catch((error: Error) => host.toast(error.message));
   const benefits = benefitButtons(m, host);
   return benefits ? el('div', {}, box, benefits) : box;
+}
+
+/**
+ * The Lead and Support buttons of a Group Action Roll prompt for the player's characters not yet in it; they follow the live
+ * group action (map state `groupActions`) and are gone once it ended.
+ */
+function groupPromptButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
+  const id = m.groupActionPrompt?.id;
+  if (!id || !host.actorIds) return null;
+  const box = el('div', { class: 'roll-actions group-action-prompt-actions' });
+  const paint = () => {
+    const group = liveGroupAction(id);
+    const actorIds = host.actorIds?.() ?? [];
+    const actors = (host.targetActors?.() ?? []).filter(actor => actorIds.includes(actor.id));
+    const buttons = group ? groupActionButtons(group, { ownActors: () => actors, sheet: id => host.sheet(id), toast: text => host.toast(text) }) : [];
+    box.replaceChildren(...buttons);
+    box.hidden = !buttons.length;
+  };
+  box.addEventListener('refresh-roll-actions', paint);
+  paint();
+  return box;
 }
 
 function reactionPromptButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {

@@ -117,6 +117,9 @@ public final class OnlineSessionServer {
 
         /** The open Tag Team Rolls changed ({@code teams}: a copy in their wire shape); may run on a server thread. */
         default void tagTeamsChanged(JsonNode teams) { }
+
+        /** The open Group Action Rolls changed ({@code groups}: a copy with their hidden Difficulty); may run on a server thread. */
+        default void groupActionsChanged(JsonNode groups) { }
     }
 
     private final ServerContext session;
@@ -450,6 +453,24 @@ public final class OnlineSessionServer {
     /** Sends a public, clickable reaction-roll prompt without publishing a target Difficulty. */
     public void dmReactionPrompt(String trait) {
         session.chat.dmReactionPrompt(trait);
+    }
+
+    /**
+     * Starts a Group Action Roll and posts its prompt ({@code trait} the suggested support trait or null, {@code difficulty} the
+     * hidden Difficulty or null); returns an error message or {@code null}.
+     */
+    public String dmGroupActionStart(String trait, Integer difficulty) {
+        return session.groupActions.start(trait, difficulty);
+    }
+
+    /** Ends a Group Action Roll without a lead roll; returns an error message or {@code null}. */
+    public String dmGroupActionEnd(String groupId) {
+        return session.groupActions.end(groupId);
+    }
+
+    /** Sets a supporter's result ({@code success} null: judged by the Difficulty again); returns an error message or {@code null}. */
+    public String dmGroupActionMark(String groupId, String actorId, Boolean success) {
+        return session.groupActions.mark(groupId, actorId, success);
     }
 
     /** Links an adversary feature in the public chat as a plain-text card; returns an error message or {@code null}. */

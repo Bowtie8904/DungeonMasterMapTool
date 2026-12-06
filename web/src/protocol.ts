@@ -234,6 +234,8 @@ export interface ChatMessage {
   helpAlly?: { helper: string; ally: string; die: number; feature?: string; spellcastOnly?: boolean; hopeSpent: number; evasion?: number };
   incomingDamage?: boolean;
   reactionPrompt?: { trait: 'Strength' | 'Agility' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge' };
+  /** The DM's Group Action Roll prompt: the group action (map state `groupActions`) and the trait its rolls use. */
+  groupActionPrompt?: { id: string; trait: 'Strength' | 'Agility' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge' };
   id: string | number;
   ts: number;
   fromId: string;
@@ -432,9 +434,33 @@ export interface TagTeamEvent {
   damageType?: 'physical' | 'magic';
 }
 
+/**
+ * A running Group Action Roll (map state `groupActions`, at most one); the host owns it and keeps its Difficulty to itself.
+ * `judged`: the host judges the support rolls against the hidden Difficulty, else the GM sets each result.
+ */
+export interface GroupAction {
+  id: string; createdTs: number;
+  /** The trait the DM requested for every roll of the group action. */
+  trait: 'Strength' | 'Agility' | 'Finesse' | 'Instinct' | 'Presence' | 'Knowledge';
+  judged: boolean;
+  /** The character that took the lead, until its lead roll. */
+  leader?: { actorId: string; name: string };
+  supporters: GroupActionSupporter[];
+}
+
+/** A supporter: their linked reaction roll and, once judged or set by the GM (`marked`), its result. */
+export interface GroupActionSupporter {
+  actorId: string; name: string;
+  roll: { id: number; ts: number; label: string; total: number; crit: boolean };
+  success?: boolean;
+  marked?: boolean;
+}
+
 export interface GameState {
   /** The running Tag Team Rolls; omitted by older hosts. */
   tagTeams?: TagTeam[];
+  /** The running Group Action Rolls; omitted by older hosts. */
+  groupActions?: GroupAction[];
   effectTextures?: EffectTexture[];
   penWidthCells?: number;
   /** Fear tokens the GM holds (0-12); absent when the host predates the Fear counter. */

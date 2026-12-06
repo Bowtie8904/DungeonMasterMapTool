@@ -71,6 +71,7 @@ import dmmt.ui.CountdownOverlay;
 import dmmt.ui.DmChatView;
 import dmmt.ui.FearOverlay;
 import dmmt.ui.TagTeamOverlay;
+import dmmt.ui.GroupActionOverlay;
 import dmmt.ui.HandoutsPanel;
 import dmmt.ui.LinkOpener;
 import dmmt.ui.OnlinePlayPanel;
@@ -151,6 +152,7 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     ConnectedPlayersOverlay connectedPlayersOverlay;
     CountdownOverlay countdownOverlay;
     TagTeamOverlay tagTeamOverlay;
+    GroupActionOverlay groupActionOverlay;
     /** The DM chat: the browser chat page in a WebView. */
     DmChatView chatView;
     Runnable flyoutRelayout;
@@ -319,7 +321,8 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
             banner.managedProperty().bind(banner.visibleProperty());
         }
         tagTeamOverlay = new TagTeamOverlay();
-        VBox topBanners = new VBox(6, onlinePausedBanner, imageUnlockBanner, tagTeamOverlay);
+        groupActionOverlay = onlinePlay.createGroupActionOverlay();
+        VBox topBanners = new VBox(6, onlinePausedBanner, imageUnlockBanner, groupActionOverlay, tagTeamOverlay);
         topBanners.setAlignment(Pos.TOP_CENTER);
         topBanners.setPickOnBounds(false);
         topBanners.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);

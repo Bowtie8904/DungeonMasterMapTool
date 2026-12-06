@@ -327,6 +327,19 @@ export interface TagTeamRequest {
   teamId?: string; way?: string; partners?: string[]; pick?: string; damageType?: 'physical' | 'magic';
 }
 
+/** A Group Action Roll action of the caller's own character `actorId`: take the lead, or step down as the leader. */
+export interface GroupActionRequest { actorId: string; groupId: string; action: 'lead' | 'stepDown' }
+
+export async function groupAction(body: GroupActionRequest): Promise<void> {
+  const res = await hostFetch('/api/group-action', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await readError(res);
+}
+
 export async function tagTeamOptions(actorId: string): Promise<TagTeamOptions> {
   const res = await hostFetch(`/api/tag-team/options?actorId=${encodeURIComponent(actorId)}`, { credentials: 'same-origin' });
   if (!res.ok) throw await readError(res);

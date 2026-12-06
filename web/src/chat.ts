@@ -12,6 +12,7 @@ import { undyingTexts } from './daggerheart/death';
 import { rich } from './daggerheart/rich';
 import { isKey } from './keys';
 import { tagTeamEventCard, tagTeamRollMarks } from './daggerheart/tag-team-card';
+import { groupRollMarks } from './daggerheart/group-action';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
 let previewId = 0;
@@ -480,6 +481,7 @@ function rollContent(roll: RollMessage): HTMLElement {
       badges.append(el('span', { class: `roll-outcome ${success ? 'success' : 'failure'}` },
         sharedText(success ? 'roll.difficulty.success' : 'roll.difficulty.failure', { difficulty: m.difficulty })));
     }
+    groupRollMarks(m, badges);
     area.append(badges, ...tagTeamRollMarks(m, badges));
     // A converted roll names the conversion by its source's title (`undyingTexts`; stored rolls keep their old wording).
     if (m.deathResult) area.append(el('p', { class: 'muted' }, [
@@ -584,7 +586,8 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   const damage = plainChat && !report ? parseDamageReport(e.m.text) : null;
   const action = plainChat && !report && !damage ? parseActionReport(e.m.text) : null;
   const reaction = e.kind === 'chat' && plainChat && !report && !damage && !action && e.m.reactionPrompt ? e.m.reactionPrompt : null;
-  const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' && isCriticalRoll(e.m) ? ' critical-roll' : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
+  const groupPrompt = e.kind === 'chat' && plainChat && m.fromId === 'dm' && !report && !damage && !action && e.m.groupActionPrompt ? e.m.groupActionPrompt : null;
+  const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' && isCriticalRoll(e.m) ? ' critical-roll' : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${groupPrompt ? ' group-action-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
   if (e.kind === 'chat' && e.m.tagTeamEvent && !m.toId) return tagTeamEventCard(card, e.m.tagTeamEvent, e.m.actorId);
   if (m.toId) {
     card.append(el('div', { class: 'message-recipient' }, el('span', { class: 'whisper-label' },
@@ -641,6 +644,14 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     const rolls = e.kind === 'chat' ? automationRollsView(e.m.automationRolls, m.rollSource, action.title) : null;
     if (rolls) card.append(rolls);
     if (e.kind === 'chat' && e.m.actionBenefits && rollActions) {
+      const actions = rollActions(e.m);
+      if (actions) card.append(actions);
+    }
+    return card;
+  }
+  if (groupPrompt && e.kind === 'chat') {
+    card.append(el('div', { class: 'reaction-banner group-action-banner' }, sharedText('chat.groupActionPrompt', { trait: groupPrompt.trait })));
+    if (rollActions) {
       const actions = rollActions(e.m);
       if (actions) card.append(actions);
     }

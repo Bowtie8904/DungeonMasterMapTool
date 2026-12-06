@@ -44,6 +44,12 @@ it('renders public and whispered emotes distinctly without interpreting their te
     expect(reaction.find('reaction-banner')?.text).toBe(sharedText('chat.reactionPrompt', { trait: 'Agility' }));
     expect(reaction.text).not.toContain('Erzmagier Phylax');
     expect(reaction.text).not.toContain('Make an Agility Reaction Roll');
+
+    const group = renderLogEntry({ kind: 'chat', m: {
+      id: 4, ts: 0, fromId: 'dm', from: 'DM', text: 'Group Action Roll', groupActionPrompt: { id: 'grp123', trait: 'Agility' },
+    } }, 'player') as unknown as Element;
+    expect(group.className).toContain('group-action-report');
+    expect(group.find('group-action-banner')?.text).toBe(sharedText('chat.groupActionPrompt', { trait: 'Agility' }));
   } finally { vi.unstubAllGlobals(); }
 });
 

@@ -38,6 +38,17 @@ On the character sheet, the **Loot** tab lists inventory items alphabetically an
 - Chat documents each step on a compact card, also on the DM chat page: the start (Hope spent), a cancel (Hope refunded), the pick (the picked roll, who picked it, the rolls not used and the Hope, Stress or Fear it brings), and the combined damage.
 - Tag Team Rolls end at the end of the scene and on New Session. A Tag Team Roll counts as one action roll.
 
+## Group Action Rolls
+
+The DM starts a group action from the DM chat with `/group <trait> <difficulty>`, for example `/group agility 14`. Every roll of the group action uses that trait, and the Difficulty stays hidden from the players. The Difficulty is optional: without it, the DM sets each support result. `/group end` ends the running group action. Only one group action runs at a time.
+
+- Chat shows a **Group Action Roll** prompt. While the group action runs, it offers **Support** and, while nobody leads, **Lead** for each of the player's characters that takes no part yet. The same buttons are on the Group Action Roll panel at the top of the map, above any Tag Team Roll. Every player sees the panel.
+- **Support** opens the reaction roll of the requested trait at once. The roll joins the group action as a support roll: no Hope or Fear, no Help an Ally, and a critical counts as a success. Each character supports once.
+- **Lead** makes the character the leader. A character that supported cannot lead, and a leader cannot support. The leader's player then gets **Roll lead**, for example **Roll lead (Agility, +1)**, and **Step down**. Roll lead opens the action roll of the requested trait. The bonus is +1 for each support roll that succeeded and -1 for each one that failed, and the roll breakdown lists each judged supporter with their +1 or -1.
+- The lead roll is a normal action roll with a **Group action** badge (support rolls get a **Group support** badge). It gives Hope or Fear and counts for countdowns as usual, and allies can Help an Ally on it. It ends the group action. A support roll made after the lead roll does not count.
+- The panel shows the leader and each support roll (its trait and total) with its Success or Failure (or **Waiting for the GM**), and the current bonus. The DM's panel on the map also shows the hidden Difficulty. Its ✓ and ✗ buttons set a result, **Use Difficulty** goes back to the host's judgement, and **End group action** ends it without a lead roll.
+- Group actions end at the end of the scene and on New Session.
+
 ## Character automation and older data
 
 Character sheets, the Compendium and the DM tools run all class, feature, card, item and effect automation from the catalog files in `dmmap-daggerheart` (automation v2: rules with triggers and steps). The format is described in [Daggerheart data](DAGGERHEART_DATA.md#automation-rules); the full reference is the [automation v2 schema](AUTOMATION_V2_SCHEMA.md).

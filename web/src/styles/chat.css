@@ -51,6 +51,8 @@
 .action-title { padding: 2px 12px 0; font-weight: 600; color: var(--report-title-text); }
 .entry.reaction-report { border-color: var(--chat-reaction-border); border-left: 4px solid var(--chat-reaction-stripe); background: radial-gradient(ellipse at top right, var(--chat-reaction-glow), transparent 70%), linear-gradient(145deg, var(--chat-reaction-from), var(--chat-reaction-to) 70%); }
 .reaction-banner { padding: 8px 12px 10px; font-weight: 600; font-size: 12px; color: #e6c46a; }
+.entry.group-action-report { border-color: var(--group-action-border); border-left: 4px solid var(--group-action-stripe); background: radial-gradient(ellipse at top right, var(--group-action-glow), transparent 70%), linear-gradient(145deg, var(--group-action-from), var(--group-action-to) 70%); }
+.reaction-banner.group-action-banner { color: var(--group-action-text); }
 .action-lines { margin: 0; padding: 6px 12px 12px 30px; display: flex; flex-direction: column; gap: 3px; color: var(--report-lines-text); }
 .entry.system-report { border-color: var(--fear-border); border-left: 4px solid var(--fear-text); background: radial-gradient(ellipse at top right, var(--chat-system-glow), transparent 70%), linear-gradient(145deg, var(--chat-system-from), var(--chat-system-to) 70%); }
 .system-banner { padding: 8px 12px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; color: var(--fear-light); }
@@ -137,6 +139,7 @@ button.share-icon:disabled { opacity: .25; }
 .roll-outcome.success { color: var(--roll-outcome-success-text); background: var(--roll-outcome-success-bg); border-color: var(--roll-outcome-success-border); }
 .roll-outcome.failure, .roll-body .negative { color: var(--roll-outcome-failure-text); }
 .roll-outcome.tag-team { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+.roll-outcome.group-action { color: var(--group-action-text); background: var(--group-action-badge-bg); border-color: var(--group-action-border); }
 .roll-tag-team-note { margin: 8px 0 0; color: var(--muted); font-size: 11.5px; }
 .tag-team-report { border-color: var(--accent-border); }
 .tag-team-report > :not(header) { margin-left: 12px; margin-right: 12px; }

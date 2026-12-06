@@ -503,6 +503,20 @@ class DmChatServerTest {
             assertEquals("Agility", prompt.path("reactionPrompt").path("trait").asText());
             assertEquals(TextCatalog.sharedText("chat.reactionPrompt", java.util.Map.of("trait", "Agility")), prompt.path("text").asText());
             assertTrue(command(dmWs, dm, cmd("dmReaction").put("trait", "Luck")).path("error").asText().startsWith("Use /reaction"));
+
+            // Group Action Roll prompt: the Difficulty stays on the host; /group end ends it.
+            assertTrue(command(dmWs, dm, cmd("dmGroup").put("trait", "agility").put("difficulty", 14)).path("ok").asBoolean());
+            JsonNode group = alice.next("chat");
+            assertEquals("Agility", group.path("groupActionPrompt").path("trait").asText());
+            assertFalse(group.path("groupActionPrompt").has("difficulty"), group.toString());
+            assertEquals(TextCatalog.sharedText("groupAction.error.running"),
+                    command(dmWs, dm, cmd("dmGroup").put("trait", "strength")).path("error").asText());
+            assertEquals("Use /group followed by a trait and an optional Difficulty, such as /group agility 14.",
+                    command(dmWs, dm, cmd("dmGroup")).path("error").asText());
+            assertTrue(command(dmWs, dm, cmd("dmGroup").put("action", "end")).path("ok").asBoolean());
+            assertEquals("No group action is running.", command(dmWs, dm, cmd("dmGroup").put("action", "end")).path("error").asText());
+            assertEquals("Use /group followed by a trait and an optional Difficulty, such as /group agility 14.",
+                    command(dmWs, dm, cmd("dmGroup").put("difficulty", "high")).path("error").asText());
             assertTrue(command(dmWs, dm, cmd("dmGold").put("amount", 500)).path("ok").asBoolean());
             JsonNode gold = alice.next("chat").path("sharedCard");
             assertEquals("gold", gold.path("category").asText());

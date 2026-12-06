@@ -389,7 +389,7 @@ final class ChatService extends SessionService {
             case "clockSync" -> channels().sendTo(chat.ctx(), messageJson(
                     new ServerMessage.ClockSync(msg.path("id"), msg.path("clientSent"), System.currentTimeMillis())));
             case "pong" -> { }
-            case "dmChat", "dmEmote", "dmRoll", "dmReaction", "dmGold", "dmDelete" -> {
+            case "dmChat", "dmEmote", "dmRoll", "dmReaction", "dmGroup", "dmGold", "dmDelete" -> {
                 String failure;
                 try {
                     failure = dmChatCommand(type, msg);
@@ -428,6 +428,20 @@ final class ChatService extends SessionService {
                 if (canonical == null) yield "Use /reaction followed by Strength, Agility, Finesse, Instinct, Presence or Knowledge.";
                 dmReactionPrompt(canonical);
                 yield null;
+            }
+            case "dmGroup" -> {
+                if ("end".equals(msg.path("action").asText(""))) {
+                    List<ObjectNode> open = campaign().getGroupActions();
+                    if (open.isEmpty()) yield "No group action is running.";
+                    yield groupActions().end(open.getFirst().path("id").asText());
+                }
+                JsonNode trait = msg.get("trait");
+                JsonNode difficulty = msg.get("difficulty");
+                if (trait != null && !trait.isNull() && !trait.isTextual() || difficulty != null && !difficulty.isNull() && !difficulty.isIntegralNumber())
+                    yield "Use /group followed by a trait and an optional Difficulty, such as /group agility 14.";
+                if (trait == null || trait.isNull() || trait.asText().isBlank())
+                    yield "Use /group followed by a trait and an optional Difficulty, such as /group agility 14.";
+                yield groupActions().start(trait.asText(), difficulty == null || difficulty.isNull() ? null : difficulty.asInt());
             }
             case "dmGold" -> {
                 JsonNode amount = msg.get("amount");
