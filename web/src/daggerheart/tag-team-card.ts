@@ -108,9 +108,6 @@ export function tagTeamEventCard(card: HTMLElement, event: TagTeamEvent, actorId
     case 'damage':
       card.append(...damageCard(event, name));
       break;
-    case 'end':
-      card.append(el('div', { class: 'tag-team-event-line' }, sharedText('tagTeam.eventCard.end')), ...facts(hopeGainedLine(event, name)));
-      break;
   }
   return card;
 }

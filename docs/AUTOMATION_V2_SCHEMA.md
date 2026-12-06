@@ -1963,8 +1963,8 @@ before the pick are not linked. `/api/roll-reward` refuses a Tag Team roll; its 
 **Chat.** The host posts and saves one chat message per event, from the acting character's owner with `actorId` the acting character,
 a plain text (`tagTeam.event.<kind>`) and `tagTeamEvent: {kind, team, hopeSpent?, fearAdded?, hopeGained?, damageTotal?, damageType?}`
 (`team` as it is at that moment): `start` (with the Hope spent), `cancel` (with the Hope refunded), `pick` (saved in the same store
-transaction as the Fear it adds, with `fearAdded`), `damage` (on a finish with linked damage: the total, the type and the participants
-whose Hope the finish granted) and `end`. A finish without linked damage posts nothing.
+transaction as the Fear it adds, with `fearAdded`) and `damage` (on a finish with linked damage: the total, the type and the participants
+whose Hope the finish granted). A finish without linked damage and `end` post nothing.
 
 **State.** The Tag Team Rolls are campaign state (`Campaign.tagTeams`), saved with the sheet changes and chat messages of an action in
 one store transaction (`CampaignStore.saveSheetsAndTagTeams`, the `$tagTeams` journal entry), published as the map state key

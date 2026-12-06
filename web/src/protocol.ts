@@ -420,7 +420,7 @@ export interface TagTeam {
 
 /** A Tag Team Roll chat message: what happened and the team as it was at that moment. */
 export interface TagTeamEvent {
-  kind: 'start' | 'cancel' | 'pick' | 'damage' | 'end';
+  kind: 'start' | 'cancel' | 'pick' | 'damage';
   team: TagTeam;
   /** The Hope the initiator spent (start) or got back (cancel). */
   hopeSpent?: number;

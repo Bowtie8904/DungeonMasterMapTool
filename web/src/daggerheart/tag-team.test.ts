@@ -244,9 +244,4 @@ describe('Tag Team chat cards', () => {
     expect(text).not.toContain(sharedText('tagTeam.eventCard.unused', { name: 'Ari', label: 'Greatsword', total: 19 }));
   });
 
-  it('documents an ended Tag Team Roll', () => {
-    const end = card({ kind: 'end', team: team({ chosen: undefined }) }, 'bex');
-    expect(end.text()).toContain(sharedText('tagTeam.eventCard.end'));
-    expect(end.buttons()).toEqual([]);
-  });
 });

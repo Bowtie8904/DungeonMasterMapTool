@@ -403,10 +403,7 @@ class OnlineServerTagTeamTest extends OnlineServerTestBase {
         ok(body("third", "end", id));
         assertTrue(teams().isEmpty());
         assertEquals(2, savedSheet("lead").path("hope").path("on").asInt(), "End refunds nothing");
-        JsonNode ended = event("end");
-        assertEquals(TextCatalog.sharedText("tagTeam.event.end", Map.of("name", "third")), ended.path("text").asText());
-        assertEquals("third", ended.path("actorId").asText());
-        assertEquals(id, ended.path("tagTeamEvent").path("team").path("id").asText());
+        assertTrue(events().stream().noneMatch(entry -> "end".equals(entry.path("tagTeamEvent").path("kind").asText())), "End posts no message");
         assertTrue(savedSheet("lead").path("effects").isEmpty());
 
         id = start("ally", "standard", "lead");

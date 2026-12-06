@@ -69,11 +69,6 @@ final class TagTeamEvents {
                 "type", TextCatalog.sharedText("tagTeam.event.type." + type))), record);
     }
 
-    /** {@code actorId} ended the team after a roll, without a refund. */
-    static Event end(JsonNode team, String actorId) {
-        return new Event(actorId, TextCatalog.sharedText("tagTeam.event.end", Map.of("name", name(team, actorId))), record("end", team));
-    }
-
     /** The type of the summed damage: the chosen type, else the first linked damage roll's, else physical. */
     static String damageType(JsonNode team) {
         if (team.path("damageType").isTextual()) return team.path("damageType").asText();

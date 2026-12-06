@@ -493,7 +493,7 @@ final class TagTeamService extends SessionService {
         Map<String, ObjectNode> sheets = participantSheets(team);
         Map<String, String> before = texts(sheets);
         removeEffects(team, sheets);
-        commit(changedOnly(sheets, before), List.of(message(TagTeamEvents.end(team, actor.getId()))), null, withoutTeam(team));
+        commit(changedOnly(sheets, before), List.of(), null, withoutTeam(team));
     }
 
     /** The chat message of a team event: from the acting character's owner, with the character and the event's record. */
