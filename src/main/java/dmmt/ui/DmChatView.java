@@ -41,6 +41,20 @@ public final class DmChatView extends StackPane {
     private final Consumer<Boolean> secretRollSaver;
     /** Source previews: the page is only 320 px wide, so they are drawn beside it by JavaFX, as the native chat did. */
     private final HostedSourcePreview preview = new HostedSourcePreview(web);
+    /** Roll breakdowns, drawn beside the chat like the previews; Escape in the popup tells the page it closed. */
+    private final HostedRollBreakdown breakdown = new HostedRollBreakdown(web, () -> callPage("closeBreakdown()"), preview);
+    /** A press elsewhere in the chat's window (the map, the toolbars) closes the breakdown; presses in the page are the page's. */
+    private final javafx.event.EventHandler<MouseEvent> outsidePress = event -> {
+        if (!breakdown.isShowing()) return;
+        for (Object node = event.getTarget(); node instanceof Node n; node = n.getParent())
+            if (n == web) return;
+        closeBreakdown();
+    };
+    /** Switching to another window or app closes the breakdown. */
+    private final javafx.beans.value.ChangeListener<Boolean> windowFocus = (o, was, focused) -> {
+        if (!focused) closeBreakdown();
+    };
+    private javafx.stage.Window focusWindow;
     private boolean secretRoll;
     private boolean shown;
     private String url;
@@ -65,7 +79,12 @@ public final class DmChatView extends StackPane {
         // Leaving the chat (or a row removed under the pointer) hides the preview unless the pointer moves onto it.
         web.addEventHandler(MouseEvent.MOUSE_EXITED, event -> preview.hide(false));
         // Docking, popping out or closing: the popup belongs to the old window.
-        sceneProperty().addListener((o, before, scene) -> preview.hideNow());
+        sceneProperty().addListener((o, before, scene) -> {
+            preview.hideNow();
+            closeBreakdown();
+            if (before != null) before.removeEventFilter(MouseEvent.MOUSE_PRESSED, outsidePress);
+            if (scene != null) scene.addEventFilter(MouseEvent.MOUSE_PRESSED, outsidePress);
+        });
         web.getEngine().getLoadWorker().stateProperty().addListener((o, before, state) -> {
             if (url == null) return;
             if (state == Worker.State.SUCCEEDED) connectPage();
@@ -100,6 +119,18 @@ public final class DmChatView extends StackPane {
             else Platform.runLater(() -> preview.hide(now));
         }
 
+        /** A roll was clicked: a JSON {@code RollBreakdownRequest} (web/src/chat.ts), shown until {@link #hideBreakdown}. */
+        public void showBreakdown(Object request) {
+            String json = String.valueOf(request);
+            if (Platform.isFxApplicationThread()) DmChatView.this.showBreakdown(json);
+            else Platform.runLater(() -> DmChatView.this.showBreakdown(json));
+        }
+
+        public void hideBreakdown() {
+            if (Platform.isFxApplicationThread()) breakdown.hideNow();
+            else Platform.runLater(breakdown::hideNow);
+        }
+
         public void secretRollChanged(Object value) {
             boolean next = truthy(value);
             Runnable apply = () -> {
@@ -115,25 +146,60 @@ public final class DmChatView extends StackPane {
         return value instanceof Boolean b ? b : "true".equals(String.valueOf(value));
     }
 
+    /** The row a page request names ({@code left, top, right, bottom} in page CSS pixels) on the screen; null when not shown. */
+    private Bounds screenBounds(JsonNode request) {
+        double zoom = web.getZoom();
+        double left = request.path("left").asDouble(), top = request.path("top").asDouble();
+        return web.localToScreen(new BoundingBox(left * zoom, top * zoom,
+                Math.max(0, request.path("right").asDouble() - left) * zoom,
+                Math.max(0, request.path("bottom").asDouble() - top) * zoom));
+    }
+
     /** Converts the row from page coordinates to the screen and shows the preview beside it (left of a chat at the right edge). */
     private void showPreview(String json) {
         try {
             JsonNode request = JSON.readTree(json);
-            double zoom = web.getZoom();
-            double left = request.path("left").asDouble(), top = request.path("top").asDouble();
-            Bounds row = web.localToScreen(new BoundingBox(left * zoom, top * zoom,
-                    Math.max(0, request.path("right").asDouble() - left) * zoom,
-                    Math.max(0, request.path("bottom").asDouble() - top) * zoom));
+            Bounds row = screenBounds(request);
             if (row == null || !isLoaded()) return;
             preview.show(new HostedSourcePreview.Content(request.path("source").asText(""), request.path("name").asText(""),
-                    request.path("text").asText(""), request.path("detail").asText(null)), row, request.path("focus").asBoolean());
+                    request.path("text").asText(""), request.path("detail").asText(null), request.path("hint").asText(null)),
+                    row, request.path("focus").asBoolean());
         } catch (java.io.IOException | RuntimeException e) {
             preview.hideNow();
         }
     }
 
+    /** Shows a clicked roll's breakdown beside it, as the previews; the source preview gives way to it. */
+    private void showBreakdown(String json) {
+        try {
+            JsonNode request = JSON.readTree(json);
+            Bounds roll = screenBounds(request);
+            if (roll == null || !isLoaded()) return;
+            preview.hideNow();
+            breakdown.show(HostedRollBreakdown.parse(request), roll);
+            javafx.stage.Window window = web.getScene() == null ? null : web.getScene().getWindow();
+            if (window != focusWindow) {
+                if (focusWindow != null) focusWindow.focusedProperty().removeListener(windowFocus);
+                focusWindow = window;
+                if (window != null) window.focusedProperty().addListener(windowFocus);
+            }
+        } catch (java.io.IOException | RuntimeException e) {
+            closeBreakdown();
+        }
+    }
+
+    /** Hides the breakdown popup and clears the page's open roll (the chat is hidden, moved or unloaded). */
+    private void closeBreakdown() {
+        if (!breakdown.isShowing()) return;
+        breakdown.hideNow();
+        callPage("closeBreakdown()");
+    }
+
     /** The source preview popup (tests). */
     HostedSourcePreview sourcePreview() { return preview; }
+
+    /** The roll breakdown popup (tests). */
+    HostedRollBreakdown rollBreakdown() { return breakdown; }
 
     /** Loads {@code url} (a new {@code dmChatUrl()}), or shows the "not hosting" placeholder for {@code null}. Same URL: no reload. */
     public void syncUrl(String url) {
@@ -144,6 +210,7 @@ public final class DmChatView extends StackPane {
         }
         this.url = url;
         preview.hideNow();
+        breakdown.hideNow();
         unread.set(false);
         web.setVisible(true);
         placeholder.setVisible(false);
@@ -154,6 +221,7 @@ public final class DmChatView extends StackPane {
     public void unload() {
         url = null;
         preview.hideNow();
+        breakdown.hideNow();
         web.getEngine().load(null);
         showPlaceholder(NOT_HOSTING);
     }
@@ -203,7 +271,10 @@ public final class DmChatView extends StackPane {
     /** The flyout or pop-out was shown ({@code true}, which also marks read) or hidden. */
     public void setShown(boolean shown) {
         this.shown = shown;
-        if (!shown) preview.hideNow();
+        if (!shown) {
+            preview.hideNow();
+            closeBreakdown();
+        }
         callPage("setVisible(" + shown + ")");
         if (shown) markRead();
     }

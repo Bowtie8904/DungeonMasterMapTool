@@ -78,6 +78,8 @@
   "chat.gmName": "Gamemaster",
   "chat.reactionPrompt": "{trait} Reaction Roll",
   "chat.roll.breakdown": "Roll breakdown",
+  "chat.roll.breakdownClose": "Close the roll breakdown",
+  "chat.roll.breakdownHint": "Click for the roll breakdown",
   "chat.roll.combinedModifiers": "Combined modifiers",
   "chat.roll.combinedModifiersDice": "Combined modifiers, including bonus dice",
   "chat.roll.deathPartsJoin": " · ",

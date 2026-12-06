@@ -1,5 +1,5 @@
-/* Chat: the log and composer, message cards (rolls, reports, shared cards), roll breakdowns and source
-   previews, dragging items to chat, and the DM chat page. */
+/* Chat: the log and composer, message cards (rolls, reports, shared cards), roll breakdown and source preview
+   popovers, dragging items to chat, and the DM chat page. */
 
 .chat-section { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .chat-history { position: relative; display: flex; flex: 1; min-height: 0; }
@@ -93,7 +93,20 @@ button.share-icon:disabled { opacity: .25; }
 .inventory-draggable { cursor: grab; }
 .inventory-drop-target { outline: 1px dashed var(--accent); outline-offset: -5px; background: var(--inventory-drop-target-bg); }
 .message-recipient { padding: 8px 12px 0; }
-.roll-body { padding: 12px; color: var(--text); }
+.roll-body { padding: 6px; color: var(--text); }
+/* The roll area: hover shows the source, a click opens the breakdown (both top-layer popovers beside the chat). */
+.roll-summary, .roll-strip { padding: 6px; border: 1px solid transparent; border-radius: 9px; }
+.roll-area { cursor: pointer; transition: background-color .12s, border-color .12s; }
+.roll-area:hover, .roll-area:focus-visible { background: var(--white-0a); border-color: var(--white-12); }
+.roll-area:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.roll-area.breakdown-open { background: var(--accent-soft); border-color: var(--accent-border); }
+.roll-strip { display: flex; flex-direction: column; gap: 6px; margin: 2px 6px 8px; }
+.roll-strip-row { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.roll-strip-label { flex: 1; min-width: 0; color: var(--roll-detail-text); font-size: 11.5px; }
+.roll-strip-die { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 7px; border: 1px solid var(--roll-die-border); background: linear-gradient(145deg, var(--roll-die-from), var(--roll-die-to)); color: var(--roll-die-text); font-weight: 700; font-size: 13px; }
+.roll-strip-die.discarded { opacity: .45; text-decoration: line-through; border-style: dashed; }
+.roll-strip-total { min-width: 22px; text-align: right; color: var(--roll-total-text); font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .roll-area { transition: none; } }
 .roll-title { color: var(--roll-title-text); font-size: 11px; font-weight: 650; letter-spacing: .3px; margin-bottom: 12px; }
 .roll-equation { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .roll-dice { display: flex; gap: 5px; flex-wrap: wrap; min-width: 0; }
@@ -144,18 +157,22 @@ button.share-icon:disabled { opacity: .25; }
 .tag-team-event-unused { margin-top: 6px; color: var(--muted); font-size: 11px; }
 .tag-team-event-consequence { margin-top: 8px; padding: 6px 9px; border-radius: 7px; background: var(--white-12); font-size: 12px; }
 .tag-team-type { font-size: 10px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-soft); }
-.roll-breakdown { margin-top: 14px; border-top: 1px solid var(--white-12); }
-.roll-breakdown summary { cursor: pointer; color: var(--text-soft); font-size: 11px; padding: 10px 0 0; user-select: none; }
-.roll-breakdown summary::marker { color: var(--accent); }
-.roll-breakdown summary:hover { color: var(--accent); }
-.roll-breakdown summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+/* Source previews and roll breakdowns: manual popovers in the top layer (above every window); placed by chat.ts. */
+.roll-source-preview, .roll-breakdown { display: none; position: fixed; inset: auto; margin: 0; z-index: 10000; box-sizing: border-box; max-height: min(380px, calc(100vh - 24px)); overflow: auto; padding: 14px; border: 1px solid var(--accent-border); border-left: 3px solid var(--accent); border-radius: 8px; background: linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--panel); color: var(--text); box-shadow: 0 8px 28px var(--black-88); font-size: 12px; line-height: 1.6; cursor: auto; }
+.roll-source-preview.open, .roll-breakdown.open { display: block; }
+.source-preview-hint { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--white-12); color: var(--muted); font-size: 11px; }
+.roll-breakdown-head { display: flex; align-items: baseline; gap: 10px; }
+.roll-breakdown-title { flex: 1; min-width: 0; font-weight: 650; color: var(--roll-title-text); }
+.roll-breakdown-sum { color: var(--roll-total-text); font-size: 20px; font-variant-numeric: tabular-nums; }
+.entry .roll-breakdown button.roll-breakdown-close { align-self: flex-start; min-height: 0; padding: 0 6px; border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 22px; }
+.entry .roll-breakdown button.roll-breakdown-close:hover, .entry .roll-breakdown button.roll-breakdown-close:focus-visible { background: var(--white-0a); color: var(--text); }
+.roll-detail.has-row-source { cursor: help; border-radius: 4px; }
+.roll-detail.has-row-source .roll-detail-source > span { text-decoration: underline dotted var(--accent-border); text-underline-offset: 3px; }
+.roll-detail.has-row-source:hover, .roll-detail.has-row-source:focus-visible { background: var(--white-0a); }
 .roll-formula { margin: 10px 0 6px; padding: 6px 8px; border-radius: 5px; background: var(--black-33); color: var(--roll-formula-text); font: 11px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
 .roll-detail { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--white-08); color: var(--roll-detail-text); font-size: 11px; }
 .roll-detail-source { min-width: 0; }
 .has-source-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.roll-source-preview { display: none; position: fixed; z-index: 10000; box-sizing: border-box; max-height: min(380px, calc(100vh - 24px)); overflow: auto; padding: 14px; border: 1px solid var(--accent-border); border-left: 3px solid var(--accent); border-radius: 8px; background: linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--panel); color: var(--text); box-shadow: 0 8px 28px var(--black-88); font-size: 12px; line-height: 1.6; }
-.has-source-preview:not(.source-preview-dismissed):hover > .roll-source-preview,
-.has-source-preview:not(.source-preview-dismissed):focus-within > .roll-source-preview { display: block; }
 .roll-source-preview > strong { display: block; color: var(--accent); margin: 4px 0 8px; }
 .source-preview-detail { color: var(--muted); margin: 0 0 8px; }
 .action-source-anchor { display: block; }

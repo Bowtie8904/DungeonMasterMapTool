@@ -1,5 +1,5 @@
 import { el } from './core/dom';
-import { renderLogEntry, setSourcePreviewHost, type LogEntry } from './chat';
+import { closeRollBreakdown, renderLogEntry, setSourcePreviewHost, type LogEntry } from './chat';
 import { ChatPanel } from './chat-panel';
 import { iconButton } from './icons';
 import { hostFetch } from './api';
@@ -41,6 +41,9 @@ export interface DmChatHostBridge {
   showPreview?(request: string): void;
   /** Hides it: `immediate` for Escape or a click, otherwise after the host's short delay. */
   hidePreview?(immediate: boolean): void;
+  /** Shows a roll breakdown beside the chat until `hideBreakdown`: a JSON `RollBreakdownRequest` (chat.ts). */
+  showBreakdown?(request: string): void;
+  hideBreakdown?(): void;
 }
 
 /** `window.dmChat`: what the host calls (docs/DM_CHAT.md, "Bridge for the DM app"). */
@@ -53,6 +56,8 @@ export interface DmChatApi {
   isUnread(): boolean;
   onUnreadChanged(callback: (unread: boolean) => void): void;
   focusInput(): void;
+  /** The host closed the breakdown popup (Escape in it, the flyout hidden): the roll is no longer marked open. */
+  closeBreakdown(): void;
 }
 
 export interface SocketLike {
@@ -150,6 +155,8 @@ export class DmChatPage {
     setSourcePreviewHost({
       show: request => this.host()?.showPreview?.(JSON.stringify(request)),
       hide: immediate => this.host()?.hidePreview?.(immediate),
+      showBreakdown: request => this.host()?.showBreakdown?.(JSON.stringify(request)),
+      hideBreakdown: () => this.host()?.hideBreakdown?.(),
     });
     this.element = el('div', { class: 'dm-chat' }, this.state, this.chat.element);
     this.api = {
@@ -161,6 +168,7 @@ export class DmChatPage {
       isUnread: () => this.chat.isUnread,
       onUnreadChanged: callback => { this.unreadListeners.push(callback); },
       focusInput: () => this.chat.input.focus(),
+      closeBreakdown: () => closeRollBreakdown(),
     };
   }
 

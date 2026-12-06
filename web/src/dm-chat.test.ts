@@ -84,8 +84,9 @@ describe('DM chat page', () => {
     expect(cards().map(card => card.dataset.messageId)).toEqual(['500']);
   });
 
-  it('shows the real values of a secret roll with the "players see ?" note', () => {
-    const { socket } = page();
+  it('shows the real values of a secret roll with the "players see ?" note', async () => {
+    const breakdowns: Array<Record<string, unknown>> = [];
+    const { socket } = page({ showBreakdown: json => breakdowns.push(JSON.parse(json)) });
     socket.receive({ type: 'dmHistory', messages: [roll(1, { secret: true, expression: '1d20', rolls: [0], total: 0,
       secretReal: { expression: '1d20+2', rolls: [17], total: 19 } })] });
     const card = cardOf(1)!;
@@ -93,7 +94,8 @@ describe('DM chat page', () => {
     expect(card.querySelector('.roll-die strong')!.text()).toBe('17');
     expect(card.querySelector('.roll-title')!.text()).toBe(sharedText('roll.title.secret'));
     expect(card.querySelector('.roll-secret-note')!.text()).toContain(sharedText('chat.roll.secretNote'));
-    expect(card.querySelector('.roll-formula')!.text()).toBe('1d20+2');
+    await card.querySelector('.roll-area')!.click();
+    expect(breakdowns).toMatchObject([{ formula: '1d20+2', total: '19' }]);
     // What players get (no secretReal) stays masked.
     const masked = renderLogEntry({ kind: 'roll', m: roll(2, { secret: true, rolls: [0], total: 0 }) }, 'p1') as unknown as FakeElement;
     expect(masked.querySelector('.roll-total strong')!.text()).toBe('?');
@@ -117,23 +119,32 @@ describe('DM chat page', () => {
     expect(footer()).toBeNull();
   });
 
-  it('keeps disclosures open across chatActions, rollUpdate and chatUpdate', () => {
-    const { socket } = page();
+  it('keeps the breakdown and disclosures open across chatActions, rollUpdate and chatUpdate', async () => {
+    const breakdowns: Array<Record<string, unknown>> = [];
+    let hidden = 0;
+    const { socket, page: dm } = page({ showBreakdown: json => breakdowns.push(JSON.parse(json)), hideBreakdown: () => { hidden++; } });
     const actions = [{ playerId: 'p1', name: 'Mara', actions: [{ label: 'Spend Hope', disabled: false, detail: '' }] }];
     socket.receive({ type: 'dmHistory', messages: [roll(1, { dmActions: actions }), chat(2, { dmActions: actions })] });
-    cardOf(1)!.querySelector('details.roll-breakdown')!.open = true;
+    await cardOf(1)!.querySelector('.roll-area')!.click();
+    expect(cardOf(1)!.querySelector('.roll-area.breakdown-open')).not.toBeNull();
     cardOf(1)!.querySelector('details.dm-actions')!.open = true;
     cardOf(2)!.querySelector('details.dm-actions')!.open = true;
     socket.receive({ type: 'chatActions', id: 1, ts: 1000, players: [...actions, { playerId: 'p2', name: 'Theo', actions: [{ label: 'Help', disabled: false, detail: '' }] }] });
     socket.receive({ type: 'rollUpdate', id: 1, ts: 1000, total: 12 });
     expect(cardOf(1)!.querySelector('.roll-total strong')!.text()).toBe('12');
-    expect(cardOf(1)!.querySelector('details.roll-breakdown')!.open).toBe(true);
+    expect(cardOf(1)!.querySelector('.roll-area.breakdown-open')).not.toBeNull();
+    expect(breakdowns.at(-1)).toMatchObject({ total: '12' });
     expect(cardOf(1)!.querySelector('details.dm-actions')!.open).toBe(true);
     expect(cardOf(1)!.querySelector('.dm-actions-title')!.text()).toBe('Player actions (2)');
     socket.receive({ type: 'chatUpdate', message: { ...chat(2), text: 'Edited' } });
     expect(cardOf(2)!.querySelector('.message-text')!.text()).toBe('Edited');
     expect(cardOf(2)!.querySelector('details.dm-actions')!.open).toBe(true);
     expect(cards().map(card => card.dataset.messageId)).toEqual(['1', '2']);
+    // The DM app closed its popup (Escape): the roll is no longer open.
+    const before = hidden;
+    dm.api.closeBreakdown();
+    expect(cardOf(1)!.querySelector('.roll-area.breakdown-open')).toBeNull();
+    expect(hidden).toBe(before + 1);
   });
 
   it('deletes any message for everyone and removes it on chatDeleted', async () => {
@@ -333,6 +344,31 @@ describe('DM chat page', () => {
     expect((idle.state as unknown as FakeElement).text()).toBe('Not hosting. The chat appears when you host an Online Play session.');
   });
 
+  it('keeps following when a closing dialog gives focus back to a card button far up the log', async () => {
+    const frames: Array<() => void> = [];
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => frames.push(frame));
+    const panel = new ChatPanel({ renderCard: e => renderLogEntry(e, 'dm'), submit: () => {}, placeholder: '', fixedRecipients: [] });
+    const log = panel.logEl as unknown as FakeElement & { scrollHeight: number };
+    log.clientHeight = 200;
+    log.scrollHeight = 1000;
+    panel.replace([{ kind: 'chat', m: chat(1) }]);
+    expect(log.scrollTop).toBe(1000);
+    // The browser scrolls the focused button into view; its scroll event alone would stop following.
+    await log.dispatch('focusin');
+    log.scrollTop = 100;
+    await log.dispatch('scroll');
+    expect(panel.followChat).toBe(false);
+    for (const frame of frames.splice(0)) frame();
+    expect(panel.followChat).toBe(true);
+    expect(log.scrollTop).toBe(1000);
+    // A reader who scrolled up stays where they are.
+    log.scrollTop = 300;
+    await log.dispatch('scroll');
+    await log.dispatch('focusin');
+    expect(frames).toEqual([]);
+    expect(log.scrollTop).toBe(300);
+  });
+
   it('follows new messages only at the bottom and offers Jump to latest', () => {
     const panel = new ChatPanel({ renderCard: e => renderLogEntry(e, 'dm'), submit: () => {}, placeholder: '', fixedRecipients: [] });
     const log = panel.logEl as unknown as FakeElement & { scrollHeight: number };
@@ -400,7 +436,7 @@ describe('DM chat page', () => {
     await settle();
     expect(created[0].url).toBe('ws://127.0.0.1:7080/ws?dm-chat=grant-token');
     const api = (window as unknown as { dmChat: Record<string, unknown> }).dmChat;
-    expect(Object.keys(api).sort()).toEqual(['focusInput', 'isUnread', 'markRead', 'onSecretRollChanged', 'onUnreadChanged', 'secretRoll', 'setSecretRoll', 'setVisible']);
+    expect(Object.keys(api).sort()).toEqual(['closeBreakdown', 'focusInput', 'isUnread', 'markRead', 'onSecretRollChanged', 'onUnreadChanged', 'secretRoll', 'setSecretRoll', 'setVisible']);
     created[0].open();
     created[0].receive({ type: 'dmHistory', messages: [chat(1, { sharedCard: { category: 'gold', item: { name: 'Gold', amount: 5 },
       cardId: 'gold-1', actorId: '', actorName: 'Gamemaster', available: 5, offerQuantity: 5 } as never })] });

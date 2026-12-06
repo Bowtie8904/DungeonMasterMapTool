@@ -240,7 +240,11 @@ describe('runs in plain words', () => {
     expect(roll.m.total).toBe(6 + bonus + Number(/([+-]\d+)\s*$/.exec(weapon.damage)?.[1] ?? 0));
     // The breakdown names the option by its own applied text.
     expect(roll.m.breakdown?.map(detail => detail.label)).toContain('Test Picked Trait');
-    expect((renderLogEntry(roll, 'sample') as unknown as FakeElement).text()).toContain(`Test Picked Trait+${bonus}`);
+    // The breakdown opens on a click on the roll.
+    vi.stubGlobal('window', { innerWidth: 800, innerHeight: 700 });
+    const area = (renderLogEntry(roll, 'sample') as unknown as FakeElement).querySelector('.roll-area')!;
+    await area.click();
+    expect(area.querySelector('.roll-breakdown')!.text()).toContain(`Test Picked Trait+${bonus}`);
     // Unticked, the option adds nothing.
     const plain = await makeRoll(box, situation, [{ view: situation.views[0], checked: false }], 'weaponDamage');
     expect(text(plain.trace)).toContain('“Test Picked Trait” was not ticked.');

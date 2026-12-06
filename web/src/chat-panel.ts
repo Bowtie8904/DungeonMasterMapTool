@@ -1,5 +1,5 @@
 import { el } from './core/dom';
-import { isKey, type LogEntry } from './chat';
+import { isKey, openRollBreakdown, type LogEntry } from './chat';
 import type { ChatMessage, RollMessage } from './protocol';
 
 /**
@@ -18,7 +18,7 @@ export interface ChatLogState {
 }
 
 /** Disclosures that keep their open state when a card is re-rendered for an update. */
-export const KEPT_DISCLOSURES = ['details.roll-breakdown', 'details.dm-actions'];
+export const KEPT_DISCLOSURES = ['details.dm-actions'];
 
 export const MAX_CHAT_ENTRIES = 300;
 
@@ -29,6 +29,8 @@ export function renderChatLog(state: ChatLogState, visible: boolean, updatedEntr
   const anchor = Array.from(state.logContent.children).find(child =>
     child.getBoundingClientRect().bottom > state.logEl.getBoundingClientRect().top);
   const anchorTop = anchor?.getBoundingClientRect().top;
+  // A re-rendered roll keeps its open breakdown: reopened once the new card is in the log.
+  const reopen: Element[] = [];
   const cards = state.log.map((e) => {
     let card = state.logCards.get(e);
     if (!card || e === updatedEntry) {
@@ -40,6 +42,8 @@ export function renderChatLog(state: ChatLogState, visible: boolean, updatedEntr
           const newDetails = card.querySelector<HTMLDetailsElement>(selector);
           if (oldDetails && newDetails) newDetails.open = oldDetails.open;
         }
+        const area = previous.querySelector('.roll-area.breakdown-open') && card.querySelector('.roll-area');
+        if (area) reopen.push(area);
       }
       state.logCards.set(e, card);
       card.dataset.messageId = String(e.m.id);
@@ -54,6 +58,7 @@ export function renderChatLog(state: ChatLogState, visible: boolean, updatedEntr
     const current = state.logContent.children[index];
     if (current !== card) state.logContent.insertBefore(card, current ?? null);
   });
+  for (const area of reopen) openRollBreakdown(area);
   if (!state.followChat && anchor?.isConnected && anchorTop !== undefined && visible) {
     state.chatScrollTop = state.logEl.scrollTop + anchor.getBoundingClientRect().top - anchorTop;
   }
@@ -101,6 +106,17 @@ export class ChatPanel implements ChatLogState {
     this.input = el('input', { type: 'text', placeholder: options.placeholder, maxLength: 500 });
     this.logEl.append(this.logContent);
     this.logEl.addEventListener('scroll', () => this.captureChatScroll());
+    // Focus coming into the log from elsewhere scrolls its target into view: a closing dialog gives focus back to the card
+    // button that opened it (the roll dialog of an attack's Damage button), which a new card may have pushed far up. A reader
+    // who was following the latest message keeps following it; the scroll that focus caused is undone after it lands.
+    this.logEl.addEventListener('focusin', event => {
+      const from = (event as FocusEvent).relatedTarget as Node | null;
+      if (!this.followChat || from && this.logEl.contains(from)) return;
+      requestAnimationFrame(() => {
+        this.followChat = true;
+        this.restoreChatScroll();
+      });
+    });
     this.latestButton.addEventListener('click', () => {
       this.followChat = true;
       this.restoreChatScroll();

@@ -1,16 +1,16 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { chatHandlers } from './handlers/chat';
 import { routeMessage, type MessageHandlers } from './message-router';
-import { renderLogEntry } from '../chat';
+import { openRollBreakdown, renderLogEntry } from '../chat';
 import { PlayerChat } from './player-chat';
 
-vi.mock('../chat', () => ({ renderLogEntry: vi.fn() }));
+vi.mock('../chat', () => ({ renderLogEntry: vi.fn(), openRollBreakdown: vi.fn() }));
 vi.mock('../chat-action-reports', () => ({ ChatActionReports: class { reset() {} } }));
 
 class Card {
   dataset: Record<string, string> = {};
   parentElement?: Container;
-  details: Record<string, { open: boolean }> = {};
+  details: Record<string, object> = {};
   constructor(readonly label: string) {}
   get isConnected() { return !!this.parentElement; }
   getBoundingClientRect() { return { top: 0, bottom: 30 }; }
@@ -65,17 +65,20 @@ it.each(['rollUpdate', 'chatUpdate'] as const)('keeps %s in its original DOM pos
   expect(panel.restoreChatScroll).toHaveBeenCalledOnce();
 });
 
-it.each(['rollUpdate', 'chatUpdate'] as const)('preserves breakdown state across repeated %s messages', type => {
+it.each(['rollUpdate', 'chatUpdate'] as const)('reopens an open roll breakdown across repeated %s messages', type => {
   const kind = type === 'rollUpdate' ? 'roll' : 'chat';
   const entry = { kind, m: { id: 2, ts: 2, total: 1 } };
   const original = new Card('original');
-  original.details = { 'details.roll-breakdown': { open: true } };
+  original.details = { '.roll-area.breakdown-open': {} };
+  const areas: object[] = [];
   const content = new Container();
   content.insertBefore(original, null);
   const cache = new WeakMap<object, Card>([[entry, original]]);
   const replacement = () => {
     const card = new Card('updated');
-    card.details = { 'details.roll-breakdown': { open: false } };
+    const area = { card };
+    areas.push(area);
+    card.details = { '.roll-area': area };
     return card;
   };
   vi.mocked(renderLogEntry).mockImplementation(() => replacement() as unknown as HTMLElement);
@@ -88,8 +91,10 @@ it.each(['rollUpdate', 'chatUpdate'] as const)('preserves breakdown state across
     ? { type, id: 2, ts: 2, total: 99 }
     : { type, message: { id: 2, ts: 2, text: 'Updated' } }) as never);
   update();
-  expect(content.children[0].details['details.roll-breakdown'].open).toBe(true);
-  content.children[0].details['details.roll-breakdown'].open = false;
+  expect(openRollBreakdown).toHaveBeenCalledOnce();
+  expect(openRollBreakdown).toHaveBeenCalledWith(areas[0]);
+  expect(content.children[0]).toBe((areas[0] as { card: Card }).card);
+  // Closed meanwhile (the new card has no open area): the next update leaves it closed.
   update();
-  expect(content.children[0].details['details.roll-breakdown'].open).toBe(false);
+  expect(openRollBreakdown).toHaveBeenCalledOnce();
 });

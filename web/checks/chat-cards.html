@@ -9,6 +9,9 @@ import '../src/styles/index.css';
 import { renderLogEntry } from '../src/chat.ts';
 import { emptyCharacter } from '../src/daggerheart/data.ts';
 import { renderSheetView, SheetBus } from '../src/daggerheart/view.ts';
+import { TextCatalog, useTextCatalog } from '../src/daggerheart/text-catalog.ts';
+import texts from '../../dmmap-daggerheart/texts.json';
+useTextCatalog(TextCatalog.from(texts));
 const common = { ts: Date.now(), fromId: 'mira', from: 'Mira Ashvale' };
 const roll = {
   ...common, id: 2, kind: 'duality', label: 'Attack - Shortbow (Agility)',
@@ -32,21 +35,27 @@ for (const expanded of [false, true]) {
     renderLogEntry({ kind: 'roll', m: roll }, 'mira'),
     renderLogEntry({ kind: 'roll', m: { ...common, id: 3, expression: '2d6+3', rolls: [5, 6], total: 14, label: 'Shortbow damage' } }, 'mira'),
     renderLogEntry({ kind: 'chat', m: { ...common, id: 4, from: 'Gamemaster', fromId: 'dm', toId: 'mira', to: 'Mira', text: 'You notice a second set of eyes behind the creature.' } }, 'mira'));
-  column.querySelector('details').open = expanded;
   document.getElementById('cards').append(column);
+  if (expanded) column.querySelector('.roll-area').click();
 }
 try {
   const source = { name: 'Arcane Bolt', source: 'Book of Magic - Codex', text: 'Make a **Spellcast Roll**.\n- Deal magic damage.\n<script>unsafe</scr' + 'ipt>' };
   const card = renderLogEntry({ kind: 'roll', m: { ...roll, id: 5, label: 'Spellcast (Knowledge) - Arcane Bolt', rollSource: source } }, 'mira');
   const assert = (ok, message) => { if (!ok) throw new Error(message); };
-  const title = card.querySelector('.roll-title');
-  const preview = title.querySelector('.roll-source-preview');
-  assert(preview && title.tabIndex === 0, 'Title must have a focusable source preview');
-  assert(title.getAttribute('aria-describedby') === preview.id, 'Missing tooltip association');
+  const area = card.querySelector('.roll-area');
+  const preview = area.querySelector('.roll-source-preview');
+  assert(preview && area.tabIndex === 0, 'The roll area must have a focusable source preview');
+  assert(preview.getAttribute('popover') === 'manual', 'Previews must open in the top layer');
+  assert(area.getAttribute('aria-describedby') === preview.id, 'Missing tooltip association');
   assert(preview.querySelector('b').textContent === 'Spellcast Roll', 'Missing formatted description');
   assert(!preview.querySelector('button, input, script'), 'Descriptions must not contain actions or HTML');
-  assert(!card.querySelector('.roll-source') && !card.querySelector('.roll-breakdown').open, 'Source must not add a disclosure');
+  assert(!card.querySelector('details') && !card.querySelector('.roll-breakdown'), 'No disclosures, no breakdown before a click');
   document.getElementById('cards').append(card);
+  area.click();
+  const breakdown = area.querySelector('.roll-breakdown');
+  assert(breakdown && breakdown.matches(':popover-open'), 'A click opens the breakdown in the top layer');
+  area.click();
+  assert(!breakdown.matches(':popover-open'), 'A second click closes it');
   const action = renderLogEntry({ kind: 'chat', m: { ...common, id: 6, text: 'Rolled 1d4 [3]', rollSource: source } }, 'mira');
   assert(action.querySelector('.message-text .roll-source-preview'), 'Local action results need context');
   const legacy = renderLogEntry({ kind: 'roll', m: { ...roll, rollSource: undefined } }, 'mira');
@@ -93,7 +102,7 @@ try {
   click(document.querySelector('.dh-rolldlg'), 'Roll to chat');
   assert(sent.rollSource.name === 'Shield', 'Follow-up spell damage lost source context');
   sheet.remove();
-  document.getElementById('result').textContent = 'PASS: title previews, formatted safe descriptions, feature/local action rolls, Spellcast, grimoire, spell damage, legacy rolls';
+  document.getElementById('result').textContent = 'PASS: roll area previews and breakdown popovers, formatted safe descriptions, feature/local action rolls, Spellcast, grimoire, spell damage, legacy rolls';
 } catch (error) {
   document.getElementById('result').textContent = 'FAIL: ' + error.stack;
 }

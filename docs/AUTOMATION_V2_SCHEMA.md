@@ -3776,7 +3776,7 @@ requesting run has committed (or ended).
 
 A cost batch the host rejects (stale or invalid) after its roll was sent leaves an unpaid roll in chat; the player is told, and
 the sheet shows the committed state. The roll owner shows a batch's committed roll operations (`automationRolls`) on its action
-report as a collapsible "Rolls" breakdown with each roll's dice and total.
+report as a compact roll strip (label, dice, total); clicking it opens the breakdown with each roll's dice and total.
 
 After a roll, `rollModifier`, `rollOutcome`, the `dualityDice` `swap`, `bonus` and `reroll` operations and
 `editDice` of the event roll stay in the commit run's `result` with the run's `roll`, for the host to apply

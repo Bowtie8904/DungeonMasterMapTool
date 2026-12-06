@@ -381,6 +381,81 @@ class DmChatViewTest {
         assertFalse(Fx.call(() -> chat.sourcePreview().isShowing()), "re-parenting hides it");
     }
 
+    @Test
+    void rollBreakdownsStayBesideTheChatUntilThePageOrEscapeClosesThem() throws Exception {
+        OnlineSessionServer server = host("breakdown");
+        DmChatView chat = Fx.call(() -> new DmChatView(false, value -> { }));
+        javafx.geometry.Rectangle2D screen = Fx.call(() -> javafx.stage.Screen.getPrimary().getVisualBounds());
+        Fx.call(() -> {
+            Stage stage = stage(new StackPane(chat), 320, 600);
+            stage.setX(screen.getMaxX() - 330);
+            stage.setY(screen.getMinY() + 20);
+            chat.syncUrl(server.dmChatUrl());
+            chat.setShown(true);
+            return null;
+        });
+        await(() -> "true".equals(call(chat, "String(Boolean(window.dmChatHost && window.dmChat))")), "bridge injected");
+        String request = "JSON.stringify({ title: 'Attack - Shortbow', total: '20', formula: '2d12+4', rows: ["
+                + "{ label: 'Hope die', lines: ['1d12: [9]'], value: '+9' },"
+                + "{ label: 'Shortbow - Accurate', lines: [], value: '+1', source: { source: 'Weapon', name: 'Shortbow', text: '**Accurate**' } },"
+                + "{ label: 'Weakened', lines: [], value: '-1', negative: true },"
+                + "{ label: 'Note', lines: [], value: 'Applied', note: true },"
+                + "{ label: 'Result', lines: [], value: '20', total: true }],"
+                + " left: 10, top: 200, right: 300, bottom: 260 })";
+
+        call(chat, "window.dmChatHost.showBreakdown(" + request + "), ''");
+        assertTrue(Fx.call(() -> chat.rollBreakdown().isShowing()), "shown at once");
+        javafx.scene.control.Tooltip tooltip = Fx.call(() -> chat.rollBreakdown().tooltip());
+        VBox view = Fx.call(() -> (VBox) tooltip.getGraphic());
+        assertTrue(Fx.call(() -> view.getStyleClass().contains("roll-breakdown")));
+        assertEquals(7, Fx.call(() -> view.getChildren().size()), "head, formula and five rows");
+        javafx.geometry.Bounds web = Fx.call(() -> chat.webView().localToScreen(chat.webView().getBoundsInLocal()));
+        assertTrue(Fx.call(() -> tooltip.getAnchorX() + tooltip.getWidth()) <= web.getMinX(), "left of the chat");
+        // A row with its own source shows it in the chat's source preview popup beside the row, not as a nested tooltip.
+        javafx.scene.Node sourceRow = Fx.call(() -> view.getChildren().get(3));
+        assertNull(Fx.call(() -> sourceRow.getProperties().get("javafx.scene.control.Tooltip")), "no tooltip nested in the popup");
+        Fx.call(() -> {
+            sourceRow.fireEvent(new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_ENTERED, 0, 0, 0, 0,
+                    javafx.scene.input.MouseButton.NONE, 0, false, false, false, false, false, false, false, false, false, false, null));
+            return null;
+        });
+        assertTrue(Fx.call(() -> chat.sourcePreview().isShowing()), "the row's source shows at once");
+        javafx.scene.control.Tooltip rowSource = Fx.call(() -> chat.sourcePreview().tooltip());
+        assertEquals("Shortbow", Fx.call(() -> ((javafx.scene.control.Label) ((VBox) rowSource.getGraphic()).getChildren().get(1)).getText()));
+        assertTrue(Fx.call(() -> chat.rollBreakdown().isShowing()), "the breakdown stays open beside it");
+        Fx.call(() -> {
+            sourceRow.fireEvent(new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_EXITED, 0, 0, 0, 0,
+                    javafx.scene.input.MouseButton.NONE, 0, false, false, false, false, false, false, false, false, false, false, null));
+            return null;
+        });
+        await(() -> !Fx.call(() -> chat.sourcePreview().isShowing()), "the row's source hides after the pointer leaves");
+
+        call(chat, "window.dmChatHost.hidePreview(false), ''");
+        Thread.sleep(400);
+        assertTrue(Fx.call(() -> chat.rollBreakdown().isShowing()), "the pointer leaving does not close it");
+
+        call(chat, "window.dmChatHost.hideBreakdown(), ''");
+        assertFalse(Fx.call(() -> chat.rollBreakdown().isShowing()), "the page closes it");
+
+        // A press elsewhere in the DM window (outside the chat page) closes it; one in the page is left to the page.
+        call(chat, "window.dmChatHost.showBreakdown(" + request + "), ''");
+        assertTrue(Fx.call(() -> chat.rollBreakdown().isShowing()));
+        Fx.call(() -> { chat.webView().fireEvent(press()); return null; });
+        assertTrue(Fx.call(() -> chat.rollBreakdown().isShowing()), "a press in the page is the page's");
+        Fx.call(() -> { ((StackPane) chat.getParent()).fireEvent(press()); return null; });
+        assertFalse(Fx.call(() -> chat.rollBreakdown().isShowing()), "a press outside the chat closes it");
+
+        call(chat, "window.dmChatHost.showBreakdown(" + request + "), ''");
+        assertTrue(Fx.call(() -> chat.rollBreakdown().isShowing()));
+        Fx.call(() -> { chat.setShown(false); return null; });
+        assertFalse(Fx.call(() -> chat.rollBreakdown().isShowing()), "closing the flyout closes it");
+    }
+
+    private static javafx.scene.input.MouseEvent press() {
+        return new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_PRESSED, 5, 5, 5, 5,
+                javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false, true, false, false, false, false, false, null);
+    }
+
     private static void assertLeftOfTheChat(DmChatView chat, double rowTop) throws Exception {
         javafx.geometry.Bounds web = Fx.call(() -> chat.webView().localToScreen(chat.webView().getBoundsInLocal()));
         javafx.scene.control.Tooltip tooltip = Fx.call(() -> chat.sourcePreview().tooltip());

@@ -79,6 +79,8 @@ describe('roll breakdowns', () => {
   it('labels each mixed-pool die in attributed, legacy, doubled and secret rolls', () => {
     class Element {
       className = '';
+      classList = { add() {}, remove() {}, contains: () => false };
+      addEventListener() {}
       children: Array<Element | string> = [];
       attrs = new Map<string, string>();
       append(...children: Array<Element | string>) { this.children.push(...children); }
@@ -111,7 +113,7 @@ describe('roll breakdowns', () => {
     } finally { vi.unstubAllGlobals(); }
   });
 
-  it('previews the row feature rather than the main weapon on hover and focus, with Escape dismissal', () => {
+  it('shows the source on hover and the breakdown on click, both as top-layer popovers', () => {
     let rowBounds = { left: 570, top: 650, bottom: 680 };
     let sidebarLeft = 540;
     class Element {
@@ -120,16 +122,35 @@ describe('roll breakdowns', () => {
       className = '';
       tabIndex = -1;
       children: Array<Element | string> = [];
+      parentElement: Element | null = null;
       attrs = new Map<string, string>();
-      listeners = new Map<string, (event?: { key: string }) => void>();
+      listeners = new Map<string, Array<(event?: unknown) => void>>();
       style: Record<string, string> = {};
+      popoverShown = false;
       classList = {
-        add: (name: string) => { this.className += ` ${name}`; },
+        add: (name: string) => { if (!this.classList.contains(name)) this.className += ` ${name}`; },
         remove: (name: string) => { this.className = this.className.split(' ').filter(value => value !== name).join(' '); },
+        contains: (name: string) => this.className.split(' ').includes(name),
       };
-      append(...children: Array<Element | string>) { this.children.push(...children); }
+      get isConnected() { return true; }
+      append(...children: Array<Element | string>) {
+        for (const child of children) if (typeof child !== 'string') child.parentElement = this;
+        this.children.push(...children);
+      }
       setAttribute(key: string, value: string) { this.attrs.set(key, value); }
-      addEventListener(type: string, handler: (event?: { key: string }) => void) { this.listeners.set(type, handler); }
+      addEventListener(type: string, handler: (event?: unknown) => void) { this.listeners.set(type, [...this.listeners.get(type) ?? [], handler]); }
+      fire(type: string, event: Record<string, unknown> = {}) {
+        for (const handler of this.listeners.get(type) ?? []) handler({ target: this, preventDefault() {}, ...event });
+      }
+      showPopover() { this.popoverShown = true; }
+      hidePopover() { this.popoverShown = false; }
+      focus() {}
+      contains(node: unknown): boolean { return node === this || this.children.some(child => typeof child !== 'string' && child.contains(node)); }
+      querySelectorAll(selector: string): Element[] {
+        const classes = selector.split('.').filter(Boolean);
+        const all = (node: Element): Element[] => node.children.flatMap(child => typeof child === 'string' ? [] : [child, ...all(child)]);
+        return all(this).filter(node => classes.every(name => node.classList.contains(name)));
+      }
       closest(selector: string) {
         return selector === '.sidebar' ? { getBoundingClientRect: () => ({ left: sidebarLeft }) } : null;
       }
@@ -152,40 +173,86 @@ describe('roll breakdowns', () => {
         breakdown: [{ label: 'Combo Strike rolls', expression: '2d4', rolls: [4, 1], total: 5,
           rollSource: { name: 'Combo Strike', text: '**Combo rules**', source: 'Brawler' } }],
       } }, 'player') as unknown as Element;
-      const title = card.find('roll-title')!;
-      const titlePanel = title.find('roll-source-preview')!;
-      expect(titlePanel.textContent).toBe('WeaponSwordWeapon rules');
-      expect(title.attrs.get('aria-describedby')).toBe(titlePanel.id);
-      expect(title.tabIndex).toBe(0);
-      expect(card.find('roll-source')).toBeUndefined();
-      const row = card.find('roll-detail')!;
-      const panel = row.find('roll-source-preview')!;
-      expect(panel.textContent).toBe('BrawlerCombo StrikeCombo rules');
+      expect(card.find('roll-breakdown')).toBeUndefined();
+      const area = card.find('roll-area')!;
+      expect(area.find('roll-title')!.find('roll-source-preview')).toBeUndefined();
+      const preview = area.find('roll-source-preview')!;
+      expect(preview.attrs.get('popover')).toBe('manual');
+      expect(preview.textContent).toBe(`WeaponSwordWeapon rules${sharedText('chat.roll.breakdownHint')}`);
+      expect(area.attrs.get('aria-describedby')).toBe(preview.id);
+      expect(area.attrs.get('role')).toBe('button');
+      expect(area.tabIndex).toBe(0);
+
+      area.fire('mouseenter');
+      expect(preview.popoverShown).toBe(true);
+      expect(preview.className).toContain('open');
+      expect(preview.style.width).toBe('400px');
+      expect(preview.style.left).toBe('132px');
+      expect(preview.style.top).toBe('488px');
+      area.fire('keydown', { key: 'Escape' });
+      expect(preview.popoverShown).toBe(false);
+      area.fire('focus');
+      expect(preview.popoverShown).toBe(true);
+      area.fire('blur');
+      expect(preview.popoverShown).toBe(true);
+      area.fire('mouseleave');
+      expect(preview.popoverShown).toBe(false);
+
+      area.fire('mouseenter');
+      area.fire('click');
+      const breakdown = area.find('roll-breakdown')!;
+      expect(breakdown.attrs.get('popover')).toBe('manual');
+      expect(breakdown.popoverShown).toBe(true);
+      expect(area.attrs.get('aria-expanded')).toBe('true');
+      expect(preview.popoverShown).toBe(false);
+      expect(breakdown.find('roll-formula')!.textContent).toBe('1d8+5');
+      const row = breakdown.find('has-row-source')!;
+      // A row's own source is a card left of the breakdown, not the chat, and closes with it.
+      const rowCard = row.find('roll-source-preview')!;
+      expect(rowCard.attrs.get('popover')).toBe('manual');
+      expect(rowCard.textContent).toBe('BrawlerCombo StrikeCombo rules');
       expect(row.tabIndex).toBe(0);
-      expect(row.attrs.get('aria-describedby')).toBe(panel.id);
-      expect(panel.role).toBe('tooltip');
-      row.listeners.get('mouseenter')!();
-      expect(panel.style.width).toBe('400px');
-      expect(panel.style.left).toBe('132px');
-      expect(panel.style.top).toBe('488px');
-      row.listeners.get('keydown')!({ key: 'Escape' });
-      expect(row.className).toContain('source-preview-dismissed');
-      row.listeners.get('focus')!();
-      expect(row.className).not.toContain('source-preview-dismissed');
+      expect(row.attrs.get('aria-describedby')).toBe(rowCard.id);
+      row.fire('mouseenter');
+      expect(rowCard.popoverShown).toBe(true);
+      expect(rowCard.style.left).toBe(`${570 - 8 - 400}px`);
+      row.fire('mouseleave');
+      expect(rowCard.popoverShown).toBe(false);
+      row.fire('mouseenter');
+      expect(breakdown.find('roll-detail-total')!.textContent).toBe(`${sharedText('chat.roll.result')}8`);
+      // A click inside the panel leaves it open; one on the roll closes it and the source returns.
+      area.fire('click', { target: row });
+      expect(breakdown.popoverShown).toBe(true);
+      area.fire('click');
+      expect(breakdown.popoverShown).toBe(false);
+      expect(rowCard.popoverShown).toBe(false);
+      expect(area.attrs.get('aria-expanded')).toBe('false');
+      expect(preview.popoverShown).toBe(true);
+      area.fire('keydown', { key: 'Enter' });
+      expect(breakdown.popoverShown).toBe(true);
+      breakdown.find('roll-breakdown-close')!.fire('click');
+      expect(breakdown.popoverShown).toBe(false);
+
       sidebarLeft = 220;
       rowBounds = { left: 240, top: 30, bottom: 60 };
-      row.listeners.get('mouseenter')!();
-      expect(panel.style.width).toBe('200px');
-      expect(panel.style.left).toBe('12px');
-      expect(panel.style.top).toBe('30px');
+      area.fire('mouseenter');
+      expect(preview.style.width).toBe('200px');
+      expect(preview.style.left).toBe('12px');
+      expect(preview.style.top).toBe('30px');
       sidebarLeft = 100;
       rowBounds = { left: 120, top: 30, bottom: 60 };
-      row.listeners.get('mouseenter')!();
-      expect(panel.style.width).toBe('400px');
-      expect(panel.style.top).toBe('68px');
+      area.fire('mouseenter');
+      expect(preview.style.width).toBe('400px');
+      expect(preview.style.top).toBe('68px');
       rowBounds = { left: 120, top: 650, bottom: 680 };
-      row.listeners.get('focus')!();
-      expect(panel.style.top).toBe('442px');
+      area.fire('focus');
+      expect(preview.style.top).toBe('442px');
+
+      const secret = renderLogEntry({ kind: 'roll', m: { ...message, secret: true, rollSource: { name: 'Sword', text: 'Weapon rules', source: 'Weapon' } } },
+        'player') as unknown as Element;
+      expect(secret.find('roll-area')).toBeUndefined();
+      expect(secret.find('roll-summary')!.find('roll-source-preview')!.textContent).toBe('WeaponSwordWeapon rules');
+
       const source = { name: 'Feature', text: '**Feature rules**', source: 'Class' };
       for (const [text, selector] of [
         ['ACTION USED\nFeature - Action\nPlayer\n• Done', 'action-title'],
@@ -195,14 +262,14 @@ describe('roll breakdowns', () => {
           id: 2, ts: 0, fromId: 'player', from: 'Player', text, rollSource: source,
         } }, 'player') as unknown as Element;
         const anchor = action.find(selector)!;
-        const preview = anchor.find('roll-source-preview')!;
-        expect(preview.textContent).toBe('ClassFeatureFeature rules');
-        expect(anchor.attrs.get('aria-describedby')).toBe(preview.id);
+        const panel = anchor.find('roll-source-preview')!;
+        expect(panel.textContent).toBe('ClassFeatureFeature rules');
+        expect(anchor.attrs.get('aria-describedby')).toBe(panel.id);
         expect(anchor.tabIndex).toBe(0);
-        expect(action.find('roll-source')).toBeUndefined();
       }
       const legacy = renderLogEntry({ kind: 'roll', m: message }, 'player') as unknown as Element;
-      expect(legacy.find('roll-title')!.find('roll-source-preview')).toBeUndefined();
+      expect(legacy.find('roll-source-preview')).toBeUndefined();
+      expect(legacy.find('roll-area')).toBeDefined();
     } finally { vi.unstubAllGlobals(); }
   });
   it.each([
@@ -245,6 +312,7 @@ describe('roll breakdowns', () => {
   it('shows sender portraits for chat and rolls and falls back when artwork fails', () => {
     class Element {
       className = '';
+      classList = { add() {}, remove() {}, contains: () => false };
       src = '';
       children: Array<Element | string> = [];
       listeners = new Map<string, () => void>();
@@ -289,6 +357,8 @@ describe('roll breakdowns', () => {
   it('shows only the feature consequence below the dice, without repeating its name or result', () => {
     class Element {
       className = '';
+      classList = { add() {}, remove() {}, contains: () => false };
+      addEventListener() {}
       children: Array<Element | string> = [];
       append(...children: Array<Element | string>) { this.children.push(...children); }
       setAttribute() {}
@@ -388,8 +458,9 @@ describe('roll breakdowns', () => {
   });
 });
 
-it('shows the rolls an automation batch committed on its action report, and ignores malformed entries', () => {
+it('shows the rolls an automation batch committed on its action report, and ignores malformed entries', async () => {
   installFakeDom();
+  vi.stubGlobal('window', { innerWidth: 800, innerHeight: 700 });
   try {
     const die = (face: number, sides: number, kept = true) => ({ face, sides, kept, source: 'Omen', pool: 'dice' });
     const roll = (total: number, dice: unknown[]) => ({ roll: { kind: 'plain', tags: [], total, dice } });
@@ -404,12 +475,20 @@ it('shows the rolls an automation batch committed on its action report, and igno
       ] };
     const card = renderLogEntry({ kind: 'chat', m }, 'player') as unknown as FakeElement;
     expect(card.className).toContain('action-report');
-    const rolls = card.querySelector('details.automation-rolls')!;
-    expect(rolls.querySelectorAll('div.roll-detail').map(row => row.text())).toEqual([
-      'Calm[d6: 4]4', 'Fortune[d6: 6, d6: 3, d6: 1 (dropped)]9', `${sharedText('chat.rolls.typedDamage', { type: 'magic' })}[d8: 7]7`, `${sharedText('chat.rolls.requested')}15`]);
+    expect(card.querySelector('details')).toBeNull();
+    const rolls = card.querySelector('div.roll-strip.automation-rolls.roll-area')!;
+    const magic = sharedText('chat.rolls.typedDamage', { type: 'magic' });
+    expect(rolls.querySelectorAll('div.roll-strip-row').map(row => row.text())).toEqual([
+      'Calm4=4', 'Fortune631=9', `${magic}7=7`, `${sharedText('chat.rolls.requested')}15`]);
+    expect(rolls.querySelectorAll('span.roll-strip-die.discarded').map(die => die.getAttribute('aria-label'))).toEqual(['d6: 1 (dropped)']);
+    await rolls.click();
+    const breakdown = rolls.querySelector('div.roll-breakdown')!;
+    expect(breakdown.querySelector('.roll-breakdown-title')!.text()).toBe('Omen');
+    expect(breakdown.querySelectorAll('div.roll-detail').map(row => row.text())).toEqual([
+      'Calm[d6: 4]4', 'Fortune[d6: 6, d6: 3, d6: 1 (dropped)]9', `${magic}[d8: 7]7`, `${sharedText('chat.rolls.requested')}15`]);
     expect(automationRollsView(undefined)).toBeNull();
     expect(automationRollsView([{ type: 'roll', roll: { roll: { total: Infinity } } }])).toBeNull();
     const plain = renderLogEntry({ kind: 'chat', m: { ...m, automationRolls: undefined } }, 'player') as unknown as FakeElement;
-    expect(plain.querySelector('details.automation-rolls')).toBeNull();
+    expect(plain.querySelector('.automation-rolls')).toBeNull();
   } finally { vi.unstubAllGlobals(); }
 });

@@ -513,6 +513,20 @@
 .source-preview-markdown { -fx-fill: #c4ccd8; -fx-font-size: 14px; }
 .source-preview-bold { -fx-font-weight: bold; }
 .source-preview-italic { -fx-font-style: italic; }
+.source-preview-hint { -fx-text-fill: #8b95a3; -fx-font-size: 12px; -fx-padding: 6 0 0 0; -fx-border-color: #ffffff12 transparent transparent transparent; -fx-border-width: 1 0 0 0; }
+/* The DM chat's roll breakdown popup (HostedRollBreakdown): the browser breakdown's rows. */
+.roll-breakdown-title { -fx-font-weight: bold; -fx-font-size: 14px; -fx-text-fill: #d2dbe8; }
+.roll-breakdown-sum { -fx-font-weight: bold; -fx-font-size: 18px; -fx-text-fill: #ffe2a0; }
+.roll-breakdown-formula { -fx-font-family: "Consolas", monospace; -fx-font-size: 12px; -fx-text-fill: #b8c5d6; -fx-background-color: #0003; -fx-background-radius: 5; -fx-padding: 4 8; }
+.roll-breakdown-row, .roll-breakdown-total { -fx-padding: 5 0; -fx-border-color: transparent transparent #ffffff10 transparent; -fx-border-width: 0 0 1 0; }
+.roll-breakdown-total { -fx-border-width: 0; }
+.roll-breakdown-label, .roll-breakdown-label-source { -fx-text-fill: #c5cfdd; -fx-font-size: 13px; }
+.roll-breakdown-label-source { -fx-underline: true; }
+.roll-breakdown-line { -fx-text-fill: #929fb1; -fx-font-size: 11px; }
+.roll-breakdown-value { -fx-text-fill: #d8e6d9; -fx-font-weight: bold; -fx-font-size: 13px; }
+.roll-breakdown-value-negative { -fx-text-fill: #f2a4a4; -fx-font-weight: bold; -fx-font-size: 13px; }
+.roll-breakdown-total .roll-breakdown-label, .roll-breakdown-total .roll-breakdown-value { -fx-text-fill: -dm-chat-accent; -fx-font-weight: bold; }
+.roll-breakdown-note { -fx-text-fill: #a6b2c3; -fx-font-size: 11px; -fx-padding: 2 0 2 8; -fx-border-color: transparent transparent transparent #ffffff20; -fx-border-width: 0 0 0 2; }
 
 .context-menu {
     -fx-background-color: -dm-surface-2;

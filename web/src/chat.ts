@@ -22,6 +22,8 @@ export interface SourcePreviewRequest {
   name: string;
   text: string;
   detail?: string;
+  /** A last muted line, such as how to open the roll breakdown. */
+  hint?: string;
   left: number;
   top: number;
   right: number;
@@ -30,15 +32,44 @@ export interface SourcePreviewRequest {
   focus: boolean;
 }
 
+/** One line of a roll breakdown: a contribution (`lines` below its label), a note, or the result. */
+export interface RollBreakdownRow {
+  label: string;
+  /** Smaller lines under the label (dice faces, impacts). */
+  lines: string[];
+  value: string;
+  negative?: boolean;
+  /** A note row: label and value read as one sentence ("label: value"). */
+  note?: boolean;
+  /** The result row. */
+  total?: boolean;
+  /** The feature this contribution comes from, shown while the row is hovered or focused. */
+  source?: RollSource;
+}
+
+/** What a roll breakdown shows: the roll's title and total, its formula and one row per contribution. */
+export interface RollBreakdownContent {
+  title: string;
+  total: string;
+  formula?: string;
+  rows: RollBreakdownRow[];
+}
+
+/** A breakdown the DM app shows beside the chat: the content plus the clicked roll area in page (viewport) coordinates. */
+export type RollBreakdownRequest = RollBreakdownContent & { left: number; top: number; right: number; bottom: number };
+
 /**
- * Shows source previews outside the page instead of the in-page panel. The DM app's chat (a 320 px WebView) sets one so
- * the preview appears beside the chat as a native popup, as the native chat did (docs/DM_CHAT.md). Player
+ * Shows source previews (and roll breakdowns) outside the page instead of the in-page panels. The DM app's chat (a 320 px
+ * WebView) sets one so they appear beside the chat as native popups, as the native chat did (docs/DM_CHAT.md). Player
  * browsers never set it.
  */
 export interface SourcePreviewHost {
   show(request: SourcePreviewRequest): void;
   /** `immediate`: Escape or a click; otherwise the host hides after a short delay (the pointer may move onto the popup). */
   hide(immediate: boolean): void;
+  /** Shows a roll breakdown beside the chat until `hideBreakdown`; without it the page shows its own panel. */
+  showBreakdown?(request: RollBreakdownRequest): void;
+  hideBreakdown?(): void;
 }
 
 let previewHost: SourcePreviewHost | null = null;
@@ -50,16 +81,71 @@ export function setSourcePreviewHost(host: SourcePreviewHost | null): void {
 /** Re-exported from `keys.ts` (JavaFX's WebView leaves `KeyboardEvent.key` empty; the helper also matches key codes). */
 export { isKey };
 
+type PopoverElement = HTMLElement & { showPopover?: () => void; hidePopover?: () => void };
+
+/**
+ * Makes `panel` a manual popover: while shown it is in the browser's top layer, above character sheets, handouts and every
+ * other window whatever their z-index or stacking context. Class `open` shows it (also where popovers are unsupported).
+ */
+function topLayer(panel: HTMLElement): HTMLElement {
+  panel.setAttribute('popover', 'manual');
+  return panel;
+}
+
+function showLayer(panel: HTMLElement): void {
+  panel.classList.add('open');
+  try { (panel as PopoverElement).showPopover?.(); } catch { /* already shown, or detached */ }
+}
+
+function hideLayer(panel: HTMLElement): void {
+  panel.classList.remove('open');
+  try { (panel as PopoverElement).hidePopover?.(); } catch { /* already hidden, or detached */ }
+}
+
+/**
+ * Places a shown floating panel for `anchor`: left of the chat sidebar (or of `beside`, such as the open breakdown for one of
+ * its rows) when there is room, otherwise below or above the anchor, whichever has more room.
+ */
+function placePanel(panel: HTMLElement, anchor: HTMLElement, beside?: HTMLElement | null): void {
+  const bounds = anchor.getBoundingClientRect();
+  const margin = 12;
+  const gap = 8;
+  const sidebarLeft = (beside ?? anchor.closest('.sidebar'))?.getBoundingClientRect().left ?? bounds.left;
+  const availableLeft = sidebarLeft - gap - margin;
+  if (availableLeft >= 160) {
+    const width = Math.min(400, availableLeft);
+    panel.style.width = `${width}px`;
+    panel.style.maxHeight = `${Math.max(0, Math.min(380, window.innerHeight - 2 * margin))}px`;
+    panel.style.left = `${sidebarLeft - gap - width}px`;
+    const height = panel.getBoundingClientRect().height;
+    panel.style.top = `${Math.max(margin, Math.min(bounds.top, window.innerHeight - margin - height))}px`;
+  } else {
+    const width = Math.max(0, Math.min(400, window.innerWidth - 2 * margin));
+    const above = Math.max(0, bounds.top - gap - margin);
+    const below = Math.max(0, window.innerHeight - margin - bounds.bottom - gap);
+    const placeBelow = below >= above;
+    panel.style.width = `${width}px`;
+    panel.style.maxHeight = `${Math.min(380, placeBelow ? below : above)}px`;
+    panel.style.left = `${Math.max(margin, Math.min(bounds.left, window.innerWidth - width - margin))}px`;
+    const height = panel.getBoundingClientRect().height;
+    panel.style.top = `${placeBelow ? bounds.bottom + gap : bounds.top - gap - height}px`;
+  }
+}
+
+/** Re-shows or hides a row's source preview after its breakdown opened or closed (keyed by the row). */
+const previewRefresh = new WeakMap<HTMLElement, () => void>();
+
 function hostedSourcePreview(row: HTMLElement, source: RollSource, host: SourcePreviewHost,
-                             control: HTMLElement, detail?: string): HTMLElement {
+                             control: HTMLElement, detail?: string, hint?: string): HTMLElement {
   if (control === row) {
     row.tabIndex = 0;
     row.setAttribute('aria-label', `${row.textContent}. Source: ${source.name}`);
   }
   row.classList.add('has-source-preview', 'hosted-source-preview');
   const show = (focus: boolean) => {
+    if (row.classList.contains('breakdown-open')) return;
     const bounds = row.getBoundingClientRect();
-    host.show({ source: source.source, name: source.name, text: source.text, ...(detail ? { detail } : {}),
+    host.show({ source: source.source, name: source.name, text: source.text, ...(detail ? { detail } : {}), ...(hint ? { hint } : {}),
       left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom, focus });
   };
   row.addEventListener('mouseenter', () => show(false));
@@ -70,16 +156,28 @@ function hostedSourcePreview(row: HTMLElement, source: RollSource, host: SourceP
   row.addEventListener('keydown', event => {
     if (isKey(event as KeyboardEvent, 'Escape')) host.hide(true);
   });
+  previewRefresh.set(row, () => host.hide(true));
   return row;
 }
 
+/** A source preview's content: origin line, name, optional detail and the formatted description. */
+function sourcePreviewContent(source: RollSource, detail?: string): Array<Node | string> {
+  return [el('div', { class: 'shared-source' }, source.source),
+    el('strong', {}, source.name), ...(detail ? [el('p', { class: 'source-preview-detail' }, detail)] : []), rich(source.text)];
+}
+
+/**
+ * Shows `source` while `row` is hovered or focused, in a top-layer panel beside the chat (`hint`: a last muted line; `beside`:
+ * the panel to open left of instead of the chat). Escape dismisses it until the row is entered or focused again; an open roll
+ * breakdown on the row hides it.
+ */
 export function sourcePreview(row: HTMLElement, source: RollSource | undefined,
-                              control: HTMLElement = row, detail?: string): HTMLElement {
+                              control: HTMLElement = row, detail?: string, hint?: string,
+                              beside?: () => HTMLElement | null): HTMLElement {
   if (!source) return row;
-  if (previewHost) return hostedSourcePreview(row, source, previewHost, control, detail);
-  const panel = el('div', { class: 'roll-source-preview', role: 'tooltip' },
-    el('div', { class: 'shared-source' }, source.source),
-    el('strong', {}, source.name), ...(detail ? [el('p', { class: 'source-preview-detail' }, detail)] : []), rich(source.text));
+  if (previewHost) return hostedSourcePreview(row, source, previewHost, control, detail, hint);
+  const panel = topLayer(el('div', { class: 'roll-source-preview', role: 'tooltip' },
+    ...sourcePreviewContent(source, detail), ...(hint ? [el('p', { class: 'source-preview-hint' }, hint)] : [])));
   if (control === row) {
     row.tabIndex = 0;
     row.setAttribute('aria-label', `${row.textContent}. Source: ${source.name}`);
@@ -87,37 +185,31 @@ export function sourcePreview(row: HTMLElement, source: RollSource | undefined,
   panel.id = `roll-source-preview-${++previewId}`;
   control.setAttribute('aria-describedby', panel.id);
   row.classList.add('has-source-preview');
-  const position = () => {
-    row.classList.remove('source-preview-dismissed');
-    const bounds = row.getBoundingClientRect();
-    const margin = 12;
-    const gap = 8;
-    const sidebarLeft = row.closest('.sidebar')?.getBoundingClientRect().left ?? bounds.left;
-    const availableLeft = sidebarLeft - gap - margin;
-    if (availableLeft >= 160) {
-      const width = Math.min(400, availableLeft);
-      panel.style.width = `${width}px`;
-      panel.style.maxHeight = `${Math.max(0, Math.min(380, window.innerHeight - 2 * margin))}px`;
-      panel.style.left = `${sidebarLeft - gap - width}px`;
-      const height = panel.getBoundingClientRect().height;
-      panel.style.top = `${Math.max(margin, Math.min(bounds.top, window.innerHeight - margin - height))}px`;
+  let hovered = false;
+  let focused = false;
+  const update = () => {
+    if ((hovered || focused) && !row.classList.contains('source-preview-dismissed') && !row.classList.contains('breakdown-open')) {
+      showLayer(panel);
+      placePanel(panel, row, beside?.());
     } else {
-      const width = Math.max(0, Math.min(400, window.innerWidth - 2 * margin));
-      const above = Math.max(0, bounds.top - gap - margin);
-      const below = Math.max(0, window.innerHeight - margin - bounds.bottom - gap);
-      const placeBelow = below >= above;
-      panel.style.width = `${width}px`;
-      panel.style.maxHeight = `${Math.min(380, placeBelow ? below : above)}px`;
-      panel.style.left = `${Math.max(margin, Math.min(bounds.left, window.innerWidth - width - margin))}px`;
-      const height = panel.getBoundingClientRect().height;
-      panel.style.top = `${placeBelow ? bounds.bottom + gap : bounds.top - gap - height}px`;
+      hideLayer(panel);
     }
   };
-  row.addEventListener('mouseenter', position);
-  row.addEventListener(control === row ? 'focus' : 'focusin', position);
+  const enter = (focus: boolean) => {
+    if (focus) focused = true; else hovered = true;
+    row.classList.remove('source-preview-dismissed');
+    update();
+  };
+  row.addEventListener('mouseenter', () => enter(false));
+  row.addEventListener('mouseleave', () => { hovered = false; update(); });
+  row.addEventListener(control === row ? 'focus' : 'focusin', () => enter(true));
+  row.addEventListener(control === row ? 'blur' : 'focusout', () => { focused = false; update(); });
   row.addEventListener('keydown', event => {
-    if (isKey(event, 'Escape')) row.classList.add('source-preview-dismissed');
+    if (!isKey(event, 'Escape')) return;
+    row.classList.add('source-preview-dismissed');
+    update();
   });
+  previewRefresh.set(row, update);
   row.append(panel);
   return row;
 }
@@ -136,6 +228,133 @@ export function actionPreview(button: HTMLButtonElement, source: RollSource | un
     anchor.setAttribute('aria-describedby', button.getAttribute('aria-describedby')!);
   }
   return anchor;
+}
+
+/**
+ * The in-page breakdown panel: title, total, close button, formula and rows. Hovering or focusing a row with its own source
+ * opens that source as a card left of the breakdown, as the DM app does.
+ */
+function breakdownPanel(content: RollBreakdownContent, close: () => void): HTMLElement {
+  let panel: HTMLElement | null = null;
+  const closeButton = el('button', { type: 'button', class: 'roll-breakdown-close' }, '×');
+  closeButton.setAttribute('aria-label', sharedText('chat.roll.breakdownClose'));
+  closeButton.addEventListener('click', close);
+  const rows = content.rows.map(row => {
+    if (row.note) return el('div', { class: 'roll-detail roll-note' }, el('span', {}, row.label), el('span', {}, row.value));
+    const line = el('div', { class: `roll-detail${row.total ? ' roll-detail-total' : ''}${row.source ? ' has-row-source' : ''}` },
+      el('div', { class: 'roll-detail-source' }, el('span', {}, row.label), ...row.lines.map(text => el('small', {}, text))),
+      el('strong', { class: row.negative ? 'negative' : '' }, row.value));
+    return row.source ? sourcePreview(line, row.source, line, undefined, undefined, () => panel) : line;
+  });
+  panel = topLayer(el('div', { class: 'roll-breakdown', role: 'dialog' },
+    el('div', { class: 'roll-breakdown-head' }, el('span', { class: 'roll-breakdown-title' }, content.title),
+      el('strong', { class: 'roll-breakdown-sum' }, content.total), closeButton),
+    ...(content.formula ? [el('div', { class: 'roll-formula' }, content.formula)] : []), ...rows));
+  panel.setAttribute('aria-label', `${sharedText('chat.roll.breakdown')}: ${content.title}`);
+  return panel;
+}
+
+/** The roll area whose breakdown is open (at most one). */
+let openBreakdown: { area: HTMLElement; close(focus: boolean): void; place(): void } | null = null;
+const breakdownOpeners = new WeakMap<HTMLElement, () => void>();
+let breakdownListeners = false;
+
+/** Closes the open roll breakdown, if any (`focus`: back to its roll, as after Escape). */
+export function closeRollBreakdown(focus = false): void {
+  openBreakdown?.close(focus);
+}
+
+/** Opens the breakdown of a roll area (`.roll-area`): a re-rendered card keeps the breakdown its old card had open. */
+export function openRollBreakdown(area: Element | null): void {
+  if (area) breakdownOpeners.get(area as HTMLElement)?.();
+}
+
+function listenForBreakdownDismissal(): void {
+  if (breakdownListeners || typeof document.addEventListener !== 'function') return;
+  breakdownListeners = true;
+  document.addEventListener('click', event => {
+    const target = event.target as Node | null;
+    if (openBreakdown && !(target && openBreakdown.area.contains(target))) openBreakdown.close(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (openBreakdown && isKey(event, 'Escape')) openBreakdown.close(true);
+  });
+  // The chat scrolled (a new message, the reader): the panel follows its roll; scrolling inside the panel leaves it.
+  document.addEventListener('scroll', event => {
+    const target = event.target as Node | null;
+    if (openBreakdown && !(target && openBreakdown.area.contains(target))) openBreakdown.place();
+  }, true);
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('resize', () => openBreakdown?.place());
+}
+
+/**
+ * Makes `area` (a roll card's dice and result, or an action card's roll strip) the roll's one target: hover or focus shows
+ * `source`, a click or Enter/Space opens `content` beside the chat until a second click, Escape, its close button or a click
+ * elsewhere. Without `content` (a secret roll) only the source preview remains.
+ */
+function rollArea(area: HTMLElement, content: RollBreakdownContent | null, source: RollSource | undefined): HTMLElement {
+  sourcePreview(area, source, area, undefined, content ? sharedText('chat.roll.breakdownHint') : undefined);
+  if (!content) return area;
+  area.classList.add('roll-area');
+  area.tabIndex = 0;
+  area.setAttribute('role', 'button');
+  area.setAttribute('aria-haspopup', 'dialog');
+  area.setAttribute('aria-expanded', 'false');
+  area.setAttribute('aria-label', `${content.title}${content.total ? `: ${content.total}` : ''}${source ? `. Source: ${source.name}` : ''}`);
+  const host = previewHost?.showBreakdown ? previewHost : null;
+  let panel: HTMLElement | null = null;
+  const place = () => {
+    if (host) {
+      const bounds = area.getBoundingClientRect();
+      host.showBreakdown!({ ...content, left: bounds.left, top: bounds.top, right: bounds.right, bottom: bounds.bottom });
+    } else if (panel) {
+      placePanel(panel, area);
+    }
+  };
+  const close = (focus: boolean) => {
+    if (openBreakdown?.area !== area) return;
+    openBreakdown = null;
+    area.classList.remove('breakdown-open');
+    area.setAttribute('aria-expanded', 'false');
+    if (host) host.hideBreakdown?.();
+    else if (panel) {
+      // A row's source card is a popover of its own: it does not close with the breakdown.
+      for (const card of Array.from(panel.querySelectorAll<HTMLElement>('.roll-source-preview.open'))) hideLayer(card);
+      hideLayer(panel);
+    }
+    if (focus && area.isConnected) area.focus();
+    previewRefresh.get(area)?.();
+  };
+  const open = () => {
+    if (openBreakdown?.area === area) return;
+    openBreakdown?.close(false);
+    listenForBreakdownDismissal();
+    area.classList.add('breakdown-open');
+    area.setAttribute('aria-expanded', 'true');
+    previewRefresh.get(area)?.();
+    if (!host) {
+      panel ??= breakdownPanel(content, () => close(true));
+      if (!panel.parentElement) area.append(panel);
+      showLayer(panel);
+    }
+    openBreakdown = { area, close, place };
+    place();
+  };
+  breakdownOpeners.set(area, open);
+  const toggle = () => { if (openBreakdown?.area === area) close(false); else open(); };
+  area.addEventListener('click', event => {
+    const target = event.target as Node | null;
+    // Clicks inside the open panel (a DOM child of the area) and finished text selections leave it as it is.
+    if (panel && target && panel.contains(target)) return;
+    if ((globalThis as { getSelection?: () => Selection | null }).getSelection?.()?.toString()) return;
+    toggle();
+  });
+  area.addEventListener('keydown', event => {
+    if (event.target !== area || !(isKey(event, 'Enter') || isKey(event, ' '))) return;
+    event.preventDefault();
+    toggle();
+  });
+  return area;
 }
 
 export function keptRolls(expression: string, rolls: number[]): boolean[] {
@@ -244,10 +463,14 @@ function rollContent(roll: RollMessage): HTMLElement {
     ...(doubled ? [el('span', { class: 'roll-modifier', title: sharedText('chat.roll.doubledTitle') }, sharedText('chat.roll.doubledBadge'))] : []),
     el('span', { class: 'roll-equals' }, '='),
     el('div', { class: 'roll-total' }, el('span', {}, sharedText('chat.roll.total')), el('strong', {}, secret ? '?' : String(m.total))));
-  const body = el('div', { class: 'roll-body' },
-    sourcePreview(el('div', { class: 'roll-title' }, rollTitle(m, secret || !!revealed, duality)), m.rollSource), equation);
-  if (revealed) body.append(el('p', { class: 'roll-secret-note' }, sharedText('chat.roll.secretNote')));
-  if (secret) return body;
+  const title = rollTitle(m, secret || !!revealed, duality);
+  const area = el('div', { class: 'roll-summary' }, el('div', { class: 'roll-title' }, title), equation);
+  const body = el('div', { class: 'roll-body' }, area);
+  if (revealed) area.append(el('p', { class: 'roll-secret-note' }, sharedText('chat.roll.secretNote')));
+  if (secret) {
+    rollArea(area, null, m.rollSource);
+    return body;
+  }
   if (duality) {
     const r = dualityResult(values, m.total);
     const outcome = m.deathResult?.outcome ?? (r.outcome === 'crit' ? 'crit' : (m.outcome ?? r.outcome));
@@ -257,39 +480,36 @@ function rollContent(roll: RollMessage): HTMLElement {
       badges.append(el('span', { class: `roll-outcome ${success ? 'success' : 'failure'}` },
         sharedText(success ? 'roll.difficulty.success' : 'roll.difficulty.failure', { difficulty: m.difficulty })));
     }
-    body.append(badges, ...tagTeamRollMarks(m, badges));
+    area.append(badges, ...tagTeamRollMarks(m, badges));
     // A converted roll names the conversion by its source's title (`undyingTexts`; stored rolls keep their old wording).
-    if (m.deathResult) body.append(el('p', { class: 'muted' }, [
+    if (m.deathResult) area.append(el('p', { class: 'muted' }, [
       sharedText('chat.roll.deathResult', { hope: m.deathResult.adjustedHope, bonus: signed(m.deathResult.bonus), budget: m.deathResult.budget }),
       ...m.deathResult.converted ? [undyingTexts(m).title] : [], ...m.deathResult.claimed ? [sharedText('chat.roll.recoveryResolved')] : [],
     ].join(sharedJoin('chat.roll.deathPartsJoin'))));
   }
   if (m.featureRoll) {
-    body.append(el('div', { class: 'roll-feature-result' }, m.featureRoll.consequence));
+    area.append(el('div', { class: 'roll-feature-result' }, m.featureRoll.consequence));
   }
-  const breakdown = el('details', { class: 'roll-breakdown' },
-    el('summary', {}, sharedText('chat.roll.breakdown')),
-    el('div', { class: 'roll-formula' }, m.expression),
-    ...details.flatMap((d) => [
-      sourcePreview(el('div', { class: 'roll-detail' },
-        el('div', { class: 'roll-detail-source' }, el('span', {}, d.label),
-          ...(d.rolls.length ? [el('small', {}, sharedText('chat.roll.dice', { expression: d.expression.replace(/^\+/, ''), faces: d.rolls.join(sharedJoin('chat.roll.facesJoin')) }))] : []),
-          ...(d.notes ?? []).filter(note => d.label === note.label || d.label.startsWith(`${note.label}:`))
-            .map(note => el('small', {}, note.impact))),
-        el('strong', { class: d.total < 0 ? 'negative' : '' }, signed(d.total))), d.rollSource ?? (
-          m.rollSource && (d.label === m.rollSource.name || d.label.startsWith(`${m.rollSource.name} damage`)) ? m.rollSource : undefined)),
-      ...(d.notes ?? []).filter(note => d.label !== note.label && !d.label.startsWith(`${note.label}:`))
-        .map((note) => el('div', { class: 'roll-detail roll-note' },
-        el('span', {}, note.label), el('span', {}, note.impact))),
-    ]),
-    el('div', { class: 'roll-detail roll-detail-total' }, el('span', {}, sharedText('chat.roll.result')), el('strong', {}, String(m.total))));
-  body.append(breakdown);
+  const rows: RollBreakdownRow[] = details.flatMap(d => {
+    const ownNote = (note: { label: string }) => d.label === note.label || d.label.startsWith(`${note.label}:`);
+    const source = d.rollSource ?? (m.rollSource && (d.label === m.rollSource.name || d.label.startsWith(`${m.rollSource.name} damage`))
+      ? m.rollSource : undefined);
+    return [{
+      label: d.label,
+      lines: [...(d.rolls.length ? [sharedText('chat.roll.dice', { expression: d.expression.replace(/^\+/, ''), faces: d.rolls.join(sharedJoin('chat.roll.facesJoin')) })] : []),
+        ...(d.notes ?? []).filter(ownNote).map(note => note.impact)],
+      value: signed(d.total), negative: d.total < 0, ...(source ? { source } : {}),
+    }, ...(d.notes ?? []).filter(note => !ownNote(note)).map(note => ({ label: note.label, lines: [], value: note.impact, note: true }))];
+  });
+  rows.push({ label: sharedText('chat.roll.result'), lines: [], value: String(m.total), total: true });
+  rollArea(area, { title, total: String(m.total), formula: m.expression, rows }, m.rollSource);
   return body;
 }
 
+/** One roll an automation batch committed with its action: label, dice and the client-trusted total. */
+interface AutomationRoll { label: string; dice: Array<{ face: number; sides: number; kept: boolean }>; total: number }
 
-/** One roll an automation batch committed with its action: label, dice faces and the client-trusted total. */
-function automationRollRow(operation: Record<string, unknown>): HTMLElement | null {
+function automationRoll(operation: Record<string, unknown>): AutomationRoll | null {
   const roll = asObject(asObject(operation.roll)?.roll);
   if (!roll || typeof roll.total !== 'number' || !Number.isFinite(roll.total)) return null;
   const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : undefined;
@@ -302,20 +522,39 @@ function automationRollRow(operation: Record<string, unknown>): HTMLElement | nu
   const dice = (Array.isArray(roll.dice) ? roll.dice : []).flatMap(die => {
     const item = asObject(die);
     return item && typeof item.face === 'number' && typeof item.sides === 'number'
-      ? [`d${item.sides}: ${item.face}${item.kept === false ? ' (dropped)' : ''}`] : [];
+      ? [{ face: item.face, sides: item.sides, kept: item.kept !== false }] : [];
   });
-  return el('div', { class: 'roll-detail' },
-    el('div', { class: 'roll-detail-source' }, el('span', {}, label), ...(dice.length ? [el('small', {}, `[${dice.join(', ')}]`)] : [])),
-    el('strong', {}, String(roll.total)));
+  return { label, dice, total: roll.total };
 }
 
-/** The rolls an automation batch committed with an action report (`automationRolls`), as a roll breakdown. */
-export function automationRollsView(operations: ChatMessage['automationRolls']): HTMLElement | null {
-  const rows = (Array.isArray(operations) ? operations : []).flatMap(operation => {
-    const row = asObject(operation) && automationRollRow(operation);
-    return row ? [row] : [];
+/**
+ * The rolls an automation batch committed with an action report (`automationRolls`): a compact strip (label, dice, total)
+ * that works like a roll card, with `source` on hover and the dice faces in a breakdown on click.
+ */
+export function automationRollsView(operations: ChatMessage['automationRolls'], source?: RollSource,
+                                    title = sharedText('chat.rolls.summary')): HTMLElement | null {
+  const rolls = (Array.isArray(operations) ? operations : []).flatMap(operation => {
+    const roll = asObject(operation) && automationRoll(operation);
+    return roll ? [roll] : [];
   });
-  return rows.length ? el('details', { class: 'roll-breakdown automation-rolls' }, el('summary', {}, sharedText('chat.rolls.summary')), ...rows) : null;
+  if (!rolls.length) return null;
+  const strip = el('div', { class: 'roll-strip automation-rolls' }, ...rolls.map(roll => {
+    const row = el('div', { class: 'roll-strip-row' }, el('span', { class: 'roll-strip-label' }, roll.label),
+      ...roll.dice.map(die => {
+        const tile = el('span', { class: `roll-strip-die${die.kept ? '' : ' discarded'}`, title: `d${die.sides}: ${die.face}` }, String(die.face));
+        tile.setAttribute('aria-label', `d${die.sides}: ${die.face}${die.kept ? '' : ' (dropped)'}`);
+        return tile;
+      }));
+    if (roll.dice.length) row.append(el('span', { class: 'roll-equals' }, '='));
+    row.append(el('strong', { class: 'roll-strip-total' }, String(roll.total)));
+    return row;
+  }));
+  const rows: RollBreakdownRow[] = rolls.map(roll => ({
+    label: roll.label, value: String(roll.total),
+    lines: roll.dice.length ? [`[${roll.dice.map(die => `d${die.sides}: ${die.face}${die.kept ? '' : ' (dropped)'}`).join(', ')}]`] : [],
+  }));
+  const total = rolls.length === 1 ? String(rolls[0].total) : '';
+  return rollArea(strip, { title, total, rows }, source);
 }
 
 export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: SharedCard, quantity: GrabQuantity) => Promise<void>,
@@ -399,7 +638,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     card.append(el('div', { class: 'action-banner' }, el('strong', {}, e.kind === 'chat' && isDeathMoveReport(e.m, action.title) ? sharedText('chat.banner.deathMove') : sharedText('chat.banner.actionUsed'))),
       sourcePreview(el('div', { class: 'action-title' }, action.title), m.rollSource),
       el('ul', { class: 'action-lines' }, ...action.lines.map((l) => el('li', {}, l))));
-    const rolls = e.kind === 'chat' ? automationRollsView(e.m.automationRolls) : null;
+    const rolls = e.kind === 'chat' ? automationRollsView(e.m.automationRolls, m.rollSource, action.title) : null;
     if (rolls) card.append(rolls);
     if (e.kind === 'chat' && e.m.actionBenefits && rollActions) {
       const actions = rollActions(e.m);

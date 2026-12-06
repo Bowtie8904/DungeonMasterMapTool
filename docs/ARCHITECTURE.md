@@ -224,8 +224,8 @@ chat and compendium pages, or a tool pop-out.
     toast) and the token condition menu;
   - `app.css`: the player page shell (login, status, right sidebar, settings, actors list) and the app-wide dialogs
     (`app-message-dialog`, variant, Demiplane and `inventory-picker` dialogs);
-  - `chat.css`: the chat log and composer, message cards, rolls and their breakdowns, dragging items to chat, the DM
-    chat page;
+  - `chat.css`: the chat log and composer, message cards, rolls, the source preview and roll breakdown popovers (top
+    layer, above every window), dragging items to chat, the DM chat page;
   - `compendium.css`: the compendium window, the notes and handouts sections and windows, tool pop-outs;
   - `entry-editor.css`: the catalog entry editor;
   - `daggerheart/sheet.css`: the character sheet (scoped under `.dh`), its widgets, dialogs, floating window and

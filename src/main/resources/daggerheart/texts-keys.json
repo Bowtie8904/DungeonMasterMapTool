@@ -70,6 +70,8 @@
     "chat.gmName": {"kind": "template", "placeholders": []},
     "chat.reactionPrompt": {"kind": "template", "placeholders": ["trait"]},
     "chat.roll.breakdown": {"kind": "template", "placeholders": []},
+    "chat.roll.breakdownClose": {"kind": "template", "placeholders": []},
+    "chat.roll.breakdownHint": {"kind": "template", "placeholders": []},
     "chat.roll.combinedModifiers": {"kind": "template", "placeholders": []},
     "chat.roll.combinedModifiersDice": {"kind": "template", "placeholders": []},
     "chat.roll.deathPartsJoin": {"kind": "join", "placeholders": []},

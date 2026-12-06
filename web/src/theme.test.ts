@@ -14,7 +14,7 @@ function rule(css: string, selector: string): string {
 
 describe('shared interface accents', () => {
   it('shows cyan accents on chat source previews and breakdowns in both clients', () => {
-    const preview = rule(styles, '.roll-source-preview');
+    const preview = rule(styles, '.roll-source-preview, .roll-breakdown');
     expect(preview).toContain('border: 1px solid var(--accent-border)');
     expect(preview).toContain('border-left: 3px solid var(--accent)');
     expect(preview).toContain('background: linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--panel)');
@@ -23,8 +23,7 @@ describe('shared interface accents', () => {
       expect(rule(styles, selector)).toContain('color: var(--accent)');
     }
     expect(rule(styles, '.source-preview-detail')).toContain('color: var(--muted)');
-    expect(rule(styles, '.roll-breakdown summary::marker')).toContain('color: var(--accent)');
-    expect(rule(styles, '.roll-breakdown summary:hover')).toContain('color: var(--accent)');
+    expect(rule(styles, '.roll-area.breakdown-open')).toContain('border-color: var(--accent-border)');
     expect(rule(styles, '.dh-pool-die')).toContain('border: 1px solid var(--border)');
     expect(rule(desktop, '.root')).toContain('-dm-chat-accent: #4fc3f7');
     // The DM chat is the browser chat; only its source previews are drawn by the desktop app (HostedSourcePreview).

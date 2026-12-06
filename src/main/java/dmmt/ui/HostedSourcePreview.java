@@ -29,8 +29,8 @@ import java.util.regex.Pattern;
  * native chat's ({@link Icons#sourcePreview}).
  */
 final class HostedSourcePreview {
-    /** What the page sends: the source text and the hovered row in screen coordinates. */
-    record Content(String source, String name, String text, String detail) { }
+    /** What the page sends: the source text, an optional last muted line ({@code hint}) and the hovered row. */
+    record Content(String source, String name, String text, String detail, String hint) { }
 
     private static final Pattern MARKDOWN_INLINE = Pattern.compile(
             "\\*\\*\\*(.+?)\\*\\*\\*|\\*\\*(.+?)\\*\\*(?!\\*)|\\*(.+?)\\*|(?<![\\w])_(.+?)_(?![\\w])");
@@ -109,6 +109,8 @@ final class HostedSourcePreview {
         if (content.detail() != null && !content.detail().isBlank())
             preview.getChildren().add(wrapped(content.detail(), "source-preview-detail"));
         preview.getChildren().add(markdown(content.text()));
+        if (content.hint() != null && !content.hint().isBlank())
+            preview.getChildren().add(wrapped(content.hint(), "source-preview-hint"));
         preview.getStyleClass().add("source-preview");
         return preview;
     }

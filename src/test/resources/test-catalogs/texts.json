@@ -78,6 +78,8 @@
   "chat.gmName": "chat.gmName",
   "chat.reactionPrompt": "chat.reactionPrompt {trait}",
   "chat.roll.breakdown": "chat.roll.breakdown",
+  "chat.roll.breakdownClose": "chat.roll.breakdownClose",
+  "chat.roll.breakdownHint": "chat.roll.breakdownHint",
   "chat.roll.combinedModifiers": "chat.roll.combinedModifiers",
   "chat.roll.combinedModifiersDice": "chat.roll.combinedModifiersDice",
   "chat.roll.deathPartsJoin": " [chat.roll.deathPartsJoin] ",
