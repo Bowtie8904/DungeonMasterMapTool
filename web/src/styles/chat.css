@@ -130,15 +130,20 @@ button.share-icon:disabled { opacity: .25; }
 .tag-team-report > :last-child { margin-bottom: 12px; }
 .tag-team-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
 .tag-team-banner > span { color: var(--text); text-transform: none; letter-spacing: 0; font-size: 12px; }
-.tag-team-report .tag-team-result { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
-.tag-team-report .tag-team-result .roll-outcomes { margin-top: 0; }
-.tag-team-report .tag-team-total { font-size: 22px; }
-.tag-team-report .tag-team-damage { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; }
-.tag-team-report .tag-team-damage-row { display: flex; align-items: center; gap: 8px; }
-.tag-team-report .tag-team-damage-row > span:first-child { flex: 1; min-width: 0; }
-.tag-team-report .tag-team-damage-row.total { padding-top: 4px; border-top: 1px solid var(--white-12); font-weight: 600; }
+.tag-team-event-line { margin-top: 8px; font-size: 13px; }
+.tag-team-event-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; color: var(--text-soft); font-size: 11px; }
+.tag-team-event-facts > span { border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
+.tag-team-event-pick, .tag-team-event-damage { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.tag-team-event-main, .tag-team-event-rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.tag-team-event-main .roll-outcomes { margin-top: 0; }
+.tag-team-event-main .muted { font-size: 11px; }
+.tag-team-event-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+.tag-team-event-row > span { flex: 1; min-width: 0; }
+.tag-team-event-row > strong { font-variant-numeric: tabular-nums; }
+.tag-team-event-type { display: block; font-size: 10px; color: var(--text-soft); text-transform: lowercase; }
+.tag-team-event-unused { margin-top: 6px; color: var(--muted); font-size: 11px; }
+.tag-team-event-consequence { margin-top: 8px; padding: 6px 9px; border-radius: 7px; background: var(--white-12); font-size: 12px; }
 .tag-team-type { font-size: 10px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-soft); }
-.tag-team-facts { margin-top: 8px; font-size: 11px; }
 .roll-breakdown { margin-top: 14px; border-top: 1px solid var(--white-12); }
 .roll-breakdown summary { cursor: pointer; color: var(--text-soft); font-size: 11px; padding: 10px 0 0; user-select: none; }
 .roll-breakdown summary::marker { color: var(--accent); }

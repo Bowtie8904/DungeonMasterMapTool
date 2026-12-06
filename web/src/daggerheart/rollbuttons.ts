@@ -16,7 +16,7 @@ import { actionButtonText, type RollActionSection, type RollContext } from './en
 import type { RollRequest, SheetBus, ChatRollAction } from './sheet/sheet-bus';
 import { DICE_RESOURCE_NOTE, type RollRewardBonus } from './automation/surfaces';
 import type { Actor } from '../protocol';
-import { isTagTeamRoll } from './tag-team-state';
+import { isTagTeamRoll, liveTagTeams, withTagTeamResult } from './tag-team-state';
 
 export interface RollButtonSheet {
   character: CharacterSheet;
@@ -392,10 +392,11 @@ export function isWeaponAttack(m: RollMessage): boolean {
 
 /**
  * Opens the weapon damage roll of a weapon attack `m` on the roller's sheet (the roll card's Damage button, and the Tag Team
- * panel's Roll damage): the attack's outcome, Fear die, Proficiency, linked damage and attack options carry over.
+ * Roll panel's Roll damage): the attack's outcome, Fear die, Proficiency, linked damage and attack options carry over. A Tag
+ * Team roll whose team picked a roll deals its damage with the picked roll's critical, Fear die and outcome.
  */
 export function rollWeaponDamage(m: RollMessage, sheet: RollButtonSheet, host: Pick<RollButtonHost, 'toast'>): void {
-  const ctx = rollContext(m);
+  const ctx = rollContext(withTagTeamResult(m, liveTagTeams()));
   const critical = !!ctx && ctx.kind !== 'damage' && ctx.hope === ctx.fear;
   const proficiency = Number(m.source?.split(',').find(tag => /^proficiency:\d+$/.test(tag))?.split(':')[1] ?? 0);
   const linkedBonus = Number(m.source?.split(',').find(tag => /^linkedDamage:-?\d+$/.test(tag))?.split(':')[1] ?? 0);
@@ -445,7 +446,7 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
     const critical = !!ctx && ctx.kind !== 'damage' && ctx.hope === ctx.fear;
     const withHope = !!ctx && ctx.kind !== 'damage' && !ctx.source.split(',').includes('reaction')
       && (critical || (ctx.outcome ?? (ctx.hope > ctx.fear ? 'hope' : 'fear')) === 'hope');
-    // A Tag Team roll's Hope is claimed on the Tag Team panel (the host refuses its roll reward).
+    // A Tag Team roll's Hope is claimed on the Tag Team Roll panel (the host refuses its roll reward).
     if (rolledActor && withHope && m.fromId === host.playerId && m.rewardClaimed === false && !isTagTeamRoll(m)) {
       const { character: c, save } = rolledActor.sheet;
       // Automation roll reward bonuses join the same claim; the host reads their amounts from the named rules.

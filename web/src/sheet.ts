@@ -8,6 +8,7 @@ import { CharacterSheet, emptyCharacter, normalizeSheet } from './daggerheart/da
 import { autosave, rememberLoadedCharacter, saveImportedCharacter, syncLoadedAutomationState, useSheetAction, type SheetSave } from './daggerheart/persist';
 import { refreshCharacterAutomation } from './daggerheart/persist';
 import { renderSheetView, SheetBus } from './daggerheart/view';
+import { setLiveTagTeams } from './daggerheart/tag-team-state';
 import { applyLinkedActors, hostSheetOptions, tagTeamSheetOption, type LinkedActors } from './daggerheart/online-sheet-options';
 import { postCard } from './shared-cards';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities, type CompendiumEntry } from './daggerheart/compendium';
@@ -249,6 +250,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
           if (changed) void changed.refresh().catch((e: Error) => report(e.message));
         }
         session.setGmFear(store.state?.fear);
+        setLiveTagTeams(store.state?.tagTeams);
         if (!unauthorized) refresh();
       },
     },

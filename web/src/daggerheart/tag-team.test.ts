@@ -1,13 +1,13 @@
-// Tag Team Rolls on the browser side: the setup dialog's cost and blockers, the roll card marks, the summary card and the
-// map state path.
+// Tag Team Rolls on the browser side: the setup dialog's cost and blockers, the picked result a linked roll counts with, the
+// roll card marks, the event cards and the map state path.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TagTeamOptions, TagTeamPartnerOption, TagTeamWayOption } from '../api';
 import { renderLogEntry } from '../chat';
-import type { Actor, RollMessage, TagTeam, TagTeamSummary } from '../protocol';
+import type { Actor, ChatMessage, RollMessage, TagTeam, TagTeamEvent } from '../protocol';
 import { Store } from '../store';
 import { installFakeDom, openDialog, settle, type FakeElement } from '../test-support/fake-dom';
 import { openTagTeam, tagTeamCost, tagTeamStartBlocker, tagTeamWayBlocker } from './tag-team';
-import { isTagTeamRoll, tagTeamDamageReady, tagTeamNeedsDamage, tagTeamPicking, tagTeamRolling } from './tag-team-state';
+import { isTagTeamRoll, tagTeamDamageReady, tagTeamNeedsDamage, tagTeamPicking, tagTeamRolling, withTagTeamResult } from './tag-team-state';
 import { sharedPlural, sharedText } from './text-catalog';
 
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -109,7 +109,7 @@ describe('Tag Team dialog', () => {
 });
 
 const roll = (over: Partial<NonNullable<TagTeam['participants'][number]['roll']>> = {}) =>
-  ({ id: 5, ts: 50, label: 'Longsword', total: 14, hope: 9, fear: 3, outcome: 'hope' as const, success: true, attack: true, ...over });
+  ({ id: 5, ts: 50, label: 'Longsword', total: 14, hope: 9, fear: 3, outcome: 'hope' as const, success: true, damaging: true, ...over });
 
 describe('Tag Team phases', () => {
   it('derives rolling, picking, damage and readiness like the host', () => {
@@ -117,14 +117,38 @@ describe('Tag Team phases', () => {
       participants: [{ actorId: 'ari', name: 'Ari', effectId: 'tagteam-abc12345-0', hopeClaimed: false },
         { actorId: 'bex', name: 'Bex', effectId: 'tagteam-abc12345-1', hopeClaimed: false, roll: roll() }] };
     expect([tagTeamRolling(team), tagTeamPicking(team)]).toEqual([true, false]);
-    team.participants[0].roll = roll({ attack: false });
+    team.participants[0].roll = roll({ damaging: false });
     expect([tagTeamRolling(team), tagTeamPicking(team), tagTeamNeedsDamage(team)]).toEqual([false, true, false]);
     Object.assign(team, { chosen: 'bex', outcome: 'hope', success: true });
     expect([tagTeamNeedsDamage(team), tagTeamDamageReady(team)]).toEqual([true, false]);
     team.participants[1].damage = { id: 6, ts: 60, total: 9, type: 'physical' };
     expect(tagTeamDamageReady(team)).toBe(true);
+    // No damage counts as done.
+    team.participants[1].damage = undefined;
+    team.participants[1].damageSkipped = true;
+    expect(tagTeamDamageReady(team)).toBe(true);
     team.success = false;
     expect(tagTeamNeedsDamage(team)).toBe(false);
+  });
+
+  it('gives a linked roll the picked roll\'s result once its team picked, and no other roll', () => {
+    const own: RollMessage = { id: 5, ts: 50, fromId: 'p-ari', from: 'Ari', kind: 'duality', label: 'Bolt', expression: '1d12+1d12+1',
+      rolls: [2, 7], total: 10, difficulty: 13, actorId: 'ari', source: 'action,option:effect:tagteam-abc12345-0:tag-team',
+      breakdown: [{ label: 'Hope die', expression: '1d12', rolls: [2], total: 2 }, { label: 'Fear die', expression: '1d12', rolls: [7], total: 7 }] };
+    const team: TagTeam = { id: 'abc12345', initiatorId: 'ari', createdTs: 1, way: { id: 'standard' }, hopeSpent: 3, countsLimit: true,
+      participants: [{ actorId: 'ari', name: 'Ari', effectId: 'tagteam-abc12345-0', hopeClaimed: false, roll: roll({ id: 5, ts: 50, total: 10, hope: 2, fear: 7, outcome: 'fear', difficulty: 13, success: false }) },
+        { actorId: 'bex', name: 'Bex', effectId: 'tagteam-abc12345-1', hopeClaimed: false, roll: roll({ id: 6, ts: 60, total: 16, hope: 8, fear: 8, outcome: 'crit', difficulty: 15, success: true }) }] };
+    // Before the pick the roll counts with its own result.
+    expect(withTagTeamResult(own, [team])).toBe(own);
+    team.chosen = 'bex';
+    const result = withTagTeamResult(own, [team]);
+    expect(result).toMatchObject({ id: 5, ts: 50, rolls: [8, 8], total: 16, difficulty: 15 });
+    expect(result.outcome).toBeUndefined();
+    expect(result.breakdown?.map(detail => detail.rolls)).toEqual([[8], [8]]);
+    // A roll of another team or without the option tag keeps its result.
+    expect(withTagTeamResult({ ...own, id: 9 }, [team])).toEqual({ ...own, id: 9 });
+    expect(withTagTeamResult({ ...own, source: 'action' }, [team])).toEqual({ ...own, source: 'action' });
+    expect(withTagTeamResult(own, [])).toBe(own);
   });
 
   it('recognises a Tag Team roll by its option tag only', () => {
@@ -157,39 +181,72 @@ describe('Tag Team chat cards', () => {
     expect(plain.text()).not.toContain(sharedText('tagTeam.card.note'));
   });
 
-  const summary = (over: Partial<TagTeamSummary> = {}): TagTeamSummary => ({
+  const team = (over: Partial<TagTeam> = {}): TagTeam => ({
     id: 'abc12345', initiatorId: 'ari', createdTs: 1, way: { id: 'standard' }, hopeSpent: 3, countsLimit: true,
     participants: [
       { actorId: 'ari', name: 'Ari', effectId: 'tagteam-abc12345-0', hopeClaimed: true, roll: roll({ label: 'Greatsword', total: 19, outcome: 'fear' }),
         damage: { id: 7, ts: 70, total: 15, type: 'physical' } },
       { actorId: 'bex', name: 'Bex', effectId: 'tagteam-abc12345-1', hopeClaimed: true, roll: roll(), damage: { id: 8, ts: 80, total: 11, type: 'magic' } }],
-    chosen: 'bex', chosenBy: 'ari', outcome: 'hope', success: true, damageType: 'physical',
-    ended: false, hopeGained: ['ari', 'bex'], damageTotal: 26, ...over });
-
-  it('summarises the result, the unused roll, the combined damage and the Hope gained', () => {
+    chosen: 'bex', chosenBy: 'ari', outcome: 'hope', success: true, damageType: 'physical', ...over });
+  const card = (event: TagTeamEvent, actorId = 'ari') => {
     installFakeDom();
-    const card = renderLogEntry({ kind: 'chat', m: { id: 9, ts: 90, fromId: 'p-ari', from: 'Ari', actorId: 'ari', text: 'summary text',
-      tagTeam: summary() } }, 'dm') as unknown as FakeElement;
-    const text = card.text();
-    expect(card.className).toContain('tag-team-report');
-    expect(text).not.toContain('summary text');
-    expect(text).toContain(sharedText('tagTeam.summaryCard.chosen', { name: 'Bex', label: 'Longsword' }));
-    expect(text).toContain(sharedText('tagTeam.summaryCard.unused', { name: 'Ari', label: 'Greatsword', total: 19 }));
-    expect(text).toContain(sharedText('tagTeam.summaryCard.damageTotal', { total: 26, type: sharedText('tagTeam.card.typeName.physical') }));
-    expect(text).toContain(sharedText('tagTeam.summaryCard.hopeSpent', { name: 'Ari', hope: 3 }));
-    expect(text).toContain(sharedText('tagTeam.summaryCard.hopeGained', { names: 'Ari [tagTeam.summaryCard.namesJoin] Bex' }));
-    expect(text).not.toContain(sharedText('tagTeam.summaryCard.ended'));
+    const m: ChatMessage = { id: 9, ts: 90, fromId: `p-${actorId}`, from: actorId, actorId, text: 'plain summary', tagTeamEvent: event };
+    return renderLogEntry({ kind: 'chat', m }, 'dm') as unknown as FakeElement;
+  };
+  const NAMES = 'Ari [tagTeam.card.namesJoin] Bex';
+
+  it('documents the start with the Hope spent and the way, and a cancel with the refund, without buttons', () => {
+    const start = card({ kind: 'start', team: team({ chosen: undefined, way: { id: 'item:belt:x', name: 'Test Belt' },
+      participants: team().participants.map(p => ({ ...p, roll: undefined, damage: undefined })) }), hopeSpent: 3 });
+    expect(start.className).toContain('tag-team-report');
+    expect(start.className).toContain('tag-team-start');
+    expect(start.text()).not.toContain('plain summary');
+    expect(start.text()).toContain(sharedText('tagTeam.eventCard.banner'));
+    expect(start.text()).toContain(NAMES);
+    expect(start.text()).toContain(sharedText('tagTeam.eventCard.start', { name: 'Ari', partners: 'Bex' }));
+    expect(start.text()).toContain(sharedText('tagTeam.eventCard.hopeSpent', { hope: 3 }));
+    expect(start.text()).toContain(sharedText('tagTeam.eventCard.way', { way: 'Test Belt' }));
+    expect(start.buttons()).toEqual([]);
+    const free = card({ kind: 'start', team: team({ hopeSpent: 0 }), hopeSpent: 0 });
+    expect(free.text()).toContain(sharedText('tagTeam.eventCard.free'));
+    const cancel = card({ kind: 'cancel', team: team({ chosen: undefined }), hopeSpent: 3 }, 'bex');
+    expect(cancel.text()).toContain(sharedText('tagTeam.eventCard.cancel', { name: 'Bex', partners: 'Ari' }));
+    expect(cancel.text()).toContain(sharedText('tagTeam.eventCard.hopeRefunded', { hope: 3 }));
   });
 
-  it('shows the Fear added, or that the Tag Team ended', () => {
-    installFakeDom();
-    const fear = renderLogEntry({ kind: 'chat', m: { id: 9, ts: 90, fromId: 'p-ari', from: 'Ari', text: '',
-      tagTeam: summary({ outcome: 'fear', fearAdded: 2, hopeGained: [] }) } }, 'dm') as unknown as FakeElement;
-    expect(fear.text()).toContain(sharedText('tagTeam.summaryCard.fearAdded', { count: 2 }));
-    const ended = renderLogEntry({ kind: 'chat', m: { id: 9, ts: 90, fromId: 'p-ari', from: 'Ari', text: '',
-      tagTeam: summary({ chosen: undefined, ended: true, hopeGained: [], damageTotal: undefined,
-        participants: [{ actorId: 'ari', name: 'Ari', effectId: 'tagteam-abc12345-0', hopeClaimed: false, roll: roll() }] }) } }, 'dm') as unknown as FakeElement;
-    expect(ended.text()).toContain(sharedText('tagTeam.summaryCard.ended'));
-    expect(ended.querySelector('.tag-team-result')).toBeNull();
+  it('shows the picked roll prominent, who picked it, the roll not used and what the pick brings', () => {
+    const pick = card({ kind: 'pick', team: team() });
+    const text = pick.text();
+    expect(pick.querySelector('.roll-total')?.text()).toBe(`${sharedText('chat.roll.total')}14`);
+    expect(text).toContain(sharedText('tagTeam.eventCard.picked', { name: 'Bex', label: 'Longsword' }));
+    expect(pick.querySelector('.roll-outcome.hope')?.text()).toBe(sharedText('roll.outcome.hope'));
+    expect(pick.querySelector('.roll-outcome.success')?.text()).toBe(sharedText('tagTeam.card.success'));
+    expect(text).toContain(sharedText('tagTeam.eventCard.pickedBy', { name: 'Ari' }));
+    expect(text).toContain(sharedText('tagTeam.eventCard.unused', { name: 'Ari', label: 'Greatsword', total: 19 }));
+    expect(text).toContain(sharedText('tagTeam.eventCard.gainHope'));
+    expect(card({ kind: 'pick', team: team({ outcome: 'crit' }) }).text()).toContain(sharedText('tagTeam.eventCard.gainHopeCrit'));
+    const fear = card({ kind: 'pick', team: team({ chosen: 'ari', outcome: 'fear', success: false, fearAdded: 2 }), fearAdded: 2 });
+    expect(fear.text()).toContain(sharedPlural('tagTeam.eventCard.fear', 2, { count: 2 }));
+    expect(fear.querySelector('.roll-outcome.failure')?.text()).toBe(sharedText('tagTeam.card.failure'));
+    expect(fear.text()).not.toContain(sharedText('tagTeam.eventCard.gainHope'));
+  });
+
+  it('shows only the damage rows and the combined total with its type, and the Hope the host granted', () => {
+    const damage = card({ kind: 'damage', team: team(), damageTotal: 26, damageType: 'physical', hopeGained: ['ari', 'bex'] });
+    const text = damage.text();
+    expect(damage.querySelectorAll('.tag-team-event-row').map(row => row.text())).toEqual([
+      `${sharedText('tagTeam.eventCard.damageRow', { name: 'Ari', label: 'Greatsword' })}15`,
+      `${sharedText('tagTeam.eventCard.damageRow', { name: 'Bex', label: 'Longsword' })}11`]);
+    expect(damage.querySelector('.roll-total')?.text()).toBe(`${sharedText('chat.roll.total')}26${sharedText('tagTeam.card.typeName.physical')}`);
+    expect(text).toContain(sharedText('tagTeam.eventCard.hopeGained', { names: 'Ari [tagTeam.eventCard.namesJoin] Bex' }));
+    // No roll or outcome recap.
+    expect(damage.querySelector('.roll-outcome')).toBeNull();
+    expect(text).not.toContain(sharedText('tagTeam.eventCard.unused', { name: 'Ari', label: 'Greatsword', total: 19 }));
+  });
+
+  it('documents an ended Tag Team Roll', () => {
+    const end = card({ kind: 'end', team: team({ chosen: undefined }) }, 'bex');
+    expect(end.text()).toContain(sharedText('tagTeam.eventCard.end'));
+    expect(end.buttons()).toEqual([]);
   });
 });

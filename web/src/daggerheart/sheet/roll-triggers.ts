@@ -10,6 +10,7 @@ import { CANCELLED, runRule, type ChatRollRequest, type Interactions, type Opera
 import { commitRun, isPostedRollChange, needsCommit, postedRollChange, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, rollRewardBonus, type RollRewardBonus, type RollRuleView, type SurfaceLabels, type SheetCommit, type CommitRequest, type CommitRun } from '../automation/surfaces';
 import { type Rule, type Step } from '../../automation/schema';
 import { isInsteadRewardRule } from '../../automation/validate';
+import { walkSteps } from '../../automation/step-tree';
 import { inlineMessage, rollTriggerButton } from '../automation/widgets';
 import { ruleText } from '../../automation/required-texts';
 import { sharedJoin, sharedText } from '../text-catalog';
@@ -206,7 +207,9 @@ export async function rollTriggerActions(c: CharacterSheet, opts: AutomationShee
   const tracker = claimTracker(opts);
   return views.map(view => {
     const key = claimKey(posted, view);
-    const existing = tracker.manualAction(key);
+    // A control built for another result of the roll (a Tag Team roll before its team's pick) runs with that result: rebuilt.
+    const actionKey = posted.result ? `${key}|${posted.result}` : key;
+    const existing = tracker.manualAction(actionKey);
     if (existing) return existing;
     const wrapper = el('span', { class: 'row' });
     const message = inlineMessage('');
@@ -264,8 +267,10 @@ export async function rollTriggerActions(c: CharacterSheet, opts: AutomationShee
     });
     // The source hover of every chat action button (the rule's source card or feature).
     wrapper.append(actionPreview(button, automationRollSource(c, view.source)), message);
-    const action = { section: view.section, element: wrapper };
-    tracker.rememberManualAction(key, action);
+    // A rule that rolls damage names its button, which the Tag Team Roll panel offers for the roll's damage.
+    const action = { section: view.section, element: wrapper,
+      ...[...walkSteps(view.rule.steps)].some(step => step.type === 'requestDamage') && { damage: button } };
+    tracker.rememberManualAction(actionKey, action);
     return action;
   });
 }

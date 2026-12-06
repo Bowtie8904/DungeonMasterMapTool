@@ -1,0 +1,77 @@
+{
+ "id": "test-tag-team-spell-damage-card",
+ "name": "Test Tag Team Spell Damage",
+ "cardType": "Spell",
+ "domain": "Arcana",
+ "level": 1,
+ "recall": 1,
+ "text": "Make a Spellcast Roll against a target within Far range. On a success, spend a Hope to deal d8+2 magic damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-cast",
+    "label": "Test Spell Bolt",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "trait": "spellcast",
+      "as": "actionRoll"
+     }
+    ],
+    "texts": {
+     "button": "Test Spell Bolt",
+     "chatButton": "Test Spell Bolt",
+     "roll": "Test Spell Bolt",
+     "reportTitle": "{source} - Test Spell Bolt"
+    }
+   },
+   {
+    "id": "trigger-damage",
+    "label": "Test Spell Bolt Damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Tag Team Spell Damage",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 8,
+       "bonus": 2
+      },
+      "damageType": "magic",
+      "spell": true,
+      "critical": {
+       "expr": "event.roll.critical"
+      }
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "condition": {
+     "expr": "event.roll.critical || (event.roll.successKnown && event.roll.success)"
+    },
+    "texts": {
+     "chatButton": "Test Spell Bolt Damage",
+     "roll": "Test Spell Bolt Damage"
+    }
+   }
+  ]
+ }
+}

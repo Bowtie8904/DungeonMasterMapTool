@@ -86,6 +86,8 @@ export interface RestReroll { source: string; rule: string; name: string; blocke
 export interface ChatRollAction {
   section: RollRuleView['section'];
   element: HTMLElement;
+  /** The control's button when its rule rolls damage (a `requestDamage` step); the Tag Team Roll panel clicks it. */
+  damage?: HTMLButtonElement;
 }
 
 /** The attack a weapon damage roll belongs to: the weapon profile, a changed damage die and the rule that made the attack. */
