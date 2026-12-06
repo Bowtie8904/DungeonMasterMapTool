@@ -231,6 +231,33 @@ class IndoorLightingRenderTest {
     }
 
     @Test
+    void defaultDuskAndNightReachPlayerAmbientRendering() throws Exception {
+        Fx.run(() -> {
+            Tuning.reset();
+            DmProject project = IndoorLightingTest.room("door", "closed");
+            LightingEngine engine = new LightingEngine();
+            engine.update(project);
+            CanvasMapRenderer renderer = new CanvasMapRenderer(engine);
+
+            project.getLighting().setTimeOfDayPreset("DUSK");
+            var dusk = ambient(renderer, project, true).getPixelReader();
+            assertAmbientColor(dusk.getColor(20, 20), 0.65, 0.44, 0.65);
+            assertAmbientColor(dusk.getColor(100, 100), 0.01, 0.02, 0.2);
+
+            project.getLighting().setTimeOfDayPreset("NIGHT");
+            var night = ambient(renderer, project, true).getPixelReader();
+            assertAmbientColor(night.getColor(20, 20), 0.01, 0.02, 0.2);
+            assertAmbientColor(night.getColor(100, 100), 0.01, 0.02, 0.2);
+        });
+    }
+
+    private static void assertAmbientColor(Color color, double red, double green, double blue) {
+        assertEquals(red, color.getRed(), 2.0 / 255);
+        assertEquals(green, color.getGreen(), 2.0 / 255);
+        assertEquals(blue, color.getBlue(), 2.0 / 255);
+    }
+
+    @Test
     void indoorLightsIlluminateAndFlickerDuringDayButOutdoorLightsStayOff() throws Exception {
         Fx.run(() -> {
             DmProject project = IndoorLightingTest.room("door", "closed");

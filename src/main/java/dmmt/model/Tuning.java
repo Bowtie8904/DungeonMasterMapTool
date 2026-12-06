@@ -608,9 +608,9 @@ public final class Tuning {
 
     static {
         timeOfDay("day", "Day", 0, 0, 0, 0);
-        timeOfDay("dawn",         "Dawn", 0.50, 1.00, 0.45, 0.25);
-                timeOfDay("dusk", "Dusk", 0.62, 0.85, 0.20, 0.32);
-        timeOfDay("night", "Night", 0.86, 0.01, 0.02, 0.08);
+        timeOfDay("dawn", "Dawn", 0.50, 1.00, 0.45, 0.25);
+        timeOfDay("dusk", "Dusk", 0.70, 0.50, 0.20, 0.50);
+        timeOfDay("night", "Night", 1.00, 0.01, 0.02, 0.20);
     }
 
     /** Preset ids: day, dawn, dusk, night. */

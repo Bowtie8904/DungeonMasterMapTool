@@ -60,6 +60,33 @@ class RemoteSettingsClientTest {
     }
 
     @Test
+    void timeOfDayDefaultsFollowHostAndRestoreClientValuesOnDisconnect() throws Exception {
+        AppSettings host = new AppSettings(dir.resolve("host.ini"));
+        AppSettings settings = clientSettings();
+        settings.applyEdit("timeOfDay.dusk.darkness", "0.33");
+        settings.applyEdit("timeOfDay.night.blue", "0.66");
+        byte[] localFile = Files.readAllBytes(settings.getFile());
+
+        try (var authority = new HostSettingsAuthority(host);
+             var client = new RemoteSettingsClient(settings, authority.state(), notice -> {})) {
+            assertEquals(0.7, Tuning.timeOfDay("dusk").darkness().get(), 1e-9);
+            assertEquals(0.5, Tuning.timeOfDay("dusk").red().get(), 1e-9);
+            assertEquals(1, Tuning.timeOfDay("night").darkness().get(), 1e-9);
+            assertEquals(0.2, Tuning.timeOfDay("night").blue().get(), 1e-9);
+
+            host.applyEdit("timeOfDay.dusk.darkness", "0.62");
+            host.applyEdit("timeOfDay.night.blue", "0.08");
+            assertTrue(client.update(authority.state()));
+            assertEquals(0.62, Tuning.timeOfDay("dusk").darkness().get(), 1e-9);
+            assertEquals(0.08, Tuning.timeOfDay("night").blue().get(), 1e-9);
+            assertArrayEquals(localFile, Files.readAllBytes(settings.getFile()));
+        }
+        assertEquals(0.33, Tuning.timeOfDay("dusk").darkness().get(), 1e-9);
+        assertEquals(0.66, Tuning.timeOfDay("night").blue().get(), 1e-9);
+        assertArrayEquals(localFile, Files.readAllBytes(settings.getFile()));
+    }
+
+    @Test
     void queuedUnrelatedCommandsAreSerializedAndDoNotEchoHostUpdates() {
         AppSettings host = new AppSettings(dir.resolve("host.ini"));
         AppSettings settings = clientSettings();

@@ -1,5 +1,6 @@
 package dmmt.service;
 
+import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.Tuning;
 import dmmt.render.OverlayTextures;
 import org.junit.jupiter.api.AfterEach;
@@ -9,6 +10,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -36,6 +39,69 @@ class AppSettingsTest {
         settings.applyEdit("lighting.brightCore.default", null);
         assertEquals(0.02, Tuning.LIGHT_TINT_DEFAULT.get());
         assertEquals(0.15, Tuning.BRIGHT_CORE_DEFAULT.get());
+    }
+
+    @Test
+    void timeOfDayDefaultsAreWrittenAndUsedByPresets() throws IOException {
+        var settings = new AppSettings(dir.resolve("time-of-day.ini"));
+        var expected = Map.of(
+                "timeOfDay.dusk.darkness", "0.7",
+                "timeOfDay.dusk.red", "0.5",
+                "timeOfDay.dusk.green", "0.2",
+                "timeOfDay.dusk.blue", "0.5",
+                "timeOfDay.night.darkness", "1",
+                "timeOfDay.night.red", "0.01",
+                "timeOfDay.night.green", "0.02",
+                "timeOfDay.night.blue", "0.2");
+        String text = Files.readString(settings.getFile());
+        for (var entry : expected.entrySet()) {
+            assertTrue(text.lines().anyMatch(line -> line.equals(entry.getKey() + " = " + entry.getValue())),
+                    entry.getKey());
+            var info = AppSettings.editableSettings().stream()
+                    .filter(setting -> setting.key().equals(entry.getKey())).findFirst().orElseThrow();
+            assertEquals(entry.getValue(), info.defaultValue(), entry.getKey());
+            assertFalse(info.restart(), entry.getKey());
+        }
+        assertTimeOfDay(TimeOfDayPreset.DAY, 0, 0, 0, 0);
+        assertTimeOfDay(TimeOfDayPreset.DAWN, 0.5, 1, 0.45, 0.25);
+        assertTimeOfDay(TimeOfDayPreset.DUSK, 0.7, 0.5, 0.2, 0.5);
+        assertTimeOfDay(TimeOfDayPreset.NIGHT, 1, 0.01, 0.02, 0.2);
+    }
+
+    @Test
+    void savedTimeOfDayValuesStayUnchangedUntilReset() throws IOException {
+        Path file = dir.resolve("previous-time-of-day.ini");
+        Files.writeString(file, """
+                timeOfDay.dusk.darkness = 0.62
+                timeOfDay.dusk.red = 0.85
+                timeOfDay.dusk.green = 0.2
+                timeOfDay.dusk.blue = 0.32
+                timeOfDay.night.darkness = 0.86
+                timeOfDay.night.red = 0.01
+                timeOfDay.night.green = 0.02
+                timeOfDay.night.blue = 0.08
+                """);
+        var settings = new AppSettings(file);
+        assertTimeOfDay(TimeOfDayPreset.DUSK, 0.62, 0.85, 0.2, 0.32);
+        assertTimeOfDay(TimeOfDayPreset.NIGHT, 0.86, 0.01, 0.02, 0.08);
+
+        for (String preset : List.of("dusk", "night")) {
+            for (String component : List.of("darkness", "red", "green", "blue")) {
+                settings.applyEdit("timeOfDay." + preset + "." + component, null);
+            }
+        }
+        assertTimeOfDay(TimeOfDayPreset.DUSK, 0.7, 0.5, 0.2, 0.5);
+        assertTimeOfDay(TimeOfDayPreset.NIGHT, 1, 0.01, 0.02, 0.2);
+        new AppSettings(file);
+        assertTimeOfDay(TimeOfDayPreset.DUSK, 0.7, 0.5, 0.2, 0.5);
+        assertTimeOfDay(TimeOfDayPreset.NIGHT, 1, 0.01, 0.02, 0.2);
+    }
+
+    private static void assertTimeOfDay(TimeOfDayPreset preset, double darkness, double red, double green, double blue) {
+        assertEquals(darkness, preset.darkness(), 1e-9, preset + " darkness");
+        assertEquals(red, preset.red(), 1e-9, preset + " red");
+        assertEquals(green, preset.green(), 1e-9, preset + " green");
+        assertEquals(blue, preset.blue(), 1e-9, preset + " blue");
     }
 
     @Test

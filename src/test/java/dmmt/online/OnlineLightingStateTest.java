@@ -1,8 +1,11 @@
 package dmmt.online;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
 import dmmt.model.Tuning;
+import dmmt.render.PerformanceMode;
+import dmmt.service.FogService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.io.TempDir;
@@ -117,6 +120,51 @@ class OnlineLightingStateTest {
         assertEquals(1 - TimeOfDayPreset.DAY.darkness(), lighting.path("ambient").asDouble(), 1e-12);
         assertEquals("DAY", lighting.path("timeOfDay").asText());
         assertEquals(0.08, lighting.path("lightTint").asDouble(), 1e-12);
+    }
+
+    @Test
+    void exportsDefaultDuskAndNightLightingIncludingIndoorRooms() {
+        Tuning.reset();
+        PerformanceMode.setEnabled(false);
+        DmProject project = new DmProject();
+        project.getImageLayers().add(DmProject.ImageLayer.builder().width(1000).height(1000).build());
+        for (double[] wall : new double[][]{
+                {200, 200, 800, 200}, {800, 200, 800, 800},
+                {800, 800, 200, 800}, {200, 800, 200, 200}}) {
+            project.getWalls().add(DmProject.WallSegment.builder()
+                    .x1(wall[0]).y1(wall[1]).x2(wall[2]).y2(wall[3]).build());
+        }
+        new FogService().ensureMask(project);
+        OnlineStateBuilder builder = new OnlineStateBuilder(file -> null);
+        OnlineStateBuilder.Context context = new OnlineStateBuilder.Context("map", "level", "Map", null, 0, false, false);
+        AssetRegistry assets = new AssetRegistry(temp.resolve("cache"), 2048, null);
+
+        project.getLighting().setTimeOfDayPreset("DUSK");
+        var dusk = builder.build(project, context, null, assets, List.of());
+        assertEquals(0.3, dusk.path("lighting").path("ambient").asDouble(), 1e-12);
+        assertTint(dusk.path("lighting").path("tint"), 0.5, 0.2, 0.5);
+        assertTrue(dusk.path("indoor").path("lighting").asBoolean());
+        assertEquals(1, dusk.path("indoor").path("nightDarkness").asDouble(), 1e-12);
+        assertTint(dusk.path("indoor").path("night"), 0.01, 0.02, 0.2);
+
+        project.getLighting().setTimeOfDayPreset("NIGHT");
+        var night = builder.build(project, context, null, assets, List.of());
+        assertEquals(0, night.path("lighting").path("ambient").asDouble(), 1e-12);
+        assertTint(night.path("lighting").path("tint"), 0.01, 0.02, 0.2);
+        assertEquals(1, night.path("indoor").path("nightDarkness").asDouble(), 1e-12);
+        assertTint(night.path("indoor").path("night"), 0.01, 0.02, 0.2);
+
+        project.getLighting().putAmbientBrightness("NIGHT", 0.25);
+        night = builder.build(project, context, null, assets, List.of());
+        assertEquals(0.25, night.path("lighting").path("ambient").asDouble(), 1e-12);
+        assertEquals(0.75, night.path("indoor").path("nightDarkness").asDouble(), 1e-12);
+    }
+
+    private static void assertTint(JsonNode tint, double red, double green, double blue) {
+        assertEquals(3, tint.size());
+        assertEquals(red, tint.get(0).asDouble(), 1e-12);
+        assertEquals(green, tint.get(1).asDouble(), 1e-12);
+        assertEquals(blue, tint.get(2).asDouble(), 1e-12);
     }
 
     @Test

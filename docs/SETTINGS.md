@@ -1610,8 +1610,8 @@ receiving room still cast shadows. Clearance uses the map's grid scale, not fog 
 
 Each preset has four values, all **live**, range 0 to 1:
 
-- **`darkness`** – opacity of the darkness over unlit areas for the players (`0` = no darkness, `1` = black). The DM
-  sees `lighting.dmDarknessFactor` of it. The per-map ambient brightness slider scales this value.
+- **`darkness`** – opacity of the darkness over unlit areas for the players (`0` = no darkness, `1` = full preset
+  colour). The DM sees `lighting.dmDarknessFactor` of it. The per-map ambient brightness slider scales this value.
 - **`red`**, **`green`**, **`blue`** – colour of the darkness (0 = black, 1 = full colour channel). For example a dark
   blue night uses a small `blue` value and almost no `red`/`green`.
 
@@ -1621,10 +1621,12 @@ Each preset has four values, all **live**, range 0 to 1:
 | `timeOfDay.day.green` | `0` | `timeOfDay.day.blue` | `0` |
 | `timeOfDay.dawn.darkness` | `0.5` | `timeOfDay.dawn.red` | `1` |
 | `timeOfDay.dawn.green` | `0.45` | `timeOfDay.dawn.blue` | `0.25` |
-| `timeOfDay.dusk.darkness` | `0.62` | `timeOfDay.dusk.red` | `0.85` |
-| `timeOfDay.dusk.green` | `0.2` | `timeOfDay.dusk.blue` | `0.32` |
-| `timeOfDay.night.darkness` | `0.86` | `timeOfDay.night.red` | `0.01` |
-| `timeOfDay.night.green` | `0.02` | `timeOfDay.night.blue` | `0.08` |
+| `timeOfDay.dusk.darkness` | `0.7` | `timeOfDay.dusk.red` | `0.5` |
+| `timeOfDay.dusk.green` | `0.2` | `timeOfDay.dusk.blue` | `0.5` |
+| `timeOfDay.night.darkness` | `1` | `timeOfDay.night.red` | `0.01` |
+| `timeOfDay.night.green` | `0.02` | `timeOfDay.night.blue` | `0.2` |
+
+Existing saved values are kept when defaults change. Reset an entry in the Settings window to use its current default.
 
 *Keywords:* day, dawn, dusk, night, sunrise, sunset, darkness, ambient light, ambient colour, mood, atmosphere
 
