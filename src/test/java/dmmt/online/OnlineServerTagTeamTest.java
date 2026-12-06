@@ -128,8 +128,19 @@ class OnlineServerTagTeamTest extends OnlineServerTestBase {
         return "option:effect:" + team.path("participants").get(index).path("effectId").asText() + ":tag-team";
     }
 
-    private JsonNode summary() throws Exception {
-        return store.historyTail(campaign.getId(), 20).stream().filter(entry -> entry.has("tagTeam")).reduce((a, b) -> b).orElseThrow();
+    /** The Tag Team Roll event messages in the saved chat history, oldest first. */
+    private List<JsonNode> events() throws Exception {
+        return store.historyTail(campaign.getId(), 50).stream().filter(entry -> entry.has("tagTeamEvent")).toList();
+    }
+
+    /** The last saved event message of {@code kind}. */
+    private JsonNode event(String kind) throws Exception {
+        return events().stream().filter(entry -> kind.equals(entry.path("tagTeamEvent").path("kind").asText())).reduce((a, b) -> b)
+                .orElseThrow(() -> new AssertionError("No " + kind + " event"));
+    }
+
+    private static String join(String... names) {
+        return String.join(TextCatalog.sharedJoin("tagTeam.event.namesJoin"), names);
     }
 
     /** The participant effect is valid v2 automation with the Tag Team option, tag and texts. */
@@ -203,7 +214,17 @@ class OnlineServerTagTeamTest extends OnlineServerTestBase {
         String busy = TextCatalog.sharedText("tagTeam.error.busy", Map.of("name", "ally"));
         refused(409, busy, body("ally", "start", null).put("way", "standard").set("partners", MAPPER.createArrayNode().add("third")));
         refused(403, TextCatalog.sharedText("tagTeam.error.participant"), body("third", "cancel", id));
+        JsonNode started = event("start");
+        assertEquals(TextCatalog.sharedText("tagTeam.event.start", Map.of("name", "lead", "partners", "ally")), started.path("text").asText());
+        assertEquals("lead", started.path("actorId").asText());
+        assertEquals(playerId(), started.path("fromId").asText());
+        assertEquals(2, started.path("tagTeamEvent").path("hopeSpent").asInt());
+        assertEquals(id, started.path("tagTeamEvent").path("team").path("id").asText());
         ok(body("ally", "cancel", id));
+        JsonNode cancelled = event("cancel");
+        assertEquals(TextCatalog.sharedText("tagTeam.event.cancel", Map.of("name", "ally", "partners", "lead")), cancelled.path("text").asText());
+        assertEquals("ally", cancelled.path("actorId").asText());
+        assertEquals(2, cancelled.path("tagTeamEvent").path("hopeSpent").asInt(), "The refunded Hope");
         lead = savedSheet("lead");
         assertEquals(5, lead.path("hope").path("on").asInt());
         assertFalse(lead.path("usage").has("tagTeam"));
@@ -230,13 +251,17 @@ class OnlineServerTagTeamTest extends OnlineServerTestBase {
         id = start("lead", beltWay, "ally", "third");
         assertEquals(0, savedSheet("lead").path("hope").path("on").asInt(), "The belt costs 5 Hope");
         assertEquals(3, team(id).path("participants").size());
+        assertEquals(TextCatalog.sharedText("tagTeam.event.start", Map.of("name", "lead", "partners", join("ally", "third"))),
+                event("start").path("text").asText());
+        assertEquals(BELT, event("start").path("tagTeamEvent").path("team").path("way").path("name").asText());
         ok(body("third", "cancel", id));
         assertEquals(5, savedSheet("lead").path("hope").path("on").asInt());
     }
 
     /**
-     * The participants' rolls carrying their Tag Team option link to the team; a pick with Fear gives the GM 1 Fear per participant,
-     * the roll's reward is refused, and finishing posts the summary and removes the leftover effects.
+     * The participants' rolls carrying their Tag Team option link to the team; a pick with Fear gives the GM 1 Fear per participant
+     * and is posted, saved with the Fear; the roll's reward is refused, and finishing without damage posts nothing more and removes
+     * the leftover effects.
      */
     @Test
     void rollsLinkAndAPickWithFearAddsFear() throws Exception {
@@ -255,7 +280,7 @@ class OnlineServerTagTeamTest extends OnlineServerTestBase {
             assertEquals("fear", slot.path("outcome").asText());
             assertEquals(fearRoll.path("total").asInt(), slot.path("total").asInt());
             assertTrue(slot.path("success").asBoolean());
-            assertFalse(slot.path("attack").asBoolean());
+            assertFalse(slot.path("damaging").asBoolean());
             assertEquals("hope", team.path("participants").get(1).path("roll").path("outcome").asText());
             refused(409, TextCatalog.sharedText("tagTeam.error.rolled"), body("lead", "cancel", id));
             HttpResponse<String> reward = rewardHttp(login(), "lead", fearRoll);
@@ -271,15 +296,19 @@ class OnlineServerTagTeamTest extends OnlineServerTestBase {
             synchronized (server) {
                 assertEquals(2, server.session().campaign().getFear());
             }
+            JsonNode picked = event("pick");
+            assertEquals(TextCatalog.sharedText("tagTeam.event.pick", Map.of("name", "third", "chosen", "lead")), picked.path("text").asText());
+            assertEquals("third", picked.path("actorId").asText());
+            assertEquals(2, picked.path("tagTeamEvent").path("fearAdded").asInt());
+            assertEquals("lead", picked.path("tagTeamEvent").path("team").path("chosen").asText());
+            assertEquals(fearRoll.path("total").asInt(), picked.path("tagTeamEvent").path("team").path("participants").get(0).path("roll").path("total").asInt());
+            assertEquals(2, MAPPER.readTree(java.nio.file.Files.readString(temp.resolve("campaigns").resolve(campaign.getId()).resolve("campaign.json")))
+                    .path("fear").asInt(), "The Fear is saved with the pick");
             refused(409, TextCatalog.sharedText("tagTeam.error.noHope"), body("lead", "hope", id));
+            int before = events().size();
             ok(body("lead", "finish", id));
             assertTrue(teams().isEmpty());
-            JsonNode summary = summary();
-            assertEquals(TextCatalog.sharedText("tagTeam.summary.text", Map.of("names", "lead" + TextCatalog.sharedJoin("tagTeam.effect.namesJoin") + "third")),
-                    summary.path("text").asText());
-            assertEquals("lead", summary.path("actorId").asText());
-            assertFalse(summary.path("tagTeam").path("ended").asBoolean());
-            assertTrue(summary.path("tagTeam").path("hopeGained").isEmpty());
+            assertEquals(before, events().size(), "A finish without damage posts nothing");
             assertNull(effect(savedSheet("lead"), TagTeamRules.effectId(id, 0)), "Finishing removes the leftover effects");
         } finally {
             ws.sendClose(WebSocket.NORMAL_CLOSURE, "done").join();
@@ -288,7 +317,7 @@ class OnlineServerTagTeamTest extends OnlineServerTestBase {
 
     /**
      * A critical attack: a participant claims Hope and clears Stress; finishing waits for the attacker's damage, which links with
-     * its type; then the unclaimed Hope is gained and the summary carries the damage total.
+     * its type; then the unclaimed Hope is gained and the damage is posted with the total, the type and the Hope the finish granted.
      */
     @Test
     void aCriticalAttackClaimsHopeAndSumsTheDamage() throws Exception {
@@ -300,7 +329,8 @@ class OnlineServerTagTeamTest extends OnlineServerTestBase {
         try {
             roll(ws, inbox, "lead", "action,attack," + tag(team, 0), (hope, fear) -> hope == fear ? 1 : 0);
             roll(ws, inbox, "ally", "action," + tag(team, 1), (hope, fear) -> 1);
-            assertTrue(team(id).path("participants").get(0).path("roll").path("attack").asBoolean());
+            assertTrue(team(id).path("participants").get(0).path("roll").path("damaging").asBoolean(), "An attack deals damage");
+            assertFalse(team(id).path("participants").get(1).path("roll").path("damaging").asBoolean());
             assertEquals("crit", team(id).path("participants").get(0).path("roll").path("outcome").asText());
             ok(body("ally", "pick", id).put("pick", "lead"));
             assertFalse(team(id).has("fearAdded"));
@@ -319,12 +349,18 @@ class OnlineServerTagTeamTest extends OnlineServerTestBase {
             ok(body("ally", "damageType", id).put("damageType", "physical"));
             assertEquals("physical", team(id).path("damageType").asText());
             int leadHope = savedSheet("lead").path("hope").path("on").asInt();
-            ok(body("lead", "finish", id));
+            ok(body("ally", "finish", id));
             assertEquals(leadHope + 1, savedSheet("lead").path("hope").path("on").asInt(), "Finishing gains the unclaimed Hope");
-            JsonNode record = summary().path("tagTeam");
-            assertEquals(List.of("lead", "ally"), List.of(record.path("hopeGained").get(0).asText(), record.path("hopeGained").get(1).asText()));
+            JsonNode posted = event("damage");
+            JsonNode record = posted.path("tagTeamEvent");
+            assertEquals("ally", posted.path("actorId").asText());
+            assertEquals(TextCatalog.sharedText("tagTeam.event.damage", Map.of("names", "lead", "total", damage.path("total").asInt(),
+                    "type", TextCatalog.sharedText("tagTeam.event.type.physical"))), posted.path("text").asText());
+            assertEquals(1, record.path("hopeGained").size(), "Only the Hope the finish granted");
+            assertEquals("lead", record.path("hopeGained").get(0).asText());
             assertEquals(damage.path("total").asInt(), record.path("damageTotal").asInt());
             assertEquals("physical", record.path("damageType").asText());
+            assertEquals(damage.path("total").asInt(), record.path("team").path("participants").get(0).path("damage").path("total").asInt());
         } finally {
             ws.sendClose(WebSocket.NORMAL_CLOSURE, "done").join();
         }
@@ -367,7 +403,10 @@ class OnlineServerTagTeamTest extends OnlineServerTestBase {
         ok(body("third", "end", id));
         assertTrue(teams().isEmpty());
         assertEquals(2, savedSheet("lead").path("hope").path("on").asInt(), "End refunds nothing");
-        assertTrue(summary().path("tagTeam").path("ended").asBoolean());
+        JsonNode ended = event("end");
+        assertEquals(TextCatalog.sharedText("tagTeam.event.end", Map.of("name", "third")), ended.path("text").asText());
+        assertEquals("third", ended.path("actorId").asText());
+        assertEquals(id, ended.path("tagTeamEvent").path("team").path("id").asText());
         assertTrue(savedSheet("lead").path("effects").isEmpty());
 
         id = start("ally", "standard", "lead");
@@ -376,6 +415,85 @@ class OnlineServerTagTeamTest extends OnlineServerTestBase {
         assertTrue(teams().isEmpty(), "A new session clears the teams");
         assertNull(effect(savedSheet("ally"), TagTeamRules.effectId(id, 0)), "Its effects end with the scene");
         assertFalse(savedSheet("ally").path("usage").has("tagTeam"), "A new session refreshes the session use");
+    }
+
+    /** Puts the test spell (an after-roll rule with requestDamage) on lead's loadout. */
+    private void leadSpell() throws Exception {
+        ObjectNode lead = (ObjectNode) savedSheet("lead");
+        lead.withArray("loadout").add(((ObjectNode) TestCatalogs.entry("domain-cards", "test-tag-team-spell").deepCopy()).put("instanceId", "lead-spell"));
+        store.saveSheet(campaign.getId(), "lead", lead.toString());
+    }
+
+    /**
+     * A Spellcast roll of a card whose after-roll rule requests damage deals damage: after the pick only that participant's damage
+     * is awaited, its spell damage roll (tags damage, magicdamage, spelldamage) links as magic damage, and the finish posts it.
+     */
+    @Test
+    void aSpellWithAnAfterRollDamageRuleIsDamaging() throws Exception {
+        party();
+        leadSpell();
+        String id = start("lead", "standard", "ally");
+        JsonNode team = team(id);
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(login(), inbox);
+        try {
+            roll(ws, inbox, "lead", "action,spellcast,trait:Knowledge,card:Test Tag Team Spell," + tag(team, 0), (hope, fear) -> hope > fear ? 1 : 0);
+            roll(ws, inbox, "ally", "action,spellcast,card:Test Tag Team Card," + tag(team, 1), (hope, fear) -> fear > hope ? 1 : 0);
+            team = team(id);
+            assertTrue(team.path("participants").get(0).path("roll").path("damaging").asBoolean(), "The spell's after-roll rule requests damage");
+            assertFalse(team.path("participants").get(1).path("roll").path("damaging").asBoolean(), "A card without a damage rule");
+            ws.sendText("{\"type\":\"roll\",\"expression\":\"1d8+2\",\"source\":\"damage,magicdamage,spelldamage\",\"actorId\":\"lead\"}", true).join();
+            inbox.next("roll");
+            assertFalse(team(id).path("participants").get(0).has("damage"), "Damage before the pick is not linked");
+            refused(409, TextCatalog.sharedText("tagTeam.error.notPicked"), body("lead", "skipDamage", id));
+            ok(body("lead", "pick", id).put("pick", "lead"));
+            refused(409, TextCatalog.sharedText("tagTeam.error.skipDamage"), body("ally", "skipDamage", id));
+            refused(409, TextCatalog.sharedText("tagTeam.error.damage"), body("lead", "finish", id));
+            ws.sendText("{\"type\":\"roll\",\"expression\":\"1d8+2\",\"source\":\"damage,spelldamage\",\"actorId\":\"ally\"}", true).join();
+            inbox.next("roll");
+            assertFalse(team(id).path("participants").get(1).has("damage"), "A participant whose roll deals no damage links none");
+            ws.sendText("{\"type\":\"roll\",\"expression\":\"1d8+2\",\"source\":\"damage,magicdamage,spelldamage\",\"actorId\":\"lead\"}", true).join();
+            JsonNode damage = inbox.next("roll");
+            team = team(id);
+            assertEquals(damage.path("total").asInt(), team.path("participants").get(0).path("damage").path("total").asInt());
+            assertEquals("magic", team.path("participants").get(0).path("damage").path("type").asText());
+            assertEquals("magic", team.path("damageType").asText());
+            refused(409, TextCatalog.sharedText("tagTeam.error.skipDamage"), body("lead", "skipDamage", id));
+            ok(body("lead", "finish", id));
+            JsonNode record = event("damage").path("tagTeamEvent");
+            assertEquals(damage.path("total").asInt(), record.path("damageTotal").asInt());
+            assertEquals("magic", record.path("damageType").asText());
+            assertEquals(2, record.path("hopeGained").size());
+        } finally {
+            ws.sendClose(WebSocket.NORMAL_CLOSURE, "done").join();
+        }
+    }
+
+    /** A damaging participant may skip their damage: the team is then ready, a later damage roll does not link, and nothing is posted. */
+    @Test
+    void skippingTheDamageFinishesWithoutADamageMessage() throws Exception {
+        party();
+        String id = start("lead", "standard", "third");
+        JsonNode team = team(id);
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(login(), inbox);
+        try {
+            roll(ws, inbox, "lead", "action,attack," + tag(team, 0), (hope, fear) -> hope > fear ? 1 : 0);
+            roll(ws, inbox, "third", "action," + tag(team, 1), (hope, fear) -> 1);
+            ok(body("third", "pick", id).put("pick", "lead"));
+            refused(409, TextCatalog.sharedText("tagTeam.error.damage"), body("lead", "finish", id));
+            ok(body("lead", "skipDamage", id));
+            assertTrue(team(id).path("participants").get(0).path("damageSkipped").asBoolean());
+            ws.sendText("{\"type\":\"roll\",\"expression\":\"1d8\",\"source\":\"damage\",\"actorId\":\"lead\"}", true).join();
+            inbox.next("roll");
+            assertFalse(team(id).path("participants").get(0).has("damage"), "A skipped damage does not link a later damage roll");
+            int before = events().size();
+            ok(body("lead", "finish", id));
+            assertTrue(teams().isEmpty());
+            assertEquals(before, events().size(), "No damage was linked, so the finish posts nothing");
+        } finally {
+            ws.sendClose(WebSocket.NORMAL_CLOSURE, "done").join();
+        }
     }
 
     private static void assertNull(Object value, String message) {

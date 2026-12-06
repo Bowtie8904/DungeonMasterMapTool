@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.PassiveStatFold;
+import dmmt.online.automation.SourceAutomation;
 import dmmt.online.text.TextCatalog;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -21,9 +22,10 @@ import java.util.logging.Level;
 
 /**
  * Tag Team Rolls: the options of a character ({@code GET /api/tag-team/options}), the team actions ({@code POST /api/tag-team}:
- * start, cancel, pick, hope, damageType, finish, end), the linking of the participants' posted rolls and damage rolls, and the end of
- * every team with the scene. The open teams are campaign state ({@link Campaign#getTagTeams}), saved with an action's sheet changes
- * in one store transaction and published as the map state key {@code tagTeams}.
+ * start, cancel, pick, hope, damageType, skipDamage, finish, end), the linking of the participants' posted rolls and damage rolls, and
+ * the end of every team with the scene. The open teams are campaign state ({@link Campaign#getTagTeams}), saved with an action's sheet
+ * changes and its chat messages ({@link TagTeamEvents}) in one store transaction, published as the map state key {@code tagTeams} and
+ * reported to the DM's window ({@code Host.tagTeamsChanged}).
  *
  * <p>Locking: every operation holds the shared lock.
  */
@@ -111,12 +113,13 @@ final class TagTeamService extends SessionService {
         ObjectNode self = TagTeamRules.participant(team, actor.getId());
         if (self == null) throw new Refusal(403, TextCatalog.sharedText("tagTeam.error.participant"));
         switch (action) {
-            case "cancel" -> cancel(team);
+            case "cancel" -> cancel(actor, team);
             case "pick" -> pick(actor, team, request.path("pick").asText(""));
             case "hope" -> claimHope(team, self);
             case "damageType" -> damageType(team, request.path("damageType").asText(""));
-            case "finish" -> finish(team);
-            case "end" -> end(team);
+            case "skipDamage" -> skipDamage(team, self);
+            case "finish" -> finish(actor, team);
+            case "end" -> end(actor, team);
             default -> throw new Refusal(400, TextCatalog.sharedText("tagTeam.error.action"));
         }
     }
@@ -268,7 +271,8 @@ final class TagTeamService extends SessionService {
             usage.put("used", usage.path("used").asInt(0) + 1).put("per", "session");
         }
         if (!way.standard()) changeCounter(sheet, way.sourceKey(), way.kind(), way.name(), way.counter(), way.per(), 1);
-        commit(sheets, List.of(), null, withTeam(newTeam(actor, way, cost, partners, sheets)));
+        ObjectNode team = newTeam(actor, way, cost, partners, sheets);
+        commit(sheets, List.of(message(TagTeamEvents.start(team))), null, withTeam(team));
     }
 
     /** The partners a start names: distinct other active player characters, as many as the way takes, none in a team. */
@@ -330,8 +334,11 @@ final class TagTeamService extends SessionService {
         else counters.putObject(counter).put("used", used).put("per", per);
     }
 
-    /** Cancel (no roll yet): the initiator's Hope, session use and way counter come back, the effects end, the team is deleted. */
-    private void cancel(ObjectNode team) throws IOException {
+    /**
+     * Cancel (no roll yet): the initiator's Hope, session use and way counter come back, the effects end, the team is deleted and
+     * the cancel is posted.
+     */
+    private void cancel(Campaign.Actor actor, ObjectNode team) throws IOException {
         if (TagTeamRules.anyRolled(team)) throw new Refusal(409, TextCatalog.sharedText("tagTeam.error.rolled"));
         Map<String, ObjectNode> sheets = participantSheets(team);
         Map<String, String> before = texts(sheets);
@@ -347,7 +354,7 @@ final class TagTeamService extends SessionService {
             refundWay(initiator, team.path("way").path("id").asText(""));
         }
         removeEffects(team, sheets);
-        commit(changedOnly(sheets, before), List.of(), null, withoutTeam(team));
+        commit(changedOnly(sheets, before), List.of(message(TagTeamEvents.cancel(team, actor.getId()))), null, withoutTeam(team));
     }
 
     /** Gives back the use of a way's counter (the marker at the way's step path in its source row). */
@@ -398,7 +405,10 @@ final class TagTeamService extends SessionService {
 
     // ---- pick, Hope, damage type, finish and end ----
 
-    /** Picks the roll that applies to everyone; with Fear the GM gains 1 Fear per participant. */
+    /**
+     * Picks the roll that applies to everyone; with Fear the GM gains 1 Fear per participant. The pick's chat message is saved with
+     * the Fear and the team in one store transaction.
+     */
     private void pick(Campaign.Actor actor, ObjectNode team, String pick) throws IOException {
         if (!TagTeamRules.allRolled(team)) throw new Refusal(409, TextCatalog.sharedText("tagTeam.error.notRolled"));
         if (team.has("chosen")) throw new Refusal(409, TextCatalog.sharedText("tagTeam.error.picked"));
@@ -413,7 +423,7 @@ final class TagTeamService extends SessionService {
             fear = Math.min(Campaign.MAX_FEAR, before + team.path("participants").size());
             team.put("fearAdded", fear - before);
         }
-        commit(Map.of(), List.of(), fear, withTeam(team));
+        commit(Map.of(), List.of(message(TagTeamEvents.pick(team, actor.getId()))), fear, withTeam(team));
     }
 
     /** A participant gains their Hope of a Hope or critical result (a critical also clears 1 Stress). */
@@ -443,51 +453,57 @@ final class TagTeamService extends SessionService {
         commit(Map.of(), List.of(), null, withTeam(team));
     }
 
-    /** Finishes a picked team: every unclaimed Hope is gained, the leftover effects end and the summary is posted. */
-    private void finish(ObjectNode team) throws IOException {
+    /** A damaging participant of a picked team skips their damage roll (it counts as ready without damage). */
+    private void skipDamage(ObjectNode team, ObjectNode self) throws IOException {
+        if (!team.has("chosen")) throw new Refusal(409, TextCatalog.sharedText("tagTeam.error.notPicked"));
+        if (!TagTeamRules.damaging(self) || self.has("damage") || self.path("damageSkipped").asBoolean())
+            throw new Refusal(409, TextCatalog.sharedText("tagTeam.error.skipDamage"));
+        self.put("damageSkipped", true);
+        commit(Map.of(), List.of(), null, withTeam(team));
+    }
+
+    /**
+     * Finishes a picked team: every unclaimed Hope is gained, the leftover effects end and, when damage was linked, the damage is
+     * posted (with the Hope the finish granted); a finish without damage posts nothing.
+     */
+    private void finish(Campaign.Actor actor, ObjectNode team) throws IOException {
         if (!team.has("chosen")) throw new Refusal(409, TextCatalog.sharedText("tagTeam.error.notPicked"));
         if (TagTeamRules.needsDamage(team) && !TagTeamRules.damageReady(team))
             throw new Refusal(409, TextCatalog.sharedText("tagTeam.error.damage"));
         Map<String, ObjectNode> sheets = participantSheets(team);
         Map<String, String> before = texts(sheets);
+        List<String> granted = new ArrayList<>();
         if (TagTeamRules.givesHope(team)) {
             for (JsonNode participant : team.path("participants")) {
                 ObjectNode sheet = sheets.get(participant.path("actorId").asText());
                 if (participant.path("hopeClaimed").asBoolean() || sheet == null) continue;
                 reward(team, sheet);
                 ((ObjectNode) participant).put("hopeClaimed", true);
+                granted.add(participant.path("actorId").asText());
             }
         }
         removeEffects(team, sheets);
-        commit(changedOnly(sheets, before), List.of(summary(team, false)), null, withoutTeam(team));
+        List<ObjectNode> messages = TagTeamRules.anyDamage(team) ? List.of(message(TagTeamEvents.damage(team, actor.getId(), granted))) : List.of();
+        commit(changedOnly(sheets, before), messages, null, withoutTeam(team));
     }
 
-    /** Ends a team after a roll without a refund: the leftover effects end and the summary is posted as ended. */
-    private void end(ObjectNode team) throws IOException {
+    /** Ends a team after a roll without a refund: the leftover effects end and the end is posted. */
+    private void end(Campaign.Actor actor, ObjectNode team) throws IOException {
         if (!TagTeamRules.anyRolled(team)) throw new Refusal(409, TextCatalog.sharedText("tagTeam.error.noRoll"));
         Map<String, ObjectNode> sheets = participantSheets(team);
         Map<String, String> before = texts(sheets);
         removeEffects(team, sheets);
-        commit(changedOnly(sheets, before), List.of(summary(team, true)), null, withoutTeam(team));
+        commit(changedOnly(sheets, before), List.of(message(TagTeamEvents.end(team, actor.getId()))), null, withoutTeam(team));
     }
 
-    /** The summary chat message of a closed team, from its initiator: the final team with how it closed. */
-    private ObjectNode summary(ObjectNode team, boolean ended) {
-        List<String> names = new ArrayList<>();
-        for (JsonNode participant : team.path("participants")) names.add(participant.path("name").asText());
-        Campaign.Actor initiator = campaign().actor(team.path("initiatorId").asText());
-        String ownerId = initiator != null ? initiator.getOwnerId() : null;
-        String name = initiator != null ? initiator.getName() : names.getFirst();
-        ObjectNode message = chat().chatMessage(ownerId, name, null, TextCatalog.sharedText("tagTeam.summary.text",
-                Map.of("names", String.join(TextCatalog.sharedJoin("tagTeam.effect.namesJoin"), names))));
-        message.put("actorId", team.path("initiatorId").asText());
-        ObjectNode record = team.deepCopy().put("ended", ended);
-        ArrayNode gained = record.putArray("hopeGained");
-        if (TagTeamRules.givesHope(team))
-            for (JsonNode participant : team.path("participants"))
-                if (participant.path("hopeClaimed").asBoolean()) gained.add(participant.path("actorId").asText());
-        if (TagTeamRules.needsDamage(team) || TagTeamRules.damageTotal(team) > 0) record.put("damageTotal", TagTeamRules.damageTotal(team));
-        message.set("tagTeam", record);
+    /** The chat message of a team event: from the acting character's owner, with the character and the event's record. */
+    private ObjectNode message(TagTeamEvents.Event event) {
+        Campaign.Actor actor = campaign().actor(event.actorId());
+        String ownerId = actor != null ? actor.getOwnerId() : null;
+        String name = actor != null ? actor.getName() : TagTeamEvents.name(event.record().path("team"), event.actorId());
+        ObjectNode message = chat().chatMessage(ownerId, name, null, event.text());
+        message.put("actorId", event.actorId());
+        message.set("tagTeamEvent", event.record());
         return message;
     }
 
@@ -495,8 +511,8 @@ final class TagTeamService extends SessionService {
 
     /**
      * Links a just posted roll of {@code playerId}'s character: a Duality action roll with a participant's Tag Team option fills
-     * that participant's empty roll slot, and a damage roll of an attacker whose team needs damage fills their damage. Runs after
-     * the roll was posted; a failure to save is logged (the roll stands).
+     * that participant's empty roll slot, and a damage roll of a damaging participant whose picked team needs damage fills their
+     * damage (unless they skipped it). Runs after the roll was posted; a failure to save is logged (the roll stands).
      */
     void afterRoll(String playerId, ObjectNode roll) {
         synchronized (lock) {
@@ -513,10 +529,10 @@ final class TagTeamService extends SessionService {
                 if (participant == null) continue;
                 if (effectId != null && effectId.equals(participant.path("effectId").asText()) && "duality".equals(roll.path("kind").asText())
                         && !tags.contains("reaction") && !tags.contains("damage") && !participant.has("roll") && !team.has("chosen")) {
-                    participant.set("roll", TagTeamRules.rollSlot(roll));
+                    participant.set("roll", TagTeamRules.rollSlot(roll, damaging(roller, roll)));
                     changed = true;
-                } else if (tags.contains("damage") && TagTeamRules.needsDamage(team) && participant.path("roll").path("attack").asBoolean()
-                        && !participant.has("damage")) {
+                } else if (tags.contains("damage") && TagTeamRules.needsDamage(team) && TagTeamRules.damaging(participant)
+                        && !participant.has("damage") && !participant.path("damageSkipped").asBoolean()) {
                     ObjectNode damage = TagTeamRules.damageSlot(roll);
                     participant.set("damage", damage);
                     if (!team.has("damageType")) team.put("damageType", damage.path("type").asText());
@@ -527,7 +543,38 @@ final class TagTeamService extends SessionService {
         }
     }
 
-    /** A roll update of a linked roll before the pick refreshes its participant's slot. */
+    /**
+     * Whether a Tag Team roll deals damage on a success: an attack, or a roll naming a source of the roller (its source tags or roll
+     * source, {@link TagTeamRules#sourceKeys}) whose v2 automation, or a spell of that card, has an after-roll rule reacting to the roll
+     * with a {@code requestDamage} step. A source the host cannot read counts as not damaging.
+     */
+    private boolean damaging(Campaign.Actor roller, JsonNode roll) {
+        if (TagTeamRules.tags(roll).contains("attack")) return true;
+        ObjectNode sheet;
+        try {
+            sheet = sheets().storedSheet(roller.getId());
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
+        for (String key : TagTeamRules.sourceKeys(roll)) {
+            try {
+                JsonNode source = sheets().featureSource(sheet, key);
+                if (requestsDamage(key, source, roll)) return true;
+                if (key.startsWith("card:")) for (JsonNode spell : source.path("spells"))
+                    if (requestsDamage(key + "/" + spell.path("name").asText(), spell, roll)) return true;
+            } catch (RuntimeException e) {
+                // A source the roller does not hold (or an unreadable catalog): not damaging.
+            }
+        }
+        return false;
+    }
+
+    private boolean requestsDamage(String key, JsonNode source, JsonNode roll) {
+        SourceAutomation automation = sheets().sourceAutomation(key, source.path("name").asText(""), source.path("automation"));
+        return automation.isV2() && TagTeamRules.requestsDamageAfter(automation.raw(), roll);
+    }
+
+    /** A roll update of a linked roll before the pick refreshes its participant's slot (it stays damaging or not). */
     void rollUpdated(ObjectNode roll) {
         synchronized (lock) {
             Campaign c = campaign();
@@ -539,7 +586,7 @@ final class TagTeamService extends SessionService {
                 for (JsonNode participant : team.path("participants")) {
                     JsonNode slot = participant.path("roll");
                     if (slot.path("id").asLong(-1) != roll.path("id").asLong() || slot.path("ts").asLong(-1) != roll.path("ts").asLong()) continue;
-                    ObjectNode refreshed = TagTeamRules.rollSlot(roll);
+                    ObjectNode refreshed = TagTeamRules.rollSlot(roll, slot.path("damaging").asBoolean());
                     if (!refreshed.equals(slot)) {
                         ((ObjectNode) participant).set("roll", refreshed);
                         changed = true;
@@ -623,6 +670,7 @@ final class TagTeamService extends SessionService {
             if (fear != null) snapshot.put("fear", fear);
         });
         if (fear != null) host.campaignChanged(c);
+        host.tagTeamsChanged(published.deepCopy());
         for (ObjectNode message : messages) chat().deliver(message, null, false);
     }
 }

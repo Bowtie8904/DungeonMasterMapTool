@@ -5,12 +5,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.RuleTexts;
+import dmmt.online.automation.SourceAutomation;
 import dmmt.online.text.TextCatalog;
 import dmmt.service.JsonMappers;
 
 import java.security.SecureRandom;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,6 +31,8 @@ final class TagTeamRules {
     static final String STANDARD = "standard";
     static final int STANDARD_HOPE = 3;
     private static final Pattern ROLL_TAG = Pattern.compile("^option:effect:(tagteam-[a-z0-9]+-\\d+):tag-team$");
+    /** The roll tags that name a source of the roller by its usage key. */
+    private static final List<String> SOURCE_PREFIXES = List.of("feat:", "card:", "item:", "weapon:", "armor:");
     private static final String ID_CHARACTERS = "abcdefghijklmnopqrstuvwxyz0123456789";
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -92,9 +97,10 @@ final class TagTeamRules {
 
     /**
      * A participant's roll slot from their posted Duality roll: a critical when the dice match, else the roll's outcome (an edit
-     * may override it) or the higher die; success against the difficulty when the roll has one (a critical always succeeds).
+     * may override it) or the higher die; success against the difficulty when the roll has one (a critical always succeeds);
+     * {@code damaging} when the roll deals damage on a success (an attack, or a source whose after-roll rule requests damage).
      */
-    static ObjectNode rollSlot(JsonNode roll) {
+    static ObjectNode rollSlot(JsonNode roll, boolean damaging) {
         int hope = roll.path("rolls").path(0).asInt(), fear = roll.path("rolls").path(1).asInt();
         String outcome = hope == fear ? "crit" : roll.path("outcome").asText(hope > fear ? "hope" : "fear");
         if (!"hope".equals(outcome) && !"fear".equals(outcome) && !"crit".equals(outcome)) outcome = hope > fear ? "hope" : "fear";
@@ -105,11 +111,51 @@ final class TagTeamRules {
             slot.put("difficulty", roll.path("difficulty").asInt());
             slot.put("success", "crit".equals(outcome) || roll.path("total").asInt() >= roll.path("difficulty").asInt());
         }
-        slot.put("attack", tags(roll).contains("attack"));
+        slot.put("damaging", damaging);
         return slot;
     }
 
-    /** An attacker's damage slot from their posted damage roll (magic iff tagged {@code magicdamage}). */
+    /**
+     * The source keys a roll names (its {@code feat:}, {@code card:}, {@code item:}, {@code weapon:} and {@code armor:} tags and the
+     * key of a {@code featureAction:<key>:<action>} tag), then the keys its roll source's name would have.
+     */
+    static Set<String> sourceKeys(JsonNode roll) {
+        Set<String> keys = new LinkedHashSet<>();
+        for (String tag : tags(roll)) {
+            if (tag.startsWith("featureAction:") && tag.lastIndexOf(':') > "featureAction:".length())
+                keys.add(tag.substring("featureAction:".length(), tag.lastIndexOf(':')));
+            else for (String prefix : SOURCE_PREFIXES) if (tag.startsWith(prefix) && tag.length() > prefix.length()) keys.add(tag);
+        }
+        String name = roll.path("rollSource").path("name").asText("");
+        if (!name.isBlank()) for (String prefix : List.of("card:", "feat:", "item:")) keys.add(prefix + name);
+        return keys;
+    }
+
+    /**
+     * Whether a v2 automation has an after-roll rule for the roller's own roll that reacts to {@code roll} (its {@code on}, as the
+     * host matches it for a posted roll) with a {@code requestDamage} step anywhere in its steps.
+     */
+    static boolean requestsDamageAfter(JsonNode automation, JsonNode roll) {
+        for (JsonNode rule : automation.path("rules")) {
+            JsonNode trigger = rule.path("trigger");
+            if (!"roll".equals(trigger.path("type").asText()) || !"after".equals(trigger.path("phase").asText())) continue;
+            String audience = trigger.path("audience").asText("self");
+            if ("ally".equals(audience) || "otherPlayer".equals(audience)) continue;
+            if (BatchPostedRollOps.rollOn(trigger.path("on").asText(""), roll) && requestsDamage(rule.path("steps"))) return true;
+        }
+        return false;
+    }
+
+    private static boolean requestsDamage(JsonNode steps) {
+        if (!steps.isArray()) return false;
+        for (JsonNode step : steps) {
+            if ("requestDamage".equals(step.path("type").asText())) return true;
+            for (JsonNode nested : SourceAutomation.nestedSteps(step)) if (requestsDamage(nested)) return true;
+        }
+        return false;
+    }
+
+    /** A damaging participant's damage slot from their posted damage roll (magic iff tagged {@code magicdamage}). */
     static ObjectNode damageSlot(JsonNode roll) {
         return MAPPER.createObjectNode().put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong())
                 .put("total", roll.path("total").asInt()).put("type", tags(roll).contains("magicdamage") ? "magic" : "physical");
@@ -132,21 +178,35 @@ final class TagTeamRules {
         return true;
     }
 
-    /** A roll was picked, it did not fail, and a participant attacked: the attackers roll damage before the team finishes. */
+    /** Whether a participant's roll deals damage on a success. */
+    static boolean damaging(JsonNode participant) {
+        return participant.path("roll").path("damaging").asBoolean();
+    }
+
+    /**
+     * A roll was picked, it did not fail, and a participant's roll deals damage: the damaging participants roll damage (or skip it)
+     * before the team finishes.
+     */
     static boolean needsDamage(JsonNode team) {
         if (!team.has("chosen") || team.path("success").isBoolean() && !team.path("success").asBoolean()) return false;
-        for (JsonNode participant : team.path("participants")) if (participant.path("roll").path("attack").asBoolean()) return true;
+        for (JsonNode participant : team.path("participants")) if (damaging(participant)) return true;
         return false;
     }
 
-    /** Every attacker linked a damage roll. */
+    /** Every damaging participant linked a damage roll or skipped their damage. */
     static boolean damageReady(JsonNode team) {
         for (JsonNode participant : team.path("participants"))
-            if (participant.path("roll").path("attack").asBoolean() && !participant.has("damage")) return false;
+            if (damaging(participant) && !participant.has("damage") && !participant.path("damageSkipped").asBoolean()) return false;
         return true;
     }
 
-    /** The summed damage of the attackers' linked damage rolls. */
+    /** Whether any participant linked a damage roll. */
+    static boolean anyDamage(JsonNode team) {
+        for (JsonNode participant : team.path("participants")) if (participant.has("damage")) return true;
+        return false;
+    }
+
+    /** The summed damage of the damaging participants' linked damage rolls. */
     static int damageTotal(JsonNode team) {
         int total = 0;
         for (JsonNode participant : team.path("participants")) total += participant.path("damage").path("total").asInt();

@@ -70,6 +70,7 @@ import dmmt.ui.ConnectedPlayersOverlay;
 import dmmt.ui.CountdownOverlay;
 import dmmt.ui.DmChatView;
 import dmmt.ui.FearOverlay;
+import dmmt.ui.TagTeamOverlay;
 import dmmt.ui.HandoutsPanel;
 import dmmt.ui.LinkOpener;
 import dmmt.ui.OnlinePlayPanel;
@@ -149,6 +150,7 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     FearOverlay fearOverlay;
     ConnectedPlayersOverlay connectedPlayersOverlay;
     CountdownOverlay countdownOverlay;
+    TagTeamOverlay tagTeamOverlay;
     /** The DM chat: the browser chat page in a WebView. */
     DmChatView chatView;
     Runnable flyoutRelayout;
@@ -303,14 +305,18 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         return center;
     }
 
-    /** The paused-online-play and unlocked-image-layer banners, which take no space while hidden. */
+    /**
+     * The paused-online-play and unlocked-image-layer banners, which take no space while hidden, and below them the live Tag Team
+     * Roll window of online play.
+     */
     private VBox createTopBanners() {
         HBox imageUnlockBanner = imageLayers.createImageUnlockBanner();
         onlinePausedBanner = onlinePlay.createOnlinePausedBanner();
         for (Region banner : List.of(onlinePausedBanner, imageUnlockBanner)) {
             banner.managedProperty().bind(banner.visibleProperty());
         }
-        VBox topBanners = new VBox(6, onlinePausedBanner, imageUnlockBanner);
+        tagTeamOverlay = new TagTeamOverlay();
+        VBox topBanners = new VBox(6, onlinePausedBanner, imageUnlockBanner, tagTeamOverlay);
         topBanners.setAlignment(Pos.TOP_CENTER);
         topBanners.setPickOnBounds(false);
         topBanners.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);

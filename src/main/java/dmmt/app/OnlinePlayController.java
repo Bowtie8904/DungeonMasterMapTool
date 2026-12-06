@@ -36,12 +36,15 @@ import dmmt.online.ShippedCatalogs;
 import dmmt.ui.CompendiumWindow;
 import dmmt.ui.OnlineDialogs;
 import dmmt.ui.OnlinePlayPanel;
+import dmmt.ui.TagTeamPanelModel;
+import dmmt.service.JsonMappers;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
  * Online play from the DM's side: starting the online play panel and its session, the DM chat (docked or popped
- * out), character sheet windows, actor token resources, the paused banner and the fear and countdown overlays.
+ * out), character sheet windows, actor token resources, the paused banner and the fear, countdown and Tag Team Roll overlays.
  * <p>Runs on the JavaFX application thread; session callbacks arrive through {@code Platform.runLater}.
  */
 final class OnlinePlayController {
@@ -209,6 +212,17 @@ final class OnlinePlayController {
         boolean hosted = app.onlineController != null && app.onlineController.running() && app.onlineController.campaign() != null;
         app.fearOverlay.setHosted(hosted);
         if (hosted) app.fearOverlay.setFear(app.onlineController.fear());
+    }
+
+    /**
+     * Shows the running Tag Team Rolls while a campaign is hosted: {@code teams} as the host reported them, or null to read the
+     * campaign's (hosting started or stopped).
+     */
+    void updateTagTeamOverlay(JsonNode teams) {
+        if (app.tagTeamOverlay == null) return;
+        boolean hosted = app.onlineController != null && app.onlineController.running() && app.onlineController.campaign() != null;
+        JsonNode shown = !hosted ? null : teams != null ? teams : JsonMappers.MAPPER.valueToTree(app.onlineController.campaign().getTagTeams());
+        app.tagTeamOverlay.setTeams(TagTeamPanelModel.teams(shown));
     }
 
     void updateCountdownOverlay() {
@@ -397,10 +411,12 @@ final class OnlinePlayController {
             if (app.onlinePanel != null) app.onlinePanel.refresh();
             updateOnlinePausedBanner();
             updateFearOverlay();
+            updateTagTeamOverlay(null);
             app.controls.applySectionVisibility();
             app.onlineMaps.updateOnlineMapControls();
             if (app.mapBrowser != null) app.mapBrowser.updateCurrentMap();
         }
+        @Override public void tagTeamsChanged(JsonNode teams) { updateTagTeamOverlay(teams); }
         @Override public void actorLightSettingsChanged(String campaignId, String actorId,
                                                        Campaign.ActorLightSettings settings) {
             if (app.onlinePanel != null) app.onlinePanel.actorLightSettingsChanged(campaignId, actorId, settings);

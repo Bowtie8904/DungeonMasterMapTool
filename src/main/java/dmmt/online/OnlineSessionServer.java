@@ -114,6 +114,9 @@ public final class OnlineSessionServer {
         /** The stock of transfer offers made by this actor may have changed; may run on a server thread. */
         default void cardStockChanged(String actorId) { }
         default void actorSheetChanged(String actorId) { }
+
+        /** The open Tag Team Rolls changed ({@code teams}: a copy in their wire shape); may run on a server thread. */
+        default void tagTeamsChanged(JsonNode teams) { }
     }
 
     private final ServerContext session;
