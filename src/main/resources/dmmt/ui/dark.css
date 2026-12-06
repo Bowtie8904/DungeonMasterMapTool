@@ -1613,6 +1613,117 @@
     -fx-icon-color: #b79cf0;
 }
 
+/* DM-side live Tag Team Roll window, top centre of the map while a campaign is hosted (read-only). */
+.tag-team-panel {
+    -fx-background-color: rgba(23, 27, 33, 0.92);
+    -fx-border-color: #2a313b;
+    -fx-border-radius: 10;
+    -fx-background-radius: 10;
+    -fx-padding: 9 11 10 11;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.6), 10, 0, 0, 3);
+}
+.tag-team-head {
+    -fx-text-fill: -dm-text;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.tag-team-slot {
+    -fx-background-color: rgba(255, 255, 255, 0.03);
+    -fx-border-color: rgba(255, 255, 255, 0.14);
+    -fx-border-radius: 7;
+    -fx-background-radius: 7;
+    -fx-padding: 6 9;
+}
+.tag-team-slot.picked {
+    -fx-background-color: rgba(79, 195, 247, 0.10);
+    -fx-border-color: #4fc3f7;
+}
+.tag-team-slot.unused {
+    -fx-opacity: 0.5;
+}
+.tag-team-slot-title {
+    -fx-text-fill: -dm-text;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.tag-team-total {
+    -fx-text-fill: -dm-text;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+}
+.tag-team-slot.waiting .tag-team-total {
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 13px;
+}
+.tag-team-fact {
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 11px;
+}
+.tag-team-section {
+    -fx-text-fill: -dm-muted;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 3 0 0 0;
+}
+.tag-team-badge {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -dm-text;
+    -fx-background-color: rgba(255, 255, 255, 0.08);
+    -fx-border-color: rgba(255, 255, 255, 0.14);
+    -fx-border-radius: 5;
+    -fx-background-radius: 5;
+    -fx-padding: 1 5;
+}
+.tag-team-badge.hope {
+    -fx-text-fill: #ffda84;
+    -fx-background-color: rgba(163, 121, 24, 0.10);
+    -fx-border-color: rgba(163, 121, 24, 0.27);
+}
+.tag-team-badge.fear {
+    -fx-text-fill: #d9c2ff;
+    -fx-background-color: rgba(137, 100, 198, 0.10);
+    -fx-border-color: rgba(137, 100, 198, 0.27);
+}
+.tag-team-badge.crit {
+    -fx-text-fill: #ffe3a0;
+    -fx-background-color: rgba(215, 169, 62, 0.14);
+    -fx-border-color: rgba(230, 185, 79, 0.53);
+}
+.tag-team-badge.success {
+    -fx-text-fill: #a6ddb2;
+    -fx-background-color: rgba(93, 165, 106, 0.10);
+    -fx-border-color: rgba(93, 165, 106, 0.27);
+}
+.tag-team-badge.failure {
+    -fx-text-fill: #ff8a80;
+}
+.tag-team-badge.picked {
+    -fx-text-fill: #4fc3f7;
+    -fx-border-color: rgba(79, 195, 247, 0.40);
+}
+.tag-team-badge.magic {
+    -fx-text-fill: #d9c2ff;
+}
+.tag-team-damage-row {
+    -fx-padding: 2 2;
+}
+.tag-team-damage-label {
+    -fx-text-fill: -dm-text;
+    -fx-font-size: 11px;
+}
+.tag-team-damage-value {
+    -fx-text-fill: -dm-text;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.tag-team-damage-total {
+    -fx-text-fill: -dm-text;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-padding: 2 0 0 0;
+}
+
 .compendium-window {
     -fx-background-color: #171b21;
     -fx-border-color: #2a313b;

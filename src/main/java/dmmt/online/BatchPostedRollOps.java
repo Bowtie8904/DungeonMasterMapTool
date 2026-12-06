@@ -314,7 +314,7 @@ final class BatchPostedRollOps {
     }
 
     /** Whether a roll trigger's `on` selects the posted roll, as `rollMatches` in runtime.ts does from its tags. */
-    private static boolean rollOn(String on, JsonNode roll) {
+    static boolean rollOn(String on, JsonNode roll) {
         List<String> tags = List.of(roll.path("source").asText("").split(","));
         String kind = tags.contains("damage") ? "damage" : tags.contains("reaction") ? "reaction" : tags.contains("action") ? "action" : "plain";
         return switch (on) {

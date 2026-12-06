@@ -1,0 +1,44 @@
+{
+ "id": "test-tag-team-spell",
+ "name": "Test Tag Team Spell",
+ "cardType": "Spell",
+ "domain": "Splendor",
+ "level": 1,
+ "recall": 1,
+ "text": "Make a Spellcast Roll. On a success, roll d8+2 magic damage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "damage",
+    "label": "Test Tag Team Spell: roll d8+2 damage",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "source:card:Test Tag Team Spell",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "steps": [
+     {
+      "type": "requestDamage",
+      "dice": {
+       "count": 1,
+       "sides": 8,
+       "bonus": 2
+      },
+      "damageType": "magic",
+      "spell": true
+     }
+    ],
+    "presentation": {
+     "noReport": true
+    },
+    "texts": {
+     "chatButton": "Test Tag Team Spell: roll d8+2 damage",
+     "roll": "Test Tag Team Spell: roll d8+2 damage"
+    }
+   }
+  ]
+ }
+}

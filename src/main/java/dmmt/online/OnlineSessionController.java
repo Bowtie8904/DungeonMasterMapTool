@@ -122,6 +122,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         /** Something about the session changed (roster, running state, messages). */
         void changed();
         default void actorResourcesChanged() { }
+        /** The open Tag Team Rolls changed ({@code teams}: their wire shape); runs on the JavaFX thread. */
+        default void tagTeamsChanged(JsonNode teams) { }
         default void actorLightSettingsChanged(String campaignId, String actorId, Campaign.ActorLightSettings settings) { }
         default void equipmentLightRevealChanged(DmProject project, String lightId) { }
     }
@@ -1009,6 +1011,11 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             app.actorResourcesChanged();
             app.changed();
         });
+    }
+
+    @Override
+    public void tagTeamsChanged(JsonNode teams) {
+        Platform.runLater(() -> app.tagTeamsChanged(teams));
     }
 
     @Override
