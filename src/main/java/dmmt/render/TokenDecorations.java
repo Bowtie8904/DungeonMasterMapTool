@@ -20,7 +20,7 @@ import static dmmt.render.CanvasMapRenderer.*;
 
 /**
  * Tokens and what is drawn on them: the artwork, the defeated cross, condition badges, and the HUD (HP and
- * Stress bars, Armor and Hope counters, name label, hidden badge).
+ * Stress bars, Armor and Hope counters, an adversary's Difficulty target and threshold badge, name label, hidden badge).
  */
 final class TokenDecorations {
     private final CanvasMapRenderer renderer;
@@ -42,7 +42,7 @@ final class TokenDecorations {
                 ? actorResources.get(token.getActorId()) : null;
     }
 
-    /** HUD data for the DM canvas: player actor resources, or the adversary's marked HP/Stress and Difficulty. */
+    /** HUD data for the DM canvas: player actor resources, or the adversary's marked HP/Stress, Difficulty and thresholds. */
     TokenResources hudOf(DmProject project, DmProject.TokenInstance token) {
         var resources = resourcesOf(token);
         if (resources != null) return resources;
@@ -137,9 +137,13 @@ final class TokenDecorations {
                             Color.web("#ab7df0"));
                     double counterOffset = barWidth / 2 + 12 * scale;
                     if (resources.armor() != null)
-                        drawResourceCounter(gc, x - counterOffset, barY, scale, resources.armor(), false);
+                        drawResourceCounter(gc, x - counterOffset, barY, scale, resources.armor(),
+                                resources.adversary() ? CounterIcon.DIFFICULTY : CounterIcon.ARMOR);
                     if (resources.hope() != null)
-                        drawResourceCounter(gc, x + counterOffset, barY, scale, resources.hope(), true);
+                        drawResourceCounter(gc, x + counterOffset, barY, scale, resources.hope(), CounterIcon.HOPE);
+                    else if (resources.majorThreshold() != null && resources.severeThreshold() != null)
+                        drawThresholdBadge(gc, x + counterOffset, barY, scale,
+                                resources.majorThreshold(), resources.severeThreshold());
                 }
                 if (!token.isPlayerVisible()) {
                     renderer.overlayPass.drawHiddenBadge(gc, x, y);
@@ -159,7 +163,10 @@ final class TokenDecorations {
         }
     }
 
-    /** DM-only HUD data for adversary tokens: marked HP/Stress slots and Difficulty in the shield. */
+    /**
+     * DM-only HUD data for adversary tokens: marked HP/Stress slots, Difficulty in the target and the damage thresholds
+     * in the badge on the right.
+     */
     static TokenResources adversaryResources(DmProject.TokenDefinition definition,
                                                   DmProject.TokenInstance token) {
         var adversary = definition.getAdversary();
@@ -167,16 +174,84 @@ final class TokenDecorations {
         var state = token.getAdversaryState();
         int hp = Math.max(0, adversary.getMaxHp());
         int stress = Math.max(0, adversary.getMaxStress());
-        return new TokenResources.Values(
+        int[] thresholds = parseThresholds(adversary.getDamageThresholds());
+        return new TokenResources.AdversaryValues(
                 state == null ? 0 : Math.min(hp, Math.max(0, state.getMarkedHp())), hp,
                 state == null ? 0 : Math.min(stress, Math.max(0, state.getMarkedStress())), stress,
-                adversary.getDifficulty(), null);
+                adversary.getDifficulty(), null,
+                thresholds == null ? null : thresholds[0], thresholds == null ? null : thresholds[1]);
     }
 
-    void drawResourceCounter(GraphicsContext gc, double x, double y, double scale, int value, boolean hope) {
+    /** Major and Severe from a statblock's "8/15"; null for "None" (Minions), blank or malformed text. */
+    static int[] parseThresholds(String text) {
+        if (text == null) return null;
+        String[] parts = text.split("/", -1);
+        if (parts.length != 2) return null;
+        try {
+            int major = Integer.parseInt(parts[0].trim());
+            int severe = Integer.parseInt(parts[1].trim());
+            return major < 0 || severe < 0 ? null : new int[]{major, severe};
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** A red disc with an inner ring and the Difficulty in white, in the counter's unscaled 20 x 22 box. */
+    private static void drawDifficultyTarget(GraphicsContext gc, int value) {
+        gc.setFill(Color.web("#c94c4c"));
+        gc.fillOval(-10.5, -10.5, 21, 21);
+        gc.setStroke(Color.web("#151a20"));
+        gc.setLineWidth(.7);
+        gc.strokeOval(-10.5, -10.5, 21, 21);
+        gc.setStroke(Color.color(1, 1, 1, .35));
+        gc.setLineWidth(1);
+        gc.strokeOval(-7.6, -7.6, 15.2, 15.2);
+        gc.setFont(Font.font("System", FontWeight.BOLD, 14));
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.setTextBaseline(VPos.CENTER);
+        String text = Integer.toString(value);
+        gc.setStroke(Color.color(0, 0, 0, .85));
+        gc.setLineWidth(2.3);
+        gc.strokeText(text, 0, 0, 16);
+        gc.setFill(Color.WHITE);
+        gc.fillText(text, 0, 0, 16);
+    }
+
+    /** Major (orange) over Severe (red) on a dark plate the size of the Difficulty shield, beside the HP/Stress bars. */
+    void drawThresholdBadge(GraphicsContext gc, double x, double y, double scale, int major, int severe) {
         gc.save();
         gc.translate(x, y + 9.5 * scale);
         gc.scale(scale, scale);
+        gc.setFill(Color.web("#151a20"));
+        gc.fillRoundRect(-10, -11, 20, 22, 6, 6);
+        gc.setStroke(Color.color(1, 1, 1, .55));
+        gc.setLineWidth(.6);
+        gc.strokeRoundRect(-10, -11, 20, 22, 6, 6);
+        gc.setStroke(Color.color(1, 1, 1, .3));
+        gc.strokeLine(-7, 0, 7, 0);
+        gc.setFont(Font.font("System", FontWeight.BOLD, 9.5));
+        gc.setTextAlign(TextAlignment.CENTER);
+        gc.setTextBaseline(VPos.CENTER);
+        gc.setFill(Color.web("#ff9f43"));
+        gc.fillText(Integer.toString(major), 0, -5.2, 18);
+        gc.setFill(Color.web("#ff6b66"));
+        gc.fillText(Integer.toString(severe), 0, 5.5, 18);
+        gc.restore();
+    }
+
+    /** The counters beside the HUD bars: a player's Armor shield and Hope star, an adversary's Difficulty target. */
+    enum CounterIcon { ARMOR, HOPE, DIFFICULTY }
+
+    void drawResourceCounter(GraphicsContext gc, double x, double y, double scale, int value, CounterIcon icon) {
+        gc.save();
+        gc.translate(x, y + 9.5 * scale);
+        gc.scale(scale, scale);
+        if (icon == CounterIcon.DIFFICULTY) {
+            drawDifficultyTarget(gc, value);
+            gc.restore();
+            return;
+        }
+        boolean hope = icon == CounterIcon.HOPE;
         gc.beginPath();
         if (hope) {
             for (int i = 0; i < 10; i++) {
