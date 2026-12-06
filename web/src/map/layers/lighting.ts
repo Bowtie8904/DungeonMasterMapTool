@@ -59,12 +59,23 @@ interface LightingPass {
   bh: number;
 }
 
+/**
+ * Blur of the light cutout and tint in light-map pixels, so shadow edges become gradients like the soft fog edge
+ * instead of the staircase of the coarse light map. Browsers without canvas filters draw the hard edges.
+ */
+const LIGHT_EDGE_BLUR = 1;
+/** Extra light-map pixels around the screen, so the blur reads real light at the screen border. */
+const LIGHT_EDGE_PAD = Math.ceil(LIGHT_EDGE_BLUR * 3);
+
 /** Ambient darkness with light punched out of it, bright light cores and the coloured light tint. */
 export class LightingLayer {
   /** Low-resolution ambient light map, upscaled with smoothing like the desktop light map. */
   private readonly light: HTMLCanvasElement = document.createElement('canvas');
-  /** Additive accumulation of light punches at light-map resolution. */
+  /** Additive accumulation of light punches at light-map resolution, padded by LIGHT_EDGE_PAD on every side. */
   private readonly lightAccum: HTMLCanvasElement = document.createElement('canvas');
+  /** Raw light tint, padded by LIGHT_EDGE_PAD on every side. */
+  private readonly lightTintRaw: HTMLCanvasElement = document.createElement('canvas');
+  /** Blurred light tint at light-map size. */
   private readonly lightTint: HTMLCanvasElement = document.createElement('canvas');
   private readonly tintScratch: TintScratch = { size: 0, total: new Float32Array(0), red: new Float32Array(0), green: new Float32Array(0), blue: new Float32Array(0) };
   private tintKey = '';
@@ -137,12 +148,8 @@ export class LightingLayer {
   /** Fills the light map with the ambient tint, plus the per-cell indoor ambient of enclosed rooms. */
   private drawAmbientMap(pass: LightingPass, tint: number[]): void {
     const { darkness, ind, indoorMaps, bw, bh, px } = pass;
-    for (const c of [this.light, this.lightAccum]) {
-      if (c.width !== bw || c.height !== bh) {
-        c.width = bw;
-        c.height = bh;
-      }
-    }
+    resize(this.light, bw, bh);
+    resize(this.lightAccum, bw + 2 * LIGHT_EDGE_PAD, bh + 2 * LIGHT_EDGE_PAD);
     const g = this.light.getContext('2d')!;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'source-over';
@@ -163,13 +170,15 @@ export class LightingLayer {
    * blend smoothly instead of compounding multiplicatively, and removes it from the ambient map.
    */
   private subtractLight(pass: LightingPass): void {
-    const { ind, indoorMaps, bw, bh, px } = pass;
+    const { ind, indoorMaps, px } = pass;
     const t2 = this.lightAccum.getContext('2d')!;
     t2.setTransform(1, 0, 0, 1, 0, 0);
     t2.globalCompositeOperation = 'source-over';
-    t2.clearRect(0, 0, bw, bh);
+    t2.clearRect(0, 0, this.lightAccum.width, this.lightAccum.height);
     t2.globalCompositeOperation = 'lighter';
     this.viewport.world(t2, px);
+    const w = t2.getTransform();
+    t2.setTransform(w.a, w.b, w.c, w.d, w.e + LIGHT_EDGE_PAD, w.f + LIGHT_EDGE_PAD);
     this.drawPunches(t2, pass);
     if (indoorMaps && ind) {
       // Lights only work inside rooms while the preset itself is not night.
@@ -181,7 +190,9 @@ export class LightingLayer {
     const g = this.light.getContext('2d')!;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.globalCompositeOperation = 'destination-out';
-    g.drawImage(this.lightAccum, 0, 0);
+    g.filter = `blur(${LIGHT_EDGE_BLUR}px)`;
+    g.drawImage(this.lightAccum, -LIGHT_EDGE_PAD, -LIGHT_EDGE_PAD);
+    g.filter = 'none';
     g.globalCompositeOperation = 'source-over';
   }
 
@@ -257,17 +268,18 @@ export class LightingLayer {
     const tintKey = `${cam.x},${cam.y},${cam.scale},${dpr},${scale},${cols},${rows}`;
     const reuse = frame.motionActive() && this.tintKey === tintKey && now - this.tintTime < HEAVY_MOVE_INTERVAL_MS;
     if (!reuse) {
+      const cellSize = scale / (cam.scale * dpr);
+      const pad = LIGHT_EDGE_PAD;
       const grid: Grid = {
-        originX: -cam.x / cam.scale,
-        originY: -cam.y / cam.scale,
-        cellSize: scale / (cam.scale * dpr),
-        cols,
-        rows,
+        originX: -cam.x / cam.scale - pad * cellSize,
+        originY: -cam.y / cam.scale - pad * cellSize,
+        cellSize,
+        cols: cols + 2 * pad,
+        rows: rows + 2 * pad,
       };
-      this.lightTint.width = cols;
-      this.lightTint.height = rows;
-      const tg = this.lightTint.getContext('2d')!;
-      const image = tg.createImageData(cols, rows);
+      resize(this.lightTintRaw, grid.cols, grid.rows);
+      const tg = this.lightTintRaw.getContext('2d')!;
+      const image = tg.createImageData(grid.cols, grid.rows);
       image.data.set(rasterLightTint(grid, pass.lights.map((l) => {
         const f = this.flickerOf(s, l);
         return {
@@ -278,6 +290,12 @@ export class LightingLayer {
         };
       }), pass.environment, tintStrength, s.lighting.tintDarknessFactor ?? 1, this.tintScratch));
       tg.putImageData(image, 0, 0);
+      resize(this.lightTint, cols, rows);
+      const soft = this.lightTint.getContext('2d')!;
+      soft.clearRect(0, 0, cols, rows);
+      soft.filter = `blur(${LIGHT_EDGE_BLUR}px)`;
+      soft.drawImage(this.lightTintRaw, -pad, -pad);
+      soft.filter = 'none';
       this.tintKey = tintKey;
       this.tintTime = now;
     }
@@ -378,6 +396,11 @@ export class LightingLayer {
     this.indoorCache = { key, src: ind, ambient, inside: mask, flags: inside };
     return this.indoorCache;
   }
+}
+
+function resize(c: HTMLCanvasElement, width: number, height: number): void {
+  if (c.width !== width) c.width = width;
+  if (c.height !== height) c.height = height;
 }
 
 export function polyPath(ctx: CanvasRenderingContext2D, p: Polygon): void {
