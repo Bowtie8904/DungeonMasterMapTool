@@ -50,9 +50,15 @@ public final class DmChatView extends StackPane {
             if (n == web) return;
         closeBreakdown();
     };
-    /** Switching to another window or app closes the breakdown. */
+    /**
+     * Switching to another window or app closes the breakdown. Focus moving to one of the chat's own popups (a breakdown
+     * row's source preview opening beside it) does not: some window managers hand focus to a popup as it shows. Checked a
+     * pulse later, once the window that took focus reports it.
+     */
     private final javafx.beans.value.ChangeListener<Boolean> windowFocus = (o, was, focused) -> {
-        if (!focused) closeBreakdown();
+        if (!focused) Platform.runLater(() -> {
+            if (!ownWindowFocused()) closeBreakdown();
+        });
     };
     private javafx.stage.Window focusWindow;
     private boolean secretRoll;
@@ -186,6 +192,18 @@ public final class DmChatView extends StackPane {
         } catch (java.io.IOException | RuntimeException e) {
             closeBreakdown();
         }
+    }
+
+    /** Whether the chat's window or a popup it owns (directly or through other popups) has focus. */
+    private boolean ownWindowFocused() {
+        if (focusWindow == null) return false;
+        for (javafx.stage.Window window : javafx.stage.Window.getWindows()) {
+            if (!window.isFocused()) continue;
+            for (javafx.stage.Window w = window; w != null;
+                 w = w instanceof javafx.stage.PopupWindow popup ? popup.getOwnerWindow() : null)
+                if (w == focusWindow) return true;
+        }
+        return false;
     }
 
     /** Hides the breakdown popup and clears the page's open roll (the chat is hidden, moved or unloaded). */
