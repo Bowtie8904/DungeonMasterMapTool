@@ -556,7 +556,8 @@ leaves both unchanged.
 `npx vitest run <file>` in `web`); the full suites are the bar for a push.
 
 **CI** (`.github/workflows/build.yml`) runs on every push and pull request to `master`, on tags `v*` and on demand. The
-`build` job, on Windows, runs `npm --prefix web ci` and `npm --prefix web test`, then `mvn verify`, builds the Windows app
+`build` job, on Windows, runs `npm --prefix web ci` and `npm --prefix web test`, then `mvn verify` (a failing test is
+rerun up to twice, `-Dsurefire.rerunFailingTestsCount=2`, and a pass on rerun is logged as a flake), builds the Windows app
 image with `jpackage` (including `dmmap-daggerheart` as `dmmap-daggerheart-shipped` and the compatibility launcher),
 checks it with `packaging/verify-package.ps1` and uploads `DungeonMasterMapTool-windows.zip`; when a step fails it uploads
 the surefire reports. On a `v*` tag the `jars` job also builds the Linux and macOS jars (`mvn package -DskipTests`; the

@@ -282,7 +282,8 @@ class AudioControlsTest {
         });
         try {
             var second = queue.enqueue(source, AudioKind.EFFECT, null, null);
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            // Generous: the AUDIO lane has one worker per JVM, and parallel test forks on CI starve it.
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
             while ((second.stage() != dmmt.audio.AudioPreparationQueue.Stage.READY
                     || library.tracks().size() != 2 || library.tracks().stream().anyMatch(track -> !track.isReady()))
                     && System.nanoTime() < deadline) {

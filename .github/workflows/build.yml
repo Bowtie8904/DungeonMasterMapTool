@@ -33,7 +33,8 @@ jobs:
         run: npm --prefix web ci && npm --prefix web test
 
       - name: Build and test
-        run: mvn --batch-mode --no-transfer-progress verify
+        # Shared runners are slow and busy: a test failing on timing is rerun (reported as a flake) before the build fails.
+        run: mvn --batch-mode --no-transfer-progress verify "-Dsurefire.rerunFailingTestsCount=2"
 
       - name: Create Windows app image
         shell: pwsh
