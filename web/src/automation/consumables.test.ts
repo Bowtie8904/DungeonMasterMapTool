@@ -167,7 +167,7 @@ describe('layer roll', () => {
 // fixture that `OnlineServerAutomationBatchTest` replays against the host, so a batch the host rejects, or a sheet it stores differently from
 // the runtime's staged state, fails there. `ACTOR` stands for the Online Play character ID.
 describe('batches for the host (read by OnlineServerAutomationBatchTest)', () => {
-  const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3d-batches.json', import.meta.url));
+  const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/consumable-batches.json', import.meta.url));
   const jam = ENTRIES.jar;
   const aura = ENTRIES.aura;
 

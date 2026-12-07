@@ -1,7 +1,7 @@
 // Help an Ally (`host-roll-modifier`): help actions, help dice, Experiences and helper armor Evasion are the `helpAlly` step and the
 // `helpDie`/`helpExperiences`/`helpEvasion` declarations; the host builds the ally's help as an effect whose option adds a
 // `helperDie`, rolled in the ordinary roll (sent first) and pooled by the host. The host half is K1HelpAllyTest, which builds the help
-// effects of the shared fixture `k1-help-ally.json` that these tests put on the sheet.
+// effects of the shared fixture `help-ally-effects.json` that these tests put on the sheet.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
@@ -63,7 +63,7 @@ async function offered(c: CharacterSheet) {
     spellcastOnly: choice.spellcastOnly, blocker: choice.blocker })) };
 }
 
-const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k1-help-ally.json', import.meta.url));
+const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/help-ally-effects.json', import.meta.url));
 /** The help effects the host builds (the fixture's `v2`): the standard help (a d6 from Helper), a Spellcast-only help (a d8)
  * and a help with the helper's Experiences (a d10). */
 const CASES = (JSON.parse(readFileSync(FIXTURE, 'utf8')) as { cases: Array<{ name: string; v2: { automation?: Automation } }> }).cases;

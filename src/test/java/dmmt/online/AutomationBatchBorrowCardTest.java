@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class AutomationBatchBorrowCardTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/j3-copycat-batch.json");
+    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/card-borrowing-batch.json");
 
     private static ObjectNode request() throws Exception {
         String text = Files.readString(FIXTURE).replace("ACTOR", "pc-1").replace("LENDER", "lender").replace("ROW", "c1");

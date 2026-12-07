@@ -166,7 +166,7 @@ class ActorEquipmentLightsTest {
     }
 
     private static com.fasterxml.jackson.databind.JsonNode tokenFixture() throws Exception {
-        try (var in = ActorEquipmentLightsTest.class.getResourceAsStream("/daggerheart/automation-v2/g3f-token-parity.json")) {
+        try (var in = ActorEquipmentLightsTest.class.getResourceAsStream("/daggerheart/automation-v2/token-light-and-movement.json")) {
             return MAPPER.readTree(in);
         }
     }

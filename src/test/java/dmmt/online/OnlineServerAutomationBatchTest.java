@@ -500,13 +500,13 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
     }
 
     /**
-     * The batches the v2 runtime builds for the test entries (pinned by the browser test in g3d-batches.json) apply on the host
+     * The batches the v2 runtime builds for the test entries (pinned by the browser test in consumable-batches.json) apply on the host
      * and leave the sheet as the runtime staged it: the pools, the quantity (an emptied jar leaves the sheet) and the effects the
      * lifecycle settles.
      */
     @Test
     void batchesApplyOnTheHostAsTheRuntimeStagedThem() throws Exception {
-        JsonNode scenarios = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/g3d-batches.json").toFile());
+        JsonNode scenarios = MAPPER.readTree(Path.of("src/test/resources/daggerheart/automation-v2/consumable-batches.json").toFile());
         String cookie = cookie();
         int n = 0;
         for (JsonNode raw : scenarios) {

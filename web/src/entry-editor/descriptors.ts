@@ -134,10 +134,6 @@ export const AUDIENCE_SUBJECT: Readonly<Record<string, string>> =
 // Events
 
 export const EVENTS: Readonly<Record<TriggerEvent, EventDescriptor>> = {
-  'source.acquired': { name: 'Gained', when: 'when the character gains this', help: 'Runs once when the entry is added to the character.' },
-  'source.removed': { name: 'Lost', when: 'when the character loses this', help: 'Runs once when the entry is removed from the character.' },
-  'character.created': { name: 'Character created', when: 'when the character is created', help: 'Runs when the character is finished in the creation wizard.' },
-  'character.leveled': { name: 'Level up', when: 'when the character levels up', help: 'Runs when the character gains a level.' },
   'rest.started': { name: 'Rest starts', when: 'when a rest starts', help: 'A rest choice offered as the rest begins, before the moves.', example: { category: 'consumables', entry: 'potion-of-stability' } },
   'rest.move': { name: 'Rest move', when: 'when a rest move is taken', help: 'A rest choice offered with each downtime move.', example: { category: 'consumables', entry: 'pipeweed' } },
   'rest.completed': { name: 'Rest done', when: 'when a rest is completed', help: 'A rest choice offered when the moves are done.', example: { category: 'armor', entry: 'dormant-sigil-armor' } },

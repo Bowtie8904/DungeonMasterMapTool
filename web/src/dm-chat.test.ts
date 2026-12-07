@@ -167,21 +167,21 @@ describe('DM chat page', () => {
     expect(dmCommand('/sr 1d20', undefined, false)).toEqual({ type: 'dmRoll', expression: '1d20', secret: true });
     expect(dmCommand('/secret 1d8', undefined, false)).toEqual({ type: 'dmRoll', expression: '1d8', secret: true });
     expect(dmCommand('/r 1d8', undefined, true)).toEqual({ type: 'dmRoll', expression: '1d8', secret: true });
-    expect(dmCommand('/r', undefined, false)).toEqual({ error: 'Enter dice such as 2d6+3 first.' });
+    expect(dmCommand('/r', undefined, false)).toEqual({ error: sharedText('dmChat.command.diceRequired') });
     expect(dmCommand('/reaction agility', 'p1', false)).toEqual({ type: 'dmReaction', trait: 'agility' });
     expect(dmCommand('/reaction 12 strength', undefined, false)).toEqual({ type: 'dmReaction', trait: 'strength', difficulty: 12 });
     expect(dmCommand('/reaction END', undefined, false)).toEqual({ type: 'dmReaction', action: 'end' });
     for (const bad of ['/reaction', '/reaction 14', '/reaction agility strength', '/reaction agility 140'])
-      expect(dmCommand(bad, undefined, false)).toEqual({ error: 'Use /reaction followed by a trait and an optional Difficulty, such as /reaction agility 14.' });
+      expect(dmCommand(bad, undefined, false)).toEqual({ error: sharedText('dmChat.command.reactionUsage') });
     expect(dmCommand('/group agility 14', 'p1', false)).toEqual({ type: 'dmGroup', trait: 'agility', difficulty: 14 });
     expect(dmCommand('/group 12 Strength', undefined, false)).toEqual({ type: 'dmGroup', trait: 'Strength', difficulty: 12 });
     expect(dmCommand('/group End', undefined, false)).toEqual({ type: 'dmGroup', action: 'end' });
     for (const bad of ['/group', '/group 14', '/group agility strength', '/group 12 14', '/group 140', '/group agi-lity'])
-      expect(dmCommand(bad, undefined, false)).toEqual({ error: 'Use /group followed by a trait and an optional Difficulty, such as /group agility 14.' });
+      expect(dmCommand(bad, undefined, false)).toEqual({ error: sharedText('dmChat.command.groupUsage') });
     expect(dmCommand('/groupie', undefined, false)).toEqual({ type: 'dmChat', text: '/groupie' });
     expect(dmCommand('/gold 500', 'p1', false)).toEqual({ type: 'dmGold', amount: 500, toId: 'p1' });
     for (const bad of ['/gold', '/gold 0', '/gold 1.5', '/gold 1000000000', '/gold -3'])
-      expect(dmCommand(bad, undefined, false)).toEqual({ error: 'Enter a whole amount of gold, such as /gold 500.' });
+      expect(dmCommand(bad, undefined, false)).toEqual({ error: sharedText('dmChat.command.goldUsage') });
     expect(dmCommand('/rest is plain text', undefined, false)).toEqual({ type: 'dmChat', text: '/rest is plain text' });
   });
 
@@ -206,7 +206,7 @@ describe('DM chat page', () => {
     expect(input(p).value).toBe('/r 2d');
 
     await type(p, '/gold lots');
-    expect(status.text()).toBe('Enter a whole amount of gold, such as /gold 500.');
+    expect(status.text()).toBe(sharedText('dmChat.command.goldUsage'));
     expect(socket.sent.at(-1)!.type).toBe('dmRoll');
 
     for (const [text, expected] of [['/reaction Agility', { type: 'dmReaction', trait: 'Agility' }], ['/gold 25', { type: 'dmGold', amount: 25 }],

@@ -418,7 +418,7 @@ answers with one `dmResult`. `/group` shows every step.
    check becomes the error too.
 4. Texts that tell the DM why the command failed or what it posted are game text: add their keys to
    `src/main/resources/daggerheart/texts-keys.json` and texts to `texts.json`, and read them with `TextCatalog.sharedText`
-   (`groupAction.error.trait`, `.difficulty`, `.running`, and the prompt `chat.groupActionPrompt`). Then run
+   (`dmChat.command.groupUsage`, `.groupNone`, `groupAction.error.trait`, `.difficulty`, `.running`, and the prompt `chat.groupActionPrompt`); the page's own `{ error }` texts read the same keys with `sharedText`. Then run
    `node web/scripts/generate-test-texts.mjs` (see "Test texts").
 5. Test the parsing in `web/src/dm-chat.test.ts` ("parses every DM command"), and the host in `DmChatServerTest`
    (`commandsRunTheDmMethodsWithTheirChecks`; add the command to the forged list of

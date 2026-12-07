@@ -1,5 +1,5 @@
 // Shared fixture builders of cross-actor transfers: the claim batches the claimant's sheet sends for the claim rule of the test card
-// Test Stress Transfer Card. claim-transfers.test.ts checks them against src/test/resources/daggerheart/automation-v2/g3c-transfer.json.
+// Test Stress Transfer Card. claim-transfers.test.ts checks them against src/test/resources/daggerheart/automation-v2/stress-transfer-claims.json.
 import { fileURLToPath } from 'node:url';
 import { vi } from 'vitest';
 import { buildRequestBatch } from '../daggerheart/automation/batch';
@@ -12,7 +12,7 @@ import { emptyCharacter, type CharacterSheet } from '../daggerheart/data';
 import { claimButton } from '../daggerheart/sheet/sheet-actions';
 import { testEntry } from './test-catalogs';
 
-export const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/g3c-transfer.json', import.meta.url));
+export const fixturePath = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/stress-transfer-claims.json', import.meta.url));
 
 type Track = { marked: number; max: number };
 

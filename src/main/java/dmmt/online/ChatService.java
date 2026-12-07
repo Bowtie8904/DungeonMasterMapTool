@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.protocol.ServerMessage;
+import dmmt.online.text.TextCatalog;
 import io.javalin.websocket.WsConnectContext;
 
 import java.io.IOException;
@@ -215,9 +216,9 @@ final class ChatService extends SessionService {
                 if (!msg.path("emoteText").isTextual())
                     throw new IllegalArgumentException("Invalid emote text.");
                 String action = clip(msg.path("emoteText").asText());
-                if (action.isBlank()) throw new IllegalArgumentException("Use /em followed by an action.");
+                if (action.isBlank()) throw new IllegalArgumentException(TextCatalog.sharedText("chat.command.emoteUsage"));
                 Campaign.Actor actor = chatActor(client.playerId);
-                if (actor == null) throw new IllegalArgumentException("An active character is required to use /em.");
+                if (actor == null) throw new IllegalArgumentException(TextCatalog.sharedText("chat.command.emoteActor"));
                 text = clip(actor.getName() + " " + action);
             }
             ObjectNode out = chatMessage(client.playerId, client.playerName, to, text);
@@ -411,50 +412,50 @@ final class ChatService extends SessionService {
         return switch (type) {
             case "dmChat" -> {
                 String text = dmChatText(msg, "text");
-                if (text.isBlank()) yield "Enter a message first.";
+                if (text.isBlank()) yield TextCatalog.sharedText("dmChat.command.messageRequired");
                 dmChat(text, dmChatRecipient(msg));
                 yield null;
             }
             case "dmEmote" -> dmEmote(dmChatText(msg, "text"), dmChatRecipient(msg));
             case "dmRoll" -> {
                 String expression = dmChatText(msg, "expression").strip();
-                if (expression.isEmpty()) yield "Enter dice such as 2d6+3 first.";
+                if (expression.isEmpty()) yield TextCatalog.sharedText("dmChat.command.diceRequired");
                 if (msg.has("secret") && !msg.get("secret").isBoolean()) yield "Invalid secret roll flag.";
                 yield dice().dmRoll(expression, dmChatRecipient(msg), msg.path("secret").asBoolean(false));
             }
             case "dmReaction" -> {
                 if ("end".equals(msg.path("action").asText(""))) {
                     List<ObjectNode> open = campaign().getReactionRolls();
-                    if (open.isEmpty()) yield "No reaction roll is running.";
+                    if (open.isEmpty()) yield TextCatalog.sharedText("dmChat.command.reactionNone");
                     yield reactionRolls().end(open.getFirst().path("id").asText());
                 }
                 JsonNode difficulty = msg.get("difficulty");
                 if (difficulty != null && !difficulty.isNull() && !difficulty.isIntegralNumber())
-                    yield "Use /reaction followed by a trait and an optional Difficulty, such as /reaction agility 14.";
+                    yield TextCatalog.sharedText("dmChat.command.reactionUsage");
                 String trait = dmChatText(msg, "trait").strip();
                 String canonical = REACTION_TRAITS.stream().filter(t -> t.equalsIgnoreCase(trait)).findFirst().orElse(null);
-                if (canonical == null) yield "Use /reaction followed by Strength, Agility, Finesse, Instinct, Presence or Knowledge.";
+                if (canonical == null) yield TextCatalog.sharedText("dmChat.command.reactionTrait");
                 yield reactionRolls().start(canonical, difficulty == null || difficulty.isNull() ? null : difficulty.asInt());
             }
             case "dmGroup" -> {
                 if ("end".equals(msg.path("action").asText(""))) {
                     List<ObjectNode> open = campaign().getGroupActions();
-                    if (open.isEmpty()) yield "No group action is running.";
+                    if (open.isEmpty()) yield TextCatalog.sharedText("dmChat.command.groupNone");
                     yield groupActions().end(open.getFirst().path("id").asText());
                 }
                 JsonNode trait = msg.get("trait");
                 JsonNode difficulty = msg.get("difficulty");
                 if (trait != null && !trait.isNull() && !trait.isTextual() || difficulty != null && !difficulty.isNull() && !difficulty.isIntegralNumber())
-                    yield "Use /group followed by a trait and an optional Difficulty, such as /group agility 14.";
+                    yield TextCatalog.sharedText("dmChat.command.groupUsage");
                 if (trait == null || trait.isNull() || trait.asText().isBlank())
-                    yield "Use /group followed by a trait and an optional Difficulty, such as /group agility 14.";
+                    yield TextCatalog.sharedText("dmChat.command.groupUsage");
                 yield groupActions().start(trait.asText(), difficulty == null || difficulty.isNull() ? null : difficulty.asInt());
             }
             case "dmGold" -> {
                 JsonNode amount = msg.get("amount");
                 if (amount == null || !amount.isIntegralNumber() || !amount.canConvertToInt() || amount.asInt() <= 0
                         || amount.asInt() > 999_999_999)
-                    yield "Enter a whole amount of gold, such as /gold 500.";
+                    yield TextCatalog.sharedText("dmChat.command.goldUsage");
                 yield cards().dmOfferGold(amount.asInt(), dmChatRecipient(msg));
             }
             case "dmDelete" -> {
@@ -496,7 +497,7 @@ final class ChatService extends SessionService {
     String dmEmote(String action, String toPlayerId) {
         if (campaign() == null) return "No online session is running.";
         String clipped = action == null ? "" : clip(action);
-        if (clipped.isBlank()) return "Use /em followed by an action.";
+        if (clipped.isBlank()) return TextCatalog.sharedText("chat.command.emoteUsage");
         String to = toPlayerId == null || toPlayerId.isEmpty() ? null : toPlayerId;
         ObjectNode message = chatMessage("dm", "DM", to, clip("Gamemaster " + clipped));
         message.put("emote", true);

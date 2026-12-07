@@ -1,5 +1,5 @@
 {
-  "description": "Task G3f: v1 token light and movement fields beside their v2 conversions. web g3f-token.test.ts asserts convert-v1.ts produces each v2 form; ActorEquipmentLightsTest and MoveValidatorTest run the host reads on both and expect the same outcome.",
+  "description": "Version-1 token light and movement fields beside their v2 forms. token-light-and-movement.test.ts checks the v2 forms; ActorEquipmentLightsTest and MoveValidatorTest run the host reads on both and expect the same outcome.",
   "lights": [
     { "name": "preset only", "v1": { "tokenLight": "torch" },
       "v2": { "rules": [{ "id": "token-light", "trigger": { "type": "passive" }, "steps": [{ "type": "tokenLight", "preset": "torch" }] }] } },

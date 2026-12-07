@@ -175,7 +175,7 @@ describe('strict v2 workflow validation', () => {
       id: 'bad', parameters: {}, steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 1 }],
     }] }, '/entries/0/automation/rules/0/steps/0/template', 'context');
     expect(() => loadCatalog(catalog([{ type: 'grant', stat: 'hp', amount: 1, lifetime: 'permanent' }],
-      { type: 'event', event: 'source.acquired' }))).not.toThrow();
+      { type: 'event', event: 'session.started' }))).not.toThrow();
   });
 
   it('types named outputs in order and isolates branches, iterations, templates and effect sources', () => {

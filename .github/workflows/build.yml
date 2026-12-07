@@ -41,7 +41,10 @@ jobs:
           New-Item -ItemType Directory -Force jpackage-input | Out-Null
           Copy-Item target/DungeonMasterMapTool-*-all.jar jpackage-input/DungeonMasterMapTool.jar
           # Shipped catalogs and the shared texts.json; the app copies them into its own dmmap-daggerheart folder (docs/DAGGERHEART_DATA.md).
-          Copy-Item dmmap-daggerheart jpackage-input\dmmap-daggerheart-shipped -Recurse
+          # Same selection as packaging\build-exe.bat: the JSON files only, never the editor's .entry-backups.
+          robocopy dmmap-daggerheart jpackage-input\dmmap-daggerheart-shipped *.json /S /XD .entry-backups /NFL /NDL /NJH /NJS
+          if ($LASTEXITCODE -ge 8) { exit $LASTEXITCODE }
+          $global:LASTEXITCODE = 0
           jpackage --type app-image `
             --name DungeonMasterMapTool `
             --input jpackage-input `

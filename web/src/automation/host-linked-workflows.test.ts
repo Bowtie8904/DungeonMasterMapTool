@@ -2,7 +2,7 @@
 // (`moveCard {permanent}`), an ally-roll reroll (`audience: "otherPlayer"`), `selectTargets {all: true}` over the connected party or
 // all actors, `selectTargets from: "anyActor"` (NPC tokens known by identity only) and stacking `replaceSourceEverywhere`.
 // `hostTargets` and the other restated expectations below describe the host and chat card behaviour. The batches are pinned in
-// `k8-host-linked-batches.json` (rewritten with UPDATE_HOST_LINKED_WORKFLOWS_FIXTURE=1); the host applies batches of the same shapes,
+// `host-linked-workflow-batches.json` (rewritten with UPDATE_HOST_LINKED_WORKFLOWS_FIXTURE=1); the host applies batches of the same shapes,
 // built from the same test entries, in `AutomationBatchPartyTargetsTest`.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -316,7 +316,7 @@ describe('anyActor targets and replaceSourceEverywhere', () => {
 
 // The batches the runtime builds (as the sheet sends them), with the start sheets and the results.
 describe('Host-linked workflow batches', () => {
-  const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k8-host-linked-batches.json', import.meta.url));
+  const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/host-linked-workflow-batches.json', import.meta.url));
   const tracks = (c: CharacterSheet) => structuredClone({ name: c.name, level: c.level, hp: c.hp, stress: c.stress, hope: c.hope,
     armorTrack: c.armorTrack, permanentHp: c.permanentHp, effects: c.effects });
   const ID = (id: string) => id === 'self' ? 'ACTOR' : id.toUpperCase();

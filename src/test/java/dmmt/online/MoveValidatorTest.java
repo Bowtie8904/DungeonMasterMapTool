@@ -65,7 +65,7 @@ class MoveValidatorTest {
     void legacyAndRuleBasedEffectsBlockMovementTheSame() throws Exception {
         var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
         com.fasterxml.jackson.databind.JsonNode fixture;
-        try (var in = MoveValidatorTest.class.getResourceAsStream("/daggerheart/automation-v2/g3f-token-parity.json")) {
+        try (var in = MoveValidatorTest.class.getResourceAsStream("/daggerheart/automation-v2/token-light-and-movement.json")) {
             fixture = mapper.readTree(in);
         }
         String reason = "This character cannot move while a movement-blocking effect is active.";

@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The browser converted, on load, v1 automation stored on sheet rows that no catalog names, and saved the converted copy
- * (q1-stored-copies.json: a fictional sheet, frozen since the browser converter is gone). The host has no converter; this
+ * (stored-automation-copies.json: a fictional sheet, frozen since the browser converter is gone). The host has no converter; this
  * checks that it reads the same v2 copy the browser ran: hydration against the catalogs (the test catalogs) keeps every converted row,
  * the action-scope lookup finds no catalog copy for any of them (so it reads the stored copy), and the host's totals for the
  * converted sheet equal those for the stored v1 sheet and the browser's derived values.
@@ -29,8 +29,8 @@ class StoredAutomationCopiesTest {
             new String[] {"loadout", "card"}, new String[] {"activeArmor", "armor"}, new String[] {"inventory", "item"});
 
     private static JsonNode fixture() throws IOException {
-        try (InputStream in = StoredAutomationCopiesTest.class.getResourceAsStream("/daggerheart/automation-v2/q1-stored-copies.json")) {
-            assertNotNull(in, "q1-stored-copies.json is missing");
+        try (InputStream in = StoredAutomationCopiesTest.class.getResourceAsStream("/daggerheart/automation-v2/stored-automation-copies.json")) {
+            assertNotNull(in, "stored-automation-copies.json is missing");
             return JSON.readTree(in);
         }
     }

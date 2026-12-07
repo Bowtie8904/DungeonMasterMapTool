@@ -20,7 +20,7 @@ import static dmmt.testkit.Json.obj;
 /**
  * The host-applied watch rules of the converted Beacon of Despair, Reinforced and Last Bastion
  * ({@link EffectLifecycle#watch}) against v1's {@link ArmorFeatureRules#normalize}, over every pair of armor states and Armor
- * track values. The converted automation comes from {@code k5-conversions.json}, which the browser writes from the converter
+ * track values. The converted automation comes from {@code armor-watch-rules.json}, which the browser writes from the converter
  * output of the real catalog entries.
  */
 class ArmorWatchRulesTest {
@@ -30,7 +30,7 @@ class ArmorWatchRulesTest {
     private static int SLOTS = 4;
 
     static {
-        try (InputStream in = ArmorWatchRulesTest.class.getResourceAsStream("/daggerheart/automation-v2/k5-conversions.json")) {
+        try (InputStream in = ArmorWatchRulesTest.class.getResourceAsStream("/daggerheart/automation-v2/armor-watch-rules.json")) {
             CONVERTED = MAPPER.readTree(in);
         } catch (Exception e) {
             throw new IllegalStateException(e);

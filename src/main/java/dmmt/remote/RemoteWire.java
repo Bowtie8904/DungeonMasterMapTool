@@ -66,7 +66,7 @@ public final class RemoteWire {
         }
     }
 
-    /** The legacy wire field "build" now carries RemoteCompatibility.VERSION, not a content hash. */
+    /** The wire field "build" carries {@link RemoteCompatibility#VERSION}; its name is kept because it is part of the wire format. */
     public record Hello(int protocolVersion, String build) {
         public Hello {
             if (build == null || build.isBlank() || build.length() > 128

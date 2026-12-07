@@ -18,12 +18,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The batches the browser runtime builds for a summon of "Test Summon Entities Class" ({@code summonEntities}: the Stress cost as the
  * summoning feature's run, then each circle's gain, and the fourth circle's extra dice, as the run of the feature that holds those
- * entities), pinned by the browser test {@code summoned-entities.test.ts} in {@code j0-summon-batches.json}, apply on the host and leave
+ * entities), pinned by the browser test {@code summoned-entities.test.ts} in {@code summoned-entities-batches.json}, apply on the host and leave
  * the sheet as each scenario's {@code expected} says for the same choices.
  */
 class AutomationBatchSummonTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/j0-summon-batches.json");
+    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/summoned-entities-batches.json");
     private static final String[] POOLS = {"test-summon-circle-1", "test-summon-circle-2", "test-summon-circle-3", "test-summon-circle-4", "test-summon-extra-dice"};
 
     private static Map<String, ObjectNode> sheets(ObjectNode sheet) {

@@ -97,7 +97,6 @@ and confirmation text for user-invoked rules, and hiding prose controls; they de
 | `{type: "action", timing?, visibility?}` | Explicit invocation. `timing` is `action` (default), `downtime` or `rest`; `visibility` is `sheet` (default), `chat` or `both`. Timing and presentation do not grant extra rest slots. |
 | `{type: "roll", phase, on, activation, audience?, scope?, defaultOn?, section?, repeatable?, group?, groupScope?}` | `phase` is `before` or `after`; `activation` is `automatic`, `optional` or before-roll `required`. `audience` defaults to `self`, with `ally` and `any` supported. `defaultOn` is only for optional before-roll choices; `section` (`result`, `feature`, `other`) is only for after-roll controls. `repeatable: true`, `group` (a label) and `groupScope` (`source`, the default, or `actor`; requires `group`) configure the per-roll claims of an after-roll rule ([Per-roll claims](#per-roll-claims-and-audiences)) and are rejected before a roll (code `trigger`). |
 | `{type: "event", event}` | Core-owned notifications: `rest.started`, `rest.move`, `rest.completed`, `rest.ended`, `scene.ended`, `session.started`, `damage.before`, `damage.after`, `damage.dealt`, `hp.marked`, `action.used`, `attack.made`, `effect.applied`, `effect.expired`, `effect.removed`, `armor.cleared` ([armor clears](#armor-clears-ally-damage-offers-and-roll-records)), `rest.reported` ([rest report reroll](#cross-actor-rest-operations-casts-and-rerolls)) and `entities.summoned` (run by a
-| `{type: "event", event}` with `source.acquired`, `source.removed`, `character.created` or `character.leveled` | Valid in the schema and the validator, but no code fires these events: a rule with one of these triggers never runs. |
 `summonEntities` step, see [Entities](#entities)). They configure extensions, not replacement core state transitions. |
 | `{type: "event", event, activation?, defaultOn?}` | Optional/default activation is valid only for the choice events `damage.before` and the rest events (`rest.started`, `rest.move`, `rest.completed`, `rest.ended`; a rest choice is `optional` or `automatic`, never `required`). Other events are always automatic. |
 | `{type: "watch", condition, edge, given?}` | Observes a typed boolean state condition on `enter` or `exit`; with `given`, the edge counts only while `given` holds on both the old and the new sheet state; it does not poll arbitrary expressions or replace core lifecycle events. The host applies host-applied watch rules on every normalized sheet change, the browser runs the others after each saved local change ([Reusable extensions](#watch-rules-effect-expiry-counter-maxima-and-pool-checks)). |
@@ -1219,8 +1218,8 @@ same line (`explicitReport`: "spent 1 Favor" and the line).
   the channeled element the request stays until the channel ends.
 - No rule runs before a visible roll: watch rules run on saved changes only.
 
-**Checked by.** `effect-tags-and-weapon-expressions.test.ts` (runtime, blockers and `i7-parity.json`); `ElementalChannelEffectsTest`
-runs the host watch rules, the lifecycle and the batch on `i7-parity.json`.
+**Checked by.** `effect-tags-and-weapon-expressions.test.ts` (runtime, blockers and `elemental-channel-effects.json`); `ElementalChannelEffectsTest`
+runs the host watch rules, the lifecycle and the batch on `elemental-channel-effects.json`.
 
 ## Damage and mitigation
 
@@ -1601,7 +1600,7 @@ the entity, else as it was before). A mode change keeps its `entered`/`left` lin
 individual entity with declared stats; react to it with rules of the source that owns it (an event rule, as `entities.summoned`),
 and let a step that touches several sources' state split its run into parts rather than widening one source's write access.
 Reuse fixture: "Beast Caller" in `summoned-entities.test.ts` (two local resources in a group, its own names, limit, unavailable text
-and a conditional `entities.summoned` rule). `summoned-entities.test.ts` pins the summon batches (`j0-summon-batches.json`), which
+and a conditional `entities.summoned` rule). `summoned-entities.test.ts` pins the summon batches (`summoned-entities-batches.json`), which
 `AutomationBatchSummonTest` replays on the host, checking the resulting circles, Stress and extra Hope dice.
 
 ### Companion lifecycle
@@ -1714,7 +1713,7 @@ so a form's once-per-rest action (Bird's-Eye View) stays spent when the characte
 not pile up. An effect that is not such a form never takes the record. Saved records name only their source's kind and name, so the
 record's own family cannot be checked.
 
-**Tests.** `transformation-forms.test.ts` pins the batches in `j1-transform-batches.json` and runs the reuse fixture "Elemental Form"
+**Tests.** `transformation-forms.test.ts` pins the batches in `transformation-forms-batches.json` and runs the reuse fixture "Elemental Form"
 (its own family, label, tiers, waiver, Stress and feature end). `AutomationBatchTransformTest` applies a form batch built from a test
 catalog entry on the host and checks the host's stat totals, the last-HP drop and the refusal of a malformed form.
 
@@ -1767,7 +1766,7 @@ synthetic cards.
 **Report.** The report is the cost line "spent N Hope" and "Copied <card> from <lender>; ends on any rest or when that actor vaults the
 original card." under the title "Copycat".
 
-**Tests.** `card-borrowing.test.ts` runs Copycat's cost, blocker and use limit, pins the batch it builds in `j3-copycat-batch.json`
+**Tests.** `card-borrowing.test.ts` runs Copycat's cost, blocker and use limit, pins the batch it builds in `card-borrowing-batch.json`
 (applied on the host by `AutomationBatchBorrowCardTest`), runs a reuse fixture with another name, prompt, maximum and cost ("Mimic":
 Stress equal to the card's level) and covers the namespacing and clearing of a borrowed card. `AutomationBatchBorrowCardTest` and
 `CopycatCardsTest` cover the operation and the namespacing and clearing on the host.
@@ -1823,7 +1822,7 @@ vaulted and its action is available again only to a fixed testing loadout.
 **Tests.** A workflow that moves a card is one `moveCard` step with the primitives around it, not a handler. Reuse fixtures in
 `card-vaulting.test.ts`: "Stone Pact" (a class feature vaults a chosen card and clears Stress equal to its level), "Mirror Gate" (a card of another
 domain swaps with a vault card), "Mirror Ward" (a roll trigger vaults its card for good) and "Primal Boon" (chosen effects as `choose` + `branch` +
-`applyEffect`, one choice). The test pins its batches in `j4-card-batches.json`, which `AutomationBatchCardVaultingTest` replays on the host
+`applyEffect`, one choice). The test pins its batches in `card-vaulting-batches.json`, which `AutomationBatchCardVaultingTest` replays on the host
 (including the refusals of a changed loadout, a fixed testing loadout and a permanently vaulted card). The roll-trigger scenario applies its card move
 without the posted roll the real batch names.
 
@@ -1959,7 +1958,7 @@ the faces and total. The report reads "spent N Hope" and the Reaction Roll line,
 not by the host. A Copycat-borrowed Stunning Sunlight (roll tag `card:Copycat/Stunning Sunlight`) offers and runs the rule too.
 
 **Tests.** `stunning-sunlight.test.ts` covers availability on the Spellcast roll of its own card, the amount bounds (an amount outside
-1..Hope is refused without paying anything), the borrowed card, and pins the batches in `k3-sunlight-batches.json`, which
+1..Hope is refused without paying anything), the borrowed card, and pins the batches in `stunning-sunlight-batches.json`, which
 `AutomationBatchSplendorSunlightTest` replays on the host (and refuses a spend of more Hope than the character holds).
 
 ### Help an Ally
@@ -2157,7 +2156,7 @@ text and the counter's literal maximum), and the restore lowers that counter's `
 
 **Tests.** `host-linked-actors.test.ts` runs test catalog entries showing each mechanism on a v2 sheet with linked party members (snapshots, target
 actions, Hope transfer and distribution, the healing workflows, shared uses and configured report texts), and pins the batches in
-`k7-host-linked-batches.json`; `AutomationBatchLinkedActorsTest` applies batches of the same shapes, built from test catalog entries and fictional
+`host-linked-actor-batches.json`; `AutomationBatchLinkedActorsTest` applies batches of the same shapes, built from test catalog entries and fictional
 sources, on the host (every character's tracks, effects and the summoning circles' pools), refuses a stale copy (409) and a target missing from
 the batch (403), checks `LinkedActors.snapshot`, and spends a shared use once and refuses a second
 (`aSharedUseIsSpentOnceAndASecondUseIsRefused`).
@@ -2199,7 +2198,7 @@ effect stacking `replaceSourceEverywhere` and the Splendor kind `resurrection`. 
   permanently".
 
 **Tests.** `host-linked-workflows.test.ts` runs test catalog entries showing each mechanism on a v2 sheet with host-linked party copies and
-NPC tokens, and pins the batches in `k8-host-linked-batches.json`; `AutomationBatchPartyTargetsTest` applies batches of the same shapes, built
+NPC tokens, and pins the batches in `host-linked-workflow-batches.json`; `AutomationBatchPartyTargetsTest` applies batches of the same shapes, built
 from test catalog entries, on the host, and checks the sweep of the caster's earlier effects, the stale-save guard of a permanently vaulted card
 and the replaced-removal rule. No wire shape is involved (`OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unaffected).
 
@@ -2290,7 +2289,7 @@ A DM testing character that holds every class and domain card stays within the h
 
 **Tests.** `witch-items-and-linked-pools.test.ts` runs the talisman action (amounts, pool, grant, report), the Lifeblood cast, the
 holder's mitigations through the mirror, the linked item on load, the sprites' attack option and the Invisibility cast and token spend,
-and pins the batches in `z1-witch-linked.json`. `WitchItemsAndLinkedPoolsTest` and `OffLoadoutPoolsTest` apply batches of the same
+and pins the batches in `witch-linked-items.json`. `WitchItemsAndLinkedPoolsTest` and `OffLoadoutPoolsTest` apply batches of the same
 mechanisms, built from test catalog entries, on the host with `normalizeDeathChanges`' passes: the item the grant declares, its
 transfer, spends, a refused stale or overspent mirror, the grant's end with the last token or HP, and the save check. The wire additions
 are the mirror pool key and the item marker; `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unaffected.

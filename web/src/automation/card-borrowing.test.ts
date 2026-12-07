@@ -91,8 +91,8 @@ describe('Copycat (CopycatCards.cost, the borrowing batch)', () => {
       { type: 'borrowCard', source: 'c1', actor: 'lender', card: 'Safe Haven', level: 4, maxLevel: 8 });
   });
 
-  it('builds the batch pinned in j3-copycat-batch.json, which the host test applies', async () => {
-    const { request } = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/j3-copycat-batch.json', import.meta.url), 'utf8')) as
+  it('builds the batch pinned in card-borrowing-batch.json, which the host test applies', async () => {
+    const { request } = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/card-borrowing-batch.json', import.meta.url), 'utf8')) as
       { request: unknown };
     const { result, src, ctx } = await run(copycat(), NAME, 'action-use', { borrowCard: () => choice(3) });
     if (result.status !== 'completed') throw new Error('not completed');

@@ -62,7 +62,7 @@ export interface Texts {
   combo?: string;
 }
 
-export const TRIGGER_EVENTS = ['source.acquired', 'source.removed', 'character.created', 'character.leveled',
+export const TRIGGER_EVENTS = [
   'rest.started', 'rest.move', 'rest.completed', 'scene.ended', 'session.started', 'damage.before', 'damage.after',
   'damage.dealt', 'hp.marked', 'action.used', 'attack.made', 'effect.applied', 'effect.expired', 'effect.removed',
   'entities.summoned', 'rest.ended', 'armor.cleared', 'rest.reported'] as const;

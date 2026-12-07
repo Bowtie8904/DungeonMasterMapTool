@@ -3,7 +3,7 @@
 // binding of the applying character's pool (`bindPool {actor: "source"}`), whose mirror (`source:<caster>:<pool>`) the host keeps
 // and settles (`LinkedGrants`); a targeted effect's recipient spends the caster's pool in its roll. Built from the test entries
 // Test Token Talisman, Test Life Talisman, Test Sprite Swarm and Test Vanishing (the host tests WitchItemsAndLinkedPoolsTest and
-// OffLoadoutPoolsTest apply batches of the same entries); the batches are pinned in z1-witch-linked.json.
+// OffLoadoutPoolsTest apply batches of the same entries); the batches are pinned in witch-linked-items.json.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -21,7 +21,7 @@ import { isSourcePoolKey, runRule, sourcePoolKey, sourcePoolLabel, type RuntimeS
 import type { Automation, Effect, Step } from './schema';
 import { FOLDED_OPERATIONS, rollOptionViews, ruleBlocker } from '../daggerheart/automation/surfaces';
 
-const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/z1-witch-linked.json', import.meta.url));
+const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/witch-linked-items.json', import.meta.url));
 const CASTER = 'pc-1';
 const ALLY = 'pc-2';
 /** The creator of the copies a holder gets. */
@@ -339,7 +339,7 @@ describe('A targeted effect spending the caster\'s pool', () => {
     expect(isSourcePoolKey(sourcePoolKey(CASTER, pool))).toBe(true);
   });
 
-  it('pins the batches (z1-witch-linked.json)', () => {
+  it('pins the batches (witch-linked-items.json)', () => {
     expect(SCENARIOS.map(item => item.name)).toEqual(['imbue the token talisman', 'cast the life talisman', 'recast the life talisman',
       'spend a sprite on an attack', 'cast the vanishing card on an ally', 'spend the last vanishing token']);
     const pinned = JSON.parse(JSON.stringify(SCENARIOS));

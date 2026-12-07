@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * A feature sharing a downtime move with the party keeps two host-applied watch rules; the host applies the grant effect when the
  * feature appears ({@link EffectLifecycle#watch}), {@link LinkedGrants} gives every party sheet the linked effect that carries the
  * downtime action (the rest dialog lists it), and both go when the feature goes. The feature ("Test Party Drill" of the test subclass
- * {@code test-class-drill-path-foundation}), its grant and the member's copy come from {@code k4-party-downtime.json}, which the
+ * {@code test-class-drill-path-foundation}), its grant and the member's copy come from {@code party-downtime.json}, which the
  * browser test {@code party-downtime.test.ts} writes.
  */
 class MartialPreparationGrantsTest {
@@ -33,7 +33,7 @@ class MartialPreparationGrantsTest {
     private static final JsonNode FIXTURE;
 
     static {
-        try (InputStream in = MartialPreparationGrantsTest.class.getResourceAsStream("/daggerheart/automation-v2/k4-party-downtime.json")) {
+        try (InputStream in = MartialPreparationGrantsTest.class.getResourceAsStream("/daggerheart/automation-v2/party-downtime.json")) {
             FIXTURE = MAPPER.readTree(in);
         } catch (Exception e) {
             throw new IllegalStateException(e);

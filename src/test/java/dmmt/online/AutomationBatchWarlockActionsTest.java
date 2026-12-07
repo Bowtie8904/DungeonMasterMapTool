@@ -15,14 +15,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * The batches the browser runtime builds for the patron dice actions of "Test Class: Patron Path" (mending and vengeance), pinned by
- * the browser test {@code warlock-patron-dice.test.ts} in {@code i2-warlock-batches.json}, apply on the host and leave the sheet as
+ * the browser test {@code warlock-patron-dice.test.ts} in {@code warlock-patron-dice-batches.json}, apply on the host and leave the sheet as
  * each scenario's {@code expected} says for the same dice: the Favor is paid from the pool (vengeance: only its declared cost) and
  * one marked HP is cleared per die that rolled 4 or more.
  */
 class AutomationBatchWarlockActionsTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String FAVOR = "test-favor";
-    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/i2-warlock-batches.json");
+    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/warlock-patron-dice-batches.json");
 
     private static ObjectNode sheet(JsonNode start) {
         return Sheets.hero(start, "permanentHp", "hp", "stress", "hope", "armorTrack", "resources", "features", "automationState");

@@ -3,7 +3,7 @@
 // batch that changes the other character's live sheet. `hostClear` below restates the host's track clear. Every source is a
 // test catalog entry (src/test/resources/test-catalogs): Test Ally Mend Card, Test Hope Share Card, Test Recovery Lock Card,
 // Test Second Breath Card, Test Beam Card, Test Fear Turn Card, and Test Summoning Class's circles spent by Test Circle Commands.
-// The batches are pinned in `k7-host-linked-batches.json` (rewrite with UPDATE_HOST_LINKED_ACTORS_FIXTURE=1); the host applies
+// The batches are pinned in `host-linked-actor-batches.json` (rewrite with UPDATE_HOST_LINKED_ACTORS_FIXTURE=1); the host applies
 // batches of the same shapes in `AutomationBatchLinkedActorsTest`.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -351,7 +351,7 @@ describe('Shared uses and configured report texts', () => {
 
 // The batches the runtime builds (as the sheet sends them), with the start sheets and the results.
 describe('Host-linked batches', () => {
-  const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k7-host-linked-batches.json', import.meta.url));
+  const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/host-linked-actor-batches.json', import.meta.url));
   const tracks = (c: CharacterSheet) => structuredClone({ name: c.name, level: c.level, hp: c.hp, stress: c.stress, hope: c.hope,
     armorTrack: c.armorTrack, permanentHp: c.permanentHp, effects: c.effects });
 

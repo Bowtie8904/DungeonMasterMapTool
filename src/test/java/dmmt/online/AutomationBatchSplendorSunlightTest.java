@@ -15,12 +15,12 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * The batches the browser runtime builds for the Stunning Sunlight roll trigger, pinned by the browser test
- * {@code k3-splendor.test.ts} in {@code k3-sunlight-batches.json}, apply on the host and leave the sheet as each scenario's
+ * {@code k3-splendor.test.ts} in {@code stunning-sunlight-batches.json}, apply on the host and leave the sheet as each scenario's
  * {@code expected} says: the chosen Hope is paid (the damage it rolls is only reported).
  */
 class AutomationBatchSplendorSunlightTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/k3-sunlight-batches.json");
+    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/stunning-sunlight-batches.json");
 
     private static ObjectNode sheet(JsonNode start) {
         return Sheets.hero(start, "hp", "stress", "hope", "armorTrack", "loadout", "automationState");

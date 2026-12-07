@@ -172,9 +172,9 @@ describe('Domain cards from the catalog', () => {
     const rows = dialog.querySelectorAll('div.dh-roll-option-row').filter(row => row.text().includes(card.name));
     expect(rows).toHaveLength(1);
     expect(rows[0].querySelector('input[type="checkbox"]')!.checked).toBe(true);
-    // The inline choice is the shared picker; each option's label may carry its value ("Agility (+4)").
+    // The inline choice is the shared picker; each option's label may carry its value ("Agility +4").
     const traits = findChoice(dialog, choose.inline.ariaLabel)!;
-    const named = (id: string) => optionLabels(traits).find(label => label === id || label.startsWith(`${id} (`))!;
+    const named = (id: string) => optionLabels(traits).find(label => label === id || label.startsWith(`${id} `))!;
     expect(optionLabels(traits)).toEqual(choose.options.map(option => named(option.id)));
     // Agility is 1 printed + 3 from the effect, above Finesse's 2.
     expect(chosenLabels(traits)).toEqual([named('Agility')]);

@@ -465,7 +465,7 @@ class DmChatServerTest {
             assertEquals("Whisper recipient is offline. Choose another recipient.", offline.path("error").asText());
             assertTrue(command(dmWs, dm, cmd("dmChat").put("text", "x").put("toId", "nobody")).path("error").asText().contains("not found"));
             assertTrue(command(dmWs, dm, cmd("dmChat").put("text", "x").put("toId", "dm")).path("error").asText().contains("not found"));
-            assertEquals("Enter a message first.", command(dmWs, dm, cmd("dmChat").put("text", "  ")).path("error").asText());
+            assertEquals(TextCatalog.sharedText("dmChat.command.messageRequired"), command(dmWs, dm, cmd("dmChat").put("text", "  ")).path("error").asText());
             assertTrue(command(dmWs, dm, cmd("dmChat").put("text", 5)).path("error").asText().contains("Invalid"));
 
             // Emote in the DM's name, public and whispered, in the emote style.
@@ -477,7 +477,7 @@ class DmChatServerTest {
             assertTrue(store.historyTail(campaign.getId(), 1).getFirst().path("emote").asBoolean(), "Persisted like a player emote");
             assertTrue(command(dmWs, dm, cmd("dmEmote").put("text", "nods").put("toId", "alice")).path("ok").asBoolean());
             assertEquals("alice", alice.next("chat").path("toId").asText());
-            assertEquals("Use /em followed by an action.", command(dmWs, dm, cmd("dmEmote").put("text", "")).path("error").asText());
+            assertEquals(TextCatalog.sharedText("chat.command.emoteUsage"), command(dmWs, dm, cmd("dmEmote").put("text", "")).path("error").asText());
             assertFalse(command(dmWs, dm, cmd("dmEmote").put("text", "x").put("toId", "bob")).path("ok").asBoolean());
 
             // Rolls, public and secret.
@@ -491,7 +491,7 @@ class DmChatServerTest {
             assertFalse(masked.has("secretReal"));
             JsonNode real = dm.find("roll", m -> m.path("id").equals(masked.path("id")));
             assertEquals("1d20+4", real.path("secretReal").path("expression").asText());
-            assertEquals("Enter dice such as 2d6+3 first.", command(dmWs, dm, cmd("dmRoll").put("expression", " ")).path("error").asText());
+            assertEquals(TextCatalog.sharedText("dmChat.command.diceRequired"), command(dmWs, dm, cmd("dmRoll").put("expression", " ")).path("error").asText());
             assertFalse(command(dmWs, dm, cmd("dmRoll").put("expression", "banana")).path("ok").asBoolean());
             assertFalse(command(dmWs, dm, cmd("dmRoll").put("expression", "1d6").put("secret", "yes")).path("ok").asBoolean());
             assertEquals("Whisper recipient is offline. Choose another recipient.",
@@ -502,16 +502,16 @@ class DmChatServerTest {
             JsonNode prompt = alice.next("chat");
             assertEquals("Agility", prompt.path("reactionPrompt").path("trait").asText());
             assertEquals(TextCatalog.sharedText("chat.reactionPrompt", java.util.Map.of("trait", "Agility")), prompt.path("text").asText());
-            assertTrue(command(dmWs, dm, cmd("dmReaction").put("trait", "Luck")).path("error").asText().startsWith("Use /reaction"));
+            assertEquals(TextCatalog.sharedText("dmChat.command.reactionTrait"), command(dmWs, dm, cmd("dmReaction").put("trait", "Luck")).path("error").asText());
             // With a hidden Difficulty, and /reaction end.
             assertTrue(command(dmWs, dm, cmd("dmReaction").put("trait", "strength").put("difficulty", 12)).path("ok").asBoolean());
             JsonNode judged = alice.next("chat");
             assertFalse(judged.path("reactionPrompt").has("difficulty"), judged.toString());
             assertTrue(judged.path("reactionPrompt").path("id").isTextual());
-            assertEquals("Use /reaction followed by a trait and an optional Difficulty, such as /reaction agility 14.",
+            assertEquals(TextCatalog.sharedText("dmChat.command.reactionUsage"),
                     command(dmWs, dm, cmd("dmReaction").put("trait", "strength").put("difficulty", "high")).path("error").asText());
             assertTrue(command(dmWs, dm, cmd("dmReaction").put("action", "end")).path("ok").asBoolean());
-            assertEquals("No reaction roll is running.", command(dmWs, dm, cmd("dmReaction").put("action", "end")).path("error").asText());
+            assertEquals(TextCatalog.sharedText("dmChat.command.reactionNone"), command(dmWs, dm, cmd("dmReaction").put("action", "end")).path("error").asText());
 
             // Group Action Roll prompt: the Difficulty stays on the host; /group end ends it.
             assertTrue(command(dmWs, dm, cmd("dmGroup").put("trait", "agility").put("difficulty", 14)).path("ok").asBoolean());
@@ -520,11 +520,11 @@ class DmChatServerTest {
             assertFalse(group.path("groupActionPrompt").has("difficulty"), group.toString());
             assertEquals(TextCatalog.sharedText("groupAction.error.running"),
                     command(dmWs, dm, cmd("dmGroup").put("trait", "strength")).path("error").asText());
-            assertEquals("Use /group followed by a trait and an optional Difficulty, such as /group agility 14.",
+            assertEquals(TextCatalog.sharedText("dmChat.command.groupUsage"),
                     command(dmWs, dm, cmd("dmGroup")).path("error").asText());
             assertTrue(command(dmWs, dm, cmd("dmGroup").put("action", "end")).path("ok").asBoolean());
-            assertEquals("No group action is running.", command(dmWs, dm, cmd("dmGroup").put("action", "end")).path("error").asText());
-            assertEquals("Use /group followed by a trait and an optional Difficulty, such as /group agility 14.",
+            assertEquals(TextCatalog.sharedText("dmChat.command.groupNone"), command(dmWs, dm, cmd("dmGroup").put("action", "end")).path("error").asText());
+            assertEquals(TextCatalog.sharedText("dmChat.command.groupUsage"),
                     command(dmWs, dm, cmd("dmGroup").put("difficulty", "high")).path("error").asText());
             assertTrue(command(dmWs, dm, cmd("dmGold").put("amount", 500)).path("ok").asBoolean());
             JsonNode gold = alice.next("chat").path("sharedCard");
@@ -535,7 +535,7 @@ class DmChatServerTest {
             assertEquals("alice", alice.next("chat").path("toId").asText());
             for (ObjectNode bad : List.of(cmd("dmGold").put("amount", 0), cmd("dmGold").put("amount", "5"), cmd("dmGold").put("amount", 1.5),
                     cmd("dmGold").put("amount", 1_000_000_000)))
-                assertEquals("Enter a whole amount of gold, such as /gold 500.", command(dmWs, dm, bad).path("error").asText());
+                assertEquals(TextCatalog.sharedText("dmChat.command.goldUsage"), command(dmWs, dm, bad).path("error").asText());
 
             // Delete for everyone.
             assertTrue(command(dmWs, dm, cmd("dmDelete").put("id", said.path("id").asLong()).put("ts", said.path("ts").asLong())).path("ok").asBoolean());

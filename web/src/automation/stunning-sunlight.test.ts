@@ -1,6 +1,6 @@
 // A card modelled on Stunning Sunlight (Test Hope Burst Card), with primitives and no handler: a roll trigger on the card's own
 // Spellcast roll that asks for Hope, spends it, rolls both damage results and reports them. `hostResult` restates the expected
-// result of the Online Play host. The batches the runtime builds are pinned in `k3-sunlight-batches.json`, which
+// result of the Online Play host. The batches the runtime builds are pinned in `stunning-sunlight-batches.json`, which
 // `AutomationBatchSplendorSunlightTest` replays against the host.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -134,7 +134,7 @@ describe('the staged result equals the host result', () => {
 // The batches the runtime produces (built by `buildBatch`, as the sheet sends them) are written to a fixture that
 // `AutomationBatchSplendorSunlightTest` replays against the host. `ACTOR` is the character ID.
 describe('batches for the host (read by AutomationBatchSplendorSunlightTest)', () => {
-  const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k3-sunlight-batches.json', import.meta.url));
+  const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/stunning-sunlight-batches.json', import.meta.url));
 
   async function scenario(name: string, hope: number, amount: number, faces: number[]) {
     const c = sheet(hope);
