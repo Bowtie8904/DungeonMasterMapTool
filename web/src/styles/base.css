@@ -163,6 +163,15 @@
   --help-ally-details-border: #4d435b;
   --help-ally-bonus-bg: #65bb8f18;
   --help-ally-bonus-text: #9fe0bb;
+  --party-report-border: #5da89b88;
+  --party-report-stripe: #5da89b;
+  --party-report-glow: #5da89b22;
+  --party-report-from: #1d2a2b;
+  --party-banner-text: #8bc7ba;
+  --party-tag-border: #5da89b88;
+  --party-tag-text: #d9f3ec;
+  --party-arrow-text: #8bc7ba;
+  --party-item-bg: #5da89b26;
   --chat-reaction-border: #7a6a3a;
   --chat-reaction-stripe: #e0b64a;
   --group-action-stripe: #5fc7d6;
@@ -420,6 +429,11 @@ dialog.modal .error:empty { display: none; }
    A card or portrait picker needs the full width, so its caption stays above it. */
 dialog.modal .stepper-field, dialog.modal .choice-field { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 6px 10px; }
 dialog.modal .stepper-field > .stepper { justify-self: start; }
+/* A quantity stepper with its slider below (quantityField): the slider spans the dialog, its ends show the limits. */
+.quantity-field { display: flex; flex-direction: column; gap: 10px; }
+.quantity-slider { display: flex; flex-direction: column; gap: 2px; }
+.quantity-slider input.quantity-slider-input[type="range"] { width: 100%; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+.quantity-slider-ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 dialog.modal .choice-field:has(.choice-cards, .choice-people) { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
 button[aria-pressed='true'] { background: var(--pressed-bg); color: var(--pressed-text); border-color: var(--text); }
 button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

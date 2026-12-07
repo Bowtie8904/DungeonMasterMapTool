@@ -229,8 +229,9 @@ public class Campaign {
         return playerId == null ? null : players.stream().filter(p -> playerId.equals(p.getId())).findFirst().orElse(null);
     }
 
+    /** The actor of that id; never one with the party inventory's reserved sheet id ({@code party-inventory}). */
     public Actor actor(String actorId) {
-        return actorId == null ? null : actors.stream().filter(a -> actorId.equals(a.getId())).findFirst().orElse(null);
+        return actorId == null || PartyInventory.is(actorId) ? null : actors.stream().filter(a -> actorId.equals(a.getId())).findFirst().orElse(null);
     }
 
     public boolean ensureAccountColors() {

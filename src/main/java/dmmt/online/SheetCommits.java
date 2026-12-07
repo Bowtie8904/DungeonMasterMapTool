@@ -390,6 +390,22 @@ final class SheetCommits extends SessionService {
 
     void persistFeatureSheets(Map<String, ObjectNode> changedSheets, ObjectNode message, boolean newMessage,
                                       ObjectNode report, Campaign.Actor renamedActor, String name) throws IOException {
+        List<String> stockChanges = prepareSheets(changedSheets);
+        List<ObjectNode> newMessages = new ArrayList<>();
+        if (newMessage && message != null) newMessages.add(message);
+        if (report != null) newMessages.add(report);
+        if (renamedActor == null)
+            store.saveSheetsAndResults(campaign().getId(), changedSheets, newMessage ? null : message, newMessages);
+        else
+            store.saveSheetsAndRename(campaign(), renamedActor, name, changedSheets, newMessage ? null : message, newMessages);
+        stockChanges.forEach(this::stockChanged);
+    }
+
+    /**
+     * Readies changed actor sheets for saving (dice capacity, death fields, the next feature revision, the size limit);
+     * returns the ids whose inventory revision moved, whose card stock is announced after the save.
+     */
+    private List<String> prepareSheets(Map<String, ObjectNode> changedSheets) throws IOException {
         List<String> stockChanges = new ArrayList<>();
         for (var entry : changedSheets.entrySet())
             if (entry.getValue().path("inventoryRevision").asLong() != sheets().storedSheet(entry.getKey()).path("inventoryRevision").asLong())
@@ -401,14 +417,43 @@ final class SheetCommits extends SessionService {
             if (sheet.toString().getBytes(StandardCharsets.UTF_8).length > SheetStore.MAX_SHEET_BYTES)
                 throw new IllegalArgumentException("The character sheet is too large.");
         }
-        List<ObjectNode> newMessages = new ArrayList<>();
-        if (newMessage && message != null) newMessages.add(message);
+        return stockChanges;
+    }
+
+    /**
+     * Commits a party inventory change ({@link PartyInventory}) with the actor sheets it moved units from or to, an optional
+     * updated chat result (a DM offer's claimed count) and new chat lines, as one journal. The actor sheets are normalized
+     * and announced as any action's are; the party (never an actor, so never normalized for death) gets its next revision
+     * and is announced to every player.
+     */
+    void commitWithParty(Map<String, ObjectNode> actorSheets, ObjectNode party, ObjectNode replacement,
+                         List<ObjectNode> messages) throws IOException {
+        Map<String, ObjectNode> changes = new LinkedHashMap<>(actorSheets);
+        List<String> reports = changes.isEmpty() ? List.of() : normalizeDeathChanges(changes);
+        ObjectNode report = reports.isEmpty() ? null : deathStateMessage("dm", "DM", "Party", reports);
+        List<String> stockChanges = prepareSheets(changes);
+        party.put("revision", PartyInventory.revision(party) + 1);
+        if (party.toString().getBytes(StandardCharsets.UTF_8).length > SheetStore.MAX_SHEET_BYTES)
+            throw new IllegalArgumentException("The party inventory is too large.");
+        Map<String, ObjectNode> saved = new LinkedHashMap<>(changes);
+        saved.put(PartyInventory.ID, party);
+        List<ObjectNode> newMessages = new ArrayList<>(messages);
         if (report != null) newMessages.add(report);
-        if (renamedActor == null)
-            store.saveSheetsAndResults(campaign().getId(), changedSheets, newMessage ? null : message, newMessages);
-        else
-            store.saveSheetsAndRename(campaign(), renamedActor, name, changedSheets, newMessage ? null : message, newMessages);
+        store.saveSheetsAndResults(campaign().getId(), saved, replacement, newMessages);
         stockChanges.forEach(this::stockChanged);
+        for (var entry : changes.entrySet())
+            if (!stockChanges.contains(entry.getKey())) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
+        partyChanged(party);
+        for (ObjectNode message : newMessages) chat().deliver(message, null, false);
+    }
+
+    /** Tells every player the party inventory's new revision, and every view of its offers that their stock changed. */
+    void partyChanged(JsonNode party) {
+        channels().broadcast(messageJson(new ServerMessage.PartyInventory(PartyInventory.revision(party))));
+        String stock = messageJson(new ServerMessage.CardStock(PartyInventory.ID));
+        channels().broadcast(stock);
+        channels().sendToDmChat(stock);
+        host.cardStockChanged(PartyInventory.ID);
     }
 
     void sendFeatureState(Campaign.Actor actor, ObjectNode sheet) {

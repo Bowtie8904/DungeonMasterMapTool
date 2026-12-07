@@ -14,7 +14,7 @@ const samples = JSON.parse(readFileSync(fileURLToPath(new URL('../../src/test/re
 
 /** Each type of `ServerMessage`, listed once; the compiler rejects a missing or unknown type. */
 const PLAYER_TYPES = {
-  catalogChanged: true, sheetChanged: true, hello: true, cardStock: true, linkedActors: true, roster: true,
+  catalogChanged: true, sheetChanged: true, hello: true, cardStock: true, partyInventory: true, linkedActors: true, roster: true,
   measurements: true, snapshot: true, delta: true, tokenMoved: true, ack: true, reject: true, clockSync: true, ping: true,
   pause: true, chat: true, chatDeleted: true, chatUpdate: true, handouts: true, handoutShow: true, roll: true,
   rollUpdate: true, audio: true, kicked: true, error: true,

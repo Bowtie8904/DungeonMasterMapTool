@@ -5,6 +5,7 @@ import { startSheet } from './sheet';
 import { startToolPopout } from './compendium-popout';
 import { startDmCompendium } from './dm-compendium';
 import { startDmChat } from './dm-chat';
+import { startDmParty } from './dm-party';
 import { startSession } from './core/session';
 import { installActionLog, installClientLog } from './client-log';
 
@@ -14,6 +15,7 @@ const params = new URLSearchParams(location.search);
 const popout = params.get('popout');
 
 const pageName = params.get('dm-compendium') === '1' ? 'DM compendium' : params.get('dm-chat') === '1' ? 'DM chat'
+  : params.get('dm-party') === '1' ? 'DM party inventory'
   : popout ? `${popout} pop-out` : sheetMatch ? (params.get('dm-sheet') === '1' ? 'DM sheet' : 'sheet') : 'map';
 installClientLog(pageName);
 installActionLog(pageName);
@@ -27,6 +29,8 @@ if (params.get('dm-compendium') === '1') {
   startDmCompendium(root);
 } else if (params.get('dm-chat') === '1') {
   startDmChat(root);
+} else if (params.get('dm-party') === '1') {
+  startDmParty(root);
 } else if (popout === 'note' || popout === 'compendium') {
   startToolPopout(root, popout, params.get('path') ?? '');
 } else if (sheetMatch) {

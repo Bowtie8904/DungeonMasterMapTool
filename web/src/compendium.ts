@@ -54,6 +54,8 @@ export interface CompendiumHost {
 }
 
 const CUSTOMIZABLE = ['armor', 'weapons', 'consumables', 'items'];
+/** The categories the party inventory can receive (the DM compendium's party choice). */
+const PARTY_CATEGORIES = ['armor', 'weapons', 'consumables', 'items'];
 
 interface Column {
   label: string;
@@ -355,7 +357,7 @@ export class CompendiumPanel {
       });
       add.classList.add('cmp-add-icon');
       add.addEventListener('click', ev => ev.stopPropagation());
-      if (this.host.actors().length) actions.prepend(add);
+      if (this.receivers(this.category).length) actions.prepend(add);
     }
     row.append(el('td', { class: 'cmp-actions' }, actions));
     let detail: HTMLElement | null = null;
@@ -377,10 +379,17 @@ export class CompendiumPanel {
     body.append(row);
   }
 
+  /** The characters (and the party inventory, for the categories it holds) that can receive an entry of `category`. */
+  private receivers(category: string): ActorChoice[] {
+    return this.host.actors().filter(actor => !actor.party || PARTY_CATEGORIES.includes(category));
+  }
+
   /** Adds the entry to the picked character's sheet; `control` shows that it is busy while the sheet loads and saves. */
   private async addEntry(e: CompendiumEntry, control: HTMLButtonElement): Promise<void> {
     const category = this.category;
-    const actor = await pickActor(this.host.actors(), `Add ${e.name} to`, 'Add');
+    const receivers = this.receivers(category);
+    // The party inventory is always a choice to confirm, never picked without asking.
+    const actor = await pickActor(receivers, `Add ${e.name} to`, 'Add', receivers.some(a => a.party));
     if (!actor) return;
     const where = await whileBusy(control, async () => this.host.add(actor.id, category, e));
     this.host.toast(where ? `${e.name} added to ${where}.` : 'This entry cannot be added to a sheet.');

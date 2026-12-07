@@ -8,19 +8,21 @@ import { gameChoice } from '../../game-choice';
 import { noticeDialog } from '../../../dialogs';
 import { Armor, TRAIT_ORDER, Weapon, handsUsed, ignoresWeaponBurden, isSourceWeapon } from '../../data';
 import { activeWeapons, damageExpression, derivedStats, traitTotal } from '../../engine';
-import { gradedItemName, tierGrade } from '../../inventory-grade';
 import { rollSourceFor } from '../../roll-source';
 import { weaponAttackBlocker, weaponProfiles, weaponWithProfile } from '../../engine';
 import { detachItem } from '../../attachments';
 import { companionAvailable } from '../../companion';
-import { inline, rich } from '../../rich';
+import { rich } from '../../rich';
 import { formatActionReport } from '../../action-summary';
 import { actorAutomationAvailable } from '../../copycat';
 import { setSourceState } from '../sheet-actions';
 import { generatedWeaponTraitChoice } from '../../generated-weapon';
 import type { Automation } from '../../../automation/schema';
 import type { SheetCtx } from '../context';
-import { armorBadges, card, weaponBadges } from '../widgets';
+import { card, weaponBadges } from '../widgets';
+import { carriedGearRow, gearTable } from '../inventory-rows';
+
+export { featureCell } from '../inventory-rows';
 import { share } from '../sharing';
 import { quickEntry } from '../quick-entry';
 import { actionRow } from '../automation-rows';
@@ -164,19 +166,15 @@ export function equipPage(ctx: SheetCtx): HTMLElement {
   const rows: HTMLElement[] = [];
   const equipBtn = (fn: () => void) => { const b = el('button', { class: 'small', type: 'button' }, sharedText('sheet.equip.equip')); b.addEventListener('click', fn); return b; };
   for (const w of c.carriedWeapons) {
-    rows.push(share(ctx, el('tr', {}, el('td', {}, el('b', {}, gradedItemName(w, tierGrade(w.tier))), weaponBadges(w), ...(attachmentControls(ctx, w) ? [attachmentControls(ctx, w)!] : [])), featureCell(w.feature), el('td', { class: 'controls-cell' }, el('div', { class: 'inventory-controls' }, equipBtn(() => equipWeapon(ctx, w))))), { category: 'weapon', item: w }, true));
+    rows.push(share(ctx, carriedGearRow({ category: 'weapon', item: w }, attachmentList(ctx, w), [equipBtn(() => equipWeapon(ctx, w))]), { category: 'weapon', item: w }, true));
   }
   for (const a of c.carriedArmor) {
-    rows.push(share(ctx, el('tr', {}, el('td', {}, el('b', {}, gradedItemName(a, tierGrade(a.tier))), armorBadges(a), ...(attachmentControls(ctx, a) ? [attachmentControls(ctx, a)!] : [])), featureCell(a.feature), el('td', { class: 'controls-cell' }, el('div', { class: 'inventory-controls' }, equipBtn(() => equipArmor(ctx, a))))), { category: 'armor', item: a }, true));
+    rows.push(share(ctx, carriedGearRow({ category: 'armor', item: a }, attachmentList(ctx, a), [equipBtn(() => equipArmor(ctx, a))]), { category: 'armor', item: a }, true));
   }
-  const table = el('table', { class: 't inventory-table equipment-table' }, el('thead', {}, el('tr', {}, el('th', {}, sharedText('sheet.equip.column.name')), el('th', {}, sharedText('sheet.equip.column.feature')), el('th', { class: 'controls-cell' }, sharedText('sheet.equip.column.actions')))), el('tbody', {}, ...rows));
+  const table = gearTable(rows, sharedText('sheet.equip.column.actions'));
   const entries = [...c.carriedWeapons, ...c.carriedArmor];
   const search = inventorySearch(ctx, 'equipment', rows.map((node, i) => ({ node, text: `${entries[i].name} ${entries[i].feature?.name ?? ''} ${entries[i].feature?.text ?? ''}` })));
   return el('div', {}, el('div', { class: 'eq-top' }, weapons, card(sharedText('sheet.equip.activeArmor'), null, ...armorBody)), el('div', { class: 'card', style: 'margin-top:14px' }, el('h3', {}, sharedText('sheet.equip.carried'), search.input), rows.length ? table : el('span', { class: 'muted' }, sharedText('sheet.equip.nothingCarried')), search.none));
-}
-
-export function featureCell(f?: { name: string; text: string }): HTMLElement {
-  return f ? el('td', {}, el('b', {}, f.name), ' ', el('span', { class: 'muted' }, ...inline(f.text))) : el('td', { class: 'muted' }, '-');
 }
 
 export function equipWeapon(ctx: SheetCtx, w: Weapon): void {
@@ -202,6 +200,12 @@ export function equipArmor(ctx: SheetCtx, a: Armor): void {
   c.carriedArmor.splice(c.carriedArmor.indexOf(a), 1);
   c.activeArmor = a;
   ctx.render();
+}
+
+/** The attachment chips of a carried row, when there are any. */
+function attachmentList(ctx: SheetCtx, gear: Weapon | Armor): HTMLElement[] {
+  const controls = attachmentControls(ctx, gear);
+  return controls ? [controls] : [];
 }
 
 /** Attachment chips with Detach buttons, shown on weapon and armor cards. */

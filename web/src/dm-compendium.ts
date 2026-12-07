@@ -1,3 +1,4 @@
+import type { ActorChoice } from './actor-picker';
 import { CompendiumPanel } from './compendium';
 import { el } from './core/dom';
 import { openVariantDialog } from './variant-dialog';
@@ -15,7 +16,7 @@ export function startDmCompendium(root: HTMLElement): void {
   const body = el('div', { class: 'tool-popout' }, status);
   root.replaceChildren(body);
   document.title = 'Compendium';
-  let actors: Array<{ id: string; name: string }> = [];
+  let actors: ActorChoice[] = []; // The party inventory first (`party: true`), then the characters.
   const request = async (url: string, data?: CatalogObject, method?: string): Promise<Response> => {
     const response = await fetch(url, {
       method: method ?? (data ? 'POST' : 'GET'),

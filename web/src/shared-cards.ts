@@ -2,9 +2,13 @@ import { cardRequest } from './api';
 import type { Armor, DomainCard, Feature, InventoryItem, Weapon } from './daggerheart/data';
 import { rich } from './daggerheart/rich';
 import { CANCEL_LABEL, el, openDialog } from './core/dom';
-import { stepper, stepperField } from './core/stepper';
+import { quantityField } from './core/stepper';
 import { INVENTORY_ITEM_ICONS, itemName } from './item-artwork';
 import { drawingId } from './tools';
+import { sharedText } from './daggerheart/text-catalog';
+
+/** The reserved actor ID of the campaign's party inventory (cards it posts, the DM compendium's add target). */
+export const PARTY_ACTOR_ID = 'party-inventory';
 
 export type SharedEntry =
   | { category: 'feature'; item: Feature }
@@ -22,6 +26,11 @@ export function transferable(entry: SharedEntry): boolean {
 
 export async function postCard(actorId: string, entry: SharedEntry, toId?: string, offerQuantity?: number): Promise<void> {
   await cardRequest('', { actorId, ...entry, toId, offerQuantity });
+}
+
+/** Posts a party inventory entry as a card; `offerQuantity` (DM only) offers it for transfer. */
+export async function postPartyCard(entry: SharedEntry, toId?: string, offerQuantity?: number): Promise<void> {
+  await cardRequest('', { party: true, ...entry, toId, offerQuantity });
 }
 
 export async function postCompendiumCard(category: string, entryId: string, toId?: string): Promise<void> {
@@ -70,15 +79,34 @@ export async function waitForInventoryDrag(token: string): Promise<void> {
 
 export type GrabQuantity = number | 'all';
 
-/** Asks how many units to grab; resolves null when cancelled. */
-export function pickGrabQuantity(card: SharedCard): Promise<number | null> {
-  if (card.available <= 1) return Promise.resolve(1);
+/** The texts and limits of a {@link pickQuantity} dialog. */
+export interface QuantityDialog {
+  /** The most units that can be chosen; at most 1 resolves 1 without asking. */
+  max: number;
+  /** The value the stepper starts on (clamped to 1..max). */
+  start: number;
+  title: string;
+  /** The stepper's caption and accessible name. */
+  label: string;
+  /** The primary button. */
+  confirm: string;
+  /** The stepper's accessible name when it differs from the caption. */
+  stepperLabel?: string;
+  /** Extra dialog classes after `inventory-picker`. */
+  extraClass?: string;
+}
+
+/** Asks how many units to move, from 1 to `max`; resolves null when cancelled. */
+export function pickQuantity(options: QuantityDialog): Promise<number | null> {
+  if (options.max <= 1) return Promise.resolve(1);
   return new Promise(resolve => {
-    const quantity = stepper({ value: 1, min: 1, max: card.available, label: 'Quantity to grab' });
+    const field = quantityField(options.label, { value: Math.min(options.max, Math.max(1, options.start)), min: 1, max: options.max,
+      label: options.stepperLabel ?? options.label });
+    const quantity = field.control;
     const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
-    const submit = el('button', { type: 'submit', class: 'primary' }, 'Grab');
-    const form = el('form', {}, el('h3', {}, `Grab ${card.item.name}`),
-      stepperField(`Quantity (up to ${card.available})`, quantity), el('div', { class: 'acts' }, cancel, submit));
+    const submit = el('button', { type: 'submit', class: 'primary' }, options.confirm);
+    const form = el('form', {}, el('h3', {}, options.title),
+      field.element, el('div', { class: 'acts' }, cancel, submit));
     let result: number | null = null;
     cancel.addEventListener('click', () => dialog.close());
     form.addEventListener('submit', e => {
@@ -87,14 +115,24 @@ export function pickGrabQuantity(card: SharedCard): Promise<number | null> {
       result = quantity.value;
       dialog.close();
     });
-    const dialog = openDialog({ class: 'inventory-picker grab-picker', ariaLabel: `Grab ${card.item.name}`, body: [form], cancel, onClose: () => resolve(result) });
+    const dialog = openDialog({ class: `inventory-picker${options.extraClass ? ` ${options.extraClass}` : ''}`, ariaLabel: options.title,
+      body: [form], cancel, onClose: () => resolve(result) });
     quantity.focus();
     quantity.input.select();
   });
 }
 
+/** Asks how many units to grab; resolves null when cancelled. */
+export function pickGrabQuantity(card: SharedCard): Promise<number | null> {
+  return pickQuantity({ max: card.available, start: 1, title: `Grab ${card.item.name}`, label: `Quantity (up to ${card.available})`,
+    confirm: 'Grab', stepperLabel: 'Quantity to grab', extraClass: 'grab-picker' });
+}
+
+/** Moves units of a transfer offer into the party inventory (the "To party" button). */
+export type ToPartyHandler = (card: SharedCard, quantity: number) => Promise<void>;
+
 export function renderSharedCard(card: SharedCard, onGrab?: (card: SharedCard, quantity: GrabQuantity) => Promise<void>,
-                                 onError?: (message: string) => void): HTMLElement {
+                                 onError?: (message: string) => void, onToParty?: ToPartyHandler): HTMLElement {
   const body = el('div', { class: 'shared-description' });
   const featureBlock = (name: string, text: string) => el('div', { class: 'shared-feature-block' },
     el('div', { class: 'shared-feature-name' }, name), rich(text));
@@ -136,60 +174,78 @@ export function renderSharedCard(card: SharedCard, onGrab?: (card: SharedCard, q
     el('div', { class: 'shared-source' }, offer ? `Transfer offer from ${card.actorName}` : card.actorName),
     el('h3', {}, itemName(card.item, card.category === 'item' ? INVENTORY_ITEM_ICONS[card.item.type] : undefined)),
     el('div', { class: 'shared-badges' }, ...displayBadges.map(text => el('span', {}, text))), body);
-  if (offer) {
-    const amount = el('b', { class: 'shared-qty-n' }, String(card.available));
-    const label = el('span', { class: 'shared-qty-label' }, ' remaining');
-    const count = el('div', { class: 'shared-qty', title: `${card.offerQuantity} offered in total` }, amount,
-      el('span', { class: 'shared-qty-text' }, label, el('span', { class: 'shared-qty-offered' }, ` of ${card.offerQuantity} offered`)));
-    count.classList.toggle('empty', card.available <= 0);
-    let busy = false;
-    let known = true;
-    const buttons: HTMLButtonElement[] = [];
-    const paint = () => { buttons.forEach(b => { b.disabled = busy || !known || !onGrab || card.available <= 0; }); };
-    for (const all of [false, true]) {
-      const grab = el('button', { type: 'button', class: 'inventory-action', title: all ? 'Transfer all remaining units into your inventory' : 'Choose how many units to transfer into your inventory' }, all ? 'Grab all' : 'Grab');
-      grab.addEventListener('click', () => {
-        if (!onGrab || busy) return;
-        busy = true;
-        paint();
-        const run = async () => {
-          const quantity = all ? 'all' : await pickGrabQuantity(card);
-          if (quantity !== null) await onGrab(card, quantity);
-        };
-        void run().catch(e => onError?.((e as Error).message)).finally(async () => {
-          await refresh();
-          busy = false;
-          paint();
-        });
-      });
-      buttons.push(grab);
-    }
-    paint();
-    // Without a grab handler (the DM chat page) only the stock is shown.
-    root.append(count, ...(onGrab ? [el('div', { class: 'shared-stock' }, ...buttons)] : []));
-    let request = 0;
-    const refresh = async () => {
-      const current = ++request;
-      known = false;
-      paint();
-      try {
-        const stock = await cardRequest<{ available: number }>(`/${encodeURIComponent(card.cardId)}`);
-        if (request !== current) return;
-        card.available = stock.available;
-        known = true;
-        amount.textContent = String(card.available);
-        label.textContent = ' remaining';
-        count.classList.toggle('empty', card.available <= 0);
-        paint();
-      } catch (e) {
-        if (request !== current) return;
-        paint();
-        amount.textContent = '?';
-        label.textContent = ' availability unavailable';
-        count.title = (e as Error).message;
-      }
-    };
-    root.addEventListener('refresh-stock', () => { void refresh(); });
-  }
+  if (offer) appendOfferStock(root, card, onGrab, onError, onToParty);
   return root;
+}
+
+/**
+ * The stock of a transfer offer with its buttons: Grab and Grab all with a grab handler, then "To party" with a to-party
+ * handler for an offer that does not come from the party inventory itself. Without handlers (the DM chat page without a
+ * to-party handler) only the stock is shown.
+ */
+function appendOfferStock(root: HTMLElement, card: SharedCard, onGrab: ((card: SharedCard, quantity: GrabQuantity) => Promise<void>) | undefined,
+                          onError: ((message: string) => void) | undefined, onToParty: ToPartyHandler | undefined): void {
+  const amount = el('b', { class: 'shared-qty-n' }, String(card.available));
+  const label = el('span', { class: 'shared-qty-label' }, ' remaining');
+  const count = el('div', { class: 'shared-qty', title: `${card.offerQuantity} offered in total` }, amount,
+    el('span', { class: 'shared-qty-text' }, label, el('span', { class: 'shared-qty-offered' }, ` of ${card.offerQuantity} offered`)));
+  count.classList.toggle('empty', card.available <= 0);
+  let busy = false;
+  let known = true;
+  const buttons: HTMLButtonElement[] = [];
+  const paint = () => { buttons.forEach(b => { b.disabled = busy || !known || card.available <= 0; }); };
+  const action = (text: string, title: string, run: () => Promise<void>) => {
+    const button = el('button', { type: 'button', class: 'inventory-action', title }, text);
+    button.addEventListener('click', () => {
+      if (busy) return;
+      busy = true;
+      paint();
+      void run().catch(e => onError?.((e as Error).message)).finally(async () => {
+        await refresh();
+        busy = false;
+        paint();
+      });
+    });
+    buttons.push(button);
+  };
+  if (onGrab) {
+    for (const all of [false, true]) {
+      action(all ? 'Grab all' : 'Grab', all ? 'Transfer all remaining units into your inventory' : 'Choose how many units to transfer into your inventory', async () => {
+        const quantity = all ? 'all' : await pickGrabQuantity(card);
+        if (quantity !== null) await onGrab(card, quantity);
+      });
+    }
+  }
+  if (onToParty && card.actorId !== PARTY_ACTOR_ID) {
+    action(sharedText('party.toParty'), sharedText('party.toPartyHint'), async () => {
+      const quantity = await pickQuantity({ max: card.available, start: 1, title: sharedText('party.toPartyTitle', { item: card.item.name }),
+        label: sharedText('party.quantity', { max: card.available }), confirm: sharedText('party.toParty') });
+      if (quantity !== null) await onToParty(card, quantity);
+    });
+  }
+  paint();
+  root.append(count, ...(buttons.length ? [el('div', { class: 'shared-stock' }, ...buttons)] : []));
+  let request = 0;
+  const refresh = async () => {
+    const current = ++request;
+    known = false;
+    paint();
+    try {
+      const stock = await cardRequest<{ available: number }>(`/${encodeURIComponent(card.cardId)}`);
+      if (request !== current) return;
+      card.available = stock.available;
+      known = true;
+      amount.textContent = String(card.available);
+      label.textContent = ' remaining';
+      count.classList.toggle('empty', card.available <= 0);
+      paint();
+    } catch (e) {
+      if (request !== current) return;
+      paint();
+      amount.textContent = '?';
+      label.textContent = ' availability unavailable';
+      count.title = (e as Error).message;
+    }
+  };
+  root.addEventListener('refresh-stock', () => { void refresh(); });
 }

@@ -380,9 +380,12 @@ class OnlineServerCatalogTest extends OnlineServerTestBase {
                 .header("Cookie", cookie()).header("X-Forwarded-For", "127.0.0.1").build();
         assertEquals(403, http.send(playerRequest, HttpResponse.BodyHandlers.ofString()).statusCode());
         JsonNode actors = MAPPER.readTree(dmCompendiumHttp("actors", null, token).body());
-        assertEquals(1, actors.size());
-        assertEquals("target", actors.get(0).path("id").asText());
-        assertEquals("Hero (Alice)", actors.get(0).path("name").asText());
+        assertEquals(2, actors.size());
+        assertEquals(PartyInventory.ID, actors.get(0).path("id").asText(), "the party inventory is listed first");
+        assertEquals(TextCatalog.sharedText("party.title"), actors.get(0).path("name").asText());
+        assertTrue(actors.get(0).path("party").asBoolean());
+        assertEquals("target", actors.get(1).path("id").asText());
+        assertEquals("Hero (Alice)", actors.get(1).path("name").asText());
         var index = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/compendium"))
                 .header("Authorization", "Bearer " + token).build();
         assertEquals(200, http.send(index, HttpResponse.BodyHandlers.ofString()).statusCode());
@@ -414,6 +417,39 @@ class OnlineServerCatalogTest extends OnlineServerTestBase {
         assertEquals(400, dmCompendiumHttp("add", request.put("actorId", "missing"), token).statusCode());
         assertEquals(400, dmCompendiumHttp("add", request.put("actorId", "target").put("category", "../items"), token).statusCode());
         assertEquals(400, dmCompendiumHttp("add", request.put("category", "items").put("entryId", "missing"), token).statusCode());
+    }
+
+    @Test
+    void dmCompendiumAddsEquipmentToThePartyInventoryButNoDomainCards() throws Exception {
+        String token = dmCompendiumData();
+        server.publish(state("m1", 0), "m1/l1");
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        try {
+            inbox.next("snapshot");
+            ObjectNode request = MAPPER.createObjectNode().put("category", "items").put("entryId", "torch").put("actorId", PartyInventory.ID);
+            var added = dmCompendiumHttp("add", request, token);
+            assertEquals(200, added.statusCode(), added.body());
+            assertEquals(TextCatalog.sharedText("party.title"), MAPPER.readTree(added.body()).path("target").asText());
+            assertEquals(200, dmCompendiumHttp("add", request, token).statusCode());
+            assertEquals(2, inbox.next("partyInventory", m -> m.path("revision").asLong() == 2, "No second party change")
+                    .path("revision").asLong());
+            JsonNode party = MAPPER.readTree(store.loadSheet(campaign.getId(), PartyInventory.ID));
+            assertEquals("Host torch", party.path("inventory").get(0).path("name").asText());
+            assertEquals(2, party.path("inventory").get(0).path("qty").asInt());
+            assertEquals("gear", party.path("inventory").get(0).path("type").asText());
+            assertEquals(400, dmCompendiumHttp("add", request.put("category", "domain-cards").put("entryId", "spell"), token).statusCode());
+            assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), PartyInventory.ID)).path("revision").asLong());
+            var history = store.historyTail(campaign.getId(), 20);
+            assertEquals(2, history.size(), "every add is journaled with its message");
+            JsonNode line = inbox.next("chat", m -> m.has("partyEvent"), "No party message");
+            assertEquals("dm", line.path("fromId").asText());
+            assertEquals(TextCatalog.sharedText("party.chat.put", java.util.Map.of("quantity", 1, "item", "Host torch")), line.path("text").asText());
+            assertEquals("put", line.path("partyEvent").path("direction").asText());
+            assertEquals("item", line.path("partyEvent").path("category").asText());
+            assertEquals(1, line.path("partyEvent").path("quantity").asInt());
+            assertEquals("Host torch", line.path("partyEvent").path("item").path("name").asText());
+        } finally { ws.abort(); }
     }
 
     @Test

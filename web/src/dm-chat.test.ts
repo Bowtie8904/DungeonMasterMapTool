@@ -273,6 +273,40 @@ describe('DM chat page', () => {
     expect(fetch.mock.calls.map(call => call[0])).toEqual(['/api/chat-cards/card-2']);
   });
 
+  it('moves a transfer offer into the party inventory with "To party", its only button', async () => {
+    const { page: dm, socket } = page();
+    const offer = (id: number, actorId: string) => chat(id, { sharedCard: { category: 'item', item: { name: 'Rope', type: 'gear', qty: 1 },
+      cardId: `card-${id}`, actorId, actorName: actorId, available: 1, offerQuantity: 1 } as never });
+    socket.receive({ type: 'dmHistory', messages: [offer(1, 'hero'), offer(2, 'party-inventory')] });
+    await settle();
+    expect(cardOf(1)!.querySelector('.shared-stock')!.buttons().map(button => button.text())).toEqual([sharedText('party.toParty')]);
+    expect(cardOf(2)!.querySelector('.shared-stock')).toBeNull();
+    const fetch = vi.mocked(globalThis.fetch);
+    fetch.mockClear();
+    await cardOf(1)!.buttons(sharedText('party.toParty'))[0].click();
+    await settle();
+    expect(fetch.mock.calls[0][0]).toBe('/api/chat-cards/card-1/to-party');
+    expect(JSON.parse((fetch.mock.calls[0][1] as RequestInit).body as string)).toEqual({ quantity: 1 });
+    expect(fetch.mock.calls[1][0]).toBe('/api/chat-cards/card-1');
+    expect((dm.element as unknown as FakeElement).querySelector('.chat-status')!.text()).toBe(sharedText('party.put', { quantity: 1, item: 'Rope' }));
+  });
+
+  it('shows party inventory moves as party cards, the DM moves spoken by the Gamemaster', async () => {
+    const { socket } = page();
+    socket.receive({ type: 'dmHistory', messages: [
+      chat(1, { fromId: 'dm', from: 'DM', text: 'fallback', partyEvent: { direction: 'put', category: 'weapon', quantity: 1,
+        item: { name: 'Broadsword', slot: 'Primary', damageType: 'phys', trait: 'Agility', range: 'Melee', damage: 'd8', hands: 1, tier: 2 } } }),
+      chat(2, { text: 'fallback', partyEvent: { direction: 'take', category: 'gold', quantity: 15 } })] });
+    await settle();
+    const put = cardOf(1)!;
+    expect(put.classList.contains('party-report')).toBe(true);
+    expect(put.querySelector('.message-sender')!.text()).toBe(sharedText('chat.gmName'));
+    expect(put.querySelector('.party-pair')!.text()).toBe(`${sharedText('chat.gmName')}→${sharedText('party.event.party')}`);
+    expect(put.querySelector('.party-item .item-name')!.text()).toContain('Broadsword');
+    expect(cardOf(2)!.querySelector('.party-pair')!.text()).toBe(`${sharedText('party.event.party')}→Mara`);
+    expect(cards().some(card => card.text().includes('fallback'))).toBe(false);
+  });
+
   it('gates player-only controls off: no roll buttons, drag and drop, chatActions reports or Gamemaster recipient', async () => {
     const { socket } = page();
     socket.receive({ type: 'dmHistory', messages: [

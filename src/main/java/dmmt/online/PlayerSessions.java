@@ -242,6 +242,13 @@ final class PlayerSessions extends SessionService {
         return "http://127.0.0.1:" + server().port() + "/?dm-chat=1#" + token;
     }
 
+    /** The DM's party inventory page, authorized by the DM chat token; local-only like {@link #dmChatUrl()}. */
+    String dmPartyInventoryUrl() {
+        String token = dmChatToken;
+        if (!server().isRunning() || token == null) throw new IllegalStateException("Start hosting a campaign before opening the party inventory.");
+        return "http://127.0.0.1:" + server().port() + "/?dm-party=1#" + token;
+    }
+
     /** Whether a connection from {@code address} presenting {@code token} is the hosting DM's chat page. */
     boolean dmChatAuthorized(String address, String token) {
         String expected = dmChatToken;
@@ -593,10 +600,12 @@ final class PlayerSessions extends SessionService {
                         || path.equals("/api/splendor/" + grant.actorId())
                         || path.equals("/api/death-move/" + grant.actorId())
                         || path.equals("/api/tag-team/options") && grant.actorId().equals(ctx.queryParam("actorId"))
+                        || path.equals("/api/party-inventory")
                         || path.startsWith("/api/compendium") || path.equals("/api/texts") || path.startsWith("/a/") || path.startsWith("/t/"))
                     return grant.ownerId();
                 if (List.of("/api/feature", "/api/death-move", "/api/death-recovery", "/api/damage-taken",
-                        "/api/chat-cards", "/api/roll-reward", "/api/automation/batch", "/api/tag-team").contains(path)) {
+                        "/api/chat-cards", "/api/roll-reward", "/api/automation/batch", "/api/tag-team",
+                        "/api/party-inventory/take", "/api/party-inventory/put").contains(path)) {
                     try {
                         JsonNode body = MAPPER.readTree(ctx.body());
                         if (body != null && grant.actorId().equals(body.path("actorId").asText())) return grant.ownerId();
@@ -621,7 +630,8 @@ final class PlayerSessions extends SessionService {
         if ("PUT".equals(ctx.method().name()) && (path.startsWith("/api/sheet/") || path.startsWith("/api/actors/"))) {
             actorId = ctx.pathParam("id");
         } else if (List.of("/api/feature", "/api/death-move", "/api/death-recovery", "/api/damage-taken",
-                "/api/chat-cards", "/api/roll-reward", "/api/automation/batch", "/api/tag-team").contains(path)
+                "/api/chat-cards", "/api/roll-reward", "/api/automation/batch", "/api/tag-team",
+                "/api/party-inventory/take", "/api/party-inventory/put").contains(path)
                 || path.startsWith("/api/chat-cards/") && path.endsWith("/grab")) {
             try {
                 JsonNode request = MAPPER.readTree(ctx.body());

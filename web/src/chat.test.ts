@@ -81,6 +81,48 @@ it('renders structured Help an Ally announcements as a themed card', () => {
   } finally { vi.unstubAllGlobals(); }
 });
 
+it('renders party inventory moves as a party card for players and on the DM chat page', () => {
+  installFakeDom();
+  try {
+    const party = sharedText('party.event.party');
+    for (const viewer of ['p1', 'dm']) {
+      const put = renderLogEntry({ kind: 'chat', m: {
+        id: 9, ts: 0, fromId: 'p1', from: 'Kaelen', text: 'legacy fallback',
+        partyEvent: { direction: 'put', category: 'item', quantity: 2, item: { name: 'Stamina Potion', type: 'consumable', qty: 1 } },
+      } }, viewer) as unknown as FakeElement;
+      expect(put.className.split(' ')).toEqual(['entry', 'party-report']);
+      expect(put.querySelector('.message-sender')!.text()).toBe('Kaelen');
+      expect(put.querySelector('time')).not.toBeNull();
+      expect(put.querySelector('.party-banner')!.text()).toBe(sharedText('party.title') + sharedText('party.event.put'));
+      expect(put.querySelector('.party-pair')!.text()).toBe(`Kaelen→${party}`);
+      expect(put.querySelector('.party-chest svg')).not.toBeNull();
+      expect(put.querySelector('.party-arrow')!.ariaHidden).toBe('true');
+      expect(put.querySelector('.party-item b')!.text()).toBe(sharedText('party.event.quantity', { quantity: 2 }));
+      expect(put.querySelector('.party-item .item-name')!.text()).toContain('Stamina Potion');
+      expect(put.querySelector('.party-item .inventory-grade')).toBeNull();
+      expect(put.text()).not.toContain('legacy fallback');
+      expect(put.querySelector('.message-text')).toBeNull();
+    }
+    const take = renderLogEntry({ kind: 'chat', m: {
+      id: 10, ts: 0, fromId: 'p2', from: 'Mira', text: 'legacy fallback', partyEvent: { direction: 'take', category: 'gold', quantity: 15 },
+    } }, 'p2') as unknown as FakeElement;
+    expect(take.querySelector('.party-banner span')!.text()).toBe(sharedText('party.event.take'));
+    expect(take.querySelector('.party-pair')!.text()).toBe(`${party}→Mira`);
+    expect(take.querySelector('.party-item')!.text()).toBe(`15 ${sharedText('party.event.gold')}`);
+    const armor = renderLogEntry({ kind: 'chat', m: {
+      id: 11, ts: 0, fromId: 'dm', from: 'DM', text: 'legacy fallback',
+      partyEvent: { direction: 'put', category: 'armor', quantity: 1, item: { name: 'Chainmail', score: 4, major: 7, severe: 15, tier: 3 } },
+    } }, 'p1') as unknown as FakeElement;
+    expect(armor.querySelector('.party-pair')!.text()).toBe(`${sharedText('chat.gmName')}→${party}`);
+    expect(armor.querySelector('.party-item .item-name')!.text()).toContain('Chainmail');
+    expect(armor.querySelector('.party-item .inventory-grade')).toBeNull();
+    const whisper = renderLogEntry({ kind: 'chat', m: {
+      id: 12, ts: 0, fromId: 'p2', from: 'Mira', toId: 'dm', text: 'whispered', partyEvent: { direction: 'take', category: 'gold', quantity: 1 },
+    } }, 'p2') as unknown as FakeElement;
+    expect(whisper.querySelector('.party-banner')).toBeNull();
+  } finally { vi.unstubAllGlobals(); }
+});
+
 describe('roll breakdowns', () => {
   it('labels each mixed-pool die in attributed, legacy, doubled and secret rolls', () => {
     class Element {

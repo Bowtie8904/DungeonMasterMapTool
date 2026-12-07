@@ -140,3 +140,34 @@ export function stepper(config: StepperConfig): StepperControl {
 export function stepperField(caption: string | Node, control: StepperControl, cls = ''): HTMLElement {
   return el('div', { class: `stepper-field${cls ? ` ${cls}` : ''}` }, el('span', { class: 'stepper-caption' }, caption), control.element);
 }
+
+/** A quantity stepper with a slider below it, for picking an amount from `min` to `max` in a dialog. */
+export interface QuantityField {
+  /** The caption, the stepper and the slider. */
+  readonly element: HTMLElement;
+  /** The stepper; its value is the picked quantity. */
+  readonly control: StepperControl;
+  /** The slider (a range input) that moves with the stepper. */
+  readonly slider: HTMLInputElement;
+}
+
+/**
+ * A labelled stepper with a slider under it, linked both ways: the slider makes big jumps, the stepper or a typed value
+ * sets the exact number. Every quantity dialog (offer, grab, take, put) uses it, so large stacks need no long typing.
+ */
+export function quantityField(caption: string | Node, config: StepperConfig): QuantityField {
+  const slider = el('input', { type: 'range', class: 'quantity-slider-input' });
+  slider.min = String(config.min);
+  slider.max = String(config.max);
+  slider.step = String(config.step ?? 1);
+  slider.setAttribute('aria-label', config.label);
+  const control = stepper({ ...config, live: true, onChange: value => { slider.value = String(value); config.onChange?.(value); } });
+  slider.value = String(control.value);
+  slider.addEventListener('input', () => {
+    control.value = Number(slider.value);
+    config.onChange?.(control.value);
+  });
+  const ends = el('div', { class: 'quantity-slider-ends', ariaHidden: 'true' }, el('span', {}, String(config.min)), el('span', {}, String(config.max)));
+  const element = el('div', { class: 'quantity-field' }, stepperField(caption, control), el('div', { class: 'quantity-slider' }, slider, ends));
+  return { element, control, slider };
+}

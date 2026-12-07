@@ -10,7 +10,8 @@ import { refreshCharacterAutomation } from './daggerheart/persist';
 import { renderSheetView, SheetBus } from './daggerheart/view';
 import { setLiveTagTeams } from './daggerheart/tag-team-state';
 import { applyLinkedActors, hostSheetOptions, tagTeamSheetOption, type LinkedActors } from './daggerheart/online-sheet-options';
-import { postCard } from './shared-cards';
+import { postCard, postPartyCard } from './shared-cards';
+import { PartyWindow } from './daggerheart/party/window';
 import { addToSheet, needsInventoryRarityCatalogs, refreshInventoryRarities, type CompendiumEntry } from './daggerheart/compendium';
 import { currentSession } from './core/session';
 import { cardPreferences } from './daggerheart/card-preferences';
@@ -18,6 +19,29 @@ import { applyImportedPortrait } from './token-artwork';
 
 declare global {
   interface Window { dmmtFlushSheet?: () => Promise<void> }
+}
+
+/**
+ * The party inventory window of a player's pop-out sheet: takes go to this sheet's character, and rows of this sheet
+ * dropped on it are put into the party. `sheet` is the loaded sheet while the character may receive entries.
+ */
+function popoutPartyWindow(actorId: string, sheet: () => { name: string; artwork?: string; save: SheetSave; bus: SheetBus } | undefined,
+                           connected: () => boolean, report: (text: string) => void): PartyWindow {
+  const loaded = (id: string) => id === actorId ? sheet() : undefined;
+  return new PartyWindow({
+    toast: report,
+    receivers: () => {
+      const current = sheet();
+      return current ? [{ id: actorId, name: current.name, ...current.artwork && { artwork: current.artwork } }] : [];
+    },
+    sheet: async id => loaded(id),
+    loadedSheet: loaded,
+    share: async entry => {
+      if (!connected()) throw new Error(sharedText('sheet.notConnected.card'));
+      await postPartyCard(entry);
+    },
+    mount: element => document.body.append(element),
+  });
 }
 
 export async function startSheet(root: HTMLElement, actorId: string): Promise<void> {
@@ -41,6 +65,8 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
   let artwork: string | undefined;
   const bus = new SheetBus();
   const additions = new Map<string, Promise<string | null>>();
+  const party = dmSheetAuthorization() ? undefined : popoutPartyWindow(actorId, // a DM sheet has no party window
+    () => character && changed && !disabled ? { name: character.name, artwork, save: changed, bus } : undefined, () => conn.isOpen, message => report(message));
   const report = (message: string) => {
     let error = root.querySelector<HTMLElement>('.sheet-error');
     if (!error) { error = el('div', { class: 'sheet-error error', role: 'alert' }); root.append(error); }
@@ -152,7 +178,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
       },
       bus,
       actorId,
-      onPrepareShare: () => changed!.flush(),
+      onPrepareShare: () => changed!.flush(), ...party && { onOpenPartyInventory: () => party.open() },
       onShare: (entry, quantity) => {
         const share = async () => {
           if (!conn.isOpen) throw new Error(sharedText('sheet.notConnected.card'));
@@ -226,6 +252,7 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
           return;
         }
         if (m.type === 'error') { report(m.message); return; }
+        if (m.type === 'partyInventory') { party?.revisionChanged(m.revision); return; }
         if (m.type === 'rollUpdate') {
           store.applyRollUpdate(m);
           bus.deliverRollUpdate(m);

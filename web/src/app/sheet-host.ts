@@ -43,6 +43,8 @@ export interface SheetHostApp {
   conditionsFor(actorId: string): SheetConditions;
   /** Posts a sheet entry as a card to chat. */
   shareEntry(actorId: string, entry: SharedEntry, offerQuantity?: number): Promise<void>;
+  /** Opens the campaign's party inventory window. */
+  openPartyInventory(): void;
 }
 
 /** How long a sheet must take to load before its loading window appears. */
@@ -251,7 +253,7 @@ export class SheetHost {
       actorId: a.id,
       conditions: app.conditionsFor(a.id),
       onShare: (entry, quantity) => { void app.shareEntry(a.id, entry, quantity).catch((e: Error) => app.toast(e.message)); },
-      onPrepareShare: () => changed.flush(),
+      onPrepareShare: () => changed.flush(), onOpenPartyInventory: () => app.openPartyInventory(),
       onLog: (text, rollSource, restDice, incomingDamage) => {
         const send = () => { if (!app.conn.send({ type: 'chat', text, rollSource, restDice, incomingDamage, actorId: a.id, whisper: false })) app.toast(sharedText('sheet.notConnected.report')); };
         if (restDice) { changed(); void changed.flush().then(send).catch((e: Error) => app.toast(e.message)); }

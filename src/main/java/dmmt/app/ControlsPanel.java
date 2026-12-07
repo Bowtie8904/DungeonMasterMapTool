@@ -466,6 +466,8 @@ final class ControlsPanel {
             app.compendiumWindow.syncSession(hosting ? app.onlineController.server() : null);
             for (var sheet : new ArrayList<>(app.onlinePlay.characterSheets.values()))
                 sheet.syncSession(hosting ? app.onlineController.server() : null);
+            if (app.onlinePlay.partyInventory != null)
+                app.onlinePlay.partyInventory.syncSession(hosting ? app.onlineController.server() : null);
         }
         if (customEffectsButton != null) {
             boolean visible = app.onlineController != null && app.onlineController.running() && app.onlineController.campaign() != null

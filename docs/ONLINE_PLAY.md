@@ -55,6 +55,18 @@ The party list shows enabled actors by default. Use the eye toggle to include di
 
 On the character sheet, the **Loot** tab lists inventory items alphabetically and can be searched by name or description. Weapon traits are written out in full in **Equipment**.
 
+## Party inventory
+
+Each hosted Daggerheart campaign has one shared party inventory with gold, items and equipment (carried weapons and armor). Everyone sees the same contents, and changes show up for everyone at once.
+
+- **Opening it:** players use the **Party inventory** button next to the **Gold** card on their sheet's **Loot** tab. The DM uses the **Party inventory** button above the party list while hosting.
+- **Filling it:** the DM adds compendium entries with the compendium's **+** button and the **Party inventory** choice (armor, weapons, items and consumables). On a transfer offer in chat, players and the DM can use **To party** to move units from the offer into the party inventory. Players can also drag an item from their sheet onto the party inventory window. Anyone can add a custom item with **+**.
+- **Editing:** players and the DM can change gold and quantities, delete entries and post entries to chat. Rows look like the sheet's: items open to show their description, and equipment shows its badges and feature.
+- **Taking things out:** players use the take button on a row (or next to the gold) to move it into their active character, choosing the quantity when there is more than one. Nothing can be used, equipped or attached from the party inventory, and players cannot offer its entries for transfer. The DM can offer them for transfer like a character's items, and players grab them as usual.
+- **Chat:** every take and put by a player (taking out, dragging in from the sheet, **To party**) posts a party inventory message under their character: a teal card with **Put in** or **Taken out**, who → the party (or the party → who), and the item with its quantity and rarity or tier colour, or the gold amount. The DM's **To party** and compendium adds post the same message from the Gamemaster. Edits in the window (gold, quantities, deleting), custom items and grabbing from a party offer stay silent.
+- **Quantities:** every quantity dialog (offer, grab, take, put, **To party**) has a slider under the number, for large amounts.
+- **Limits:** a party row holds up to 99 units of anything. Taking into a character keeps the sheet's limits (for example 5 of a consumable).
+
 ## Tag Team Rolls
 
 **Tag Team Roll…** sits next to **Help ally** in the sheet header. The player picks a partner (Belt of Unity: two) and a way (standard 3 Hope, 2 Hope with a Camaraderie partner, Rings of Alliance, Belt of Unity), and the host spends the cost and the session use. Each player can start one Tag Team Roll per session, more with `tagTeamBonus` features (see [automation](AUTOMATION_V2_SCHEMA.md#tag-team)).

@@ -156,6 +156,11 @@ public final class OnlineSessionServer {
         return session.players.dmChatUrl();
     }
 
+    /** The DM's party inventory page ({@code /?dm-party=1#<DM chat token>}); local-only, never in invite links or snapshots. */
+    public String dmPartyInventoryUrl() {
+        return session.players.dmPartyInventoryUrl();
+    }
+
     /** Whether a connection from {@code address} presenting {@code token} is the hosting DM's chat page. */
     boolean dmChatAuthorized(String address, String token) {
         return session.players.dmChatAuthorized(address, token);

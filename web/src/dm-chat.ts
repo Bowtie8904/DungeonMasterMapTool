@@ -2,12 +2,13 @@ import { el } from './core/dom';
 import { closeRollBreakdown, renderLogEntry, setSourcePreviewHost, type LogEntry } from './chat';
 import { ChatPanel } from './chat-panel';
 import { iconButton } from './icons';
-import { hostFetch } from './api';
+import { cardRequest, hostFetch } from './api';
 import { startSession } from './core/session';
 import { installHostTexts, retryTexts, sharedText } from './daggerheart/text-catalog';
 import { backoffDelay } from './net';
 import { randomId } from './random-id';
 import type { ChatMessage, DmPlayerActions, RollMessage } from './protocol';
+import type { SharedCard } from './shared-cards';
 
 /**
  * The DM app's chat: the browser chat in the DM window's WebView, opened as `/?dm-chat=1#<token>` and talking
@@ -305,14 +306,21 @@ export class DmChatPage {
   }
 
   private renderCard(entry: LogEntry): HTMLElement {
-    // No grab handler and no roll actions: the DM sees stock, not Grab, and no player buttons.
-    const card = renderLogEntry(entry, 'dm', undefined, text => this.chat.showStatus(text));
+    // No grab handler and no roll actions: the DM sees stock and "To party", not Grab, and no player buttons.
+    const card = renderLogEntry(entry, 'dm', undefined, text => this.chat.showStatus(text), undefined,
+      (shared, quantity) => this.toParty(shared, quantity));
     const remove = iconButton('delete', 'Delete for everyone', () => this.send({ type: 'dmDelete', id: Number(entry.m.id), ts: entry.m.ts }));
     remove.classList.add('message-delete');
     card.querySelector('.message-header')?.append(remove);
     const footer = playerActionsFooter(entry.m.dmActions);
     if (footer) card.append(footer);
     return card;
+  }
+
+  /** Moves units of a transfer offer into the party inventory (silent for the DM: no chat line). */
+  private async toParty(card: SharedCard, quantity: number): Promise<void> {
+    const result = await cardRequest<{ quantity?: number }>(`/${encodeURIComponent(card.cardId)}/to-party`, { quantity });
+    this.chat.showStatus(sharedText('party.put', { quantity: result.quantity ?? quantity, item: card.item.name }));
   }
 
   private submit(text: string): void {

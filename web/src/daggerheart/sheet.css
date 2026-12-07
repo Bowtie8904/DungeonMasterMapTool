@@ -256,6 +256,12 @@
 .dh .goldbar .cat { color: var(--hope); font-weight: 700; letter-spacing: .12em; }
 .dh .goldbar .coin { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--coin-from), var(--gold) 55%, var(--coin-to)); box-shadow: 0 0 8px var(--coin-glow); flex-shrink: 0; }
 .dh .goldbar button.gold-transfer { margin-left: auto; opacity: .8; color: var(--hope); }
+/* The Loot page's party inventory button: on the gold card's row, outside the card, styled like Grab on chat cards. */
+.dh .gold-row { display: flex; align-items: center; gap: 10px; }
+.dh .gold-row > .goldbar { flex: 1; min-width: 0; }
+.dh .gold-row button.open-party-inventory { display: inline-flex; align-items: center; gap: 6px; flex: none; background: var(--accent-soft); border: 1px solid var(--inventory-action-border); color: var(--text); border-radius: 5px; padding: 4px 11px; font-size: 12px; line-height: 18px; min-height: 30px; }
+.dh .gold-row button.open-party-inventory:hover:not(:disabled), .dh .gold-row button.open-party-inventory:focus-visible { background: var(--inventory-action-hover-bg); border-color: var(--accent); }
+.dh .gold-row button.open-party-inventory svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .dh .goldbar .stepper { border-color: var(--goldbar-border); background: var(--goldbar-input-bg); }
 .dh .goldbar .stepper .stepper-button[type="button"] { color: var(--hope); }
 .dh .goldbar .stepper input.stepper-value[type="number"] { width: 7ch; color: var(--hope); font-size: 16px; }

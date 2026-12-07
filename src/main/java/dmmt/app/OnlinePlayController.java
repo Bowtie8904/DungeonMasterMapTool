@@ -33,6 +33,7 @@ import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;
 import dmmt.online.OnlineSessionServer;
 import dmmt.online.ShippedCatalogs;
+import dmmt.online.text.TextCatalog;
 import dmmt.ui.CompendiumWindow;
 import dmmt.ui.OnlineDialogs;
 import dmmt.ui.OnlinePlayPanel;
@@ -62,6 +63,8 @@ final class OnlinePlayController {
     Label onlinePausedHint;
     Stage chatStage;
     final Map<String, CompendiumWindow> characterSheets = new LinkedHashMap<>();
+    /** The party inventory window while it is open; null otherwise. */
+    CompendiumWindow partyInventory;
 
     OnlinePlayController(DungeonMasterMapToolApplication app) {
         this.app = app;
@@ -127,7 +130,37 @@ final class OnlinePlayController {
     }
 
     boolean characterSheetHasFocus() {
-        return characterSheets.values().stream().anyMatch(CompendiumWindow::containsFocus);
+        return characterSheets.values().stream().anyMatch(CompendiumWindow::containsFocus)
+                || partyInventory != null && partyInventory.containsFocus();
+    }
+
+    /** Opens the hosted campaign's party inventory page in a map window (one at a time), as a DM character sheet. */
+    void openPartyInventory(Campaign campaign) {
+        if (app.onlineController == null || !app.onlineController.running() || campaign == null
+                || !campaign.getId().equals(app.onlineController.campaign().getId())) {
+            app.status("Start hosting this campaign before opening its party inventory.");
+            return;
+        }
+        if (!"daggerheart".equalsIgnoreCase(campaign.getSystem())) {
+            app.status("The party inventory is available for Daggerheart campaigns.");
+            return;
+        }
+        if (partyInventory != null) {
+            partyInventory.toFront();
+            return;
+        }
+        var server = app.onlineController.server();
+        try {
+            String url = server.dmPartyInventoryUrl();
+            var window = new CompendiumWindow();
+            partyInventory = window;
+            window.showSheet(app.mapCenter, server, TextCatalog.sharedText("party.title"), url, () -> {
+                if (partyInventory == window) partyInventory = null;
+            });
+        } catch (IllegalStateException e) {
+            partyInventory = null;
+            app.status(e.getMessage());
+        }
     }
 
     void openCharacterSheet(Campaign campaign, Campaign.Actor actor) {
@@ -522,6 +555,9 @@ final class OnlinePlayController {
         }
         @Override public void openSheet(Campaign campaign, Campaign.Actor actor) {
             openCharacterSheet(campaign, actor);
+        }
+        @Override public void openPartyInventory(Campaign campaign) {
+            OnlinePlayController.this.openPartyInventory(campaign);
         }
         @Override public List<OnlinePlayPanel.MapAdversary> mapAdversaries() {
             if (app.state.getProject() == null) return List.of();

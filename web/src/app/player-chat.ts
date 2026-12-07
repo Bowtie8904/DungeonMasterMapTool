@@ -5,8 +5,9 @@ import { ChatActionReports } from '../chat-action-reports';
 import { emoteCommand } from '../chat-command';
 import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from '../chat-panel';
 import { rollButtons } from '../daggerheart/rollbuttons';
+import { sharedText } from '../daggerheart/text-catalog';
 import type { Actor, ChatMessage, GameState, RollMessage } from '../protocol';
-import { INVENTORY_DRAG, postCard, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from '../shared-cards';
+import { INVENTORY_DRAG, postCard, postPartyCard, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from '../shared-cards';
 import type { Store } from '../store';
 import type { SheetHandle } from './sheet-host';
 
@@ -108,13 +109,25 @@ export class PlayerChat {
 
   /** Posts a sheet entry as a card to the chosen recipient, after saving the sheet. */
   async shareEntry(actorId: string, entry: SharedEntry, offerQuantity?: number): Promise<void> {
+    const toId = this.cardRecipient();
+    const handle = this.host.sheets.handles.get(actorId);
+    if (handle) await handle.save.flush();
+    await postCard(actorId, entry, toId, offerQuantity);
+    this.host.showChat();
+  }
+
+  /** Posts a party inventory entry as a card to the chosen recipient. */
+  async sharePartyEntry(entry: SharedEntry): Promise<void> {
+    await postPartyCard(entry, this.cardRecipient());
+    this.host.showChat();
+  }
+
+  /** The chosen recipient of a card (undefined for everyone); throws when the card cannot be posted now. */
+  private cardRecipient(): string | undefined {
     if (!this.host.conn.isOpen) throw new Error('Not connected. Your card was not posted.');
     const recipient = this.panel.recipient;
     if (recipient.selectedOptions[0]?.disabled) throw new Error('That player is offline. Choose a recipient before sharing.');
-    const handle = this.host.sheets.handles.get(actorId);
-    if (handle) await handle.save.flush();
-    await postCard(actorId, entry, recipient.value || undefined, offerQuantity);
-    this.host.showChat();
+    return recipient.value || undefined;
   }
 
   dispose(): void {
@@ -123,7 +136,23 @@ export class PlayerChat {
 
   private renderEntry(e: LogEntry): HTMLElement {
     return renderLogEntry(e, this.host.playerId, (card, quantity) => this.grabCard(card, quantity),
-      (message) => this.host.toast(message), (m) => this.rollActions(m));
+      (message) => this.host.toast(message), (m) => this.rollActions(m), (card, quantity) => this.cardToParty(card, quantity));
+  }
+
+  /** Moves units of a transfer offer into the party inventory; an offer of one of the player's sheets is saved first and reloaded after. */
+  private async cardToParty(card: SharedCard, quantity: number): Promise<void> {
+    const own = this.host.actors.mine.some(a => a.id === card.actorId) ? this.host.sheets.handles.get(card.actorId) : undefined;
+    if (own) await own.save.flush();
+    try {
+      const result = await cardRequest<{ quantity?: number }>(`/${encodeURIComponent(card.cardId)}/to-party`, { quantity });
+      if (own) {
+        await own.save.refresh();
+        own.bus.notify();
+      }
+      this.host.toast(sharedText('party.put', { quantity: result.quantity ?? quantity, item: card.item.name }));
+    } finally {
+      this.refreshCardStock(card.actorId);
+    }
   }
 
   private async submit(text: string): Promise<void> {

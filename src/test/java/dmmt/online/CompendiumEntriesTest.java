@@ -71,6 +71,36 @@ class CompendiumEntriesTest {
     }
 
     @Test
+    void thePartyHoldsNinetyNineOfEveryRowAsSheetShapedRowsButNoDomainCards() throws Exception {
+        ObjectNode party = PartyInventory.empty();
+        JsonNode potion = MAPPER.readTree("{\"id\":\"p\",\"name\":\"Potion\",\"text\":\"Heal\"}");
+        for (int i = 0; i < PartyInventory.ROW_CAP; i++) CompendiumEntries.addToParty(party, "consumables", potion);
+        assertEquals(1, party.path("inventory").size());
+        assertEquals(99, party.path("inventory").get(0).path("qty").asInt());
+        ObjectNode sheet = sheet();
+        CompendiumEntries.add(sheet, "consumables", potion);
+        ObjectNode row = party.path("inventory").get(0).deepCopy(), sheetRow = sheet.path("inventory").get(0).deepCopy();
+        row.remove("qty");
+        sheetRow.remove("qty");
+        assertEquals(sheetRow, row, "a party row moves into a sheet unchanged");
+        ObjectNode before = party.deepCopy();
+        assertThrows(IllegalArgumentException.class, () -> CompendiumEntries.addToParty(party, "consumables", potion));
+        assertEquals(before, party);
+        JsonNode weapon = MAPPER.readTree("""
+                {"id":"w","name":"Staff","weapon":{"slot":"primary","trait":"Presence","range":"Far",
+                "damage":{"dice":"d8","bonus":0,"type":"magic"},"burden":"Two-Handed"}}
+                """);
+        for (int i = 0; i < PartyInventory.ROW_CAP; i++) CompendiumEntries.addToParty(party, "weapons", weapon);
+        assertEquals(99, party.path("carriedWeapons").size());
+        assertThrows(IllegalArgumentException.class, () -> CompendiumEntries.addToParty(party, "weapons", weapon));
+        JsonNode armor = MAPPER.readTree("{\"id\":\"a\",\"name\":\"Mail\",\"tier\":1,\"armor\":{\"score\":3,\"major\":6,\"severe\":12}}");
+        CompendiumEntries.addToParty(party, "armor", armor);
+        assertEquals(3, party.path("carriedArmor").get(0).path("score").asInt());
+        JsonNode card = MAPPER.readTree("{\"id\":\"c\",\"name\":\"Spell\",\"domain\":\"Grace\",\"level\":1,\"cardType\":\"Spell\"}");
+        assertThrows(IllegalArgumentException.class, () -> CompendiumEntries.addToParty(party, "domain-cards", card));
+    }
+
+    @Test
     void domainCardsUseTheVaultOrAccessibleTestingLoadoutWithSpellcastAndSpells() throws Exception {
         ObjectNode sheet = sheet();
         JsonNode card = MAPPER.readTree("""

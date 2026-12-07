@@ -4,6 +4,7 @@ import dmmt.fx.Icons;
 import dmmt.online.ActorTokenResources;
 import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;
+import dmmt.online.text.TextCatalog;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -40,6 +41,7 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignP;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignT;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -127,6 +129,8 @@ public final class PartyDock extends StackPane {
     final VBox empty = new VBox(2, emptyText, emptyAction);
     private final HBox foreignBox = new HBox(6);
     private final Label foreignLabel = new Label();
+    /** Opens the party inventory; shown only while this Daggerheart campaign is hosted. */
+    final Button partyInventory = new Button();
     private final Timeline mapPoll;
 
     final Set<String> collapsedFolders = new HashSet<>();
@@ -327,7 +331,13 @@ public final class PartyDock extends StackPane {
         foreignBox.managedProperty().bind(foreignBox.visibleProperty());
         foreignBox.setVisible(false);
 
-        partyPage.getChildren().addAll(search, treeStack, foreignBox);
+        partyInventory.setGraphic(Icons.icon(MaterialDesignT.TREASURE_CHEST));
+        partyInventory.getStyleClass().add("party-inventory-button");
+        partyInventory.setMaxWidth(Double.MAX_VALUE);
+        partyInventory.setOnAction(e -> actions.openPartyInventory(campaigns.get()));
+        bindManaged(partyInventory);
+        partyInventory.setVisible(false);
+        partyPage.getChildren().addAll(partyInventory, search, treeStack, foreignBox);
         partyPage.setMinHeight(0);
         partyPage.visibleProperty().bind(partyTab.selectedProperty());
         bindManaged(partyPage);
@@ -544,17 +554,27 @@ public final class PartyDock extends StackPane {
         int foreign = campaign == null ? 0 : actions.foreignActorTokens(campaign);
         foreignLabel.setText(foreign + " actor token(s) on this map belong to another campaign.");
         foreignBox.setVisible(foreign > 0);
+        updatePartyInventory();
         rebuild();
     }
 
     /** Players that are connected now; {@code hosting} is false while no session runs. */
     public void setPresence(boolean hosting, Set<String> online) {
         Set<String> copy = Set.copyOf(online);
+        updatePartyInventory();
         if (this.hosting == hosting && onlinePlayers.equals(copy)) return;
         this.hosting = hosting;
         onlinePlayers = copy;
         tree.refresh();
         portraitStrip.rebuildStrip();
+    }
+
+    private void updatePartyInventory() {
+        Campaign campaign = campaigns.get();
+        boolean shown = campaign != null && controller.running() && controller.campaign() != null
+                && campaign.getId().equals(controller.campaign().getId()) && "daggerheart".equalsIgnoreCase(campaign.getSystem());
+        if (shown) partyInventory.setText(TextCatalog.sharedText("party.title"));
+        partyInventory.setVisible(shown);
     }
 
     /** Re-reads character resources and map state without rebuilding the tree. */

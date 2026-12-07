@@ -334,6 +334,117 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
         }
     }
 
+    private HttpResponse<String> dmCardHttp(String path, JsonNode body) throws Exception {
+        var builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/chat-cards" + path))
+                .header("Authorization", "Bearer " + URI.create(server.dmChatUrl()).getFragment())
+                .header("Content-Type", "application/json");
+        if (body != null) builder.POST(HttpRequest.BodyPublishers.ofString(body.toString()));
+        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private JsonNode party() throws Exception {
+        return MAPPER.readTree(store.loadSheet(campaign.getId(), PartyInventory.ID));
+    }
+
+    @Test
+    void offersMoveToThePartyFromPlayersAndDmGoldWithPartyMessages() throws Exception {
+        compendiumDir = catalogs;
+        campaign.getActors().add(Campaign.Actor.builder().id("source").name("Mara").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "source", "{\"name\":\"Mara\",\"inventory\":[{\"name\":\"Party Flask\",\"type\":\"consumable\",\"qty\":3}]}");
+        server.publish(state("m1", 0), "m1/l1");
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("snapshot");
+            ObjectNode request = MAPPER.createObjectNode().put("actorId", "source").put("category", "item").put("offerQuantity", 2);
+            request.set("item", MAPPER.readTree("{\"name\":\"Party Flask\",\"type\":\"consumable\",\"qty\":3}"));
+            var offer = cardHttp(cookie, "", request);
+            assertEquals(200, offer.statusCode(), offer.body());
+            String id = MAPPER.readTree(offer.body()).path("cardId").asText();
+            var moved = cardHttp(cookie, "/" + id + "/to-party", MAPPER.createObjectNode().put("quantity", 1));
+            assertEquals(200, moved.statusCode(), moved.body());
+            assertEquals(1, MAPPER.readTree(moved.body()).path("quantity").asInt());
+            JsonNode putLine = inbox.next("chat", m -> !m.has("sharedCard"), "No put line");
+            assertEquals(TextCatalog.sharedText("party.chat.put", java.util.Map.of("quantity", 1, "item", "Party Flask")),
+                    putLine.path("text").asText());
+            assertEquals(playerId(), putLine.path("fromId").asText());
+            assertEquals("put", putLine.path("partyEvent").path("direction").asText());
+            assertEquals("Party Flask", putLine.path("partyEvent").path("item").path("name").asText());
+            assertEquals(1, inbox.find("partyInventory", m -> m.path("revision").asLong() == 1).path("revision").asLong());
+            assertEquals(1, party().path("inventory").get(0).path("qty").asInt());
+            JsonNode source = MAPPER.readTree(store.loadSheet(campaign.getId(), "source"));
+            assertEquals(2, source.path("inventory").get(0).path("qty").asInt());
+            assertEquals(1, source.path("transferClaims").path(id).asInt());
+            assertEquals(1, MAPPER.readTree(cardHttp(cookie, "/" + id, null).body()).path("available").asInt());
+            int lines = store.historyTail(campaign.getId(), 50).size();
+            var dmMoved = dmCardHttp("/" + id + "/to-party", MAPPER.createObjectNode().put("all", true));
+            assertEquals(200, dmMoved.statusCode(), dmMoved.body());
+            assertEquals(1, MAPPER.readTree(dmMoved.body()).path("quantity").asInt());
+            assertEquals(lines + 1, store.historyTail(campaign.getId(), 50).size(), "the DM's move is journaled with its message");
+            JsonNode dmLine = inbox.next("chat", m -> "dm".equals(m.path("fromId").asText()) && m.has("partyEvent"), "No DM put message");
+            assertEquals(TextCatalog.sharedText("party.chat.put", java.util.Map.of("quantity", 1, "item", "Party Flask")),
+                    dmLine.path("text").asText());
+            assertEquals("put", dmLine.path("partyEvent").path("direction").asText());
+            assertEquals("item", dmLine.path("partyEvent").path("category").asText());
+            assertEquals(1, dmLine.path("partyEvent").path("quantity").asInt());
+            assertEquals(2, party().path("inventory").get(0).path("qty").asInt());
+            assertEquals(409, cardHttp(cookie, "/" + id + "/to-party", MAPPER.createObjectNode().put("quantity", 1)).statusCode());
+
+            assertNull(server.dmOfferGold(50, ""));
+            JsonNode dmCard = inbox.next("chat", m -> m.path("sharedCard").path("fromDm").asBoolean(), "No DM offer").path("sharedCard");
+            String dmId = dmCard.path("cardId").asText();
+            var gold = cardHttp(cookie, "/" + dmId + "/to-party", MAPPER.createObjectNode().put("quantity", 20));
+            assertEquals(200, gold.statusCode(), gold.body());
+            assertEquals(20, party().path("gold").asInt());
+            assertEquals(30, MAPPER.readTree(cardHttp(cookie, "/" + dmId, null).body()).path("available").asInt());
+            assertEquals(TextCatalog.sharedText("party.chat.putGold", java.util.Map.of("amount", 20)),
+                    inbox.next("chat", m -> !m.has("sharedCard"), "No gold line").path("text").asText());
+            assertEquals(409, cardHttp(cookie, "/" + dmId + "/to-party", MAPPER.createObjectNode().put("quantity", 31)).statusCode());
+        } finally { ws.abort(); }
+    }
+
+    @Test
+    void partyEntriesArePostedAndOnlyTheDmOffersThemForPlayersToGrab() throws Exception {
+        compendiumDir = catalogs;
+        campaign.getActors().add(Campaign.Actor.builder().id("target").name("Rook").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "target", "{\"name\":\"Rook\",\"inventory\":[]}");
+        store.saveSheet(campaign.getId(), PartyInventory.ID, """
+                {"gold":0,"inventory":[{"name":"Party Flask","type":"consumable","qty":4}],"carriedWeapons":[],"carriedArmor":[],
+                 "transferClaims":{},"revision":3}
+                """);
+        server.publish(state("m1", 0), "m1/l1");
+        String cookie = cookie();
+        ObjectNode request = MAPPER.createObjectNode().put("party", true).put("category", "item");
+        request.set("item", MAPPER.readTree("{\"name\":\"Party Flask\",\"type\":\"consumable\",\"qty\":4}"));
+        var link = cardHttp(cookie, "", request);
+        assertEquals(200, link.statusCode(), link.body());
+        assertEquals(PartyInventory.ID, MAPPER.readTree(link.body()).path("actorId").asText());
+        assertEquals(TextCatalog.sharedText("party.title"), MAPPER.readTree(link.body()).path("actorName").asText());
+        assertEquals(400, cardHttp(cookie, "", request.deepCopy().put("offerQuantity", 1)).statusCode(), "players never offer the party");
+        var offer = dmCardHttp("", request.deepCopy().put("offerQuantity", 3));
+        assertEquals(200, offer.statusCode(), offer.body());
+        JsonNode card = MAPPER.readTree(offer.body());
+        assertFalse(card.has("fromDm"));
+        String id = card.path("cardId").asText();
+        assertEquals(3, MAPPER.readTree(cardHttp(cookie, "/" + id, null).body()).path("available").asInt());
+        var grabbed = cardHttp(cookie, "/" + id + "/grab", MAPPER.createObjectNode().put("actorId", "target").put("quantity", 2));
+        assertEquals(200, grabbed.statusCode(), grabbed.body());
+        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "target")).path("inventory").get(0).path("qty").asInt());
+        assertEquals(2, party().path("inventory").get(0).path("qty").asInt());
+        assertEquals(2, party().path("transferClaims").path(id).asInt());
+        assertEquals(4, party().path("revision").asLong());
+        assertEquals(1, MAPPER.readTree(cardHttp(cookie, "/" + id, null).body()).path("available").asInt());
+        assertEquals(1, MAPPER.readTree(dmCardHttp("/" + id, null).body()).path("available").asInt());
+        assertEquals(409, cardHttp(cookie, "/" + id + "/grab", MAPPER.createObjectNode().put("actorId", "target").put("quantity", 4))
+                .statusCode(), "the sheet's consumable cap applies");
+        var refused = cardHttp(cookie, "/" + id + "/to-party", MAPPER.createObjectNode().put("quantity", 1));
+        assertEquals(409, refused.statusCode());
+        assertEquals(TextCatalog.sharedText("party.error.cardSource"), MAPPER.readTree(refused.body()).path("error").asText());
+        assertEquals(400, dmCardHttp("", MAPPER.createObjectNode().put("actorId", "target").put("category", "item")).statusCode(),
+                "the DM page shares party entries only");
+    }
+
     @Test
     void compendiumChatLinksResolveHostDataWithoutInventoryAndCannotTransfer() throws Exception {
         Path dir = temp.resolve("chat-compendium");

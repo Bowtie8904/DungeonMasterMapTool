@@ -4,7 +4,7 @@ import { asObject } from './core/util/json';
 import type { ChatMessage, RollDetail, RollMessage, RollSource } from './protocol';
 import { dualityResult, dualitySucceeds } from './daggerheart/data';
 import { sharedJoin, sharedPlural, sharedText } from './daggerheart/text-catalog';
-import { renderSharedCard, type GrabQuantity, type SharedCard } from './shared-cards';
+import { renderSharedCard, type GrabQuantity, type SharedCard, type ToPartyHandler } from './shared-cards';
 import { parseRestReport } from './daggerheart/rest-summary';
 import { parseDamageReport } from './daggerheart/damage-summary';
 import { isDeathMoveReport, parseActionReport } from './daggerheart/action-summary';
@@ -13,6 +13,7 @@ import { rich } from './daggerheart/rich';
 import { isKey } from './keys';
 import { tagTeamEventCard, tagTeamRollMarks } from './daggerheart/tag-team-card';
 import { groupRollMarks } from './daggerheart/group-action';
+import { partyEventCard } from './daggerheart/party-event-card';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
 let previewId = 0;
@@ -561,7 +562,7 @@ export function automationRollsView(operations: ChatMessage['automationRolls'], 
 
 export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: SharedCard, quantity: GrabQuantity) => Promise<void>,
                                onError?: (message: string) => void,
-                               rollActions?: (m: RollMessage | ChatMessage) => HTMLElement | null): HTMLElement {
+                               rollActions?: (m: RollMessage | ChatMessage) => HTMLElement | null, onToParty?: ToPartyHandler): HTMLElement {
   const m = e.m;
   const time = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const sender = m.fromId === 'dm' ? sharedText('chat.gmName') : m.from;
@@ -581,14 +582,16 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   const system = e.kind === 'chat' && !m.toId && m.fromId === 'dm' && (e.m.system === 'sceneEnd' || e.m.system === 'newSession') ? e.m.system : null;
   const emote = e.kind === 'chat' && e.m.emote === true;
   const helpAlly = e.kind === 'chat' && !m.toId ? e.m.helpAlly : null;
-  const plainChat = e.kind === 'chat' && !m.toId && !e.m.sharedCard && !system && !emote && !helpAlly;
+  const partyEvent = e.kind === 'chat' && !m.toId ? e.m.partyEvent : undefined;
+  const plainChat = e.kind === 'chat' && !m.toId && !e.m.sharedCard && !system && !emote && !helpAlly && !partyEvent;
   const report = plainChat ? parseRestReport(e.m.text) : null;
   const damage = plainChat && !report ? parseDamageReport(e.m.text) : null;
   const action = plainChat && !report && !damage ? parseActionReport(e.m.text) : null;
   const reaction = e.kind === 'chat' && plainChat && !report && !damage && !action && e.m.reactionPrompt ? e.m.reactionPrompt : null;
   const groupPrompt = e.kind === 'chat' && plainChat && m.fromId === 'dm' && !report && !damage && !action && e.m.groupActionPrompt ? e.m.groupActionPrompt : null;
-  const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' && isCriticalRoll(e.m) ? ' critical-roll' : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${groupPrompt ? ' group-action-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
+  const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' && isCriticalRoll(e.m) ? ' critical-roll' : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${groupPrompt ? ' group-action-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${partyEvent ? ' party-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
   if (e.kind === 'chat' && e.m.tagTeamEvent && !m.toId) return tagTeamEventCard(card, e.m.tagTeamEvent, e.m.actorId);
+  if (partyEvent) return partyEventCard(card, partyEvent, sender);
   if (m.toId) {
     card.append(el('div', { class: 'message-recipient' }, el('span', { class: 'whisper-label' },
       sharedText('chat.whisperTo', { recipient: m.toId === 'dm' ? sharedText('chat.gmName') : m.to ?? (m.toId === playerId ? sharedText('chat.whisperYou') : m.toId) }))));
@@ -666,7 +669,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     return card;
   }
   card.append(e.kind === 'roll' ? rollContent(e.m) : e.m.sharedCard
-    ? sourcePreview(renderSharedCard(e.m.sharedCard, onGrab, onError), m.rollSource)
+    ? sourcePreview(renderSharedCard(e.m.sharedCard, onGrab, onError, onToParty), m.rollSource)
     : sourcePreview(el('div', { class: 'message-text' }, e.m.text), m.rollSource));
   if (rollActions && (e.kind === 'roll' || e.m.actionBenefits || e.m.reactionPrompt)) {
     const actions = rollActions(e.m);

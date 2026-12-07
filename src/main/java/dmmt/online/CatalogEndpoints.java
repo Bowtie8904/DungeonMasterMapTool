@@ -12,6 +12,7 @@ import io.javalin.http.Context;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.regex.Pattern;
 
 /**
@@ -50,6 +51,8 @@ final class CatalogEndpoints extends SessionService {
         synchronized (lock) {
             if (!players().requireDmCompendium(ctx)) return;
             ArrayNode actors = MAPPER.createArrayNode();
+            // The party inventory is the first choice of the add picker.
+            actors.addObject().put("id", PartyInventory.ID).put("name", TextCatalog.sharedText("party.title")).put("party", true);
             for (Campaign.Actor actor : campaign().getActors()) {
                 Campaign.Player owner = campaign().player(actor.getOwnerId());
                 if (owner != null)
@@ -169,6 +172,13 @@ final class CatalogEndpoints extends SessionService {
                     cards().publishSharedCard("dm", "DM", "", "Compendium - " + document.path("label").asText(),
                             "feature", item, 0, "", true);
                     json(ctx, 200, MAPPER.createObjectNode().put("linked", true));
+                } else if (PartyInventory.is(request.path("actorId").asText())) {
+                    ObjectNode party = party().load();
+                    ObjectNode previous = party.deepCopy();
+                    ObjectNode row = CompendiumEntries.addToParty(party, category, entry);
+                    String moved = "armor".equals(category) ? "armor" : "weapons".equals(category) ? "weapon" : "item";
+                    party().saveAlone(party, previous, List.of(party().dmChatLine(moved, 1, row)));
+                    json(ctx, 200, MAPPER.createObjectNode().put("target", TextCatalog.sharedText("party.title")));
                 } else {
                     Campaign.Actor actor = campaign().actor(request.path("actorId").asText());
                     if (actor == null || campaign().player(actor.getOwnerId()) == null)
@@ -197,7 +207,7 @@ final class CatalogEndpoints extends SessionService {
     }
 
     void handleCompendiumIndex(Context ctx) {
-        if (!players().isDmCompendium(ctx) && players().requirePlayer(ctx) == null) {
+        if (!players().isDmCompendium(ctx) && !players().isDmChat(ctx) && players().requirePlayer(ctx) == null) {
             return;
         }
         ArrayNode categories = MAPPER.createArrayNode();
@@ -275,7 +285,7 @@ final class CatalogEndpoints extends SessionService {
     }
 
     void handleCompendiumCategory(Context ctx) {
-        if (!players().isDmCompendium(ctx) && players().requirePlayer(ctx) == null) {
+        if (!players().isDmCompendium(ctx) && !players().isDmChat(ctx) && players().requirePlayer(ctx) == null) {
             return;
         }
         String name = ctx.pathParam("category");

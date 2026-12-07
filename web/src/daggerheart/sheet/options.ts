@@ -37,6 +37,8 @@ export interface SheetViewOptions {
   actorId?: string;
   onShare?: (entry: SharedEntry, offerQuantity?: number) => void;
   onPrepareShare?: () => Promise<void>;
+  /** Opens the campaign's party inventory (a player's sheet in Online Play); without it the Loot page has no party button. */
+  onOpenPartyInventory?: () => void;
   bus?: SheetBus;
   /** Called after anything on the sheet may have changed (the host debounces and saves). */
   onChange?: () => void;

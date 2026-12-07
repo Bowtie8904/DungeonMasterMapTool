@@ -4,26 +4,26 @@ import { stepper, stepperField } from '../../../core/stepper';
 import { sharedText } from '../../text-catalog';
 import { INVENTORY_ITEM_ICONS } from '../../../item-artwork';
 import { InventoryItem, Weapon } from '../../data';
-import { cachedInventoryRarity } from '../../compendium';
-import { gradedItemName, rarityGrade } from '../../inventory-grade';
 import { rollSourceFor } from '../../roll-source';
 import { attachmentDef, attachItem, attachTargets } from '../../attachments';
 import { formatActionReport } from '../../action-summary';
-import { iconButton } from '../../../icons';
+import { icon, iconButton } from '../../../icons';
 import type { SheetCtx } from '../context';
 import { offerEntry, share } from '../sharing';
 import { actionRow, refreshActions } from '../automation-rows';
 import { inventorySearch } from '../search';
+import { goldBar, type InventoryCtx, lootItemRow, lootTable } from '../inventory-rows';
 import { equipWeapon } from './equipment';
 
-export function addCustomItem(ctx: SheetCtx): void {
+/** The custom item dialog; a consumable holds at most `consumableMax` units (the sheet's 5, the party inventory's 99). */
+export function addCustomItem(ctx: InventoryCtx, consumableMax = 5): void {
   const { c, opts } = ctx;
   const name = el('input', { type: 'text', required: true, maxLength: 120, ariaLabel: 'Item name' });
   const note = el('textarea', { rows: 3, maxLength: 2000, ariaLabel: 'Item description' }) as HTMLTextAreaElement;
   const type = el('select', { ariaLabel: 'Item type' }, ...(['loot', 'gear', 'consumable', 'class item'] as const).map(t => el('option', { value: t }, t)));
   type.value = 'loot';
   const amount = stepper({ value: 1, min: 1, max: 99, label: sharedText('sheet.loot.custom.quantity') });
-  type.addEventListener('change', () => amount.setLimits(1, type.value === 'consumable' ? 5 : 99));
+  type.addEventListener('change', () => amount.setLimits(1, type.value === 'consumable' ? consumableMax : 99));
   const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
   const submit = el('button', { type: 'submit', class: 'primary' }, sharedText('sheet.loot.custom.add'));
   const form = el('form', {}, el('h3', {}, sharedText('sheet.loot.custom.title')),
@@ -44,13 +44,6 @@ export function addCustomItem(ctx: SheetCtx): void {
   });
   const dialog = openDialog({ class: 'inventory-picker', ariaLabel: sharedText('sheet.loot.custom.title'), body: [form], cancel });
   name.focus();
-}
-
-/** An item's quantity stepper: 0 to 5 for a consumable, else to 99 (or the quantity held, when it is more). */
-export function qty(ctx: SheetCtx, item: InventoryItem): HTMLElement {
-  const limit = Math.max(item.type === 'consumable' ? 5 : 99, item.qty);
-  return stepper({ value: item.qty, min: 0, max: limit, label: sharedText('sheet.loot.quantityAria', { item: item.name }),
-    onChange: value => { item.qty = value; ctx.render(); } }).element;
 }
 
 // Only using an item up removes it; the stepper may rest at 0 so accidental clicks lose nothing.
@@ -124,68 +117,32 @@ export function itemActions(ctx: SheetCtx, i: InventoryItem, quick = false): HTM
 
 export function lootPage(ctx: SheetCtx): HTMLElement {
   const { c, opts } = ctx;
-  let transfer: HTMLButtonElement | undefined;
-  const coins = stepper({ value: c.gold, min: 0, max: Infinity, label: sharedText('sheet.loot.goldAria'), onChange: value => {
-    c.gold = value;
+  const transfer = opts.onShare
+    ? iconButton('transfer', 'Offer gold for transfer', () => offerEntry(ctx, { category: 'gold', item: { name: sharedText('sheet.loot.gold') } }))
+    : undefined;
+  transfer?.classList.add('share-icon', 'gold-transfer');
+  if (transfer) transfer.disabled = c.gold <= 0;
+  const gold = goldBar(c, sharedText('sheet.loot.goldHint'), () => {
     if (transfer) transfer.disabled = c.gold <= 0;
     refreshActions(ctx);
-  } });
-  const gold = el(
-    'div', { class: 'card goldbar' },
-    el('span', { class: 'coin' }), el('span', { class: 'cat' }, sharedText('sheet.loot.gold')),
-    coins.element,
-    el('span', { class: 'muted', style: 'font-size:11.5px' }, sharedText('sheet.loot.goldHint')),
-  );
-  if (opts.onShare) {
-    transfer = iconButton('transfer', 'Offer gold for transfer', () => offerEntry(ctx, { category: 'gold', item: { name: sharedText('sheet.loot.gold') } }));
-    transfer.classList.add('share-icon', 'gold-transfer');
-    transfer.disabled = c.gold <= 0;
-    gold.append(transfer);
-  }
+  }, transfer);
   const items = [...c.inventory].sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }));
-  const rows = items.map((i) => {
-    const grade = rarityGrade(cachedInventoryRarity(i));
-    const name = el('div', { class: 'loot-name' }, el('b', {}, gradedItemName(i, grade, INVENTORY_ITEM_ICONS[i.type])));
-    const description = i.note ? el('div', { class: 'loot-description muted' }, i.note) : null;
-    const row = share(ctx, el('tr', {},
-      el('td', {}, name, ...(description ? [description] : [])),
-      el('td', {}, qty(ctx, i)),
-      el('td', { class: 'usage-cell' }, itemActions(ctx, i)),
-      el('td', { class: 'tools-cell' }, el('div', { class: 'inventory-controls inventory-row-tools', role: 'group', ariaLabel: `${i.name} tools` })),
-    ), { category: 'item', item: i }, true, i.qty > 0);
-    if (description) {
-      const key = `${i.name}\n${i.note}`;
-      const toggle = el('button', { type: 'button', class: 'loot-description-toggle' }, gradedItemName(i, grade, INVENTORY_ITEM_ICONS[i.type]));
-      name.replaceChildren(toggle);
-      row.classList.add('loot-expandable');
-      const paint = () => {
-        const expanded = ctx.state.expandedDescriptions.has(key);
-        description.hidden = !expanded;
-        toggle.setAttribute('aria-expanded', String(expanded));
-        toggle.setAttribute('aria-label', `${expanded ? 'Hide' : 'Show'} ${i.name}'s description (${grade.label})`);
-      };
-      const expand = () => {
-        if (ctx.state.expandedDescriptions.has(key)) ctx.state.expandedDescriptions.delete(key);
-        else ctx.state.expandedDescriptions.add(key);
-        paint();
-      };
-      toggle.addEventListener('click', expand);
-      row.addEventListener('click', event => {
-        if ((event.target as Element).closest('button, input, select, textarea, a, [role="button"]')) return;
-        expand();
-      });
-      paint();
-    }
-    return row;
-  });
+  const rows = items.map((i) => lootItemRow(ctx, i, { usage: itemActions(ctx, i),
+    tools: row => share(ctx, row, { category: 'item', item: i }, true, i.qty > 0) }));
   const search = inventorySearch(ctx, 'loot', rows.map((node, i) => ({ node, text: `${items[i].name} ${items[i].note ?? ''}` })));
   const addItem = iconButton('add', sharedText('sheet.loot.custom.title'), () => addCustomItem(ctx));
   addItem.classList.add('share-icon', 'add-custom-item');
+  // The party inventory button sits beside the gold card, not inside it, labelled so players find it.
+  const party = opts.onOpenPartyInventory
+    ? el('button', { type: 'button', class: 'inventory-action open-party-inventory', title: sharedText('party.open') }, icon('chest'), sharedText('party.title'))
+    : null;
+  party?.addEventListener('click', () => opts.onOpenPartyInventory!());
   return el(
-    'div', {}, gold,
+    'div', {}, party ? el('div', { class: 'gold-row' }, gold, party) : gold,
     el(
-      'div', { class: 'card', style: 'margin-top:14px' },         el('h3', {}, sharedText('sheet.loot.inventory'), el('span', { class: 'right inventory-tools' }, search.input, addItem)),
-              el('table', { class: 't inventory-table loot-table' }, el('thead', {}, el('tr', {}, el('th', {}, sharedText('sheet.loot.column.item')), el('th', {}, sharedText('sheet.loot.column.quantity')), el('th', { class: 'usage-cell' }, sharedText('sheet.loot.column.usage')), el('th', { class: 'tools-cell' }, sharedText('sheet.loot.column.tools')))), el('tbody', {}, ...rows)),
+      'div', { class: 'card', style: 'margin-top:14px' },
+      el('h3', {}, sharedText('sheet.loot.inventory'), el('span', { class: 'right inventory-tools' }, search.input, addItem)),
+      lootTable(rows, true),
       search.none,
       el('p', { class: 'muted', style: 'font-size:11.5px;margin:6px 0 0' }, sharedText('sheet.loot.note')),
     ),

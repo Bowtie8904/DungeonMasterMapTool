@@ -242,6 +242,14 @@ final class ChatCards {
     }
 
     static void transfer(ObjectNode source, ObjectNode target, String category, JsonNode item, int quantity) {
+        transfer(source, target, category, item, quantity, false);
+    }
+
+    /**
+     * Moves {@code quantity} units; into a sheet with the sheet's caps (5 per consumable, 99 per other item), into the party
+     * inventory ({@code partyTarget}) with {@link PartyInventory#ROW_CAP} for every row, weapons and armor counted per copy.
+     */
+    static void transfer(ObjectNode source, ObjectNode target, String category, JsonNode item, int quantity, boolean partyTarget) {
         if (!transferable(category) || quantity <= 0 || available(source, category, item) < quantity) {
             throw new IllegalArgumentException(TextCatalog.sharedText("share.blocked.noMore"));
         }
@@ -259,11 +267,11 @@ final class ChatCards {
         if (!target.path(destination).isMissingNode() && !target.path(destination).isArray()) {
             throw new IllegalArgumentException("Receiving inventory is invalid.");
         }
-        if ("item".equals(category)) {
-            int cap = "consumable".equals(key.path("type").asText()) ? 5 : 99;
+        if ("item".equals(category) || partyTarget) {
+            int cap = partyTarget ? PartyInventory.ROW_CAP : "consumable".equals(key.path("type").asText()) ? 5 : 99;
             int held = entries(target, category).stream()
                     .filter(e -> e.path("name").equals(key.path("name")) && e.path("type").equals(key.path("type")))
-                    .mapToInt(e -> Math.max(0, e.path("qty").asInt())).sum();
+                    .mapToInt(e -> "item".equals(category) ? Math.max(0, e.path("qty").asInt()) : 1).sum();
             if (quantity > cap - held) {
                 throw new IllegalArgumentException(TextCatalog.sharedText("share.blocked.noRoom", Map.of("held", held, "cap", cap, "qty", quantity)));
             }

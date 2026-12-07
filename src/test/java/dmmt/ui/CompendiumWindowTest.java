@@ -117,9 +117,20 @@ class CompendiumWindowTest {
                     """))), "The legacy JSON catalog editor and its close hooks must not be reachable");
             assertTrue(Fx.call(() -> String.valueOf(web.getEngine().executeScript("document.body.textContent"))).contains("Embedded torch"));
             Fx.call(() -> { web.getEngine().executeScript("document.querySelector('.cmp-add-icon').click()"); return null; });
+            // The party inventory is the first candidate, so the picker always asks: choose the hero (second), then Add.
+            for (int attempt = 0; attempt < 50 && !"true".equals(Fx.call(() -> String.valueOf(web.getEngine().executeScript(
+                    "document.querySelectorAll('.inventory-picker .choice-person').length > 1")))); attempt++)
+                Thread.sleep(100);
+            Fx.call(() -> { web.getEngine().executeScript("""
+                    const people = [...document.querySelectorAll('.inventory-picker .choice-person')];
+                    people[1].click();
+                    document.querySelector('.inventory-picker button.primary').click();
+                    """); return null; });
             for (int attempt = 0; attempt < 50 && !store.loadSheet(campaign.getId(), "hero").contains("Embedded torch"); attempt++)
                 Thread.sleep(100);
-            assertTrue(store.loadSheet(campaign.getId(), "hero").contains("Embedded torch"), "Real embedded Add must persist for an offline owner");
+            assertTrue(store.loadSheet(campaign.getId(), "hero").contains("Embedded torch"), "Real embedded Add must persist for an offline owner: "
+                    + Fx.call(() -> String.valueOf(web.getEngine().executeScript(
+                    "[...document.querySelectorAll('.inventory-picker, .choice-person, .tool-popout-status, [role=alert]')].map(e => e.className + ':' + e.textContent).join(' | ')"))));
             Fx.call(() -> { web.getEngine().executeScript("document.querySelector('.cmp-action-buttons button:not(.cmp-add-icon)').click()"); return null; });
             for (int attempt = 0; attempt < 50 && server.dmHistory(20).isEmpty(); attempt++)
                 Thread.sleep(100);

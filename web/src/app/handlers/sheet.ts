@@ -10,14 +10,17 @@ export interface SheetHandlersHost {
     refreshInventoryRarities(): void;
   };
   readonly compendium: { reload(): Promise<void> };
+  /** The party inventory window, which loads a newer revision while it is open. */
+  readonly party: { revisionChanged(revision: number): void };
   toast(text: string): void;
 }
 
-/** Character sheets changed on the host, the party's linked sheets, and catalog changes. */
+/** Character sheets changed on the host, the party's linked sheets, the party inventory, and catalog changes. */
 export function sheetHandlers(app: SheetHandlersHost) {
   const report = (error: Error) => app.toast(error.message);
   return {
     linkedActors: msg => applyLinkedActors(app.sheets.linkedActors, msg),
+    partyInventory: msg => app.party.revisionChanged(msg.revision),
     sheetChanged: msg => {
       const handle = app.sheets.handles.get(msg.actorId);
       if (handle) void handle.save.refresh(msg.version).catch(report);

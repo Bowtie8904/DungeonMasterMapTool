@@ -53,7 +53,6 @@
     "src/entry-editor/field-controls.ts#numberControl": 101,
     "src/entry-editor/step-picker.ts#openStepPicker": 89,
     "src/fogstate.ts#FogState/bitmap": 90,
-    "src/shared-cards.ts#renderSharedCard": 100,
     "src/sheet.ts#startSheet": 262,
     "src/sheet.ts#startSheet/refresh": 100,
     "src/token-artwork.ts#editTokenArtwork": 184,

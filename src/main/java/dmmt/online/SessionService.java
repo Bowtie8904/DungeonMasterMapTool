@@ -97,6 +97,10 @@ abstract class SessionService {
         return session.cards;
     }
 
+    final PartyInventoryService party() {
+        return session.party;
+    }
+
     final FeatureSteps steps() {
         return session.steps;
     }

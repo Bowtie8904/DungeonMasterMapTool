@@ -1,12 +1,14 @@
-// The tools on sheet entries: post to chat, offer for transfer, drag to another character, favorite and delete.
+// The tools on sheet entries: post to chat, offer for transfer, drag to another character, favorite and delete; the
+// party inventory's rows reuse post, offer and delete (entryTools) with a take tool of their own.
 import { CANCEL_LABEL, el, openDialog } from '../../core/dom';
-import { stepper, stepperField } from '../../core/stepper';
+import { quantityField } from '../../core/stepper';
 import { confirmDialog } from '../../dialogs';
 import { DomainCard } from '../data';
 import { iconButton } from '../../icons';
 import { INVENTORY_DRAG, prepareInventoryDrag, transferable, type SharedEntry } from '../../shared-cards';
 import { favoriteKey, isFavorite, type FavoriteCategory } from '../quick-access';
 import type { SheetCtx } from './context';
+import type { InventoryCtx } from './inventory-rows';
 import { sharedText } from '../text-catalog';
 
 export function favoriteButton(ctx: SheetCtx, category: FavoriteCategory, item: { name: string; source?: string }): HTMLButtonElement {
@@ -33,33 +35,14 @@ export function share(ctx: SheetCtx, node: HTMLElement, entry: SharedEntry, offe
   const header = (node.classList.contains('slot') ? node.querySelector('.top') : node.querySelector('.inventory-row-tools') ?? node.querySelector('.inventory-controls')) ?? (entry.category === 'feature'
     ? node.querySelector('.src') ?? node
     : node.querySelector('td, .ft, .top, .hd') ?? node);
-  const remove = offer ? iconButton('delete', `Delete ${entry.item.name}`, async () => {
-    const quantity = entry.category === 'item' && entry.item.qty > 1 ? ` (all ${entry.item.qty})` : '';
-    if (!await confirmDialog(`Delete ${entry.item.name}${quantity} from this character's inventory?`, 'Delete item', 'Delete',
-      { danger: true, owner: ctx.root.ownerDocument })) return;
-    if (opts.readOnly?.() || !ctx.root.isConnected) return;
-    const list = (entry.category === 'item' ? c.inventory : entry.category === 'weapon' ? c.carriedWeapons : c.carriedArmor) as unknown[];
-    const index = list.indexOf(entry.item);
-    if (index < 0) return;
-    list.splice(index, 1);
-    ctx.render();
-  }) : undefined;
-  remove?.classList.add('share-icon', 'delete-item');
   if (entry.category === 'domain' && ctx.canEdit()) header.append(deleteCardButton(ctx, entry.item));
   if (entry.category === 'weapon' && entry.item.generated !== 'companion' || entry.category === 'domain'
     || entry.category === 'feature' && (c.features.includes(entry.item) || c.heritage.includes(entry.item)) || entry.category === 'item')
     header.append(favoriteButton(ctx, entry.category, entry.item));
-  if (opts.onShare) {
-    const button = iconButton('chat', `Post ${entry.item.name} to chat`, () => opts.onShare!(entry));
-    button.classList.add('share-icon');
-    header.append(button);
-    if (canOffer) {
-      const transfer = iconButton('transfer', `Offer ${entry.item.name} for transfer`, () => offerEntry(ctx, entry));
-      transfer.classList.add('share-icon');
-      header.append(transfer);
-    }
-  }
-  if (remove) header.append(remove);
+  entryTools(ctx, header, entry, { offer: canOffer, remove: offer ? () => {
+    const quantity = entry.category === 'item' && entry.item.qty > 1 ? ` (all ${entry.item.qty})` : '';
+    return { text: `Delete ${entry.item.name}${quantity} from this character's inventory?`, title: 'Delete item', button: 'Delete' };
+  } : undefined });
   if (!opts.onShare) return node;
   if (transferable(entry) && opts.actorId && opts.onPrepareShare) {
     node.draggable = true;
@@ -74,7 +57,49 @@ export function share(ctx: SheetCtx, node: HTMLElement, entry: SharedEntry, offe
   return node;
 }
 
-export function offerEntry(ctx: SheetCtx, entry: SharedEntry): void {
+/** The texts of an entry's delete confirmation. */
+export interface DeleteTexts { text: string; title: string; button: string }
+
+/** The tools of an inventory entry besides the sheet's favorite star and drag (the party inventory uses these alone). */
+export interface EntryTools {
+  /** Shows the offer-for-transfer icon (with `opts.onShare`). */
+  offer?: boolean;
+  /** The take icon of a party inventory entry: its accessible name, whether it is disabled, and the action. */
+  take?: { label: string; disabled: boolean; action: () => void };
+  /** Shows the delete icon, confirmed with these texts (read when it is clicked). */
+  remove?: () => DeleteTexts;
+}
+
+/** Appends post to chat (with `opts.onShare`), take, offer for transfer and delete, in that order. */
+export function entryTools(ctx: InventoryCtx, header: Element, entry: SharedEntry, tools: EntryTools): void {
+  const { opts } = ctx;
+  const tool = (button: HTMLButtonElement) => { button.classList.add('share-icon'); header.append(button); return button; };
+  if (opts.onShare) tool(iconButton('chat', `Post ${entry.item.name} to chat`, () => opts.onShare!(entry)));
+  if (tools.take) {
+    const take = tool(iconButton('take', tools.take.label, tools.take.action));
+    take.classList.add('take-item');
+    take.disabled = tools.take.disabled;
+  }
+  if (opts.onShare && tools.offer) tool(iconButton('transfer', `Offer ${entry.item.name} for transfer`, () => offerEntry(ctx, entry)));
+  if (tools.remove) tool(deleteEntryButton(ctx, entry, tools.remove)).classList.add('delete-item');
+}
+
+/** Deletes an item, weapon or armor stack from its list after confirmation. */
+function deleteEntryButton(ctx: InventoryCtx, entry: SharedEntry, texts: () => DeleteTexts): HTMLButtonElement {
+  const { c, opts } = ctx;
+  return iconButton('delete', `Delete ${entry.item.name}`, async () => {
+    const { text, title, button } = texts();
+    if (!await confirmDialog(text, title, button, { danger: true, owner: ctx.root.ownerDocument })) return;
+    if (opts.readOnly?.() || !ctx.root.isConnected) return;
+    const list = (entry.category === 'item' ? c.inventory : entry.category === 'weapon' ? c.carriedWeapons : c.carriedArmor) as unknown[];
+    const index = list.indexOf(entry.item);
+    if (index < 0) return;
+    list.splice(index, 1);
+    ctx.render();
+  });
+}
+
+export function offerEntry(ctx: InventoryCtx, entry: SharedEntry): void {
   const { c, opts } = ctx;
   const identity = (item: SharedEntry['item']) => {
     const fields = Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'qty' && key !== 'image' && key !== 'instanceId'));
@@ -92,11 +117,12 @@ export function offerEntry(ctx: SheetCtx, entry: SharedEntry): void {
       .reduce((n, item) => n + ('qty' in item ? item.qty : 1), 0);
   if (available <= 0) return;
   if (available <= 1) { opts.onShare?.(entry, 1); return; }
-  const quantity = stepper({ value: available, min: 1, max: available, label: 'Quantity to offer' });
+  const field = quantityField(`Quantity (up to ${available})`, { value: available, min: 1, max: available, label: 'Quantity to offer' });
+  const quantity = field.control;
   const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
   const submit = el('button', { type: 'submit', class: 'primary' }, 'Offer transfer');
   const form = el('form', {}, el('h3', {}, `Offer ${entry.item.name}`),
-    stepperField(`Quantity (up to ${available})`, quantity), el('div', { class: 'acts' }, cancel, submit));
+    field.element, el('div', { class: 'acts' }, cancel, submit));
   cancel.addEventListener('click', () => dialog.close());
   form.addEventListener('submit', e => {
     e.preventDefault();

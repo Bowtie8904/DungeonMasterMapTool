@@ -48,6 +48,7 @@ class ServerMessageContractTest {
                 new ServerMessage.CatalogChanged(),
                 new ServerMessage.SheetChanged("hero", "\"version\""),
                 new ServerMessage.CardStock("hero"),
+                new ServerMessage.PartyInventory(4),
                 new ServerMessage.Hello(1, "p1", "Rowan", "#80d8ff", 1000, "Friday game", "Campaign", false, "s1", "c1", true),
                 new ServerMessage.LinkedActors(true, List.of(sheetCopy), List.of("gone")),
                 new ServerMessage.Roster("#ffcc00", List.of(new OnlineSessionServer.RosterEntry("p1", "Rowan", 1, 25, "Aria", "#80d8ff", "she/her"))),

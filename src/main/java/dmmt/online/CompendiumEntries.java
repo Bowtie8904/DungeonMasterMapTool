@@ -25,15 +25,52 @@ final class CompendiumEntries {
                 || !sheet.path("traits").isArray() || sheet.path("mancer").path("done").isBoolean()
                 && !sheet.path("mancer").path("done").asBoolean())
             throw new IllegalArgumentException("Create this character's sheet before adding compendium entries.");
-        ObjectNode item = sheet.objectNode().put("name", entry.path("name").asText());
-        copy(entry, item, "automation", "image", "pairedWeapon", "pairedItem");
+        ObjectNode item = row(sheet, entry);
         return switch (category) {
             case "armor" -> addArmor(sheet, entry, item);
             case "weapons" -> addWeapon(sheet, entry, item);
-            case "items", "consumables" -> addInventoryItem(sheet, category, entry, item);
+            case "items", "consumables" -> addInventoryItem(sheet, category, entry, item,
+                    "consumables".equals(category) ? 5 : 99, "This character");
             case "domain-cards" -> addDomainCard(sheet, entry, item);
             default -> throw new IllegalArgumentException("This category cannot be added to a character.");
         };
+    }
+
+    /**
+     * Adds armor, a weapon, gear or a consumable to the party inventory as rows shaped like a sheet's (so they move into a
+     * sheet unchanged); every row is capped at {@link PartyInventory#ROW_CAP}. Domain cards are refused. Returns the row
+     * the unit went to (a new row, or the stack it joined).
+     */
+    static ObjectNode addToParty(ObjectNode party, String category, JsonNode entry) {
+        ObjectNode item = row(party, entry);
+        switch (category) {
+            case "armor", "weapons" -> {
+                String list = "armor".equals(category) ? "carriedArmor" : "carriedWeapons";
+                int held = 0;
+                for (JsonNode existing : party.withArray(list)) if (entry.path("name").equals(existing.path("name"))) held++;
+                if (held >= PartyInventory.ROW_CAP)
+                    throw new IllegalArgumentException("The party already holds the maximum of " + PartyInventory.ROW_CAP + " "
+                            + entry.path("name").asText() + ".");
+                if ("armor".equals(category)) addArmor(party, entry, item);
+                else addWeapon(party, entry, item);
+            }
+            case "items", "consumables" -> {
+                addInventoryItem(party, category, entry, item, PartyInventory.ROW_CAP, "The party");
+                // The new row or the stack it joined: the last non-custom row of the entry (addInventoryItem stacks onto it).
+                String type = "consumables".equals(category) ? "consumable" : "gear";
+                for (JsonNode row : party.withArray("inventory"))
+                    if (!row.path("custom").asBoolean(false) && entry.path("name").equals(row.path("name"))
+                            && type.equals(row.path("type").asText()) && row instanceof ObjectNode object) item = object;
+            }
+            default -> throw new IllegalArgumentException("Only armor, weapons, items and consumables can be added to the party inventory.");
+        }
+        return item;
+    }
+
+    private static ObjectNode row(ObjectNode sheet, JsonNode entry) {
+        ObjectNode item = sheet.objectNode().put("name", entry.path("name").asText());
+        copy(entry, item, "automation", "image", "pairedWeapon", "pairedItem");
+        return item;
     }
 
     private static String addArmor(ObjectNode sheet, JsonNode entry, ObjectNode item) {
@@ -64,10 +101,10 @@ final class CompendiumEntries {
     }
 
     /** Adds gear or a consumable to the inventory, stacking it onto a row of the same entry up to the cap. */
-    private static String addInventoryItem(ObjectNode sheet, String category, JsonNode entry, ObjectNode item) {
+    private static String addInventoryItem(ObjectNode sheet, String category, JsonNode entry, ObjectNode item, int cap,
+                                           String holder) {
         boolean consumable = "consumables".equals(category);
         String type = consumable ? "consumable" : "gear";
-        int cap = consumable ? 5 : 99;
         int held = 0;
         ObjectNode existing = null;
         for (JsonNode row : sheet.withArray("inventory")) {
@@ -78,7 +115,7 @@ final class CompendiumEntries {
             }
         }
         if (held >= cap)
-            throw new IllegalArgumentException("This character already holds the maximum of " + cap + " " + entry.path("name").asText() + ".");
+            throw new IllegalArgumentException(holder + " already holds the maximum of " + cap + " " + entry.path("name").asText() + ".");
         if (existing != null) existing.put("qty", existing.path("qty").asInt() + 1);
         else {
             if (entry.has("text")) item.set("note", entry.get("text").deepCopy());

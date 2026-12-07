@@ -8,6 +8,9 @@
   "type" : "cardStock",
   "actorId" : "hero"
 }, {
+  "type" : "partyInventory",
+  "revision" : 4
+}, {
   "type" : "hello",
   "protocol" : 1,
   "playerId" : "p1",

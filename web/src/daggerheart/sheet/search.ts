@@ -1,9 +1,12 @@
 // Word search of the sheet's lists, and the search box of the inventory tables.
 import { el } from '../../core/dom';
-import type { SheetCtx } from './context';
+import type { InventoryCtx } from './inventory-rows';
 
-export function inventorySearch(ctx: SheetCtx, key: 'equipment' | 'loot', rows: Array<{ node: HTMLElement; text: string }>): { input: HTMLInputElement; none: HTMLElement } {
-  const input = el('input', { type: 'search', class: 'inventory-search', placeholder: 'Search name, description', value: ctx.state.inventoryQuery[key], ariaLabel: key === 'loot' ? 'Search inventory' : 'Search carried equipment' });
+/** The search box of an inventory table; `label` (the party inventory's) replaces the sheet's placeholder and name. */
+export function inventorySearch(ctx: Pick<InventoryCtx, 'state'>, key: 'equipment' | 'loot', rows: Array<{ node: HTMLElement; text: string }>,
+                                label?: string): { input: HTMLInputElement; none: HTMLElement } {
+  const input = el('input', { type: 'search', class: 'inventory-search', placeholder: label ?? 'Search name, description', value: ctx.state.inventoryQuery[key],
+    ariaLabel: label ?? (key === 'loot' ? 'Search inventory' : 'Search carried equipment') });
   const none = el('p', { class: 'muted' }, 'No items match the search.');
   const apply = () => {
     ctx.state.inventoryQuery[key] = input.value;

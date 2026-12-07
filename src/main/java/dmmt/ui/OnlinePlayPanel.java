@@ -47,6 +47,9 @@ public final class OnlinePlayPanel extends VBox {
         void placeActor(Campaign campaign, Campaign.Actor actor);
         void openSheet(Campaign campaign, Campaign.Actor actor);
 
+        /** Opens the hosted campaign's party inventory window. */
+        default void openPartyInventory(Campaign campaign) { }
+
         default void locateOrPlaceActor(Campaign campaign, Campaign.Actor actor) {
             placeActor(campaign, actor);
         }

@@ -26,9 +26,14 @@ export interface ChoiceOption {
 
 /**
  * The portrait of a portrait row: the image, else a circle in `color` (a CSS colour, the owning player's) with the label's
- * initial. A portrait row shows the identity only, never a stat of the character.
+ * initial or `icon`. A portrait row shows the identity only, never a stat of the character.
  */
-export interface ChoicePortrait { image?: string; color?: string }
+export interface ChoicePortrait {
+  image?: string;
+  color?: string;
+  /** Builds an icon shown instead of the initial when there is no image (an entity that is no character). */
+  icon?: () => Node;
+}
 
 /** A group of options, offered as a filter above a searchable card grid. */
 export interface ChoiceGroup { id: string; label: string }
@@ -115,7 +120,8 @@ interface Item { option: ChoiceOption; node: HTMLButtonElement; text: string }
 /** A portrait circle: the image, else the label's initial on the portrait colour; hidden from assistive technology. */
 export function choicePortrait(label: string, portrait?: ChoicePortrait): HTMLElement {
   const image = portrait?.image;
-  const node = el('span', { class: 'choice-portrait', ariaHidden: 'true' }, image ? el('img', { src: image, alt: '' }) : label.trim().slice(0, 1).toUpperCase());
+  const node = el('span', { class: 'choice-portrait', ariaHidden: 'true' },
+    image ? el('img', { src: image, alt: '' }) : portrait?.icon?.() ?? label.trim().slice(0, 1).toUpperCase());
   if (portrait?.color) {
     node.style.setProperty('--choice-portrait-color', portrait.color);
     if (isLightColor(portrait.color)) node.classList.add('light');

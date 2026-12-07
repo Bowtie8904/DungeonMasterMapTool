@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { stepper, type StepperConfig } from './stepper';
+import { quantityField, stepper, type StepperConfig } from './stepper';
 import { installFakeDom, type FakeElement } from '../test-support/fake-dom';
 
 let dom: ReturnType<typeof installFakeDom>;
@@ -133,5 +133,36 @@ describe('stepper', () => {
     await input.dispatch('input');
     expect(control.value).toBe(2);
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('quantityField', () => {
+  const field = (onChange = vi.fn()) => {
+    const made = quantityField('Quantity (up to 240)', { value: 1, min: 1, max: 240, label: 'Quantity', onChange });
+    const root = made.element as unknown as FakeElement;
+    const slider = made.slider as unknown as FakeElement;
+    return { ...made, root, slider, onChange };
+  };
+
+  it('puts a slider over the full range under the stepper, with the limits at its ends', () => {
+    const { root, slider } = field();
+    expect([slider.type, slider.min, slider.max, slider.value, slider.getAttribute('aria-label')]).toEqual(['range', '1', '240', '1', 'Quantity']);
+    expect(root.querySelector('.stepper-field')).toBeTruthy();
+    expect(root.querySelectorAll('.quantity-slider-ends span').map(span => span.textContent)).toEqual(['1', '240']);
+  });
+
+  it('moves the stepper with the slider and the slider with the stepper', async () => {
+    const { control, slider, root, onChange } = field();
+    slider.value = '120';
+    await slider.dispatch('input');
+    expect([control.value, control.input.value]).toEqual([120, '120']);
+    const [, increase] = root.querySelectorAll('.stepper button');
+    await increase.click();
+    expect([control.value, slider.value]).toEqual([121, '121']);
+    const input = control.input as unknown as FakeElement;
+    input.value = '7';
+    await input.dispatch('input');
+    expect(slider.value).toBe('7');
+    expect(onChange.mock.calls.map(call => call[0])).toEqual([120, 121, 7]);
   });
 });

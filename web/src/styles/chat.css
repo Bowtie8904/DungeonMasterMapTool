@@ -48,6 +48,14 @@
 .help-ally-details { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 12px 12px; color: var(--help-ally-details-text); font-size: 11px; }
 .help-ally-details > span { border: 1px solid var(--help-ally-details-border); border-radius: 999px; padding: 2px 8px; }
 .help-ally-bonus { margin: 0 12px 12px; padding: 7px 10px; border-radius: 7px; background: var(--help-ally-bonus-bg); color: var(--help-ally-bonus-text); text-align: center; font-size: 12px; }
+.entry.party-report { border-color: var(--party-report-border); border-left: 4px solid var(--party-report-stripe); background: radial-gradient(ellipse at 92% 0, var(--party-report-glow), transparent 55%), linear-gradient(145deg, var(--party-report-from), var(--chat-entry-to) 72%); }
+.party-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px 0; color: var(--party-banner-text); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
+.party-banner > span { border: 1px solid var(--party-tag-border); border-radius: 999px; padding: 3px 9px; color: var(--party-tag-text); font-size: 12px; letter-spacing: 0; text-transform: none; }
+.party-pair { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding: 12px 12px 6px; font-size: 15px; }
+.party-chest { display: inline-flex; align-items: center; gap: 6px; }
+.party-chest svg { width: 16px; height: 16px; fill: none; stroke: var(--party-arrow-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.party-arrow { color: var(--party-arrow-text); font-size: 20px; }
+.party-item { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 4px 12px 12px; padding: 7px 10px; border-radius: 7px; background: var(--party-item-bg); text-align: center; font-size: 13px; }
 .action-title { padding: 2px 12px 0; font-weight: 600; color: var(--report-title-text); }
 .entry.reaction-report { border-color: var(--chat-reaction-border); border-left: 4px solid var(--chat-reaction-stripe); background: radial-gradient(ellipse at top right, var(--chat-reaction-glow), transparent 70%), linear-gradient(145deg, var(--chat-reaction-from), var(--chat-reaction-to) 70%); }
 .reaction-banner { padding: 8px 12px 10px; font-weight: 600; font-size: 12px; color: #e6c46a; }

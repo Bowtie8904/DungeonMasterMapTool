@@ -230,6 +230,13 @@ export interface ActionBenefitSourceActor { id: string; name: string;
   tracks: { hp: { marked: number; max: number }; stress: { marked: number; max: number }; armor: { marked: number; max: number };
     hope: { current: number; max: number } } }
 
+/** A party inventory move of a chat message (`ChatMessage.partyEvent`). */
+export type PartyEvent = { direction: 'put' | 'take'; quantity: number } & (
+  | { category: 'gold' }
+  | { category: 'item'; item: import('./daggerheart/data').InventoryItem }
+  | { category: 'weapon'; item: import('./daggerheart/data').Weapon }
+  | { category: 'armor'; item: import('./daggerheart/data').Armor });
+
 export interface ChatMessage {
   helpAlly?: { helper: string; ally: string; die: number; feature?: string; spellcastOnly?: boolean; hopeSpent: number; evasion?: number };
   incomingDamage?: boolean;
@@ -247,6 +254,11 @@ export interface ChatMessage {
   text: string;
   emote?: boolean;
   sharedCard?: import('./shared-cards').SharedCard;
+  /**
+   * A move into or out of the party inventory (take, put, To party, the DM's compendium add): the chat shows it as a party
+   * inventory card; `text` is the one-line fallback. `item` is the moved row (no gold), without its stack count.
+   */
+  partyEvent?: PartyEvent;
   actorId?: string;
   restDice?: import('./daggerheart/rest').RestDie[];
   actionBenefits?: { options: ActionBenefitOption[]; actorIds: string[]; claimedBy: string[]; sessionId: string; allowSourceOwner?: boolean; stressCapacity?: number; maxClaims?: number; excludeSourceActor?: boolean;
@@ -571,6 +583,8 @@ export type ServerMessage =
   | { type: 'sheetChanged'; actorId: string; version?: string }
   | Hello
   | { type: 'cardStock'; actorId: string }
+  /** The campaign's party inventory changed; `revision` is its new revision (`GET /api/party-inventory`). */
+  | { type: 'partyInventory'; revision: number }
   | LinkedActorsMessage
   | { type: 'roster'; dmColor?: string; players: Array<{ playerId: string; playerName: string; color?: string; chatIdentity?: string; pronouns?: string; connections: number; pingMs: number }> }
   | { type: 'measurements'; mapKey: string; items: Measurement[] }

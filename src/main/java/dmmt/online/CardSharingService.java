@@ -3,17 +3,20 @@ package dmmt.online;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.text.TextCatalog;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 
 import java.io.IOException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
  * Cards shared in chat: features, items and compendium entries posted by players or the DM, transfer offers with their
- * remaining stock, grabbing from an offer, and gold offers.
+ * remaining stock, grabbing from an offer, and gold offers. Party inventory entries ({@link PartyInventory}) are shared as
+ * cards of the party (only the DM offers them), and an offer's units can be moved into the party ({@code /to-party}).
  *
  * <p>Locking: {@link #sharedCards} (access-ordered, so reads mutate it) is guarded by the shared lock.
  */
@@ -35,6 +38,7 @@ final class CardSharingService extends SessionService {
         app.post("/api/chat-cards", ctx -> sheets().withSheetOperation(ctx, this::handleShareCard));
         app.get("/api/chat-cards/{id}", ctx -> sheets().withSheetOperation(ctx, this::handleCardStock));
         app.post("/api/chat-cards/{id}/grab", ctx -> sheets().withSheetOperation(ctx, this::handleGrabCard));
+        app.post("/api/chat-cards/{id}/to-party", ctx -> sheets().withSheetOperation(ctx, this::handleToParty));
     }
 
     /** Links an adversary feature in the public chat as a plain-text card; returns an error message or {@code null}. */
@@ -62,7 +66,9 @@ final class CardSharingService extends SessionService {
 
     void handleShareCard(Context ctx) {
         synchronized (lock) {
-            String playerId = players().requirePlayer(ctx);
+            // The DM chat page shares party inventory entries only (as "DM").
+            boolean dm = players().isDmChat(ctx);
+            String playerId = dm ? "dm" : players().requirePlayer(ctx);
             if (playerId == null)
                 return;
             try {
@@ -72,6 +78,11 @@ final class CardSharingService extends SessionService {
                 }
                 JsonNode request = MAPPER.readTree(ctx.body());
                 if (request == null || !request.isObject()) throw new IllegalArgumentException("Invalid shared card request.");
+                if (request.path("party").asBoolean(false)) {
+                    json(ctx, 200, sharePartyEntry(playerId, request));
+                    return;
+                }
+                if (dm) throw new IllegalArgumentException("The DM page can share party inventory entries only.");
                 String actorId;
                 String actorName;
                 String category;
@@ -96,14 +107,7 @@ final class CardSharingService extends SessionService {
                     if (ChatCards.GOLD.equals(category) && !request.has("offerQuantity"))
                         throw new IllegalArgumentException("Gold can only be offered for transfer.");
                 }
-                int offerQuantity = 0;
-                if (request.has("offerQuantity")) {
-                    JsonNode quantity = request.get("offerQuantity");
-                    if (!quantity.isIntegralNumber() || !quantity.canConvertToInt()
-                            || quantity.asInt() <= 0 || quantity.asInt() > ChatCards.available(sheet, category, item))
-                        throw new IllegalArgumentException("Offer a whole quantity from your available unequipped inventory.");
-                    offerQuantity = quantity.asInt();
-                }
+                int offerQuantity = offerQuantity(request, sheet, category, item);
                 String to = chat().chatRecipient(request);
                 ObjectNode card = publishSharedCard(playerId, campaign().player(playerId).getName(), actorId, actorName,
                         category, item, offerQuantity, to, request.has("compendium"));
@@ -114,6 +118,38 @@ final class CardSharingService extends SessionService {
                 json(ctx, 500, errorBody("Could not read the compendium, source sheet or shared card."));
             }
         }
+    }
+
+    /** A request's {@code offerQuantity} (0 without one): a whole quantity the source holds unequipped. */
+    private static int offerQuantity(JsonNode request, JsonNode source, String category, JsonNode item) {
+        if (!request.has("offerQuantity")) return 0;
+        JsonNode quantity = request.get("offerQuantity");
+        if (!quantity.isIntegralNumber() || !quantity.canConvertToInt()
+                || quantity.asInt() <= 0 || quantity.asInt() > ChatCards.available(source, category, item))
+            throw new IllegalArgumentException("Offer a whole quantity from your available unequipped inventory.");
+        return quantity.asInt();
+    }
+
+    /**
+     * Posts an entry of the party inventory ({@code {party: true, category, item, toId?, offerQuantity?}}) as a card of the
+     * party ({@code actorId} {@link PartyInventory#ID}); only the DM ({@code playerId "dm"}) offers it for transfer, and
+     * players grab from that offer into their characters (claims on the party).
+     */
+    private ObjectNode sharePartyEntry(String playerId, JsonNode request) throws IOException {
+        boolean dm = "dm".equals(playerId);
+        String category = request.path("category").asText();
+        if (!ChatCards.transferable(category))
+            throw new IllegalArgumentException("Choose gold, an item, a weapon or armor of the party inventory.");
+        if (request.has("offerQuantity") && !dm)
+            throw new IllegalArgumentException("Only the DM can offer the party inventory for transfer.");
+        if (ChatCards.GOLD.equals(category) && !request.has("offerQuantity"))
+            throw new IllegalArgumentException("Gold can only be offered for transfer.");
+        ObjectNode party = party().load();
+        ObjectNode item = ChatCards.resolve(party, category, request.path("item"));
+        int offerQuantity = offerQuantity(request, party, category, item);
+        String to = chat().chatRecipient(request);
+        return publishSharedCard(playerId, dm ? "DM" : campaign().player(playerId).getName(), PartyInventory.ID,
+                TextCatalog.sharedText("party.title"), category, item, offerQuantity, to, false);
     }
 
     ObjectNode publishSharedCard(String playerId, String playerName, String actorId, String actorName,
@@ -179,10 +215,7 @@ final class CardSharingService extends SessionService {
                 return;
             try {
                 JsonNode card = visibleCard(playerId, ctx.pathParam("id"));
-                int count = card.path("fromDm").asBoolean(false) ? dmRemaining(card)
-                        : campaign().actor(card.path("actorId").asText()) == null || campaign().actor(card.path("actorId").asText()).isDisabled() ? 0
-                        : ChatCards.remaining(sheets().storedSheet(card.path("actorId").asText()), card);
-                json(ctx, 200, MAPPER.createObjectNode().put("available", count));
+                json(ctx, 200, MAPPER.createObjectNode().put("available", offerRemaining(card)));
             } catch (IllegalArgumentException e) {
                 json(ctx, 404, errorBody(e.getMessage()));
             } catch (IOException e) {
@@ -211,6 +244,11 @@ final class CardSharingService extends SessionService {
                     return;
                 }
                 String sourceId = card.path("actorId").asText();
+                if (PartyInventory.is(sourceId)) {
+                    int quantity = grabFromParty(playerId, card, request, requested);
+                    json(ctx, 200, MAPPER.createObjectNode().put("transferred", true).put("quantity", quantity));
+                    return;
+                }
                 Campaign.Actor sourceActor = campaign().actor(sourceId);
                 Campaign.Actor targetActor = sheets().ownedActor(playerId, request.path("actorId").asText());
                 if (sourceActor == null || sourceActor.isDisabled() || sourceId.equals(targetActor.getId())) {
@@ -275,17 +313,46 @@ final class CardSharingService extends SessionService {
         int quantity = grabQuantity(request, requested, remaining);
         ChatCards.creditGold(target, quantity);
         target.put("inventoryRevision", target.path("inventoryRevision").asLong(0) + 1);
-        String cardId = card.path("cardId").asText();
-        if (!(sharedCardMessage(cardId) instanceof ObjectNode current))
+        ObjectNode updated = claimedDmCard(card, quantity);
+        store.saveSheetsAndRoll(campaign().getId(), Map.of(targetActor.getId(), target), updated);
+        sharedCards.put(card.path("cardId").asText(), updated);
+        commits().inventoryChanged(targetActor, target);
+        commits().stockChanged("");
+    }
+
+    /** A copy of a DM offer's chat message with {@code quantity} more units claimed (saved by the caller). */
+    private ObjectNode claimedDmCard(JsonNode card, int quantity) {
+        int remaining = dmRemaining(card);
+        if (!(sharedCardMessage(card.path("cardId").asText()) instanceof ObjectNode current))
             throw new IllegalArgumentException("Shared card is unavailable.");
         ObjectNode updated = current.deepCopy();
         ObjectNode shared = (ObjectNode)updated.get("sharedCard");
         shared.put("claimed", shared.path("claimed").asInt(0) + quantity);
         shared.put("available", remaining - quantity);
-        store.saveSheetsAndRoll(campaign().getId(), Map.of(targetActor.getId(), target), updated);
-        sharedCards.put(cardId, updated);
-        commits().inventoryChanged(targetActor, target);
-        commits().stockChanged("");
+        return updated;
+    }
+
+    /** Grabs units of a DM offer of the party inventory into the player's character (claimed on the party); returns the quantity. */
+    private int grabFromParty(String playerId, JsonNode card, JsonNode request, JsonNode requested) throws IOException {
+        Campaign.Actor targetActor = sheets().ownedActor(playerId, request.path("actorId").asText());
+        ObjectNode target = sheets().storedSheet(targetActor.getId());
+        if (target.isEmpty())
+            throw new IllegalArgumentException("Create and save the receiving character first.");
+        ObjectNode party = party().load();
+        int remaining = ChatCards.remaining(party, card);
+        if (remaining <= 0)
+            throw new IllegalArgumentException("This is not an available transfer offer. Ask the owner to offer the item.");
+        int quantity = grabQuantity(request, requested, remaining);
+        ObjectNode beforeParty = party.deepCopy(), beforeTarget = target.deepCopy();
+        ChatCards.transfer(party, target, card.path("category").asText(), card.path("item"), quantity);
+        sheets().refreshCatalogSheet(party, beforeParty);
+        sheets().refreshCatalogSheet(target, beforeTarget);
+        String cardId = card.path("cardId").asText();
+        ObjectNode claims = party.withObject("/transferClaims");
+        claims.put(cardId, claims.path(cardId).asInt(0) + quantity);
+        target.put("inventoryRevision", target.path("inventoryRevision").asLong(0) + 1);
+        commits().commitWithParty(Map.of(targetActor.getId(), target), party, null, List.of());
+        return quantity;
     }
 
     /** DM offers have no source sheet; their budget is tracked on the persisted card itself. */
@@ -315,15 +382,108 @@ final class CardSharingService extends SessionService {
     /** Units of a shared transfer offer that can still be grabbed; 0 when the source is gone. */
     int cardRemaining(JsonNode sharedCard) {
         synchronized (lock) {
-            String actorId = sharedCard.path("actorId").asText();
             try {
-                if (campaign() != null && sharedCard.path("fromDm").asBoolean(false))
-                    return dmRemaining(sharedCard);
-                return campaign() == null || campaign().actor(actorId) == null || campaign().actor(actorId).isDisabled() ? 0
-                        : ChatCards.remaining(sheets().storedSheet(actorId), sharedCard);
+                return campaign() == null ? 0 : offerRemaining(sharedCard);
             } catch (IOException e) {
                 return 0;
             }
         }
+    }
+
+    /** Units of an offer that can still be grabbed: of a DM offer, the party inventory or an enabled actor's sheet. */
+    private int offerRemaining(JsonNode card) throws IOException {
+        if (card.path("fromDm").asBoolean(false)) return dmRemaining(card);
+        String actorId = card.path("actorId").asText();
+        if (PartyInventory.is(actorId)) return ChatCards.remaining(party().load(), card);
+        Campaign.Actor actor = campaign().actor(actorId);
+        return actor == null || actor.isDisabled() ? 0 : ChatCards.remaining(sheets().storedSheet(actorId), card);
+    }
+
+    /**
+     * Moves units of a transfer offer into the party inventory ({@code {quantity}} or {@code {all: true}}): from a player's
+     * sheet offer (claimed on that sheet, as a grab) or a DM gold offer (claimed on the card). Posts the party inventory chat
+     * message as the player, or as the Gamemaster for the DM. A card of the party itself is refused.
+     */
+    void handleToParty(Context ctx) {
+        synchronized (lock) {
+            String playerId = players().isDmChat(ctx) ? "dm" : players().requirePlayer(ctx);
+            if (playerId == null)
+                return;
+            try {
+                JsonNode request = MAPPER.readTree(ctx.body());
+                if (request == null || !request.isObject()) throw new IllegalArgumentException("Invalid transfer request.");
+                if (request.has("all") && !request.get("all").isBoolean())
+                    throw new IllegalArgumentException("Invalid grab quantity.");
+                JsonNode requested = request.get("quantity");
+                if (requested != null && (!requested.isIntegralNumber() || !requested.canConvertToInt() || requested.asInt() <= 0))
+                    throw new IllegalArgumentException("Grab a whole quantity of at least 1.");
+                JsonNode card = visibleCard(playerId, ctx.pathParam("id"));
+                if (PartyInventory.is(card.path("actorId").asText())) {
+                    json(ctx, 409, errorBody(TextCatalog.sharedText("party.error.cardSource")));
+                    return;
+                }
+                if (card.path("item").has(LinkedGrants.ITEM)) {
+                    json(ctx, 409, errorBody(TextCatalog.sharedText("party.error.linkedItem")));
+                    return;
+                }
+                ObjectNode party = party().load();
+                ObjectNode beforeParty = party.deepCopy();
+                Map<String, ObjectNode> changed = new LinkedHashMap<>();
+                boolean fromDm = card.path("fromDm").asBoolean(false);
+                int quantity = fromDm ? dmOfferToParty(card, request, requested, party)
+                        : sheetOfferToParty(card, request, requested, party, changed);
+                ObjectNode replacement = fromDm ? claimedDmCard(card, quantity) : null;
+                sheets().refreshCatalogSheet(party, beforeParty);
+                String category = card.path("category").asText();
+                List<ObjectNode> lines = List.of("dm".equals(playerId)
+                        ? party().dmChatLine(category, quantity, card.path("item"))
+                        : party().chatLine(playerId, false, category, quantity, card.path("item")));
+                commits().commitWithParty(changed, party, replacement, lines);
+                if (replacement != null) {
+                    sharedCards.put(card.path("cardId").asText(), replacement);
+                    commits().stockChanged("");
+                }
+                json(ctx, 200, MAPPER.createObjectNode().put("transferred", true).put("quantity", quantity));
+            } catch (IllegalArgumentException e) {
+                json(ctx, 409, errorBody(e.getMessage()));
+            } catch (IOException e) {
+                json(ctx, 500, errorBody("Could not complete the inventory transfer. Refresh both inventories before retrying."));
+            }
+        }
+    }
+
+    /** A DM gold offer's units into the party's gold; returns the quantity. */
+    private int dmOfferToParty(JsonNode card, JsonNode request, JsonNode requested, ObjectNode party) {
+        if (!ChatCards.GOLD.equals(card.path("category").asText()))
+            throw new IllegalArgumentException("This is not an available transfer offer.");
+        int remaining = dmRemaining(card);
+        if (remaining <= 0)
+            throw new IllegalArgumentException("There is no more to grab.");
+        int quantity = grabQuantity(request, requested, remaining);
+        ChatCards.creditGold(party, quantity);
+        return quantity;
+    }
+
+    /** A player's sheet offer's units into the party (claimed on the source sheet, added to {@code changed}); returns the quantity. */
+    private int sheetOfferToParty(JsonNode card, JsonNode request, JsonNode requested, ObjectNode party,
+                                  Map<String, ObjectNode> changed) throws IOException {
+        String sourceId = card.path("actorId").asText();
+        Campaign.Actor sourceActor = campaign().actor(sourceId);
+        if (sourceActor == null || sourceActor.isDisabled())
+            throw new IllegalArgumentException("This is not an available transfer offer. Ask the owner to offer the item.");
+        ObjectNode source = sheets().storedSheet(sourceId);
+        int remaining = ChatCards.remaining(source, card);
+        if (remaining <= 0)
+            throw new IllegalArgumentException("This is not an available transfer offer. Ask the owner to offer the item.");
+        int quantity = grabQuantity(request, requested, remaining);
+        ObjectNode beforeSource = source.deepCopy();
+        ChatCards.transfer(source, party, card.path("category").asText(), card.path("item"), quantity, true);
+        sheets().refreshCatalogSheet(source, beforeSource);
+        String cardId = card.path("cardId").asText();
+        ObjectNode claims = source.withObject("/transferClaims");
+        claims.put(cardId, claims.path(cardId).asInt(0) + quantity);
+        source.put("inventoryRevision", source.path("inventoryRevision").asLong(0) + 1);
+        changed.put(sourceId, source);
+        return quantity;
     }
 }

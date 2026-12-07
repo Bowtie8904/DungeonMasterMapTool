@@ -45,6 +45,11 @@ public sealed interface ServerMessage {
         public String type() { return "cardStock"; }
     }
 
+    /** The campaign's party inventory changed; it is now at {@code revision} (clients read it with GET /api/party-inventory). */
+    record PartyInventory(long revision) implements ServerMessage {
+        public String type() { return "partyInventory"; }
+    }
+
     /** The first message of a player or DM sheet connection. */
     record Hello(int protocol, String playerId, String playerName, String accountColor, long serverTime, String sessionName,
                  String campaignName, boolean paused, String sessionId, String campaignId, boolean chatActionReports)

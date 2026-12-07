@@ -158,6 +158,32 @@ class PartyDockTest {
         task.get(30, TimeUnit.SECONDS);
     }
 
+    @Test
+    void partyInventoryRowIsHiddenUntilTheCampaignIsHostedAndOpensThroughTheActions() throws Exception {
+        FutureTask<Void> task = new FutureTask<>(() -> {
+            Campaign campaign = Campaign.builder().name("Test").system("daggerheart").actors(List.of(
+                    Campaign.Actor.builder().id("a").name("Aster").build())).build();
+            AtomicReference<Campaign> opened = new AtomicReference<>();
+            OnlinePlayPanel.Actions actions = new OnlinePlayPanel.Actions() {
+                @Override public void placeActor(Campaign c, Campaign.Actor actor) { }
+                @Override public void openSheet(Campaign c, Campaign.Actor actor) { }
+                @Override public int foreignActorTokens(Campaign c) { return 0; }
+                @Override public void removeForeignActorTokens(Campaign c) { }
+                @Override public void openPartyInventory(Campaign c) { opened.set(c); }
+            };
+            PartyDock dock = new PartyDock(new OnlineSessionController(temp, null), actions, () -> campaign, () -> { });
+            dock.refresh();
+            assertFalse(dock.partyInventory.isVisible(), "not hosting: no party inventory row");
+            assertFalse(dock.partyInventory.isManaged());
+            assertEquals(List.of("Aster"), dock.listedActorNames(), "the party is no actor of the tree");
+            dock.partyInventory.fire();
+            assertSame(campaign, opened.get());
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(30, TimeUnit.SECONDS);
+    }
+
     private static OnlinePlayPanel.Actions actions() {
         return new OnlinePlayPanel.Actions() {
             @Override public void placeActor(Campaign campaign, Campaign.Actor actor) { }

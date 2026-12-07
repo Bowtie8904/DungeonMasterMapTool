@@ -44,6 +44,7 @@ final class ServerContext {
     final SheetService sheetApi;
     final DeathMoveService deaths;
     final CardSharingService cards;
+    final PartyInventoryService party;
     final FeatureSteps steps;
     final RestService rest;
     final FeatureClaims claims;
@@ -78,6 +79,7 @@ final class ServerContext {
         this.sheetApi = new SheetService(this);
         this.deaths = new DeathMoveService(this);
         this.cards = new CardSharingService(this);
+        this.party = new PartyInventoryService(this);
         this.steps = new FeatureSteps(this);
         this.rest = new RestService(this);
         this.claims = new FeatureClaims(this);
@@ -94,7 +96,7 @@ final class ServerContext {
 
     /** Every service, in construction order (each registers its own routes). */
     List<SessionService> services() {
-        return List.of(channels, players, maps, chat, dice, sheets, commits, linked, sheetApi, deaths, cards, steps, rest, claims,
+        return List.of(channels, players, maps, chat, dice, sheets, commits, linked, sheetApi, deaths, cards, party, steps, rest, claims,
                 scenes, features, tagTeams, groupActions, reactionRolls, batches, catalog, files, socket);
     }
 

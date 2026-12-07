@@ -4,6 +4,7 @@ import { CompendiumPanel } from '../compendium';
 import { el } from '../core/dom';
 import { startSession, type SheetSession } from '../core/session';
 import { addToSheet } from '../daggerheart/compendium';
+import { PartyWindow } from '../daggerheart/party/window';
 import type { CharacterSheet } from '../daggerheart/data';
 import type { SheetConditions } from '../daggerheart/sheet/options';
 import { installHostTexts, retryTexts, sharedText, TextsLoadError } from '../daggerheart/text-catalog';
@@ -112,6 +113,18 @@ export class App {
       const actor = this.actors.mine.find(a => a.id === actorId && !a.disabled);
       return actor ? this.sheets.ensureSheet(actor) : undefined;
     },
+  });
+  /** The party inventory window, opened from a sheet's Loot page. */
+  readonly party = new PartyWindow({
+    toast: text => this.toast(text),
+    receivers: () => this.actors.enabled().map(a => ({ id: a.id, name: a.name, ...a.artwork && { artwork: a.artwork } })),
+    sheet: async actorId => {
+      const actor = this.actors.mine.find(a => a.id === actorId && !a.disabled);
+      return actor ? this.sheets.ensureSheet(actor) : undefined;
+    },
+    loadedSheet: actorId => this.sheets.handles.get(actorId),
+    share: entry => this.chat.sharePartyEntry(entry),
+    mount: element => this.mount(element),
   });
   readonly sidebar = new Sidebar(this);
   readonly shortcuts = new PlayerShortcuts(this);
@@ -242,6 +255,7 @@ export class App {
   showChat(): void { this.sidebar.show('chat'); }
   setUnread(unread: boolean): void { this.sidebar.setChatUnread(unread); }
   toggleCompendium(): void { this.compendiumWindow.toggle(); }
+  openPartyInventory(): void { this.party.open(); }
   undoDrawing(): void { this.drawings.undo(); }
   confirmLeave(): Promise<boolean> { return this.notes.confirmLeave(); }
   loggedOut(): void {
