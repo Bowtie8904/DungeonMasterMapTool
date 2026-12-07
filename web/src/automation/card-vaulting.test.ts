@@ -2,7 +2,7 @@
 // chosen loadout card for Hope or a damage effect scaled by its level), "Test Vault Swap Card" (swaps itself with a vault card),
 // "Test Self Vault Card" (vaults itself after a successful reaction roll) and "Test Chosen Grants Card" (two chosen permanent
 // benefits, then vaulted for good). Shown texts come from the entries or the texts in use. The batches the runtime builds are pinned
-// in `j4-card-batches.json`, which `AutomationBatchCardVaultingTest` replays on the host. Reuse fixtures ("Stone Pact", "Mirror Gate",
+// in `card-vaulting-batches.json`, which `AutomationBatchCardVaultingTest` replays on the host. Reuse fixtures ("Stone Pact", "Mirror Gate",
 // "Primal Boon", "Mirror Ward") show differently named sources using the same primitives with other values.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +21,7 @@ import type { CompendiumEntry } from '../daggerheart/compendium';
 import { commitRuns, type CommitRequest } from '../daggerheart/automation/surfaces';
 import { sharedPlural, sharedText } from '../daggerheart/text-catalog';
 
-const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/j4-card-batches.json', import.meta.url));
+const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/card-vaulting-batches.json', import.meta.url));
 
 type Step = { type: string; prompt?: string; text?: string; unavailable?: string; effect?: { text?: string } };
 const stepsIn = (steps: unknown): Step[] => (steps as Step[]).flatMap(step => [step,

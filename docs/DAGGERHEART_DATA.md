@@ -17,6 +17,32 @@ need the catalog folder beside their settings file, or an explicit `online.dagge
 The host serves each category as one envelope, `{ "format": "dmmap-daggerheart", "version": 2, "category", "label", "entries": [] }`,
 assembled from its folder.
 
+How a catalog file reaches the browser, from the shipped folder to the diagnostics a malformed or invalid entry produces:
+
+```mermaid
+flowchart TD
+  SH["app\dmmap-daggerheart-shipped: shipped with the app, replaced by every update"]
+  SH --> UPD["ShippedCatalogs.compendiumFolder: first catalog use in each run, when online.daggerheartDirectory is empty"]
+  UPD --> WF["app\dmmap-daggerheart working folder: ShippedCatalogs.update compares each file with .shipped-manifest"]
+  UPD -- "setting names a folder" --> CF["That folder, used as it is"]
+  UPD -- "working folder cannot be created" --> SH2["The shipped folder is read instead"]
+  WF --> SNAP["HostCatalog.snapshot lists the catalog folder"]
+  CF --> SNAP
+  SH2 --> SNAP
+  SNAP -- "old single category.json" --> CONV["CatalogFolders.convertLegacy writes its folder, keeps category.json.single-file.bak"]
+  CONV -- "cannot convert" --> SINGLE["Served as a single file; the reason is logged"]
+  CONV --> ASM
+  SNAP -- "category folder" --> ASM["CatalogFolders.assemble: _category.json fields, then entry files in order, then unlisted files by name"]
+  ASM -- "malformed JSON" --> FAIL["Category unreadable: error names category/file.json, line and column"]
+  ASM --> VAL["CatalogFiles.validate: problems logged as Catalog validation warning, the file is still served"]
+  SINGLE --> VAL
+  VAL --> API["GET /api/compendium index and GET /api/compendium/category envelope"]
+  API --> FETCH["fetchCompendiumCategory in web/src/daggerheart/compendium.ts"]
+  FETCH --> LOAD["loadCompendiumFile: loadCatalogSources validates the envelope, then each source on its own"]
+  LOAD -- "valid source" --> RUN["Routed v2: runs in the runtime"]
+  LOAD -- "invalid source or no rules" --> PROB["Problem with category, entry and JSON Pointer: compendiumProblems, console warning"]
+```
+
 ### Catalog layout
 
 ```
@@ -51,13 +77,13 @@ dmmap-daggerheart/
 to `<new id>.json` in the same folder, change its `id` and `name` (both must stay unique in the category), and add the new
 file name to `order` in `_category.json` where it should be listed (or leave it out: it is then listed at the end). To remove
 an entry, delete its file (its name in `order` is then ignored). While hosting, the DM compendium picks up the change within a
-few seconds, as it did for the single files.
+few seconds.
 
 **How the host reads it.** Each category is read once (on first use after start) and kept in memory. Every later request only
 lists the folder (names, sizes and modification times) and rereads the files whose size or time changed; a file changed less
 than three seconds before it was read is compared byte for byte on the next requests until it settles, so even an edit that
 keeps the size and time is picked up. The host's own writes drop the category from memory. A malformed entry file makes the
-category unreadable, as a malformed single file did, with an error naming `<category>/<file>.json` and the line and column.
+category unreadable, with an error naming `<category>/<file>.json` and the line and column.
 
 **Old single files.** A catalog folder written before this layout has `<category>.json` files. The first time the host reads
 one, it converts it to `<category>/` (each entry keeps its text, moved to column 0; the folder is written under a hidden

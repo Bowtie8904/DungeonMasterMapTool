@@ -28,14 +28,14 @@ foreach ($file in @(
 
 $categories = @('ancestries', 'armor', 'classes', 'communities', 'consumables',
     'domain-cards', 'items', 'transformations', 'weapons')
-# Task C1: each catalog is a folder with _category.json and one JSON file per entry; every file must ship unchanged.
-# Task CE3: they ship as app\dmmap-daggerheart-shipped. The app copies them into its own app\dmmap-daggerheart, which the
+# Each catalog is a folder with _category.json and one JSON file per entry; every file must ship unchanged.
+# They ship as app\dmmap-daggerheart-shipped. The app copies them into its own app\dmmap-daggerheart, which the
 # package must not contain: extracting an update over an installation then never replaces entries the DM saved.
 if (Test-Path -LiteralPath (Join-Path $AppImage 'app\dmmap-daggerheart')) {
     throw "Package must not contain app\dmmap-daggerheart (the DM's working catalog folder); ship app\dmmap-daggerheart-shipped"
 }
 $catalogFiles = 0
-# Task TX2a: the shared texts file at the catalog root ships unchanged too (hosting does not start without it).
+# The shared texts file at the catalog root ships unchanged too (hosting does not start without it).
 $texts = Join-Path $root 'dmmap-daggerheart\texts.json'
 $packagedTexts = Join-Path $AppImage 'app\dmmap-daggerheart-shipped\texts.json'
 Assert-File $texts

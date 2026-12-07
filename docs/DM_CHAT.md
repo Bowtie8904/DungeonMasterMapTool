@@ -2,6 +2,14 @@
 
 The DM app's chat is the browser chat page shown in a WebView inside the DM window. This page describes the host side the page talks to, the page itself, the bridge between page and DM app, and the DM window's embedding. It is served by the Online Play server (`online/OnlineSessionServer.java`) of the same app, so it is not versioned separately: no `OnlineProtocol.VERSION` or `RemoteCompatibility` change, and players are unaffected.
 
+The page is for the DM's own window on the hosting computer. It is not a player and takes no player slot. Over its socket it receives the DM's chat stream (public messages and whispers to or from the DM, secret rolls with their real values, player action summaries, updates, deletions, card stock) and a 200-message history, and it sends DM commands: chat, `/em` emote as the Gamemaster, rolls (also secret), reaction and group action prompts, gold offers and delete for everyone.
+
+## Player `hello` and the DM chat hello
+
+The browser client is always served by the host it talks to, so the client never asks which features the host supports and the player `hello` message carries no capability flags. It carries the session identity (`protocol`, `playerId`, `playerName`, `accountColor`, `serverTime`, `sessionName`, `sessionId`, `campaignName`, `campaignId`, `paused`) and one role flag: `chatActionReports` is true for a player connection and false for a DM character-sheet connection, which must not send chat action reports. The browser reads it per connection (`web/src/net.ts`) and resets it on reconnect.
+
+The DM chat page does not get this `hello`; it gets `dmChatHello` (below).
+
 ## Grant and authentication
 
 - `OnlineSessionServer.dmChatUrl()` returns `http://127.0.0.1:<port>/?dm-chat=1#<token>`. It throws `IllegalStateException` while not hosting.
@@ -45,12 +53,12 @@ Each command may carry `reqId` (a string of up to 64 characters, or an integer).
 
 | Command | Fields | Runs | Errors (text of `error`) |
 |---|---|---|---|
-| `dmChat` | `text`, `toId?` | `dmChat` | "Enter a message first."; recipient errors |
-| `dmEmote` | `text` (the action, without `/em`), `toId?` | `dmEmote`: a chat message `fromId:"dm"`, `emote:true`, text "Gamemaster <action>" (the chat's name for the DM), persisted like a player's emote and drawn with the emote style | "Use /em followed by an action."; recipient errors |
-| `dmRoll` | `expression`, `secret?` (boolean), `toId?` | `dmRoll`: `/r`, `/roll`, `/sr`, `/secret`; the page sets `secret` from the command or the secret-roll toggle | "Enter dice such as 2d6+3 first."; dice errors from `DiceRoller`; "Invalid secret roll flag."; recipient errors |
-| `dmReaction` | `trait` (any case), `difficulty?` (integer), or `action: "end"` | `/reaction <trait> [difficulty]`: `ReactionRollService.start`, a public prompt "<Trait> Reaction Roll" whose rolls are recorded, with a hidden Difficulty ([Online Play](ONLINE_PLAY.md#reaction-rolls)); it replaces the open reaction roll. `/reaction end`: ends the open one | "Use /reaction followed by Strength, Agility, Finesse, Instinct, Presence or Knowledge."; "Use /reaction followed by a trait and an optional Difficulty, such as /reaction agility 14."; the texts `reactionRoll.error.difficulty`, `.save`; "No reaction roll is running." |
-| `dmGroup` | `trait`, `difficulty?` (integer), or `action: "end"` | `/group <trait> [difficulty]`: `GroupActionService.start`, a public Group Action Roll prompt with a hidden Difficulty ([Online Play](ONLINE_PLAY.md#group-action-rolls)); `/group end`: ends the running one | "Use /group followed by a trait and an optional Difficulty, such as /group agility 14."; the texts `groupAction.error.trait`, `.difficulty`, `.running`; "No group action is running." |
-| `dmGold` | `amount` (integer 1 to 999,999,999), `toId?` | `dmOfferGold` | "Enter a whole amount of gold, such as /gold 500." |
+| `dmChat` | `text`, `toId?` | `dmChat` | the text `dmChat.command.messageRequired`; recipient errors |
+| `dmEmote` | `text` (the action, without `/em`), `toId?` | `dmEmote`: a chat message `fromId:"dm"`, `emote:true`, text "Gamemaster <action>" (the chat's name for the DM), persisted like a player's emote and drawn with the emote style | the text `chat.command.emoteUsage`; recipient errors |
+| `dmRoll` | `expression`, `secret?` (boolean), `toId?` | `dmRoll`: `/r`, `/roll`, `/sr`, `/secret`; the page sets `secret` from the command or the secret-roll toggle | the text `dmChat.command.diceRequired`; dice errors from `DiceRoller`; "Invalid secret roll flag."; recipient errors |
+| `dmReaction` | `trait` (any case), `difficulty?` (integer), or `action: "end"` | `/reaction <trait> [difficulty]`: `ReactionRollService.start`, a public prompt "<Trait> Reaction Roll" whose rolls are recorded, with a hidden Difficulty ([Online Play](ONLINE_PLAY.md#reaction-rolls)); it replaces the open reaction roll. `/reaction end`: ends the open one | the texts `dmChat.command.reactionTrait`, `.reactionUsage`, `.reactionNone` and `reactionRoll.error.difficulty`, `.save` |
+| `dmGroup` | `trait`, `difficulty?` (integer), or `action: "end"` | `/group <trait> [difficulty]`: `GroupActionService.start`, a public Group Action Roll prompt with a hidden Difficulty ([Online Play](ONLINE_PLAY.md#group-action-rolls)); `/group end`: ends the running one | the texts `dmChat.command.groupUsage`, `.groupNone` and `groupAction.error.trait`, `.difficulty`, `.running` |
+| `dmGold` | `amount` (integer 1 to 999,999,999), `toId?` | `dmOfferGold` | the text `dmChat.command.goldUsage` |
 | `dmDelete` | `id`, `ts` (integers) | `dmDeleteMessage` (delete for everyone) | "Invalid chat message reference."; "Chat message no longer exists or is not visible to the DM." |
 
 - `toId`: absent, `null` or `""` means Everyone. Otherwise it must be a campaign player with an open player connection (DM sheet windows do not count). Errors: "Whisper recipient not found. Choose another recipient." and "Whisper recipient is offline. Choose another recipient.". This covers chat, emotes, rolls and gold.

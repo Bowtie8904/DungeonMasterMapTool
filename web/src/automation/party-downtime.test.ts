@@ -1,7 +1,7 @@
 // Party downtime: two host-applied watch rules and a manual grant effect whose `linked {to: party}` effect carries the source's
 // downtime action, which the rest dialog lists for every member. The source is "Test Party Drill" of the test subclass
 // `test-class-drill-path-foundation`. The host half is MartialPreparationGrantsTest on the fixture this test writes
-// (k4-party-downtime.json, `UPDATE_PARTY_DOWNTIME_FIXTURE=1`): the feature's automation, its grant and the party member's copy.
+// (party-downtime.json, `UPDATE_PARTY_DOWNTIME_FIXTURE=1`): the feature's automation, its grant and the party member's copy.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -14,7 +14,7 @@ import { testEntry } from '../test-support/test-catalogs';
 import type { CompendiumEntry } from '../daggerheart/compendium';
 import type { Automation, Effect, Rule } from './schema';
 
-const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/k4-party-downtime.json', import.meta.url));
+const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/party-downtime.json', import.meta.url));
 
 const FEATURE = testEntry<CompendiumEntry>('classes', 'test-class-drill-path-foundation').features![0];
 const converted = (): Automation => structuredClone(FEATURE.automation) as Automation;
@@ -74,7 +74,7 @@ describe('A party member\'s rest', () => {
 });
 
 describe('The party downtime fixture', () => {
-  it('pins the source, grant and copy the host test reads (k4-party-downtime.json)', () => {
+  it('pins the source, grant and copy the host test reads (party-downtime.json)', () => {
     const automation = converted();
     const out = {
       description: 'Written by web/src/automation/party-downtime.test.ts (UPDATE_PARTY_DOWNTIME_FIXTURE=1) from the test catalog feature '

@@ -1,4 +1,234 @@
-# Daggerheart automation v2: design contract
+# Daggerheart automation v2: concepts and design contract
+
+[Concepts](#concepts) introduces the automation model: vocabulary, a worked example, the rule run flow and where a step type
+is implemented. The [design contract](#status-and-purpose) records the principles every change must keep. Terms shared with
+the rest of the application are in the [glossary](OVERVIEW.md#glossary).
+
+## Concepts
+
+### Vocabulary
+
+The JSON shapes are defined by `src/main/resources/daggerheart/automation-v2.schema.json` and typed by
+`web/src/automation/schema.ts`. A catalog entry nests them like this:
+
+```text
+catalog entry (dmmap-daggerheart/<category>/<id>.json)
+└─ automation                      a source's automation block: {rules, notes?, texts?, presentation?}
+   └─ rules[]                      Rule: {id, trigger, condition?, label?, texts?, presentation?, steps}
+      ├─ trigger                   when the rule runs
+      ├─ condition                 boolean or expression; false skips the run
+      └─ steps[]                   ordered steps; some nest more steps
+         ├─ branch.then/else, forEach.steps, table outcomes[].steps
+         └─ applyEffect.effect
+            └─ automation          the effect's own rules: a nested source while the effect is held
+```
+
+- **Source.** Anything that carries an automation block: a catalog entry, one of its `features[]` or `spells[]`, and at run
+  time the sheet row that holds a copy of it (a feature, domain card, weapon, armor, item, heritage feature) or a held
+  effect. The runtime sees each one as a `RuntimeSource` with a `key` (its instance identity on the sheet), a `kind`
+  (`SourceKind` in `automation/state.ts`) and its `automation`. Resource, counter and state IDs are local to their source.
+- **Rule.** One behavior of a source: a trigger, an optional condition and ordered steps. Rule IDs are unique within the
+  source. Every player-visible text of a rule (`label`, `texts.button`, `texts.reportTitle`, ...) is explicit data; which
+  ones are required depends on the trigger ([Required texts](AUTOMATION_V2_SCHEMA.md#required-texts)).
+- **Trigger.** When a rule runs. The kinds (`Trigger` in `schema.ts`) are:
+
+  | Kind | Runs when |
+  |---|---|
+  | `passive` | Never runs as a workflow. While the source is active its declarations (`resource`, `counter`, `state`, ...) and modifiers (`modify`, `grant`) are read and folded into the sheet's derived values. |
+  | `action` | The player presses its button on the sheet (`timing: "action"`), in chat (`visibility`), or in the rest dialog (`timing: "downtime"`/`"rest"`). |
+  | `roll` | A roll matches `on` (`any`, `attack`, `damage`, `trait:<Trait>`, `source:<tag>`, ...). `phase: "before"` makes it a roll option in the roll dialog; `phase: "after"` makes it a control on the posted roll's chat card. `activation` is `automatic`, `optional` or (before a roll only) `required`; `audience` says whose roll it reacts to. |
+  | `event` | A core-owned notification from `TRIGGER_EVENTS` happens: rests, scene and session changes, damage, effects applied or expired, and others. |
+  | `watch` | A boolean `condition` on the sheet state crosses its `edge` (`enter`: false to true, `exit`: true to false). |
+  | `claim` | Another character claims it from the chat report of a rule whose `invite` offers it. |
+
+- **Condition.** `rule.condition`, a boolean or an expression. A false condition skips the run (status `skipped`), and
+  hides an action from `availableActions`.
+- **Step.** One typed instruction (`Step` union in `schema.ts`, `$defs/step` in the schema). Steps declare state
+  (`resource`, `counter`, `state`), pay costs (`spend`, `use`), change tracks (`change`), roll (`roll`, `requestRoll`,
+  `requestDamage`), ask the player (`choose`, `selectTargets`, `requestAmount`), apply effects (`applyEffect`,
+  `removeEffect`), control flow (`branch`, `forEach`, `call`, `require`, `let`) and report (`report`). A step that produces a
+  value binds it with `as`; later steps read it as `results.<as>`.
+- **Expression.** `{"expr": "..."}` wherever a value may be computed. The language has an explicit grammar and an allowlist
+  of roots (such as `actor`, `source`, `resources`, `params`, `results`, `locals`, `event`, `gm`) and functions such as
+  `hasEffect(...)`; it never evaluates JavaScript ([Expression grammar](AUTOMATION_V2_SCHEMA.md#expression-grammar-values-and-bounds)).
+- **Effect.** A buff or debuff a step applies to a character: `{key, name, kind, duration, stacking, text?, bindings?,
+  ends?, while?, automation?, ...}`. `bindings` are evaluated when it is applied and saved on the held instance as `params`;
+  its `automation` is a nested source while it is held. It ends by its `duration`, an `ends` condition, a false `while`, a
+  `removeEffect` step or the player ([Effect lifecycle](AUTOMATION_V2_SCHEMA.md#effect-lifecycle)).
+- **Resource, pool and counter.** A `resource` step declares a numeric value of the source (`{resource: "<id>"}` in costs);
+  with `pool` it is a character pool other sources can bind with `bindPool`. A `counter` step declares a use limit with a
+  reset period (`per`) that `use` consumes. A `state` step declares any other saved value, changed by `setState`. Core
+  tracks (HP, Stress, Hope, Armor, ...) are `{track: "<name>"}` and stay first-class sheet fields.
+- **Template and handler.** A catalog's `templates` are parameterized step lists that a `call` step runs; a `handler` step
+  runs registered application code by behavior ID with checked arguments. Catalog data cannot register code.
+- **Roll option.** A before-roll rule with `optional` or `required` activation: a row in the roll dialog (`texts.name`,
+  `texts.option`) whose steps (`rollModifier`, `dualityDice`, `rollDifficulty`, costs) fold into the outgoing roll. An
+  automatic before-roll rule whose steps are all `rollModifier` is a passive roll modifier and has no row.
+- **After-roll button.** An after-roll rule with `optional` activation: a button on the posted roll's chat card
+  (`texts.chatButton`). Automatic after-roll rules run once per sent roll without a button. Each character may apply an
+  after-roll rule once per roll unless it is `repeatable`; the host records these per-roll claims.
+
+### Worked example
+
+The entry below is fictional (it is not in `dmmap-daggerheart`); it follows the shape of maintained entries such as
+`domain-cards/midnight-spirit.json` and `armor/sparkleweave.json`. Once per scene the player spends a Hope, rolls a d4 and
+gains that much Evasion until they next take damage or the scene ends.
+
+```json
+{
+ "id": "example-ward",
+ "name": "Example Ward",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": { "type": "passive" },
+    "steps": [ { "type": "counter", "id": "ward", "max": 1, "per": "scene" } ]
+   },
+   {
+    "id": "cast",
+    "label": "Example Ward",
+    "trigger": { "type": "action" },
+    "texts": { "button": "Raise ward", "reportTitle": "Example Ward" },
+    "steps": [
+     { "type": "use", "counter": "ward" },
+     { "type": "spend", "resource": { "track": "hope" }, "amount": 1 },
+     { "type": "roll", "dice": { "count": 1, "sides": 4 }, "label": "Ward die", "as": "die" },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Example Ward",
+       "name": "Example Ward",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "+{bonus} Evasion until you take damage.",
+       "bindings": { "bonus": { "expr": "results.die.total" } },
+       "ends": [ { "event": "damage.after" } ],
+       "automation": { "rules": [ {
+        "id": "evasion",
+        "trigger": { "type": "passive" },
+        "steps": [ { "type": "modify", "stat": "evasion", "value": { "expr": "params.bonus" } } ]
+       } ] }
+      }
+     }
+    ]
+   }
+  ]
+ }
+}
+```
+
+Line by line:
+
+- `limits` is an unconditional passive rule, the only place a declaration may stand. It declares the counter `ward`: one
+  use, reset when the DM ends the scene. It needs no texts because the player never sees the rule itself.
+- `cast` is an action rule. Because it has a button and a report, it must set `label`, `texts.button` and
+  `texts.reportTitle`; without them both validators reject the entry with code `texts`.
+- `use` consumes one use of `ward`. With none left the run fails with `exhausted`; the sheet's dry run (`ruleBlocker`)
+  finds this before the click and shows the button disabled.
+- `spend` pays 1 Hope. A cost that cannot be paid fails the run (`unpayable`); it is never clamped to a partial payment.
+- `roll` rolls 1d4 in the browser and binds a roll handle as `results.die`, whose `total` later steps read.
+- `applyEffect` applies the effect to the acting character (no `target`). `bindings.bonus` is evaluated now, so the held
+  effect keeps the number, not the expression, and its text is saved as "+3 Evasion until you take damage." for a roll of 3.
+  `replaceKey` replaces an earlier `Example Ward` the character holds.
+- The effect's own passive rule reads `params.bonus` and adds it to Evasion while the effect is held.
+- `ends` removes the effect on the holder's next `damage.after` event; `duration: "scene"` removes it when the DM ends the scene.
+
+At run time:
+
+1. The sheet lists `cast` as an action because its (absent) condition holds, and checks `use` and `spend` in a dry run.
+2. On a click, `runAndCommit` (`web/src/daggerheart/automation/surfaces.ts`) calls `runRule`, which copies the sheet state
+   and runs the four steps against the copy. The result is `completed` with the staged state and the ordered operations
+   `use`, `spend`, `roll`, `applyEffect`.
+3. `hostCommit` turns them into one batch and posts it. The host checks the source record the run read (its counter use)
+   against the saved sheet and the Hope cost against the current Hope, applies the operations, stores the effect instance (with `id`, `until: "scene"` and
+   `params: {bonus: 3}`), posts one "ACTION USED" message titled "Example Ward" with the d4 in its roll strip, and
+   broadcasts the changed sheet. The host accepts the d4's face from the browser: rolls are inside the roll trust boundary.
+4. While the character holds the effect, the sheet folds its `modify` into Evasion. The next `damage.after` of the holder
+   ends it through the effect lifecycle.
+
+### Rule run flow
+
+A rule the browser runs (an action, a roll rule, a browser-run event or watch rule, a claim) runs locally against a copy of
+the sheet state and reaches the host as one batch, which the host applies in one transaction or rejects without changing
+anything. Some rules are read rather than run: passive rules, `damage.before` mitigations, `effect.expired` consequences
+and the event and watch rules the host applies itself.
+
+```mermaid
+flowchart TD
+  T["Trigger: button, roll, event, watch edge or claim"] --> DR["A sheet button first dry-runs ruleBlocker: leading require steps, uses and costs"]
+  DR --> RR["runRule in runtime/api.ts: new Execution copies ctx.state into staged state"]
+  RR --> C{"rule.condition holds?"}
+  C -- no --> SK["skipped: nothing to commit"]
+  C -- yes --> ST["Execution.steps: each step in order through its STEP_HANDLERS entry"]
+  ST --> NE["branch, forEach and call run nested step lists on the same staged state"]
+  NE --> ST
+  ST -- "player cancels a prompt" --> CA["cancelled: nothing to commit"]
+  ST -- "a step fails" --> FA["failed: diagnostic with a JSON Pointer into the source"]
+  ST -- "all steps done" --> CO["completed: staged state, operations, reports"]
+  CO --> RQ["commitRuns builds a CommitRequest in surfaces.ts"]
+  RQ --> HB["hostCommit: buildRequestBatch, then commitBatch posts /api/automation/batch"]
+  HB --> EP["AutomationBatchEndpoint.handleAutomationBatch holds the server lock for the whole batch"]
+  EP --> AP{"AutomationBatch.apply on copies: permissions, expected source records, before values, bounds"}
+  AP -- valid --> SV["One store transaction: sheets, chat messages, edited roll, Fear"]
+  SV --> PB["publishBatch: roll updates, feature state, ACTION USED messages"]
+  PB --> OK["Browser shows the committed sheet"]
+  AP -- "Rejection 400, 403 or 409" --> RJ["rejectBatch: nothing saved or broadcast; a 409 carries the latest sheet"]
+  RJ --> NO["Player is told nothing was applied; the sheet reloads"]
+```
+
+A requested roll is sent before its run commits, so that run commits its staged prefix after the send ("Commit prefix" in
+[Sheet UI surfaces](AUTOMATION_V2_SCHEMA.md#sheet-ui-surfaces)); the batch format and checks are in
+[Host batch transactions](AUTOMATION_V2_SCHEMA.md#host-batch-transactions).
+
+### Where a step type lives
+
+A step type exists in six places. Tests fail when one of them lacks a type another declares:
+
+```mermaid
+flowchart LR
+  SJ["automation-v2.schema.json: $defs/step type enum and fields"]
+  TS["schema.ts: Step union"]
+  RH["runtime/steps/index.ts: STEP_HANDLERS"]
+  VA["validate/steps/index.ts: STEP_VALIDATORS"]
+  JC["dmmt.online.automation: StepChecks.CHECKS"]
+  ED["entry-editor/descriptors.ts: STEPS"]
+  VC["validation-conformance.json: shared validator cases"]
+  TS -- "compile error: mapped type over Step type" --> RH
+  TS -- "compile error: mapped type over Step type" --> VA
+  SJ -- "step-types.test.ts" --> RH
+  SJ -- "step-types.test.ts" --> VA
+  SJ -- "step-types.test.ts and coverage.test.ts" --> ED
+  SJ -- "StepChecksTest" --> JC
+  VA -- "validation-coverage.test.ts" --> VC
+  VC -- "CatalogSourcesConformanceTest" --> JC
+```
+
+- `web/src/automation/step-types.test.ts` reads the schema's step enum and requires exactly those keys in `STEP_HANDLERS`,
+  `STEP_VALIDATORS` and the entry editor's `STEPS` (with a name, help and summary sentence); `StepChecksTest` does the same
+  for the host's `StepChecks.CHECKS`.
+- `web/src/entry-editor/coverage.test.ts` requires a descriptor for every field of every step in the schema.
+- `web/src/automation/validation-coverage.test.ts` requires a case in
+  `src/test/resources/daggerheart/automation-v2/validation-conformance.json` for every validator message; the Java side runs
+  the same cases, so both validators give identical codes and messages.
+
+To add one, follow [Add a step type](DEVELOPMENT.md#add-a-step-type); the other recipes are under [Recipes](DEVELOPMENT.md#recipes).
+
+### Reading order
+
+The [schema reference](AUTOMATION_V2_SCHEMA.md) is long; read these sections first, in this order:
+
+1. [Rules, source scope and templates](AUTOMATION_V2_SCHEMA.md#rules-source-scope-and-templates): triggers and templates.
+2. [Ordered step primitives](AUTOMATION_V2_SCHEMA.md#ordered-step-primitives): the contract of every common step.
+3. [Expression grammar, values and bounds](AUTOMATION_V2_SCHEMA.md#expression-grammar-values-and-bounds): what it may read.
+4. [Effect lifecycle](AUTOMATION_V2_SCHEMA.md#effect-lifecycle) and [Roll pipeline](AUTOMATION_V2_SCHEMA.md#roll-pipeline).
+5. [Runtime](AUTOMATION_V2_SCHEMA.md#runtime) and [Host batch transactions](AUTOMATION_V2_SCHEMA.md#host-batch-transactions).
+6. [Sheet UI surfaces](AUTOMATION_V2_SCHEMA.md#sheet-ui-surfaces): rules on the sheet, in the roll dialog and in chat.
+7. [Persisted automation state](AUTOMATION_V2_SCHEMA.md#persisted-automation-state) and
+   [Required texts](AUTOMATION_V2_SCHEMA.md#required-texts) before writing data.
+
+Look up the other sections as an entry needs them; the author's guide is [DAGGERHEART_DATA.md](DAGGERHEART_DATA.md#automation-rules).
 
 ## Status and purpose
 
@@ -58,7 +288,7 @@ Execute workflow choices, calculations and steps locally in the browser against 
 
 The agreed trust boundary is that the host does **not** independently recalculate client-provided rolls or their derived outcomes at commit. This avoids extra round trips but means the host trusts the client for those values. Keep this explicit in the transaction contract and tests; do not accidentally claim the host is authoritative for roll results.
 
-If the HTTP/WebSocket contract changes incompatibly, update `OnlineProtocol.VERSION` and preserve the existing compatibility check and actionable mismatch behavior. Do not change the separate DM Link compatibility version for an unrelated Online Play change.
+If the HTTP/WebSocket contract changes incompatibly, update `OnlineProtocol.VERSION`. The browser is served by the host it talks to, so no client compares the version; reloading the page picks up the matching client. Do not change the separate DM Link compatibility version for an unrelated Online Play change.
 
 ## Behavior ownership decisions
 

@@ -25,13 +25,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Help an Ally on the host: the v2 help effect the host builds (the shared fixture k1-help-ally.json, also put on sheets by
+ * Help an Ally on the host: the v2 help effect the host builds (the shared fixture help-ally-effects.json, also put on sheets by
  * help-ally-effect.test.ts),
  * the pool of a roll sent with v2 help against v1's transactional help roll, and the batch's {@code helpAlly} operation.
  */
 class HelpAllyTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/k1-help-ally.json");
+    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/help-ally-effects.json");
 
     @Test
     void theHostBuildsTheSharedHelpEffects() throws Exception {

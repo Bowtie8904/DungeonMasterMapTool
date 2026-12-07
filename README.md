@@ -41,6 +41,7 @@ Download the [latest release](https://github.com/Bowtie8904/DungeonMasterMapTool
 
 For developers:
 
+- [Developer overview](docs/OVERVIEW.md)
 - [Architecture and engineering invariants](docs/ARCHITECTURE.md)
 - [Automation v2: design contract](docs/AUTOMATION_V2.md) and [schema reference](docs/AUTOMATION_V2_SCHEMA.md)
 - [Catalog entry editor](docs/CATALOG_EDITOR.md)

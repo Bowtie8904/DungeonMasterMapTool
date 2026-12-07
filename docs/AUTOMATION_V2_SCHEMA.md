@@ -9,6 +9,28 @@ entities and linked characters, rest and character lifecycle, resources and save
 presentation and texts. Where a section names a "v1" field, it is the retired automation format the primitive replaced, for
 orientation only: that format is neither converted nor run (see [Catalog loading](#catalog-loading)).
 
+**How to read this reference.** It is a lookup reference, not a tutorial: read the [Concepts](AUTOMATION_V2.md#concepts) part
+of `AUTOMATION_V2.md` first (vocabulary, a worked example, the rule run flow and a suggested reading order), then look up the
+section of the trigger, step or subsystem at hand. Field lists use the notation `step {required, optional?}`; codes in
+parentheses (`context`, `reference`, ...) are the diagnostic codes both validators report. Function, class and file names in
+backticks refer to code in `web/src` (TypeScript) and `src/main/java/dmmt` (Java).
+
+**Contents.**
+
+- [Envelope and loading](#envelope-and-loading): schema artifacts, catalog loading, rules, source scope and templates.
+- [Triggers and steps](#triggers-and-steps): the step primitives, the roll pipeline, before-roll and posted-roll dice changes,
+  per-roll and chat claims, special card actions.
+- [Effects](#effects): the effect lifecycle, DM custom effects, watch rules, effect groups and tags.
+- [Damage and mitigation](#damage-and-mitigation): incoming damage, stored rolls, mitigation dialog controls.
+- [Entities, cards and linked characters](#entities-cards-and-linked-characters): entities, companions, transformations, card
+  borrowing and vaulting, linked grants, Help an Ally, Tag Team, Group Action and Reaction Rolls, host-linked actors.
+- [Rest, downtime and character lifecycle](#rest-downtime-and-character-lifecycle): rest and downtime actions, resets, death
+  moves, creation and ancestry choice.
+- [Resources and state](#resources-and-state): consumables, persisted automation state, shared pools, dice pools.
+- [Expressions](#expressions): the grammar, values and bounds, and public expression evaluation.
+- [Runtime and host](#runtime-and-host): the runtime, host batch transactions, the host evaluation subset and automation accessor.
+- [Presentation and texts](#presentation-and-texts): machine markers, required texts, entry-specific texts, sheet UI surfaces.
+
 ## Envelope and loading
 
 ### Artifacts and load boundary
@@ -74,10 +96,10 @@ and confirmation text for user-invoked rules, and hiding prose controls; they de
 | `{type: "passive"}` | Collect declarations and reversible modifiers while the source is active; never spend, roll or perform an action on a render. |
 | `{type: "action", timing?, visibility?}` | Explicit invocation. `timing` is `action` (default), `downtime` or `rest`; `visibility` is `sheet` (default), `chat` or `both`. Timing and presentation do not grant extra rest slots. |
 | `{type: "roll", phase, on, activation, audience?, scope?, defaultOn?, section?, repeatable?, group?, groupScope?}` | `phase` is `before` or `after`; `activation` is `automatic`, `optional` or before-roll `required`. `audience` defaults to `self`, with `ally` and `any` supported. `defaultOn` is only for optional before-roll choices; `section` (`result`, `feature`, `other`) is only for after-roll controls. `repeatable: true`, `group` (a label) and `groupScope` (`source`, the default, or `actor`; requires `group`) configure the per-roll claims of an after-roll rule ([Per-roll claims](#per-roll-claims-and-audiences)) and are rejected before a roll (code `trigger`). |
-| `{type: "event", event}` | Core-owned notifications: `source.acquired`, `source.removed`, `character.created`, `character.leveled`, `rest.started`, `rest.move`, `rest.completed`, `rest.ended`, `scene.ended`, `session.started`, `damage.before`, `damage.after`, `damage.dealt`, `hp.marked`, `action.used`, `attack.made`, `effect.applied`, `effect.expired`, `effect.removed`, and `entities.summoned` (run by a
+| `{type: "event", event}` | Core-owned notifications: `rest.started`, `rest.move`, `rest.completed`, `rest.ended`, `scene.ended`, `session.started`, `damage.before`, `damage.after`, `damage.dealt`, `hp.marked`, `action.used`, `attack.made`, `effect.applied`, `effect.expired`, `effect.removed`, `armor.cleared` ([armor clears](#armor-clears-ally-damage-offers-and-roll-records)), `rest.reported` ([rest report reroll](#cross-actor-rest-operations-casts-and-rerolls)) and `entities.summoned` (run by a
 `summonEntities` step, see [Entities](#entities)). They configure extensions, not replacement core state transitions. |
 | `{type: "event", event, activation?, defaultOn?}` | Optional/default activation is valid only for the choice events `damage.before` and the rest events (`rest.started`, `rest.move`, `rest.completed`, `rest.ended`; a rest choice is `optional` or `automatic`, never `required`). Other events are always automatic. |
-| `{type: "watch", condition, edge}` | Observes a typed boolean state condition on `enter` or `exit`; it does not poll arbitrary expressions or replace core lifecycle events. The host applies host-applied watch rules on every normalized sheet change, the browser runs the others after each saved local change ([Reusable extensions](#watch-rules-effect-expiry-counter-maxima-and-pool-checks)). |
+| `{type: "watch", condition, edge, given?}` | Observes a typed boolean state condition on `enter` or `exit`; with `given`, the edge counts only while `given` holds on both the old and the new sheet state; it does not poll arbitrary expressions or replace core lifecycle events. The host applies host-applied watch rules on every normalized sheet change, the browser runs the others after each saved local change ([Reusable extensions](#watch-rules-effect-expiry-counter-maxima-and-pool-checks)). |
 
 Roll `on` accepts `any`, `duality`, `trait`, `action`, `reaction`, `attack`, `damage`, `spellcast`,
 `trait:<Trait>` or `source:<exact source tag>`. `action` excludes reactions and damage;
@@ -173,7 +195,7 @@ their captured types/values as the effect's `params`; the effect's own actor con
 | `rollOutcome {outcome}` | Change a noncritical Duality outcome to Hope/Fear, not dice, total or automatic Hope rewards. Critical resolution stays core-owned. |
 | `changeFear {operation, amount}` | Gain, clear or set Fear through the core-owned Fear track. |
 | `chatRoll`, `table`, `requestRoll`, `requestAmount`, `rollDifficulty` | Represent plain chat rolls, bounded inclusive outcome tables, requested Duality/action rolls, bounded numeric input and a before-roll difficulty adjustment. `requestRoll.weapon` names an action rule of the same source with a top-level `requestDamage` of literal dice (validation codes `reference`, and `context` in a template; `weaponEffect` names an action rule of an effect the rule applies instead, see [Chat follow-ups](#chat-follow-ups-extra-duality-dice-and-option-dice)): the requested roll carries that damage as its feature weapon, named after the source, so the roll's bonuses see the weapon and its chat card offers the Damage button. The roll is also tagged `v2weapon:<source instance key>:<rule>`, and the button runs exactly that rule; a roll without the tag is resolved by the weapon's name. |
-| `dualityDice {operation, ...}` | Configure advantage/disadvantage, die replacement/addition, flat bonuses, swaps and rerolls without feature-specific flags. Context rules distinguish before-roll edits from after-roll edits. After a roll, `swap`, `bonus {die, value}` and `reroll {die: hope|fear|duality}` change the posted roll (host-applied) and `repeat {die: duality|hope, withAdvantage?, withDisadvantage?}` posts it again as a new roll; the two `with` flags apply only to a `duality` repeat and exclude each other. See [Posted-roll changes](#posted-roll-changes). |
+| `dualityDice {operation, ...}` | Configure advantage/disadvantage, die replacement/addition, flat bonuses, swaps and rerolls without feature-specific flags. Context rules distinguish before-roll edits ([Before-roll Duality dice](#before-roll-duality-dice)) from after-roll edits. After a roll, `swap`, `bonus {die, value}` and `reroll {die: hope|fear|duality}` change the posted roll (host-applied) and `repeat {die: duality|hope, withAdvantage?, withDisadvantage?}` posts it again as a new roll; the two `with` flags apply only to a `duality` repeat and exclude each other. See [Posted-roll changes](#posted-roll-changes). |
 | `damageRoll`, `damageRules`, `adjustDamage` | Describe damage rolls, passive weapon damage rules and incoming-damage adjustment operations. Resolution and severity application remain code-owned. `adjustDamage {operation, amount?, resource?}` and the stage condition `damageGate {gate, severity?, amount?}` are allowed only in a `damage.before` rule (code `context`); see [Incoming damage and mitigation](#incoming-damage-and-mitigation). So are the mitigation dice `damageDice {dice, success?, each?, as?}` (`each` requires `success`, code `value`), see [Stored rolls and effect-coupled mitigation](#stored-rolls-and-effect-coupled-mitigation). |
 | `weaponProfile`, `weaponRestriction`, `reloading`, `attach` | Describe alternate weapon profiles, trait bounds, reload rules and attachment payloads as generic data. |
 | `tokenLight {preset: "torch", rangeTiles?, color?, brightness?, flicker?, flickerSpeed?, castsShadows?, revealMode?, ownerOnly?}` / `tokenMovement {blocked?, phase?}` / `tokenAppearance {sizeMultiplier}` | Host-read markers, directly in an unconditional passive rule (validation code `context`); the JSON Schema bounds the settings. The host reads them from the stored copy through `SourceAutomation`. `ActorEquipmentLights` gives each of the actor's tokens one character light: the first `tokenLight` of each `activeWeapons` row and every `tokenLight` of a stored effect (`ActorEffectMarkers`) are candidates, and the one with the largest `rangeTiles` (the preset's range when unset) wins, the earlier on a tie (weapons before effects, in sheet order). `MoveValidator` refuses the holder's player moves while a stored effect has a `tokenMovement {blocked: true}` step, and lets them pass through walls and closed doors (not off the map) while one has `tokenMovement {phase: true}`, as the host-written Spectral Form does; at least one of the two is required. `tokenAppearance` is read from stored effects only: the product of their `sizeMultiplier` values (each and the product 0.25-4) scales the token (`TokenInstance.sizeMultiplier`, drawn and hit-tested at `effectiveSizeTiles()`; the DM's own `sizeTiles` is kept). An invalid weapon light is reported as invalid light settings; an invalid effect marker is logged and ignored. Further host-read movement flags extend `tokenMovement` instead of adding steps. |
@@ -204,6 +226,53 @@ Primitive calculations use the staged local state in order, except the documente
 snapshot. Cancellation or rejection must not leak staged costs, uses, inventory or effects. The
 runtime stages a single rule run (see [Runtime](#runtime)); the [host batch transactions](#host-batch-transactions) define the
 host commit boundary.
+
+### Roll pipeline
+
+Where roll rules run around one Duality roll a sheet sends. Nothing host-bound comes before the dice: before-roll options
+fold into the roll locally and commit after the send; after-roll rules run against the posted roll and the host applies
+their changes to it. The details are in the sections named in the boxes and in [Sheet UI surfaces](#sheet-ui-surfaces).
+
+```mermaid
+flowchart TD
+  OP["Roll dialog opens: matching before-roll rules become option rows; passive roll modifiers fold into the roll bonus"]
+  OP --> SL["Player selects options: each selected rule is staged in order on chained state; modifiers read RuntimeContext.rollSnapshot"]
+  SL --> FO["foldBeforeRoll: rollModifier, rollDifficulty and dualityDice fold into the outgoing roll - Before-roll Duality dice"]
+  FO --> SE{"Send the roll to chat"}
+  SE -- "send fails" --> RT["Nothing commits; the dialog stays open and a retry replays the same dice"]
+  SE -- "plain roll" --> CM["The option stage commits as one host batch, CommitRequest.rollSent"]
+  SE -- "requested roll" --> NR["Options join the requesting run through NestedRuns; RollGate.posted commits the run's prefix"]
+  CM --> CC["Chat card of the posted roll"]
+  NR --> CC
+  CC --> AU["Automatic after-roll rules: run once per sent roll after its commits settled, one commit request"]
+  CC --> BT["Optional after-roll rules: buttons on the card by audience and section"]
+  BT -- "click" --> CL["The run takes its per-roll claims on this sheet"]
+  CL --> PC["Posted-roll operations stay in the run result with the roll reference"]
+  AU --> PC
+  PC --> HB["Host batch: stale check of rolls and total, claimRoll records featureUses, PostedRollEdits rolls new faces - Posted-roll changes"]
+  HB -- "applied" --> UP["broadcastRollUpdate: every client sees the changed roll and its claims"]
+  HB -- "409: claimed or changed" --> RJ["Nothing changes; the claims on the sheet are released"]
+```
+
+A `dualityDice` `repeat` after a roll is not a change of the posted roll: the roll owner posts a new roll before the run
+commits ([Posted-roll changes](#posted-roll-changes)).
+
+### Before-roll Duality dice
+
+A before-roll rule (a roll option, or a passive roll rule) changes the Duality dice of the roll it joins with these
+`dualityDice` operations (`BEFORE_ROLL_DICE` in `automation/step-sets.ts`). The roll dialog folds them
+(`foldBeforeRoll` in `daggerheart/automation/surfaces.ts`); on a roll that is not a Duality roll they do nothing.
+
+| Operation | Fields | Effect |
+|---|---|---|
+| `advantage`, `disadvantage` | none | Suggest advantage or disadvantage. The dialog's advantage control stays authoritative: each step votes +1 or -1 and the balance preselects it. |
+| `ignoreDisadvantage` | none | A disadvantage selected in the dialog is not rolled; the roll breakdown names the sources that ignored it. |
+| `advantageDie`, `disadvantageDie` | `size` | The size of the advantage or disadvantage die (default d6). Sizes are those of an advantage die (4, 6, 8, 10, 12, 20, 100); with several sources the largest wins. |
+| `replaceDie` | `die` (`hope` or `fear`), `size` | Roll that Duality die with `size` sides: 12 (no change) or 20. Another size blocks the roll with a "cannot apply" message. |
+| `helperDie` | `size` | A helper's advantage die (see [Help an Ally](#help-an-ally)). |
+
+The validator requires `size` for `advantageDie`, `disadvantageDie`, `replaceDie` and `helperDie`, `die` for `replaceDie`,
+and rejects `die: "duality"` for them (code `value`). The after-roll operations are under [Posted-roll changes](#posted-roll-changes).
 
 ### Posted-roll changes
 
@@ -837,6 +906,26 @@ the effect definition without `duration`, plus `id`, `until` (the duration), `so
 lifecycle, by their own `ends` and `while` (see [DM custom effects](#dm-custom-effects)); the browser's lifecycle leaves them to
 the host, since a player's save cannot remove one.
 
+```mermaid
+flowchart TD
+  AP["applyEffect in a committed host batch: AutomationBatch.apply"] --> SK["Stacking and group remove the holder's earlier effects they replace"]
+  SK --> HE["Held instance on the holder's sheet: id, until, source, sourceActorId, sourceKey, params"]
+  HE --> AC["Active: its automation is a nested source of the holder"]
+  AC --> EV["End event of the holder, one of END_EVENTS: endEffects in the browser, EffectLifecycle.end on the host"]
+  EV --> WH{"when holds and unlessOption not selected?"}
+  WH -- no --> AC
+  WH -- yes --> CN{"count-th counted event?"}
+  CN -- "no: endProgress keeps the count" --> AC
+  CN -- yes --> XL["effect.expired rules run, cause lifecycle"]
+  AC --> SE["Holder state changes: settleEffects in the browser, EffectLifecycle.settle on the host"]
+  SE -- "while holds" --> AC
+  SE -- "while is false" --> XL
+  AC --> RS["A rest ends its duration: expireForRest"] --> XD["effect.expired rules run, cause duration"]
+  AC --> SC["Scene or session end, a removeEffect step, a replacement or the holder dismisses it"] --> RM
+  XL --> RM["Removed from the holder's sheet"]
+  XD --> RM
+```
+
 **Effect data.**
 
 | Field | Meaning |
@@ -1129,8 +1218,8 @@ same line (`explicitReport`: "spent 1 Favor" and the line).
   the channeled element the request stays until the channel ends.
 - No rule runs before a visible roll: watch rules run on saved changes only.
 
-**Checked by.** `effect-tags-and-weapon-expressions.test.ts` (runtime, blockers and `i7-parity.json`); `ElementalChannelEffectsTest`
-runs the host watch rules, the lifecycle and the batch on `i7-parity.json`.
+**Checked by.** `effect-tags-and-weapon-expressions.test.ts` (runtime, blockers and `elemental-channel-effects.json`); `ElementalChannelEffectsTest`
+runs the host watch rules, the lifecycle and the batch on `elemental-channel-effects.json`.
 
 ## Damage and mitigation
 
@@ -1511,7 +1600,7 @@ the entity, else as it was before). A mode change keeps its `entered`/`left` lin
 individual entity with declared stats; react to it with rules of the source that owns it (an event rule, as `entities.summoned`),
 and let a step that touches several sources' state split its run into parts rather than widening one source's write access.
 Reuse fixture: "Beast Caller" in `summoned-entities.test.ts` (two local resources in a group, its own names, limit, unavailable text
-and a conditional `entities.summoned` rule). `summoned-entities.test.ts` pins the summon batches (`j0-summon-batches.json`), which
+and a conditional `entities.summoned` rule). `summoned-entities.test.ts` pins the summon batches (`summoned-entities-batches.json`), which
 `AutomationBatchSummonTest` replays on the host, checking the resulting circles, Stress and extra Hope dice.
 
 ### Companion lifecycle
@@ -1624,7 +1713,7 @@ so a form's once-per-rest action (Bird's-Eye View) stays spent when the characte
 not pile up. An effect that is not such a form never takes the record. Saved records name only their source's kind and name, so the
 record's own family cannot be checked.
 
-**Tests.** `transformation-forms.test.ts` pins the batches in `j1-transform-batches.json` and runs the reuse fixture "Elemental Form"
+**Tests.** `transformation-forms.test.ts` pins the batches in `transformation-forms-batches.json` and runs the reuse fixture "Elemental Form"
 (its own family, label, tiers, waiver, Stress and feature end). `AutomationBatchTransformTest` applies a form batch built from a test
 catalog entry on the host and checks the host's stat totals, the last-HP drop and the refusal of a malformed form.
 
@@ -1677,7 +1766,7 @@ synthetic cards.
 **Report.** The report is the cost line "spent N Hope" and "Copied <card> from <lender>; ends on any rest or when that actor vaults the
 original card." under the title "Copycat".
 
-**Tests.** `card-borrowing.test.ts` runs Copycat's cost, blocker and use limit, pins the batch it builds in `j3-copycat-batch.json`
+**Tests.** `card-borrowing.test.ts` runs Copycat's cost, blocker and use limit, pins the batch it builds in `card-borrowing-batch.json`
 (applied on the host by `AutomationBatchBorrowCardTest`), runs a reuse fixture with another name, prompt, maximum and cost ("Mimic":
 Stress equal to the card's level) and covers the namespacing and clearing of a borrowed card. `AutomationBatchBorrowCardTest` and
 `CopycatCardsTest` cover the operation and the namespacing and clearing on the host.
@@ -1733,7 +1822,7 @@ vaulted and its action is available again only to a fixed testing loadout.
 **Tests.** A workflow that moves a card is one `moveCard` step with the primitives around it, not a handler. Reuse fixtures in
 `card-vaulting.test.ts`: "Stone Pact" (a class feature vaults a chosen card and clears Stress equal to its level), "Mirror Gate" (a card of another
 domain swaps with a vault card), "Mirror Ward" (a roll trigger vaults its card for good) and "Primal Boon" (chosen effects as `choose` + `branch` +
-`applyEffect`, one choice). The test pins its batches in `j4-card-batches.json`, which `AutomationBatchCardVaultingTest` replays on the host
+`applyEffect`, one choice). The test pins its batches in `card-vaulting-batches.json`, which `AutomationBatchCardVaultingTest` replays on the host
 (including the refusals of a changed loadout, a fixed testing loadout and a permanently vaulted card). The roll-trigger scenario applies its card move
 without the posted roll the real batch names.
 
@@ -1869,7 +1958,7 @@ the faces and total. The report reads "spent N Hope" and the Reaction Roll line,
 not by the host. A Copycat-borrowed Stunning Sunlight (roll tag `card:Copycat/Stunning Sunlight`) offers and runs the rule too.
 
 **Tests.** `stunning-sunlight.test.ts` covers availability on the Spellcast roll of its own card, the amount bounds (an amount outside
-1..Hope is refused without paying anything), the borrowed card, and pins the batches in `k3-sunlight-batches.json`, which
+1..Hope is refused without paying anything), the borrowed card, and pins the batches in `stunning-sunlight-batches.json`, which
 `AutomationBatchSplendorSunlightTest` replays on the host (and refuses a spend of more Hope than the character holds).
 
 ### Help an Ally
@@ -2067,7 +2156,7 @@ text and the counter's literal maximum), and the restore lowers that counter's `
 
 **Tests.** `host-linked-actors.test.ts` runs test catalog entries showing each mechanism on a v2 sheet with linked party members (snapshots, target
 actions, Hope transfer and distribution, the healing workflows, shared uses and configured report texts), and pins the batches in
-`k7-host-linked-batches.json`; `AutomationBatchLinkedActorsTest` applies batches of the same shapes, built from test catalog entries and fictional
+`host-linked-actor-batches.json`; `AutomationBatchLinkedActorsTest` applies batches of the same shapes, built from test catalog entries and fictional
 sources, on the host (every character's tracks, effects and the summoning circles' pools), refuses a stale copy (409) and a target missing from
 the batch (403), checks `LinkedActors.snapshot`, and spends a shared use once and refuses a second
 (`aSharedUseIsSpentOnceAndASecondUseIsRefused`).
@@ -2109,7 +2198,7 @@ effect stacking `replaceSourceEverywhere` and the Splendor kind `resurrection`. 
   permanently".
 
 **Tests.** `host-linked-workflows.test.ts` runs test catalog entries showing each mechanism on a v2 sheet with host-linked party copies and
-NPC tokens, and pins the batches in `k8-host-linked-batches.json`; `AutomationBatchPartyTargetsTest` applies batches of the same shapes, built
+NPC tokens, and pins the batches in `host-linked-workflow-batches.json`; `AutomationBatchPartyTargetsTest` applies batches of the same shapes, built
 from test catalog entries, on the host, and checks the sweep of the caster's earlier effects, the stale-save guard of a permanently vaulted card
 and the replaced-removal rule. No wire shape is involved (`OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unaffected).
 
@@ -2200,7 +2289,7 @@ A DM testing character that holds every class and domain card stays within the h
 
 **Tests.** `witch-items-and-linked-pools.test.ts` runs the talisman action (amounts, pool, grant, report), the Lifeblood cast, the
 holder's mitigations through the mirror, the linked item on load, the sprites' attack option and the Invisibility cast and token spend,
-and pins the batches in `z1-witch-linked.json`. `WitchItemsAndLinkedPoolsTest` and `OffLoadoutPoolsTest` apply batches of the same
+and pins the batches in `witch-linked-items.json`. `WitchItemsAndLinkedPoolsTest` and `OffLoadoutPoolsTest` apply batches of the same
 mechanisms, built from test catalog entries, on the host with `normalizeDeathChanges`' passes: the item the grant declares, its
 transfer, spends, a refused stale or overspent mirror, the grant's end with the last token or HP, and the save check. The wire additions
 are the mirror pool key and the item marker; `OnlineProtocol.VERSION` and `RemoteCompatibility.VERSION` are unaffected.
@@ -3178,7 +3267,7 @@ host or DM Link path does.
 - `runtime/` runs one rule as a staged transaction: `runRule(ctx, source, ruleId, event?)` copies
   `ctx.state` (`actors`, `fear`, the acting character's `automationState.sources` and inventory
   `quantities`), checks the event data and condition, executes steps in order, and returns
-  `completed {state, operations, reports, results}`, `skipped {reason}` (false condition),
+  `completed {state, operations, reports, results, segments?, inviteMaxClaims?}`, `skipped {reason}` (false condition),
   `cancelled {path}` or `failed {diagnostics}`. The caller's state is never mutated; only a completed
   result carries state for its owner to commit. `operations` is an ordered JSON log (`spend`, `change`,
   `use`, `setState`, `applyEffect`, `removeEffect`, `roll`, `modify`, `rollModifier`, …) for UI/host
@@ -3261,7 +3350,7 @@ seed their first bonus with does not select `action`-scoped rules. The sheet UI 
 ### Host batch transactions
 
 `buildBatch` and `commitBatch` in `web/src/daggerheart/automation/batch.ts` turn one completed staged result
-into one `POST /api/automation/batch` request. An empty operation list makes no request. The browser
+into one `POST /api/automation/batch` request. A batch without operations makes no request unless it carries a `roll`, a `claim` or a report with an invitation, which the host must record. The browser
 maps workflow actor IDs to Online Play character IDs and adds the source counter's reset period to
 each `use` operation; runtime semantics and staged results are unchanged.
 

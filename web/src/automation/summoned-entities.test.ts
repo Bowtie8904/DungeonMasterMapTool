@@ -1,7 +1,7 @@
 // Generic entities and summons: the `entityPool` declarations, `summonEntities` step and `entities.summoned` rules run on sheets of
 // "Test Summon Entities Class" and its subclass "Manifest Path" (test catalogs): four circles grouped up to the level, the fourth holding
 // one, a Stress cost, and an `entities.summoned` rule that gains extra dice on the fourth circle's entity. The shown texts come from the
-// entries and the texts in use. The batches the runtime builds are pinned in `j0-summon-batches.json`, which `AutomationBatchSummonTest`
+// entries and the texts in use. The batches the runtime builds are pinned in `summoned-entities-batches.json`, which `AutomationBatchSummonTest`
 // replays against the host. A reuse fixture ("Beast Caller") shows a differently named feature using the primitives with its own
 // resource, names and limits.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -49,7 +49,7 @@ const spent = (track: string) => sharedText('report.spent', { cost: trackCountTe
 const extraDice = sharedText('report.gain', { amount: 3, resource: EXTRA.label! });
 const totalProblem = (amount: number, room: number) => sharedPlural('blocked.summon.total', amount, { amount, room });
 
-const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/j0-summon-batches.json', import.meta.url));
+const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/summoned-entities-batches.json', import.meta.url));
 
 /** A summoner at `level`, with the class's and the subclass's feature rows, holding `circles` entities by circle. */
 function summoner(level = 8, circles: number[] = [0, 0, 0, 0]): CharacterSheet {

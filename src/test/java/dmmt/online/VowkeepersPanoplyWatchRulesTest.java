@@ -26,7 +26,7 @@ import static dmmt.testkit.Json.obj;
  * The host-applied watch rules ({@link EffectLifecycle#watch}, produced by
  * {@link HostEffectLifecycle#afterChange}) of a converted armor with an equip effect ("Test Vow Armor") against v1's {@link ArmorFeatureRules#normalize},
  * and {@code counterMax} read by {@link PassiveStatFold#counterOverride}. The converted automation comes from
- * {@code g3h-conversions.json}: fictional automation in the format the converter wrote (frozen; the converter is gone).
+ * {@code vowkeeper-watch-rules.json}: fictional automation in the format the converter wrote (frozen; the converter is gone).
  */
 class VowkeepersPanoplyWatchRulesTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -34,7 +34,7 @@ class VowkeepersPanoplyWatchRulesTest {
     private static final JsonNode CONVERTED;
 
     static {
-        try (InputStream in = VowkeepersPanoplyWatchRulesTest.class.getResourceAsStream("/daggerheart/automation-v2/g3h-conversions.json")) {
+        try (InputStream in = VowkeepersPanoplyWatchRulesTest.class.getResourceAsStream("/daggerheart/automation-v2/vowkeeper-watch-rules.json")) {
             CONVERTED = MAPPER.readTree(in);
         } catch (Exception e) {
             throw new IllegalStateException(e);

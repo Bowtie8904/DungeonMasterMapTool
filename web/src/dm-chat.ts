@@ -4,7 +4,7 @@ import { ChatPanel } from './chat-panel';
 import { iconButton } from './icons';
 import { hostFetch } from './api';
 import { startSession } from './core/session';
-import { installHostTexts, retryTexts } from './daggerheart/text-catalog';
+import { installHostTexts, retryTexts, sharedText } from './daggerheart/text-catalog';
 import { backoffDelay } from './net';
 import { randomId } from './random-id';
 import type { ChatMessage, DmPlayerActions, RollMessage } from './protocol';
@@ -73,8 +73,6 @@ export type DmCommand = Record<string, unknown> & { type: string };
 
 const REACTION = /^\/reaction(?:\s|$)/i;
 
-const REACTION_USAGE = 'Use /reaction followed by a trait and an optional Difficulty, such as /reaction agility 14.';
-
 /**
  * `/reaction <trait> [difficulty]` (in either order) asks for a reaction roll and records the rolls made for it; `/reaction end`
  * ends the open one. The host checks the trait and the Difficulty's range.
@@ -82,7 +80,7 @@ const REACTION_USAGE = 'Use /reaction followed by a trait and an optional Diffic
 function reactionCommand(args: string): DmCommand | { error: string } {
   if (/^end$/i.test(args)) return { type: 'dmReaction', action: 'end' };
   const parsed = traitAndDifficulty(args);
-  return parsed ? { type: 'dmReaction', ...parsed } : { error: REACTION_USAGE };
+  return parsed ? { type: 'dmReaction', ...parsed } : { error: sharedText('dmChat.command.reactionUsage') };
 }
 
 /** A trait word and an optional one- or two-digit Difficulty, in either order; null when the words are anything else. */
@@ -97,8 +95,6 @@ function traitAndDifficulty(args: string): { trait: string; difficulty?: number 
   return trait === undefined ? null : { trait, ...difficulty !== undefined && { difficulty } };
 }
 
-const GROUP_USAGE = 'Use /group followed by a trait and an optional Difficulty, such as /group agility 14.';
-
 /**
  * `/group <trait> [difficulty]` (in either order) starts a Group Action Roll; `/group end` ends the running one. The host checks
  * the trait and the Difficulty's range.
@@ -106,7 +102,7 @@ const GROUP_USAGE = 'Use /group followed by a trait and an optional Difficulty, 
 function groupCommand(args: string): DmCommand | { error: string } {
   if (/^end$/i.test(args)) return { type: 'dmGroup', action: 'end' };
   const parsed = traitAndDifficulty(args);
-  return parsed ? { type: 'dmGroup', ...parsed } : { error: GROUP_USAGE };
+  return parsed ? { type: 'dmGroup', ...parsed } : { error: sharedText('dmChat.command.groupUsage') };
 }
 
 /** Parses the composer text into one DM command (protocol "Page to server"), or a local error. */
@@ -118,13 +114,13 @@ export function dmCommand(text: string, toId: string | undefined, secretRoll: bo
   if (command('/group')) return groupCommand(rest('/group'));
   if (command('/gold')) {
     const amount = rest('/gold');
-    if (!/^\d{1,9}$/.test(amount) || Number(amount) <= 0) return { error: 'Enter a whole amount of gold, such as /gold 500.' };
+    if (!/^\d{1,9}$/.test(amount) || Number(amount) <= 0) return { error: sharedText('dmChat.command.goldUsage') };
     return { type: 'dmGold', amount: Number(amount), ...to };
   }
   for (const name of ['/secret', '/sr', '/roll', '/r']) {
     if (command(name)) {
       const expression = rest(name);
-      if (!expression) return { error: 'Enter dice such as 2d6+3 first.' };
+      if (!expression) return { error: sharedText('dmChat.command.diceRequired') };
       return { type: 'dmRoll', expression, secret: name === '/secret' || name === '/sr' || secretRoll, ...to };
     }
   }

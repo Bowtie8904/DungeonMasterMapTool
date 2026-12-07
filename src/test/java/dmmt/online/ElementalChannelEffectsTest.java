@@ -19,7 +19,7 @@ import java.util.function.Function;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Channel effects on the host, from the fixture {@code i7-parity.json} (fictional v2 automation and the effects the browser's
+ * Channel effects on the host, from the fixture {@code elemental-channel-effects.json} (fictional v2 automation and the effects the browser's
  * channel and aura actions leave): a channel benefit as a host watch rule on a channel tag, the aura benefit
  * replacing the aura request, the benefits a v2 channel effect links ({@link DruidEffects#linkLegacyChannelBenefits}), and
  * their ends, each against the effects the browser's actions left.
@@ -30,7 +30,7 @@ class ElementalChannelEffectsTest {
     private static final JsonNode FIXTURE;
 
     static {
-        try (InputStream in = ElementalChannelEffectsTest.class.getResourceAsStream("/daggerheart/automation-v2/i7-parity.json")) {
+        try (InputStream in = ElementalChannelEffectsTest.class.getResourceAsStream("/daggerheart/automation-v2/elemental-channel-effects.json")) {
             FIXTURE = MAPPER.readTree(in);
         } catch (Exception e) {
             throw new IllegalStateException(e);

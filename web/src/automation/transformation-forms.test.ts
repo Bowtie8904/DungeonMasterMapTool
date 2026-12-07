@@ -3,7 +3,7 @@
 // "Test Evolution" features, group `test-shape`, label "Test Shape"); the test items "Test Catalog Form Cloak" (a fixed form of the
 // class catalog for the scene) and "Test Form Waiver Charm" (a waiver) use the same family. The tests check the effect, the sheet it
 // leaves (derived stats, weapon, features, spellcasting, the last-HP drop; a snapshot), costs, waivers, blockers and report lines. The
-// batches the runtime builds are pinned in `j1-transform-batches.json` (the host applies a form batch built from the same test class in
+// batches the runtime builds are pinned in `transformation-forms-batches.json` (the host applies a form batch built from the same test class in
 // `AutomationBatchTransformTest`). A reuse fixture ("Elemental Form") shows a differently named family using the same steps with its
 // own label, forms, waiver and damage rules.
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -26,7 +26,7 @@ import { validateCatalog } from './validate';
 import { withTexts } from '../test-support/automation-texts';
 import { testCatalog, testEntry } from '../test-support/test-catalogs';
 
-const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/j1-transform-batches.json', import.meta.url));
+const FIXTURE = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/transformation-forms-batches.json', import.meta.url));
 
 const CLASS = testEntry<CompendiumEntry>('classes', 'test-shapechange-class');
 const [SHAPE, EVOLUTION] = CLASS.features!.map(feature => ({ name: feature.name, automation: feature.automation as unknown as Automation }));

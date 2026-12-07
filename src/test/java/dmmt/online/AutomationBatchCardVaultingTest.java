@@ -22,12 +22,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * The host side of card vaulting ({@code moveCard}). The batches the browser runtime builds for the test catalog's vaulting sources
  * (Test Card Offering vaults a chosen card, Test Vault Swap Card swaps itself with a vault card, Test Self Vault Card vaults itself
  * after a roll, Test Chosen Grants Card grants two chosen permanent benefits and vaults itself for good), pinned by the browser test
- * {@code card-vaulting.test.ts} in {@code j4-card-batches.json}, apply on the host and leave the cards where each scenario's
+ * {@code card-vaulting.test.ts} in {@code card-vaulting-batches.json}, apply on the host and leave the cards where each scenario's
  * {@code expected} says. The chosen grants also leave their slots, totals and recorded effect as {@link #GRANTS} lists them.
  */
 class AutomationBatchCardVaultingTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
-    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/j4-card-batches.json");
+    private static final Path FIXTURE = Path.of("src/test/resources/daggerheart/automation-v2/card-vaulting-batches.json");
     private static final String GRANTS_CARD = "Test Chosen Grants Card";
 
     private static JsonNode scenario(int index) throws Exception {

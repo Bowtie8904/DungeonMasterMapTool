@@ -1,5 +1,7 @@
 # Development and build
 
+New to the code? Read the [developer overview](OVERVIEW.md) first; its glossary explains the project's terms.
+
 | What | Details |
 |------|---------|
 | Operating system | Windows (primary target), macOS or Linux with JavaFX support |
@@ -332,5 +334,209 @@ without a handler, a validator, a descriptor with a name, help and summary sente
    fields, defaults, summary sentence and placement. Steps with nested step lists also need their children in `stepLines`
    (`entry-editor/summary.ts`). `entry-editor/coverage.test.ts` checks every schema field against the descriptors.
 6. Document the step in `docs/AUTOMATION_V2_SCHEMA.md`.
+
+### Add a setting
+
+A setting is either a `Tuning` setting (behaviour and look a DM may change: a key, default, range and comment, edited in
+the settings window) or an `AppPreferences` value (something the app itself remembers: a last choice, a panel state, a value a
+DM control changes). `ping.durationMs` is a `Tuning` setting; `autosave.minutes` is a preference.
+
+1. **Tuning:** add a constant to `dmmt.model.Tuning` with the factory of its kind (`integer`, `decimal`, `bool`, `color`,
+   `choice`, `text`, `numbers`): section title, key, default, range, the `restart` flag and the comment, as in
+   `PING_DURATION_MS = integer(PING, "ping.durationMs", 1200, 100, 60000, false, "How long a ping animation lasts in
+   milliseconds.")`. The factory appends the range to the comment, and `restart` appends "Restart required.". Code reads
+   the value where it uses it (`Tuning.PING_DURATION_MS.get()` in `DmCanvasController`), so a file edit applies on the next
+   use; `AppSettings` loads every value through `Tuning.apply`.
+2. **Preference:** add a `Pref` to `dmmt.app.AppPreferences` (`integer`, `decimal`, `flag`, `text`) and an `Entry` with the
+   same key, default and comment to its section in `AppSettings.sections()`, as `autosave.minutes` has. Read and write it
+   through `AppPreferences.get` and `set`. Add the key to the expected set of `AppPreferencesTest.keysMatchTheSettingsFile`.
+3. **Settings window:** `AppSettings.editableSettings()` lists every `Tuning` setting, and `SettingsWindow` builds its editor
+   from the kind, range and options. `AppSettings.placement` decides the collapsible group inside the category and
+   `AppSettings.label` the short name; `AppSettingsTest.everyGroupHasAtLeastTwoSettings` fails for a group of one. Add the
+   key's search words to `src/main/resources/dmmt/settings-keywords.properties`;
+   `AppSettingsTest.everySettingHasSearchKeywordsFromTheDocumentation` fails for an editable setting without any.
+4. **Settings file:** `AppSettings.renderDefaults()` writes every entry with its comment, so a running app adds the new key
+   to an existing `dmmt-settings.ini` on its next start. `DefaultSettingsFileTest` checks that the defaults round-trip;
+   refresh the repository's `dmmt-settings.default.ini` with
+   `mvn test -Dtest=DefaultSettingsFileTest -Dupdate.default.settings=true`.
+5. **Documentation:** add a `` ### `key` `` entry to `docs/SETTINGS.md` under the section of its category, with the
+   **Default**, **Range** and **Applies** line, a description and a *Keywords* line, as `ping.durationMs` has.
+   `SettingsDocumentationTest.everySettingIsDocumented` fails for a key of the defaults the document does not name.
+6. **DM Link:** a connected client uses the host's settings. `AppSettings.sharedValues()` sends every key with a default to the
+   client except `CLIENT_LOCAL_KEYS`, and `AppSettings.validateSharedEdit` checks a client's edit against the kind and range
+   from `editableSettings()`. A value that belongs to one computer (a last folder, a toggle state) goes into
+   `CLIENT_LOCAL_KEYS`.
+
+### Add a DM control reachable through the local API
+
+Every control in the DM controls panel can be hidden in Settings and called through the local API (`docs/API.md`). Both come
+from one registration. `player.freeze` (the Freeze toggle of the Player view tab) shows every step.
+
+1. Build the control in the section builder of its tab: `MapToolSections`, `EffectTextSections` or `PlayerViewSections`, which
+   `ControlsPanel` creates. `PlayerViewSections.playerRow` builds `player.freezeToggle` with `Icons.toggle`. The API can drive a
+   button or toggle, a `Slider`, a `ColorPicker`, a `ComboBox` and an integer or decimal `Spinner` (`DmControlApi.collect`); a
+   registered node must contain exactly one of them, otherwise `DmControlApi` reports an ambiguous control.
+2. Add the id to `AppSettings.SIDEBAR_CONTROLS`: an `addControls(controls, "<section>", "<name>|<label>")` entry such as
+   `"freeze|Freeze player view"` in the `player` section. The label is the checkbox text in Settings > DM controls tabs; the
+   id `<section>.<name>` is what `ui.controls.hidden` (`AppSettings.HIDDEN_CONTROLS_KEY`) stores.
+3. Register the node with `app.dmControlVisibility` (`ControlVisibility`): `registerRow(section, row, ids...)` names one id per
+   child of the row (`null` for a decoration, `""` for a nested registered row), as in
+   `registerRow("player", playerRow, "window", "freeze", "scaleTest", "handout")`; `register(id, nodes...)` registers single
+   nodes. `ControlVisibility.register` rejects an id that `SIDEBAR_CONTROLS` lacks.
+4. Nothing else is needed for the API: `DungeonMasterMapToolApplication` builds `DmControlApi` from
+   `ControlVisibility.registeredNodes()`, so `LocalApiRoutes` lists the control in `GET /api/controls` and runs it at
+   `/api/controls/player/freeze`, hidden or not, and the control's context menu offers **Copy API URL**. A control outside the
+   DM controls panel (a header or status bar button) is added with `DmControlApi.add(id, node)` instead.
+5. Give it an API name in `src/main/resources/dmmt/api/control-names.properties` (`player.freeze=Freeze`) and a description
+   in `control-tooltips.properties`, which is also the hover text in the app. `ControlNamesTest` fails for a
+   `SIDEBAR_CONTROLS` id without a name, `ControlTooltipsTest` for a name without a description.
+6. The Stream Deck key image (`GET /api/controls/<path>/image`) is drawn by `ControlKeyImages`: the control's own icon, else
+   its tab's icon. A value control without an icon of its own (a slider, spinner or colour picker) gets a case in
+   `ControlKeyImages.selectIcon`; `ControlKeyImagesTest` covers the choice.
+7. Test: `ControlsPanelVisibilityTest` builds the real panel and fails unless every `SIDEBAR_CONTROLS` id of its tabs is
+   registered; `ControlVisibilityTest` covers hiding and the Settings checkboxes; drive the control's behaviour through the
+   API like `LocalControlApiTest`.
+8. Add the control's suffix to its section row of the table under `ui.controls.hidden` in `docs/SETTINGS.md`, and describe it
+   in `docs/API.md` when it takes parameters or behaves differently from a plain button, toggle or value control.
+
+### Add a DM chat slash command
+
+The DM chat page (`web/src/dm-chat.ts`, `docs/DM_CHAT.md`) parses slash commands into `dm*` commands that the host runs and
+answers with one `dmResult`. `/group` shows every step.
+
+1. Parse the command in `dmCommand` (`web/src/dm-chat.ts`): match it with `command('/name')` (the name followed by a space
+   or the end of the text, so `/groupie` stays a chat message) and return a command object such as
+   `{ type: 'dmGroup', trait, difficulty }`, or `{ error }` for text the page can reject itself (`groupCommand`). The page
+   adds a `reqId`, sends it, and `DmChatPage.result` clears the input on an ok `dmResult` or shows the error. List the
+   command in the composer's `placeholder`.
+2. Accept the type on the host: add it to the `case "dmChat", "dmEmote", ...` arm of `ChatService.onDmChatMessage` (the DM
+   chat socket's messages reach it from `GameSocket.onMessage`); any other type is answered with "The DM chat page cannot
+   send this message.". That arm sends the `ServerMessage.DmResult` with the command's error, so the new command needs no
+   message type of its own.
+3. Run it in `ChatService.dmChatCommand`: check each field's JSON type, then call the feature's service, which returns an error
+   text or `null` (`dmGroup` calls `GroupActionService.start(trait, difficulty)` or `end(id)`). An exception from a field
+   check becomes the error too.
+4. Texts that tell the DM why the command failed or what it posted are game text: add their keys to
+   `src/main/resources/daggerheart/texts-keys.json` and texts to `texts.json`, and read them with `TextCatalog.sharedText`
+   (`dmChat.command.groupUsage`, `.groupNone`, `groupAction.error.trait`, `.difficulty`, `.running`, and the prompt `chat.groupActionPrompt`); the page's own `{ error }` texts read the same keys with `sharedText`. Then run
+   `node web/scripts/generate-test-texts.mjs` (see "Test texts").
+5. Test the parsing in `web/src/dm-chat.test.ts` ("parses every DM command"), and the host in `DmChatServerTest`
+   (`commandsRunTheDmMethodsWithTheirChecks`; add the command to the forged list of
+   `thePageCannotActAsAPlayerAndPlayersCannotReachDmCommands` so a player socket is shown to be refused). Test the service
+   itself like `OnlineServerGroupActionTest`.
+6. Add a row to the command table under "Page to server: commands" in `docs/DM_CHAT.md` (fields, what it runs, its errors)
+   and the command to the composer list under "The page".
+
+### Add a trigger event
+
+A trigger event is a `{type: "event", event}` rule trigger that the game produces at a fixed point. The engine has no
+generic dispatcher: each event has its own producer, which picks the rules of that event and runs them. `scene.ended`
+shows every step; it is produced on the host.
+
+1. Declare the event in `TRIGGER_EVENTS` (`web/src/automation/schema.ts`) and in the enum of
+   `$defs/trigger` (the `type: "event"` branch) of `src/main/resources/daggerheart/automation-v2.schema.json`.
+   `entry-editor/coverage.test.ts` fails while the schema enum and the editor's `EVENTS` differ.
+2. Give it its event data, the `event` scope a rule reads, in `eventScope` of both validators:
+   `web/src/automation/validate/scope.ts` and `dmmt.online.automation.Scope.eventScope`. An event without data returns
+   `undefined` (`null` on the host); `eventValue` (`runtime/events.ts`) then rejects any data a producer passes.
+3. Add placement rules: which activation it allows (`Activation only applies to damage.before and rest choices` in
+   `validate/validator.ts` and `AutomationValidator.eventTriggerChecks`), and which categories or steps it admits, with their
+   messages in `validate/contexts.ts` and `Contexts`. Add shared cases to
+   `src/test/resources/daggerheart/automation-v2/validation-conformance.json`.
+4. Write the producer where the state change happens, after it and never before a visible roll. On the host,
+   `SceneService.runPeriodRules` runs `scene.ended` for every saved character through `PassiveStatFold.runHostEvent(sheet,
+   event)`, which runs `change` steps of a core track or shared pool and `report` steps only. In the browser, a producer
+   filters the source's rules by event, as `rest-rules.ts` does for `REST_EVENTS` and `damage-mitigation.ts` for
+   `damage.before`, and evaluates them through the runtime API of `web/src/automation/runtime/index.ts` (`ruleCondition`,
+   `runRule`, ...).
+5. Describe it for the entry editor in `EVENTS` (`web/src/entry-editor/descriptors.ts`): name, `when` phrase, help and, where
+   one exists, an example entry. `EVENTS` is typed over `TriggerEvent`, so a missing descriptor does not compile. Each field of
+   its event data needs words in `EVENT_FIELD_WORDS` (`entry-editor/expression-words.ts`);
+   `entry-editor/expressions.test.ts` fails for a field without them.
+6. If an effect may end on the event, it is also an end event: add it to `END_EVENTS` (`schema.ts`), the enum of
+   `$defs/effectEnds`, `END_EVENT_LIST` (`descriptors.ts`) and `BatchEffectOps.EFFECT_EVENTS` on the host, and call
+   `endEffects` (`web/src/daggerheart/automation/lifecycle.ts`) or `EffectLifecycle.end` from the producer (see "Effect
+   lifecycle" in `docs/AUTOMATION_V2_SCHEMA.md`).
+7. Document the event in the trigger table of `docs/AUTOMATION_V2_SCHEMA.md` ("Rules, source scope and templates"), with its
+   data and producer.
+
+### Add an effect field
+
+An effect's `kind` is only `buff` or `debuff`; new behaviour of effects comes from a new field of the effect definition
+(`Effect` in `web/src/automation/schema.ts`). `tags` (read by `hasEffectTag`) shows every step; `lockedHp` shows a field the
+runtime evaluates.
+
+1. Declare the field in `Effect` (`schema.ts`) and in `$defs/effect` of `automation-v2.schema.json`. The stored instance type
+   `ActiveEffect` (`web/src/daggerheart/engine.ts`) extends the definition, so it carries the field unless the stored shape
+   differs (as `lockedHp`, stored as the evaluated number, does).
+2. Check it in the effect validator of both sides with identical codes and messages: `checkEffect`
+   (`web/src/automation/validate/steps/effects.ts`) and `EffectSteps.effect` (`dmmt.online.automation`). A field holding an
+   expression is checked with `v.value(...)`; the host cannot evaluate one in a `linked` or `partyGrant` copy, which both
+   validators reject. Add shared cases to `validation-conformance.json`.
+3. Apply it in `applyDefinition` (`web/src/automation/runtime/steps/effects.ts`): the definition is copied into the
+   `applyEffect` operation, so a plain field needs nothing; an expression is evaluated there (as `lockedHp` is), and a field
+   that changes which effects are replaced goes into the held-effect entry (as `group` and `tags` do). The damage and rest
+   code that applies effects outside a run (`damage-mitigation.ts`, `rest-rules.ts`) evaluates `lockedHp` itself; check
+   whether your field needs the same.
+4. Accept it on the host: `BatchEffectOps.validateEffect` lists the allowed fields of a committed effect, and a batch with any
+   other field is rejected ("Unsupported field ... in automation batch."). Add the field there with its bounds (`tags`: 1 to
+   16 distinct IDs). `BatchEffectOps.applyEffect` stores the definition on the holder's sheet as it is.
+5. Read it where it acts: in a run's queries (`hasEffectTag` in `runtime/execution.ts`), on the sheet (the effects page
+   `daggerheart/sheet/pages/effects.ts` disables Remove for a `lockedHp` effect), and on the host if it acts there. A field
+   that ends an effect belongs in its `ends` or `while` and the lifecycle (`endEffects` and `settleEffects` in
+   `daggerheart/automation/lifecycle.ts`, `EffectLifecycle` on the host); a host-applied watch rule
+   (`isHostWatch`) admits only literals.
+6. Describe it in `SHAPES.effect` (`web/src/entry-editor/descriptors.ts`), wrapped in `advanced(...)` when most authors do not
+   need it; `entry-editor/coverage.test.ts` fails for a schema field without a descriptor.
+7. Document it under "Effects" in `docs/AUTOMATION_V2_SCHEMA.md`.
+
+### Change a protocol incompatibly
+
+The app speaks two separate protocols, each with its own version (see "Contracts to preserve" in `docs/ARCHITECTURE.md`).
+Raise only the version of the protocol that changed, and only for a change an existing peer cannot handle; an additive
+change (a new optional field, a new message an older peer ignores, a new operation an older host rejects with an error)
+leaves both unchanged.
+
+1. **DM Link** (desktop to desktop): `RemoteCompatibility.VERSION` (`src/main/java/dmmt/remote/RemoteCompatibility.java`).
+   Raise it when remote messages, commands, workspace snapshots, the settings contract or asset-transfer semantics change
+   incompatibly. Both computers exchange it in the TLS hello (`RemoteTlsChannel`), and a mismatch is rejected before host
+   approval with an error naming both versions (`RemoteTlsChannel.CompatibilityException`). `RemoteWire.PROTOCOL_VERSION` is
+   the version of the framing itself.
+2. **Online Play** (host to browser): `OnlineProtocol.VERSION` (`src/main/java/dmmt/online/OnlineProtocol.java`). Raise it
+   when the HTTP or WebSocket messages change incompatibly. The host sends it as `protocol` in `hello`, `dmChatHello` and
+   `GET /api/session`. The browser client is served by the host it talks to and does not compare the number.
+3. Change the messages on both sides and their contract tests: for Online Play `ServerMessageContractTest` and
+   `web/src/protocol-contract.test.ts` (see "Add a server message type").
+4. Run the version tests: `RemoteTlsTest.mismatchedBuildsAreRejectedOnBothSidesBeforePairing`,
+   `RemoteSessionTransportTest.approvalOnlyRejectsDifferentCompatibilityVersionBeforeApprovalOrStateTransfer` and
+   `RemoteCompatibilityTest` for DM Link; the `hello` assertions of `OnlineServerMapTest`, `OnlineServerChatTest` and
+   `DmChatServerTest` for Online Play.
+5. Update the docs of the changed messages (`docs/DM_LINK.md`, `docs/ONLINE_PLAY.md`, `docs/DM_CHAT.md`), and search `docs/`
+   for the old DM Link version number, which some feature notes name. Change `docs/ARCHITECTURE.md` only when the rule
+   itself changes.
+
+## Contributing and releases
+
+**Before pushing**, run both suites: `mvn test` (Java; it also builds and type-checks the browser client) and
+`npm --prefix web test` (the browser tests). While working, run the affected tests alone (`mvn test -Dtest=<Class>`,
+`npx vitest run <file>` in `web`); the full suites are the bar for a push.
+
+**CI** (`.github/workflows/build.yml`) runs on every push and pull request to `master`, on tags `v*` and on demand. The
+`build` job, on Windows, runs `npm --prefix web ci` and `npm --prefix web test`, then `mvn verify`, builds the Windows app
+image with `jpackage` (including `dmmap-daggerheart` as `dmmap-daggerheart-shipped` and the compatibility launcher),
+checks it with `packaging/verify-package.ps1` and uploads `DungeonMasterMapTool-windows.zip`; when a step fails it uploads
+the surefire reports. On a `v*` tag the `jars` job also builds the Linux and macOS jars (`mvn package -DskipTests`; the
+shaded jar bundles the JavaFX natives of the OS it is built on), and the `release` job creates a GitHub release with
+all artifacts and generated release notes. A release is therefore made by pushing a `v*` tag.
+
+**Local package:** `packaging\build-exe.bat` builds `dist\DungeonMasterMapTool` with tests (`skiptests` skips them,
+`console` attaches a console window); `packaging\build-exe-console.bat` runs it with both. It copies the catalog JSON
+files without `.entry-backups` (`packaging/catalog-copy-exclude.txt`) and ends with `verify-package.ps1`, which checks the
+package against the sources (see "Build and run").
+
+**Documentation:** update the canonical doc in the same change when public behaviour, settings, APIs, saved-data formats
+or protocols change: `docs/SETTINGS.md` for settings, `docs/API.md` for the local API, `docs/AUTOMATION_V2_SCHEMA.md` for
+automation, the user guide for user-visible features. `docs/` holds durable reference only; plans, progress logs, audits
+and mockups do not belong there.
 
 ---

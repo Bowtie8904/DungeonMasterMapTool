@@ -6,7 +6,7 @@ import { CatalogValidationError } from './diagnostics';
 import { validateCatalog } from './validate';
 
 type Case = { name: string; v2: unknown };
-const fixture = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/g3f-token-parity.json',
+const fixture = JSON.parse(readFileSync(new URL('../../../src/test/resources/daggerheart/automation-v2/token-light-and-movement.json',
   import.meta.url), 'utf8')) as { lights: Case[]; effects: Case[] };
 
 const catalog = (automation: unknown, category = 'weapons') => ({ format: 'dmmap-daggerheart', version: 2, category, label: 'Fixtures',

@@ -19,7 +19,7 @@ Cross-origin browser requests remain rejected and CORS is not enabled. Direct na
 phone browser works; requests made by a separate web page remain subject to the browser-origin restrictions.
 
 The authenticated LAN remote-workspace feature is separate from this HTTP API. Start it explicitly from
-the **Session** sidebar tab; `/api/controls/session/browser` only opens that tab and
+the **DM Link** sidebar tab; `/api/controls/session/browser` only opens that tab and
 does not start hosting, approve a peer or disclose pairing credentials. Discovered hosts support explicit
 Request control followed by approval on A without copied details or codes. Host settings never start a local
 HTTP listener on B. Existing controls continue through their normal UI actions, including host-directed

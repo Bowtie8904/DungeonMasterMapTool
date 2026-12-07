@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emoteCommand } from './chat-command';
 import type { Actor } from './protocol';
+import { sharedText } from './daggerheart/text-catalog';
 
 const actors: Actor[] = [
   { id: 'one', name: 'Old', ownerId: 'player', disabled: true },
@@ -15,8 +16,8 @@ describe('/em', () => {
     });
   });
   it('requires an action and an active character without treating other commands as emotes', () => {
-    expect(emoteCommand('/em', actors)).toEqual({ error: 'Use /em followed by an action.' });
-    expect(emoteCommand('/em waves', [])).toEqual({ error: 'An active character is required to use /em.' });
+    expect(emoteCommand('/em', actors)).toEqual({ error: sharedText('chat.command.emoteUsage') });
+    expect(emoteCommand('/em waves', [])).toEqual({ error: sharedText('chat.command.emoteActor') });
     expect(emoteCommand('/emote waves', actors)).toBeNull();
     expect(emoteCommand('hello', actors)).toBeNull();
   });

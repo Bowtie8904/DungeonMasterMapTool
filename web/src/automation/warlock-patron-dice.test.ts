@@ -219,7 +219,7 @@ describe('the hex roll trigger', () => {
 // `AutomationBatchWarlockActionsTest` replays against the host: a batch it rejects, or a sheet it stores differently from the
 // runtime's staged state, fails there. `ACTOR` stands for the character ID.
 describe('batches for the host (read by AutomationBatchWarlockActionsTest)', () => {
-  const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/i2-warlock-batches.json', import.meta.url));
+  const BATCHES = fileURLToPath(new URL('../../../src/test/resources/daggerheart/automation-v2/warlock-patron-dice-batches.json', import.meta.url));
 
   async function scenario(name: string, mode: Mode, level: number, amount: number, faces: number[], hpOn = 4, permanentHp = 0) {
     const entry = MODES.find(item => item[0] === mode)!;

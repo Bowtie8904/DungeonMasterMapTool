@@ -5,198 +5,76 @@ exact key (for example `fog.revealSeconds`) or with a word describing what you w
 *zoom*, *tooltip*, *torch*, *cache*, *click*, *frame rate*). Every entry ends with a **Keywords** line that lists
 common synonyms to make searching easier.
 
-## DM chat preference
+The last three sections cover related options that are **not** in the settings file: the players' browser
+preferences, which settings a DM Link connection shares, and graphics launcher options.
 
-**`ui.chat.secretRoll`** (default `false`) remembers the DM chat's eye-off toggle (the browser chat shown in a WebView in the DM window) across restarts.
-Changing the toggle saves it automatically. When enabled, chat `/roll`/`/r` commands and adversary rolls
-are secret; `/secret`/`/sr` always roll secretly without changing this preference.
-This is local to the application, not the campaign, and is excluded from DM Link settings snapshots and edits.
-The composer uses Send or Enter for roll commands and has no separate Roll button.
-**Keywords:** secret rolls, dice, chat, hidden results, remember toggle.
+## Contents
 
-## Online Play browser preferences
+1. [How the settings file works](#how-the-settings-file-works)
+2. [Local control API](#local-control-api)
+3. [Online play](#online-play)
+4. [DM chat preference](#dm-chat-preference)
+5. [Background import work](#background-import-work)
+6. [Window and panels](#window-and-panels)
+7. [Player screen](#player-screen)
+8. [Fog and lighting](#fog-and-lighting)
+9. [Frame rates](#frame-rates)
+10. [Auto-save](#auto-save)
+11. [Room label defaults](#room-label-defaults)
+12. [Text defaults](#text-defaults)
+13. [Import](#import)
+14. [DM view navigation](#dm-view-navigation)
+15. [Mouse and selection](#mouse-and-selection)
+16. [Ping and laser pointer](#ping-and-laser-pointer)
+17. [Editing, brush and effects](#editing-brush-and-effects)
+18. [Lights](#lights)
+19. [Time of day](#time-of-day)
+20. [Weather](#weather)
+21. [Audio](#audio)
+22. [Performance mode](#performance-mode)
+23. [Storage and caches](#storage-and-caches)
+24. [User interface](#user-interface)
+25. [Effect textures](#effect-textures)
+26. [Other (unknown) keys](#other-unknown-keys)
+27. [Browser-local preferences (not in the settings file)](#browser-local-preferences-not-in-the-settings-file)
+28. [Remote-session settings ownership](#remote-session-settings-ownership)
+29. [Graphics compatibility at startup](#graphics-compatibility-at-startup)
 
-**Domain Cards > Loadout > Card/List icons** (default Card) selects the presentation of both Loadout
-and Vault. List rows expand to the full card on click or keyboard activation. This preference is saved
-on the campaign player account, not on the character, in browser storage or in `dmmt-settings.ini`,
-and follows that account across sheets, pop-outs and devices. Embedded DM sheets share a separate
-campaign DM preference. Failed saves show an inline error and keep the previous choice.
-**Keywords:** domain cards, loadout, vault, compact list, card view, user preference.
+## How the settings file works
 
-Chat names are not a setting: the host uses the first enabled actor assigned to the player, or the account
-name when no enabled actor is assigned. The bottom-left overlay shows the account and actor names.
+- **Location:** `dmmt-settings.ini` next to the application jar. When the application is not started from a jar (for
+  example from the IDE) the file is created in the working directory. Start the application with
+  `-Ddmmt.settings=<path>` to use a different file. `dmmt-settings.default.ini` in the repository is an exact copy of a
+  freshly created file.
+- **Format:** one `key = value` per line. Lines starting with `#` (or `;`) are comments. The comment above each entry
+  repeats its allowed range and whether a restart is needed.
+- **Creation and new settings:** the file is created with every setting and its default on first start. When a newer
+  version adds settings, the missing entries are appended with their defaults at startup; your values stay untouched.
+- **Invalid values** (text where a number is expected, unknown colours, ...) are ignored and the built-in default is
+  used. **Numbers outside the allowed range are clamped** to the nearest allowed value. Delete a line (or leave the
+  value empty) to go back to the default.
+- **Colours** are written as `#RRGGBB`; text colours also accept `#RRGGBBAA` (the last two digits are the opacity,
+  `00` = transparent).
+- **When changes apply** (shown as *Applies* below):
+  - **Live** – edit and save the file while the application runs; the values are reloaded as soon as the main window
+    regains focus (the status bar shows "Settings reloaded"). Some live values only affect things created afterwards
+    (for example a new ping), this is mentioned in the description.
+  - **Restart** – the value is used to build controls, windows or timers and is only read when the application starts.
+    The file comment of these entries ends with *Restart required*.
+  - **Managed by the app** – the application itself writes this value when you change the matching control (slider,
+    toggle, menu, field). It is read at startup. Edit it by hand while the application is closed; a hand edit made
+    while the application runs is kept in the file but only used after the next start (and is replaced as soon as
+    you change the matching control).
+- **First start / migration:** when no settings file exists yet, values stored by older versions of the application
+  (Java preferences: last import folder, player screen and calibration, sidebar and section states, fog sharpness,
+  light tint, auto-save and text defaults) are copied into the new file once.
+- **Settings window:** every setting that has no control in the DM controls can also be changed in the application: click the
+  cog button in the status bar. Settings are grouped by category, can be found with the search field
+  (name, key or description), explain themselves in tooltips, can be reset to their default individually, and are
+  applied immediately (except entries marked *restart required*). Which DM controls tabs are shown is set there too. Related entries are grouped in collapsible blocks (collapsed by default) inside each category, for example *Player zoom*, *Map image cache*, one block per time of day, weather type, light preset or effect texture (with *Layer* and *Light emission* blocks inside). Numbers are edited with spinners. The search also finds the *Keywords* of this document.
+- Keys the application does not know are kept in an *Other* section at the end of the file.
 
-**Settings > Shortcuts** opens a read-only player keyboard-shortcut reference with contextual restrictions.
-Dismiss it with OK or Escape. It does not edit keybindings or store any setting.
-
-**Settings > Smooth token movement** (default on) is stored only in that browser's local storage
-(`dmmt.smoothTokens`), not in `dmmt-settings.ini`. When on, tokens moved by other players or the DM glide
-between position updates instead of jumping; the map redraws only while a token is gliding. Turn it off on
-slow devices to show positions immediately with fewer redraws. Movement updates arrive equally fast either way.
-
-**Settings > Show movement distance line** (default on, dmmt.moveLine) is browser-local. While the player drags their
-token, a dashed line runs from the drag start to the token with the distance in tiles and Daggerheart range; it
-vanishes on release. Turn it off to hide it.
-
-**Settings > Show resources on my tokens** (default off, `dmmt.tokenResources`) is also browser-local. It draws
-HP, Stress, Armor and Hope on the player's own tokens, read from that player's own character sheet.
-**Settings > Audio** keeps *Enable sound* (`dmmt.muted`, default sound on) and the Master, Music and Ambient
-sliders (`dmmt.volume`, `dmmt.musicVolume`, `dmmt.effectsVolume`, default 50%) in local storage as well.
-
-**Settings > Performance** is browser-local and only affects that player's screen. Each switch is independent:
-*Show weather* (`dmmt.showWeather`, default on; off hides all weather and lightning), *Reduce weather particles*
-(`dmmt.reduceParticles`, default off; caps particles at 300), *Lightning flashes* (`dmmt.lightningFlashes`,
-default on), *Light flicker* (`dmmt.lightFlicker`, default on), *Simplified lighting*
-(`dmmt.simpleLighting`, default off; light-emitting effects lose their soft glow, which removes the costly canvas
-shadow blur) and *Animated effect textures*
-(`dmmt.animatedTextures`, default on; off freezes scrolling/pulsing textures).
-With nothing animating the map redraws only when something changes.
-
-## Remote-session settings ownership
-
-Open the **Session** tab in the left sidebar to explicitly host or connect; neither opening setup nor
-starting the application starts a remote listener or discovery. Connected clients use accepted host settings in memory, without overwriting the client's
-standalone `dmmt-settings.ini`. Client edits become requests; values change only after host acceptance.
-Disconnecting restores local settings, including local file edits made while the host context was active.
-Connection loss pauses host-directed settings edits until an authoritative baseline is restored.
-
-The host-side settings authority validates requests and acknowledges success only after saving on the host.
-Per-setting revisions detect conflicting host edits, including a setting changed away and back, while
-unrelated changes remain compatible. Ordered commands and a bounded receipt cache prevent retries from
-applying twice; expired receipts or a changed host session require resynchronization. Save failures
-retain the previous value and return an explicit error. Built-in default text is included in authoritative
-snapshots so reloading a file after restoring defaults does not create false conflicts.
-`library.folder` and `audio.folder` offer Browse host while connected. This is an authenticated,
-on-demand metadata-only browser for A's roots and directories, with parent navigation, absolute host
-path input and 128-folder pages. No file contents are exposed and no directories are created.
-Listings are bounded to 4096 child directories, 65,536 visited entries and 524,288 name/path characters
-per directory, and 131,072 characters per page; exceeding a limit reports an error and allows a
-narrower absolute host path. Directory IO runs off A's application thread and the live lease is
-checked both before and after reading. Missing/inaccessible folders are explicit listing errors.
-Choosing a folder submits the existing validated settings command using the revision captured when
-Browse opened; host changes, including away-and-back edits, retain conflict protection. B's INI stays
-untouched. Closing the browser cancels pending display; confirming after the settings connection
-pauses or changes fails explicitly rather than writing locally. Standalone Browse uses a native
-local folder picker. No INI keys are added.
-
-The source-picker directories `import.lastDirectory` and `audio.lastDirectory` remain client-local.
-Changes to those directories during a remote context are temporary and are neither sent to the host
-nor written to the client's standalone file. Host application settings (including render options and
-control visibility) have no separate client overrides. Startup JVM/launcher options remain machine-local.
-No new INI keys are introduced. Hosting must be explicitly started for every session.
-Packaged Windows hosting checks DMMT-managed private-LAN permission on **Start hosting**.
-**Allow private LAN access** requires explicit consent followed by Windows administrator approval.
-Rules cover only this executable, selected control/artwork TCP ports and UDP 7074, inbound from
-LocalSubnet on Private networks. They persist in Windows Firewall, not the INI or shared settings.
-Moving the executable or changing ports may require permission again. **Check access** checks the
-selected network profile and effective managed rules; it does not prove end-to-end reachability or
-detect every blocking policy. **Remove permission** removes only this app location's managed rules.
-PowerShell module-loading progress is suppressed and diagnostic output is kept separate from the
-status response; actual command failures still report an error.
-Cancellation/errors are shown, and **Host without changes** preserves existing firewall configuration.
-No network-profile changes, Public access, router forwarding or permissions for shared Java runtimes
-are performed. Other operating systems/development runs require their normal OS network permissions.
-The host-session coordinator requires host-approved access and an active connection lease
-before exposing settings snapshots or edits. Disconnect keeps retry receipts for reconnection;
-revoking access or stopping the session invalidates credentials, leases and command history.
-The default connection flow is explicit Discover LAN hosts, select, Request control and approval on A.
-No code, copied text or fingerprint confirmation is needed for discovered hosts. Discovery supplies an
-unverified session certificate pin; TLS 1.3 matches that exact certificate for control and asset
-connections. Names/pins are not independent identity proof: use only on a trusted LAN and approve
-expected requests. Advanced manual connection retains separately verified fingerprints and pairing
-codes. Both routes rate-limit requests, expire pending approval and withhold data until A approves.
-The transport checks application/protocol compatibility before requesting approval,
-and bounds control-message sizes and operation deadlines. The code constant `RemoteCompatibility.VERSION`
-defines compatibility independently of application builds or packaging; increment it for breaking
-remote-interface changes, not compatible fixes or unrelated changes. It is not a user setting.
-The connection error shows both compatibility versions and wire protocol versions. Both PCs must
-update/restart when upgrading from older releases that used content hashes. The internal connection coordinators
-generate an in-memory host identity for each hosting session, route pairing/approval and authenticated
-settings requests, reject a second client explicitly and retain exact command identities on reconnect.
-Authenticated host artwork/operation errors open a dialog on B with expandable, read-only stack
-traces and **Copy details**. Duplicate polling errors do not repeatedly open dialogs. This adds no
-INI keys; diagnostics are bounded, exclude raw parser payloads/authentication secrets, and never
-require enabling remote work during standalone use. Correct failed artwork on A and reopen the map
-to resume synchronization. Library browsing and local import pickers remain usable while workspace
-editing is paused; unsafe operations report that they cannot proceed.
-Approval/grant delivery is bound to the original protected connection. Private keys, pairing codes
-and reconnect credentials are not persisted or exposed through the legacy local API. Host certificates
-change when a new hosting session starts; rediscover and request approval again, or copy/verify fresh
-details if using the optional manual route.
-Discovery never supplies a trusted fingerprint by itself. The setup window remembers only explicitly
-submitted non-secret names, addresses and ports in `remote-session/setup.properties` next to the
-settings file, never credentials or pairing codes.
-The client coordinator bounds queued settings edits and permits one command in flight at a time.
-Host responses surface accepted, conflicting, invalid or failed-save outcomes; incoming host changes
-do not generate new requests. Connection loss cancels unsent edits explicitly and retains the exact
-in-flight command for receipt recovery. A changed session or inconsistent sequence requires fresh
-synchronization and reports any unconfirmed command as uncertain, rather than silently replaying it.
-Remote settings persistence now prepares and validates on the host application thread, performs disk
-IO on a worker and commits accepted runtime values back on the application thread. Concurrent host
-edits are reconciled before acknowledgement; polling reads the accepted in-memory state without disk IO.
-The internal client workspace lifecycle now drives settings synchronization on application pulses,
-refreshes effective control visibility/grid/weather settings, and restores standalone settings on exit.
-It pauses workspace edits if the settings connection is unavailable or continuity cannot be verified.
-Client mode never starts the local HTTP API using the host's API settings.
-Host player monitor choices now come from A's actual screen list, not B's connected monitors.
-Screen selection is revision-checked on A; diagonal/tile calibration continues to use the existing
-shared player settings. Accepted remote calibration changes refresh the host's controls on an
-owner-thread pulse without polling the INI on every frame. Existing `ping.durationMs` and
-`laser.trailMs` settings also govern remote pointers; received pings retain the configured lifetime
-(up to 60 seconds), and stale laser dots expire independently of the configured trail.
-No player/pointer-specific INI keys are added.
-The internal remote handout board adds no INI keys either. It shares A's board and presentation,
-including A's persistent recent list, while B's persistent recent-handout store remains untouched.
-The existing `handout.recentMax` governs A's list and B's recent pane, including zero to disable it.
-Remote pastes persist on A; reusing/removing recents is revision-checked and acknowledged after
-persistence. Disk failures and conflicts are explicit. List previews are PNG thumbnails bounded to
-96 by 144 pixels; full originals are downloaded only when needed by the board. Unchanged heartbeats
-do not retransmit the list. PNG preparation/transfer is off-thread, with at most 64 board images, 16,777,216
-decoded pixels per image and 33,554,432 decoded pixels across the board, in addition to asset-store
-byte quotas. Clipboard source files are checked before decoding; only their first frame is imported.
-Disconnect restores B's retained local handouts without changing A's displayed handouts.
-
-The internal Host/Connect setup window and lifecycle now handle manual address/interface selection,
-separate control/artwork ports, approval, explicit fingerprint confirmation, reconnect and cancellation.
-The Connect tab's Discover LAN hosts action performs a bounded 1.5-second IPv4 multicast search
-(239.255.77.84, UDP 7074, TTL 1), with at most 64 results and 256 received datagrams per search.
-Only explicit hosting enables the responder; stopping closes and joins it. Discovery contains only
-session name, ports, compatibility version and an unverified certificate pin, never pairing codes or credentials. Selecting a result
-clears identity verification and pairing input. Obtain those separately from A; discovery is not
-authentication. Closing setup or starting a connection cancels a search. Unsupported interfaces,
-IPv6-only LANs and blocked multicast use manual details; discovery failure does not stop hosting.
-No discovery INI keys, startup scans, automatic reconnection, firewall changes or router changes are added.
-Explicitly submitted host/client configuration is stored in machine-local `setup.properties` beside
-the remote asset/cache directories, separate from both the shared host settings and standalone INI.
-It stores session/client names, the host binding address, the last client destination and both ports.
-The bounded file is read only when setup opens and replaced by serialized background writes.
-Fingerprints, pairing codes, verification flags, credentials and connection state are never saved.
-No saved values start hosting, discovery or connection automatically. Loading does not overwrite
-already-edited input; an unavailable saved host interface requires explicit reselection. Corrupt files
-or write failures are reported while manual connection remains available. Closing setup clears
-pairing input and fingerprint confirmation. No new INI keys are added.
-They are not registered in the application menu while library/audio and host device/path integration
-remain incomplete. Setup's initial port values are 7072/7073, not new INI settings; neither listener
-starts automatically. Copied connection details exclude pairing codes and reconnect credentials.
-There is no implicit remote background mode: standalone use does not initialize remote coordinators,
-prepare snapshots/artwork or poll remote state. Preparation threads start only for explicitly requested
-work and expire when idle; stopped sessions do not continue queued artwork publication.
-
-## Graphics compatibility at startup
-
-The application defaults `prism.maxvram` to `1g` before starting JavaFX, preserving any explicit
-JVM override. Windows exports include `java-options=-Dprism.maxvram=1g` in their launcher
-configurations. This is a 1 GiB on-demand texture-pool ceiling, not a reservation or Java heap
-limit; normal rendering remains GPU-accelerated. It is not an INI setting or a live UI control.
-Older exports can use the same line under `[JavaOptions]` in `app\DungeonMasterMapTool.cfg`.
-
-Software rendering is a **launcher option**, not an entry in `dmmt-settings.ini`, because JavaFX
-chooses its graphics pipeline before application settings can be changed in the UI.
-On Windows, close the application and start `DungeonMasterMapTool-Compatibility.exe` to bypass
-Direct3D (`-Dprism.order=sw`). Start the normal EXE again to restore hardware acceleration;
-neither launcher changes the settings file. Compatibility rendering may be slower.
-See the [Windows graphics troubleshooting guide](INSTALLATION.md)
-for configuring an older packaged EXE without a command line.
+---
 
 ## Local control API
 
@@ -320,7 +198,7 @@ Folder holding campaigns: players (password hashes), actors, actor folders, artw
 the shipped `dmmap-daggerheart-shipped` folder and updates it after app updates without replacing entries you changed, see
 `docs/DAGGERHEART_DATA.md`, "Shipped catalogs and app updates"). **Applies:** Live (read on every compendium request).
 
-Folder with the Daggerheart compendium JSON files (classes, ancestries, armor, weapons, domain cards, consumables, ...) that players browse in the Compendium tab of the online client and that drive sheet automation. Every `*.json` file in the folder becomes a compendium category, so homebrew files can be added next to the shipped ones; the format (automation v2, `"version": 2`) is described in `docs/DAGGERHEART_DATA.md`; files in the older version-1 format are converted when loaded. Relative paths resolve against the folder of the settings file.
+Folder with the Daggerheart compendium JSON files (classes, ancestries, armor, weapons, domain cards, consumables, ...) that players browse in the Compendium tab of the online client and that drive sheet automation. Each category is a subfolder with one JSON file per entry and a `_category.json`, so homebrew entries can be added next to the shipped ones; the format (automation v2, `"version": 2`) is described in `docs/DAGGERHEART_DATA.md`. Automation in the retired version-1 format is not converted or run (see [Online Play](ONLINE_PLAY.md#character-automation-and-older-data)). Relative paths resolve against the folder of the settings file.
 
 Edit the entry files in this directory directly, or let the hosting DM save entries from the Compendium. Malformed files are
 reported with the file name and JSON line/column, and other validation problems are logged with the file, entry and
@@ -328,8 +206,7 @@ field (see `docs/DAGGERHEART_DATA.md`). The hosting DM's saves (an entry overwri
 new entry; Compendium **Customize copy** saves new armor, weapon, consumable and item copies this way) write these files, so
 the directory must be writable for them; stale external edits are rejected.
 Catalog changes refresh compendiums and linked sheets without resetting player state or reapplying character-creation
-starting stats. Customize copy shares the `online.compendium` hidden-control setting and local API access; it
-introduces no separate setting.
+starting stats. Customize copy is hidden together with `online.compendium` (see `ui.controls.hidden`).
 
 **Keywords:** online, daggerheart, compendium, armor, weapons, domain cards, homebrew, dmmap-daggerheart.
 
@@ -391,31 +268,17 @@ Length of the lockout after too many failed logins.
 
 **Keywords:** online, login, lockout.
 
-## Contents
+## DM chat preference
 
-1. [How the settings file works](#how-the-settings-file-works)
-2. [Window and panels](#window-and-panels)
-4. [Player screen](#player-screen)
-5. [Fog and lighting](#fog-and-lighting)
-6. [Frame rates](#frame-rates)
-7. [Auto-save](#auto-save)
-8. [Text defaults](#text-defaults)
-9. [Import](#import)
-10. [DM view navigation](#dm-view-navigation)
-11. [Mouse and selection](#mouse-and-selection)
-12. [Ping and laser pointer](#ping-and-laser-pointer)
-13. [Editing, brush and effects](#editing-brush-and-effects)
-14. [Lights](#lights)
-15. [Time of day](#time-of-day)
-16. [Weather](#weather)
-17. [Audio](#audio)
-18. [Performance mode](#performance-mode)
-19. [Storage and caches](#storage-and-caches)
-20. [User interface](#user-interface)
-21. [Effect textures](#effect-textures)
-22. [Other (unknown) keys](#other-unknown-keys)
+### `ui.chat.secretRoll`
 
----
+**Default:** `false`. **Applies:** managed by the app.
+
+Remembers the DM chat's secret-roll (eye-off) toggle across restarts; changing the toggle saves it. When on,
+chat `/roll` and `/r` commands and adversary rolls are secret; `/secret` and `/sr` always roll secretly without
+changing this preference. It is local to the application, not the campaign, and is not shared through DM Link.
+
+**Keywords:** secret rolls, dice, chat, hidden results, remember toggle.
 
 ## Background import work
 
@@ -432,46 +295,6 @@ already running; it changes how much queued work can start. This is independent 
 and never changes map quality, fog boundaries, calibrated scale or music volume.
 
 **Keywords:** import, loading, music, background, concurrency, preparation, CPU, performance.
-
-## How the settings file works
-
-- **Location:** `dmmt-settings.ini` next to the application jar. When the application is not started from a jar (for
-  example from the IDE) the file is created in the working directory. Start the application with
-  `-Ddmmt.settings=<path>` to use a different file. `dmmt-settings.default.ini` in the repository is an exact copy of a
-  freshly created file.
-- **Tests:** Maven and IDE JUnit runs redirect settings to temporary copies of
-  `src/test/resources/dmmt/service/test-settings.ini`; neither project-root settings file is read.
-  Regenerate the defaults reference explicitly with
-  `mvn test -Dtest=DefaultSettingsFileTest -Dupdate.default.settings=true`.
-- **Format:** one `key = value` per line. Lines starting with `#` (or `;`) are comments. The comment above each entry
-  repeats its allowed range and whether a restart is needed.
-- **Creation and new settings:** the file is created with every setting and its default on first start. When a newer
-  version adds settings, the missing entries are appended with their defaults at startup; your values stay untouched.
-- **Invalid values** (text where a number is expected, unknown colours, ...) are ignored and the built-in default is
-  used. **Numbers outside the allowed range are clamped** to the nearest allowed value. Delete a line (or leave the
-  value empty) to go back to the default.
-- **Colours** are written as `#RRGGBB`; text colours also accept `#RRGGBBAA` (the last two digits are the opacity,
-  `00` = transparent).
-- **When changes apply** (shown as *Applies* below):
-  - **Live** – edit and save the file while the application runs; the values are reloaded as soon as the main window
-    regains focus (the status bar shows "Settings reloaded"). Some live values only affect things created afterwards
-    (for example a new ping), this is mentioned in the description.
-  - **Restart** – the value is used to build controls, windows or timers and is only read when the application starts.
-    The file comment of these entries ends with *Restart required*.
-  - **Managed by the app** – the application itself writes this value when you change the matching control (slider,
-    toggle, menu, field). It is read at startup. Edit it by hand while the application is closed; a hand edit made
-    while the application runs is kept in the file but only used after the next start (and is replaced as soon as
-    you change the matching control).
-- **First start / migration:** when no settings file exists yet, values stored by older versions of the application
-  (Java preferences: last import folder, player screen and calibration, sidebar and section states, fog sharpness,
-  light tint, auto-save and text defaults) are copied into the new file once.
-- **Settings window:** every setting that has no control in the DM controls can also be changed in the application: click the
-  cog button in the status bar. Settings are grouped by category, can be found with the search field
-  (name, key or description), explain themselves in tooltips, can be reset to their default individually, and are
-  applied immediately (except entries marked *restart required*). Which DM controls tabs are shown is set there too. Related entries are grouped in collapsible blocks (collapsed by default) inside each category, for example *Player zoom*, *Map image cache*, one block per time of day, weather type, light preset or effect texture (with *Layer* and *Light emission* blocks inside). Numbers are edited with spinners. The search also finds the *Keywords* of this document.
-- Keys the application does not know are kept in an *Other* section at the end of the file.
-
----
 
 ## Window and panels
 
@@ -517,6 +340,8 @@ Whether **performance mode** (the toggle at the bottom left of the DM window) is
 quality for speed on weak machines; what exactly it reduces is configured in the [Performance mode](#performance-mode)
 section.
 
+*Keywords:* performance mode, slow computer, laptop, low end, speed, lag, battery
+
 ### `ui.effectAnimations`
 **Default:** `true` · **Values:** `true`/`false` · **Applies:** managed by the app
 
@@ -542,30 +367,18 @@ Tabs of the DM controls that are **completely hidden**: a hidden tab's icon is r
 *Keywords:* hide tab, hide section, remove section, sidebar tabs, overlay, declutter, DM controls, show hide
 
 ### `ui.controls.hidden`
+**Default:** empty · **Values:** comma separated `section.control` ids from the tables below · **Applies:** live (also changed from the settings window)
 
-Hide `online.customEffects` to remove the **Custom effects** tool from the right-hand tool rail (below Handouts, shown while hosting). It remains accessible
-through the local API while hosting. The effect editor is a partial implementation; see the README for
-the currently supported presets.
-
-The hosting-only countdown list can be hidden with `online.countdowns`, or just its Add button with
-`online.countdowns.add`. This affects only the DM overlay, not the read-only browser display or saved campaign data.
-The local API retains `online.countdowns.add` (opens the name/initial-value dialog) and discovers
-`online.countdowns.<id>.down`, `.up` and `.delete` for each hosted countdown. These controls remain usable when
-hidden, are disabled outside hosting, and step by one within 0..initial value. Deleted countdown controls disappear
-from discovery. Countdown names, initial values and current values are saved in the campaign's `campaign.json`,
-not in the INI file. No new INI keys or compatibility-version changes are required.
-
-Hide `online.endScene` or `online.newSession` to remove the small **End scene** / **New session** buttons left of
-the hosting-only Fear counter. Both remain available through the local API while hosting. End scene resets per-scene
-uses and scene-duration effects; New session also resets per-session uses, session-duration effects and session
-token pools. Each posts a chat announcement.
-**Default:** empty · **Values:** comma separated `section.control` ids from the table below · **Applies:** live (also changed from the settings window)
-
-Individual controls hidden from the DM controls overlay. In **Settings > DM controls tabs**, expand a tab's **controls** group and uncheck the controls you do not need. Labels, icons and value readouts belonging to a field/slider are hidden together; empty rows and unused separators take no layout space. Values, active tools, map data and keyboard shortcuts are unchanged. Both brush-size sliders have independent visibility choices but still share the same brush size, adjustable with Alt + mouse wheel. Whole-tab visibility (`ui.sections.hidden`) is independent, so restoring a tab preserves its individual choices. Empty means everything is shown; unknown ids are ignored. Hand edits are applied while the app is running.
+Individual controls hidden from the DM controls. In **Settings > DM controls tabs**, expand a tab's **controls** group
+and uncheck the controls you do not need. A field's label, icon and value readout are hidden together, and empty rows
+take no space. Values, active tools, map data and keyboard shortcuts are unchanged, and every hidden control stays
+available through the [local API](API.md). Both brush-size sliders can be hidden separately but share one brush size
+(Alt + mouse wheel). Whole-tab visibility (`ui.sections.hidden`) is independent, so restoring a tab keeps its
+individual choices. Empty means everything is shown; unknown ids are ignored. Hand edits apply while the app runs.
 
 For example: `ui.controls.hidden = lighting.candle,player.diagonal,fog.brushSize,effects.brushSize`
 
-Each entry below combines the section prefix with a control suffix (for example, `lighting.candle`):
+Each id combines a section prefix with a control suffix (for example, `lighting.candle`):
 
 | Section prefix | Control suffixes |
 |---|---|
@@ -580,19 +393,43 @@ Each entry below combines the section prefix with a control suffix (for example,
 | `player` | `window`, `freeze`, `scaleTest`, `handout`, `grid`, `gridOpacity`, `screen`, `diagonal`, `tileSize`, `zoom` |
 | `performance` | `target`, `animation`, `idle` |
 
-The Tokens choices apply to the **left** library sidebar. The Online Play Actors tab has moved into a party list above the library tabs. It appears while an Online Play campaign is selected; the **On this map** adversary list also appears when the current map contains adversaries. Hide `online.party` to hide the party dock; its actor list can also be collapsed without hiding the adversary list. `online.party.showDisabled` hides only the eye toggle, not the default rule that disabled actors are excluded. The party list toggles remain available through the local API. Hide `online.chat` in `ui.controls.hidden` to remove the DM **Chat** tab at the top of the DM controls rail (it is only ever shown while a campaign is hosted; the control stays available through the local API). Hide `online.measure` to remove the hosting-only **Measure** icon immediately below Chat (the `online.measure`, `online.measure.distance`, `online.measure.radius`, `online.measure.cone`, `online.measure.rect` and `online.measure.hint` local API controls stay available). Hide `online.compendium` to remove the book icon immediately below Measure. The embedded DM compendium is also hosting-only and remains accessible through the `online.compendium` local API control when hidden; it can link entries in public chat and add them to player characters with created sheets, including offline players. Hide `online.files` to remove the hosting-only **Handouts** icon below the compendium (the image share browser; the `online.files`, `online.files.import`, `online.files.paste`, `online.files.folder` and `online.files.refresh` local API controls stay available). Handout images are stored per campaign in `dmmap-campaigns/<campaign>/handouts`. Hide `session` in `ui.sections.hidden` or `session.browser` in `ui.controls.hidden` to hide the Session tab (it is shown regardless while a remote session is active). Hide `tokens` in `ui.sections.hidden` or `tokens.browser` in `ui.controls.hidden` to hide its tab and return to Maps. Individual creation/import/folder/refresh buttons can be hidden separately. Their local API endpoints remain available. Token artwork and folders live in `dmmap-tokens` beside the settings file; token defaults belong to library entries and placed sizes/visibility belong to maps, not this settings file.
+Controls outside the DM controls tabs:
 
-The Tokens **Images**, **Adversaries** and **Import adversary from clipboard** controls can also be hidden independently; their local API controls (`tokens.images`, `tokens.adversaries`, `tokens.adversaries.import`) remain available. Images and adversaries share folders/search and persistent storage, but placed adversaries are independent copies of their library templates, not campaign-specific entries. DM Link edits the host library; both computers need remote compatibility version 9.
+| Id | Hides |
+|---|---|
+| `tokens.browser` | The Tokens tab of the left library sidebar (also hidden by `tokens` in `ui.sections.hidden`); the sidebar returns to Maps. The other `tokens.*` ids hide its individual buttons, including **Images**, **Adversaries** and **Import adversary from clipboard**. |
+| `session.browser` | The DM Link tab (also hidden by `session` in `ui.sections.hidden`). It is shown regardless while a remote session is active. |
+| `online.party` | The Online Play party dock above the library tabs (shown while a campaign is selected). Its actor list can also be collapsed without hiding the **On this map** adversary list. |
+| `online.party.showDisabled` | Only the party list's eye toggle; disabled actors stay excluded by default. |
+| `online.chat` | The DM **Chat** tab at the top of the DM controls rail (shown only while a campaign is hosted). |
+| `online.measure` | The hosting-only **Measure** icon below Chat. |
+| `online.compendium` | The hosting-only compendium (book) icon below Measure, together with Compendium **Customize copy**. |
+| `online.files` | The hosting-only **Handouts** icon below the compendium (the image share browser). |
+| `online.customEffects` | The **Custom effects** tool below Handouts (shown while hosting). The effect editor supports only some presets; see the README. |
+| `online.countdowns` | The hosting-only countdown list in the DM overlay. The browser display and saved campaign data are unaffected. |
+| `online.countdowns.add` | Only the countdown list's Add button. |
+| `online.endScene`, `online.newSession` | The small **End scene** and **New session** buttons left of the hosting-only Fear counter. |
 
-The Map building choices include **Draw door**, **Draw window** and **Room label**. Hiding their buttons does not disable their local API controls (`building.drawDoor`, `building.drawWindow`, `building.roomLabel`) or remove existing doors, windows or labels.
+Notes on these controls:
 
-*Keywords:* hide control, show control, individual controls, candle, screen diagonal, diameter, brush size slider, declutter, sidebar, draw door, draw window, room label
+- Countdowns: the local API control `online.countdowns.add` opens the name and initial-value dialog, and each hosted
+  countdown offers `online.countdowns.<id>.down`, `.up` and `.delete`. They are disabled outside hosting and step by
+  one between 0 and the initial value. Countdown names and values are saved in the campaign's `campaign.json`.
+- **End scene** resets per-scene uses and scene-duration effects; **New session** also resets per-session uses,
+  session-duration effects and session token pools. Each posts a chat announcement.
+- Hidden Measure and Handouts keep their sub-controls in the local API (`online.measure.distance`, `.radius`,
+  `.cone`, `.rect`, `.hint`; `online.files.import`, `.paste`, `.folder`, `.refresh`).
+- Hiding the Map building **Draw door**, **Draw window** and **Room label** buttons does not remove existing doors,
+  windows or labels.
+
+*Keywords:* hide control, show control, individual controls, candle, screen diagonal, diameter, brush size slider, declutter, sidebar, draw door, draw window, room label, chat, measure, compendium, handouts, countdowns, party
 
 ### `ui.recentMaps`
 **Default:** empty · **Values:** full map file paths separated by `|` · **Applies:** managed by the app
 
 The recent maps history, most recent first. The app updates it whenever a map is opened; maps that no longer exist are removed automatically.
-*Keywords:* performance mode, slow computer, laptop, low end, speed, lag, battery
+
+*Keywords:* recent maps, history, last opened
 
 ### `window.dmWidth`
 **Default:** `1500` · **Range:** 400 to 10000 · **Applies:** restart
@@ -1648,25 +1485,20 @@ Weather intensity of maps without saved weather and the value the intensity slid
 - **`particles`** – number of particles at full intensity on a 1920×1080 screen (0 to 10000; mist 0 to 500). The
   actual number scales with the intensity slider and the screen size; performance mode halves it. For **mist** the
   value is the number of large drifting, smoke-textured fog banks and does not depend on intensity or performance
-  mode (intensity changes their opacity). Banks wrap on both axes with edge-crossing copies, maintaining coverage
-  at the screen edges as well as the centre. High-contrast smoke patches and smaller banks retain visible billows
-  instead of blending into a uniform tint. Textures are cached; changing the mist colour rebuilds them.
+  mode (intensity changes their opacity). Banks wrap around the screen edges.
   `0` disables the particles (thunderstorm lightning remains active).
 - **`color`** – particle colour `#RRGGBB`.
 - **`indoors`** – render weather inside enclosed rooms (`true`/`false`). Defaults to `false` for rain, snow and
   thunderstorms, `true` for mist, dust and embers. Room detection uses map walls and portals, not fog or the
   visible wall layer. Open doors/windows do not remove enclosure. Outside-only particles are clipped to room
-  boundaries in both views, including when panning, zooming or using Performance mode. The outdoor clipping
-  representation is cached independently for each view and refreshed when indoor geometry, the camera or
-  canvas dimensions change, rather than rebuilding it for every particle animation frame.
+  boundaries in both views.
   The house-icon **Weather indoors** toggle in the DM Weather tab reads and saves this setting for the selected
   weather type, affecting all maps. It is disabled for None and can be hidden with `ui.controls.hidden = weather.indoors`.
   It remains available via the local API when hidden.
 - **`opacity`** – highest particle opacity (0 to 1). Dust motes twinkle and embers flicker between a fraction of this
-  and the full value. Mist bank opacity is this value times the square root of intensity, so smoke texture is
-  visible at intermediate intensity. A darker fog body fades in with intensity squared and becomes completely
-  opaque at 100%, hiding the map while leaving the billows visible. Nonzero mist opacity controls bank contrast,
-  not this opaque endpoint; `0` disables both the banks and fog body. Text and fog-of-war stay above weather.
+  and the full value. For mist, this value sets the contrast of the
+  banks; a darker fog body fades in with intensity and becomes completely opaque at 100%, hiding the map. Mist
+  opacity `0` disables both the banks and the fog body. Text and fog-of-war stay above weather.
 
 | Key | Default | Key | Default | Key | Default |
 |-----|---------|-----|---------|-----|---------|
@@ -2369,3 +2201,91 @@ section `# ---- Other ----` at the end of the file. Check this section if a sett
 the key is probably misspelled.
 
 *Keywords:* unknown setting, typo, misspelled key, not working, ignored setting
+
+---
+
+## Browser-local preferences (not in the settings file)
+
+These preferences belong to the Online Play browser client and are **not** stored in `dmmt-settings.ini`.
+Unless noted otherwise, each one is kept in that browser's local storage and affects only that player's screen.
+
+**Domain Cards > Loadout > Card/List icons** (default Card) selects the presentation of both Loadout
+and Vault. List rows expand to the full card on click or keyboard activation. This preference is saved
+on the campaign player account (not on the character and not in browser storage) and follows that
+account across sheets, pop-outs and devices. Embedded DM sheets share a separate campaign DM preference.
+Failed saves show an inline error and keep the previous choice.
+**Keywords:** domain cards, loadout, vault, compact list, card view, user preference.
+
+**Settings > Smooth token movement** (`dmmt.smoothTokens`, default on): tokens moved by other players or the DM
+glide between position updates instead of jumping; the map redraws only while a token is gliding. Turn it off on
+slow devices to show positions immediately with fewer redraws. Movement updates arrive equally fast either way.
+
+**Settings > Show movement distance line** (`dmmt.moveLine`, default on): while the player drags their token, a
+dashed line runs from the drag start to the token with the distance in tiles and Daggerheart range; it vanishes
+on release.
+
+**Settings > Show resources on my tokens** (`dmmt.tokenResources`, default off) draws HP, Stress, Armor and Hope
+on the player's own tokens, read from that player's own character sheet.
+
+**Settings > Audio**: *Enable sound* (`dmmt.muted`, default sound on) and the Master, Music and Ambient sliders
+(`dmmt.volume`, `dmmt.musicVolume`, `dmmt.effectsVolume`, default 50%).
+
+**Settings > Performance**, each switch independent: *Show weather* (`dmmt.showWeather`, default on; off hides
+all weather and lightning), *Reduce weather particles* (`dmmt.reduceParticles`, default off; caps particles at
+300), *Lightning flashes* (`dmmt.lightningFlashes`, default on), *Light flicker* (`dmmt.lightFlicker`, default
+on), *Simplified lighting* (`dmmt.simpleLighting`, default off; light-emitting effects lose their soft glow,
+which removes the costly canvas shadow blur) and *Animated effect textures* (`dmmt.animatedTextures`, default
+on; off freezes scrolling and pulsing textures). With nothing animating, the map redraws only when something
+changes.
+
+**Settings > Shortcuts** opens a read-only player keyboard-shortcut reference with contextual restrictions.
+Dismiss it with OK or Escape. It stores no setting.
+
+Chat names are not a setting: the host uses the first enabled actor assigned to the player, or the account
+name when no enabled actor is assigned. The bottom-left overlay shows the account and actor names.
+
+**Keywords:** browser, player settings, local storage, smooth movement, distance line, token resources, volume, mute, weather, particles, flicker, performance, shortcuts.
+
+## Remote-session settings ownership
+
+While B is connected to A through [DM Link](DM_LINK.md), B uses A's settings in memory and does not overwrite
+its own `dmmt-settings.ini`. A change made on B is a request: it takes effect only after A accepts and saves it.
+Conflicting edits on A and failed saves are reported, and the previous value is kept. Connection loss pauses
+settings edits until A's state is restored. Disconnecting restores B's local settings, including edits to B's
+file made while connected.
+
+- **Stay on B:** `import.lastDirectory` and `audio.lastDirectory` (changes made while connected are temporary,
+  neither sent to A nor written to B's file), `ui.chat.secretRoll`, and startup JVM and launcher options. All
+  other application settings, including render options and control visibility, come from A without separate
+  client overrides.
+- **Browse host:** while connected, `library.folder` and `audio.folder` offer **Browse host**, a folder browser
+  for A's directories (folder names only, no file contents, no folders created). Choosing a folder sends a
+  normal settings change to A. B's file stays untouched.
+- **Shared behaviour:** `ping.durationMs` and `laser.trailMs` also govern remote pings and laser pointers
+  (received pings last at most 60 seconds). `handout.recentMax` governs A's recent-handout list and B's recent pane.
+  Player monitor choices come from A's screens.
+- **Not in the settings file:** DM Link adds no keys. Setup values are kept in `remote-session/setup.properties`
+  next to the settings file, the Windows private-LAN permission lives in Windows Firewall, and the remote
+  compatibility version is part of the application, not a setting. While connected, B never starts its local
+  HTTP API with A's API settings.
+
+**Keywords:** DM Link, remote, host, client, LAN, synchronization, Browse host.
+
+## Graphics compatibility at startup
+
+These are launcher options, not entries in `dmmt-settings.ini`.
+
+The application defaults `prism.maxvram` to `1g` before starting JavaFX, preserving any explicit
+JVM override. Windows exports include `java-options=-Dprism.maxvram=1g` in their launcher
+configurations. This is a 1 GiB on-demand texture-pool ceiling, not a reservation or Java heap
+limit; normal rendering remains GPU-accelerated. It is not an INI setting or a live UI control.
+Older exports can use the same line under `[JavaOptions]` in `app\DungeonMasterMapTool.cfg`.
+
+Software rendering is a **launcher option**, not an entry in `dmmt-settings.ini`, because JavaFX
+chooses its graphics pipeline before application settings can be changed in the UI.
+On Windows, close the application and start `DungeonMasterMapTool-Compatibility.exe` to bypass
+Direct3D (`-Dprism.order=sw`). Start the normal EXE again to restore hardware acceleration;
+neither launcher changes the settings file. Compatibility rendering may be slower.
+See the [Windows graphics troubleshooting guide](INSTALLATION.md)
+for configuring an older packaged EXE without a command line.
+
