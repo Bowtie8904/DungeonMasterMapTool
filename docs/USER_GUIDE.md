@@ -22,35 +22,31 @@ In **Tokens**, create a named, colored token, import an image file (PNG, JPEG, G
 
 Use the segmented selector at the top of the Tokens tab to switch between **Images** and **Adversaries**; the active section is highlighted. Images keeps the existing ordinary image-only tokens. Both sections share the same nested folders and search by token or folder name; each shows only its own kind of token. Drag tokens/folders to reorganize them. Deleting a shared folder removes both kinds of library entries inside it. Right-click a token to edit its image/crop, color or default size, rename, duplicate or delete it. Double-click also opens the editor.
 
-**Adversary library:** copy a `daggerheart-companion/adversary` export from Daggerheart Companion, select **Adversaries**, and click **Import clipboard** (or press **Ctrl+V** in the list). The standard token editor lets you customize the imported artwork, crop, name, color, shape, border and size before saving. Imports start red and use the export's artwork when available; adversaries cannot be created from scratch. Imported artwork supports the same formats as the token editor, including JPEG, GIF, BMP, WebP and TIFF, as well as PNG; the first frame is converted to PNG internally while preserving dimensions and transparency. This also applies to direct map clipboard paste; the image server does not need to label the file as PNG. Templates persist in `dmmap-tokens`, independently of any campaign. Drag an adversary onto **any map**, even without Online Play, to place a hidden token with its full statblock and fresh HP/Stress/token tracks. Double-click the placed token to open its combat statblock. Each placement owns an independent copy: changing or deleting a library template does not alter existing adversaries. Existing map clipboard paste and saved adversary tokens still work. In DM Link the list and edits belong to the host; both computers must use a compatible version.
+**Adversary library:** copy a `daggerheart-companion/adversary` export from Daggerheart Companion, select **Adversaries**, and click **Import clipboard** (or press **Ctrl+V** in the list). The standard token editor lets you customize the imported artwork, crop, name, color, shape, border and size before saving. Imports start red and use the export's artwork when available; adversaries cannot be created from scratch. Imported artwork supports the same formats as the token editor (PNG, JPEG, GIF, BMP, WebP and TIFF; only the first frame of an animation is used), also when pasted directly onto the map. Templates persist in `dmmap-tokens`, independently of any campaign. Drag an adversary onto **any map**, even without Online Play, to place a hidden token with its full statblock and fresh HP/Stress/token tracks. Double-click the placed token to open its combat statblock. Each placement owns an independent copy: changing or deleting a library template does not alter existing adversaries. In DM Link the list and edits belong to the host.
 
-Select a placed token and drag the **round rotation handle above it** to rotate freely around its center, without angle snapping. You can also **scroll over the selected token** to rotate smoothly; scrolling elsewhere still zooms the map. Ctrl/Alt wheel retain their existing shortcuts. Rotation is undoable and saved per placed token, including through copy/paste and map export; library edits do not change it. Only the artwork rotates: DM name tags and visibility badges stay upright. Rotation handles never appear in player output.
+Select a placed token and drag the **round rotation handle above it** to rotate freely around its center, without angle snapping. You can also **scroll over the selected token** to rotate smoothly; scrolling elsewhere still zooms the map. Ctrl and Alt + wheel keep their usual functions. Rotation is undoable and saved per placed token, including through copy/paste and map export; library edits do not change it. Only the artwork rotates: DM name tags and visibility badges stay upright. Rotation handles never appear in player output.
 
 Drag a token onto the DM map to place it **hidden from players**. Drag to move with **half-grid snapping**, or hold **Shift** to move freely. Resize with the bottom-right selection handle or the right-click **Resize** action. While dragging the resize handle, a small DM-only label at the token's center shows its current **diameter or square side length in tiles**, not its radius (for example, **2.5 tiles**). The label disappears when resizing ends. The map context menu toggles player visibility and an optional **DM-only name tag** (off by default), or removes the instance. Tokens support Ctrl-click, marquee selection, group movement, arrow nudging, Delete/Backspace, copy/paste and undo/redo like other map elements. Names are never shown to players.
 
-**Token lights:** right-click a placed token and choose **Add light (torch)** to attach a light to that token instance only (it is not part of the library token). The token menu then shows a **Light** submenu with the same options as a map light (Light on, Fog reveal, Range, Brightness, Flicker, Color, Blocked by walls); switch the light off instead of removing it. The light follows the token when it moves or rotates, and is undoable, copied, saved and exported with the token. Because this adds data to the remote protocol, both PCs of a remote session must run a version with the same compatibility version.
+**Token lights:** right-click a placed token and choose **Add light (torch)** to attach a light to that token instance only (it is not part of the library token). The token menu then shows a **Light** submenu with the same options as a map light (Light on, Fog reveal, Range, Brightness, Flicker, Color, Blocked by walls); switch the light off instead of removing it. The light follows the token when it moves or rotates, and is undoable, copied, saved and exported with the token.
 
-**Character torches:** Torch is available in both the Items and Weapons compendiums. Each torch in Loot has a matching carried weapon in Equipment, including on existing characters. Use **Equip** in Loot or Equipment to wield it as a one-handed Secondary, Presence, Melee, physical d4 weapon; normal weapon-burden rules apply. The Loot action becomes **Unequip** while it is active. Its **Light** feature automatically gives all of that character's actor tokens the configured torch light while equipped, following movement and ending on unequip. Change the Torch weapon's `automation.tokenLightSettings` in `dmmap-daggerheart\weapons.json` to adjust its radius (initially 6 tiles), color, brightness, flicker, wall blocking or fog reveal; see [Daggerheart data](DAGGERHEART_DATA.md) for values and reload instructions. This does not replace a manually attached token light. Each Loot quantity unit has its own weapon: deleting or transferring one weapon removes/transfers one torch, and deleting a Loot stack removes its matching weapons.
+**Character torches:** Torch is available in both the Items and Weapons compendiums. Each torch in Loot has a matching carried weapon in Equipment, including on existing characters. Use **Equip** in Loot or Equipment to wield it as a one-handed Secondary, Presence, Melee, physical d4 weapon; normal weapon-burden rules apply. The Loot action becomes **Unequip** while it is active. Its **Light** feature automatically gives all of that character's actor tokens the configured torch light while equipped, following movement and ending on unequip. Change the `tokenLight` step of the Torch weapon (`dmmap-daggerheart/weapons/torch.json`, or **Edit entries** in the DM compendium) to adjust its radius (initially 6 tiles), color, brightness, flicker, wall blocking or fog reveal; see [Daggerheart data](DAGGERHEART_DATA.md) for values and reload instructions. This does not replace a manually attached token light. Each Loot quantity unit has its own weapon: deleting or transferring one weapon removes/transfers one torch, and deleting a Loot stack removes its matching weapons.
 
 **Effects on tokens:** some effects change the character's tokens while they last. Lit items such as the Glowmoss Mushroom or Warding Candle give the token light (when several lights apply, the one that reaches farthest is used). The Growing and Shrinking Potions draw the token at double or half size. A token with the **Hidden** condition (from the Invisibility Potion or Elusive Amulet, or set by the DM on any token, adversaries included) is not shown on the map of any player who doesn't control it; its own players and the DM see it faded, like a token the DM has hidden from players. While the Soulweave Cloak makes a character Incorporeal, its player can move the token through walls and closed doors.
 
-**Character automation:** Class, card, item and effect automation comes from the Daggerheart catalog files. Characters and catalogs from older versions are converted when they load; anything that cannot be converted shows a notice on its sheet row and does not run. See [Online Play](ONLINE_PLAY.md#character-automation-and-older-data).
+**Character automation:** Class, card, item and effect automation comes from the Daggerheart catalog files. Automation in the retired version-1 format does not run; its sheet row shows a notice. See [Online Play](ONLINE_PLAY.md#character-automation-and-older-data).
 
 **DM character-light edits:** right-click a token with an equipped torch and open **Light** to use the same controls as a manually attached light. The submenus show its current radius, brightness, color and flicker values. Edits apply to **every token for that character across maps**, survive restarts and unequip/re-equip, and do not modify the player's inventory or a manually attached light. If both lights exist, **Light** edits the manual light and **Character light** edits the equipped one; **Add additional light (torch)** adds a separate manual light. **Reset character light** removes the character override and restores the equipped weapon's saved light values. These edits and resets support Undo/Redo. Hide the character menu with `online.characterLightControls` in Settings; lights keep working.
 
 Player-visible actor tokens temporarily clear fog within their sight range, blocked by walls and closed doors, even without a torch. Set **Actor token fog sight range** in **Settings > Fog and lighting** (default 40 tiles, range 1–100); larger ranges can slow wall-dense maps. This sight does not create light: dark areas remain dark. The shared player view combines all visible actor tokens' sight; online players use sight from their own controlled actor tokens. Sight alone does not permanently reveal fog or add explored memory.
 
-For large open maps, temporary fog sight reuses unchanged reveals and updates affected fog regions without shortening sight range or adding movement delays.
-
 Token artwork is affected by map lighting and fog. Hidden tokens use the same crossed-out-eye badge as hidden text boxes; DM name tags and badges remain above lighting.
 
-Character-token borders match normal DM token thickness (5.5% of the diameter) in both the preview and saved artwork. Re-save an existing customized character token to apply the updated thickness.
+Character-token borders match normal DM token thickness (5.5% of the diameter) in both the preview and saved artwork.
 
 **Character tokens:** enable **Edit mode** and click the portrait on a character sheet, or use **Customize token** in the player's Actors list. Choose an image or use **Paste image** / **Ctrl+V**, drag to pan, and use the slider or mouse wheel to zoom. Character tokens always have a circular border; choose its color (initially your assigned account color) and size (initially 1 tile, in half-tile increments). **Save token** replaces the sheet portrait and both player/DM actor-list images, and updates the actor's linked map tokens, including when revisiting maps. Position, rotation, conditions and visibility are preserved. Actor tokens are placed with the DM name tag off; when enabled, it follows the character's current name after renames. The source image and crop remain editable. If browser clipboard permissions are unavailable, use Ctrl+V. Disabled actors are read-only for players; the DM can still edit their sheets.
 
-Maps store their own instances and PNG artwork in `assets\tokens`, referenced by relative paths in the project file. For image-only tokens, library image, shape, border, name and color edits update linked maps without changing placed sizes, positions, rotation or visibility; adversary placements instead keep their independent definitions. Deleting a library token permanently removes its library metadata and any PNGs no longer used by another library token; placed tokens remain intact using the map's own copy. Unopened maps retain their last-saved appearance, not necessarily the last library edit. Library changes also clean up obsolete artwork; shared PNGs are kept until no remaining library token uses them. Exported `.dmmpack` files include current linked artwork while the token remains in the library, or the map's saved artwork after deletion; importing on another computer restores them without adding them to its token browser. The token library is stored in `dmmap-tokens` beside the settings file, with PNG originals/crops in `images` and metadata in `tokens.json`; keep the whole folder when backing up the reusable library. Existing Base64 images remain readable and are converted to file references on the next save.
-
-Runtime token metadata keeps file references rather than Base64 artwork. Originals are decoded only while editing; visible crops are loaded on demand into a cache with a **32 MiB pixel-data budget** (JavaFX/GPU overhead is additional). Token artwork uses its own retained canvas below lighting in each view, so moving tokens does not redraw the map background. Temporary, content-addressed artwork snapshots keep active maps, undo and frozen views independent of library deletion or map moves; these snapshots are removed on normal application shutdown. Where supported, snapshots use hard links rather than copying image bytes.
+Maps store their own instances and PNG artwork in `assets\tokens`, referenced by relative paths in the project file. For image-only tokens, library image, shape, border, name and color edits update linked maps without changing placed sizes, positions, rotation or visibility; adversary placements instead keep their independent definitions. Deleting a library token permanently removes its library metadata and any PNGs no longer used by another library token; placed tokens remain intact using the map's own copy. Unopened maps keep their last-saved appearance until opened. Exported `.dmmpack` files include current linked artwork while the token remains in the library, or the map's saved artwork after deletion; importing on another computer restores them without adding them to its token browser. The token library is stored in `dmmap-tokens` beside the settings file, with PNG originals/crops in `images` and metadata in `tokens.json`; keep the whole folder when backing up the reusable library. Token artwork is loaded on demand into a cache of 32 MiB of pixel data, and moving tokens does not redraw the map background. Open maps, undo history and a frozen player view keep their token artwork even if the library entry is deleted meanwhile.
 
 **Settings > DM controls tabs > Tokens** hides the token tab or its individual actions without removing data. The local API exposes `tokens.browser`, `tokens.create`, `tokens.import`, `tokens.paste`, `tokens.folder`, `tokens.refresh`, `tokens.images`, `tokens.adversaries` and `tokens.adversaries.import` through normal control discovery; creation/import actions open the same editor on the DM computer.
 
@@ -76,11 +72,9 @@ The library is the app-managed `dmmap-projects` folder shown as a tree, like a f
 - **Rename** renames the package folder and file on disk. Names cannot be empty, contain `<>:"/\|?*`, be reserved Windows names, or duplicate a name in the same folder.
 - Leaving an unsaved new map asks **Save / Discard / Cancel**.
 
-Thumbnails are refreshed only when their image inputs change, or the thumbnail is missing. Saving fog,
-lights, text or camera edits does not rebuild an unchanged image-only thumbnail. Image-pyramid caches
-survive same-volume package moves and renames; changed image assets or pyramid settings still invalidate
-them. Copies and cross-volume moves may rebuild once. Existing path-based caches migrate when opened
-at their original location; moving a legacy map before that first open may also require one rebuild.
+Thumbnails are rebuilt only when a map's images change or the thumbnail is missing; fog, light, text and camera edits
+do not rebuild them. Moving or renaming a map on the same drive keeps its large-image cache; copies and moves to
+another drive may rebuild it once.
 
 On disk each map is a package: `<folder>/<Map Name>/<Map Name>.dmmap` plus `assets`, `imports` and `thumbnail.png` (hidden in the tree). A multilevel map is a package `<folder>/<Map Name>/<Map Name>.dmlevels` with one ordinary map package per level below `levels/` (also hidden in the tree).
 
@@ -121,12 +115,8 @@ style, stay centred while edited and can be renamed, moved or deleted normally. 
 
 **Batch import**
 
-- Background copying, image preparation and audio preparation share a resource-aware scheduler.
-  In Settings > Storage and caches, **Work mode** (`work.mode`) defaults to `session`, which
-  uses one audio preparation worker; `preparation` allows two for library preparation before play.
-  Memory-intensive image preparation always uses one worker and copying is limited to two.
-  Changing this live setting leaves running jobs intact and adjusts queued work; it is independent
-  of the map's Performance mode toggle.
+- Imports share background work with audio preparation. **Work mode** (`work.mode`, Settings > Storage and caches)
+  chooses between `session` (lighter, for play) and `preparation` (more audio work in parallel before a session).
 - Select several files in the chooser, or use **Import folder…** to import every `.dd2vtt`/`.uvtt` found in a folder and its sub-folders. **Import folder…** re-creates the folder's sub-folder structure in the library (a sub-folder only appears once a suitable map is found in it; empty sub-folders are skipped). A plain multi-file selection always imports flat into the target folder.
 - The location dialog asks only for the target folder. Maps are named after their files; duplicates get a suffix (`Name (2)`).
 - Files in the same folder that look like the **levels of one building** are imported automatically as **one multilevel map** (unless you set `import.autoMergeMultiLevel=false`, see [settings](SETTINGS.md#importautomergemultilevel); then every file becomes its own map), ordered by level number:
@@ -140,7 +130,7 @@ style, stay centred while edited and can be renamed, moved or deleted normally. 
 - Whenever you pick dd2vtt/uvtt files to import (single file, multi-file/folder batch import, or the files chosen for a multilevel map's levels), the app checks each file's name against the **original file name** stored in every map already in the library - never the map's current library name, since maps can be renamed after import. For multilevel maps, every level is checked individually.
 - If any files match, by default (`import.duplicateBehavior = ask`) a dialog lists only those duplicates, each with its own checkbox (all ticked by default). Use **Select all** / **Select none** to toggle every row at once, then choose **Cancel** (abort the whole import), **Don't import duplicates** (skip every listed duplicate), or **Import selected** (import only the ticked ones). Files that are not duplicates are always imported and never shown in the dialog.
 - Set `import.duplicateBehavior` to `always` or `never` (see [settings](SETTINGS.md#importduplicatebehavior)) to always import duplicates, or always skip them, without being asked.
-- Maps saved before this check existed have no stored original file name and are never flagged as duplicates.
+- Maps without a stored original file name are never flagged as duplicates.
 
 **Create a custom map**
 
@@ -167,9 +157,8 @@ Dungeon Alchemist can export every floor of a multi-story building as its own dd
 - The open level is saved before switching; only the open level is kept in memory.
 - Saving remembers the open level; reopening the map returns to it. A map opened for the first time starts on the lowest level.
 
-Neighbouring floors are prefetched at low priority: their overviews and initial-view tiles are prepared
-without opening those levels or changing either camera. Prefetch is bounded, superseded when you switch
-maps/levels, and never changes frozen player output.
+Neighbouring floors are prepared in the background, so switching to them is quick; this never changes the cameras or
+a frozen player view.
 
 **What is per level and what is shared**
 
@@ -204,8 +193,7 @@ Controls are in the *Player view* section.
 
 - **Player window** toggle: opens a borderless fullscreen window on the chosen monitor. Use the **screen selector** to pick the exact monitor.
 - **Independent windows:** minimizing the DM window leaves the player view visible. Neither window is always on top, so you can switch to a browser or another application normally. The player view has its own taskbar entry; closing the DM window still closes both views and exits the app.
-- **Windows taskbar and previews:** Player View uses a separate taskbar group from the DM window, even when taskbar buttons are combined. Windows Peek (hovering over another window's taskbar thumbnail) leaves the player screen visible instead of temporarily fading it out. Both protections apply automatically whenever Player View opens; no Windows settings changes are needed. Other platforms are unchanged. If Windows integration fails, the status bar shows a warning and error output contains the details.
-- **Distinct player icon:** a cyan monitor with an eye identifies Player View in the taskbar and window switcher. The DM window keeps the original application icon. Windows receives explicit native small/large icons and taskbar-group icon metadata, including for launches from Java or the IDE. A multi-resolution `player-view-v1.ico` is generated in `%LOCALAPPDATA%\DungeonMasterMapTool\window-icons` (fallback: `~\.dmmt\window-icons`) and retained for Windows shell use; native icon handles are released when Player View closes.
+- **Windows taskbar:** Player View has its own taskbar group and icon (a cyan monitor with an eye), separate from the DM window even when taskbar buttons are combined, and Windows Peek does not fade the player screen out. No Windows settings are needed. If this Windows integration fails, the status bar shows a warning. The icon file is kept in `%LOCALAPPDATA%\DungeonMasterMapTool\window-icons` (fallback: `~\.dmmt\window-icons`).
 - **1-inch calibration:** enter the physical **screen diagonal** of the player monitor (stored per screen) and the **tile size in inches** (default 1). The zoom is derived automatically so each grid tile measures that size. The **1 in test square** toggle shows a square on the player screen so you can verify it with a ruler.
 - **Show grid** (grid icon on the second row): toggles grid lines over the player map, below lighting, effects and fog. The adjacent **grid opacity** slider sets line opacity from 0-100% (default 8%, `ui.gridOpacity`, shared with the DM background grid). Visibility is off by default and remembered across maps and restarts (`player.showGrid`). Works while frozen without changing DM grid visibility. Grid lines already baked into the map image cannot be hidden.
 - **Freeze:** snapshots the *entire* project (map, fog, lights, effects, camera) for the players. You can switch maps or edit freely while they keep seeing the old state. You can still move the player viewport; on **unfreeze** the player view adopts the current map and the staged rectangle.
@@ -268,7 +256,7 @@ The *Lighting* section controls lights and ambience.
 
 Imported doors and windows, and those drawn with the Map building tools, are interactive objects.
 
-- Each has a round **icon badge** in the DM view (open/closed glyph, green when open and red when closed by default for both doors and windows) above the fog. Door and window colours remain independently configurable; existing settings are preserved.
+- Each has a round **icon badge** in the DM view (open/closed glyph, green when open and red when closed by default for both doors and windows) above the fog. Door and window colours are configured separately.
 - With the Select tool, **click the badge or the door line** to open or close it. Hovering highlights it.
 - State affects line of sight and lighting immediately, is undoable and is saved with the map.
 - With Select, **right-click a badge or line** to change its type to **Door** or **Window**, or choose **Delete** to replace it with an ordinary wall. Type changes preserve position, length and open/closed state; both changes and deletion are undoable.
@@ -290,7 +278,7 @@ Draw areas of effect that both DM and players see (below fog, above map and ligh
 - **Texture** dropdown: Flat colour, Smoke, Fire, Water, Lava, Acid/slime, Ice/frost, Lightning, Arcane runes, Darkness/void, Mist/fog, Blood, Spider web, Holy light, Grease/oil, Sand/dust storm, Wind gusts, Radiation/aura, Poison/toxic gas, Swamp/mud/bog, Rubble/debris, Thorns/brambles, Force/shield, Necrotic/shadow rot, Entropy/portal. Textures are procedurally generated, animated and tinted with the effect colour; picking a texture loads its default colour and opacity, which you can change (orange water looks like lava, green like acid). Arcane uses a compact field of varied angular glyphs that stays legible in small shapes, not a large circular diagram.
 - **Border** toggle outlines a textured shape.
 - **Arcane movement:** the rune field wanders smoothly with irregular changes in direction and speed, rather than scrolling along a fixed path.
-- **Layer** toggle: an effect is either above the tokens (smoke, gas, magic; not affected by light or darkness) or below them on the floor (water, lava, ice, blood, webs, rubble and similar; darkened and lit like the map). Picking a texture sets its default; it can be changed per effect. Maps saved before this option use the texture default. Browser players see the same layering.
+- **Layer** toggle: an effect is either above the tokens (smoke, gas, magic; not affected by light or darkness) or below them on the floor (water, lava, ice, blood, webs, rubble and similar; darkened and lit like the map). Picking a texture sets its default; it can be changed per effect. Effects without a saved layer use the texture default. Browser players see the same layering.
 - **Light emission** (bulb) toggle: the effect glows and lights up dark maps (fire, lava, lightning, arcane, holy light, radiation, portal and force by default). It can be switched on or off for any effect afterwards, whatever the texture default.
 - **Animations** toggle (per map): freezes all textures to a static frame to save performance.
 - **Players see:** hides a shape from the player view (shown dashed and dimmed with a crossed-out eye for the DM). Right-click any shape with Select for a *Visible to players* menu item.
@@ -366,19 +354,13 @@ Closing the handout window stops showing it but keeps the images for reopening d
 
 ## 15. Performance
 
-- The base layer (background, grid, images) is drawn on its own canvas, the light map is cached and only recomputed when needed, and the frame rate drops automatically when nothing moves (see the `render.*` settings).
-- Unchanged ambient lighting, bright-core highlights and fog are retained rather than redrawn just because weather moves. Weather has its own cached layer, updated at the animation rate even while interaction frames run faster; outdoor clipping is reused until the view or indoor geometry changes.
-- The player window hides inactive compositing layers and retains unchanged effects and text during DM-only interaction. Lighting glow, texture animation, pings and the laser still update when needed. Handouts hide the underlying map layers; returning to the map restores them. This reduces redundant full-screen drawing/compositing without lowering player resolution or changing settings.
-- The DM view also retains unchanged effects, text, token labels and visibility badges, walls and portal lines while pointers, tool previews or weather move. Inactive lighting, weather, fog and foreground layers are hidden; the map input canvas remains active. Editing, camera movement and live appearance settings refresh the affected content without changing frame rates or rendering resolution.
-- Ordinary mouse hovering no longer raises the map frame rate. Dragging, painting, panning, laser use and moving tool previews still use Target FPS. Select-mode door/window hover highlights refresh independently without accelerating the player view, and unchanged DM pointer/selection decorations are retained between animation frames.
-- Ambient/light-map rendering caches indoor classification, daylight, lightning exposure and transformed visibility polygons independently in each view. Flickering lights reuse those static inputs; lightning images update only when exposure or color changes. Tiny light maps (under 1,024 raster pixels) use serial processing to avoid worker overhead; larger maps retain parallel rendering on multicore systems.
-- Rain and snow retain their native particle primitives: rendered-frame comparisons found batched rain slower and snow sprites inconsistently faster. Weather caching avoids redundant draws without assuming those alternatives are improvements.
-- Click the **speedometer diagnostics** button in the status bar to view actual/limit FPS, average and worst frame time, heap usage and the slowest render parts (hover for the detailed breakdown). The metrics stay out of the way when the diagnostics popover is closed.
-- Render timings measure **application-thread elapsed time**, not JavaFX render-thread or GPU time. The breakdown includes bright-core, ambient/light-map and remaining player overhead as exclusive, non-overlapping sections. An actual FPS close to the displayed limit can be intentional throttling rather than a hardware bottleneck.
+- The map redraws only what changed, and the frame rate drops automatically when nothing moves (see the `render.*` settings). Ordinary mouse hovering does not raise the frame rate; dragging, painting, panning, the laser and moving tool previews use Target FPS.
+- Moving weather, pointers and tool previews do not force the rest of the map (lighting, fog, effects, text) to redraw, in the DM view or the player window. None of this lowers resolution or changes your settings.
+- Click the **chart diagnostics** button in the status bar to view actual/limit FPS, average and worst frame time, heap usage and the slowest render parts (hover for the detailed breakdown). Timings measure the application thread's elapsed time, not JavaFX render-thread or GPU time. An actual FPS close to the displayed limit can be intentional throttling rather than a hardware bottleneck.
 - **Performance mode** toggle (bottom-left): a temporary override for weaker machines. It lowers light-map resolution, caps each light map at 5,000 pixels (`performance.lightMapMaxPixels`, or the normal budget if lower), disables daytime indoor darkness and daylight through openings, slows texture animation, disables flicker, uses coarser tiles and merges fog cells, without touching your data or other settings. Switching it off restores your configured values. How much it reduces is configurable with the `performance.*` settings (see [settings](SETTINGS.md#performance-mode)).
 - The **Animations** toggle in the Effects section disables texture animation per map.
 
-## Settings and external controls
+## 16. Settings and external controls
 
 See the [settings reference](SETTINGS.md), [local control API](API.md), and [Stream Deck plugin guide](../streamdeck-plugin/README.md).
 
@@ -393,12 +375,14 @@ See the [settings reference](SETTINGS.md), [local control API](API.md), and [Str
 | `Ctrl` + mouse wheel | Zoom the player view (also takes precedence when `Alt` is held) |
 | `Alt` + mouse wheel (map canvas only) | Adjust each selected light's radius by 1 tile, or fog brush / Draw / Line size by 0.1 tiles; ignored during the respective drag/stroke. Other tools do nothing, without zooming |
 | Middle mouse (hold) | Laser pointer |
+| `L` | Turn the laser tool on / off |
 | `P` | Ping tool |
 | `Ctrl+S` | Save |
 | `Page Up` / `Page Down` | One level up / down (multilevel maps) |
 | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
 | `M` | Open / close the audio overlay |
-| `Ctrl+C` / `Ctrl+V` | Copy / paste text box (in the handout window: paste image) |
+| `G` | Open / close the party list (while it is shown) |
+| `Ctrl+C` / `Ctrl+V` | Copy / paste the selected tokens, lights, effects and text boxes (in the handout window: paste image) |
 | `Delete` / `Backspace` | Delete selected layer, light, text box or effect |
 | `Ctrl+click` | Add or remove an item from the selection |
 | Arrow keys (focused map canvas only) | Nudge selected movable objects by 0.1 grid tile in the displayed direction, ignoring mouse snapping |
@@ -413,225 +397,148 @@ Arrow-key nudges move lights, effects, text boxes and unlocked image layers toge
 
 ## 18. Ambient audio
 
-The tool plays background music and layered sound effects at the table, without leaving the map. Audio is
-deliberately **not** part of the DM controls sidebar: a small transport group sits at the **bottom right of the
-status bar** (previous, play/pause, next, an **Audio** button and a **Library** button), and the Audio button - or
-the `M` key - opens the
-audio overlay on top of the map. The Library button opens the audio library window straight away, without going
-through the overlay. It is optional: switch `audio.enabled` off in the settings and the status bar
-group, the overlay and everything audio-related stay unloaded.
+The tool plays background music and layered sound effects at the table without leaving the map. Audio is not part
+of the DM controls sidebar: a small transport group sits at the **bottom right of the status bar** (previous,
+play/pause, next, an **Audio** button and a **Library** button). **Audio** or the `M` key opens the audio overlay on
+top of the map; **Library** opens the audio library window directly. Audio is optional: with `audio.enabled` off,
+the status-bar group, the overlay and everything audio-related stay unloaded.
 
-The **current music track name** appears immediately to the left of the transport buttons in a fixed-width
-180-pixel display. Long names scroll automatically, pausing briefly at each end before repeating; short names
-stay still. Hover to see the full name. The name remains visible while paused and clears when music is stopped.
-
-**The library.** The library button in the overlay opens the audio library window. Import `.mp3` and
-`.wav` files, either file by file or a whole folder; every import is copied into the library folder
-(`audio.folder`, `dmmap-audio` next to the settings file by default), so moving or deleting the original does not
-break anything. Tracks can be renamed, deleted and moved freely. Once copying finishes, a recording appears
-with its preparation state; you can rename, categorise and style it while analysis continues. It cannot play,
-enter a playlist, open a preview, or be cut/edited for loudness until preparation succeeds.
-
-The library's multi-row import panel shows ready, active, waiting, failed and cancelled counts, with a
-separate progress row for each active file. Percentages describe its current step (copying, loudness/waveform
-analysis or playback preparation), not the entire import. The table's **Preparation** column also shows
-a progress bar beside each importing track; waiting tracks use an indeterminate bar, and ready, failed
-or cancelled tracks show just their status. Preparation is the first column and hides automatically
-when all tracks in the current category/search results are ready; it reappears for pending, failed or
-cancelled tracks. **Cancel unfinished imports** stops outstanding
-work without removing ready tracks; **Retry failed / cancelled** retries either kind. Buttons wrap onto
-another row in narrow windows rather than truncating their labels. A track's context menu offers
-**Prepare next** and **Retry preparation**.
-Closing the library window leaves the queue running; reopen it through the status-bar **Library** button
-to inspect progress. App shutdown stops the queue, and interrupted pending preparations resume on the next
-launch. Failures remain visible and retryable rather than being treated as playable recordings.
-
-**Consistent loudness.** Every new import and newly cut clip is analyzed in the background and automatically
-matched toward **-23 LUFS** (perceived loudness), rather than matching only its loudest peak. The adjustment is
-fixed throughout playback: dynamics stay intact, without volume pumping. Boost is limited to **+24 dB** and a
-**-1 dBFS sample-peak ceiling**, so a very dynamic recording may remain quieter than the target; silence is not
-amplified. This is per-file matching, not a limiter for the combined mix of many simultaneous effects.
-
-Loudness analysis now collects peak and gated block statistics in one decode, with bounded-memory
-temporary storage. The same decode creates the existing waveform and timbre-fingerprint cache used by
-the clip editor. A boosted playback copy may require a separate preparation pass; original files and
-the loudness/peak-safety rules remain unchanged.
-
-Select a single file in the audio library and use the **Loudness** toolbar button or right-click **Loudness...**.
-The dialog shows its measured loudness, automatic recommendation and saved gain. Choose a gain in decibels and
-press **Apply override** to save your own baseline (negative = quieter, positive = louder), or **Use automatic**
-to restore the recommendation. Overrides replace the automatic gain, rather than adding to it. Manual gains
-allow **-60 to +24 dB**, even when a file has occasional loud peaks that block automatic boosting.
-Above the peak-safe headroom, a linked-channel, lookahead **peak limiter** keeps sample peaks below -1 dBFS
-instead of clipping them. This raises the quieter parts while controlling loud peaks; strong boosts can reduce
-dynamics. Resetting to automatic restores the uncompressed, peak-safe version.
-Preparing a boosted playback copy runs in the background with a progress indicator. Once ready, running music,
-effects and waveform previews switch copies at their current positions, preserving pause/fade/loop state.
-The master/music/effects sliders still control the overall mix.
-The **Gain** column distinguishes automatic and manual levels, and **Preview** opens the waveform player.
-Existing library files keep their previous levels until you choose **Analyze file** or apply a manual override.
-Playing instances automatically switch to the prepared copy when it is ready.
-
-Original imported files stay unchanged and are still used for lossless cutting. When boosting requires it, the
-library also stores a prepared PCM WAV playback copy, which uses extra disk space (including for MP3 imports).
-Prepared `*.playback.wav` and `*.peak-safe.wav` copies live in `dmmap-audio/files/playback/`, while
-`*.limited.wav` copies live in `dmmap-audio/files/limited/` (under your configured audio folder).
-For an existing library, move these copies into their respective subfolders yourself, keeping their file names;
-no edits to `library.json` are needed. Original imported and cut files stay directly in `files/`.
-Limiter copies are rendered from the original for the requested gain, not by repeatedly processing earlier boosts.
-Both the original library copy and prepared playback copy are removed when the entry is deleted. Per-file gains
-are saved in `library.json`, not in global settings or map projects.
-
-**Folders become categories.** A folder import also walks all subfolders, and every music file found in a subfolder
-lands in a category named after its direct parent folder - so a tree like `Music/Combat`, `Music/Tavern`,
-`Music/Travel` imports into three ready-made categories in one go. Nested deeper (`Music/Fantasy/Boss/track.mp3`)
-only the direct parent (`Boss`) counts. Existing categories are matched without regard to case ("combat" finds
-"Combat"), new ones are created with the folder's exact spelling. Files lying directly in the picked folder keep
-the category that is selected in the window, and when you import into the sound effects view the folder names are
-ignored.
-
-**Checked by content.** Files are checked by content, not by
-extension: a file that is named `.mp3` but does not actually contain MP3 audio - a damaged download, or a file taken
-out of the internal (encrypted) library folder of another audio tool - is rejected with an explanation instead of
-being imported as an unplayable two-second track. Always import the original audio files, not another
-application's library folder.
-
-**Music categories and sound effects.** Audio is either **music**, sorted into categories such as *Adventure*,
-*Combat* or *Tavern*, or a **sound effect** such as wind, rain, birds or waves. The library window keeps the two
-apart: the **Music categories** list fills the left side, the single **Sound effects** entry sits below it under its
-own heading. Create, rename and delete categories, give each one a colour and an icon, and **drag tracks between
-categories - and onto or off the Sound effects entry**, which turns them into sound effects or back into music of
-the category you drop them on. Sound effects get their own colour and icon too. Colour and icon are both in the
-right-click menu (**Choose colour...**, **Choose icon...**); the icon picker searches the **complete Material Design
-icon set** plus custom illustrated mountain and cave icons, so typing `mountain` or `cave` finds those landmarks
-and `tree` lists every tree icon. The suggested icons favour wilderness and nature - forests, terrain, volcanoes,
-trees, leaves, mushrooms, waterfalls, wildlife, water and weather - rather than mostly urban/modern themes.
-Deleting a category keeps its files and moves them to *Uncategorised*. Changing a music track into a sound effect
-(and back) is a right click away.
-
-**Looping or play once.** Sound effects loop by default. In the library, right-click one or more sound effects
-and uncheck **Looping** to make them momentary trigger buttons: they never stay selected in the overlay or API.
-Every click or API call starts a fresh play, so multiple plays of the same sound can overlap. Instances finish
-independently and share the effects pause/stop, volumes, mute and simultaneous-play limit.
-Momentary effects have no fade-in or fade-out: their attack plays at the configured volume immediately,
-and stop or limit eviction cuts them off immediately. The effect fade setting only applies to loops.
-Checking **Looping** restores seamless repetition. Looping effects show a small repeat icon beside their name
-in the library. This preference is saved per effect, not per map, and
-applies to effects started from the overlay or local API. Changing it while an effect is active keeps its
-current playback position. Disabling looping clears its selection and lets the current play finish once;
-enabling looping applies to future triggers, not one-shots already playing.
-
-**Hiding entries from the overlay.** Right-click a category or a sound effect and choose **Hide in overlay** to keep
-it out of the audio overlay without deleting anything - useful for a *Christmas* category you only need once a year.
-Hidden entries are **greyed out** in the library window, still play, and keep their API endpoint; **Show in overlay**
-brings them back. *Uncategorised* is hidden this way by default, and a category that contains no music at all is
-left out of the overlay until it has a track.
-
-**Cutting long recordings.** Select a long file and choose **Cut clips** to open the waveform window. It shows the
-whole recording, so the gaps between the songs are easy to spot; click anywhere to listen from there, `Space` plays
-and pauses, the mouse wheel pans and `Ctrl` + wheel zooms. Playback always starts at the playhead, so clicking into
-the waveform and pressing play auditions that spot and not the beginning of the file, and the transport button shows
-a pause icon while the preview runs. Playback repeats what you see: with **Loop** switched on
-(the default) the selected range repeats endlessly, and when nothing is selected the visible part of the waveform
-does - so zooming into a song is all it takes to listen to it again and again. Loops also restart at the end of the
-file, including selections that reach that boundary; switching Loop off stops playback at the selection or file end.
-Editor loops use the same preloaded, equal-power crossfade as sound effects
-(`audio.effectLoopCrossfadeSeconds`, default 0.5 seconds, limited to half the loop range).
-This lets you audition a smooth rain/ambience seam without changing the samples written by **Create clip**.
-Drag across the waveform to select a
-song, fine-tune the
-start and end in the time fields, and **Create clip** writes exactly that range into the library as a standalone
-audio file. **Detect** finds the songs automatically by looking for the gaps between them. It is built to work
-without tuning: it measures the perceived loudness (RMS) of every 50 ms frame, derives the silence threshold from
-the file itself (26 dB below that recording's own music level, so a quiet ambience mix and a loud battle mix both
-split correctly), retries with a higher threshold if the file does not split, and merges gaps that are broken apart
-by a single click. A candidate gap only becomes a song border when it is at least 18 dB quieter than the music
-around it, which keeps a quiet passage inside one long ambient piece from being chopped into fragments. Playlists
-that cut from one song to the next with a fade of only a few hundred milliseconds are caught too: a gap that short
-counts when the music runs uninterrupted for at least a minute either side of it, which distinguishes it from the
-dense clusters of short rests inside percussive battle music. The status
-line reports the threshold that was used. All of it is tunable with the `audio.cut.*` settings, and
-`audio.cut.autoThreshold = false` goes back to the fixed `audio.cut.silenceDb` level.
-Many hour-long ambience uploads crossfade their songs into each other and contain no silence at all, so **Detect**
-additionally looks for **changes of character**: it fingerprints the sound of every second of the file and marks the
-points where two internally similar stretches meet that do not resemble each other. That splits a recording with no
-gaps whatsoever. If the upload turns out to be one piece looped over and over, the repeats are recognised and
-proposed only once instead of as a dozen identical clips. Use `audio.cut.changeSensitivity` to get more or fewer
-songs, `audio.cut.changeWindowSeconds` for the scale it works on, and `audio.cut.detectChanges = false` to switch it
-off and rely on silence alone.
-A recording that is simply **one piece looped** for an hour defeats that too, because every border in it is equally
-strong and so none of them stands out. Those are found separately, by reading the loop length off the file's own
-self-similarity, and only one pass of the piece is proposed, starting at the beginning of the looped stretch so the
-clip is not cut out of the middle of a repetition. A 61-minute upload that used to come out as a single unusable clip
-now yields the 1:45 song it loops 35 times, and a three-hour upload of one 2:38 piece yields that piece instead of 139
-fragments of it. Turn it off with `audio.cut.detectLoops = false`.
-In **Detected tracks**, Ctrl-click selects multiple songs and Shift-click selects a range. Every selected track is
-highlighted in the waveform, so you can see exactly what the batch actions will touch.
-**Merge selected** replaces them with one track spanning the earliest start to the latest end, including the gaps
-between them. **Delete selected** (or `Delete`/`Backspace` with the list focused) removes proposals and their waveform
-markers without changing the source audio. **Create selected**, beside **Create all**, exports only the selected
-tracks; **Create all** exports every remaining proposal, never restoring deleted ones.
-To move a detected track's start or end, **drag its border in the waveform**: select that one track (or drag a range
-by hand), move the mouse onto one of the two bright borders of the highlighted range - the cursor turns into a resize
-arrow - and drag. The list entry and the exported clip follow the drag immediately; the other border and all other
-proposals stay where they are. Hold `Shift` while pressing to start a new selection on top of a border instead, and
-use `audio.cut.edgeGrabPixels` if you want a larger or smaller grab area. The **From/to** fields (including
-milliseconds) plus **Update bounds** still do the same thing by typing.
-**Clip name** supplies the base for batch exports: for example, `Forest` produces `Forest 01`, `Forest 02`, etc.,
-using each track's position in the list. If that base already has numbered tracks anywhere in the library,
-numbering continues after the highest existing number (case-insensitive): after `Combat 12`, the next file starts
-at `Combat 13`. Gaps are not reused. Selecting tracks and finishing exports keep your entered name.
-**Create clip** uses the entered name without adding a number; a blank batch base falls back to the source name.
-Cutting is lossless: MP3
-clips are copied frame by frame, WAV clips sample by sample, so nothing is re-encoded. Writing clips also happens in
-the background: the progress bar and status line at the top of the window report "Creating clip 3 of 17" and finish
-with the number of clips added to the library.
-
-**Playing.** Press `M` or the **Audio** button in the status bar (close it the same way, with `Escape`, or with a
-click on the dimmed background). The overlay shows two rings: music categories on the left, sound effects on the
-right. Each entry is a small round button showing only its icon **in its own colour** - the name is in the tooltip -
-and every active button lights up with the same accent ring and glow, so what is running is obvious at a glance.
-Categories that are hidden or hold no music are left out of the rings.
-To start at a particular song, right-click a music file in the library and choose **Play**. This starts its
-category at that song, then continues with the usual playlist order (or shuffle); waveform preview is unchanged.
-Click a category to play it - its tracks run one after another, shuffled by default (`audio.shuffle`), crossfading
-into each other - and click it again to stop. Music transitions use the same preloaded second voice and
-equal-power overlap as sound effects, with their own setting `audio.musicCrossfadeSeconds` (default 4 seconds, 0 = hard
-cut): the upcoming song is preloaded shortly before the current one ends, so songs following each other, a
-single-song category repeating itself and **Loop current song** all blend smoothly without a loudness dip. The centre of the left ring holds previous,
-play/pause, next and stop plus the **name of the running category**, the current track and its time. On the right,
-switch on any number of sound effects (up to `audio.maxEffects`, 32 by default); they loop seamlessly and fade in
-and out (`audio.effectFadeSeconds`). Repetitions preload the next play and overlap with an equal-power crossfade
-(`audio.effectLoopCrossfadeSeconds`, default 0.5 seconds), masking small restart gaps in rain, wind and other
-ambience. The overlap is limited to half the clip length; set it to 0 for no overlap.
-Active effects and music crossfades update their blends at 30 Hz (`audio.effectLoopUpdateFps`) without increasing map rendering or
-now-playing readout updates.
-The matching pause and stop buttons in the centre of that ring control all
-of them at once while listing what is running. Effects play/pause uses the same neutral styling as music play/pause,
-without a yellow highlight when paused. Below the rings sit the master, music and effect volumes and the
-speaker button, which fades everything out and back in. Crowded libraries simply grow onto further circles, and the
-overlay only updates while it is open.
-
-The **Loop current song** toggle beside the music transport highlights with an accent background and glow when
-on, and repeats the current song at its end (crossfading into its own beginning) instead of
-automatically advancing to another song. Previous/next and choosing another category or file
-still work, and the newly selected song then loops. Looping defaults to **off** on every application start;
-it is not saved in settings or projects. The API exposes it as `audio.musicLoop`, alongside an
-`audio.track.<id>` play endpoint for every music file.
-
-The play/pause button in the **status bar** is the quick version of all of this: it pauses and resumes the music
-*and* every running sound effect together, next to previous/next, the Audio button and the Library button that
-opens the audio library window directly.
-Play/pause only resumes currently selected music and sound effects. It never reselects a category or effect
-you stopped; with nothing selected, it does nothing. The music-only play/pause button follows the same rule.
+The **current music track name** appears to the left of the transport buttons. Long names scroll, pausing briefly
+at each end; hover to see the full name. The name stays visible while paused and clears when music is stopped.
 
 Audio playback is independent of maps: switching maps never changes the running music or sound effects.
 
-Playback controls are also reachable from the [local control API](API.md#audio-controls) - including **one endpoint per
-category, music file and sound effect**, addressed by the entry's library id
-(`/api/controls/audio/category/<id>`, `/api/controls/audio/track/<id>`, `/api/controls/audio/effect/<id>`), so renaming never breaks a configured
-button and a stream deck can switch the whole ambience with one press. `GET /api/controls` lists every endpoint
-with its current name.
+### The library
+
+Open the library window with the status-bar **Library** button or the library button in the overlay.
+
+- **Import** `.mp3` and `.wav` files, one by one or a whole folder. Every import is copied into the library folder
+  (`audio.folder`, `dmmap-audio` next to the settings file by default), so moving or deleting the original breaks
+  nothing. Tracks can be renamed, deleted and moved freely.
+- **Folders become categories.** A folder import walks all subfolders, and each music file lands in a category named
+  after its direct parent folder: `Music/Combat`, `Music/Tavern` and `Music/Travel` become three categories, and
+  `Music/Fantasy/Boss/track.mp3` goes to `Boss`. Existing categories match regardless of case; new ones use the
+  folder's spelling. Files directly in the picked folder get the category selected in the window, and imports into
+  the sound effects view ignore folder names.
+- **Checked by content.** A file named `.mp3` that does not contain MP3 audio (a damaged download, or a file from
+  another audio tool's encrypted library folder) is rejected with an explanation. Always import the original audio
+  files.
+- **Preparation.** After copying, each track is analyzed in the background. You can rename, categorise and style it
+  meanwhile, but it cannot play, join a playlist, open a preview or be cut or loudness-edited until preparation
+  succeeds. The import panel shows ready, active, waiting, failed and cancelled counts and a progress row for each
+  active file (the percentage covers its current step). The **Preparation** column shows each track's progress or
+  status and hides when every track in view is ready. **Cancel unfinished imports** stops outstanding work without
+  removing ready tracks; **Retry failed / cancelled** retries both. A track's context menu offers **Prepare next** and
+  **Retry preparation**. Closing the window leaves the queue running; quitting the app stops it, and unfinished
+  preparations resume on the next launch. Failed tracks stay visible and retryable.
+
+**Music categories and sound effects.** Audio is either **music**, sorted into categories such as *Adventure*,
+*Combat* or *Tavern*, or a **sound effect** such as wind, rain or birds. The **Music categories** list fills the left
+of the window, with the single **Sound effects** entry below it. Create, rename and delete categories, and **drag
+tracks between categories, onto the Sound effects entry or off it** to turn them into sound effects or back into
+music; a right-click switches a single track too. Deleting a category moves its files to *Uncategorised*. Categories
+and sound effects each get a colour and an icon (**Choose colour...**, **Choose icon...** in the right-click menu).
+The icon picker searches the complete Material Design icon set plus illustrated mountain and cave icons, and its
+suggestions favour wilderness and nature.
+
+**Looping or play once.** Sound effects loop by default; a small repeat icon marks them. Right-click one or more
+effects and uncheck **Looping** to make them momentary trigger buttons: every click or API call starts a fresh play
+(plays can overlap), they never stay selected, and they start and stop without fades (the effect fade setting only
+applies to loops). They share the effects pause/stop, volumes, mute and simultaneous-play limit. The choice is saved
+per effect, not per map. Changing it while an effect plays keeps its position: turning looping off lets the current
+play finish once, and turning it on applies to future triggers.
+
+**Hiding entries from the overlay.** Right-click a category or sound effect and choose **Hide in overlay** to keep it
+out of the overlay without deleting it, for example a *Christmas* category you need once a year. Hidden entries are
+greyed out in the library, still play and keep their API endpoint; **Show in overlay** brings them back.
+*Uncategorised* is hidden by default, and a category without music stays out of the overlay until it has a track.
+
+### Consistent loudness
+
+Every import and every new clip is matched toward **-23 LUFS** (perceived loudness) with one fixed gain, so
+dynamics stay intact without volume pumping. Automatic boost is limited to **+24 dB** and a **-1 dBFS** sample-peak
+ceiling, so a very dynamic recording may stay quieter than the target; silence is not amplified. This matches each
+file; it does not limit the combined mix of many effects. A track without a loudness analysis keeps its level until
+you choose **Analyze file** or apply a manual override.
+
+To set a track's level yourself, select it and use the **Loudness** toolbar button or right-click **Loudness...**. The
+dialog shows the measured loudness, the automatic recommendation and the saved gain. **Apply override** saves your
+gain (-60 to +24 dB) in place of the automatic one; **Use automatic** restores the recommendation. Above the
+peak-safe headroom, a **peak limiter** keeps peaks below -1 dBFS instead of clipping, which can reduce dynamics on
+strong boosts; returning to automatic restores the unlimited version. The **Gain** column shows whether a level is
+automatic or manual, and **Preview** opens the waveform player. The master, music and effects sliders still control
+the overall mix.
+
+A boost may need a prepared playback copy. It is made in the background with a progress indicator, and playing
+music, effects and previews switch to it at their current position. Originals stay unchanged and are used for
+lossless cutting. Prepared copies are PCM WAV files that use extra disk space (also for MP3 imports):
+`*.playback.wav` and `*.peak-safe.wav` in `files/playback/`, `*.limited.wav` in `files/limited/` under the audio
+folder, while originals and cut clips sit directly in `files/`. Deleting an entry removes its original and prepared
+copies. Per-file gains are saved in `library.json`, not in settings or maps.
+
+### Cutting long recordings
+
+Select a long file and choose **Cut clips** to open the waveform window.
+
+- **Listening.** Click anywhere to play from there; `Space` plays and pauses, the mouse wheel pans and `Ctrl` + wheel
+  zooms. Playback starts at the playhead. With **Loop** on (the default), the selection repeats, or the visible part
+  of the waveform when nothing is selected, also across the end of the file; with Loop off, playback stops at the
+  selection or file end. Loops use the effects crossfade (`audio.effectLoopCrossfadeSeconds`) so you can audition a
+  smooth ambience seam; the clips written are unchanged.
+- **Manual clips.** Drag across the waveform to select a song, fine-tune start and end in the time fields, and
+  **Create clip** writes exactly that range to the library as a new file, named as entered.
+- **Detect** proposes songs without tuning. It looks for quiet gaps measured against the recording's own loudness,
+  so quiet and loud mixes both split, and it also catches songs joined by very short fades. In recordings without
+  silence it finds **changes of character** between stretches, and a recording that loops one piece is proposed only
+  once, from the start of the loop. The status line reports the threshold used. Adjust it with the `audio.cut.*`
+  settings: `audio.cut.autoThreshold = false` uses the fixed `audio.cut.silenceDb`, `audio.cut.changeSensitivity`
+  and `audio.cut.changeWindowSeconds` tune change detection, and `audio.cut.detectChanges = false` and
+  `audio.cut.detectLoops = false` turn those parts off.
+- **Detected tracks.** Ctrl-click and Shift-click select several; selected tracks are highlighted in the waveform.
+  **Merge selected** joins them into one track from the earliest start to the latest end. **Delete selected** (or
+  `Delete`/`Backspace` in the list) removes proposals without touching the audio. **Create selected** exports the
+  selection, **Create all** every remaining proposal.
+- **Adjusting borders.** Select one track and drag either bright border of its range in the waveform (the cursor
+  becomes a resize arrow); only that border moves. Hold `Shift` while pressing to start a new selection instead.
+  `audio.cut.edgeGrabPixels` sets the grab area. The **From/to** fields (with milliseconds) and **Update bounds** do
+  the same by typing.
+- **Names.** **Clip name** is the base for batch exports: `Forest` produces `Forest 01`, `Forest 02` and so on. If the
+  library already has numbered tracks with that base, numbering continues after the highest one (after `Combat 12`
+  comes `Combat 13`). A blank base uses the source name.
+
+Cutting is lossless (MP3 frame by frame, WAV sample by sample) and runs in the background; the progress bar reports
+"Creating clip 3 of 17" and finishes with the number of clips added.
+
+### Playing
+
+Press `M` or the **Audio** button to open the overlay; close it the same way, with `Escape`, or by clicking the dimmed
+background. Music categories form a ring on the left and sound effects on the right. Each entry is a round button with
+its icon in its own colour (the name is in the tooltip), and active buttons glow. Hidden and empty categories are left
+out; crowded libraries grow onto further circles.
+
+- **Music.** Click a category to play it and again to stop. Its tracks play shuffled by default (`audio.shuffle`) and
+  crossfade into each other (`audio.musicCrossfadeSeconds`, default 4 seconds, 0 = hard cut). To start at a particular
+  song, right-click it in the library and choose **Play**. The centre of the left ring holds previous, play/pause,
+  next and stop, plus the running category, the current track and its time.
+- **Loop current song** (beside the music transport) repeats the current song, crossfading into its own beginning,
+  instead of advancing. Previous/next and choosing another category or song still work, and the new song then loops.
+  It is off at every start and not saved.
+- **Sound effects.** Switch on any number, up to `audio.maxEffects` (default 32). Looping effects fade in and out
+  (`audio.effectFadeSeconds`) and overlap their repetitions with a crossfade (`audio.effectLoopCrossfadeSeconds`,
+  default 0.5 seconds, at most half the clip, 0 = none) that hides restart gaps in rain and wind. Blends update
+  `audio.effectLoopUpdateFps` times per second (default 30). The pause and stop buttons in the centre of the right
+  ring control all effects and list what is running.
+- **Volumes.** Below the rings sit the master, music and effect volumes and the speaker button, which fades everything
+  out and back in.
+
+The status-bar play/pause pauses and resumes the music and every running effect together. Like the music play/pause
+in the overlay, it only resumes what is selected: it never reselects a stopped category or effect, and with nothing
+selected it does nothing.
+
+Playback is also reachable from the [local control API](API.md#audio-controls), with **one endpoint per category,
+music file and sound effect** addressed by library id (`/api/controls/audio/category/<id>`,
+`/api/controls/audio/track/<id>`, `/api/controls/audio/effect/<id>`), so renaming never breaks a configured button.
+`audio.musicLoop` toggles Loop current song. `GET /api/controls` lists every endpoint with its current name.
 
 ---
 

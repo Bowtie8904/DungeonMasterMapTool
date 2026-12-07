@@ -2,21 +2,91 @@
 
 This is a short reference to durable project structure and cross-cutting contracts, not a feature backlog or change log. For current behavior, prefer the implementation, tests and the focused documentation linked from the root README.
 
+New to the code? Start with the [developer overview](OVERVIEW.md): it shows how the parts talk, traces a roll and an automation run end to end, and has a [glossary](OVERVIEW.md#glossary) of the terms used here.
+
 ## Project structure
+
+The repository holds two programs that ship together: the JavaFX desktop application (Java) and the browser client for
+Online Play (TypeScript), which the desktop application serves. The Java code is split into packages that form layers:
+each package may use the packages below it, never those above, so the data model and rendering can be tested and reused
+without the editor, Online Play or DM Link. The Daggerheart catalogs are plain JSON files beside the code, not resources
+compiled into it, so the DM can edit them.
+
+```mermaid
+flowchart TB
+  root["dmmt: DungeonMasterMapToolLauncher"]
+  app["dmmt.app"]
+  ui["dmmt.ui"]
+  api["dmmt.api: local control API"]
+  remote["dmmt.remote: DM Link"]
+  online["dmmt.online"]
+  oauto["dmmt.online.automation"]
+  otext["dmmt.online.text"]
+  oproto["dmmt.online.protocol"]
+  audio["dmmt.audio"]
+  subgraph cycle ["frozen package cycle"]
+    service["dmmt.service"]
+    lighting["dmmt.lighting"]
+    render["dmmt.render"]
+  end
+  handout["dmmt.handout"]
+  fx["dmmt.fx"]
+  model["dmmt.model"]
+  log["dmmt.log"]
+  root --> app
+  app --> ui
+  ui --> api
+  ui --> remote
+  remote --> online
+  online --> oauto
+  online --> otext
+  online --> oproto
+  oauto --> otext
+  online --> audio
+  audio --> cycle
+  cycle --> handout
+  cycle --> fx
+  api --> fx
+  api --> model
+  api --> log
+  fx --> model
+  fx --> log
+  handout --> log
+```
+
+An arrow means "may depend on"; a package may also use anything further down its chain, never anything above it. The
+diagram follows the order in the list below. `ArchitectureTest` enforces these rules of it:
+
+- the top-level packages under `dmmt` have no new cycles (the `service`, `lighting` and `render` cycle is recorded in
+  `src/test/resources/archunit_store`), and the packages under `dmmt.online` have none at all;
+- only `dmmt.app` and `dmmt.ui` depend on `dmmt.ui`;
+- `dmmt.model` depends on no other application package; `dmmt.log` depends only on the JDK; `dmmt.handout` only on
+  `dmmt.log`; `dmmt.fx` only on `dmmt.model` and `dmmt.log`; `dmmt.api` only on `dmmt.fx`, `dmmt.model` and `dmmt.log`;
+- the core packages (`model`, `log`, `fx`, `handout`, `service`, `lighting`, `render`) and `dmmt.audio` depend on neither
+  `dmmt.online` nor `dmmt.remote`, and the core packages do not depend on `dmmt.audio`;
+- `dmmt.online` does not depend on `dmmt.remote`;
+- `dmmt.online.automation` and `dmmt.online.text` do not depend on the classes of `dmmt.online` itself;
+- `dmmt.model`, `dmmt.service`, `dmmt.lighting`, `dmmt.log`, `dmmt.online.automation` and `dmmt.online.text` do not use JavaFX.
 
 - `src/main/java/dmmt` contains the JavaFX desktop application. Packages separate models, services, rendering, lighting, audio, local API, Online Play and DM Link. From the bottom up (`ArchitectureTest` checks the direction):
   - `dmmt.log`; `dmmt.model`: the map data, `Tuning` (every configurable value with its settings key and default, which the data's defaults read), `MapTags` (the normal form of map tags), `TokenConditionIcons` (the bundled condition icons), `PolygonRaster`;
   - `dmmt.fx`: JavaFX building blocks shared by `render`, `api` and `ui`: `Icons` (icons, icon buttons, tooltips, cursors), the control texts `ControlTooltips` and `ControlNames`, and `RemoteImages` (bounded image decoding);
   - `dmmt.handout`: the handout board's data, `HandoutSnapshot` and the `RecentHandouts` store;
-  - `dmmt.service`, `dmmt.lighting`, `dmmt.render`: still in one frozen package cycle (`AppSettings` writes and applies the texture defaults of `render.OverlayTextures`; `IndoorLighting` reads `render.PerformanceMode`). `render.TokenResources` is the HUD values a token shows, which Online Play's `ActorTokenResources` implements;
+  - `dmmt.service`, `dmmt.lighting`, `dmmt.render`: one package cycle, frozen in the ArchUnit store (`AppSettings` writes and applies the texture defaults of `render.OverlayTextures`; `IndoorLighting` reads `render.PerformanceMode`). `render.TokenResources` is the HUD values a token shows, which Online Play's `ActorTokenResources` implements;
   - `dmmt.audio`, then `dmmt.online` (with `online.automation`, `online.text` and `online.protocol`), then `dmmt.remote` (DM Link), which takes the host's audio controls as `RemoteAudio.Controls`;
   - `dmmt.api` (the local control API), which depends only on `fx`, `model` and `log`; the DM window is its `DmControlApi.Host` (`ControlVisibility`: the registered controls and their key images);
   - `dmmt.ui`, then `dmmt.app`; the root package `dmmt` holds only `DungeonMasterMapToolLauncher`, the main class.
 - `web/src` contains the TypeScript browser client for Online Play. It is built into the resources served by the desktop host; see "Browser client" below.
-- `dmmap-daggerheart/<category>/` contains the editable Daggerheart catalogs, one JSON file per entry plus `_category.json` (envelope fields and entry order). The host (`CatalogFolders`, `HostCatalog`) reads each folder once, caches it and serves each category as one combined envelope, so the browser and HTTP formats are those of the former single files; old single `<category>.json` files are converted on first read. `docs/DAGGERHEART_DATA.md` defines the layout, envelope and automation metadata.
+- `dmmap-daggerheart/<category>/` contains the editable Daggerheart catalogs, one JSON file per entry plus `_category.json` (envelope fields and entry order). The host (`CatalogFolders`, `HostCatalog`) reads each folder once, caches it and serves each category as one combined envelope, the format of a single `<category>.json` file, which the browser and HTTP clients read; a single `<category>.json` file found in the catalog root is converted to a folder on first read. `docs/DAGGERHEART_DATA.md` defines the layout, envelope and automation metadata.
 - `docs/SETTINGS.md` is the settings reference; `docs/API.md` documents the local DM control API.
 
 ## Desktop application
+
+The desktop application is the DM's editor: the map view with its tools, the library sidebar, the controls panel, the
+player window on a second screen, and the controllers that start Online Play, DM Link and the local control API. It
+runs everything on the JavaFX application thread, so editor state needs no locking; slow file work runs in the
+background through `BackgroundRunner` and blocks edits while it runs. The application class only wires the editor
+together: each area of the editor is a collaborator class that states its dependencies in its constructor.
 
 `dmmt.app.DungeonMasterMapToolApplication` builds the DM window and wires the editor together. Its `start` runs one named step
 after another: render settings, the empty map and library, the map area with its overlays and DM controls, the library
@@ -56,7 +126,17 @@ collaborator per area of the editor in fields declared at the end of the class.
 `ArchitectureTest` allows only `dmmt.app..` and `dmmt.ui..` to depend on `dmmt.ui`; every collaborator builds or
 drives JavaFX views from `dmmt.ui`. Tests in `dmmt.app` use their package-private members directly, without reflection.
 
+### Threading
+
+Everything in the editor runs on the JavaFX application thread. Background work goes through `BackgroundRunner`, which
+sets `EditorState#isIoBusy()` while it runs; edits and local API actions wait while it is set. Ending gestures before
+an undo or redo follows a fixed order: the wall draft, the arrow-key nudge, the player viewport drag, then the text
+edit. A map switch requested through the local API does not count as user input.
+
 ### Dependencies of the collaborators
+
+The editor has dozens of collaborators that call each other. Instead of each one holding the whole application, it gets
+the few objects it needs, so its dependencies are visible in its constructor and it can be tested on its own.
 
 A collaborator states what it depends on in its constructor; it does not hold the application. The constructor takes:
 
@@ -85,7 +165,7 @@ end of the class.
 The editing classes, the map session classes, `PlayerWindowController`, `OnlineMapCoordinator` and the DM Link
 workspace classes follow this style. The input, view and controls classes (`DmCanvasController` with its tool
 handlers, `DmMapView`, `DmSceneInput`, `FrameLoop`, `ControlsPanel` with its section builders, `LibraryActions`,
-`OnlinePlayController` and the other DM Link session classes) still take the application in their constructor; when
+`OnlinePlayController` and the other DM Link session classes) take the application in their constructor; when
 one of them changes, give it a context, its peers and a `Host` instead.
 
 ### Remembered values
@@ -93,19 +173,21 @@ one of them changes, give it a context, its peers and a `Host` instead.
 `AppPreferences` defines every value the application remembers between runs (player screen and calibration, frame
 rates, fog look, panels and last choices, auto-save, text defaults) as a typed `Pref` with its settings-file key and
 the value used while the file has none. Code reads and writes them with `prefs.get(AppPreferences.X)` and
-`prefs.set(...)`. `AppSettings` stores them under the same keys and sections as before; users keep their
-`dmmt-settings.ini`, so the keys must not change (`AppPreferencesTest` lists them). Configurable behaviour with a range
+`prefs.set(...)`. `AppSettings` stores them in `dmmt-settings.ini` under their keys and sections; users keep that
+file across updates, so the keys must not change (`AppPreferencesTest` lists them). Configurable behaviour with a range
 and a description belongs in `Tuning` instead.
-
-Everything in the editor runs on the JavaFX application thread. Background work goes through `BackgroundRunner`, which
-sets `EditorState#isIoBusy()` while it runs; edits and local API actions wait while it is set. Ending gestures before
-an undo or redo follows a fixed order: the wall draft, the arrow-key nudge, the player viewport drag, then the text
-edit. A map switch requested through the local API does not count as user input.
 
 ## Online Play host
 
-`dmmt.online` is the Online Play host. It never uses JavaFX: `OnlineSessionController` (application side) starts it,
-publishes map states into it and answers its `OnlineSessionServer.Host` callbacks.
+The Online Play host is a web server (Javalin) inside the desktop application. It serves the browser client, keeps the
+campaign (players, character sheets, chat history) on disk, publishes the DM's maps to the players, and is the
+authority for everything players change: a browser asks, the host checks the request, saves the result and announces
+it to every client. All of its services share one lock, so an action that touches sheets, dice and chat runs as one
+transaction.
+
+`dmmt.online` is the Online Play host. Its server and services never use JavaFX; `OnlineSessionController`, the one
+class of `dmmt.online` that does, is the application side: it starts the server, publishes map states into it and
+answers its `OnlineSessionServer.Host` callbacks.
 
 `OnlineSessionServer` is an assembler. It owns the Javalin app and the session lifecycle (start, stop, hosting a
 campaign) and keeps the public API the application calls; the work lives in services. The server creates one
@@ -130,7 +212,7 @@ helpers, and registers its own routes in `registerRoutes`.
 **Messages.** The socket messages the host sends are the records of the sealed `ServerMessage` interface in
 `dmmt.online.protocol`, one per `type`; services send them with `SessionService.messageJson` (or `messageTree`, for a
 message they extend, store or pass to the desktop host). A chat or roll record is the fixed head of the message: the
-service adds the optional fields to the tree, and the chat history stores the result. Two roll messages are still trees:
+service adds the optional fields to the tree, and the chat history stores the result. Two roll messages are trees:
 a special card's feature roll (`FeatureSteps.featureRollMessage`, whose fields are in another order) and the browser-built
 rolls an automation batch reposts. The browser declares the same set as
 `ServerMessage` (`web/src/protocol.ts`) and `DmServerMessage` (`web/src/dm-chat.ts`); `ServerMessageContractTest` and
@@ -152,6 +234,24 @@ of a package cycle, so the campaign and rules classes can move into packages of 
 `dmmt.daggerheart`) without creating one.
 
 ## Browser client
+
+The browser client is what players use: the map, chat, the character sheet and the compendium. The same bundle also
+serves the DM's chat page and compendium, which the desktop app shows in a WebView. It is plain TypeScript with no UI
+framework: modules build DOM elements directly, and each part of a page takes a small host interface instead of the
+whole page. The automation engine is kept free of game and page code so its rules can run anywhere, including the
+catalog editor's test sandbox.
+
+```mermaid
+flowchart TB
+  app["web/src/app: player page"] --> map["web/src/map: map canvas"]
+  app --> dh["web/src/daggerheart: sheet and automation glue"]
+  dh --> engine["web/src/automation: engine"]
+  engine --> core["web/src/core"]
+  engine --> rid["web/src/random-id.ts"]
+```
+
+`architecture.test.ts` enforces the engine's edges (it imports only itself, `core/` and `random-id.ts`), fails on an
+import cycle not recorded in `architecture-baseline.json`, and keeps `test-support/` out of production code.
 
 `web/src/main.ts` picks the page from the URL: the player page (`App`), a pop-out character sheet (`sheet.ts`), the DM
 chat and compendium pages, or a tool pop-out.
@@ -239,10 +339,15 @@ chat and compendium pages, or a tool pop-out.
 
 ## Contracts to preserve
 
+These are the promises other code, saved files and other running copies of the app rely on: the saved map format,
+the two network protocols and their version numbers, the automation transaction boundary and the security scope of the
+local API. Breaking one breaks users' files or sessions without a compile error, so each change to them needs tests
+and, for the protocols, a deliberate version decision.
+
 - Maps use a versioned `.dmmap` JSON format. Reuse the existing model, persistence services and migration paths when changing saved data.
 - Multilevel maps have a manifest and per-level map files. Route saves through the application's `SaveTarget` flow so a level save also updates the correct package metadata.
-- DM Link and Online Play are distinct protocols. `RemoteCompatibility.VERSION` governs DM Link compatibility; `OnlineProtocol.VERSION` governs browser/host HTTP and WebSocket compatibility. Increment only the affected version for incompatible contract changes, not for compatible fixes or unrelated application changes. Keep mismatch errors actionable and cover rejection behavior with tests.
-- Online Play automation executes locally against a staged snapshot, then submits one host batch per workflow. The host validates permissions, supported operations, bounds and stale values on copies, journals the whole batch atomically, and emits no action message for a rejected batch. Client-provided roll results are structurally validated but trusted, not recalculated; see the G1 contract in `docs/AUTOMATION_V2_SCHEMA.md`.
+- DM Link and Online Play are distinct protocols. `RemoteCompatibility.VERSION` governs DM Link compatibility; `OnlineProtocol.VERSION` governs browser/host HTTP and WebSocket compatibility. Increment only the affected version for incompatible contract changes, not for compatible fixes or unrelated application changes. DM Link rejects a mismatch before approval and shows both versions; keep that error actionable and covered by tests. The browser client is always served by the host it talks to, so Online Play has no mismatch check: the host sends `OnlineProtocol.VERSION` in `hello`, `dmChatHello` and `/api/session`, and the browser does not compare it.
+- Online Play automation executes locally against a staged snapshot, then submits one host batch per workflow. The host validates permissions, supported operations, bounds and stale values on copies, journals the whole batch atomically, and emits no action message for a rejected batch. Client-provided roll results are structurally validated but trusted, not recalculated; see [Host batch transactions](AUTOMATION_V2_SCHEMA.md#host-batch-transactions) and the trust boundary in [AUTOMATION_V2.md](AUTOMATION_V2.md#online-play-transaction-boundary).
 - The local control API is opt-in and unauthenticated. Document its trusted-network scope; never describe it as safe to expose to the public internet.
 - Catalog automation is data-driven. Do not infer executable rules from names or prose; use the documented metadata shapes and host validation. Keep current schema guidance in `docs/DAGGERHEART_DATA.md`; the automation design contract is in `docs/AUTOMATION_V2.md`, not in the user-facing README.
 - Automation v2 is the only automation model. `src\main\resources\daggerheart\automation-v2.schema.json` is the shared structural contract, `web\src\automation` provides strict expression/reference validation and the runtime, and `src\main\java\dmmt\online\automation` is the host side; see `docs\AUTOMATION_V2_SCHEMA.md` for the detailed contract. A structural JSON Schema check alone is not semantic validation. Automation without `rules` (the retired version-1 format) is neither converted nor run: the browser reports it with a visible diagnostic (`v1-source` in the compendium, a notice on the sheet row or effect). Automation v2 changes neither `OnlineProtocol.VERSION` nor `RemoteCompatibility.VERSION`.
@@ -260,10 +365,15 @@ chat and compendium pages, or a tool pop-out.
 
 ## Browser resources and validation
 
+The desktop app serves the browser client from its classpath, so a web change is visible only after it is built and
+copied there. Java and TypeScript have separate test suites.
+
 After changing web code or assets, run `mvn process-resources` from the repository root: it builds `web` into `web/dist` (git-ignored) and copies it to `target/classes/web`. The Java app serves the built classpath resources, not the live `web/src` files; restart the app to load the updated bundle.
 
 Use the existing test suites for the changed surface (`mvn test` for Java and `npm --prefix web test` for the browser client). Prefer focused tests for changed behavior and contracts.
 
 ## Documentation maintenance
+
+The docs describe the system as it is, for readers who do not know the code; history belongs in git.
 
 Keep the root README a concise project introduction for prospective users. Put task instructions in the user guide and focused references. Update documentation when public behavior, settings, APIs, saved-data formats or protocol contracts change; do not append per-fix implementation notes or progress logs here.

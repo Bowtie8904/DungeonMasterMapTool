@@ -2,6 +2,14 @@
 
 The DM app's chat is the browser chat page shown in a WebView inside the DM window. This page describes the host side the page talks to, the page itself, the bridge between page and DM app, and the DM window's embedding. It is served by the Online Play server (`online/OnlineSessionServer.java`) of the same app, so it is not versioned separately: no `OnlineProtocol.VERSION` or `RemoteCompatibility` change, and players are unaffected.
 
+The page is for the DM's own window on the hosting computer. It is not a player and takes no player slot. Over its socket it receives the DM's chat stream (public messages and whispers to or from the DM, secret rolls with their real values, player action summaries, updates, deletions, card stock) and a 200-message history, and it sends DM commands: chat, `/em` emote as the Gamemaster, rolls (also secret), reaction and group action prompts, gold offers and delete for everyone.
+
+## Player `hello` and the DM chat hello
+
+The browser client is always served by the host it talks to, so the client never asks which features the host supports and the player `hello` message carries no capability flags. It carries the session identity (`protocol`, `playerId`, `playerName`, `accountColor`, `serverTime`, `sessionName`, `sessionId`, `campaignName`, `campaignId`, `paused`) and one role flag: `chatActionReports` is true for a player connection and false for a DM character-sheet connection, which must not send chat action reports. The browser reads it per connection (`web/src/net.ts`) and resets it on reconnect.
+
+The DM chat page does not get this `hello`; it gets `dmChatHello` (below).
+
 ## Grant and authentication
 
 - `OnlineSessionServer.dmChatUrl()` returns `http://127.0.0.1:<port>/?dm-chat=1#<token>`. It throws `IllegalStateException` while not hosting.
