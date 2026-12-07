@@ -43,10 +43,12 @@ class OnlineServerChatTest extends OnlineServerTestBase {
             assertEquals("dm", privateEmote.path("toId").asText());
             assertTrue(privateEmote.path("emote").asBoolean());
             ws.sendText("{\"type\":\"chat\",\"text\":\"x\",\"emoteText\":\"  \"}", true).join();
-            assertTrue(inbox.next("error").path("message").asText().contains("followed by an action"));
+            assertEquals(TextCatalog.sharedText("chat.command.emoteUsage"),
+                    inbox.next("error").path("message").asText());
             second.setDisabled(true);
             ws.sendText("{\"type\":\"chat\",\"text\":\"x\",\"emoteText\":\"waves\"}", true).join();
-            assertTrue(inbox.next("error").path("message").asText().contains("active character"));
+            assertEquals(TextCatalog.sharedText("chat.command.emoteActor"),
+                    inbox.next("error").path("message").asText());
         } finally {
             ws.abort();
         }
