@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.log.Log;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -36,6 +37,7 @@ import java.util.stream.Collectors;
 
 /** Application-side owner of the optional Online Play session: starts the host and publishes the map state. */
 public final class OnlineSessionController implements OnlineSessionServer.Host {
+    private static final Log LOG = Log.of(OnlineSessionController.class);
     private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     public record PlayerMap(DmProject project, Path projectFile, String mapId, String levelId,
                             String mapName, boolean showGrid) {
@@ -521,6 +523,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             }
         } catch (RuntimeException ex) {
             // Audio is optional; a broken library entry must not disturb the map session.
+            LOG.warn("Could not publish the audio state to the online session", ex);
         }
     }
 

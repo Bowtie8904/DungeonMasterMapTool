@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.log.Log;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -25,7 +26,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
-import java.util.logging.Level;
 
 /**
  * The automation batch endpoint: applies a browser-built batch of automation operations to the sheets it touches in one
@@ -200,6 +200,8 @@ final class AutomationBatchEndpoint extends SessionService {
             String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
             if (ctx.bodyAsBytes().length > AutomationBatch.MAX_BATCH_BYTES) {
+                LOG.warn("Refused an automation batch of {} bytes from {}: too large", ctx.bodyAsBytes().length,
+                        ActingPerson.name());
                 json(ctx, 413, errorBody("Automation batch is too large; split the workflow into a smaller action."));
                 return;
             }
@@ -217,6 +219,8 @@ final class AutomationBatchEndpoint extends SessionService {
                 String requestId = AutomationBatch.requestId(request, actorId);
                 String appliedKey = requestId == null ? null : c.getId() + "\n" + actorId + "\n" + requestId;
                 if (appliedKey != null && appliedAutomationBatches.contains(appliedKey)) {
+                    LOG.debug("Automation batch {} for {} was already applied; answered again", Log.clean(requestId),
+                            players().actorName(actorId));
                     sheetApi().actionResponse(ctx, playerId, sourceActor);
                     return;
                 }
@@ -225,13 +229,25 @@ final class AutomationBatchEndpoint extends SessionService {
                 // checked first, so a disabled or sheetless inviting character is refused with the claim's own message, not as a missing target.
                 FeatureClaims.ClaimContext claim = request.has("claim") ? claims().claimContext(request, sourceActor) : null;
                 applyBatch(ctx, new BatchRun(playerId, request, c, actorId, sourceActor, claim), appliedKey);
+                LOG.info("{} used '{}' for {} ({} operations, status {})", ActingPerson.name(),
+                        Log.clean(request.path("source").path("name").asText("?")), sourceActor.getName(),
+                        request.path("operations").size(), ctx.statusCode());
             } catch (AutomationBatch.Rejection e) {
+                if (e.status() == 409) {
+                    LOG.info("Automation of {} for {} hit a sheet conflict: {}", ActingPerson.name(),
+                            players().actorName(e.actorId()), e.getMessage());
+                } else {
+                    LOG.warn("Refused an automation batch of {} ({}): {}", ActingPerson.name(), e.status(), e.getMessage());
+                }
                 rejectBatch(ctx, e);
             } catch (JsonProcessingException e) {
+                LOG.warn("Refused an automation batch of {}: invalid JSON ({})", ActingPerson.name(), e.getOriginalMessage());
                 json(ctx, 400, errorBody("Invalid automation batch JSON."));
             } catch (IllegalArgumentException e) {
+                LOG.warn("Refused an automation batch of {}: {}", ActingPerson.name(), e.getMessage());
                 json(ctx, 400, errorBody(e.getMessage()));
             } catch (IOException e) {
+                LOG.error("Could not save the automation batch of {}", ActingPerson.name(), e);
                 json(ctx, 500, errorBody("Could not save the automation batch."));
             }
         }
@@ -642,7 +658,7 @@ final class AutomationBatchEndpoint extends SessionService {
                     body.set("sheet", latest);
                     body.put("version", SheetService.sheetVersion(stored, actor));
                 } catch (IOException io) {
-                    LOG.log(Level.WARNING, "Could not include the latest sheet in an automation conflict", io);
+                    LOG.warn("Could not include the latest sheet in an automation conflict", io);
                 }
             }
         }

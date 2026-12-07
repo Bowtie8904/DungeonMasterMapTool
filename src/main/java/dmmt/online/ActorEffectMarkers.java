@@ -6,7 +6,7 @@ import dmmt.online.automation.SourceAutomation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 
 /**
  * The host-read token markers of a character's stored effect instances: the passive {@code tokenLight} and
@@ -14,7 +14,7 @@ import java.util.logging.Logger;
  * with the marker at the top level of a rule is validated, and an invalid effect is logged and contributes nothing.
  */
 final class ActorEffectMarkers {
-    private static final Logger LOG = Logger.getLogger(ActorEffectMarkers.class.getName());
+    private static final Log LOG = Log.of(ActorEffectMarkers.class);
     static final double MIN_SIZE_MULTIPLIER = 0.25;
     static final double MAX_SIZE_MULTIPLIER = 4;
 
@@ -34,7 +34,7 @@ final class ActorEffectMarkers {
             if (!marked) continue;
             var validation = automation.validate("classes", effect.path("name").asText("effect"), SourceAutomation.paramTypes(effect));
             if (!validation.valid()) {
-                LOG.warning("Ignoring the " + type + " marker of an invalid v2 effect: " + validation.problem());
+                LOG.warn("Ignoring the " + type + " marker of an invalid v2 effect: " + validation.problem());
                 continue;
             }
             for (var step : validation.automation().steps("passive", type)) found.add(step.node());

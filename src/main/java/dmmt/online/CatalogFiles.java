@@ -41,7 +41,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -59,7 +59,7 @@ final class CatalogFiles {
     static final List<String> COPY_CATEGORIES = List.of("armor", "weapons", "consumables", "items");
     static final int MAX_BYTES = 8 * 1024 * 1024;
     private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
-    private static final Logger LOG = Logger.getLogger(CatalogFiles.class.getName());
+    private static final Log LOG = Log.of(CatalogFiles.class);
     private static final Pattern ENTRY_PATH = Pattern.compile("^/entries/(\\d+)(?:/|$)");
     /** Field paths of explicit automation sources: entries and their nested features[]/spells[]. */
     private static final Pattern SOURCE_PATH = Pattern.compile("^(\\.(features|spells)\\[\\])*$");
@@ -257,7 +257,7 @@ final class CatalogFiles {
             ObjectNode file = before.file().deepCopy();
             file.withArray("entries").set(before.stems().indexOf(stem), saved);
             validate(file, category);
-            for (String problem : TextTemplates.diagnostics(relative, saved)) LOG.warning("Catalog text warning: " + problem);
+            for (String problem : TextTemplates.diagnostics(relative, saved)) LOG.warn("Catalog text warning: " + problem);
             byte[] bytes = entryText(old, saved);
             if (before.bytes().length - old.length + bytes.length > MAX_BYTES) throw new Rejected(413, tooLarge(category));
             if (Arrays.equals(bytes, old)) return new Saved(id, relative, revision, null, read(directory, category));
@@ -328,7 +328,7 @@ final class CatalogFiles {
             list.sort(Comparator.comparing((Path path) -> path.getFileName().toString()).reversed());
             for (Path old : list.subList(Math.min(MAX_ENTRY_BACKUPS, list.size()), list.size())) Files.deleteIfExists(old);
         } catch (IOException e) {
-            LOG.warning("Could not remove old catalog entry backups in " + backups + ": " + e.getMessage());
+            LOG.warn("Could not remove old catalog entry backups in " + backups + ": " + e.getMessage());
         }
     }
 
@@ -381,7 +381,7 @@ final class CatalogFiles {
             file.withArray("entries").add(saved);
             validate(file, category);
             String relative = category + "/" + stem + ".json";
-            for (String problem : TextTemplates.diagnostics(relative, saved)) LOG.warning("Catalog text warning: " + problem);
+            for (String problem : TextTemplates.diagnostics(relative, saved)) LOG.warn("Catalog text warning: " + problem);
             String linefeed = linefeed(before);
             byte[] bytes = CatalogFolders.entryBytes(saved, " ", linefeed);
             if (before.bytes().length + bytes.length > MAX_BYTES) throw new Rejected(413, tooLarge(category));

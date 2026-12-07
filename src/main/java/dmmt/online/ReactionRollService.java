@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.log.Log;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -9,7 +10,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Level;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -175,7 +175,7 @@ final class ReactionRollService extends SessionService {
         try {
             store.saveReactionRolls(c.getId(), messages, MAPPER.valueToTree(reactions));
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.WARNING, failure, e);
+            LOG.warn(failure, e);
             return TextCatalog.sharedText("reactionRoll.error.save");
         }
         c.setReactionRolls(new ArrayList<>(reactions));

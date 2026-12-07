@@ -131,7 +131,7 @@ public final class EditorHistory {
     }
 
     public void push(Action action) {
-        LOG.info("Edit: {}", action.label());
+        LOG.trace("Edit: {}", action.label());
         if (host.remoteReplica()) {
             host.requestReplicaCommit(action.label());
             return;
@@ -161,7 +161,7 @@ public final class EditorHistory {
         try {
             action.undo().run();
         } catch (UncheckedIOException ex) {
-            LOG.error("Could not undo character light change", ex);
+            LOG.error("Could not undo '{}'", action.label(), ex);
             if (host.applyingRemoteWorkspace()) throw ex;
             host.status("Could not undo " + action.label() + ": " + ex.getCause().getMessage());
             return;
@@ -190,7 +190,7 @@ public final class EditorHistory {
         try {
             action.redo().run();
         } catch (UncheckedIOException ex) {
-            LOG.error("Could not redo character light change", ex);
+            LOG.error("Could not redo '{}'", action.label(), ex);
             if (host.applyingRemoteWorkspace()) throw ex;
             host.status("Could not redo " + action.label() + ": " + ex.getCause().getMessage());
             return;

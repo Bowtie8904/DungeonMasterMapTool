@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.automation.PassiveStatFold;
+import dmmt.log.Log;
 import dmmt.online.protocol.ServerMessage;
 import dmmt.online.text.TextCatalog;
 
@@ -16,7 +17,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.logging.Level;
 
 /**
  * Writing character sheets: one action's changed sheets are normalized for death (Life Wards, Spectral Form, disabled
@@ -53,7 +53,7 @@ final class SheetCommits extends SessionService {
                 version = SheetService.sheetVersion(store.loadSheet(campaign().getId(), actorId), actor);
             } catch (IOException e) {
                 // A notification without a version still tells clients to reload the sheet.
-                LOG.log(Level.WARNING, "Could not read the sheet version of " + actorId, e);
+                LOG.warn("Could not read the sheet version of " + actorId, e);
             }
             String message = messageJson(new ServerMessage.SheetChanged(actorId, version));
             for (OnlineClient client : channels().clients.values())
@@ -112,12 +112,12 @@ final class SheetCommits extends SessionService {
                         : DeathMoves.lifeWardTexts(catalogs.automation(effect.path("source").asText()));
             } catch (IOException | RuntimeException e) {
                 // A catalog that cannot be read never fails the save; the line is left out (no wording from code).
-                LOG.warning("Death moves: the Life Ward " + effect.path("id").asText() + " could not be worded from its catalog: " + e.getMessage());
+                LOG.warn("Death moves: the Life Ward " + effect.path("id").asText() + " could not be worded from its catalog: " + e.getMessage());
                 declaration = null;
             }
         }
         if (declaration == null || !declaration.path("texts").path(field).isTextual()) {
-            LOG.warning("Death moves: the Life Ward " + effect.path("id").asText() + " has no texts." + field + ".");
+            LOG.warn("Death moves: the Life Ward " + effect.path("id").asText() + " has no texts." + field + ".");
             return null;
         }
         return DeathMoves.deathMoveText(declaration, field, vars);
@@ -139,9 +139,9 @@ final class SheetCommits extends SessionService {
         try {
             DeathMoves.Source form = sources.read().stream().filter(s -> "spectral".equals(s.kind())).findFirst().orElse(null);
             if (form != null) return form.text("ended", Map.of("actor", name));
-            LOG.warning("Death moves: " + name + "'s Spectral Form ended without a Spectral Form source to word it.");
+            Log.of(SheetCommits.class).warn("Death moves: " + name + "'s Spectral Form ended without a Spectral Form source to word it.");
         } catch (IOException | RuntimeException e) {
-            LOG.warning("Death moves: " + name + "'s Spectral Form ended, but its texts could not be read: " + e.getMessage());
+            Log.of(SheetCommits.class).warn("Death moves: " + name + "'s Spectral Form ended, but its texts could not be read: " + e.getMessage());
         }
         return null;
     }
@@ -302,7 +302,7 @@ final class SheetCommits extends SessionService {
         try {
             return sheets().catalogDomainCard(name);
         } catch (IOException e) {
-            LOG.log(Level.WARNING, "Could not read the domain card " + name + " from the catalog", e);
+            LOG.warn("Could not read the domain card " + name + " from the catalog", e);
             return null;
         }
     }

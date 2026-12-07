@@ -12,7 +12,6 @@ import io.javalin.http.Context;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
-import java.util.logging.Level;
 import java.util.regex.Pattern;
 
 /**
@@ -216,7 +215,7 @@ final class CatalogEndpoints extends SessionService {
                 if (category != null) categories.add(category);
             } catch (IOException e) {
                 // A malformed homebrew file is skipped, never served from a stale revision.
-                LOG.log(Level.WARNING, "Skipping compendium category " + name + ": " + e.getMessage(), e);
+                LOG.warn("Skipping compendium category " + name + ": " + e.getMessage(), e);
             }
         }
         ObjectNode body = MAPPER.createObjectNode();
@@ -270,7 +269,7 @@ final class CatalogEndpoints extends SessionService {
             if (catalogNotModified(ctx, CampaignStore.sha256(bytes))) return;
             ctx.status(200).contentType("application/json").result(bytes);
         } catch (TextCatalog.InvalidTexts e) {
-            LOG.warning(e.getMessage());
+            LOG.warn(e.getMessage());
             json(ctx, 500, errorBody(e.getMessage()));
         }
     }

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.log.Log;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -12,7 +13,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Level;
 
 /**
  * Group Action Rolls: the DM's prompt ({@link #start}), the players' lead ({@code POST /api/group-action}: lead, stepDown), the DM's
@@ -246,7 +246,7 @@ final class GroupActionService extends SessionService {
         try {
             store.saveGroupActions(c.getId(), messages, MAPPER.valueToTree(groups));
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.WARNING, failure, e);
+            LOG.warn(failure, e);
             return TextCatalog.sharedText("groupAction.error.save");
         }
         c.setGroupActions(new ArrayList<>(groups));

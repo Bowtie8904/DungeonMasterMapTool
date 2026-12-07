@@ -28,8 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 
 /**
  * Content-revision cache of the catalog folder (one folder per category, one file per entry, {@link CatalogFolders}).
@@ -44,7 +43,7 @@ import java.util.logging.Logger;
  */
 final class HostCatalog {
     private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
-    private static final Logger LOG = Logger.getLogger(HostCatalog.class.getName());
+    private static final Log LOG = Log.of(HostCatalog.class);
     static final long RACY_MILLIS = 3000;
     private final Map<Path, Cached> cached = new HashMap<>();
     /** Old single files reported (ignored beside a folder, or not convertible), by path, with the size and time reported. */
@@ -149,7 +148,7 @@ final class HostCatalog {
         String key = stamp(file);
         if (key.equals(reported.get(file))) return;
         reported.put(file, key);
-        LOG.warning(message);
+        LOG.warn(message);
     }
 
     private boolean changedSince(Path file) {
@@ -276,7 +275,7 @@ final class HostCatalog {
                 indexAutomation(parsed);
                 warnLegacy(name, directory);
                 if (parsed != null) for (String problem : TextTemplates.diagnostics(name, parsed))
-                    LOG.warning("Catalog text warning: " + problem);
+                    LOG.warn("Catalog text warning: " + problem);
                 warnIfInvalid(name, parsed, bytes, validation);
                 if (parsed != null) for (JsonNode card : parsed.path("entries")) {
                     cards.putIfAbsent(card.path("name").asText(), card);
@@ -304,9 +303,9 @@ final class HostCatalog {
             try {
                 validation.validate(file, category, bytes);
             } catch (CatalogFiles.Rejected e) {
-                LOG.warning("Catalog validation warning: " + e.getMessage());
+                LOG.warn("Catalog validation warning: " + e.getMessage());
             } catch (RuntimeException | StackOverflowError e) {
-                LOG.log(Level.WARNING, "Catalog validation failed unexpectedly for " + name
+                LOG.warn("Catalog validation failed unexpectedly for " + name
                         + "; the file stays loaded without validation: " + e, e);
             }
         }
@@ -336,7 +335,7 @@ final class HostCatalog {
                 if (SourceAutomation.of(value).isLegacy()) legacy.add(owner);
             });
             if (legacy.isEmpty()) return;
-            LOG.warning(legacyWarning(name, directory, legacy));
+            LOG.warn(legacyWarning(name, directory, legacy));
         }
 
         void readable() throws IOException {

@@ -42,7 +42,7 @@ final class FeatureClaims extends SessionService {
                 // reports the problem on the feature's row.
                 SourceAutomation.Validation validation = resolved.validate(featureCategory(feature), name);
                 if (!validation.valid()) {
-                    LOG.warning("Ignoring the chat claims of invalid v2 feature " + name + ": " + validation.problem());
+                    LOG.warn("Ignoring the chat claims of invalid v2 feature " + name + ": " + validation.problem());
                     continue;
                 }
                 SourceAutomation.V2 rules = validation.automation();

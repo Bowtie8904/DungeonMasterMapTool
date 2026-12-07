@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.log.Log;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -24,7 +25,6 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import java.util.logging.Level;
 import java.util.zip.DataFormatException;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
@@ -106,6 +106,7 @@ final class MapPublisher extends SessionService {
 
     void setPaused(boolean paused) {
         synchronized (lock) {
+            if (this.paused != paused) LOG.info(paused ? "Online session paused" : "Online session resumed");
             this.paused = paused;
             for (MapChannel channel : channels.values()) channel.current.put("paused", paused);
             channels().broadcast(messageJson(new ServerMessage.Pause(paused)));
@@ -199,6 +200,7 @@ final class MapPublisher extends SessionService {
                 if (!created.contains(channel)) publishDelta(channel, entry.getValue(), moved);
             }
             for (OnlineClient client : moved) {
+                LOG.info("{} moved to map {} (was {})", client.logLabel(), channelKey(client), before.get(client));
                 channels().sendTo(client.ctx, snapshotJson(client));
                 channels().sendTo(client.ctx, measurementsJson(channelOf(client)));
             }
@@ -611,7 +613,7 @@ final class MapPublisher extends SessionService {
             store.mergeFog(c.getId(), client.playerId, mapId, levelId, cells);
         } catch (IOException e) {
             // Fog memory is best effort; the client keeps its own copy for the session.
-            LOG.log(Level.WARNING, "Could not store the fog memory of player " + client.playerId, e);
+            LOG.warn("Could not store the fog memory of player " + client.playerId, e);
         }
     }
 

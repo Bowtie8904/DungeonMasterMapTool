@@ -18,8 +18,11 @@ public final class DungeonMasterMapToolLauncher {
         configureLogging();
         configureTextureMemory();
         Log log = Log.of(DungeonMasterMapToolLauncher.class);
-        log.info("Starting Dungeon Master Map Tool (Java {}, {} {}, log folder {})", System.getProperty("java.version"),
-                System.getProperty("os.name"), System.getProperty("os.arch"), LogSetup.logFolder());
+        String version = DungeonMasterMapToolLauncher.class.getPackage().getImplementationVersion();
+        log.info("Starting Dungeon Master Map Tool {} (Java {}, {} {}, log folder {}, log level {})",
+                version == null ? "(development build)" : version, System.getProperty("java.version"),
+                System.getProperty("os.name"), System.getProperty("os.arch"), LogSetup.logFolder(),
+                System.getProperty(LogSetup.LEVEL_PROPERTY, LogSetup.DEFAULT_LEVEL));
         log.info("Settings file: {}; prism.maxvram={}", AppSettings.resolveFile(), System.getProperty("prism.maxvram"));
         Application.launch(DungeonMasterMapToolApplication.class, args);
     }

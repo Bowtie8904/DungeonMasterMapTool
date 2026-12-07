@@ -18,7 +18,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.logging.Level;
 
 /**
  * Tag Team Rolls: the options of a character ({@code GET /api/tag-team/options}), the team actions ({@code POST /api/tag-team}:
@@ -564,6 +563,7 @@ final class TagTeamService extends SessionService {
                     if (requestsDamage(key + "/" + spell.path("name").asText(), spell, roll)) return true;
             } catch (RuntimeException e) {
                 // A source the roller does not hold (or an unreadable catalog): not damaging.
+                LOG.debug("Tag Team: source {} counted as not damaging: {}", key, e.getMessage());
             }
         }
         return false;
@@ -601,7 +601,7 @@ final class TagTeamService extends SessionService {
         try {
             commit(Map.of(), List.of(), null, next);
         } catch (IOException | RuntimeException e) {
-            LOG.log(Level.WARNING, "Could not link a roll to its Tag Team Roll", e);
+            LOG.warn("Could not link a roll to its Tag Team Roll", e);
         }
     }
 
@@ -613,7 +613,7 @@ final class TagTeamService extends SessionService {
             try {
                 commit(Map.of(), List.of(), null, List.of());
             } catch (IOException | RuntimeException e) {
-                LOG.log(Level.WARNING, "Could not clear the Tag Team Rolls", e);
+                LOG.warn("Could not clear the Tag Team Rolls", e);
             }
         }
     }

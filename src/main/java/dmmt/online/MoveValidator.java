@@ -4,11 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.model.DmProject;
 import dmmt.online.automation.SourceAutomation;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 
 /** Host-side rules for a player-requested token move: ownership, visibility, walls and closed doors. */
 public final class MoveValidator {
-    private static final Logger LOG = Logger.getLogger(MoveValidator.class.getName());
+    private static final Log LOG = Log.of(MoveValidator.class);
 
     private MoveValidator() {
     }
@@ -40,7 +40,7 @@ public final class MoveValidator {
             if (!marked) return false;
             var validation = v2.validate("classes", effect.path("name").asText("effect"), SourceAutomation.paramTypes(effect));
             if (!validation.valid()) {
-                LOG.warning("Ignoring the movement block of an invalid v2 effect: " + validation.problem());
+                LOG.warn("Ignoring the movement block of an invalid v2 effect: " + validation.problem());
                 return false;
             }
             return validation.automation().steps("passive", "tokenMovement").stream()

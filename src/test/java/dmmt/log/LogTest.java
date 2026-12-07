@@ -19,9 +19,17 @@ class LogTest {
     }
 
     @Test
+    void cleansOutsideValuesToOneShortLine() {
+        assertEquals("a b c", Log.clean("a\nb\rc"));
+        assertEquals("null", Log.clean(null));
+        assertEquals("abc...", Log.clean("abcdef", 3));
+    }
+
+    @Test
     void parsesLevelsLeniently() {
         assertEquals(Level.INFO, LogSetup.parseLevel(null));
         assertEquals(Level.INFO, LogSetup.parseLevel("nonsense"));
+        assertEquals(Level.INFO, LogSetup.parseLevel("info"));
         assertEquals(Level.FINE, LogSetup.parseLevel(" debug "));
         assertEquals(Level.WARNING, LogSetup.parseLevel("WARN"));
         assertEquals(Level.SEVERE, LogSetup.parseLevel("error"));

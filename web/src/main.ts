@@ -6,11 +6,17 @@ import { startToolPopout } from './compendium-popout';
 import { startDmCompendium } from './dm-compendium';
 import { startDmChat } from './dm-chat';
 import { startSession } from './core/session';
+import { installActionLog, installClientLog } from './client-log';
 
 const root = document.getElementById('app')!;
 const sheetMatch = /^\/sheet\/([^/]+)\/?$/.exec(location.pathname);
 const params = new URLSearchParams(location.search);
 const popout = params.get('popout');
+
+const pageName = params.get('dm-compendium') === '1' ? 'DM compendium' : params.get('dm-chat') === '1' ? 'DM chat'
+  : popout ? `${popout} pop-out` : sheetMatch ? (params.get('dm-sheet') === '1' ? 'DM sheet' : 'sheet') : 'map';
+installClientLog(pageName);
+installActionLog(pageName);
 
 function startMain(): void {
   const app = new App(root, () => void showLogin(root, startMain));

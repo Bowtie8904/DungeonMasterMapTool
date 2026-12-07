@@ -1,5 +1,6 @@
 package dmmt.app;
 
+import dmmt.log.Log;
 import dmmt.model.DmProject;
 import dmmt.model.MultiLevelManifest;
 import dmmt.model.Tuning;
@@ -64,6 +65,7 @@ import javafx.stage.Window;
  * <p>Runs on the JavaFX application thread; imports and exports run in the background.
  */
 final class LibraryActions {
+    private static final Log LOG = Log.of(LibraryActions.class);
     private final DungeonMasterMapToolApplication app;
     VBox librarySidebar;
     ToggleButton tokenBrowserToggle;
@@ -446,7 +448,8 @@ final class LibraryActions {
                 } catch (IOException | RuntimeException ex) {
                     try {
                         MapLibraryService.deleteRecursive(projectDir);
-                    } catch (IOException ignored) {
+                    } catch (IOException cleanup) {
+                        LOG.warn("Could not remove the partly imported map folder {}", projectDir, cleanup);
                     }
                     throw ex;
                 }

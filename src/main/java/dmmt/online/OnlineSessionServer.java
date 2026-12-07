@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.protocol.ServerMessage;
 import dmmt.online.text.TextCatalog;
 import io.javalin.Javalin;
+import io.javalin.http.Context;
 import io.javalin.http.staticfiles.Location;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.Filter;
@@ -31,8 +32,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 
 /**
  * The Online Play host: HTTP login, asset and sheet endpoints plus the WebSocket game channel.
@@ -45,7 +45,7 @@ import java.util.logging.Logger;
  * {@link #lifecycle} serializes {@link #start()} and {@link #stop()} and is taken before the server's monitor.
  */
 public final class OnlineSessionServer {
-    private static final Logger LOG = Logger.getLogger(OnlineSessionServer.class.getName());
+    private static final Log LOG = Log.of(OnlineSessionServer.class);
     private static final String SESSION_ENDED = SessionService.messageJson(new ServerMessage.Kicked("Session ended"));
     public record Config(int port, String sessionName, int maxPlayers, int maxMessageBytes, int changeLogSize,
                          int maxDice, int loginMaxFailures, int loginLockoutSeconds) {
@@ -163,6 +163,7 @@ public final class OnlineSessionServer {
 
     public OnlineSessionServer(Config config, Campaign campaign, CampaignStore store, AssetRegistry assets, Host host) {
         this.session = new ServerContext(this, config, campaign, store, assets, host);
+        store.sheetChanges(new SheetChangeLog(session::campaign));
         this.config = config;
         this.host = host;
     }
@@ -214,6 +215,17 @@ public final class OnlineSessionServer {
                         }
                     }), "/ws", EnumSet.of(DispatcherType.REQUEST)));
         });
+        javalin.before(ctx -> {
+            ctx.attribute(REQUEST_START, System.nanoTime());
+            if (ctx.path().startsWith("/api/")) ActingPerson.set(session.players.requesterName(ctx));
+        });
+        javalin.after(ctx -> {
+            try {
+                logRequest(ctx);
+            } finally {
+                ActingPerson.clear();
+            }
+        });
         for (SessionService service : session.services()) service.registerRoutes(javalin);
         javalin.start(config.port());
         app = javalin;
@@ -230,6 +242,42 @@ public final class OnlineSessionServer {
         });
         pinger.scheduleWithFixedDelay(session.players::pingClients, 1, PlayerSessions.PING_INTERVAL_SECONDS,
                 TimeUnit.SECONDS);
+        Campaign campaign = session.campaign();
+        LOG.info("Online session '{}' hosting on port {} (campaign {}, max {} players, session {})", config.sessionName(),
+                javalin.port(), campaign == null ? "none" : "'" + campaign.getName() + "'", config.maxPlayers(),
+                session.channels.sessionId);
+    }
+
+    private static final String REQUEST_START = "dmmt.requestStart";
+
+    /**
+     * The request log of the API: game actions at INFO, other changes (sheet saves, notes, preferences; anything but GET)
+     * at DEBUG, refused requests at INFO and server failures at WARN. Static files and successful reads are not logged. The path never carries a secret (tokens travel in cookies,
+     * headers or the query string, none of which is logged).
+     */
+    private void logRequest(Context ctx) {
+        String path = ctx.path();
+        // The client log writes its own lines and drops a flood with 429s that must not reach the log either.
+        if (!path.startsWith("/api/") || path.equals("/api/client-log")) return;
+        int status = ctx.statusCode();
+        boolean read = "GET".equals(ctx.method().name());
+        if (read && status < 400) return;
+        Long started = ctx.attribute(REQUEST_START);
+        long millis = started == null ? -1 : (System.nanoTime() - started) / 1_000_000;
+        String name = session.players.requesterName(ctx);
+        String who = name == null ? ctx.ip() : name;
+        if (status >= 500) LOG.warn("{} {} by {} -> {} ({} ms)", ctx.method(), Log.clean(path), who, status, millis);
+        else if (status >= 400) LOG.info("{} {} by {} -> {} ({} ms)", ctx.method(), Log.clean(path), who, status, millis);
+        else if (isGameAction(path)) LOG.info("{} {} by {} -> {} ({} ms)", ctx.method(), Log.clean(path), who, status, millis);
+        else LOG.debug("{} {} by {} -> {} ({} ms)", ctx.method(), Log.clean(path), who, status, millis);
+    }
+
+    /** API changes that are moments of play (logged at INFO); automation batches and logins log their own lines. */
+    static boolean isGameAction(String path) {
+        return path.startsWith("/api/tag-team") || path.startsWith("/api/group-action") || path.startsWith("/api/death-")
+                || path.equals("/api/feature") || path.equals("/api/damage-taken") || path.equals("/api/roll-reward")
+                || path.startsWith("/api/chat-cards") || path.startsWith("/api/dm/") || path.endsWith("/demiplane")
+                || path.endsWith("/artwork");
     }
 
     /** Sends an application-level ping; the browser answers with {@code pong} so the DM sees each player's latency. */
@@ -254,6 +302,8 @@ public final class OnlineSessionServer {
                     return;
                 }
                 stopping = app;
+                LOG.info("Online session stopping ({} player connections, {} DM chat connections)",
+                        session.channels.clients.size(), session.channels.dmChatClients.size());
                 pings = pinger;
                 pinger = null;
                 if (pings != null) pings.shutdownNow();
@@ -263,7 +313,7 @@ public final class OnlineSessionServer {
                         session.channels.closeAfterFlush(client.ctx, 1001, "Session ended");
                     } catch (RuntimeException e) {
                         // Already closed.
-                        LOG.log(Level.FINE, "Could not close a player connection", e);
+                        LOG.debug("Could not close a player connection", e);
                     }
                 }
                 session.channels.clients.clear();
@@ -274,7 +324,7 @@ public final class OnlineSessionServer {
                         session.channels.closeAfterFlush(chat.ctx(), 1001, "Session ended");
                     } catch (RuntimeException e) {
                         // Already closed.
-                        LOG.log(Level.FINE, "Could not close a DM chat connection", e);
+                        LOG.debug("Could not close a DM chat connection", e);
                     }
                 }
                 session.channels.dmChatClients.clear();
@@ -315,6 +365,7 @@ public final class OnlineSessionServer {
                 session.maps.dmMapKey = null;
                 host.measurementsChanged();
             }
+            LOG.info("Online session stopped");
         }
     }
 
@@ -334,7 +385,10 @@ public final class OnlineSessionServer {
     public synchronized void setCampaign(Campaign campaign) {
         Campaign previous = session.campaign();
         boolean switched = previous != null && !previous.getId().equals(campaign.getId());
-        if (switched) session.players.dmSheetGrants.clear();
+        if (switched) {
+            session.players.dmSheetGrants.clear();
+            LOG.info("Online session switched to campaign '{}' ({})", campaign.getName(), campaign.getId());
+        }
         session.campaign(campaign);
         session.cards.sharedCards.clear();
         if (switched)
@@ -463,17 +517,17 @@ public final class OnlineSessionServer {
      * reaction roll ends); returns an error message or {@code null}.
      */
     public String dmReactionStart(String trait, Integer difficulty) {
-        return session.reactionRolls.start(trait, difficulty);
+        return dmAction("Reaction Roll started (trait " + trait + ", difficulty " + difficulty + ")", session.reactionRolls.start(trait, difficulty));
     }
 
     /** Ends a Reaction Roll: its prompt records no more rolls; returns an error message or {@code null}. */
     public String dmReactionEnd(String id) {
-        return session.reactionRolls.end(id);
+        return dmAction("Reaction Roll " + id + " ended", session.reactionRolls.end(id));
     }
 
     /** Sets a reaction roll's result ({@code success} null: judged by the Difficulty again); returns an error message or {@code null}. */
     public String dmReactionMark(String id, String actorId, Boolean success) {
-        return session.reactionRolls.mark(id, actorId, success);
+        return dmAction("Reaction Roll " + id + ": " + session.players.actorName(actorId) + " marked " + markText(success), session.reactionRolls.mark(id, actorId, success));
     }
 
     /**
@@ -481,27 +535,27 @@ public final class OnlineSessionServer {
      * hidden Difficulty or null); returns an error message or {@code null}.
      */
     public String dmGroupActionStart(String trait, Integer difficulty) {
-        return session.groupActions.start(trait, difficulty);
+        return dmAction("Group Action started (trait " + trait + ", difficulty " + difficulty + ")", session.groupActions.start(trait, difficulty));
     }
 
     /** Ends a Group Action Roll without a lead roll; returns an error message or {@code null}. */
     public String dmGroupActionEnd(String groupId) {
-        return session.groupActions.end(groupId);
+        return dmAction("Group Action " + groupId + " ended", session.groupActions.end(groupId));
     }
 
     /** Sets a supporter's result ({@code success} null: judged by the Difficulty again); returns an error message or {@code null}. */
     public String dmGroupActionMark(String groupId, String actorId, Boolean success) {
-        return session.groupActions.mark(groupId, actorId, success);
+        return dmAction("Group Action " + groupId + ": " + session.players.actorName(actorId) + " marked " + markText(success), session.groupActions.mark(groupId, actorId, success));
     }
 
     /** Links an adversary feature in the public chat as a plain-text card; returns an error message or {@code null}. */
     public String dmShareAdversaryFeature(String adversary, String name, String classification, String text) {
-        return session.cards.dmShareAdversaryFeature(adversary, name, classification, text);
+        return dmAction("Shared adversary feature " + adversary + " / " + name, session.cards.dmShareAdversaryFeature(adversary, name, classification, text));
     }
 
     /** Host-only moderation; deliberately not exposed through any player HTTP or socket command. */
     public String dmDeleteMessage(long id, long timestamp) {
-        return session.chat.dmDeleteMessage(id, timestamp);
+        return dmAction("Deleted chat message " + id, session.chat.dmDeleteMessage(id, timestamp));
     }
 
     /**
@@ -512,12 +566,17 @@ public final class OnlineSessionServer {
      * @return an error message, or {@code null} when the roll was made
      */
     public String dmRoll(String expression, String toPlayerId, boolean secret) {
-        return session.dice.dmRoll(expression, toPlayerId, secret);
+        String error = session.dice.dmRoll(expression, toPlayerId, secret);
+        if (error == null) LOG.debug("DM rolled {}{}{}", expression, secret ? " (secret)" : "",
+                toPlayerId == null ? "" : " to " + session.players.playerName(toPlayerId));
+        else LOG.info("DM roll {} refused: {}", expression, error);
+        return error;
     }
 
     /** Rename from the desktop actor tree under the same lock as sheet saves. */
     public void renameActor(String actorId, String name) throws IOException {
         session.sheetApi.renameActor(actorId, name);
+        LOG.info("DM renamed {} to '{}'", session.players.actorName(actorId), name);
     }
 
     public void sheetChanged(String actorId) {
@@ -534,17 +593,19 @@ public final class OnlineSessionServer {
 
     /** DM button: ends the current scene, refreshing per-scene uses and removing scene-duration effects. */
     public String endScene() {
-        return session.scenes.endScene();
+        return dmAction("Scene ended", session.scenes.endScene());
     }
 
     /** DM button: starts a new play session, ends the scene and clears or refills session resource pools. */
     public String newSession() {
-        return session.scenes.newSession();
+        return dmAction("New play session started", session.scenes.newSession());
     }
 
     /** Apply a separate instance to each selected, saved character in one transaction. */
     public void applyDmEffect(List<String> actorIds, JsonNode definition, boolean replace) throws IOException {
         session.scenes.applyDmEffect(actorIds, definition, replace);
+        LOG.info("DM effect '{}' applied to {}{}", definition.path("name").asText("?"),
+                actorIds.stream().map(session.players::actorName).toList(), replace ? " (replacing)" : "");
     }
 
     public ArrayNode dmEffects(String actorId) throws IOException {
@@ -561,11 +622,12 @@ public final class OnlineSessionServer {
 
     public void removeDmEffect(String actorId, String effectId) throws IOException {
         session.scenes.removeDmEffect(actorId, effectId);
+        LOG.info("DM effect {} removed from {}", effectId, session.players.actorName(actorId));
     }
 
     /** Posts a DM transfer offer of coins that players can grab into their own characters. */
     public String dmOfferGold(int amount, String toPlayerId) {
-        return session.cards.dmOfferGold(amount, toPlayerId);
+        return dmAction("Offered " + amount + " gold" + (toPlayerId == null ? " to everyone" : " to " + session.players.playerName(toPlayerId)), session.cards.dmOfferGold(amount, toPlayerId));
     }
 
     /** Units of a shared transfer offer that can still be grabbed; 0 when the source is gone. */
@@ -579,6 +641,17 @@ public final class OnlineSessionServer {
      *
      * @return an error message, or {@code null} when the emote was posted
      */
+    /** Logs a DM action that answers with an error message or {@code null}, and passes that answer on. */
+    private static String dmAction(String action, String error) {
+        if (error == null) LOG.info("DM: {}", action);
+        else LOG.info("DM: {} refused: {}", action, error);
+        return error;
+    }
+
+    private static String markText(Boolean success) {
+        return success == null ? "by Difficulty" : success ? "success" : "failure";
+    }
+
     public String dmEmote(String action, String toPlayerId) {
         return session.chat.dmEmote(action, toPlayerId);
     }

@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.log.Log;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
@@ -195,6 +196,7 @@ final class DiceService extends SessionService {
                     throw new IllegalArgumentException("Invalid roll consequence.");
                 resolved = new RollResolver(config.maxDice(), diceRandom).resolve(msg);
             } catch (IllegalArgumentException e) {
+                LOG.info("Refused a roll from {}: {}", client.logLabel(), e.getMessage());
                 channels().sendTo(client.ctx, channels().error(e.getMessage()));
                 return;
             }
@@ -220,6 +222,12 @@ final class DiceService extends SessionService {
                         .put("result", result.total())
                         .put("consequence", TextTemplates.format(msg.path("consequence").asText(), Map.of("result", result.total())));
             completeRoll(client, msg, out, to, result);
+            String rolled = rollSource != null ? rollSource.path("name").asText("") : msg.path("label").asText("");
+            String actorId = msg.path("actorId").asText("");
+            LOG.info("{} rolled{}{}: {} = {}{}", client.logLabel(),
+                    actorId.isEmpty() ? "" : " for " + players().actorName(actorId),
+                    rolled.isBlank() ? "" : " '" + Log.clean(rolled) + "'", result.expression(), result.total(),
+                    to == null ? "" : " (whisper)");
         }
     }
 

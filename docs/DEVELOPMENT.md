@@ -204,6 +204,40 @@ task-ID allow-lists only shrink: never add an entry, fix the code instead.
   - **To fix a violation:** rewrite the comment to say what the code does and why, without the ID, then remove the entry.
     If a real name trips the check, add it to `NAMES` in both tests.
 
+## Logging
+
+Code logs through `dmmt.log.Log` (`Log.of(MyClass.class)`, `{}` placeholders, a trailing exception is logged with its
+stack). `LogSetup` writes the console and `logs/dmmt-N.log` beside the settings file. The default level is INFO;
+`-Ddmmt.log.level=DEBUG` shows the detail lines, `-Ddmmt.log.level=TRACE` adds the editor's step-by-step lines, and
+`-Ddmmt.log.dir=...` moves the folder. Online services inherit a `LOG` named after their own class.
+
+What goes at which level:
+
+- **INFO**: what happened, and who did it, by name (player and character names, never ids). App and online session
+  start and stop, map switches, saves, logins, connections and disconnects with their length, players moving between
+  maps, DM actions (scene, session, effects, Reaction Roll, Group Action), player rolls, applied automation, the
+  game-action API requests, the buttons players press in the browser, and every change to a character sheet that a
+  player cares about (`SheetChangeLog`: marked HP and Stress, Hope, armor slots, gold, resources, uses, items,
+  equipment, cards, effects). Requests that were refused (4xx) are INFO as well.
+- **TRACE**: every undoable editor step (`EditorHistory`, one line per step, camera pans included) and each settings
+  step (the settings window logs one INFO summary when it closes).
+- **DEBUG**: detail of something already logged at INFO, and high-frequency events:
+  tool hints, busy messages, sheet saves.
+- **WARN**: something was refused or skipped that points at a bug, misuse or bad data: failed logins and lockouts, refused
+  socket messages, invalid catalog entries, server failures (5xx), warnings sent by a browser.
+- **ERROR**: a failure that lost work or data: a save that failed, an uncaught exception, an error sent by a browser.
+
+Never log a password, a session cookie, a DM sheet or DM chat token, or chat text. Pass any value a client sent through
+`Log.clean` so it stays on one short line.
+
+Browser pages forward their `console.warn`/`console.error` output and uncaught errors to the host log
+(`web/src/client-log.ts` → `POST /api/client-log`). The host accepts it from logged-in players and from the DM's sheet and
+chat pages, at most `PlayerSessions.CLIENT_LOG_LINES_PER_MINUTE` lines per page and minute. The same file reports the
+buttons, links, tabs, check boxes and choice lists a player uses (`POST /api/client-actions`, batched, at most
+`PlayerSessions.CLIENT_ACTIONS_PER_MINUTE` a minute), named by their label with the dialog or row they sit in; it never
+reports what was typed. The person behind a socket message or API request is `ActingPerson`, so lines about the change
+it makes (a sheet write) name who made it; the DM's desktop acts as "DM".
+
 ## Test data
 
 `dmmap-daggerheart/` is production data: it changes often, with fixes, and no test may need adjusting for that.

@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 import java.util.regex.Pattern;
 
 /**
@@ -213,7 +213,7 @@ public final class TextCatalog {
 
     /** The classpath copy of the shipped texts file, packaged from {@code dmmap-daggerheart/texts.json} (pom.xml resources). */
     public static final String SHIPPED_RESOURCE = "/daggerheart/" + FILE;
-    private static final Logger LOG = Logger.getLogger(TextCatalog.class.getName());
+    private static final Log LOG = Log.of(TextCatalog.class);
     private static volatile TextCatalog hosting;
     private static TextCatalog shipped;
 

@@ -26,6 +26,8 @@ import java.util.logging.Logger;
  */
 public final class LogSetup {
     public static final String LEVEL_PROPERTY = "dmmt.log.level";
+    /** The level of application loggers when {@link #LEVEL_PROPERTY} is unset or unknown. */
+    public static final String DEFAULT_LEVEL = "INFO";
     public static final String DIR_PROPERTY = "dmmt.log.dir";
     public static final String FILE_PATTERN = "dmmt-%g.log";
 

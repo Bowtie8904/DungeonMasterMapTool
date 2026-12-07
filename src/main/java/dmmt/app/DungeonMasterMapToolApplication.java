@@ -198,6 +198,11 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         }
 
         @Override
+        public void statusBusy(String text) {
+            statusDetail(text);
+        }
+
+        @Override
         public void statusFailure(String text, Throwable failure) {
             DungeonMasterMapToolApplication.this.statusFailure(text, failure);
         }
@@ -537,6 +542,15 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     @Override
     public void status(String text) {
         LOG.info("{}", text);
+        showStatus(text);
+    }
+
+    /**
+     * Shows a status text that is guidance or progress, not an event (a tool's usage hint, a busy message, the auto-save
+     * time); it is logged at DEBUG only, so the log keeps to what happened.
+     */
+    public void statusDetail(String text) {
+        LOG.debug("{}", text);
         showStatus(text);
     }
 

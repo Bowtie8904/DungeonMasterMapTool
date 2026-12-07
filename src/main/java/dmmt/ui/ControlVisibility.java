@@ -97,7 +97,7 @@ public final class ControlVisibility implements DmControlApi.Host {
     }
 
     public void apply(Set<String> hidden) {
-        LOG.info("Applying DM control visibility ({} hidden)", hidden.size());
+        LOG.debug("Applying DM control visibility ({} hidden)", hidden.size());
         controls.forEach((node, id) -> show(node, !hidden.contains(id)));
         for (Pane container : containers) {
             refresh(container);

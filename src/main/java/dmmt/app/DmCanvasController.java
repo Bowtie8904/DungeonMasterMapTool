@@ -540,7 +540,7 @@ final class DmCanvasController {
         }
         app.indicators.updateToolChip();
         updateCanvasCursor();
-        app.status(toolHandler().activationStatus());
+        app.statusDetail(toolHandler().activationStatus());
     }
 
     void cancelActiveTool() {

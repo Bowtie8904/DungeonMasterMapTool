@@ -28,6 +28,11 @@ public final class BackgroundRunner {
 
         void status(String text);
 
+        /** Shows the busy message of a running operation; its outcome is logged, so the message itself need not be. */
+        default void statusBusy(String text) {
+            status(text);
+        }
+
         void statusFailure(String text, Throwable failure);
     }
 
@@ -59,7 +64,7 @@ public final class BackgroundRunner {
         }
         state.setIoBusy(true);
         host.ioBusyChanged();
-        host.status(busyMessage);
+        host.statusBusy(busyMessage);
         Thread thread = new Thread(() -> {
             try {
                 T result = work.run();

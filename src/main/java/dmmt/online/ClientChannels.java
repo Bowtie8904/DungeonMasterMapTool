@@ -7,7 +7,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.logging.Level;
 
 /**
  * The socket registry and outgoing side of the game: the connected players and DM chat pages, their ordered outboxes
@@ -60,7 +59,7 @@ final class ClientChannels extends SessionService {
                 ctx.send(json);
             } catch (Exception e) {
                 // The connection is closing; its own close handler cleans up.
-                LOG.log(Level.FINE, "Could not send to a closing connection", e);
+                LOG.debug("Could not send to a closing connection", e);
             }
             return;
         }
@@ -103,7 +102,7 @@ final class ClientChannels extends SessionService {
                     ctx.closeSession(code, reason);
                 } catch (RuntimeException e) {
                     // Already closed.
-                    LOG.log(Level.FINE, "Could not close a connection", e);
+                    LOG.debug("Could not close a connection", e);
                 }
             }
         }, executor, OUTBOX_MAX_MESSAGES, OUTBOX_MAX_BYTES, () -> maps().resyncSnapshot(id)));

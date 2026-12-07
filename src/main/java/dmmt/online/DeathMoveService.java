@@ -92,7 +92,7 @@ final class DeathMoveService extends SessionService {
                     instance.isEmpty() ? "" : instance + "/borrowed", "borrowed", problems);
             if (borrowed != null) sources.add(borrowed);
         }
-        for (String problem : problems) LOG.warning("Death moves: " + problem);
+        for (String problem : problems) LOG.warn("Death moves: " + problem);
         return sources;
     }
 

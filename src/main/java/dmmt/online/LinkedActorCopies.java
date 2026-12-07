@@ -87,6 +87,7 @@ final class LinkedActorCopies extends SessionService {
                     if (sheets().catalogAutomation("card:" + name, name, MAPPER.nullNode()).toString().contains("\"restoreUse\"")) return true;
                 } catch (IllegalArgumentException e) {
                     // An unreadable catalog grants nothing here.
+                    LOG.debug("Linked copies: could not read the catalog automation of card {}: {}", name, e.getMessage());
                 }
             }
         return false;

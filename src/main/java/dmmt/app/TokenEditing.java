@@ -310,7 +310,7 @@ final class TokenEditing {
         DmProject.TokenInstance before = cloneToken(token), after = cloneToken(token);
         change.accept(after);
         if (!before.equals(after)) {
-            LOG.info("Token '{}': {}", tokenName(token), label);
+            LOG.debug("Token '{}': {}", tokenName(token), label);
             history.execute(label, () -> applyTokenState(id, after), () -> applyTokenState(id, before));
         }
     }
@@ -374,7 +374,7 @@ final class TokenEditing {
             if (current != null && !current.equals(tokenDragBefore)) {
                 var before = tokenDragBefore;
                 var after = cloneToken(current);
-                LOG.info("Token '{}': {}", tokenName(current),
+                LOG.debug("Token '{}': {}", tokenName(current),
                         rotatingToken ? "rotated" : resizingToken ? "resized" : "moved");
                 String label = rotatingToken ? "Rotate token" : resizingToken ? "Resize token" : "Move token";
                 Runnable redo = () -> applyTokenState(after.getId(), after);

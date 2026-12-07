@@ -38,7 +38,7 @@ public final class RecentMaps {
         if (!entries.isEmpty() && !entries.getFirst().equals(normalized)) {
             previousMap = entries.getFirst();
         }
-        LOG.info("Recording recent map {}", normalized);
+        LOG.debug("Recording recent map {}", normalized);
         entries.remove(normalized);
         entries.add(0, normalized);
         trim();

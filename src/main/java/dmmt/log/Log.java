@@ -18,8 +18,37 @@ public final class Log {
         return new Log(System.getLogger(owner.getName()));
     }
 
+    /**
+     * Makes a value received from outside (a player's input, a request field) safe for one log line: control characters
+     * become spaces and long values are cut to 80 characters.
+     */
+    public static String clean(String value) {
+        return clean(value, 80);
+    }
+
+    /** {@link #clean(String)} with the given maximum length. */
+    public static String clean(String value, int maxLength) {
+        if (value == null) {
+            return "null";
+        }
+        String cut = value.length() > maxLength ? value.substring(0, maxLength) + "..." : value;
+        return cut.replaceAll("\\p{Cntrl}", " ");
+    }
+
     public boolean isDebugEnabled() {
         return delegate.isLoggable(Level.DEBUG);
+    }
+
+    public boolean isInfoEnabled() {
+        return delegate.isLoggable(Level.INFO);
+    }
+
+    public boolean isTraceEnabled() {
+        return delegate.isLoggable(Level.TRACE);
+    }
+
+    public void trace(String message, Object... args) {
+        log(Level.TRACE, message, args);
     }
 
     public void debug(String message, Object... args) {

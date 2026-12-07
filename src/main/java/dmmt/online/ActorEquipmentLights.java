@@ -10,13 +10,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 
 final class ActorEquipmentLights {
     private static final Set<String> SETTINGS = Set.of("rangeTiles", "color", "brightness", "flicker",
             "flickerSpeed", "castsShadows", "revealMode", "ownerOnly");
 
-    private static final Logger LOG = Logger.getLogger(ActorEquipmentLights.class.getName());
+    private static final Log LOG = Log.of(ActorEquipmentLights.class);
 
     private ActorEquipmentLights() { }
 
@@ -36,7 +36,7 @@ final class ActorEquipmentLights {
             SourceAutomation automation = SourceAutomation.of(weapon.path("automation"));
             // A weapon still in v1 form (a v1 light key) grants no light; it is logged, never read.
             if (automation.isLegacy()) {
-                LOG.warning("No token light: " + SourceAutomation.legacyProblem(weapon.path("name").asText("A weapon")));
+                LOG.warn("No token light: " + SourceAutomation.legacyProblem(weapon.path("name").asText("A weapon")));
                 continue;
             }
             if (!automation.isV2()) continue;
@@ -50,7 +50,7 @@ final class ActorEquipmentLights {
             if (!marked) continue;
             var validation = automation.validate("weapons", weapon.path("name").asText("weapon"));
             if (!validation.valid()) {
-                LOG.warning("Ignoring the token light of an invalid v2 weapon " + weapon.path("name").asText("weapon")
+                LOG.warn("Ignoring the token light of an invalid v2 weapon " + weapon.path("name").asText("weapon")
                         + ": " + validation.problem());
                 continue;
             }

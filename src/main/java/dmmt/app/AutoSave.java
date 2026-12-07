@@ -116,7 +116,7 @@ final class AutoSave {
                 session.markSaved(snapshot, version);
             }
             app.mapBrowser.invalidateThumbnails();
-            app.status("Auto-saved " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
+            app.statusDetail("Auto-saved " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm")));
         });
     }
 

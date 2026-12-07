@@ -48,6 +48,18 @@ public final class CampaignStore {
     private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
 
     private final Path root;
+    /** Told about every sheet write with the sheet before and after (null when there was none); null: nobody listens. */
+    private volatile SheetChangeListener sheetChanges;
+
+    /** Hears every sheet the store writes, after the write; it must not throw and must not write sheets. */
+    public interface SheetChangeListener {
+        void sheetWritten(String campaignId, String actorId, JsonNode before, JsonNode after);
+    }
+
+    /** Sets (or with null removes) the listener told about every sheet write. */
+    public void sheetChanges(SheetChangeListener listener) {
+        this.sheetChanges = listener;
+    }
     private final Map<String, HistoryIndex> historyIndexes = new LinkedHashMap<>(4, .75f, true);
     private final Map<Path, CachedSheet> sheetReads = new LinkedHashMap<>(16, .75f, true);
     private long cachedSheetCharacters;
@@ -574,6 +586,15 @@ public final class CampaignStore {
 
     private void writeSheet(String campaignId, String actorId, String json) throws IOException {
         Path file = sheetFile(campaignId, actorId);
+        SheetChangeListener listener = sheetChanges;
+        JsonNode before = null;
+        if (listener != null && Files.isRegularFile(file)) {
+            try {
+                before = MAPPER.readTree(file.toFile());
+            } catch (IOException e) {
+                LOG.debug("Could not read the previous sheet of {} to compare", actorId, e);
+            }
+        }
         invalidateSheet(file);
         Files.createDirectories(file.getParent());
         Path temp = file.resolveSibling(actorId + ".json.tmp");
@@ -581,6 +602,13 @@ public final class CampaignStore {
         if (sheet instanceof ObjectNode object) SheetReferences.compact(object);
         MAPPER.writerWithDefaultPrettyPrinter().writeValue(temp.toFile(), sheet);
         AtomicFiles.replace(temp, file);
+        if (listener != null) {
+            try {
+                listener.sheetWritten(campaignId, actorId, before, sheet);
+            } catch (RuntimeException e) {
+                LOG.warn("The sheet change listener failed for {}", actorId, e);
+            }
+        }
     }
 
     private void invalidateSheet(Path file) {

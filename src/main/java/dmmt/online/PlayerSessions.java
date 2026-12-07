@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.log.Log;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -23,7 +24,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Level;
 
 /**
  * Who may use the server: player login with rate limiting and session cookies, the short reservation a login holds until
@@ -80,6 +80,124 @@ final class PlayerSessions extends SessionService {
         app.post("/api/logout", this::handleLogout);
         app.get("/api/preferences", ctx -> handlePreferences(ctx, false));
         app.put("/api/preferences", ctx -> handlePreferences(ctx, true));
+        app.post("/api/client-log", this::handleClientLog);
+        app.post("/api/client-actions", this::handleClientActions);
+    }
+
+    /** Buttons a page may report per minute; a page that reports more is cut off until the next minute. */
+    static final int CLIENT_ACTIONS_PER_MINUTE = 120;
+
+    /**
+     * Who sent a request, by name: the logged-in player's name, "DM (sheet of <character>)" for the DM's view of a
+     * character sheet, "DM" for the DM chat page; {@code null} when the request carries none of these.
+     */
+    String requesterName(Context ctx) {
+        String playerId = playerOf(ctx.cookie(OnlineProtocol.COOKIE));
+        if (playerId != null) return playerName(playerId);
+        String authorization = ctx.header("Authorization");
+        if (authorization == null || !authorization.startsWith("Bearer ")) return null;
+        String bearer = authorization.substring(7);
+        String address = ctx.req().getRemoteAddr();
+        DmSheetGrant grant = dmSheetGrant(address, bearer);
+        if (grant != null) return "DM (sheet of " + actorName(grant.actorId()) + ")";
+        return dmChatAuthorized(address, bearer) ? "DM" : null;
+    }
+
+    /** A player's name for log lines; the id only when the player is no longer in the campaign. */
+    String playerName(String playerId) {
+        Campaign c = campaign();
+        Campaign.Player player = c == null || playerId == null ? null : c.player(playerId);
+        return player == null ? String.valueOf(playerId) : player.getName();
+    }
+
+    /** A character's name for log lines; the id only when the character is no longer in the campaign. */
+    String actorName(String actorId) {
+        Campaign c = campaign();
+        Campaign.Actor actor = c == null || actorId == null ? null : c.actor(actorId);
+        return actor == null ? String.valueOf(actorId) : actor.getName();
+    }
+
+    /** Counts one more line from {@code key} in its current minute; false when the key is over {@code limit}. */
+    private boolean withinClientLimit(String key, int limit) {
+        long now = System.currentTimeMillis();
+        if (clientLogWindows.size() > 1000) clientLogWindows.values().removeIf(window -> now - window[0] > 60_000);
+        long[] window = clientLogWindows.computeIfAbsent(key, k -> new long[] {now, 0});
+        synchronized (window) {
+            if (now - window[0] > 60_000) {
+                window[0] = now;
+                window[1] = 0;
+            }
+            if (++window[1] <= limit) return true;
+            if (window[1] == limit + 1)
+                LOG.warn("{}: more than {} browser reports this minute; dropping the rest", key, limit);
+            return false;
+        }
+    }
+
+    /**
+     * The buttons a player pressed in the browser ({@code {page, actions: [{label, context}]}}, sent in small batches),
+     * logged one line each so the host log shows who did what. Fire and forget for the page.
+     */
+    void handleClientActions(Context ctx) {
+        String who = requesterName(ctx);
+        if (who == null) {
+            ctx.status(401);
+            return;
+        }
+        JsonNode body;
+        try {
+            body = MAPPER.readTree(ctx.body());
+        } catch (IOException e) {
+            ctx.status(400);
+            return;
+        }
+        String page = Log.clean(body.path("page").asText(""), 40);
+        for (JsonNode action : body.path("actions")) {
+            if (!withinClientLimit("actions:" + who, CLIENT_ACTIONS_PER_MINUTE)) {
+                ctx.status(429);
+                return;
+            }
+            String label = Log.clean(action.path("label").asText(""), 80);
+            String context = Log.clean(action.path("context").asText(""), 80);
+            if (label.isBlank()) continue;
+            if (context.isBlank()) LOG.info("{} pressed '{}' ({})", who, label, page);
+            else LOG.info("{} pressed '{}' in {} ({})", who, label, context, page);
+        }
+        ctx.status(204);
+    }
+
+    /** Client log lines a page may send per minute; more are dropped, so a page in an error loop cannot flood the log. */
+    static final int CLIENT_LOG_LINES_PER_MINUTE = 30;
+    /** Per page source: the start of its current minute and the lines it sent in it. */
+    private final Map<String, long[]> clientLogWindows = new ConcurrentHashMap<>();
+
+    /**
+     * A warning or error a page reported ({@code {level, message, page}}), written to the host log so the DM sees what
+     * went wrong in a player's browser. Accepted from logged-in players and the DM's sheet and chat pages; fire and forget
+     * for the page (204, or 429 when it sent too much).
+     */
+    void handleClientLog(Context ctx) {
+        String source = requesterName(ctx);
+        if (source == null) {
+            ctx.status(401);
+            return;
+        }
+        if (!withinClientLimit("log:" + source, CLIENT_LOG_LINES_PER_MINUTE)) {
+            ctx.status(429);
+            return;
+        }
+        JsonNode body;
+        try {
+            body = MAPPER.readTree(ctx.body());
+        } catch (IOException e) {
+            ctx.status(400);
+            return;
+        }
+        String message = Log.clean(body.path("message").asText(""), 1000);
+        String page = Log.clean(body.path("page").asText(""), 120);
+        if ("error".equals(body.path("level").asText())) LOG.error("Client error ({}, {}): {}", source, page, message);
+        else LOG.warn("Client warning ({}, {}): {}", source, page, message);
+        ctx.status(204);
     }
 
     record LoginClaim(String token, long expiresAt) {
@@ -217,7 +335,7 @@ final class PlayerSessions extends SessionService {
             String stored = store.loadSheet(campaign().getId(), actor.getId());
             return stored == null ? "" : sheetPronouns(MAPPER.readTree(stored));
         } catch (IOException e) {
-            LOG.log(Level.WARNING, "Could not read pronouns for actor " + actor.getId(), e);
+            LOG.warn("Could not read pronouns for actor " + actor.getId(), e);
             return "";
         }
     }
@@ -267,6 +385,7 @@ final class PlayerSessions extends SessionService {
     /** Ends all connections and login sessions of a player (kick, password reset). */
     void kick(String playerId, String reason) {
         synchronized (lock) {
+            LOG.info("Ending the connections of {}: {}", playerName(playerId), reason);
             sessions.values().removeIf(playerId::equals);
             loginClaims.remove(playerId);
             for (OnlineClient client : new ArrayList<>(channels().clients.values())) {
@@ -315,12 +434,23 @@ final class PlayerSessions extends SessionService {
     }
 
     void onDisconnect(String sessionId) {
+        onDisconnect(sessionId, -1, null);
+    }
+
+    /** A socket closed; {@code status} and {@code reason} are the close frame's (-1 and null when unknown). */
+    void onDisconnect(String sessionId, int status, String reason) {
         synchronized (lock) {
             OnlineOutbox outbox = channels().outboxes.remove(sessionId);
             if (outbox != null) outbox.discard();
-            if (channels().dmChatClients.remove(sessionId) != null) return;
+            if (channels().dmChatClients.remove(sessionId) != null) {
+                LOG.info("DM chat connection closed (status {})", status);
+                return;
+            }
             OnlineClient removed = channels().clients.remove(sessionId);
             if (removed != null) {
+                LOG.info("{} disconnected after {}s (status {}{})", removed.logLabel(),
+                        (System.currentTimeMillis() - removed.connectedAtMillis) / 1000, status,
+                        reason == null || reason.isBlank() ? "" : ", " + reason);
                 if (removed.dmActorId != null) return;
                 chat().chatActions.disconnect(sessionId).forEach(chat()::toDm);
                 if (channels().clients.values().stream().noneMatch(client -> client.dmActorId == null && client.playerId.equals(removed.playerId))) {
@@ -392,6 +522,8 @@ final class PlayerSessions extends SessionService {
             ObjectNode out = errorBody("Too many failed attempts");
             out.put("retryAfterSeconds", wait);
             ctx.header("Retry-After", String.valueOf(wait));
+            LOG.warn("Refused a login for {} from {}: locked out for {}s after failed attempts", Log.clean(playerName(playerId)),
+                    ipKey.substring(3), wait);
             json(ctx, 429, out);
             return;
         }
@@ -401,6 +533,8 @@ final class PlayerSessions extends SessionService {
         if (!ok) {
             limiter.recordFailure(ipKey);
             limiter.recordFailure(playerKey);
+            LOG.warn("Failed login for {} from {}", player == null ? "unknown player " + Log.clean(playerId) : "player '"
+                    + player.getName() + "'", ipKey.substring(3));
             json(ctx, 401, errorBody("Wrong player or password"));
             return;
         }
@@ -410,6 +544,8 @@ final class PlayerSessions extends SessionService {
             LoginClaim claim = loginClaim(playerId);
             String existingToken = ctx.cookie(OnlineProtocol.COOKIE);
             if (claim != null && !claim.token().equals(existingToken)) {
+                LOG.info("Refused a login for player '{}' from {}: the account is already connected", player.getName(),
+                        ipKey.substring(3));
                 json(ctx, 409, errorBody("This player account is already connected. Choose another player."));
                 return;
             }
@@ -426,6 +562,7 @@ final class PlayerSessions extends SessionService {
             long expiresAt = claim != null && claim.expiresAt() == Long.MAX_VALUE
                     ? Long.MAX_VALUE : System.currentTimeMillis() + loginReservationMillis;
             loginClaims.put(playerId, new LoginClaim(token, expiresAt));
+            LOG.info("{} logged in from {}", player.getName(), ipKey.substring(3));
             ctx.header("Set-Cookie", OnlineProtocol.COOKIE + "=" + token + "; Path=/; HttpOnly; SameSite=Strict");
             json(ctx, 200, MAPPER.createObjectNode().put("playerId", player.getId()).put("playerName", player.getName()));
         }

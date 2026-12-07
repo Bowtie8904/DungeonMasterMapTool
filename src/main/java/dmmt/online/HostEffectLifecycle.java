@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 
 /**
  * Where the Online Play host produces effect lifecycle events and runs {@link EffectLifecycle} on a saved sheet: after a roll
@@ -72,13 +72,13 @@ final class HostEffectLifecycle {
             if (watches) problems(sheet.path("name").asText(""), EffectLifecycle.watch(sheet, previous, actorId, folds(campaign)), lines, consequences);
             change(sheet, previous, actorId, campaign, lines, consequences);
         } finally {
-            for (String line : lines) LOG.warning("Effect lifecycle: " + line);
+            for (String line : lines) LOG.warn("Effect lifecycle: " + line);
             reports.addAll(consequences);
         }
         return lines;
     }
 
-    private static final Logger LOG = Logger.getLogger(HostEffectLifecycle.class.getName());
+    private static final Log LOG = Log.of(HostEffectLifecycle.class);
 
     /**
      * The applying actor's {@code damage.after} ({@code {damage: {severity}}}), produced when the host hears that
@@ -95,7 +95,7 @@ final class HostEffectLifecycle {
         problems(name, EffectLifecycle.endFromSource(sheet, sourceActorId, new EffectLifecycle.Event("damage.after",
                 Map.of("damage", Map.of("severity", (double) severity)), List.of()), folds), lines, reports);
         if (!sheet.equals(before)) problems(name, EffectLifecycle.settle(sheet, holderId, folds), lines, reports);
-        for (String line : lines) LOG.warning("Effect lifecycle: " + line);
+        for (String line : lines) LOG.warn("Effect lifecycle: " + line);
         return !sheet.equals(before);
     }
 

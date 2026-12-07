@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.log.Log;
 import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.online.protocol.ServerMessage;
 import io.javalin.Javalin;
@@ -12,7 +13,6 @@ import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.logging.Level;
 
 /**
  * The game WebSocket: a connection's handshake (player, DM sheet view or DM chat page) with its hello, snapshot and
@@ -33,16 +33,21 @@ final class GameSocket extends SessionService {
             ws.onConnect(this::onConnect);
             ws.onMessage(ctx -> {
                 sheets().sheetOperation.set(new SheetStore.SheetOperation());
+                OnlineClient acting = channels().clients.get(ctx.sessionId());
+                ActingPerson.set(acting == null ? null : acting.logLabel());
                 try {
                     onMessage(ctx, ctx.message());
                 } catch (Exception e) {
-                    LOG.log(Level.WARNING, "WebSocket message failed: " + e, e);
+                    OnlineClient client = channels().clients.get(ctx.sessionId());
+                    LOG.warn("WebSocket message from {} failed", client == null ? "connection " + ctx.sessionId()
+                            : client.logLabel(), e);
                     channels().sendTo(ctx, channels().error("Request failed"));
                 } finally {
+                    ActingPerson.clear();
                     sheets().sheetOperation.remove();
                 }
             });
-            ws.onClose(ctx -> players().onDisconnect(ctx.sessionId()));
+            ws.onClose(ctx -> players().onDisconnect(ctx.sessionId(), ctx.status(), ctx.reason()));
         });
     }
 
@@ -53,17 +58,22 @@ final class GameSocket extends SessionService {
                 return;
             }
             String token = ctx.cookie(OnlineProtocol.COOKIE);
-            PlayerSessions.DmSheetGrant grant = players().dmSheetGrant(ctx.session.getRemoteAddress() instanceof InetSocketAddress address
-                    ? address.getAddress().getHostAddress() : "", ctx.queryParam("dm-sheet"));
+            String remote = ctx.session.getRemoteAddress() instanceof InetSocketAddress address
+                    ? address.getAddress().getHostAddress() : "";
+            PlayerSessions.DmSheetGrant grant = players().dmSheetGrant(remote, ctx.queryParam("dm-sheet"));
             String playerId = grant == null ? players().playerOf(token) : grant.ownerId();
             Campaign c = campaign();
             Campaign.Player player = c == null ? null : c.player(playerId);
             if (player == null) {
+                LOG.info("Refused a game connection from {}: login required (player {} is not in the campaign)", remote,
+                        playerId == null ? "unknown" : playerId);
                 ctx.closeSession(1008, "Login required");
                 return;
             }
             PlayerSessions.LoginClaim claim = players().loginClaim(playerId);
             if (grant == null && claim != null && !claim.token().equals(token)) {
+                LOG.info("Refused a game connection from {} for player '{}': the account is already connected", remote,
+                        player.getName());
                 ctx.closeSession(1008, "Player account already connected");
                 return;
             }
@@ -71,6 +81,8 @@ final class GameSocket extends SessionService {
             Set<String> connected = new LinkedHashSet<>();
             channels().clients.values().stream().filter(cl -> cl.dmActorId == null).forEach(cl -> connected.add(cl.playerId));
             if (grant == null && !connected.contains(playerId) && connected.size() >= config.maxPlayers()) {
+                LOG.info("Refused a game connection from {} for player '{}': session is full ({} players)", remote,
+                        player.getName(), connected.size());
                 ctx.closeSession(1008, "Session is full");
                 return;
             }
@@ -80,6 +92,7 @@ final class GameSocket extends SessionService {
             if (grant == null) players().loginClaims.put(playerId, new PlayerSessions.LoginClaim(token, Long.MAX_VALUE));
             synchronized (lock) {
                 channels().clients.put(ctx.sessionId(), client);
+                LOG.info("{} connected from {}", client.logLabel(), remote);
                 channels().sendTo(ctx, messageJson(new ServerMessage.Hello(OnlineProtocol.VERSION, playerId, player.getName(),
                         client.dmActorId == null ? player.getColor() : c.getDmColor(), System.currentTimeMillis(),
                         config.sessionName(), c.getName(), maps().paused, channels().sessionId, c.getId(),
@@ -110,6 +123,8 @@ final class GameSocket extends SessionService {
             return;
         }
         if (text.length() > config.maxMessageBytes()) {
+            LOG.warn("Refused a {}-character message from {}: larger than {}", text.length(), client.logLabel(),
+                    config.maxMessageBytes());
             channels().sendTo(ctx, channels().error("Message too large"));
             return;
         }
@@ -118,6 +133,8 @@ final class GameSocket extends SessionService {
                 && msg.hasNonNull("actorId")) {
             Campaign.Actor actor = campaign() == null ? null : campaign().actor(msg.path("actorId").asText());
             if (actor != null && actor.isDisabled()) {
+                LOG.info("Refused a {} from {}: {} is disabled", Log.clean(msg.path("type").asText()), client.logLabel(),
+                        actor.getName());
                 channels().sendTo(ctx, channels().error("This actor is disabled."));
                 return;
             }
@@ -126,6 +143,7 @@ final class GameSocket extends SessionService {
             if (!players().dmSheetGrants.containsKey(client.dmToken)
                     || campaign().actor(client.dmActorId) == null
                     || !client.playerId.equals(campaign().actor(client.dmActorId).getOwnerId())) {
+                LOG.info("Closing the connection of {}: its grant has expired", client.logLabel());
                 ctx.closeSession(1008, "The DM sheet session has expired.");
                 return;
             }
@@ -133,6 +151,7 @@ final class GameSocket extends SessionService {
             boolean infrastructure = List.of("clockSync", "pong", "resync").contains(type);
             boolean sheetAction = List.of("roll", "chat").contains(type) && client.dmActorId.equals(msg.path("actorId").asText());
             if (!infrastructure && !sheetAction) {
+                LOG.warn("Refused a {} from {}: a DM sheet only controls its own character", Log.clean(type), client.logLabel());
                 channels().sendTo(ctx, channels().error("This DM sheet can only control its own character."));
                 return;
             }
@@ -148,8 +167,14 @@ final class GameSocket extends SessionService {
             case "chatIdentity" -> channels().sendTo(ctx, channels().error("Chat names are chosen automatically from your first enabled actor."));
             case "roll" -> dice().onRoll(client, msg);
             case "fogExplored" -> maps().onFogExplored(client, msg);
-            case "resync" -> maps().onResync(client, msg.path("lastSeq").asLong(0));
-            default -> channels().sendTo(ctx, channels().error("Unknown message"));
+            case "resync" -> {
+                LOG.info("{} asked to resync from seq {}", client.logLabel(), msg.path("lastSeq").asLong(0));
+                maps().onResync(client, msg.path("lastSeq").asLong(0));
+            }
+            default -> {
+                LOG.warn("Refused an unknown message type '{}' from {}", Log.clean(msg.path("type").asText("")), client.logLabel());
+                channels().sendTo(ctx, channels().error("Unknown message"));
+            }
         }
     }
 }

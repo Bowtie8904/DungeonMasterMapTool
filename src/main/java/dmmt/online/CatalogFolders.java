@@ -26,8 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.logging.Level;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 import java.util.regex.Pattern;
 
 /**
@@ -60,7 +59,7 @@ final class CatalogFolders {
     private static final int MAX_STEM = 100;
     private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final ObjectReader STRICT = MAPPER.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
-    private static final Logger LOG = Logger.getLogger(CatalogFolders.class.getName());
+    private static final Log LOG = Log.of(CatalogFolders.class);
     private static final Map<String, String> LABELS = Map.of("ancestries", "Ancestries", "armor", "Armor", "classes", "Classes",
             "communities", "Communities", "consumables", "Consumables", "domain-cards", "Domain cards", "items", "Items",
             "transformations", "Transformations", "weapons", "Weapons");
@@ -155,7 +154,7 @@ final class CatalogFolders {
             envelope = object.deepCopy();
             order = envelope.remove(ORDER);
             if (envelope.remove("entries") != null)
-                LOG.warning("Catalog " + category + "/" + CATEGORY_FILE + ": \"entries\" is ignored there; each entry is its own file.");
+                LOG.warn("Catalog " + category + "/" + CATEGORY_FILE + ": \"entries\" is ignored there; each entry is its own file.");
         } else envelope = defaultHeader(category);
         Map<String, byte[]> byStem = new LinkedHashMap<>();
         files.forEach((name, bytes) -> byStem.put(name.substring(0, name.length() - 5), bytes));
@@ -228,7 +227,7 @@ final class CatalogFolders {
             if (!isCategoryFolder(root, category) && Files.isRegularFile(single)) {
                 String reason = convertLegacy(root, category);
                 if (reason != null) {
-                    LOG.warning(reason);
+                    LOG.warn(reason);
                     return new Read(single, null, Files.readAllBytes(single));
                 }
             }
@@ -342,7 +341,7 @@ final class CatalogFolders {
             for (Path item : files.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(item);
         } catch (IOException e) {
             // A leftover hidden staging folder is never read as a category.
-            LOG.log(Level.FINE, "Could not delete " + path, e);
+            LOG.debug("Could not delete " + path, e);
         }
     }
 }

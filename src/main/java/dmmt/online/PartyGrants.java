@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 
 /**
  * Party grants as data ({@code Effect.partyGrant}, used by the Elemental Aura: Earth grant; the druid's aura is found by
@@ -34,7 +34,7 @@ final class PartyGrants {
      */
     private static final String LEGACY_MARKER = "earthAuraGrant";
 
-    private static final Logger LOG = Logger.getLogger(PartyGrants.class.getName());
+    private static final Log LOG = Log.of(PartyGrants.class);
     /** Legacy copies already logged as kept (one log line each per run). */
     private static final Set<String> LOGGED_LEGACY = ConcurrentHashMap.newKeySet();
 

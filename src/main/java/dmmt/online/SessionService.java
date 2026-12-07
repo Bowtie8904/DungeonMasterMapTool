@@ -8,7 +8,7 @@ import dmmt.online.text.TextCatalog;
 import dmmt.service.JsonMappers;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 
 /**
  * Base of the services an {@link OnlineSessionServer} is made of: the shared collaborators of the {@link ServerContext},
@@ -17,7 +17,8 @@ import java.util.logging.Logger;
  */
 abstract class SessionService {
     static final ObjectMapper MAPPER = JsonMappers.MAPPER;
-    static final Logger LOG = Logger.getLogger(OnlineSessionServer.class.getName());
+    /** Named after the concrete service, so each service's lines show their own source. */
+    final Log LOG = Log.of(getClass());
 
     final ServerContext session;
     /** The server's shared monitor ({@link ServerContext#lock}). */

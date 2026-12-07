@@ -16,7 +16,6 @@ import java.nio.file.Path;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
-import java.util.logging.Level;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -76,7 +75,7 @@ final class HandoutAssetEndpoints extends SessionService {
                     channels().broadcast(messageJson(new ServerMessage.HandoutShow(entry.id, entry.name)));
                 }
             } catch (IOException e) {
-                LOG.log(Level.WARNING, "Could not show handout " + showId, e);
+                LOG.warn("Could not show handout " + showId, e);
             }
         }
     }
@@ -85,7 +84,7 @@ final class HandoutAssetEndpoints extends SessionService {
         try {
             channels().sendTo(client.ctx, handoutsJson(library.listFor(client.playerId)));
         } catch (IOException e) {
-            LOG.log(Level.WARNING, "Could not list the handouts of player " + client.playerId, e);
+            LOG.warn("Could not list the handouts of player " + client.playerId, e);
         }
     }
 

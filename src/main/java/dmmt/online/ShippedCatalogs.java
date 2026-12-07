@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.logging.Logger;
+import dmmt.log.Log;
 
 /**
  * How the shipped catalogs reach the catalog folder the host reads, without an app update ever replacing an entry the
@@ -55,7 +55,7 @@ public final class ShippedCatalogs {
     /** In the working folder: the files the last update kept because they differ from the shipped version. */
     static final String REPORT = ".shipped-update-report.txt";
     private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
-    private static final Logger LOG = Logger.getLogger(ShippedCatalogs.class.getName());
+    private static final Log LOG = Log.of(ShippedCatalogs.class);
     private static final Set<Path> UPDATED = new HashSet<>();
 
     private ShippedCatalogs() { }
@@ -103,7 +103,7 @@ public final class ShippedCatalogs {
                     LOG.info("Catalog update from " + shipped.getFileName() + ": " + report.added().size() + " new and "
                             + report.updated().size() + " updated files in " + working + ".");
             } catch (IOException | RuntimeException e) {
-                LOG.warning("Could not update the catalog folder " + working + " from " + shipped + ": " + e
+                LOG.warn("Could not update the catalog folder " + working + " from " + shipped + ": " + e
                         + (Files.isDirectory(working) ? "" : ". The shipped catalogs are read instead; saving entries needs a writable folder."));
             }
         }
@@ -269,7 +269,7 @@ public final class ShippedCatalogs {
                     + "entries, Customize copies or direct edits). To take a shipped version instead, copy the file from "
                     + shipped + " over yours.\r\n\r\n" + String.join("\r\n", kept) + "\r\n";
             CatalogFiles.writeDurably(report, text.getBytes(StandardCharsets.UTF_8), Files.exists(report));
-            LOG.warning("Catalog update kept " + kept.size() + " file" + (kept.size() == 1 ? "" : "s") + " that differ from the shipped "
+            LOG.warn("Catalog update kept " + kept.size() + " file" + (kept.size() == 1 ? "" : "s") + " that differ from the shipped "
                     + "version (listed in " + report + "): " + String.join("; ", kept.subList(0, Math.min(10, kept.size())))
                     + (kept.size() > 10 ? "; ..." : ""));
         }
@@ -369,7 +369,7 @@ public final class ShippedCatalogs {
         try {
             if (Files.isRegularFile(file) && MAPPER.readTree(Files.readAllBytes(file)) instanceof ObjectNode manifest) return manifest;
         } catch (IOException e) {
-            LOG.warning("Ignoring the unreadable " + file + "; differing catalog files are kept as your own: " + e.getMessage());
+            LOG.warn("Ignoring the unreadable " + file + "; differing catalog files are kept as your own: " + e.getMessage());
         }
         return MAPPER.createObjectNode();
     }

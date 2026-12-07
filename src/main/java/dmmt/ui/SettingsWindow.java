@@ -70,6 +70,11 @@ public final class SettingsWindow {
     private final Map<String, Boolean> expandedGroups = new java.util.HashMap<>();
     private final Label summary = new Label();
     private final List<Runnable> refreshers = new ArrayList<>();
+    /**
+     * The settings changed while this window was open, with their last value: logged once when it closes, because a
+     * slider commits every step it is dragged through.
+     */
+    private final Map<String, String> changed = new LinkedHashMap<>();
     private java.util.function.Function<dmmt.remote.RemoteDirectories.Query,
             java.util.concurrent.CompletableFuture<dmmt.remote.RemoteDirectories.Listing>> hostDirectories;
 
@@ -102,7 +107,12 @@ public final class SettingsWindow {
             stage.getIcons().setAll(ownerStage.getIcons());
         }
         stage.setScene(window.createScene(stage));
-        stage.setOnHidden(e -> { open = null; active = null; LOG.info("Settings window closed"); });
+        stage.setOnHidden(e -> {
+            open = null;
+            active = null;
+            if (window.changed.isEmpty()) LOG.info("Settings window closed; nothing changed");
+            else LOG.info("Settings window closed; changed {}", window.changed);
+        });
         open = stage;
         active = window;
         LOG.info("Opening settings window");
@@ -283,7 +293,8 @@ public final class SettingsWindow {
         editor.onCommitted = value -> {
             boolean isDefault = sameValue(info, value, info.defaultValue());
             settings.applyEdit(info.key(), isDefault ? null : value);
-            LOG.info("Setting {} changed to {}", info.key(), loggable(info.key(), value));
+            LOG.trace("Setting {} changed to {}", info.key(), loggable(info.key(), value));
+            changed.put(info.key(), loggable(info.key(), value));
             reset.setDisable(isDefault);
             if (info.key().startsWith("api.")) {
                 onSectionsChanged.run();
@@ -292,7 +303,8 @@ public final class SettingsWindow {
         reset.setOnAction(e -> {
             editor.set(info.defaultValue());
             settings.applyEdit(info.key(), null);
-            LOG.info("Setting {} reset to default", info.key());
+            LOG.trace("Setting {} reset to default", info.key());
+            changed.put(info.key(), "(default)");
             error.setVisible(false);
             error.setManaged(false);
             reset.setDisable(true);

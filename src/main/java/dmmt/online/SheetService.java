@@ -14,7 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Semaphore;
-import java.util.logging.Level;
 
 /**
  * The character sheet HTTP endpoints: reading a sheet, saving or patching it with version checks, renaming its actor,
@@ -93,7 +92,7 @@ final class SheetService extends SessionService {
                     representation.set(field, state.get(field));
             } catch (IOException | RuntimeException e) {
                 // The action is already committed. Fall back to the legacy refresh, never report a failed mutation.
-                LOG.log(Level.WARNING, "Could not include the committed sheet response", e);
+                LOG.warn("Could not include the committed sheet response", e);
             }
         }
         ctx.header("Cache-Control", "no-store");
