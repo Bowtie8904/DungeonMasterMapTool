@@ -1,7 +1,7 @@
 import { logout } from '../api';
 import type { OnlineAudio } from '../audio';
+import { CHAT_FILTER_KINDS, chatFilterMode, setChatFilterMode, type ChatFilterMode } from '../chat-filter';
 import { el } from '../core/dom';
-import { noticeDialog } from '../dialogs';
 import type { MapView } from '../map/map-view';
 import { markAudioGesture, settings } from '../settings';
 
@@ -16,6 +16,8 @@ export interface SettingsPanelHost {
   loggedOut(): void;
   /** Repaints the resource bars on the player's tokens after the setting changed. */
   refreshTokenResources(): void;
+  /** Shows or hides chat messages after the chat filter changed. */
+  chatFilterChanged(): void;
 }
 
 const SHORTCUTS = [
@@ -42,9 +44,18 @@ export function applyEffectSettings(view: MapView): void {
   view.invalidate();
 }
 
+/** A collapsible settings group, collapsed until the player opens it. */
+function settingsFold(title: string, ...content: Array<Node | string>): HTMLDetailsElement {
+  return el('details', { class: 'settings-group settings-fold' }, el('summary', {}, title),
+    el('div', { class: 'settings-fold-body' }, ...content));
+}
+
+const CHAT_FILTER_OPTIONS: ReadonlyArray<{ mode: ChatFilterMode; label: string }> = [
+  { mode: 'all', label: 'See all' }, { mode: 'mine', label: 'See mine' }, { mode: 'none', label: 'See none' }];
+
 /**
- * The Settings section of the sidebar: the shortcut reference, audio (shown while the host plays audio), display and
- * performance settings of this device, and Log out. Browsers allow sound only after a gesture, so the first click or
+ * The Settings section of the sidebar, in collapsible groups (collapsed by default): the shortcut list, audio (shown while
+ * the host plays audio), display and performance settings of this device, the chat filter, and Log out. Browsers allow sound only after a gesture, so the first click or
  * key press anywhere starts it.
  */
 export class SettingsPanel {
@@ -52,7 +63,7 @@ export class SettingsPanel {
   private audioAvailable = false;
   private soundBtn = el('button', { class: 'primary hidden' }, 'Click to enable sound');
   private soundToggle = el('input', { type: 'checkbox', checked: !settings.muted });
-  private audioSection = el('section', { class: 'settings-group hidden' });
+  private audioSection = settingsFold('Audio');
   private volumeBox = el('span', { class: 'volumes' });
   private audioGesture = () => {
     if (this.audioAvailable && !settings.muted) { this.host.audio.enable(); this.updateSoundUi(); }
@@ -74,17 +85,28 @@ export class SettingsPanel {
   }
 
   private build(): HTMLElement {
-    const shortcuts = el('button', { type: 'button', class: 'settings-shortcuts',
-      title: 'Show available player keyboard shortcuts' }, 'Shortcuts');
-    shortcuts.setAttribute('aria-haspopup', 'dialog');
-    shortcuts.addEventListener('click', () => {
-      const reference = el('div', { class: 'shortcut-help', tabIndex: 0, ariaLabel: 'Keyboard shortcut reference' },
-        el('p', {}, SHORTCUTS.join('\n\n')));
-      void noticeDialog(reference, 'Player shortcuts');
-    });
+    const shortcuts = settingsFold('Shortcuts', el('ul', { class: 'shortcut-list' }, ...SHORTCUTS.map(line => el('li', {}, line))));
     this.buildAudio();
     return el('div', { class: 'settings-section' }, shortcuts, this.audioSection, this.displaySettings(),
-      this.performanceSettings(), this.logoutButton());
+      this.performanceSettings(), this.chatSettings(), this.logoutButton());
+  }
+
+  /** The chat filter: per message kind, see all, only the player's own, or none. Only this player's chat changes. */
+  private chatSettings(): HTMLElement {
+    const row = (kind: typeof CHAT_FILTER_KINDS[number]) => {
+      const select = el('select', {},
+        ...CHAT_FILTER_OPTIONS.filter(o => o.mode !== 'mine' || kind.mine).map(o => el('option', { value: o.mode }, o.label)));
+      select.value = chatFilterMode(kind.key);
+      select.setAttribute('aria-label', kind.label);
+      select.addEventListener('change', () => {
+        setChatFilterMode(kind.key, select.value as ChatFilterMode);
+        this.host.chatFilterChanged();
+      });
+      return el('label', { class: 'setting-select', title: kind.title }, el('span', {}, kind.label), select);
+    };
+    return settingsFold('Chat',
+      el('p', { class: 'tool-hint' }, 'Choose which messages your chat shows. Others still see everything. Hidden messages come back with their buttons when you show them again. Plain messages and whispers are always shown.'),
+      ...CHAT_FILTER_KINDS.map(row));
   }
 
   private buildAudio(): void {
@@ -121,7 +143,7 @@ export class SettingsPanel {
     document.addEventListener('pointerdown', this.audioGesture, { capture: true });
     document.addEventListener('keydown', this.audioGesture, { capture: true });
     this.updateSoundUi();
-    this.audioSection.append(el('h3', {}, 'Audio'),
+    this.audioSection.lastElementChild!.append(
       el('label', { class: 'setting-check', title: 'Turn off to stop all music and effects and free audio resources.' },
         this.soundToggle, ' Enable sound'),
       this.soundBtn, this.volumeBox,
@@ -146,7 +168,7 @@ export class SettingsPanel {
       settings.tokenResources = resources.checked;
       this.host.refreshTokenResources();
     });
-    return el('section', { class: 'settings-group' }, el('h3', {}, 'Display'),
+    return settingsFold('Display',
       el('label', { class: 'setting-check', title: 'Glide moving tokens between updates. Turn off on slow devices to redraw less.' },
         smooth, ' Smooth token movement'),
       el('label', { class: 'setting-check', title: 'While dragging your token, show a dashed line from its start with the distance in tiles and Daggerheart range.' },
@@ -164,7 +186,7 @@ export class SettingsPanel {
       });
       return el('label', { class: 'setting-check', title }, box, ` ${label}`);
     };
-    return el('section', { class: 'settings-group' }, el('h3', {}, 'Performance'),
+    return settingsFold('Performance',
       perfToggle('Low-resource mode', 'Reduce map rendering quality and effect animation rate on this device only.',
         () => settings.lowResource, (on) => (settings.lowResource = on)),
       perfToggle('Show weather', 'Turn off to hide rain, snow, fog and other weather on your screen only.',

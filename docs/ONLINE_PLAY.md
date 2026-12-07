@@ -26,6 +26,8 @@ Rolls, damage and used actions appear as cards in the chat:
 
 ![Player chat](images/player-chat.png)
 
+Each player can hide kinds of messages from their own chat in **Settings > Chat** (see all, see mine or see none per kind, for example party inventory moves or damage rolls); everyone else still sees them. See the [chat filter](SETTINGS.md#browser-local-preferences-not-in-the-settings-file).
+
 Double-click a character in **My actors** to open its sheet:
 
 ![Character sheet](images/character-sheet.png)

@@ -2,6 +2,7 @@ import { cardRequest } from '../api';
 import { pickActor } from '../actor-picker';
 import { LogEntry, renderLogEntry } from '../chat';
 import { ChatActionReports } from '../chat-action-reports';
+import { chatEntryShown, type ChatViewer } from '../chat-filter';
 import { emoteCommand } from '../chat-command';
 import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from '../chat-panel';
 import { rollButtons } from '../daggerheart/rollbuttons';
@@ -61,15 +62,20 @@ export class PlayerChat {
   get log(): LogEntry[] { return this.panel.log; }
   set log(log: LogEntry[]) { this.panel.log = log; }
 
-  /** Re-renders the log; `updatedEntry` gets a new card, the other entries keep theirs. */
+  /**
+   * Re-renders the log; `updatedEntry` gets a new card, the other entries keep theirs. Entries the player's chat filter
+   * hides keep their cards (hidden), so changing the filter brings them back with their buttons.
+   */
   render(updatedEntry?: LogEntry): void {
     this.actionReports ??= new ChatActionReports(this.panel.logContent,
       report => this.host.conn.chatActionReports && this.host.conn.send(report));
-    renderChatLog(this.panel, this.host.chatVisible(), updatedEntry, e => this.renderEntry(e));
+    const viewer = this.viewer();
+    renderChatLog(this.panel, this.host.chatVisible(), updatedEntry, e => this.renderEntry(e), e => chatEntryShown(e, viewer));
   }
 
   add(e: LogEntry): void {
-    this.panel.noteNewMessage();
+    // A message the chat filter hides does not mark the chat unread.
+    if (chatEntryShown(e, this.viewer())) this.panel.noteNewMessage();
     this.log.push(e);
     if (this.log.length > MAX_CHAT_ENTRIES) this.log.shift();
     this.render();
@@ -132,6 +138,12 @@ export class PlayerChat {
 
   dispose(): void {
     this.panel.dispose();
+  }
+
+  /** The player and their characters, for the chat filter's "mine". */
+  private viewer(): ChatViewer {
+    const mine = this.host.actors.mine;
+    return { playerId: this.host.playerId, actorIds: new Set(mine.map(a => a.id)), actorNames: new Set(mine.map(a => a.name)) };
   }
 
   private renderEntry(e: LogEntry): HTMLElement {

@@ -2210,6 +2210,8 @@ the key is probably misspelled.
 
 These preferences belong to the Online Play browser client and are **not** stored in `dmmt-settings.ini`.
 Unless noted otherwise, each one is kept in that browser's local storage and affects only that player's screen.
+The player's Settings section groups them in collapsible groups (Shortcuts, Audio, Display, Performance, Chat), all
+collapsed when the page opens.
 
 **Domain Cards > Loadout > Card/List icons** (default Card) selects the presentation of both Loadout
 and Vault. List rows expand to the full card on click or keyboard activation. This preference is saved
@@ -2240,13 +2242,23 @@ which removes the costly canvas shadow blur) and *Animated effect textures* (`dm
 on; off freezes scrolling and pulsing textures). With nothing animating, the map redraws only when something
 changes.
 
-**Settings > Shortcuts** opens a read-only player keyboard-shortcut reference with contextual restrictions.
-Dismiss it with OK or Escape. It stores no setting.
+**Settings > Shortcuts** lists the player keyboard shortcuts. It stores no setting.
+
+**Settings > Chat** chooses, per kind of message, what the player's own chat shows: *See all* (default), *See mine*
+(only messages the player sent or that are about one of their characters, including Help an Ally given to them and Tag
+Teams they are part of) or *See none*. Kinds only the GM sends (GM rolls, GM secret rolls, scene and session banners,
+reaction and Group Action prompts) offer *See all* and *See none*. The kinds are: action, reaction, Spellcast, weapon
+attack, damage and plain dice rolls (sorted by the roll's tags), GM rolls, GM secret rolls, action reports, damage
+reports, rest reports, Help an Ally, Tag Team, death moves, party inventory, item and gold offers, emotes, scene and
+session banners, reaction prompts and Group Action prompts. Plain messages and whispers to or from the player are
+always shown. Each choice is kept as `dmmt.chatFilter.<kind>` (for example `dmmt.chatFilter.partyInventory`). The
+filter only hides cards in that player's chat: everyone else still sees the messages, a hidden message does not mark
+the chat unread, and showing a kind again brings its messages back in place with all their buttons.
 
 Chat names are not a setting: the host uses the first enabled actor assigned to the player, or the account
 name when no enabled actor is assigned. The bottom-left overlay shows the account and actor names.
 
-**Keywords:** browser, player settings, local storage, smooth movement, distance line, token resources, volume, mute, weather, particles, flicker, performance, shortcuts.
+**Keywords:** browser, player settings, local storage, smooth movement, distance line, token resources, volume, mute, weather, particles, flicker, performance, shortcuts, chat filter, hide messages, mute chat.
 
 ## Remote-session settings ownership
 

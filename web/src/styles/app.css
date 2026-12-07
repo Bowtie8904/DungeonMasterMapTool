@@ -22,13 +22,18 @@
 .sidebar { width: min(320px, calc(100vw - 150px)); background: var(--floating-panel-bg); border-left: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; }
 .sidebar > .actors, .settings-section { padding: 16px; overflow-y: auto; }
 .settings-section { display: flex; flex-direction: column; gap: 18px; }
-.settings-section h3 { margin: 0; font-size: 13px; color: var(--muted); }
-.settings-shortcuts { align-self: flex-start; padding: 4px 8px; font-size: 12px; }
-.shortcut-help { max-height: min(60dvh, 520px); overflow-y: auto; padding-right: 6px; }
-.shortcut-help > p { margin: 0; }
+.settings-fold > summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); list-style: none; display: flex; align-items: center; gap: 8px; }
+.settings-fold > summary::-webkit-details-marker { display: none; }
+.settings-fold > summary::before { content: '\25B8'; font-size: 11px; transition: transform .15s; }
+.settings-fold[open] > summary::before { transform: rotate(90deg); }
+.settings-fold > summary:hover { color: var(--text); }
+.settings-fold-body { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
+.shortcut-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+.setting-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+.setting-select select { flex: 0 0 auto; font-size: 12px; }
 .volumes { display: flex; flex-direction: column; gap: 18px; }
 .volumes.disabled { opacity: .45; }
-.settings-group { display: flex; flex-direction: column; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--border); }
+.settings-group { padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 .settings-section .logout { margin-top: auto; }
 .setting-check { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }
 .setting-check input { margin: 0; }

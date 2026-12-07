@@ -22,9 +22,13 @@ export const KEPT_DISCLOSURES = ['details.dm-actions'];
 
 export const MAX_CHAT_ENTRIES = 300;
 
-/** Re-renders changed cards in place: new entries and `updatedEntry` get new cards, the others keep theirs. */
+/**
+ * Re-renders changed cards in place: new entries and `updatedEntry` get new cards, the others keep theirs. `shown` (the
+ * player's chat filter) hides cards with the `chat-filtered` class: they stay in the log with their buttons, so showing them
+ * again brings them back unchanged.
+ */
 export function renderChatLog(state: ChatLogState, visible: boolean, updatedEntry: LogEntry | undefined,
-                              render: (entry: LogEntry) => HTMLElement): void {
+                              render: (entry: LogEntry) => HTMLElement, shown?: (entry: LogEntry) => boolean): void {
   state.captureChatScroll();
   const anchor = Array.from(state.logContent.children).find(child =>
     child.getBoundingClientRect().bottom > state.logEl.getBoundingClientRect().top);
@@ -50,6 +54,7 @@ export function renderChatLog(state: ChatLogState, visible: boolean, updatedEntr
       card.dataset.messageTs = String(e.m.ts);
       card.querySelector('.shared-card')?.dispatchEvent(new Event('refresh-stock'));
     }
+    if (shown) card.classList.toggle('chat-filtered', !shown(e));
     return card;
   });
   const keep = new Set<Element>(cards);

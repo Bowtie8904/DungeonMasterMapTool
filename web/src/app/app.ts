@@ -243,6 +243,7 @@ export class App {
   scheduleEffects(): void { this.effects.schedule(); }
   scheduleRollActions(): void { this.chat.scheduleRollActions(); }
   refreshTokenResources(): void { this.effects.refreshTokenResources(); }
+  chatFilterChanged(): void { this.chat.render(); }
   sendMissingConditionEffects(actorId: string, character: CharacterSheet): void {
     void this.conditions.sendMissingEffects(actorId, character);
   }
