@@ -1616,11 +1616,8 @@
     -fx-border-color: #6b4fa3;
     -fx-border-radius: 8;
     -fx-background-radius: 8;
-    -fx-text-fill: -dm-text;
-    -fx-font-size: 10px;
-    -fx-padding: 3 8 3 6;
-    -fx-graphic-text-gap: 5;
-    -fx-alignment: center-left;
+    -fx-padding: 0;
+    -fx-alignment: center;
 }
 
 .fear-reset-button:hover {

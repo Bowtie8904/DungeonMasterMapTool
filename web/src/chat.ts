@@ -1,7 +1,7 @@
 import { signed } from './core/util/format';
 import { el } from './core/dom';
 import { asObject } from './core/util/json';
-import type { ChatMessage, RollDetail, RollMessage, RollSource } from './protocol';
+import type { ChatMessage, RollDetail, RollMessage, RollSource, SystemAnnouncement } from './protocol';
 import { dualityResult, dualitySucceeds } from './daggerheart/data';
 import { sharedJoin, sharedPlural, sharedText } from './daggerheart/text-catalog';
 import { renderSharedCard, type GrabQuantity, type SharedCard, type ToPartyHandler } from './shared-cards';
@@ -560,6 +560,14 @@ export function automationRollsView(operations: ChatMessage['automationRolls'], 
   return rollArea(strip, { title, total, rows }, source);
 }
 
+/** The banner text key of each host announcement (DM-sent, public chat messages only). */
+const SYSTEM_BANNERS: Record<SystemAnnouncement, string> = {
+  sceneEnd: 'chat.banner.sceneEnded',
+  newSession: 'chat.banner.newSession',
+  shortRestFear: 'chat.banner.shortRest',
+  longRestFear: 'chat.banner.longRest',
+};
+
 export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: SharedCard, quantity: GrabQuantity) => Promise<void>,
                                onError?: (message: string) => void,
                                rollActions?: (m: RollMessage | ChatMessage) => HTMLElement | null, onToParty?: ToPartyHandler): HTMLElement {
@@ -579,7 +587,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     avatar,
     el('strong', { class: 'message-sender' }, sender),
     el('time', { dateTime: new Date(m.ts).toISOString(), title: new Date(m.ts).toLocaleString() }, time));
-  const system = e.kind === 'chat' && !m.toId && m.fromId === 'dm' && (e.m.system === 'sceneEnd' || e.m.system === 'newSession') ? e.m.system : null;
+  const system = e.kind === 'chat' && !m.toId && m.fromId === 'dm' && e.m.system && Object.prototype.hasOwnProperty.call(SYSTEM_BANNERS, e.m.system) ? e.m.system : null;
   const emote = e.kind === 'chat' && e.m.emote === true;
   const helpAlly = e.kind === 'chat' && !m.toId ? e.m.helpAlly : null;
   const partyEvent = e.kind === 'chat' && !m.toId ? e.m.partyEvent : undefined;
@@ -598,7 +606,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   }
   if (system && e.kind === 'chat') {
     const lines = e.m.text.split('\n');
-    card.append(el('div', { class: 'system-banner' }, el('strong', {}, sharedText(system === 'newSession' ? 'chat.banner.newSession' : 'chat.banner.sceneEnded'))),
+    card.append(el('div', { class: 'system-banner' }, el('strong', {}, sharedText(SYSTEM_BANNERS[system]))),
       el('div', { class: 'rest-subtitle' }, lines[1] ?? ''),
       el('ul', { class: 'rest-moves' }, ...lines.slice(2).map((l: string) => el('li', {}, l.replace(/^• /, '')))));
     return card;

@@ -13,6 +13,7 @@ import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,6 +23,65 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Rests, downtime moves (foraging, crafting) and the scene and session period resets. */
 class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
+    /**
+     * The DM's rest buttons: a short rest adds 1d4 Fear, a long rest 1d4 plus the connected players without an active testing
+     * character; both announce the roll in chat and save the Fear, which is capped at the maximum.
+     */
+    @Test
+    void restButtonsRollTheFearAndCountConnectedPlayersWithoutAnActiveTestingCharacter() throws Exception {
+        Campaign.Player bob = Campaign.Player.builder().name("Bob").passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build();
+        campaign.getPlayers().add(bob);
+        Campaign.Actor tester = Campaign.Actor.builder().id("tester").name("Tester").ownerId(bob.getId())
+                .testingCharacter(true).disabled(true).build();
+        campaign.getActors().add(tester);
+        Inbox inbox = new Inbox();
+        Inbox bobInbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        WebSocket bobWs = connect(playerCookie(bob), bobInbox);
+        try {
+            inbox.next("hello");
+            bobInbox.next("hello");
+            // Bob's testing character is disabled: both players count.
+            campaign.setFear(0);
+            assertNull(server.restFear(true));
+            JsonNode message = inbox.next("chat");
+            assertEquals("longRestFear", message.path("system").asText());
+            String text = message.path("text").asText();
+            assertTrue(text.contains(TextCatalog.sharedPlural("restFear.players", 2, Map.of("count", 2))), text);
+            int roll = rolled(text);
+            assertEquals(roll + 2, campaign.getFear());
+            assertEquals(roll + 2, store.load(campaign.getId()).getFear());
+            // An active testing character: Bob no longer counts.
+            tester.setDisabled(false);
+            campaign.setFear(0);
+            assertNull(server.restFear(true));
+            text = inbox.next("chat").path("text").asText();
+            assertTrue(text.contains(TextCatalog.sharedPlural("restFear.players", 1, Map.of("count", 1))), text);
+            assertEquals(rolled(text) + 1, campaign.getFear());
+            // A short rest is 1d4 alone; at the maximum the excess is lost and said so.
+            campaign.setFear(Campaign.MAX_FEAR);
+            assertNull(server.restFear(false));
+            JsonNode shortRest = inbox.next("chat");
+            assertEquals("shortRestFear", shortRest.path("system").asText());
+            text = shortRest.path("text").asText();
+            assertFalse(text.contains("restFear.players"), text);
+            assertTrue(text.contains(TextCatalog.sharedText("restFear.capped",
+                    Map.of("max", Campaign.MAX_FEAR, "lost", rolled(text)))), text);
+            assertEquals(Campaign.MAX_FEAR, campaign.getFear());
+        } finally {
+            ws.abort();
+            bobWs.abort();
+        }
+    }
+
+    private static int rolled(String text) {
+        var matcher = java.util.regex.Pattern.compile("restFear\\.roll (\\d)").matcher(text);
+        assertTrue(matcher.find(), text);
+        int roll = Integer.parseInt(matcher.group(1));
+        assertTrue(roll >= 1 && roll <= 4, text);
+        return roll;
+    }
+
     /**
      * A card whose token pool refills to the Spellcast trait at a new session (the cast records the spent tokens on the cast roll,
      * `requestRoll.record`). Its session refill runs on the host; the cast's token spend and the recorded roll commit through the

@@ -12,6 +12,10 @@ While a session is hosted, the DM view adds the online tools to the icon rail (c
 
 ![DM view while hosting](images/dm-view-online.png)
 
+Beside the Fear tracker, **Short rest** and **Long rest** roll the GM's Fear for a rest: 1d4 for a short rest, and 1d4 plus
+one per connected player without an active testing character for a long rest. The Fear is added at once and the roll is
+posted in chat.
+
 ## The player's browser
 
 Players open the session address, pick their player and enter its password:

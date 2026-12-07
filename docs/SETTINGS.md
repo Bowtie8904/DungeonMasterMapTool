@@ -409,6 +409,7 @@ Controls outside the DM controls tabs:
 | `online.countdowns` | The hosting-only countdown list in the DM overlay. The browser display and saved campaign data are unaffected. |
 | `online.countdowns.add` | Only the countdown list's Add button. |
 | `online.endScene`, `online.newSession` | The small **End scene** and **New session** buttons left of the hosting-only Fear counter. |
+| `online.shortRest`, `online.longRest` | The small **Short rest** and **Long rest** buttons between those and the Fear counter. |
 
 Notes on these controls:
 
@@ -417,6 +418,9 @@ Notes on these controls:
   one between 0 and the initial value. Countdown names and values are saved in the campaign's `campaign.json`.
 - **End scene** resets per-scene uses and scene-duration effects; **New session** also resets per-session uses,
   session-duration effects and session token pools. Each posts a chat announcement.
+- **Short rest** rolls 1d4 and **Long rest** rolls 1d4 plus one per connected player who has no active testing
+  character. The total is added to the Fear (up to 12) and the roll is posted in chat. They do not reset any limits:
+  the players' own rests do that.
 - Hidden Measure and Handouts keep their sub-controls in the local API (`online.measure.distance`, `.radius`,
   `.cone`, `.rect`, `.hint`; `online.files.import`, `.paste`, `.folder`, `.refresh`).
 - Hiding the Map building **Draw door**, **Draw window** and **Room label** buttons does not remove existing doors,

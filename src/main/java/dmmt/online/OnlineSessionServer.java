@@ -606,6 +606,14 @@ public final class OnlineSessionServer {
         return dmAction("New play session started", session.scenes.newSession());
     }
 
+    /**
+     * DM button: rolls the GM's Fear for a rest (short: 1d4, long: 1d4 plus the connected players without an active testing
+     * character), adds it and announces it in chat.
+     */
+    public String restFear(boolean longRest) {
+        return dmAction(longRest ? "Long rest Fear rolled" : "Short rest Fear rolled", session.scenes.restFear(longRest));
+    }
+
     /** Apply a separate instance to each selected, saved character in one transaction. */
     public void applyDmEffect(List<String> actorIds, JsonNode definition, boolean replace) throws IOException {
         session.scenes.applyDmEffect(actorIds, definition, replace);

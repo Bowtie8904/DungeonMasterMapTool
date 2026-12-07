@@ -344,6 +344,10 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
             if (onlineController != null) onlineController.endScene();
         }, () -> {
             if (onlineController != null) onlineController.newSession();
+        }, () -> {
+            if (onlineController != null) onlineController.restFear(false);
+        }, () -> {
+            if (onlineController != null) onlineController.restFear(true);
         });
         fearOverlay.setLeadingControls(onlineMaps.onlineMapControls);
         center.getChildren().add(fearOverlay);

@@ -472,6 +472,13 @@ describe('roll breakdowns', () => {
       expect(scene.className).toContain('system-report');
       expect(scene.find('system-banner')?.text).toBe(sharedText('chat.banner.sceneEnded'));
       expect(scene.find('rest-moves')?.text).toBe('Aria: 1 use refreshed; ended Fury');
+      const rest = renderLogEntry({ kind: 'chat', m: {
+        id: 4, ts: 0, fromId: 'dm', from: 'DM', system: 'longRestFear',
+        text: 'LONG REST\nThe GM gains Fear.\n• Rolled 1d4: 3',
+      } }, 'player') as unknown as Element;
+      expect(rest.className).toContain('system-report');
+      expect(rest.find('system-banner')?.text).toBe(sharedText('chat.banner.longRest'));
+      expect(rest.find('rest-moves')?.text).toBe('Rolled 1d4: 3');
       const forged = renderLogEntry({ kind: 'chat', m: { id: 3, ts: 0, fromId: 'player', from: 'P', system: 'newSession', text: 'NEW SESSION' } }, 'player') as unknown as Element;
       expect(forged.find('system-banner')).toBeUndefined();
     } finally { vi.unstubAllGlobals(); }

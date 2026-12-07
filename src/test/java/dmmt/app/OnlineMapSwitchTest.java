@@ -54,11 +54,27 @@ class OnlineMapSwitchTest {
                 root.applyCss();
                 root.layout();
                 var bounds = mapControls.localToScene(mapControls.getBoundsInLocal());
-                for (String id : java.util.List.of("online.endScene", "online.newSession")) {
+                var resetIds = java.util.List.of("online.endScene", "online.newSession", "online.shortRest", "online.longRest");
+                double width = overlay.controls().get("online.endScene").getBoundsInParent().getWidth();
+                for (String id : resetIds) {
                     var button = overlay.controls().get(id);
                     var buttonBounds = button.localToScene(button.getBoundsInLocal());
                     assertTrue(bounds.getMaxX() < buttonBounds.getMinX());
+                    assertEquals(width, button.getBoundsInParent().getWidth(), 0.5, id + " shares the column width");
                 }
+                // The rests sit right of scene and session, and the 2x2 grid is centered on the Fear card's height.
+                var shortRest = overlay.controls().get("online.shortRest").localToScene(
+                        overlay.controls().get("online.shortRest").getBoundsInLocal());
+                var newSession = overlay.controls().get("online.newSession").localToScene(
+                        overlay.controls().get("online.newSession").getBoundsInLocal());
+                assertTrue(shortRest.getMinX() > newSession.getMaxX());
+                var grid = overlay.controls().get("online.endScene").getParent();
+                var row = (javafx.scene.layout.HBox) grid.getParent();
+                var card = row.getChildren().getLast();
+                var top = overlay.controls().get("online.endScene").localToScene(
+                        overlay.controls().get("online.endScene").getBoundsInLocal());
+                var cardBounds = card.localToScene(card.getBoundsInLocal());
+                assertEquals((cardBounds.getMinY() + cardBounds.getMaxY()) / 2, (top.getMinY() + newSession.getMaxY()) / 2, 1);
                 assertTrue(bounds.getMinX() > 0);
                 assertEquals(586, bounds.getMaxY(), 1);
                 assertTrue(overlay.reservedHeight() >= mapControls.getHeight());

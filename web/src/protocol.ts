@@ -237,6 +237,8 @@ export type PartyEvent = { direction: 'put' | 'take'; quantity: number } & (
   | { category: 'weapon'; item: import('./daggerheart/data').Weapon }
   | { category: 'armor'; item: import('./daggerheart/data').Armor });
 
+export type SystemAnnouncement = 'sceneEnd' | 'newSession' | 'shortRestFear' | 'longRestFear';
+
 export interface ChatMessage {
   helpAlly?: { helper: string; ally: string; die: number; feature?: string; spellcastOnly?: boolean; hopeSpent: number; evasion?: number };
   incomingDamage?: boolean;
@@ -272,8 +274,8 @@ export interface ChatMessage {
   /** Client-trusted roll operations committed in the same automation batch as this action. */
   automationRolls?: Array<Record<string, unknown>>;
   rollSource?: RollSource;
-  /** Host announcement from the DM's End scene / New session buttons. */
-  system?: 'sceneEnd' | 'newSession';
+  /** Host announcement from the DM's End scene / New session buttons, or the Fear roll of the Short rest / Long rest buttons. */
+  system?: SystemAnnouncement;
   /**
    * The action report records a death move (the chat shows the "Death move" banner). Older hosts did not set it;
    * their death-move titles start with "Death move - ".

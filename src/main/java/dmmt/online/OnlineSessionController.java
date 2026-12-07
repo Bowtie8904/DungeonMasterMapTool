@@ -429,6 +429,13 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         app.status(problem == null ? "Online Play: new session started." : "Online Play: " + problem);
     }
 
+    /** Rolls the GM's Fear for a short or long rest, adds it and announces it in chat. */
+    public void restFear(boolean longRest) {
+        if (!running()) return;
+        String problem = server.restFear(longRest);
+        app.status(problem == null ? "Online Play: " + (longRest ? "long" : "short") + " rest Fear rolled." : "Online Play: " + problem);
+    }
+
     public boolean audioStreaming() {
         return audioStreaming;
     }
