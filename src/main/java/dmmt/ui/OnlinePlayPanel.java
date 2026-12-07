@@ -313,7 +313,7 @@ public final class OnlinePlayPanel extends VBox {
         numeric(players, actors);
         name.setPrefWidth(110);
         system.setPrefWidth(80);
-        campaignTable.getColumns().setAll(List.of(name, system, players, actors));
+        campaignTable.getColumns().setAll(List.of(name, system));
         styleTable(campaignTable);
 
         VBox empty = new VBox(8, new Label("No campaigns yet."),
@@ -379,7 +379,7 @@ public final class OnlinePlayPanel extends VBox {
         });
         name.setPrefWidth(100);
         status.setPrefWidth(90);
-        playerTable.getColumns().setAll(List.of(name, password, owned, status));
+        playerTable.getColumns().setAll(List.of(name, password, owned));
         styleTable(playerTable);
         playerTable.setPlaceholder(new Label("No players yet. Right-click to add one."));
         playerTable.setRowFactory(t -> {
