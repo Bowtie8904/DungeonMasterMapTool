@@ -14,7 +14,7 @@
       "trigger": {
        "type": "roll",
        "phase": "before",
-       "on": "action",
+       "on": "duality",
        "activation": "optional",
        "audience": "self",
        "scope": "any"
