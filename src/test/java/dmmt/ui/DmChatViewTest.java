@@ -385,6 +385,8 @@ class DmChatViewTest {
     void rollBreakdownsStayBesideTheChatUntilThePageOrEscapeClosesThem() throws Exception {
         OnlineSessionServer server = host("breakdown");
         DmChatView chat = Fx.call(() -> new DmChatView(false, value -> { }));
+        // Windows of parallel test JVMs can take OS focus, which would close the breakdown as switching apps does.
+        Fx.call(() -> { chat.setCloseBreakdownOnFocusLoss(false); return null; });
         javafx.geometry.Rectangle2D screen = Fx.call(() -> javafx.stage.Screen.getPrimary().getVisualBounds());
         Fx.call(() -> {
             Stage stage = stage(new StackPane(chat), 320, 600);

@@ -56,10 +56,11 @@ public final class DmChatView extends StackPane {
      * pulse later, once the window that took focus reports it.
      */
     private final javafx.beans.value.ChangeListener<Boolean> windowFocus = (o, was, focused) -> {
-        if (!focused) Platform.runLater(() -> {
+        if (!focused && this.closeBreakdownOnFocusLoss) Platform.runLater(() -> {
             if (!ownWindowFocused()) closeBreakdown();
         });
     };
+    private boolean closeBreakdownOnFocusLoss = true;
     private javafx.stage.Window focusWindow;
     private boolean secretRoll;
     private boolean shown;
@@ -218,6 +219,9 @@ public final class DmChatView extends StackPane {
 
     /** The roll breakdown popup (tests). */
     HostedRollBreakdown rollBreakdown() { return breakdown; }
+
+    /** Tests: OS focus is not under a test's control (other test JVMs share the desktop), so focus loss can be ignored. */
+    void setCloseBreakdownOnFocusLoss(boolean close) { closeBreakdownOnFocusLoss = close; }
 
     /** Loads {@code url} (a new {@code dmChatUrl()}), or shows the "not hosting" placeholder for {@code null}. Same URL: no reload. */
     public void syncUrl(String url) {
