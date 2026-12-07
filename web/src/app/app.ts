@@ -65,7 +65,7 @@ export class App {
     () => this.conn.clock.serverNow(performance.now()),
   );
   readonly notes = new NotesPanel(element => this.stageEl.append(element), text => this.toast(text));
-  readonly handouts = new HandoutsPanel(element => this.stageEl.append(element));
+  readonly handouts = new HandoutsPanel(element => this.stageEl.append(element), unread => this.sidebar?.setFilesUnread(unread));
   readonly overlays = new StatusOverlays();
   /** The loading screen while the page joins the session and while a map's images download. */
   readonly loading = new LoadingOverlay();

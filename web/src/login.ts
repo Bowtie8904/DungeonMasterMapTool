@@ -11,7 +11,7 @@ export async function showLogin(root: HTMLElement, onSuccess: () => void): Promi
   const select = el('select', { name: 'player', required: true });
   const password = el('input', { type: 'password', name: 'password', placeholder: 'Password (if set)', autocomplete: 'current-password' });
   const error = el('p', { class: 'error' });
-  const button = el('button', { type: 'submit', class: 'primary' }, 'Join and enable sound');
+  const button = el('button', { type: 'submit', class: 'primary' }, 'Join');
   button.disabled = true;
   card.append(title, info, el('label', {}, 'Player', select), el('label', {}, 'Password', password), error, button);
   root.append(el('div', { class: 'center' }, card));

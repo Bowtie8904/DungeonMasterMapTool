@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, notesRequest } from './api';
-import { noteChildren, withinNote, type NoteEntry } from './notes';
+import { noteChildren, noteFolderName, noteMatches, withinNote, type NoteEntry } from './notes';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -44,5 +44,21 @@ describe('campaign notes', () => {
     await expect(notesRequest('', {})).rejects.toMatchObject({ status: 409, message: 'Note changed. Reload first.' });
     fetch.mockResolvedValue(new Response(JSON.stringify({ error: 'Could not save notes.' }), { status: 500 }));
     await expect(notesRequest('', {})).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('names the folder a note sits in, nothing at the top level', () => {
+    expect(noteFolderName('private/Session 3/Recap.txt')).toBe('Session 3');
+    expect(noteFolderName('private/A/B/Deep.txt')).toBe('B');
+    expect(noteFolderName('private/Top.txt')).toBe('');
+    expect(noteFolderName('group.txt')).toBe('');
+  });
+
+  it('shows matching notes with every folder above them', () => {
+    const entry = (path: string, name: string, folder = false): NoteEntry => ({ path, name, folder, shared: false });
+    const entries = [entry('private/A', 'A', true), entry('private/A/B', 'B', true), entry('private/A/B/Marla.txt', 'Marla'),
+      entry('private/Other.txt', 'Other')];
+    expect(noteMatches(entries, '')).toBeNull();
+    expect([...noteMatches(entries, 'marla')!].sort()).toEqual(['private', 'private/A', 'private/A/B', 'private/A/B/Marla.txt']);
+    expect(noteMatches(entries, 'zzz')!.size).toBe(0);
   });
 });

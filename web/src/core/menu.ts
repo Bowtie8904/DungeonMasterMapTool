@@ -15,6 +15,8 @@ export interface MenuEntry {
   marker?: string;
   /** The entry is the current value: it is marked checked and focused when the menu opens. */
   current?: boolean;
+  /** The entry destroys something (a delete): shown in the danger colour. */
+  danger?: boolean;
   choose: () => void;
 }
 
@@ -65,6 +67,7 @@ export function openMenu(anchor: HTMLElement, entries: readonly MenuEntry[], opt
       ...entry.disabled && entry.reason ? [el('span', { class: 'popup-menu-reason' }, entry.reason)] : []);
     if (entry.current !== undefined) item.setAttribute('aria-checked', String(entry.current));
     if (entry.disabled) item.setAttribute('aria-disabled', 'true');
+    if (entry.danger) item.classList.add('danger');
     item.addEventListener('click', () => {
       if (entry.disabled) return;
       close();
@@ -90,9 +93,11 @@ export function openMenu(anchor: HTMLElement, entries: readonly MenuEntry[], opt
   });
   (anchor.closest('dialog') ?? owner.body).append(menu);
   const place = anchor.getBoundingClientRect();
-  const height = menu.getBoundingClientRect().height;
+  const { height, width } = menu.getBoundingClientRect();
   const below = !view || place.bottom + 2 + height <= view.innerHeight || place.top - 2 - height < 0;
-  menu.style.left = `${Math.round(place.left)}px`;
+  // Kept inside the viewport: an anchor near the right edge (the sidebar) opens the menu leftwards.
+  const left = view ? Math.max(4, Math.min(place.left, view.innerWidth - width - 4)) : place.left;
+  menu.style.left = `${Math.round(left)}px`;
   menu.style.top = `${Math.round(below ? place.bottom + 2 : place.top - 2 - height)}px`;
   owner.addEventListener('pointerdown', outside, true);
   owner.addEventListener('scroll', scrolled, true);

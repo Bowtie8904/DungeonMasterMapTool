@@ -1,5 +1,5 @@
 import { el } from '../core/dom';
-import { closeButton } from '../icons';
+import { closeButton, minimiseButton, popOutButton } from '../icons';
 import { renderSheetView, SheetBus, SheetViewOptions } from './view';
 import { QuickAccessTray } from './quick-access-tray';
 
@@ -36,11 +36,6 @@ export class SheetWindow {
     onPopOut: () => void,
     private readonly onVisibility: (open: boolean) => void,
   ) {
-    const mk = (text: string, title: string, fn: () => void) => {
-      const b = el('button', { type: 'button', title }, text);
-      b.addEventListener('click', fn);
-      return b;
-    };
     this.title = el('div', { class: 'dh-win-title' });
     const mini = el('div', { class: 'dh-win-mini' });
     const editControl = el('div', { class: 'sheet-edit-host' });
@@ -72,8 +67,8 @@ export class SheetWindow {
     }));
     this.title.append(
       el('div', { class: 'sheet-heading' }, label, editControl),
-      mk('\u29C9', 'Pop out to a new browser window', () => { this.setOpen(false); onPopOut(); }),
-      mk('\u2013', 'Minimise', () => this.toggleMinimised()),
+      popOutButton(() => { this.setOpen(false); onPopOut(); }),
+      minimiseButton(() => this.toggleMinimised()),
       closeButton(() => this.setOpen(false)),
     );
     this.title.addEventListener('dblclick', (e) => {
@@ -156,14 +151,9 @@ export class ToolWindow {
 
   constructor(title: string, body: HTMLElement, private readonly onVisibility: (open: boolean) => void = () => {}, extraClass = '',
     onPopOut?: () => void) {
-    const mk = (text: string, label: string, fn: () => void) => {
-      const b = el('button', { type: 'button', title: label }, text);
-      b.addEventListener('click', fn);
-      return b;
-    };
     const bar = el('div', { class: 'dh-win-title' }, el('h2', {}, title),
-      ...(onPopOut ? [mk('\u29C9', 'Pop out to a new browser window', onPopOut)] : []),
-      mk('\u2013', 'Minimise', () => this.element.classList.toggle('minimised')),
+      ...(onPopOut ? [popOutButton(onPopOut)] : []),
+      minimiseButton(() => this.element.classList.toggle('minimised')),
       closeButton(() => this.setOpen(false)));
     this.element = el('section', { class: `dh-win ${HIDDEN} ${extraClass}`.trim(), ariaLabel: title }, bar, el('div', { class: 'dh-win-body' }, body));
     makeDraggable(this.element, bar);

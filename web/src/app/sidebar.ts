@@ -12,6 +12,8 @@ export interface SidebarHost {
   readonly stageEl: HTMLElement;
   readonly chat: { readonly panel: { readonly logEl: HTMLElement; chatScrollTop: number; setVisible(visible: boolean): void } };
   readonly notes: { open(): Promise<void> };
+  /** The Files section's browser, told when the section opens or closes (closing marks new files as seen). */
+  readonly handouts: { setVisible(visible: boolean): void };
   /** Opens or closes the Compendium window, which the rail lists among the sections. */
   toggleCompendium(): void;
 }
@@ -72,12 +74,20 @@ export class Sidebar {
     }
     chat.setVisible(section === 'chat');
     if (section === 'notes') void this.host.notes.open();
+    this.host.handouts.setVisible(section === 'files');
   }
 
   setChatUnread(unread: boolean): void {
     const button = this.sectionButtons.get('chat');
     button?.classList.toggle('has-unread', unread);
     button?.setAttribute('aria-label', unread ? 'Chat (new messages)' : 'Chat');
+  }
+
+  /** Marks the Files rail button while a shared file is new to the player. */
+  setFilesUnread(unread: boolean): void {
+    const button = this.sectionButtons.get('files');
+    button?.classList.toggle('has-unread', unread);
+    button?.setAttribute('aria-label', unread ? 'Files (new files)' : 'Files');
   }
 
   /** Shows the Files section button, once the host accepted the login. */

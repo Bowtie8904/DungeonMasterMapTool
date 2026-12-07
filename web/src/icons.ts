@@ -23,6 +23,13 @@ const paths: Record<string, string> = {
   notes: 'M5 3h10l4 4v14H5ZM14 3v5h5M8 12h8M8 16h8',
   settings: 'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z',
   close: 'M6 6l12 12M18 6 6 18',
+  minimise: 'M6 12h12',
+  popOut: 'M14 4h6v6M20 4l-8 8M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5',
+  search: 'M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14ZM16 16l4.5 4.5',
+  newNote: 'M6 3h8l5 5v13H6ZM14 3v5h5M12.5 11v6M9.5 14h6',
+  newFolder: 'M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM12 10v6M9 13h6',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  group: 'M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM3 21v-3a7 7 0 0 1 14 0v3M17 4a4 4 0 0 1 0 8M20 21v-4',
   sheet: 'M6 3h9l3 3v15H6zM9 10h6M9 14h6M9 18h4',
   compendium: 'M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 2h13M9 7h6',
   files: 'M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM7 17l3-4 2 2 2-3 3 5',
@@ -55,6 +62,20 @@ export function iconButton(name: string, label: string, action: () => void): HTM
 /** The close (X) button of windows, the sidebar, Quick Access and the Character Mancer: one icon, class and name everywhere. */
 export function closeButton(action: () => void): HTMLButtonElement {
   const button = iconButton('close', 'Close', action);
+  button.classList.add('close-button');
+  return button;
+}
+
+/** A window title bar's minimise button: the same icon and name on every floating window. */
+export function minimiseButton(action: () => void, label = 'Minimise'): HTMLButtonElement {
+  const button = iconButton('minimise', label, action);
+  button.classList.add('close-button');
+  return button;
+}
+
+/** A window title bar's pop-out button: the same icon and name on every floating window that can pop out. */
+export function popOutButton(action: () => void): HTMLButtonElement {
+  const button = iconButton('popOut', 'Pop out to a new browser window', action);
   button.classList.add('close-button');
   return button;
 }

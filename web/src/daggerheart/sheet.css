@@ -486,6 +486,7 @@ dialog.modal.dh-wiz.small { width: fit-content; max-width: min(520px, calc(100vw
 .dh-win-title h2 { margin: 0; font-size: 14px; flex: 1; font-weight: 600; }
 .dh-win-title button { width: 28px; height: 28px; padding: 0; border: 0; background: transparent; color: var(--text); font-size: 15px; cursor: pointer; border-radius: 6px; }
 .dh-win-title button:hover { background: var(--control-bg); }
+.dh-win-title .icon-button svg { width: 18px; height: 18px; }
 .dh-win-title .sheet-heading { display: flex; align-items: center; gap: 24px; flex: 1; min-width: 0; }
 .dh-win-title .sheet-heading h2 { flex: 0 1 auto; }
 .sheet-title { display: flex; align-items: center; gap: 24px; padding: 6px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0; }

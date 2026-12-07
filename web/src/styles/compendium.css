@@ -13,44 +13,83 @@
 .cmp-text p { margin: 4px 0; font-size: 13px; }
 .cmp-text ul { margin: 4px 0; padding-left: 18px; font-size: 13px; }
 
-.notes-section { display: flex; flex-direction: column; min-height: 0; padding: 12px; gap: 12px; overflow-y: auto; }
-.notes-toolbar { display: flex; gap: 5px; flex-wrap: wrap; }
-.notes-toolbar button { font-size: 12px; padding: 5px 7px; }
-.notes-tree { flex: 1; min-height: 100px; }
-.note-group { color: var(--accent); margin-bottom: 4px; }
-.note-group .file-name { font-weight: 600; }
+.notes-section { display: flex; flex-direction: column; min-height: 0; padding: 12px; gap: 10px; overflow-y: auto; }
+.notes-content { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.notes-toolbar { display: flex; gap: 6px; align-items: center; }
+.notes-toolbar .search-field { flex: 1; min-width: 0; }
+.notes-toolbar .icon-button { width: 32px; height: 32px; padding: 6px; }
+.notes-toolbar .icon-button svg { width: 18px; height: 18px; }
+.notes-label { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 0; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+.notes-label span { font-weight: 400; letter-spacing: 0; text-transform: none; }
+.notes-group { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 10px; width: 100%; padding: 8px 10px; text-align: left; background: var(--actor-bg); border: 1px solid var(--border); border-radius: 6px; }
+.notes-group:hover { background: var(--actor-hover-bg); border-color: var(--actor-hover-border); }
+.notes-group.selected { border-color: var(--accent); }
+.notes-group-icon { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); background: var(--accent-soft); }
+.notes-group-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.notes-group b { display: block; font-size: 14px; }
+.notes-group small { display: block; font-size: 11px; color: var(--text-soft); }
+.notes-tree { flex: 1; min-height: 80px; }
+.notes-tree .file-row { grid-template-columns: 12px 20px minmax(0, 1fr) 24px; padding: 3px 4px 3px 6px; }
+.notes-tree .handout-folder-icon { width: 20px; height: 20px; padding: 1px; }
+.note-icon { fill: none; }
+.note-more { width: 24px; height: 24px; padding: 3px; display: grid; place-items: center; border-radius: 5px; color: var(--muted); visibility: hidden; }
+.note-more svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+.file-row:hover .note-more, .file-row.selected .note-more, .file-row:focus-within .note-more, .note-more[aria-expanded="true"] { visibility: visible; }
+.note-more:hover { background: var(--chip-bg); color: var(--text); }
+.popup-menu > button.danger { color: var(--error); }
+.popup-menu-point { position: fixed; width: 0; height: 0; }
+
+/* sidebar search field (Files, Notes): the magnifier and the input in one box, like the compendium search */
+.search-field { display: flex; align-items: center; gap: 6px; padding: 0 9px; color: var(--muted); background: var(--control-bg); border: 1px solid var(--border); border-radius: 6px; cursor: text; }
+.search-field:focus-within { border-color: var(--accent); }
+.search-field svg { width: 16px; height: 16px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.search-field input { flex: 1; min-width: 0; padding: 6px 0; color: var(--text); background: transparent; border: 0; font: inherit; }
+.search-field input:focus-visible { outline: none; }
+.search-field input::placeholder { color: var(--muted); }
 
 /* handouts file browser (also the look shared by the notes tree) */
 .handouts-section { display: flex; flex-direction: column; min-height: 0; padding: 12px; gap: 10px; overflow-y: auto; }
-.file-search { width: 100%; }
 .file-list { list-style: none; margin: 0; padding: 0; }
 .file-root { list-style: none; }
-.file-tree { list-style: none; margin: 0; padding: 0; }
-.file-tree .file-tree { padding-left: 14px; margin-left: 10px; border-left: 1px solid var(--border); }
-.file-chevron { width: 12px; flex-shrink: 0; color: var(--muted); text-align: center; }
-.file-row { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; background: transparent; border-color: transparent; border-radius: 7px; padding: 5px 8px; }
-.file-row:hover { background: var(--white-0d); }
-.file-row.selected { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
-.file-thumb, .handout-folder-icon { width: 24px; height: 24px; flex-shrink: 0; border-radius: 4px; }
-.file-thumb { object-fit: cover; background: var(--bg); border: 1px solid var(--border); }
-.handout-folder-icon { padding: 2px; fill: color-mix(in srgb, var(--accent) 30%, transparent); stroke: var(--accent); stroke-width: 1.5; }
-.file-name { overflow-wrap: anywhere; font-weight: 500; }
+.file-tree { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.file-tree .file-tree { padding-left: 9px; margin: 2px 0 0 12px; border-left: 1px solid var(--border); }
+.file-chevron { flex-shrink: 0; color: var(--muted); text-align: center; font-size: 11px; }
+.file-row { display: grid; grid-template-columns: 12px 36px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; text-align: left; background: transparent; border-color: transparent; border-radius: 6px; padding: 4px 6px; }
+.file-row:hover { background: var(--white-0d); border-color: var(--border); }
+.file-row.selected { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 2px 0 0 var(--accent); }
+.file-thumb { width: 36px; height: 36px; border-radius: 5px; object-fit: cover; background: var(--bg); border: 1px solid var(--border); }
+.handout-folder-icon { width: 36px; height: 36px; padding: 6px; flex-shrink: 0; fill: color-mix(in srgb, var(--accent) 20%, transparent); stroke: var(--accent); stroke-width: 1.5; }
+.file-text { display: flex; flex-direction: column; min-width: 0; }
+.file-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-meta { font-size: 11px; color: var(--text-soft); }
+.file-count { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.file-new { width: 8px; height: 8px; border-radius: 50%; background: var(--unread-dot); }
 .file-empty { padding: 14px 8px; font-size: 13px; }
 .dh-win.handout-win { left: 40px; top: 40px; width: min(720px, calc(100% - 80px)); height: min(560px, calc(100% - 80px)); min-width: 240px; min-height: 160px; resize: both; z-index: 7; }
 .handout-win.minimised { height: auto !important; min-height: 0; resize: none; }
-.handout-body { display: flex; align-items: center; justify-content: center; padding: 6px; overflow: auto; background: var(--bg); }
+.handout-footer { display: flex; justify-content: flex-start; padding: 8px 10px; border-top: 1px solid var(--border); flex-shrink: 0; }
+.handout-win.minimised .handout-footer { display: none; }
+.pill-toggle { display: inline-flex; gap: 2px; padding: 2px; background: var(--control-bg); border: 1px solid var(--border); border-radius: 999px; }
+.pill-toggle > button { padding: 3px 11px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 12px; }
+.pill-toggle > button[aria-pressed="true"] { background: var(--accent); color: var(--cmp-cat-active-text); font-weight: 700; }
+.handout-body { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: 6px; overflow: auto; background: var(--bg); }
 .handout-image { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; }
 .handout-image.actual { max-width: none; max-height: none; cursor: zoom-out; }
-.notes-context { position: fixed; z-index: 100; display: flex; flex-direction: column; padding: 5px; background: var(--panel); border: 1px solid var(--border); box-shadow: 0 4px 18px var(--black-88); }
-.notes-context button { text-align: left; border-color: transparent; background: transparent; }
 .notes-dialog form { display: flex; flex-direction: column; gap: 12px; }
 .notes-dialog h3 { overflow-wrap: anywhere; }
 .dh-win.note-win { left: 20px; top: 20px; width: min(600px, calc(100% - 40px)); height: min(500px, calc(100% - 40px)); min-width: min(280px, calc(100% - 40px)); min-height: 200px; max-width: calc(100% - 40px); max-height: calc(100% - 40px); resize: both; z-index: 6; }
 .note-win .dh-win-body { display: flex; flex-direction: column; padding: 12px; gap: 10px; overflow: hidden; }
 .note-text { flex: 1; min-height: 0; width: 100%; resize: none; background: var(--bg); color: var(--text); border: 1px solid var(--border); padding: 10px; font: 14px/1.5 system-ui, sans-serif; }
 .note-text:focus-visible { outline: 2px solid var(--accent); }
-.note-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.note-status { flex: 1; min-width: 120px; font-size: 12px; overflow-wrap: anywhere; }
+.note-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.note-status { flex: 1; min-width: 120px; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.note-status::before { content: ""; flex-shrink: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.note-status.saved::before { background: var(--note-saved); }
+.note-status.dirty::before { background: var(--unread-dot); }
+.note-status.failed { color: var(--error); }
+.note-status.failed::before { background: var(--error); }
+.note-win .dh-win-title h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-folder { margin-left: 6px; font-size: 11.5px; font-weight: 400; color: var(--muted); }
 .dh-win.note-win.minimised { height: auto !important; min-height: 0; resize: none; }
 .tool-popout { height: 100%; min-height: 0; display: flex; flex-direction: column; position: relative; }
 .tool-popout > .compendium { flex: 1; }

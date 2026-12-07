@@ -17,7 +17,8 @@ export interface SessionHandlersHost {
   readonly sheets: { refreshInventoryRarities(): void; refreshAll(): void };
   readonly tools: { setAccountColor(campaignId: string, playerId: string, color?: string): void; enable(): void };
   readonly notes: { setSession(campaign: string, player: string): void; open(): Promise<void> };
-  readonly handouts: { update(folders: string[], files: HandoutFile[]): void; open(id: string, name: string): void; closeAll(): void };
+  readonly handouts: { update(folders: string[], files: HandoutFile[]): void; open(id: string, name: string): void; closeAll(): void;
+    setSession(campaign: string, player: string): void };
   readonly sidebar: { readonly section: SidebarSection | null; showFiles(): void };
   readonly overlays: { renderRoster(msg: MessageOf<'roster'>): void };
   readonly settingsPanel: { setAudioAvailable(available: boolean): void };
@@ -41,6 +42,7 @@ export function sessionHandlers(app: SessionHandlersHost) {
       app.tools.setAccountColor(campaignId, msg.playerId, msg.accountColor);
       app.notes.setSession(campaignId, msg.playerId);
       if (app.sidebar.section === 'notes') void app.notes.open();
+      app.handouts.setSession(campaignId, msg.playerId);
       app.handouts.closeAll();
       app.sidebar.showFiles();
       app.sheets.refreshAll();

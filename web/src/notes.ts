@@ -2,9 +2,11 @@ import { notesRequest } from './api';
 import { bringToFront, makeDraggable, trackStacking } from './daggerheart/window';
 import { CANCEL_LABEL, el, openDialog } from './core/dom';
 import { openPopout } from './popout';
-import { folderSvg } from './handouts';
+import { folderSvg, searchField } from './handouts';
 import { isKey } from './keys';
 import { confirmDialog } from './dialogs';
+import { closeButton, icon, iconButton, minimiseButton, popOutButton } from './icons';
+import { openMenu, type MenuEntry } from './core/menu';
 
 const noteIcon = 'M6 3h8l5 5v13H6Z M14 3v5h5 M9 13h7 M9 17h7';
 
@@ -12,16 +14,35 @@ function noteSvg(): SVGSVGElement {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', 'handout-folder-icon');
+  svg.setAttribute('class', 'handout-folder-icon note-icon');
   const path = document.createElementNS(svg.namespaceURI, 'path');
   path.setAttribute('d', noteIcon);
   svg.append(path);
   return svg;
 }
 
-function noteRow(classes: string, label: string, lead: SVGSVGElement, chevron = '', title?: string): HTMLButtonElement {
-  return el('button', { type: 'button', class: `file-row ${classes}`, role: 'treeitem', ...(title ? { title } : {}) },
-    el('span', { class: 'file-chevron', ariaHidden: 'true' }, chevron), lead, el('span', { class: 'file-name' }, label));
+function noteRow(label: string, lead: SVGSVGElement, chevron: string, title: string, more: HTMLElement): HTMLButtonElement {
+  return el('button', { type: 'button', class: 'file-row note-row', role: 'treeitem', title },
+    el('span', { class: 'file-chevron', ariaHidden: 'true' }, chevron), lead, el('span', { class: 'file-name' }, label), more);
+}
+
+/** The folder a note or folder sits in, as players see it ('' for the top level and Group Notes). */
+export function noteFolderName(path: string): string {
+  const parent = path.slice(0, Math.max(0, path.lastIndexOf('/')));
+  return parent === '' || parent === 'private' ? '' : parent.slice(parent.lastIndexOf('/') + 1);
+}
+
+/** The paths to show for `query`: matching entries and every folder above one ('' shows everything). */
+export function noteMatches(entries: NoteEntry[], query: string): Set<string> | null {
+  if (!query) return null;
+  const shown = new Set<string>();
+  for (const entry of entries) {
+    if (!entry.name.toLowerCase().includes(query)) continue;
+    let path = entry.path;
+    while (path.includes('/')) { shown.add(path); path = path.slice(0, path.lastIndexOf('/')); }
+    shown.add(path);
+  }
+  return shown;
 }
 
 export interface NoteEntry { path: string; name: string; folder: boolean; shared: boolean }
@@ -55,6 +76,8 @@ class NoteEditor {
   readonly element: HTMLElement;
   readonly textarea = el('textarea', { class: 'note-text', spellcheck: true });
   private heading = el('h2');
+  private headingName = el('span');
+  private headingFolder = el('span', { class: 'note-folder' });
   private status = el('span', { class: 'note-status' });
   private saveButton = el('button', { type: 'button', class: 'primary' }, 'Save');
   private reloadButton = el('button', { type: 'button' }, 'Reload');
@@ -70,21 +93,21 @@ class NoteEditor {
     this.revision = content.revision;
     this.sizeKey = sizeKey;
     this.textarea.value = content.text;
-    const close = el('button', { type: 'button', title: 'Close note', ariaLabel: 'Close note' }, '\u2715');
-    const minimise = el('button', { type: 'button', title: 'Minimise note', ariaLabel: 'Minimise note' }, '\u2013');
-    const pop = el('button', { type: 'button', title: 'Pop out to a new browser window', ariaLabel: 'Pop out to a new browser window' }, '\u29C9');
+    const close = closeButton(() => { void this.close(); });
+    close.title = 'Close note';
+    close.setAttribute('aria-label', 'Close note');
+    const minimise = minimiseButton(() => this.element.classList.toggle('minimised'), 'Minimise note');
+    const pop = popOutButton(() => { void this.popOut(); });
+    this.heading.append(this.headingName, this.headingFolder);
     const bar = el('div', { class: 'dh-win-title' }, this.heading, ...(standalone ? [] : [pop, minimise, close]));
     this.status.setAttribute('role', 'status');
     this.element = el('section', { class: 'dh-win note-win' }, bar,
       el('div', { class: 'dh-win-body' }, this.textarea,
-        el('div', { class: 'note-actions' }, this.saveButton, this.reloadButton, this.status)));
+        el('div', { class: 'note-actions' }, this.status, this.reloadButton, this.saveButton)));
     trackStacking(this.element);
     if (standalone) this.element.classList.add('note-popout');
-    pop.addEventListener('click', () => { void this.popOut(); });
     this.rename(entry);
     if (!standalone) makeDraggable(this.element, bar);
-    close.addEventListener('click', () => { void this.close(); });
-    minimise.addEventListener('click', () => this.element.classList.toggle('minimised'));
     this.saveButton.addEventListener('click', () => { void this.save(); });
     this.reloadButton.addEventListener('click', () => { void this.reload(); });
     this.textarea.addEventListener('input', () => this.updateStatus());
@@ -121,7 +144,9 @@ class NoteEditor {
 
   rename(entry: NoteEntry): void {
     this.entry = entry;
-    this.heading.textContent = entry.name;
+    this.headingName.textContent = entry.name;
+    const folder = noteFolderName(entry.path);
+    this.headingFolder.textContent = folder ? `\u00b7 ${folder}` : '';
     this.element?.setAttribute('aria-label', `${entry.name} note`);
     this.textarea.setAttribute('aria-label', `${entry.name} contents`);
   }
@@ -132,10 +157,14 @@ class NoteEditor {
     this.textarea.focus();
   }
 
-  private updateStatus(message?: string): void {
+  /** Shows `message` (a request in progress or an error), else whether the draft is saved; the dot's colour follows. */
+  private updateStatus(message?: string, failed = false): void {
     this.saveButton.disabled = this.busy || !this.dirty;
     this.reloadButton.disabled = this.busy;
-    this.status.textContent = message ?? (this.busy ? 'Saving...' : this.dirty ? 'Unsaved changes' : 'Saved');
+    this.status.textContent = message ?? (this.busy ? 'Saving...' : this.dirty ? 'Unsaved changes \u00b7 Ctrl+S' : 'Saved');
+    this.status.classList.toggle('failed', failed);
+    this.status.classList.toggle('dirty', !failed && !this.busy && message === undefined && this.dirty);
+    this.status.classList.toggle('saved', !failed && !this.busy && message === undefined && !this.dirty);
   }
 
   private async save(): Promise<boolean> {
@@ -155,7 +184,7 @@ class NoteEditor {
       return true;
     } catch (error) {
       this.busy = false;
-      this.updateStatus((error as Error).message);
+      this.updateStatus((error as Error).message, true);
       return false;
     }
   }
@@ -191,7 +220,7 @@ class NoteEditor {
       this.updateStatus();
     } catch (error) {
       this.busy = false;
-      this.updateStatus((error as Error).message);
+      this.updateStatus((error as Error).message, true);
     } finally {
       this.textarea.readOnly = false;
     }
@@ -212,8 +241,13 @@ class NoteEditor {
 
 export class NotesPanel {
   readonly element = el('div', { class: 'notes-section' });
-  private tree = el('div', { class: 'notes-tree', ariaLabel: 'Campaign notes' });
+  private tree = el('div', { class: 'notes-tree', ariaLabel: 'Private notes' });
   private message = el('p', { class: 'tool-hint' }, 'Waiting for the host...');
+  private search = el('input', { type: 'search', placeholder: 'Search notes', ariaLabel: 'Search notes' });
+  private group = el('button', { type: 'button', class: 'notes-group', title: 'Double-click to edit' },
+    el('span', { class: 'notes-group-icon' }, icon('group')),
+    el('span', {}, el('b', {}, 'Group Notes'), el('small', {}, 'Every player in the campaign can read and edit')));
+  private content = el('div', { class: 'notes-content hidden' });
   private entries: NoteEntry[] = [];
   private windows = new Set<NoteEditor>();
   private loading = new Set<string>();
@@ -222,34 +256,37 @@ export class NotesPanel {
   private enabled = false;
   private key = '';
   private generation = 0;
-  private menu?: HTMLElement;
+  private closeMenu?: () => void;
   private readonly buttons: HTMLButtonElement[];
   private unload = (event: BeforeUnloadEvent) => {
     if ([...this.windows].some(win => win.dirty || win.saving)) { event.preventDefault(); event.returnValue = ''; }
   };
-  private dismissMenu = () => { this.menu?.remove(); this.menu = undefined; };
 
   constructor(private mount: (element: HTMLElement) => void, private report: (text: string) => void) {
-    const note = el('button', { type: 'button' }, 'New note');
-    const folder = el('button', { type: 'button' }, 'New folder');
-    const refresh = el('button', { type: 'button' }, 'Refresh');
-    note.addEventListener('click', () => { void this.create(false); });
-    folder.addEventListener('click', () => { void this.create(true); });
-    refresh.addEventListener('click', () => { void this.open(); });
-    this.buttons = [note, folder, refresh];
+    const note = iconButton('newNote', 'New note', () => { void this.create(false); });
+    const folder = iconButton('newFolder', 'New folder', () => { void this.create(true); });
+    this.buttons = [note, folder];
     this.buttons.forEach(b => b.disabled = true);
-    this.element.append(el('div', { class: 'notes-toolbar' }, ...this.buttons), this.message, this.tree);
+    this.search.disabled = true;
+    this.search.addEventListener('input', () => this.render());
+    const groupEntry = () => this.entries.find(e => e.shared);
+    this.group.addEventListener('dblclick', () => { const g = groupEntry(); if (g) void this.edit(g); });
+    this.group.addEventListener('keydown', e => { const g = groupEntry(); if (isKey(e, 'Enter') && g) { e.preventDefault(); void this.edit(g); } });
+    this.group.addEventListener('contextmenu', e => { e.preventDefault(); const g = groupEntry(); if (g) this.menuAt(e, g); });
+    this.content.append(
+      el('p', { class: 'notes-label' }, 'Shared'), this.group,
+      el('p', { class: 'notes-label' }, 'Private', el('span', {}, 'only you')), this.tree);
+    this.element.append(el('div', { class: 'notes-toolbar' }, searchField(this.search), ...this.buttons), this.message, this.content);
     this.tree.addEventListener('contextmenu', event => {
-      if (event.target === this.tree && this.enabled) {
-        event.preventDefault(); this.selected = 'private'; this.context(event, undefined);
+      if (this.enabled && !(event.target as Element).closest('.file-row')) {
+        event.preventDefault(); this.selected = 'private'; this.render(); this.menuAt(event, undefined);
       }
     });
+    this.tree.addEventListener('click', event => {
+      if (!(event.target as Element).closest('.file-row') && this.selected !== 'private') { this.selected = 'private'; this.render(); }
+    });
     window.addEventListener('beforeunload', this.unload);
-    document.addEventListener('pointerdown', this.dismissMenu);
-    document.addEventListener('keydown', this.menuKey);
   }
-
-  private menuKey = (event: KeyboardEvent) => { if (isKey(event, 'Escape')) this.dismissMenu(); };
 
   setSession(campaign: string, player: string): void {
     const key = `dmmt.notes.size.${campaign}.${player}`;
@@ -261,7 +298,9 @@ export class NotesPanel {
     this.key = key;
     this.enabled = true;
     this.buttons.forEach(b => b.disabled = false);
-    this.message.textContent = 'Private notes are visible only to you. Group Notes is shared with every campaign player.';
+    this.search.disabled = false;
+    this.message.classList.add('hidden');
+    this.content.classList.remove('hidden');
   }
 
   async open(): Promise<void> {
@@ -283,14 +322,30 @@ export class NotesPanel {
   }
 
   private render(): void {
+    const query = this.search.value.trim().toLowerCase();
+    const shown = noteMatches(this.entries, query);
+    const group = this.entries.find(e => e.shared);
+    this.group.classList.toggle('hidden', !group || shown !== null && !shown.has(group.path));
+    this.group.classList.toggle('selected', !!group && this.selected === group.path);
     const branch = (parent: string): HTMLElement => {
-      const list = el('ul', { class: 'file-tree', role: 'group' });
+      const list = el('ul', { class: 'file-tree', role: parent === 'private' ? 'tree' : 'group' });
+      if (parent === 'private') list.setAttribute('aria-label', 'Private notes');
       for (const entry of noteChildren(this.entries, parent)) {
-        const row = noteRow('note-row', entry.name, entry.folder ? folderSvg() : noteSvg(),
-          entry.folder ? this.collapsed.has(entry.path) ? '\u25b8' : '\u25be' : '',
-          entry.folder ? 'Click to expand; right-click for actions' : 'Double-click to edit; right-click for actions');
+        if (shown && !shown.has(entry.path)) continue;
+        const open = entry.folder && (shown !== null || !this.collapsed.has(entry.path));
+        const more = el('span', { class: 'note-more', title: 'Actions', ariaHidden: 'true' }, icon('more'));
+        const row = noteRow(entry.name, entry.folder ? folderSvg() : noteSvg(), entry.folder ? open ? '\u25be' : '\u25b8' : '',
+          entry.folder ? 'Click to expand; right-click for actions' : 'Double-click to edit; right-click for actions', more);
         row.classList.toggle('selected', this.selected === entry.path);
-        if (entry.folder) row.setAttribute('aria-expanded', String(!this.collapsed.has(entry.path)));
+        if (entry.folder) row.setAttribute('aria-expanded', String(open));
+        more.addEventListener('click', event => {
+          event.stopPropagation();
+          this.selected = entry.path;
+          this.tree.querySelectorAll('.selected').forEach(e => e.classList.remove('selected'));
+          row.classList.add('selected');
+          this.menu(more, entry, true);
+        });
+        more.addEventListener('dblclick', event => event.stopPropagation());
         row.addEventListener('click', () => {
           this.selected = entry.path;
           if (entry.folder) {
@@ -304,51 +359,60 @@ export class NotesPanel {
         row.addEventListener('dblclick', () => { if (!entry.folder) void this.edit(entry); });
         row.addEventListener('keydown', event => {
           if (!entry.folder && isKey(event, 'Enter')) { event.preventDefault(); void this.edit(entry); }
-          if (isKey(event, 'F2') && !entry.shared) { event.preventDefault(); void this.rename(entry); }
-          if (isKey(event, 'Delete') && !entry.shared) { event.preventDefault(); void this.delete(entry); }
+          if (isKey(event, 'F2')) { event.preventDefault(); void this.rename(entry); }
+          if (isKey(event, 'Delete')) { event.preventDefault(); void this.delete(entry); }
+          if (isKey(event, 'ContextMenu')) { event.preventDefault(); this.menu(row, entry); }
         });
-        row.addEventListener('contextmenu', event => { event.preventDefault(); event.stopPropagation(); this.context(event, entry); });
-        list.append(el('li', {}, row, ...(entry.folder && !this.collapsed.has(entry.path) ? [branch(entry.path)] : [])));
+        row.addEventListener('contextmenu', event => {
+          event.preventDefault(); event.stopPropagation();
+          this.tree.querySelectorAll('.selected').forEach(e => e.classList.remove('selected'));
+          row.classList.add('selected');
+          this.menuAt(event, entry);
+        });
+        list.append(el('li', {}, row, ...(open ? [branch(entry.path)] : [])));
       }
       return list;
     };
-    const group = this.entries.find(e => e.shared);
-    const groupButton = noteRow('note-row note-group', 'Group Notes', noteSvg());
-    groupButton.addEventListener('dblclick', () => { if (group) void this.edit(group); });
-    groupButton.addEventListener('keydown', e => { if (isKey(e, 'Enter') && group) void this.edit(group); });
-    groupButton.addEventListener('contextmenu', e => { e.preventDefault(); this.context(e, group); });
-    const root = noteRow('note-row', 'My notes', folderSvg(), '\u25be');
-    root.classList.toggle('selected', this.selected === 'private');
-    root.addEventListener('click', () => { this.selected = 'private'; this.render(); });
-    root.addEventListener('contextmenu', e => { e.preventDefault(); this.selected = 'private'; this.context(e, undefined); });
-    const top = el('ul', { class: 'file-tree', role: 'tree' },
-      el('li', {}, groupButton), el('li', {}, root, branch('private')));
-    this.tree.replaceChildren(el('ul', { class: 'file-list' }, el('li', { class: 'file-root' }, top)));
+    const top = branch('private');
+    this.tree.replaceChildren(top.childElementCount ? el('ul', { class: 'file-list' }, el('li', { class: 'file-root' }, top))
+      : el('p', { class: 'file-empty muted' }, query ? 'No matching notes.' : 'No private notes yet. Use New note to start one.'));
   }
 
-  private context(event: MouseEvent, entry?: NoteEntry): void {
-    this.dismissMenu();
+  /**
+   * The actions on `entry` (the private top level when undefined), in the shared popup menu below `anchor`; `closed` runs once
+   * the menu is gone. An anchor that `expands` (the row's actions button) reports whether its menu is open.
+   */
+  private menu(anchor: HTMLElement, entry: NoteEntry | undefined, expands = false, closed?: () => void): void {
+    this.closeMenu?.();
     if (entry) this.selected = entry.path;
-    const menu = el('div', { class: 'notes-context' });
-    menu.setAttribute('role', 'menu');
-    const add = (label: string, action: () => Promise<void>) => {
-      const button = el('button', { type: 'button' }, label);
-      button.setAttribute('role', 'menuitem');
-      button.addEventListener('click', () => { this.dismissMenu(); void action(); });
-      menu.append(button);
-    };
-    if (entry && !entry.folder) add('Open', () => this.edit(entry));
-    if (!entry?.shared) {
-      add('New note', () => this.create(false));
-      add('New folder', () => this.create(true));
-      if (entry) { add('Rename', () => this.rename(entry)); add('Delete', () => this.delete(entry)); }
+    const entries: MenuEntry[] = [];
+    if (entry && !entry.folder) entries.push({ label: 'Open', marker: 'Enter', choose: () => { void this.edit(entry); } });
+    if (!entry?.shared && (!entry || entry.folder)) {
+      entries.push({ label: 'New note', choose: () => { void this.create(false); } },
+        { label: 'New folder', choose: () => { void this.create(true); } });
     }
-    menu.addEventListener('pointerdown', e => e.stopPropagation());
-    document.body.append(menu);
-    menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - menu.offsetWidth))}px`;
-    menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - menu.offsetHeight))}px`;
-    this.menu = menu;
-    menu.querySelector('button')?.focus();
+    if (entry && !entry.shared) {
+      entries.push({ label: 'Rename', marker: 'F2', choose: () => { void this.rename(entry); } },
+        { label: 'Delete', marker: 'Del', danger: true, choose: () => { void this.delete(entry); } });
+    }
+    if (expands) anchor.setAttribute('aria-expanded', 'true');
+    this.closeMenu = openMenu(anchor, entries, {
+      ariaLabel: entry ? `${entry.name} actions` : 'Note actions',
+      onClose: () => {
+        if (expands) anchor.setAttribute('aria-expanded', 'false');
+        this.closeMenu = undefined;
+        closed?.();
+      },
+    });
+  }
+
+  /** {@link menu} at the pointer of a right-click: an invisible point there anchors it. */
+  private menuAt(event: MouseEvent, entry: NoteEntry | undefined): void {
+    const point = el('span', { class: 'popup-menu-point' });
+    point.style.left = `${event.clientX}px`;
+    point.style.top = `${event.clientY}px`;
+    document.body.append(point);
+    this.menu(point, entry, false, () => point.remove());
   }
 
   private async create(folder: boolean): Promise<void> {
@@ -429,9 +493,7 @@ export class NotesPanel {
   dispose(): void {
     this.generation++;
     this.windows.forEach(w => w.destroy()); this.windows.clear();
-    this.dismissMenu();
+    this.closeMenu?.();
     window.removeEventListener('beforeunload', this.unload);
-    document.removeEventListener('pointerdown', this.dismissMenu);
-    document.removeEventListener('keydown', this.menuKey);
   }
 }
