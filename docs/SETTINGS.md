@@ -1338,7 +1338,9 @@ player ambient darkness. Overlapping browser lights blend into one capped tint i
 **Default:** `4` · **Range:** 1 to 32 · **Applies:** live
 
 The lighting (darkness and light circles) is computed at 1/N of the screen resolution and smoothed when scaled up.
-`1` gives the sharpest shadow edges but is much slower; higher values are faster and softer.
+`1` gives the sharpest shadow edges but is much slower; higher values are faster and softer. Desktop views and
+browser clients additionally blur the light map by about one light-map pixel, so shadow edges are gradients
+rather than steps.
 Online Play browser clients use the host's light-map resolution and pixel budget (performance-mode defaults in
 low-resource mode), so their light blending matches the desktop view.
 

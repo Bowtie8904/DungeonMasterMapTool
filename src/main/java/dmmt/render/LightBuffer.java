@@ -32,6 +32,8 @@ final class LightBuffer {
     float[] litR = new float[0];
     float[] litG = new float[0];
     float[] litB = new float[0];
+    /** Horizontal pass of {@link LightingPass#softenLightEdges}. */
+    float[] blurScratch = new float[0];
     int[] argb = new int[0];
     WritableImage image;
     // Ambient (time-of-day) darkness/tint, rendered separately as an opaque image on its own
@@ -61,6 +63,7 @@ final class LightBuffer {
         litR = new float[w * h];
         litG = new float[w * h];
         litB = new float[w * h];
+        blurScratch = new float[w * h];
         argb = new int[w * h];
         image = new WritableImage(w, h);
         ambientArgb = new int[w * h];

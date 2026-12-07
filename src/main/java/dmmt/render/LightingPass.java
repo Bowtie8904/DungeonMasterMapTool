@@ -211,6 +211,9 @@ final class LightingPass {
             int rgb = parseRgb(shape.getColor());
             emitShapeLight(buffer, shape, rgb, pixelsPerCell, emitterFlickers.get(ei), bw, bh, width, height, camera);
         }
+        if (!rasters.isEmpty() || !emitters.isEmpty()) {
+            softenLightEdges(buffer, bw, bh, parallel);
+        }
 
         composeLightImages(buffer, preset, darkness, nightDarkness, indoorDarkness, lightTint, bw, bh, parallel);
         return new LightComposite(buffer, bw, bh, key);
@@ -505,6 +508,54 @@ final class LightingPass {
                 });
             }
         });
+    }
+
+    /**
+     * Blurs the accumulated light by about one light-map pixel (5-tap binomial, the Gaussian of the browser view's
+     * {@code blur(1px)}), so shadow and window edges become gradients instead of the staircase of the coarse light
+     * map. Brightness is first clamped to 1 with the colour sums scaled along, like the browser's alpha accumulation,
+     * so overlapping lights do not push their brightness past the edge. Pixels beyond the border repeat the edge.
+     */
+    static void softenLightEdges(LightBuffer buffer, int bw, int bh, boolean parallel) {
+        float[] lit = buffer.lit;
+        float[] litR = buffer.litR;
+        float[] litG = buffer.litG;
+        float[] litB = buffer.litB;
+        lightingRows(bh, parallel).forEach(row -> {
+            for (int i = row * bw, end = i + bw; i < end; i++) {
+                float total = lit[i];
+                if (total > 1f) {
+                    float scale = 1f / total;
+                    lit[i] = 1f;
+                    litR[i] *= scale;
+                    litG[i] *= scale;
+                    litB[i] *= scale;
+                }
+            }
+        });
+        float[] scratch = buffer.blurScratch;
+        for (float[] channel : new float[][]{lit, litR, litG, litB}) {
+            lightingRows(bh, parallel).forEach(row -> {
+                int base = row * bw;
+                int last = bw - 1;
+                for (int x = 0; x < bw; x++) {
+                    scratch[base + x] = (channel[base + Math.max(0, x - 2)] + channel[base + Math.min(last, x + 2)]
+                            + 4 * (channel[base + Math.max(0, x - 1)] + channel[base + Math.min(last, x + 1)])
+                            + 6 * channel[base + x]) * (1f / 16f);
+                }
+            });
+            lightingRows(bh, parallel).forEach(row -> {
+                int up2 = Math.max(0, row - 2) * bw;
+                int up1 = Math.max(0, row - 1) * bw;
+                int mid = row * bw;
+                int down1 = Math.min(bh - 1, row + 1) * bw;
+                int down2 = Math.min(bh - 1, row + 2) * bw;
+                for (int x = 0; x < bw; x++) {
+                    channel[mid + x] = (scratch[up2 + x] + scratch[down2 + x]
+                            + 4 * (scratch[up1 + x] + scratch[down1 + x]) + 6 * scratch[mid + x]) * (1f / 16f);
+                }
+            });
+        }
     }
 
     /** Pen and line strokes are annotations and never emit light. */
