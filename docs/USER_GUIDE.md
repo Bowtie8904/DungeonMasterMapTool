@@ -18,6 +18,8 @@ The **Maps** and **Tokens** tabs share the left sidebar; only one is open at a t
 
 ### Character tokens
 
+![Token library](images/token-library.png)
+
 In **Tokens**, create a named, colored token, import an image file (PNG, JPEG, GIF, BMP, WebP or TIFF), or paste an image from the clipboard (toolbar or Ctrl+V in the token browser or editor). Ordinary text paste still works in text fields. Choose **Circle** (default) or **Square**; the crop preview changes to match. The editor supports dragging to pan and a slider/mouse wheel to zoom, both on creation and later edits. You can pan to the source image's edges, leaving transparent space outside the image. **Border** is on by default; untick it to remove both the colored border and the added background, keeping transparent artwork transparent. Without an image, a colored character silhouette is used. Default diameter (or square side length) is **1 tile**, adjustable in **0.5-tile steps**.
 
 Use the segmented selector at the top of the Tokens tab to switch between **Images** and **Adversaries**; the active section is highlighted. Images keeps the existing ordinary image-only tokens. Both sections share the same nested folders and search by token or folder name; each shows only its own kind of token. Drag tokens/folders to reorganize them. Deleting a shared folder removes both kinds of library entries inside it. Right-click a token to edit its image/crop, color or default size, rename, duplicate or delete it. Double-click also opens the editor.
@@ -252,6 +254,12 @@ The *Lighting* section controls lights and ambience.
 - **Ambient brightness** slider (−50 % to +100 %): adjusts the darkness of the current preset for this map only. Double-click resets; disabled at Day.
 - The Dawn/Dusk/Night darkening and colour tint blend with the map using a multiply blend instead of a flat colour painted over everything, so the map's own texture and contrast stay visible underneath instead of washing toward one flat colour.
 
+### Weather
+
+![Weather section](images/weather-section.png)
+
+The *Weather* section sets the ambient weather of the current map, shown to the DM and players above the map and below fog and text. The slider beside the weather type sets its intensity (for thunderstorms, the amount of rain). **Weather indoors** allows the selected weather inside enclosed rooms; it is saved per weather type and applies to all maps. **Lightning interval** sets the seconds between lightning strikes, independent of rain intensity. Double-click a slider to reset it.
+
 ## 8. Doors and windows
 
 Imported doors and windows, and those drawn with the Map building tools, are interactive objects.
@@ -353,6 +361,8 @@ Closing the handout window stops showing it but keeps the images for reopening d
 - Saved projects stay loadable even when the original import files are gone.
 
 ## 15. Performance
+
+![Performance section](images/performance-section.png)
 
 - The map redraws only what changed, and the frame rate drops automatically when nothing moves (see the `render.*` settings). Ordinary mouse hovering does not raise the frame rate; dragging, painting, panning, the laser and moving tool previews use Target FPS.
 - Moving weather, pointers and tool previews do not force the rest of the map (lighting, fog, effects, text) to redraw, in the DM view or the player window. None of this lowers resolution or changes your settings.

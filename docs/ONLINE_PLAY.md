@@ -6,6 +6,34 @@ Online Play lets the DM host a browser session for players. It is separate from 
 2. Create player accounts and share the session address with your group. Use a password for every account that can be reached by other people; passwordless accounts can be claimed by anyone who can reach the session.
 3. Stop the session when the game is over. The server does not start until you explicitly start it.
 
+![Online Play tab while hosting](images/online-play-panel.png)
+
+While a session is hosted, the DM view adds the online tools to the icon rail (chat, measuring, compendium, handouts and custom effects), the Fear tracker, countdowns and the connected players list:
+
+![DM view while hosting](images/dm-view-online.png)
+
+## The player's browser
+
+Players open the session address, pick their player and enter its password:
+
+![Player login](images/player-login.png)
+
+The map fills the page, with drawing, measuring and ping tools on the left and the sidebar (chat, my actors, notes, compendium, files and settings) on the right:
+
+![Player browser view](images/player-browser-view.png)
+
+Rolls, damage and used actions appear as cards in the chat:
+
+![Player chat](images/player-chat.png)
+
+Double-click a character in **My actors** to open its sheet:
+
+![Character sheet](images/character-sheet.png)
+
+The compendium lists every catalog entry by category:
+
+![Compendium](images/compendium.png)
+
 Players on the same local network can connect using the address shown by the app. For players outside the network, use a trusted VPN or a secure tunnel to the configured Online Play port. For example, Cloudflare Tunnel can forward to `http://localhost:<port>`; the port is set by `online.port`. Do not expose an unprotected session or forward the port directly from your router.
 
 ## Players on different maps
