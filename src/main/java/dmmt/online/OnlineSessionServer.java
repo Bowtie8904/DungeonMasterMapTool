@@ -605,7 +605,10 @@ public final class OnlineSessionServer {
         return dmRoll(expression, toPlayerId, secret, null);
     }
 
-    /** A DM roll; {@code damage} (may be null) makes it an adversary damage card with a "Take damage" button for players. */
+    /**
+     * A DM roll; {@code damage} (may be null) makes it an adversary damage card with a "Take damage" button for players. A
+     * secret one stays a masked card; only the button's {@code takeDamage} values (total and type) are added to it.
+     */
     public String dmRoll(String expression, String toPlayerId, boolean secret, AdversaryDamageRoll damage) {
         String error = session.dice.dmRoll(expression, toPlayerId, secret, damage);
         if (error == null) LOG.debug("DM rolled {}{}{}", expression, secret ? " (secret)" : "",

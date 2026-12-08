@@ -940,6 +940,7 @@
   "rollButtons.takeDamage.button": "rollButtons.takeDamage.button",
   "rollButtons.takeDamage.noCharacter": "rollButtons.takeDamage.noCharacter",
   "rollButtons.takeDamage.notReady": "rollButtons.takeDamage.notReady",
+  "rollButtons.takeDamage.secretTitle": "rollButtons.takeDamage.secretTitle",
   "rollButtons.takeDamage.title": "rollButtons.takeDamage.title {damage}",
   "rollButtons.trigger.changed": "rollButtons.trigger.changed {option}",
   "rollButtons.triggersUnavailable": "rollButtons.triggersUnavailable {problem}",

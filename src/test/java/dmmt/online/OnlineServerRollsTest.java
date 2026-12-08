@@ -910,6 +910,12 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         JsonNode secret = inbox.next("roll");
         assertTrue(secret.path("secret").asBoolean());
         assertFalse(secret.has("source") || secret.has("label") || secret.has("damageType") || secret.has("rollSource"));
+        // Only the "Take damage" button's values reach players: the real total and the damage type, never the dice.
+        assertFalse(secret.has("secretReal"));
+        assertEquals(0, secret.path("total").asInt());
+        assertTrue(secret.path("takeDamage").path("damage").asInt() >= 6);
+        assertEquals("physical", secret.path("takeDamage").path("damageType").asText());
+        assertEquals(2, secret.path("takeDamage").size());
     }
 
     @Test

@@ -913,6 +913,7 @@
     "rollButtons.takeDamage.button": {"kind": "template", "placeholders": []},
     "rollButtons.takeDamage.noCharacter": {"kind": "template", "placeholders": []},
     "rollButtons.takeDamage.notReady": {"kind": "template", "placeholders": []},
+    "rollButtons.takeDamage.secretTitle": {"kind": "template", "placeholders": []},
     "rollButtons.takeDamage.title": {"kind": "template", "placeholders": ["damage"]},
     "rollButtons.trigger.changed": {"kind": "template", "placeholders": ["option"]},
     "rollButtons.triggersUnavailable": {"kind": "template", "placeholders": ["problem"]},

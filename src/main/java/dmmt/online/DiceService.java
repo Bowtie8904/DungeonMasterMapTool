@@ -69,7 +69,10 @@ final class DiceService extends SessionService {
         return dmRoll(expression, toPlayerId, secret, null);
     }
 
-    /** {@link #dmRoll(String, String, boolean)} for an adversary statblock's damage roll ({@code damage} may be null). */
+    /**
+     * {@link #dmRoll(String, String, boolean)} for an adversary statblock's damage roll ({@code damage} may be null). A secret
+     * one stays masked but adds {@code takeDamage} (real total and damage type) for the players' "Take damage" button.
+     */
     String dmRoll(String expression, String toPlayerId, boolean secret, AdversaryDamageRoll damage) {
         DiceRoller.Result result;
         try {
@@ -108,9 +111,23 @@ final class DiceService extends SessionService {
                         result.expression(), result.rolls(), result.total(), null);
         ObjectNode out = messageTree(roll);
         if (throwId != null) out.put("throwId", throwId);
-        // A secret roll stays a plain masked roll: its title and statblock text would tell players what it was.
-        if (damage != null && !secret) addAdversaryDamage(out, damage);
+        // A secret roll stays a plain masked roll (its title and statblock text would tell players what it was); it carries
+        // only what the players' "Take damage" button needs, which the card never shows.
+        if (damage != null) {
+            if (secret) addSecretTakeDamage(out, result.total(), damage.damageType());
+            else addAdversaryDamage(out, damage);
+        }
         chat().deliver(out, to);
+    }
+
+    /**
+     * The "Take damage" values of a secret adversary damage roll (web: `RollMessage.takeDamage`): the real total and the damage
+     * type. Players get them so the button can prefill their damage dialog; the masked card shows neither.
+     */
+    static void addSecretTakeDamage(ObjectNode out, int total, String damageType) {
+        ObjectNode take = out.putObject("takeDamage");
+        take.put("damage", total);
+        if ("physical".equals(damageType) || "magic".equals(damageType)) take.put("damageType", damageType);
     }
 
     /** The card fields of an adversary damage roll (web: `RollMessage` label, source "damage", damageType, rollSource). */

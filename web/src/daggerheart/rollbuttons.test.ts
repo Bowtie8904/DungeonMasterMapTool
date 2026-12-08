@@ -334,13 +334,33 @@ describe('cross-player roll buttons', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(takeDamage).toHaveBeenCalledWith(17, 'magic');
     expect(host.toast).toHaveBeenCalledWith('not ready');
-    // Untyped damage opens on Physical; a secret roll (players see no total) offers nothing.
+    // Untyped damage opens on Physical; a secret roll without the host's takeDamage values offers nothing.
     const plain = rollButtons({ ...damage, damageType: undefined }, { ...host, playerId: 'player-a', takeDamage }) as unknown as FakeElement;
     await plain.queryAll('button')[0].click();
     expect(takeDamage).toHaveBeenLastCalledWith(17, 'physical');
     const secret = rollButtons({ ...damage, secret: true }, { ...host, playerId: 'player-a', takeDamage }) as unknown as FakeElement | null;
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(secret?.queryAll('button').some(b => b.className.includes('take-damage')) ?? false).toBe(false);
+  });
+  it('offers Take damage on a secret GM adversary damage roll with its hidden total and type, never naming the amount', async () => {
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
+    const { host } = hostFor({ 'actor-a': character('Ann', undefined) });
+    const takeDamage = vi.fn(async () => undefined);
+    // As players get it: masked dice, total 0, no label or source; only the button's takeDamage values.
+    const secret: RollMessage = { id: 6, ts: 6, fromId: 'dm', from: 'DM', secret: true, expression: '2d10', rolls: [0, 0], total: 0,
+      takeDamage: { damage: 4217, damageType: 'magic' } };
+    const box = rollButtons(secret, { ...host, playerId: 'player-a', takeDamage }) as unknown as FakeElement;
+    const [button] = box.queryAll('button');
+    expect(button.className).toContain('take-damage');
+    expect(button.text).toBe(sharedText('rollButtons.takeDamage.button'));
+    expect(button.title).toBe(sharedText('rollButtons.takeDamage.secretTitle'));
+    expect([button.text, button.title, ...button.attrs.values()].some(v => String(v).includes('4217'))).toBe(false);
+    await button.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(takeDamage).toHaveBeenCalledWith(4217, 'magic');
+    const untyped = rollButtons({ ...secret, takeDamage: { damage: 9 } }, { ...host, playerId: 'player-a', takeDamage }) as unknown as FakeElement;
+    await untyped.queryAll('button')[0].click();
+    expect(takeDamage).toHaveBeenLastCalledWith(9, 'physical');
   });
   it('never offers ordinary rewards or reactions for death-move rolls', () => {
     const { host } = hostFor({});
