@@ -7,18 +7,24 @@
  *   failed or the table was turned off). Every `diceThrow` enters the shared world; when a throw's dice stop, the page reports
  *   `diceResult` (every page reports, the host decides whose report counts).
  * - The 3D view (three.js) loads only while the player shows 3D dice; without it the physics still runs headless.
- * - The world is stepped on host ticks while dice are in it: each animation frame while the page is visible, every 250 ms
- *   while it is hidden (so a background tab keeps up and reports its results). Nothing runs while the tray is empty.
+ * - The world is stepped on host ticks while dice are in it: by a 250 ms timer that keeps the physics caught up whatever the
+ *   frame rate (a hidden tab, or a visible one the browser throttles, still reports its results on time), and on each
+ *   animation frame while the page is visible, which also draws. Nothing runs while the tray is empty.
+ * - A throw's "is rolling" line ends with its roll card, shortly after its dice stopped here (a card this page never gets,
+ *   such as another player's whisper), or after `LINE_MAX_MS` at the latest.
  */
 import { tickAt } from './constants';
 import type { DiceSim, DiceThrow, DiceView, ThrowResult } from './types';
 
 export type DiceQuality = 'low' | 'high';
 
-/** Ticks one call may step; a page that fell further behind catches up over the next calls. */
-export const MAX_STEPS_PER_CALL = 240;
-/** How often a hidden page steps the world. */
+/** Ticks one call may step (10 s); a page that fell further behind catches up over the next calls. */
+export const MAX_STEPS_PER_CALL = 1200;
+/** How often the timer steps the world (also on a visible page, whose animation frames the browser may throttle). */
 export const HIDDEN_STEP_MS = 250;
+/** How long an "is rolling" line waits for its card after the dice stopped here, and at most in all. */
+export const LINE_AFTER_SETTLE_MS = 3000;
+export const LINE_MAX_MS = 20000;
 /** Throws remembered (to ignore resent throws and tell settled from unsettled ones when their card arrives). */
 const REMEMBERED_THROWS = 64;
 
@@ -43,6 +49,8 @@ export interface TrayScheduler {
   cancelFrame(id: number): void;
   setInterval(callback: () => void, ms: number): number;
   clearInterval(id: number): void;
+  setTimeout(callback: () => void, ms: number): number;
+  clearTimeout(id: number): void;
   hidden(): boolean;
   /** Calls `callback` when the page is hidden or shown; returns the unsubscribe. */
   onVisibilityChange(callback: () => void): () => void;
@@ -63,6 +71,8 @@ const browserScheduler: TrayScheduler = {
   cancelFrame: id => cancelAnimationFrame(id),
   setInterval: (callback, ms) => window.setInterval(callback, ms),
   clearInterval: id => window.clearInterval(id),
+  setTimeout: (callback, ms) => window.setTimeout(callback, ms),
+  clearTimeout: id => window.clearTimeout(id),
   hidden: () => document.hidden,
   onVisibilityChange: callback => {
     document.addEventListener('visibilitychange', callback);
@@ -87,6 +97,8 @@ export class TrayController {
   private readySent: boolean | null = null;
   private frame: number | null = null;
   private interval: number | null = null;
+  /** The timers that end the "is rolling" lines whose card does not come. */
+  private readonly lineTimers = new Map<string, number>();
   private readonly loadSim: () => Promise<DiceSim>;
   private readonly loadView: (quality: DiceQuality) => Promise<DiceView>;
   private readonly scheduler: TrayScheduler;
@@ -109,7 +121,7 @@ export class TrayController {
    * throws (queued while the fresh sim loads) must all be in it before its first step.
    */
   connected(physicalDice: boolean): void {
-    this.host.rolling.clear();
+    this.clearLines();
     this.readySent = null;
     if (this.enabled && physicalDice) {
       this.restartSim();
@@ -129,14 +141,17 @@ export class TrayController {
     } else {
       this.shutDown();
       if (this.readySent !== false) this.sendReady(false);
-      this.host.rolling.clear();
+      this.clearLines();
     }
     this.host.tableChanged?.(enabled);
   }
 
   /** A throw for the shared tray (`diceThrow`). */
   addThrow(t: DiceThrow): void {
-    if (!this.host.hasRoll(t.throwId)) this.host.rolling.start(t.throwId, t.rollerName);
+    if (!this.host.hasRoll(t.throwId) && !this.lineTimers.has(t.throwId)) {
+      this.host.rolling.start(t.throwId, t.rollerName);
+      this.endLineAfter(t.throwId, LINE_MAX_MS);
+    }
     if (!this.enabled || this.throws.has(t.throwId)) return;
     this.remember(t.throwId, 'running');
     if (this.sim) {
@@ -148,19 +163,13 @@ export class TrayController {
   }
 
   /**
-   * The roll card of a throw arrived. Its dice normally stopped here already; a page that fell behind catches up first. A
-   * throw still rolling then was resolved without its dice (the host's fallback), so its dice leave the tray.
+   * The roll card of a throw arrived and ends its "is rolling" line. A throw whose dice still roll here (the host rolled it
+   * without them after a timeout) keeps its dice: they stop and fade like any other, because taking them out at this page's
+   * own moment would make its world differ from everyone else's. Its result is no longer reported.
    */
   rollArrived(throwId: string): void {
-    this.host.rolling.finish(throwId);
-    if (this.throws.get(throwId) !== 'running') return;
-    this.queued = this.queued.filter(t => t.throwId !== throwId);
-    if (this.sim) {
-      this.sim.advanceTo(this.currentTick(), MAX_STEPS_PER_CALL * 10);
-      if (this.throws.get(throwId) !== 'running') return;
-      this.sim.removeThrow(throwId);
-    }
-    this.remember(throwId, 'removed');
+    this.finishLine(throwId);
+    if (this.throws.get(throwId) === 'running') this.remember(throwId, 'removed');
   }
 
   /** The player's "Show 3D dice" setting. */
@@ -177,6 +186,8 @@ export class TrayController {
   dispose(): void {
     this.stopVisibility();
     this.shutDown();
+    for (const timer of this.lineTimers.values()) this.scheduler.clearTimeout(timer);
+    this.lineTimers.clear();
   }
 
   /** Drops the world (keeping the view) and loads a fresh one. */
@@ -188,6 +199,7 @@ export class TrayController {
     this.simState = 'none';
     this.queued = [];
     this.throws.clear();
+    this.view?.render({ dice: [] }, false);
     this.ensureSim();
   }
 
@@ -218,6 +230,7 @@ export class TrayController {
   }
 
   private settled(result: ThrowResult): void {
+    if (this.lineTimers.has(result.throwId)) this.endLineAfter(result.throwId, LINE_AFTER_SETTLE_MS);
     if (this.throws.get(result.throwId) === 'removed') return;
     this.remember(result.throwId, 'settled');
     this.host.send({ type: 'diceResult', throwId: result.throwId, values: result.values, settledTick: result.settledTick });
@@ -279,6 +292,26 @@ export class TrayController {
     this.throws.clear();
   }
 
+  /** Ends a throw's "is rolling" line after `ms` unless its card ends it first. */
+  private endLineAfter(throwId: string, ms: number): void {
+    const timer = this.lineTimers.get(throwId);
+    if (timer !== undefined) this.scheduler.clearTimeout(timer);
+    this.lineTimers.set(throwId, this.scheduler.setTimeout(() => this.finishLine(throwId), ms));
+  }
+
+  private finishLine(throwId: string): void {
+    const timer = this.lineTimers.get(throwId);
+    if (timer !== undefined) this.scheduler.clearTimeout(timer);
+    this.lineTimers.delete(throwId);
+    this.host.rolling.finish(throwId);
+  }
+
+  private clearLines(): void {
+    for (const timer of this.lineTimers.values()) this.scheduler.clearTimeout(timer);
+    this.lineTimers.clear();
+    this.host.rolling.clear();
+  }
+
   private remember(throwId: string, state: ThrowState): void {
     this.throws.delete(throwId);
     this.throws.set(throwId, state);
@@ -294,7 +327,7 @@ export class TrayController {
    * are in the world or a throw has not ended yet (one that starts later is not in the world before its start tick).
    */
   private wake(): void {
-    if (this.frame !== null || this.interval !== null || !this.sim) return;
+    if (!this.sim) return;
     if (this.sim.busy || this.hasRunningThrow()) this.schedule();
   }
 
@@ -303,22 +336,29 @@ export class TrayController {
     return false;
   }
 
+  /** Runs the stepping timer, and animation frames while the page is visible. */
   private schedule(): void {
-    if (this.scheduler.hidden()) this.interval = this.scheduler.setInterval(() => this.step(), HIDDEN_STEP_MS);
-    else this.frame = this.scheduler.requestFrame(() => {
-      this.frame = null;
-      this.step();
-    });
+    if (this.interval === null) this.interval = this.scheduler.setInterval(() => this.step(false), HIDDEN_STEP_MS);
+    if (this.frame === null && !this.scheduler.hidden()) {
+      this.frame = this.scheduler.requestFrame(() => {
+        this.frame = null;
+        this.step(true);
+      });
+    }
   }
 
-  private step(): void {
+  private step(drawn: boolean): void {
     const sim = this.sim;
     if (!sim) return this.stopLoop();
     sim.advanceTo(this.currentTick(), MAX_STEPS_PER_CALL);
-    if (this.view && !this.scheduler.hidden()) this.view.render(sim.frame(), false);
-    if (!sim.busy && !this.hasRunningThrow()) return this.stopLoop();
-    // An animation frame runs once: the next one is requested here (the hidden page's interval keeps running by itself).
-    if (this.frame === null && this.interval === null) this.schedule();
+    const visible = !this.scheduler.hidden();
+    if (!sim.busy && !this.hasRunningThrow()) {
+      if (this.view && visible) this.view.render(sim.frame(), false);
+      return this.stopLoop();
+    }
+    if (drawn && this.view && visible) this.view.render(sim.frame(), false);
+    // An animation frame runs once: the next one is requested here (the timer keeps running by itself).
+    if (drawn) this.schedule();
   }
 
   private stopLoop(): void {
@@ -330,8 +370,9 @@ export class TrayController {
 
   /** A page that is hidden or shown again switches between animation frames and the slow interval. */
   private visibilityChanged(): void {
+    // A page shown again draws the dice as they are now (they may have stopped or faded while it was hidden).
+    if (!this.scheduler.hidden() && this.view && this.sim) this.view.render(this.sim.frame(), false);
     if (this.frame === null && this.interval === null) return;
-    this.stopLoop();
     this.schedule();
   }
 }

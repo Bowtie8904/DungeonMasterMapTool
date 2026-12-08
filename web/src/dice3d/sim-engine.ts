@@ -198,6 +198,13 @@ export class TraySim implements DiceSim {
   private removeAt(index: number): void {
     for (const d of this.active[index].dice) this.world.removeRigidBody(this.world.getRigidBody(d.handle));
     this.active.splice(index, 1);
+    // Rapier is deterministic only for identical histories: a world that held dice reuses its slots and handles in another
+    // order than a fresh one, and the same throw lands differently. An empty tray therefore starts over with a fresh world,
+    // so a page that joined, reloaded or skipped a throw computes the next throws like everyone else.
+    if (this.active.length === 0) {
+      this.world.free();
+      this.world = createWorld(this.R);
+    }
   }
 
   /** Settle bookkeeping of one throw after the step of tick `t`; true when its dice leave the world now. */

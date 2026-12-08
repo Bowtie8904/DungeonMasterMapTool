@@ -71,8 +71,7 @@ export class DiceSettings {
       el('div', { class: 'setting-select' }, el('span', {}, 'Quality'), quality),
       el('p', { class: 'tool-hint' }, 'Off: nothing is drawn and no 3D graphics are loaded. The dice still roll in the background, so results stay the same for everyone and cards appear when the dice stop.'),
       el('p', { class: 'settings-subhead' }, 'My dice'),
-      this.editorSlot,
-      el('p', { class: 'tool-hint' }, 'Everyone sees your dice in your design. Other dice covers d4 to d20 and damage dice.'));
+      this.editorSlot);
     this.element = el('details', { class: 'settings-group settings-fold' }, el('summary', {}, 'Dice'),
       el('div', { class: 'settings-fold-body' }, this.offLine, this.controls));
     this.element.addEventListener('toggle', () => this.syncEditor());

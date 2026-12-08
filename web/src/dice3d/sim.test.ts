@@ -197,4 +197,21 @@ describe('dice sim', () => {
     console.log(`dice sim: ${count} dice, ${perTick.toFixed(3)} ms per tick over the first 3 s`);
     expect(perTick).toBeLessThan(5);
   });
+
+  it('computes a throw after an emptied tray exactly like a fresh world', async () => {
+    for (let k = 0; k < 3; k++) {
+      const used = await newSim(), fresh = await newSim();
+      const usedResults = collect(used), freshResults = collect(fresh);
+      used.addThrow(makeThrow(`a${k}`, 1, 100, 'bottom', [20, 12, 6, 8, 10], 40 + k));
+      used.addThrow(makeThrow(`b${k}`, 2, 105, 'left', [4, 6, 12], 50 + k));
+      used.advanceTo(3000, Infinity);
+      expect(used.busy).toBe(false);
+      const next = makeThrow(`d${k}`, 10 + k, 5000, 'right', [20, 12, 6, 8, 4, 10, 12, 20], 60 + k);
+      used.addThrow(next);
+      fresh.addThrow(next);
+      used.advanceTo(7000, Infinity);
+      fresh.advanceTo(7000, Infinity);
+      expect(usedResults.find(r => r.throwId === next.throwId)).toEqual(freshResults.find(r => r.throwId === next.throwId));
+    }
+  });
 });

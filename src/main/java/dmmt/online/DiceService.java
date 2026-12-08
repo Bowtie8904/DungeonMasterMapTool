@@ -80,8 +80,8 @@ final class DiceService extends SessionService {
         if (plan != null) {
             // Thrown on the tray: posted once a browser reported the faces (the host rolls them after the timeout).
             String throwId = DiceThrowService.newThrowId();
-            diceThrows().startDmThrow(throwId, plan, to, secret, faces -> postDmRoll(DiceRoller.roll(expression, config.maxDice(),
-                    faces == null ? diceRandom : new PhysicalDice.FixedFaces(plan.sides(), faces)), to, secret, throwId));
+            diceThrows().startDmThrow(throwId, plan, to, secret,
+                    faces -> postDmRoll(thrownDmDice(expression, plan, faces), to, secret, throwId));
             return null;
         }
         postDmRoll(result, to, secret, null);
@@ -229,6 +229,18 @@ final class DiceService extends SessionService {
             diceThrows().startPlayerThrow(throwId, plan, client, ChatService.recipientId(to),
                     faces -> postRoll(client, msg, to, source, pool, thrownDice(msg, plan, faces), throwId));
         }
+    }
+
+    /** A thrown DM roll rolled with the faces its dice showed, or with the host's dice when none arrived or they do not fit. */
+    private DiceRoller.Result thrownDmDice(String expression, PhysicalDice.Plan plan, List<Integer> faces) {
+        if (faces != null) {
+            try {
+                return DiceRoller.roll(expression, config.maxDice(), new PhysicalDice.FixedFaces(plan.sides(), faces));
+            } catch (IllegalStateException e) {
+                LOG.warn("A thrown DM roll did not take its faces ({}); the host rolls it", e.getMessage());
+            }
+        }
+        return DiceRoller.roll(expression, config.maxDice(), diceRandom);
     }
 
     /** A thrown roll resolved with the faces its dice showed, or with the host's dice when none arrived in time. */

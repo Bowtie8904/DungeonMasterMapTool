@@ -72,6 +72,8 @@ final class DiceThrowService extends SessionService {
             }
             LOG.info("DM turned physical dice {}", enabled ? "on" : "off");
             channels().broadcast(messageJson(new ServerMessage.DiceTableState(enabled)));
+            // Browsers stop simulating when the table is turned off: post the waiting rolls now instead of after the timeout.
+            if (!enabled) book.finishAll(clock.getAsLong());
         }
     }
 

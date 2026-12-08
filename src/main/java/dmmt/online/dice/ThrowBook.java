@@ -100,6 +100,17 @@ public final class ThrowBook<T> {
         }
     }
 
+    /**
+     * Completes every throw still waiting, at once (the table's physical dice were turned off, so no browser reports any
+     * more): with a stored report from another client when there is one, else with the host's dice.
+     */
+    public void finishAll(long nowMs) {
+        for (Entry<T> entry : List.copyOf(throwsById.values())) {
+            if (entry.finishedMs >= 0) continue;
+            finish(entry, entry.fallbacks.isEmpty() ? null : entry.fallbacks.values().iterator().next(), nowMs);
+        }
+    }
+
     /** The throws a (re)connecting client needs: every unfinished one and those finished less than {@link #RECENT_MS} ago. */
     public List<T> recent(long nowMs) {
         List<T> out = new ArrayList<>();

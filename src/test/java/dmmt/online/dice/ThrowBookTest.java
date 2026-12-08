@@ -104,4 +104,21 @@ class ThrowBookTest {
         book.expire(2_000 + ThrowBook.RECENT_MS);
         assertEquals(List.of("message t2"), book.recent(2_000 + ThrowBook.RECENT_MS));
     }
+
+    @Test
+    void turningTheTableOffFinishesEveryWaitingThrowAtOnce() {
+        add("t1", "roller");
+        add("t2", "roller");
+        add("done", "roller");
+        book.report("done", "roller", List.of(1, 1, 1), 1_500);
+        book.report("t2", "other", List.of(4, 5, 6), 1_600);
+        book.finishAll(2_000);
+        // "done" kept its own faces, "t2" took the stored report of another client, "t1" is rolled by the host (null).
+        assertEquals(3, completions.size());
+        assertEquals(List.of(1, 1, 1), completions.get(0));
+        assertTrue(completions.contains(List.of(4, 5, 6)));
+        assertTrue(completions.contains(null));
+        assertFalse(book.pending("t1"));
+        assertFalse(book.pending("t2"));
+    }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { settle } from '../test-support/fake-dom';
 import { TICK_MS } from './constants';
-import { HIDDEN_STEP_MS, MAX_STEPS_PER_CALL, TrayController, type TrayHost, type TrayScheduler } from './tray';
+import { HIDDEN_STEP_MS, LINE_AFTER_SETTLE_MS, LINE_MAX_MS, MAX_STEPS_PER_CALL, TrayController, type TrayHost, type TrayScheduler } from './tray';
 import type { DiceSim, DiceThrow, DiceView, ThrowResult, TrayFrame } from './types';
 
 const design = { body: '#000000', ink: '#ffffff', finish: 'matte' } as const;
@@ -42,6 +42,7 @@ function fakeView() {
 function fakeScheduler() {
   let frames = new Map<number, () => void>();
   const intervals = new Map<number, () => void>();
+  const timeouts = new Map<number, { callback: () => void; ms: number }>();
   let next = 1;
   let visibility: () => void = () => {};
   const scheduler = {
@@ -50,6 +51,12 @@ function fakeScheduler() {
     cancelFrame: (id: number) => { frames.delete(id); },
     setInterval: (callback: () => void, ms: number) => { expect(ms).toBe(HIDDEN_STEP_MS); intervals.set(next, callback); return next++; },
     clearInterval: (id: number) => { intervals.delete(id); },
+    setTimeout: (callback: () => void, ms: number) => { timeouts.set(next, { callback, ms }); return next++; },
+    clearTimeout: (id: number) => { timeouts.delete(id); },
+    /** Runs the timeouts set for `ms`. */
+    runTimeouts: (ms: number) => {
+      for (const [id, t] of [...timeouts]) if (t.ms === ms) { timeouts.delete(id); t.callback(); }
+    },
     hidden: () => scheduler.hiddenPage,
     onVisibilityChange: (callback: () => void) => { visibility = callback; return () => { visibility = () => {}; }; },
     /** Runs the frames requested so far. */
@@ -168,7 +175,7 @@ describe('TrayController', () => {
     await settle();
     f.tray.addThrow(aThrow('t1'));
     f.scheduler.setHidden(true);
-    expect(f.scheduler.pending).toEqual({ frames: 0, intervals: 1 });
+    expect(f.scheduler.pending.intervals).toBe(1);
     const renders = f.view.render.mock.calls.length;
     f.setNow(500 * TICK_MS);
     f.sim.settleNext.push({ throwId: 't1', values: [3], settledTick: 450 });
@@ -177,10 +184,23 @@ describe('TrayController', () => {
     expect(f.view.render.mock.calls.length).toBe(renders);
     expect(f.sent.some(m => m.type === 'diceResult' && m.throwId === 't1')).toBe(true);
     f.scheduler.setHidden(false);
-    expect(f.scheduler.pending).toEqual({ frames: 1, intervals: 0 });
+    expect(f.view.render.mock.calls.length).toBe(renders + 1);
   });
 
-  it('removes a throw whose card arrived before its dice stopped, and keeps a settled one', async () => {
+  it('keeps the timer stepping on a visible page whose animation frames do not come', async () => {
+    const f = fixture();
+    f.tray.connected(true);
+    await settle();
+    f.tray.addThrow(aThrow('t1'));
+    expect(f.scheduler.pending).toEqual({ frames: 1, intervals: 1 });
+    f.setNow(300 * TICK_MS);
+    f.sim.settleNext.push({ throwId: 't1', values: [6], settledTick: 290 });
+    f.scheduler.runIntervals();
+    expect(f.sim.advanced.at(-1)).toEqual([300, MAX_STEPS_PER_CALL]);
+    expect(f.sent.some(m => m.type === 'diceResult' && m.throwId === 't1')).toBe(true);
+  });
+
+  it('keeps the dice of a throw whose card came before they stopped (same world as everyone), and no longer reports it', async () => {
     const f = fixture();
     f.tray.connected(true);
     await settle();
@@ -190,19 +210,25 @@ describe('TrayController', () => {
     f.scheduler.runFrames();
     f.tray.rollArrived('stopped');
     f.tray.rollArrived('fallback');
-    expect(f.sim.removed).toEqual(['fallback']);
+    expect(f.sim.removed).toEqual([]);
     expect(f.host.rolling.finish.mock.calls).toEqual([['stopped'], ['fallback']]);
+    f.sim.settleNext.push({ throwId: 'fallback', values: [5], settledTick: 60 });
+    f.scheduler.runFrames();
+    expect(f.sent.filter(m => m.type === 'diceResult').map(m => m.throwId)).toEqual(['stopped']);
   });
 
-  it('lets a page that fell behind catch up before it decides the host rolled without the dice', async () => {
+  it('ends an "is rolling" line whose card does not come: soon after the dice stopped, and at the latest after a while', async () => {
     const f = fixture();
     f.tray.connected(true);
     await settle();
-    f.tray.addThrow(aThrow('behind'));
-    f.sim.settleNext.push({ throwId: 'behind', values: [4], settledTick: 90 });
-    f.tray.rollArrived('behind');
-    expect(f.sim.removed).toEqual([]);
-    expect(f.sent.some(m => m.type === 'diceResult' && m.throwId === 'behind')).toBe(true);
+    f.tray.addThrow(aThrow('whisper'));
+    f.tray.addThrow(aThrow('lost'));
+    f.sim.settleNext.push({ throwId: 'whisper', values: [3], settledTick: 30 });
+    f.scheduler.runFrames();
+    f.scheduler.runTimeouts(LINE_AFTER_SETTLE_MS);
+    expect(f.host.rolling.finish.mock.calls).toEqual([['whisper']]);
+    f.scheduler.runTimeouts(LINE_MAX_MS);
+    expect(f.host.rolling.finish.mock.calls).toEqual([['whisper'], ['lost']]);
   });
 
   it('shows "is rolling" for live throws only, and clears the lines on reconnect and when the table is turned off', async () => {
