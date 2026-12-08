@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { acceptSheetVersion, applyDeathRecovery, getDeathOptions, logout, saveSheet, takeDeathMove, tokenArtwork, uploadArtwork, useFeature } from './api';
+import { acceptSheetVersion, applyDeathRecovery, diceDesignsPreference, isDiceDesigns, saveDiceDesigns, getDeathOptions, logout, saveSheet, takeDeathMove, tokenArtwork, uploadArtwork, useFeature } from './api';
 import { startSession } from './core/session';
 import { emptyCharacter } from './daggerheart/data';
 
@@ -137,4 +137,33 @@ it('surfaces portrait upload rejection and invalid response data', async () => {
   vi.stubGlobal('fetch', fetch);
   await expect(uploadArtwork('hero', image)).rejects.toThrow('Invalid image');
   await expect(uploadArtwork('hero', image)).rejects.toThrow('invalid artwork URL');
+});
+
+const DICE_DESIGNS = {
+  hope: { body: '#d9a93a', ink: '#3a2606', finish: 'gloss' },
+  fear: { body: '#4b3279', ink: '#eadcff', finish: 'gloss' },
+  other: { body: '#2b3747', ink: '#e2edfa', finish: 'matte' },
+} as const;
+
+it('reads and stores the dice designs through the preferences and rejects invalid designs', async () => {
+  const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
+    new Response(JSON.stringify({ userId: 'p1', domainCardView: 'card', diceDesigns: DICE_DESIGNS })));
+  vi.stubGlobal('fetch', fetch);
+  expect(await diceDesignsPreference()).toEqual(DICE_DESIGNS);
+  expect(fetch.mock.calls[0][0]).toBe('/api/preferences');
+  expect(fetch.mock.calls[0][1].method).toBeUndefined();
+  await saveDiceDesigns({ ...DICE_DESIGNS, other: { ...DICE_DESIGNS.other, extra: 1 } as never });
+  expect(fetch.mock.calls[1][1].method).toBe('PUT');
+  expect(JSON.parse(String(fetch.mock.calls[1][1].body))).toEqual({ diceDesigns: DICE_DESIGNS });
+  await expect(saveDiceDesigns({ ...DICE_DESIGNS, fear: { ...DICE_DESIGNS.fear, ink: 'red' } })).rejects.toThrow('Invalid dice designs.');
+  expect(fetch).toHaveBeenCalledTimes(2);
+  fetch.mockResolvedValueOnce(new Response(JSON.stringify({ userId: 'p1', domainCardView: 'card' })));
+  await expect(diceDesignsPreference()).rejects.toThrow('The host returned invalid dice designs.');
+  expect(isDiceDesigns({ ...DICE_DESIGNS, hope: { ...DICE_DESIGNS.hope, finish: 'chrome' } })).toBe(false);
+  expect(isDiceDesigns(null)).toBe(false);
+  expect(isDiceDesigns(DICE_DESIGNS)).toBe(true);
+  expect(isDiceDesigns({ ...DICE_DESIGNS, hope: { ...DICE_DESIGNS.hope, edge: '#c0ffee' } })).toBe(true);
+  expect(isDiceDesigns({ ...DICE_DESIGNS, hope: { ...DICE_DESIGNS.hope, edge: 'red' } })).toBe(false);
+  await saveDiceDesigns({ ...DICE_DESIGNS, hope: { ...DICE_DESIGNS.hope, edge: '#c0ffee' } });
+  expect(JSON.parse(String(fetch.mock.calls.at(-1)![1].body)).diceDesigns.hope.edge).toBe('#c0ffee');
 });

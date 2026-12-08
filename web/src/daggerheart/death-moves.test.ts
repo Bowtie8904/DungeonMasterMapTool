@@ -7,7 +7,7 @@ import { testEntry } from '../test-support/test-catalogs';
 import { buildBatch } from './automation/batch';
 import { sheetContext, sheetSources } from './automation/dispatch';
 import type { ActorSnapshot } from '../automation/evaluate';
-import { runRule, type RuntimeSource } from '../automation/runtime';
+import { runRule, type RuntimeSource, dieByDie } from '../automation/runtime';
 import type { Automation } from '../automation/schema';
 import { actionReport } from './automation/surfaces';
 import { installFakeDom, settle, type FakeElement } from '../test-support/fake-dom';
@@ -167,7 +167,7 @@ async function drink(c: CharacterSheet, item: Case) {
   const faces = [...Array.from({ length: slots }, (_, i) => item.first[i] ?? 1), ...Array.from({ length: slots }, (_, i) => item.second[i] ?? 1)];
   const sources = sheetSources(c).sources;
   const source = v2Source(c, POTION.name);
-  const ctx = { ...sheetContext(c, { sources }), rollDie: () => faces.shift() ?? 1, createId: () => 'potion-effect' };
+  const ctx = { ...sheetContext(c, { sources }), rollDice: dieByDie(() => faces.shift() ?? 1), createId: () => 'potion-effect' };
   const before = structuredClone(ctx.state);
   const rule = source.automation.rules.find(item => item.id === 'action-drink')!;
   const result = await runRule(ctx, source, rule.id);

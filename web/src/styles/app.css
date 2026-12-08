@@ -31,6 +31,12 @@
 .shortcut-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
 .setting-select { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
 .setting-select select { flex: 0 0 auto; font-size: 12px; }
+/* The Dice group (app/dice-settings.ts): quality as two pressed-style buttons, and the "My dice" editor. */
+.dice-settings { padding-top: 0; }
+.dice-quality { display: flex; gap: 4px; }
+.dice-quality > button { padding: 3px 12px; font-size: 12px; }
+.dice-quality > button:disabled { opacity: .45; cursor: not-allowed; }
+.settings-subhead { margin: 4px 0 0; font-size: 12px; font-weight: 600; color: var(--muted); }
 .volumes { display: flex; flex-direction: column; gap: 18px; }
 .volumes.disabled { opacity: .45; }
 .settings-group { padding-bottom: 14px; border-bottom: 1px solid var(--border); }

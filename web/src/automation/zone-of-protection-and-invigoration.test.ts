@@ -15,7 +15,7 @@ import { rollContext, PLAIN_ROLL_TAG } from '../daggerheart/rollbuttons';
 import { buildBatch } from '../daggerheart/automation/batch';
 import { linkedActorSnapshot, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
-import { runRule, sourcePoolKey, type RuntimeSource } from './runtime';
+import { runRule, sourcePoolKey, type RuntimeSource, dieByDie } from './runtime';
 import type { Automation, Effect, SpentUse, Step } from './schema';
 import { actionReport, resourceViews } from '../daggerheart/automation/surfaces';
 import { FakeElement, installFakeDom } from '../test-support/fake-dom';
@@ -61,7 +61,7 @@ async function run(c: CharacterSheet, src: RuntimeSource, rule: string, event: R
   const base = sheetContext(c, { sources, ...selfUses && { selfUses } });
   const posted: unknown[] = [];
   const ctx = { ...base, state: { ...base.state, actors: { ...base.state.actors, ...actors } as never },
-    rollDie: () => 1, createId: () => `z5-${ids++}`,
+    rollDice: dieByDie(() => 1), createId: () => `z5-${ids++}`,
     interactions: {
       requestAmount: () => answers.amount ?? 1,
       choose: (request: { options: { id: string; label: string }[] }) => answers.choose?.(request.options) ?? [],

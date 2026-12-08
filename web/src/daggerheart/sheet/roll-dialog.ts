@@ -2,16 +2,17 @@
 // roll, the weapon's damage with its critical and the options' outgoing-damage settings. It builds the roll request and
 // hands it to the sheet's sender; options commit only after the roll was sent.
 import { signed } from '../../core/util/format';
-import { el, openDialog } from '../../core/dom';
+import { closeDialog, el, hideDialog, openDialog, showDialog } from '../../core/dom';
 import { choiceField } from '../../core/choice';
 import { damageTypeChoice } from '../game-choice';
 import { noticeDialog } from '../../dialogs';
 import type { RollContribution } from '../../protocol';
-import type { NestedRuns } from '../../automation/runtime';
+import { replayDice, type NestedRuns, type RolledDice } from '../../automation/runtime';
+import { rollFaces } from '../../dice3d/physical-roll';
 import { type Advantage, type CharacterSheet, type Experience, type TraitName, type Weapon, dualityExpression } from '../data';
 import { type ExperienceCost, type RollBonus, activeFeatures, criticalBonus, damageContributions, damagePool, damageRollFormula, derivedStats,
-  EXPERIENCE_ROLL_TAG, experienceModifier, experienceRefundResult, maximizableDamageDice, maximizeDamageDie, payExperience, replacedExperience,
-  rollBonus, rollCostBlocker, rollOptionSourceIndex, rollTargets, signedDice, traitContributions, unflooredProficiency, weaponDamageRules } from '../engine';
+  EXPERIENCE_ROLL_TAG, experienceModifier, experienceRefundResult, experienceRefundSides, maximizableDamageDice, maximizeDamageDie, payExperience, replacedExperience,
+  rollBonus, rollCostBlocker, rollOptionSourceIndex, rollTargets, signedDice, thrownRefundRoll, traitContributions, unflooredProficiency, weaponDamageRules } from '../engine';
 import { comboDie } from '../brawler';
 import { rollSourceFor } from '../roll-source';
 import { sourceInstances } from '../automation-state';
@@ -123,6 +124,8 @@ export function openRollDialog(options: RollDialogOptions): void {
   const ownAdvantageRow = el('label', { class: 'dh-roll-option' }, ownAdvantage, sharedText('rollDialog.ownAdvantage'));
   let dialog: HTMLDialogElement | undefined;
   let sending = false;
+  /** The Experience refund dice this dialog threw, replayed when a send is tried again. */
+  const refundDice: RolledDice[] = [];
   let v2Panel: RollPanel | undefined;
   const v2Pools = () => v2Panel?.damagePools() ?? [];
   const crit = el('input', { type: 'checkbox' });
@@ -136,7 +139,7 @@ export function openRollDialog(options: RollDialogOptions): void {
   const damageOptionTags = () => [...new Set(v2Outgoing().flatMap(s => s.tag ? [s.tag] : []))];
   /** Selected options that start a Combo Strike: only one Combo cost can be chosen. */
   const combos = () => v2Outgoing().filter(s => s.combo).length;
-  const close = () => { if (!sending) dialog?.close(); };
+  const close = () => { if (!sending) closeDialog(dialog); };
   const go = el('button', { class: 'primary', type: 'button' }, sharedText('rollDialog.go'));
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   const error = el('div', { class: 'error', role: 'alert' });
@@ -337,6 +340,8 @@ export function openRollDialog(options: RollDialogOptions): void {
     let settleV2: (() => void) | undefined;
     const panel = v2Panel;
     setSending(true);
+    // The dialog gets out of the way while option and refund dice roll and the roll is sent; when the roll is not sent it comes back.
+    hideDialog(dialog);
     try {
       if (v2Pending) {
         const changed = await v2Pending.recheck();
@@ -356,9 +361,15 @@ export function openRollDialog(options: RollDialogOptions): void {
       const refundFeature = [...activeFeatures(c), ...c.heritage].find(feature =>
         refunds.some(item => Object.is(item.source.automation, feature.automation)));
       const v2Refund = refunds.find(item => Object.is(item.source.automation, refundFeature?.automation));
-      // Each Experience is its own use: it has its own breakdown line and its own refund roll.
-      const uses = experienceUses(chosenExperiences(), staged?.experiences ?? []).map(use => ({ ...use,
-        refund: refundFeature && v2Refund ? experienceRefundResult(refundFeature.name, { dice: v2Refund.dice, min: v2Refund.min }, undefined, use.replacement) : undefined }));
+      // Each Experience is its own use: it has its own breakdown line and its own refund roll. The refund dice of all uses are
+      // thrown together before the roll is sent.
+      const chosenUses = experienceUses(chosenExperiences(), staged?.experiences ?? []);
+      const refundRule = refundFeature && v2Refund ? { dice: v2Refund.dice, min: v2Refund.min } : undefined;
+      const refundFaces = refundRule
+        ? await replayDice(refundDice, sides => rollFaces(sides))(chosenUses.flatMap(() => experienceRefundSides(refundRule.dice))) : [];
+      const refundRoll = thrownRefundRoll(refundFaces);
+      const uses = chosenUses.map(use => ({ ...use,
+        refund: refundFeature && refundRule ? experienceRefundResult(refundFeature.name, refundRule, refundRoll, use.replacement) : undefined }));
       const total = currentMod() + b.value + (staged?.modifier.value ?? 0) + uses.reduce((n, use) => n + use.modifier, 0);
       const requestedAdvantage = Number(advantage) as Advantage;
       const actualAdvantage = requestedAdvantage === -1 && fold?.ignoreDisadvantage.length ? 0 : requestedAdvantage;
@@ -472,7 +483,7 @@ export function openRollDialog(options: RollDialogOptions): void {
         closeOnFailure = lockRequestedReaction;
       }
     } catch (e) { error.textContent = (e as Error).message; }
-    finally { settleV2?.(); setSending(false); if (closeOnFailure) close(); }
+    finally { settleV2?.(); setSending(false); if (closeOnFailure) close(); else showDialog(dialog); }
   });
   const optionFieldset = el('fieldset', {}, el('legend', {}, sharedText('rollDialog.optionsLegend')));
   optionFieldset.hidden = true;

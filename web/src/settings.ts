@@ -105,6 +105,33 @@ export const settings = {
   set lowResource(on: boolean) {
     setFlag('dmmt.lowResource', on);
   },
+  /** Draws the physical dice tray in 3D; off, the dice still roll headless and three.js is never loaded. */
+  get show3dDice(): boolean {
+    return flag('dmmt.show3dDice', true);
+  },
+  set show3dDice(on: boolean) {
+    setFlag('dmmt.show3dDice', on);
+  },
+  /** Draws the dice tray over the floating windows (character sheets, notes, handouts) instead of below them. */
+  get diceAboveWindows(): boolean {
+    return flag('dmmt.diceAboveWindows', false);
+  },
+  set diceAboveWindows(on: boolean) {
+    setFlag('dmmt.diceAboveWindows', on);
+  },
+  /** The dice sounds' own volume (0..1), independent of the DM's music and ambience. */
+  get diceVolume(): number {
+    return Math.max(0, Math.min(1, num('dmmt.diceVolume', 0.6)));
+  },
+  set diceVolume(v: number) {
+    localStorage.setItem('dmmt.diceVolume', String(v));
+  },
+  get diceQuality(): 'low' | 'high' {
+    return localStorage.getItem('dmmt.diceQuality') === 'low' ? 'low' : 'high';
+  },
+  set diceQuality(quality: 'low' | 'high') {
+    localStorage.setItem('dmmt.diceQuality', quality);
+  },
   /** Particle cap after "Reduce weather particles". */
   get effectiveMaxParticles(): number {
     const capped = this.reduceParticles ? Math.min(this.maxParticles, REDUCED_MAX_PARTICLES) : this.maxParticles;

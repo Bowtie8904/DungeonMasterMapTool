@@ -1,4 +1,5 @@
 import { damageTaken, getDeathOptions, takeDeathMove } from '../api';
+import { afterDiceStill } from '../dice3d/physical-roll';
 import { sharedText } from '../daggerheart/text-catalog';
 import { cardPreferences } from '../daggerheart/card-preferences';
 import { needsInventoryRarityCatalogs, refreshInventoryRarities } from '../daggerheart/compendium';
@@ -175,12 +176,14 @@ export class SheetHost {
       this.app.actorRowChanged(a.id);
       this.app.scheduleEffects();
     });
+    // A host change redraws the sheet once the dice in the air stopped, so the redraw does not make them stutter.
+    const refreshed = afterDiceStill(() => {
+      bus.notify(false);
+      this.ensureInventoryRarities(character);
+      this.app.scheduleRollActions();
+    });
     document.addEventListener('dmmt-inventory-refreshed', (event) => {
-      if ((event as CustomEvent<string>).detail === a.id) {
-        bus.notify(false);
-        this.ensureInventoryRarities(character);
-        this.app.scheduleRollActions();
-      }
+      if ((event as CustomEvent<string>).detail === a.id) refreshed();
     });
     save();
     const win = new SheetWindow(this.windowOptions(a, handle, readOnly), a.name,

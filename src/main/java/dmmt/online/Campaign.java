@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.model.DmProject;
+import dmmt.online.dice.DiceDesigns;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -58,6 +59,10 @@ public class Campaign {
 
     @Builder.Default
     private String dmColor = DEFAULT_DM_COLOR;
+
+    /** The DM's table switch for the physical (3D tray) dice; on unless the DM turned it off. */
+    @Builder.Default
+    private boolean physicalDice = true;
 
     @Builder.Default
     private List<Countdown> countdowns = new ArrayList<>();
@@ -122,6 +127,9 @@ public class Campaign {
         private String chatIdentity = "";
         @Builder.Default
         private String domainCardView = "card";
+        /** The player's dice on the physical dice tray; null until they choose (then {@link DiceDesigns#DEFAULT}). */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private DiceDesigns diceDesigns;
         private String color;
         /** {@code argon2id$m$t$p$saltB64$hashB64}; absent until configured, even empty passwords are hashed. */
         private String passwordHash;

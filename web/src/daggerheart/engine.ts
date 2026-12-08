@@ -786,6 +786,27 @@ export function payExperience(c: CharacterSheet, replacements: readonly Experien
   else c.hope.on--;
 }
 
+/** The dice an Experience refund roll throws for its dice text ("1d6", "2d4+1"): one entry per die, its sides. */
+export function experienceRefundSides(dice: string): number[] {
+  return [...dice.toLowerCase().replace(/\s/g, '').matchAll(/(\d*)d(\d+)/g)]
+    .flatMap(m => Array.from({ length: m[1] ? Number(m[1]) : 1 }, () => Number(m[2])));
+}
+
+/** Totals refund dice texts from faces thrown before (`experienceRefundSides`, in order); local dice once they run out. */
+export function thrownRefundRoll(faces: readonly number[]): DiceRoll {
+  let next = 0;
+  return expression => {
+    let total = 0;
+    for (const m of expression.toLowerCase().replace(/\s/g, '').matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))/g)) {
+      const sign = m[1] === '-' ? -1 : 1;
+      if (m[3]) for (let i = 0; i < (m[2] ? Number(m[2]) : 1); i++)
+        total += sign * (faces[next++] ?? rollLocal(`d${m[3]}`));
+      else total += sign * Number(m[4]);
+    }
+    return total;
+  };
+}
+
 export function experienceRefundResult(name: string, rule: { dice: string; min: number },
   roll: DiceRoll = rollLocal, additional: readonly ExperienceCost[] = []):
   { refunded: boolean; contribution: RollContribution } {
@@ -894,7 +915,18 @@ export function costText(cost?: Partial<Record<string, ModValue>>, c?: Character
 
 export type DiceRoll = (expression: string, clearingResource?: string) => number;
 
-/** Default local dice roller for expressions such as "1d4+1". */
+/**
+ * The default of rule code that rolls (rests, damage, a companion's rescue): its caller must pass the action's physical dice
+ * (`rollPhysically`) or a preview's stand-in, so a die that would be rolled without either fails instead of rolling unseen.
+ */
+export const unrolledDice: DiceRoll = (expression) => {
+  throw new Error(`The dice ${expression} were not rolled physically.`);
+};
+
+/**
+ * A local dice roller for expressions such as "1d4+1", for tests only: a real action's dice are thrown physically
+ * (physical-dice.ts `rollPhysically`) and a preview uses a stand-in (`previewRolls`).
+ */
 export const rollLocal: DiceRoll = (expression) => {
   let total = 0;
   for (const m of expression.toLowerCase().replace(/\s/g, '').matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))/g)) {

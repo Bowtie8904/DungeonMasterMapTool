@@ -16,7 +16,7 @@ import { buildBatch } from '../daggerheart/automation/batch';
 import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { actorRecord, sheetlessActor, type ActorSnapshot } from './evaluate';
 import { rollEventContext, rollEventData } from './roll-event';
-import { runRule, type RuntimeSource } from './runtime';
+import { runRule, type RuntimeSource, dieByDie } from './runtime';
 import type { Automation } from './schema';
 import { actionReport, rollTriggerViews } from '../daggerheart/automation/surfaces';
 import { sharedText } from '../daggerheart/text-catalog';
@@ -121,7 +121,7 @@ async function run(c: CharacterSheet, others: Record<string, Other>, rule: strin
   const options = hostSheetOptions('self', () => undefined, () => actors as never, player => online.has(player), copies);
   const sources = sheetSources(c).sources;
   let ids = 0;
-  const ctx = { ...sheetContext(c, { sources, actors: options.partyActors!(), party: options.partyMembers!() }), rollDie: () => faces.shift() ?? 1,
+  const ctx = { ...sheetContext(c, { sources, actors: options.partyActors!(), party: options.partyMembers!() }), rollDice: dieByDie(() => faces.shift() ?? 1),
     createId: () => `k8-effect-${ids++}`,
     interactions: {
       selectTargets: (request: { candidates: { id: string }[] }) => {

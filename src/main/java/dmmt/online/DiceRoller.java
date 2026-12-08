@@ -148,12 +148,18 @@ public final class DiceRoller {
             if (sides > 1 && result.rolls().get(i) == sides) pending.add(sides);
         }
         int rolled = result.rolls().size();
+        // In waves: every die of a wave is rolled before any of them is read (a thrown roll throws a wave at once).
         while (!pending.isEmpty()) {
-            int sides = pending.removeFirst();
-            if (++rolled > maxDice) throw new IllegalArgumentException(TextCatalog.sharedText("damage.error.extraDiceLimit"));
-            int face = random.nextInt(sides) + 1;
-            extra.add(new int[]{sides, face});
-            if (repeat && face == sides) pending.add(sides);
+            List<int[]> wave = new ArrayList<>();
+            for (int sides : pending) {
+                if (++rolled > maxDice) throw new IllegalArgumentException(TextCatalog.sharedText("damage.error.extraDiceLimit"));
+                wave.add(new int[]{sides, random.nextInt(sides) + 1});
+            }
+            extra.addAll(wave);
+            pending = new ArrayList<>();
+            if (!repeat) break;
+            PhysicalDice.readingFaces(random);
+            for (int[] die : wave) if (die[1] == die[0]) pending.add(die[0]);
         }
         return extra;
     }
@@ -237,6 +243,7 @@ public final class DiceRoller {
             if (faces.size() >= maxDice) throw new IllegalArgumentException(TextCatalog.sharedText("roll.blocked.comboDiceLimit"));
             int face = random.nextInt(sides) + 1;
             faces.add(face);
+            if (faces.size() > 1) PhysicalDice.readingFaces(random);
             if (face < previous) return faces;
             previous = face;
         }

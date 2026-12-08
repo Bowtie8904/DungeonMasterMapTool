@@ -1,5 +1,6 @@
 import { acceptSheetVersion, getSheet, damageTaken, takeDeathMove, getDeathOptions, dmSheetAuthorization, hostFetch } from './api';
 import { installHostTexts, retryTexts, sharedText, TextsLoadError } from './daggerheart/text-catalog';
+import { PhysicalRoller, afterDiceStill, setDiceStill, setRollFaces } from './dice3d/physical-roll';
 import { backoffDelay, Connection } from './net';
 import { el } from './core/dom';
 import { showLogin } from './login';
@@ -115,15 +116,18 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     const readOnly = () => disabled && !dmSheetAuthorization();
     changed = autosave(actorId, sheet, report, 700, readOnly);
     if (dmSheetAuthorization()) window.dmmtFlushSheet = () => changed!.flush();
+    // A host change redraws the sheet once the dice in the air stopped (this window shares the map page's thread, so a redraw
+    // would make them stutter).
+    const refreshed = afterDiceStill(() => {
+      document.title = `${sheet.name} - Daggerheart`;
+      bus.notify(false);
+      ensureRarities();
+    });
     document.addEventListener('dmmt-inventory-refreshed', (event) => {
-      if ((event as CustomEvent<string>).detail === actorId) {
-        document.title = `${sheet.name} - Daggerheart`;
-        bus.notify(false);
-        ensureRarities();
-      }
+      if ((event as CustomEvent<string>).detail === actorId) refreshed();
     });
     document.addEventListener('dmmt-feature-refreshed', (event) => {
-      if ((event as CustomEvent<string>).detail === actorId) bus.notify(false);
+      if ((event as CustomEvent<string>).detail === actorId) refreshed();
     });
     const view = renderSheetView({
       ...hostSheetOptions(actorId, () => changed, () => store.state?.actors ?? [], id => connectedPlayers.has(id), linkedActors,
@@ -214,7 +218,10 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     {
       onOpen: () => {},
       onStatus: (s) => {
-        if (s === 'closed' || s === 'kicked' || s === 'unauthorized') bus.deliverRoll(null);
+        if (s === 'closed' || s === 'kicked' || s === 'unauthorized') {
+          bus.deliverRoll(null);
+          physicalRoller.disconnected();
+        }
         if (s === 'unauthorized' && !unauthorized) {
           unauthorized = true;
           if (dmSheetAuthorization()) report('The DM sheet session is unavailable. Close and reopen it while hosting.');
@@ -240,6 +247,10 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
         }
         if (m.type === 'roll') {
           bus.deliverRoll(m);
+          return;
+        }
+        if (m.type === 'throwResult') {
+          physicalRoller.answered(m.requestId, m.values);
           return;
         }
         if (m.type === 'catalogChanged') {
@@ -283,6 +294,13 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     },
     () => store.lastSeq,
   );
+  // The dice this sheet rolls for itself are thrown on the tray by the host; the player's map page simulates them.
+  const physicalRoller = new PhysicalRoller(message => conn.send(message));
+  setRollFaces(physicalRoller.roll);
+  // The map page that opened this sheet runs the dice tray.
+  setDiceStill(() => {
+    try { return window.opener?.dmmtDiceStill?.() ?? Promise.resolve(); } catch { return Promise.resolve(); }
+  });
   // The shared texts are loaded once, before the socket connects and the sheet shows (no round trip before a roll).
   try {
     await retryTexts(() => installHostTexts(path => hostFetch(path, { credentials: 'same-origin' })),

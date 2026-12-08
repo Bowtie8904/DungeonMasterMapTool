@@ -189,6 +189,9 @@ export interface RegisteredHandler {
   run(args: Readonly<Record<string, RuntimeValue>>, api: HandlerApi): RuntimeValue | undefined | Promise<RuntimeValue | undefined>;
 }
 
+/** Rolls one die per entry of `sides` (`RuntimeContext.rollDice`). */
+export type RollDice = (sides: number[]) => number[] | Promise<number[]>;
+
 export interface RuntimeContext {
   /** The acting actor; must be present in `state.actors`. */
   actor: string;
@@ -235,8 +238,11 @@ export interface RuntimeContext {
    * reads the Druid class catalog). Without it such a step fails.
    */
   catalogForms?(group: string): readonly FormStep[] | Promise<readonly FormStep[]>;
-  /** Returns an integer in 1..sides. Defaults to a uniform cryptographic die. */
-  rollDie?(sides: number): number;
+  /**
+   * Rolls one die per entry of `sides` and returns their faces in order (each an integer in 1..its sides). A step asks once
+   * for all the dice it needs, so the game can throw them together. Defaults to uniform cryptographic dice.
+   */
+  rollDice?: RollDice;
   /** Returns a new effect ID (1-300 characters). Defaults to a random UUID. */
   createId?(): string;
 }

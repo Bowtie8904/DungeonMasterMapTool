@@ -12,7 +12,7 @@ import { syncAutomationState } from '../daggerheart/automation-state';
 import { mockCharacter, type CharacterSheet } from '../daggerheart/data';
 import { effectStateOf, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { isHostWatch, watchRuns } from '../daggerheart/automation/lifecycle';
-import { runRule, type RuntimeSource } from './runtime';
+import { runRule, type RuntimeSource, dieByDie } from './runtime';
 import type { Automation, Rule, Step } from './schema';
 
 type Entry = { id: string; name: string; features?: Array<{ name: string; text?: string; automation?: Automation }>;
@@ -37,7 +37,7 @@ async function run(c: CharacterSheet, ruleId: string, answers: { faces?: number[
   const faces = [...answers.faces ?? []];
   const sources = sheetSources(c).sources;
   let ids = 0;
-  const ctx = { ...sheetContext(c, { sources }), rollDie: () => faces.shift() ?? 1, createId: () => `k9-effect-${ids++}`,
+  const ctx = { ...sheetContext(c, { sources }), rollDice: dieByDie(() => faces.shift() ?? 1), createId: () => `k9-effect-${ids++}`,
     interactions: { requestAmount: () => answers.amount ?? 1 } };
   const result = await runRule(ctx as never, source(c, ruleId), ruleId);
   if (result.status !== 'completed') throw new Error(JSON.stringify(result));

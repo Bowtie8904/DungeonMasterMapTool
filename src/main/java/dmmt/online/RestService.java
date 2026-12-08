@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -35,7 +36,28 @@ final class RestService extends SessionService {
         super(session);
     }
 
-    void resolveBoneValorRest(Campaign.Actor actor, JsonNode request) throws IOException {
+    /**
+     * The dice a rest's forage moves roll (a d6 per foraging card), thrown before the rest is committed; empty when it forages
+     * nothing or its picks are refused when it is committed.
+     */
+    List<Integer> forageSides(Campaign.Actor actor, JsonNode request) {
+        List<Integer> sides = new ArrayList<>();
+        try {
+            for (JsonNode card : sheets().storedSheet(actor.getId()).path("loadout")) {
+                String key = "card:" + card.path("name").asText();
+                for (String move : hostDowntimeMoves(key, card, "domain-cards", "forage", request.path("picks")).keySet()) {
+                    long picks = StreamSupport.stream(request.path("picks").spliterator(), false)
+                            .filter(pick -> !aimedAtAlly(pick) && move.equals(pick.path("move").asText())).count();
+                    if (picks == 1) sides.add(6);
+                }
+            }
+        } catch (IOException | RuntimeException e) {
+            return List.of();
+        }
+        return sides;
+    }
+
+    void resolveBoneValorRest(Campaign.Actor actor, JsonNode request, Random random) throws IOException {
         synchronized (lock) {
             ObjectNode before = sheets().storedSheet(actor.getId());
             if (!(request.path("sheet") instanceof ObjectNode next)) throw new IllegalArgumentException("Invalid rest sheet.");
@@ -73,7 +95,7 @@ final class RestService extends SessionService {
                     if (picks > 1) throw new IllegalArgumentException(TextCatalog.sharedText("rest.blocked.forageOnce"));
                     if (picks == 0) continue;
                     ensureForageCapacity(next, actor.getId());
-                    DiceRoller.Result forage = DiceRoller.roll("1d6", config.maxDice(), dice().diceRandom);
+                    DiceRoller.Result forage = DiceRoller.roll("1d6", config.maxDice(), random);
                     int face = forage.total();
                     // The forage lines are shared texts, named by the card that forages (its name, not a literal).
                     String forager = card.path("name").asText();

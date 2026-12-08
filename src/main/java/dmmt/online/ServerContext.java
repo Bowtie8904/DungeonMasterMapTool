@@ -38,6 +38,7 @@ final class ServerContext {
     final MapPublisher maps;
     final ChatService chat;
     final DiceService dice;
+    final DiceThrowService diceThrows;
     final SheetStore sheets;
     final SheetCommits commits;
     final LinkedActorCopies linked;
@@ -73,6 +74,7 @@ final class ServerContext {
         this.maps = new MapPublisher(this);
         this.chat = new ChatService(this);
         this.dice = new DiceService(this);
+        this.diceThrows = new DiceThrowService(this);
         this.sheets = new SheetStore(this);
         this.commits = new SheetCommits(this);
         this.linked = new LinkedActorCopies(this);
@@ -96,7 +98,7 @@ final class ServerContext {
 
     /** Every service, in construction order (each registers its own routes). */
     List<SessionService> services() {
-        return List.of(channels, players, maps, chat, dice, sheets, commits, linked, sheetApi, deaths, cards, party, steps, rest, claims,
+        return List.of(channels, players, maps, chat, dice, diceThrows, sheets, commits, linked, sheetApi, deaths, cards, party, steps, rest, claims,
                 scenes, features, tagTeams, groupActions, reactionRolls, batches, catalog, files, socket);
     }
 

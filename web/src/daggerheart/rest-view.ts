@@ -1,4 +1,4 @@
-import { el, openDialog } from '../core/dom';
+import { closeDialog, el, hideDialog, openDialog, showDialog } from '../core/dom';
 import { choiceField, choicePortrait, type ChoicePortrait } from '../core/choice';
 import { openMenu } from '../core/menu';
 import { characterChoice, characterOption, gameChoice, type CharacterIdentities, type CharacterIdentity } from './game-choice';
@@ -13,6 +13,7 @@ import {
 import { runRestRule, restChoices, restRuleId, restQuestions, findRestRule, restTargetQuestion, type RestQuestion } from './rest-rules';
 import type { ActorSnapshot } from '../automation/evaluate';
 import { loadAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
+import { replayRolls, rollPhysically, type RecordedRoll } from './physical-dice';
 
 /**
  * What the rest dialog needs for rest rules beyond the sheet: the other characters' host-linked copies (`actors`, by actor
@@ -40,7 +41,7 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
   const error = el('div', { class: 'error', role: 'alert' });
   const go = el('button', { class: 'primary', type: 'button' }, sharedText(kind === 'long' ? 'restDialog.go.long' : 'restDialog.go.short'));
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
-  const close = () => dialog?.close();
+  const close = () => closeDialog(dialog);
 
   const check = (label: string, get: () => boolean | undefined, set: (v: boolean) => void, disabled = false, description?: string): HTMLElement => {
     const input = el('input', { type: 'checkbox' });
@@ -161,10 +162,14 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
   }
 
   let pending = false;
+  /** The rest's dice thrown by an earlier attempt of this dialog (one that failed to commit), which a retry uses again. */
+  let thrownRolls: RecordedRoll[] = [];
   go.addEventListener('click', async () => {
     if (pending) return;
     pending = true;
     go.disabled = cancel.disabled = true;
+    // The dialog gets out of the way while the dice roll and the rest commits; a failure brings it back with the error.
+    hideDialog(dialog);
     try {
       // A switched-on choice that casts an action first (restConfig cast): the action runs and commits as the sheet's
       // button runs it, the rest is then read on the refreshed sheet, and the cast must have made the choice unavailable (the
@@ -181,23 +186,9 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       const chosen = picks.map((p) => ({ ...p }));
       const committedPicks = structuredClone(chosen);
       const committedOptions = structuredClone(o);
-      let recordedRolls: Array<Pick<NonNullable<RestResult['dice']>[number], 'expression' | 'value'>> = [];
-      let rollsRecorded = false;
-      const buildRest = (sheet: CharacterSheet) => {
+      const buildRest = (sheet: CharacterSheet, roll: DiceRoll) => {
         const next = structuredClone(sheet);
-        let rollIndex = 0;
-        const replayRoll: DiceRoll = expression => {
-          const die = recordedRolls[rollIndex++];
-          if (!die || die.expression !== expression) throw new Error(sharedText('restDialog.error.changed'));
-          return die.value;
-        };
-        const result = resolveRest(next, kind, committedPicks, committedOptions, rollsRecorded ? replayRoll : undefined, { actors: others() });
-        if (rollsRecorded && rollIndex !== recordedRolls.length)
-          throw new Error(sharedText('restDialog.error.changed'));
-        if (!rollsRecorded) {
-          recordedRolls = (result.dice ?? []).map(({ expression, value }) => ({ expression, value }));
-          rollsRecorded = true;
-        }
+        const result = resolveRest(next, kind, committedPicks, committedOptions, roll, { actors: others() });
         return {
           // The posted report's dice carry their structured lines.
           request: { kind, picks: committedPicks, options: committedOptions, sheet: next, result: { ...result, dice: reportedRestDice(result) },
@@ -205,7 +196,17 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
           result,
         };
       };
-      const { request: rest, result } = buildRest(c);
+      // The rest's dice are thrown physically (the button stays disabled meanwhile); a rebase on the host's newer sheet replays them.
+      // A retry after a failed commit reuses the dice already thrown.
+      const thrown = await rollPhysically(roll => buildRest(c, roll), thrownRolls);
+      thrownRolls = thrown.rolls;
+      const rebased = (sheet: CharacterSheet) => {
+        const replay = replayRolls(thrown.rolls, () => new Error(sharedText('restDialog.error.changed')));
+        const built = buildRest(sheet, replay.roll);
+        replay.finish();
+        return built.request;
+      };
+      const { request: rest, result } = thrown.value;
       const summary = rest.report;
       const hostRest = c.effects.some(e => e.dmManaged)
         // A downtime move whose consumable the host crafts or forages (restConfig craft, forage).
@@ -214,13 +215,14 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         // Rest rules that changed other characters, and core moves aimed at them, which the host applies in the rest's transaction.
         || !!result.allies?.length || !!result.allyMoves?.length;
       // A changed ancestry is committed through the host's rest request, which refuses it visibly here.
-      if (commit && restChangesAncestry(c, rest.sheet)) await commit(rest, sheet => buildRest(sheet).request);
-      else if (commit && hostRest) await commit(rest, sheet => buildRest(sheet).request);
+      if (commit && restChangesAncestry(c, rest.sheet)) await commit(rest, rebased);
+      else if (commit && hostRest) await commit(rest, rebased);
       else if (!commit && hostRest) throw new Error(sharedText('restDialog.error.hostRest'));
       else Object.assign(c, rest.sheet);
       close();
       if (!commit || !hostRest && !restChangesAncestry(c, rest.sheet)) onDone(summary, result);
     } catch (e) {
+      showDialog(dialog);
       error.textContent = e instanceof Error ? e.message : sharedText('restDialog.error.failed');
     } finally {
       pending = false;

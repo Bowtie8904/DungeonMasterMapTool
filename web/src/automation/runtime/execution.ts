@@ -12,7 +12,7 @@ import { BEFORE_ROLL_DICE, CLAIM_STEPS, PASSIVE_CONTROL_STEPS, PASSIVE_ONLY_STEP
 import { type RuntimeSource, type WorkflowState, CANCELLED, type Answer, type NestedRuns, type Interactions, type RuntimeContext, characterAncestry, type Operation, type RunSegment, RuntimeFailure, Cancelled, declarationsOf, type Frame, mapRecord, lazyRecord, freezeState, storable } from './context';
 import { isSourcePoolKey, type PoolDefinition, resolvePool, poolDefinitionByKey, poolUnavailable, groupMembers } from './pools';
 import { STEP_HANDLERS, type StepHandler } from './steps';
-import { cryptoDie } from './steps/dice';
+import { cryptoDice } from './steps/dice';
 import { unsupportedStep } from './steps/pipeline';
 
 export const PASSIVE_STEPS: ReadonlySet<string> = new Set([...PASSIVE_ONLY_STEPS, ...PASSIVE_CONTROL_STEPS]);
@@ -501,11 +501,17 @@ export class Execution {
 
   // ---- dice ----
 
-  die(frame: Frame, sides: number, path: string): number {
-    const face = (this.ctx.rollDie ?? cryptoDie)(sides);
-    if (!Number.isInteger(face) || face < 1 || face > sides)
-      this.fail(frame, path, 'dice', `The die roller returned ${face} for a d${sides}`);
-    return face;
+  /** Rolls one die per entry of `sides` with the context's roller, in one request (a step's dice are thrown together). */
+  async dice(frame: Frame, sides: number[], path: string): Promise<number[]> {
+    if (!sides.length) return [];
+    const faces = await (this.ctx.rollDice ?? cryptoDice)([...sides]);
+    if (!Array.isArray(faces) || faces.length !== sides.length)
+      this.fail(frame, path, 'dice', `The die roller returned ${Array.isArray(faces) ? faces.length : 'no'} faces for ${sides.length} dice`);
+    faces.forEach((face, i) => {
+      if (!Number.isInteger(face) || face < 1 || face > sides[i])
+        this.fail(frame, path, 'dice', `The die roller returned ${face} for a d${sides[i]}`);
+    });
+    return faces;
   }
 
   nextRoll(): string {

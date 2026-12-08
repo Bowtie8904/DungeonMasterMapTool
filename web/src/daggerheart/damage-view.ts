@@ -1,17 +1,18 @@
 import { formatText } from '../core/util/text-template';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
-import { el, openDialog } from '../core/dom';
+import { closeDialog, el, hideDialog, openDialog, showDialog } from '../core/dom';
 import { choiceField } from '../core/choice';
 import { stepper, stepperField } from '../core/stepper';
 import { damageTypeChoice, gameChoice } from './game-choice';
 import { confirmDialog } from '../dialogs';
 import type { CharacterSheet } from './data';
 import type { FeatureRequest } from '../api';
-import { optionRowParts } from './engine';
+import { optionRowParts, type DiceRoll } from './engine';
 import {
   AvailableMitigation, DamageInput, DamageType, severityText, applyDamage, availableMitigations, computeDamage, mitigationBlocker, mitigationCostText, quantityMax,
 } from './damage';
 import { mitigationClearsStress, mitigationScope, mitigationUses } from './damage-mitigation';
+import { previewRolls, replayRolls, rollPhysically, type RecordedRoll } from './physical-dice';
 
 /** The default recovery control (Hope or Stress) of a `recoveryChoice` option; a rule's `choose` declares its own. */
 const v1Recovery = () => ({ prompt: sharedText('damageDialog.v1Recovery.prompt'), ariaLabel: sharedText('damageDialog.v1Recovery.ariaLabel'),
@@ -27,7 +28,22 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     quantities: {}, rolls: {},
   };
   let dialog: HTMLDialogElement | undefined;
-  const close = () => dialog?.close();
+  const close = () => closeDialog(dialog);
+  /** Applying: the dice are rolling or the damage is being committed, so Apply ignores another click. */
+  let busy = false;
+  /** The dice of the applied damage's consequences thrown by an earlier attempt (one that failed), which a retry uses again. */
+  let consequenceRolls: RecordedRoll[] = [];
+  /**
+   * The damage as the dialog shows it: the mitigation dice already thrown (`input.rolls`, kept for the dialog), and a stand-in
+   * for those not thrown yet, which roll when the damage is applied (`pending`, by option ID). Showing it never throws dice.
+   */
+  const previewDamage = () => {
+    const rolls = structuredClone(input.rolls ?? {});
+    const preview = previewRolls();
+    const r = computeDamage(c, options, { ...input, rolls }, preview.roll);
+    const pending = new Set(Object.keys(rolls).filter(id => (r.used[id]?.length ?? 0) > (input.rolls?.[id]?.length ?? 0)));
+    return { r, pending, unknown: preview.pending };
+  };
 
   const amount = stepper({ value: input.damage, min: 0, max: Infinity, label: sharedText('damageDialog.amountLabel'), live: true,
     onChange: value => { input.damage = value; draw(); } });
@@ -65,7 +81,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
   };
 
   function draw(): void {
-    const r = computeDamage(c, options, input);
+    const { r, pending, unknown } = previewDamage();
     const free = Math.max(0, c.armorTrack.slots - c.armorTrack.on);
     body.replaceChildren();
     recoveryControls.replaceChildren();
@@ -121,7 +137,8 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
         const detail = [m.option.description, limits(m).length ? sharedText('damageDialog.limits', { limits: limits(m).join(sharedJoin('damageDialog.partsJoin')) }) : ''].filter(Boolean).join(' ');
         if (detail) text.append(el('small', { class: 'muted' }, detail));
         const faces = r.used[m.id];
-        if (box.checked && faces?.length && !m.option.hiddenRoll) text.append(el('small', {}, sharedText('damageDialog.rolled', { faces: faces.join(sharedJoin('damage.facesJoin')) })));
+        if (box.checked && faces?.length && !m.option.hiddenRoll) text.append(el('small', {}, pending.has(m.id) ? sharedText('damageDialog.rollsOnApply')
+          : sharedText('damageDialog.rolled', { faces: faces.join(sharedJoin('damage.facesJoin')) })));
         const why = box.checked ? r.inactive[m.id] : staticWhy;
         if (why) text.append(el('small', { class: 'error' }, why));
         const row = el('div', { class: 'dh-roll-option-row' },
@@ -147,7 +164,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
         list.append(el(
           'div', { class: on ? 'on' : 'muted' },
           passiveLine(on, optionRowParts(m).name, withInfo(mitigationLabel(m.option), info), on && faces?.length && !m.option.hiddenRoll ? faces : undefined,
-            on ? undefined : why),
+            on ? undefined : why, pending.has(m.id)),
         ));
       }
       body.append(list);
@@ -163,59 +180,94 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     const cost = mitigationCostText(r.costs, c);
     if (cost) extra.push(sharedText('damageDialog.pay', { cost }));
     if (r.hpBeforeReplace !== r.hp && r.hp === 0) extra.push(sharedText('damageDialog.insteadOf', { hp: r.hpBeforeReplace }));
-    preview.replaceChildren(
+    preview.replaceChildren(...unknown && input.damage ? [
+      // Dice that roll on Apply decide the result: it is not shown before they stopped.
+      el('div', { class: 'muted' }, sharedText('damageDialog.preview.pending', { damage: r.input })),
+      el('div', { class: 'dh-dmg-hp' }, sharedText('damageDialog.markHpPending')),
+    ] : [
       el('div', { class: 'muted' }, !input.damage ? sharedText('damageDialog.preview.empty') : r.damage !== r.input
         ? sharedText('damageDialog.preview.reduced', { damage: r.input, reduced: r.damage, severity }) : sharedText('damageDialog.preview.damage', { damage: r.input, severity })),
       el('div', { class: 'dh-dmg-hp' }, sharedText('damageDialog.markHp', { hp: r.hp })),
       ...(extra.length ? [el('div', { class: 'muted' }, extra.join(sharedJoin('damageDialog.extraJoin')))] : []),
-    );
+    ]);
     error.textContent = r.error ?? '';
-    apply.disabled = !!r.error || input.damage <= 0;
+    apply.disabled = busy || !!r.error || input.damage <= 0;
     apply.onclick = async () => {
-      const guard = initial?.guard?.();
-      if (guard) { error.textContent = guard; return; }
-      const intercept = r.applied.find(m => m.option.companionIntercept);
-      if (intercept && !await confirmDialog(intercept.option.interceptConfirm ?? '')) return;
-      const currentGuard = initial?.guard?.();
-      if (currentGuard) { error.textContent = currentGuard; return; }
-      apply.disabled = cancel.disabled = true;
+      if (busy) return;
+      busy = true;
+      apply.disabled = true;
+      let failure: string | undefined;
       try {
-        const selectedInput: DamageInput = { ...input, selected: new Set(input.selected),
-          quantities: { ...input.quantities }, rolls: { ...input.rolls } };
-        const buildDamage = (sheet: CharacterSheet) => {
-          const next = structuredClone(sheet);
-          const currentResolved = computeDamage(next, availableMitigations(next), selectedInput);
-          const currentSummary = applyDamage(next, currentResolved, selectedInput.type);
-          if (!currentSummary || currentResolved.error) throw new Error(currentResolved.error ?? sharedText('damageDialog.error.failed'));
-          return { next, resolved: currentResolved, summary: currentSummary };
-        };
-        const built = buildDamage(c);
-        let reportResolved = built.resolved;
-        const zoneDamage = built.resolved.applied.some(m => m.option.protectionZone);
-        // An automation option that clears Stress is settled by the host as a `clearStress` option is.
-        const hostDamage = zoneDamage || built.resolved.applied.some(m => m.option.giveFear || m.option.hiddenRoll || m.option.clearStress
-          || m.v2 && mitigationClearsStress(m.v2));
-        const toRequest = (sheet: CharacterSheet) => {
-          const current = buildDamage(sheet);
-          reportResolved = current.resolved;
-          return { sheet: current.next, input: { ...selectedInput, selected: [...selectedInput.selected] },
-            result: { armorUsed: current.resolved.armorUsed, armorMarked: current.resolved.armorMarked, hp: current.resolved.hp,
-              hpBeforeReplace: current.resolved.hpBeforeReplace, final: current.resolved.final,
-              applied: current.resolved.applied.map(m => ({ key: m.key, id: m.option.id })) }, report: current.summary };
-        };
-        if (commit && hostDamage) await commit(toRequest(c), sheet => toRequest(sheet));
-        else if (zoneDamage) throw new Error(sharedText('damageDialog.error.hostZone'));
-        else if (built.resolved.applied.some(m => m.option.giveFear)) throw new Error(sharedText('damageDialog.error.hostFear'));
-        else { Object.assign(c, built.next); onDone(built.summary, built.resolved.negated ? 0 : built.resolved.final, built.resolved.damage > 0 && !built.resolved.negated); }
-        for (const m of reportResolved.applied.filter(m => m.option.reportRoll))
-          reportRoll?.(m.option.label, (reportResolved.used[m.id] ?? []).reduce((sum, value) => sum + value, 0));
+        const guard = initial?.guard?.();
+        if (guard) { failure = guard; return; }
+        const intercept = r.applied.find(m => m.option.companionIntercept);
+        if (intercept && !await confirmDialog(intercept.option.interceptConfirm ?? '')) return;
+        const currentGuard = initial?.guard?.();
+        if (currentGuard) { failure = currentGuard; return; }
+        cancel.disabled = true;
+        // The dialog gets out of the way while the dice roll and the damage commits; a failure brings it back with the error.
+        hideDialog(dialog);
+        await applyRolled();
         close();
-      } catch (e) { error.textContent = (e as Error).message; }
-      finally { apply.disabled = cancel.disabled = false; }
+      } catch (e) { failure = (e as Error).message; }
+      finally {
+        if (failure !== undefined) showDialog(dialog);
+        busy = false;
+        cancel.disabled = false;
+        // The dialog shows the faces thrown so far; a failure stays shown.
+        draw();
+        if (failure !== undefined) error.textContent = failure;
+      }
     };
   }
 
-  const d = computeDamage(c, options, input);
+  /**
+   * Applies the damage with dice thrown physically: first the mitigation dice the resolution rolls (one throw, kept in
+   * `input.rolls`, so the dialog shows their faces and a retry uses them), then the dice of the applied damage's consequences
+   * (rolled steps, a companion's rescue), whose need depends on the first. A rebase on the host's newer sheet replays both.
+   */
+  async function applyRolled(): Promise<void> {
+    const selected = { ...input, selected: new Set(input.selected), quantities: { ...input.quantities } };
+    input.rolls = (await rollPhysically(roll => {
+      const rolls = structuredClone(input.rolls ?? {});
+      computeDamage(c, options, { ...selected, rolls }, roll);
+      return rolls;
+    })).value;
+    const selectedInput: DamageInput = { ...selected, rolls: structuredClone(input.rolls) };
+    const buildDamage = (sheet: CharacterSheet, roll: DiceRoll) => {
+      const next = structuredClone(sheet);
+      const currentResolved = computeDamage(next, availableMitigations(next), { ...selectedInput, rolls: structuredClone(selectedInput.rolls) }, roll);
+      const currentSummary = applyDamage(next, currentResolved, selectedInput.type, roll);
+      if (!currentSummary || currentResolved.error) throw new Error(currentResolved.error ?? sharedText('damageDialog.error.failed'));
+      return { next, resolved: currentResolved, summary: currentSummary };
+    };
+    const thrown = await rollPhysically(roll => buildDamage(c, roll), consequenceRolls);
+    consequenceRolls = thrown.rolls;
+    const replayed = (sheet: CharacterSheet) =>
+      buildDamage(sheet, replayRolls(consequenceRolls, () => new Error(sharedText('damageDialog.error.changed'))).roll);
+    const built = thrown.value;
+    let reportResolved = built.resolved;
+    const zoneDamage = built.resolved.applied.some(m => m.option.protectionZone);
+    // An automation option that clears Stress is settled by the host as a `clearStress` option is.
+    const hostDamage = zoneDamage || built.resolved.applied.some(m => m.option.giveFear || m.option.hiddenRoll || m.option.clearStress
+      || m.v2 && mitigationClearsStress(m.v2));
+    const toRequest = (sheet: CharacterSheet) => {
+      const current = replayed(sheet);
+      reportResolved = current.resolved;
+      return { sheet: current.next, input: { ...selectedInput, selected: [...selectedInput.selected] },
+        result: { armorUsed: current.resolved.armorUsed, armorMarked: current.resolved.armorMarked, hp: current.resolved.hp,
+          hpBeforeReplace: current.resolved.hpBeforeReplace, final: current.resolved.final,
+          applied: current.resolved.applied.map(m => ({ key: m.key, id: m.option.id })) }, report: current.summary };
+    };
+    if (commit && hostDamage) await commit(toRequest(c), sheet => toRequest(sheet));
+    else if (zoneDamage) throw new Error(sharedText('damageDialog.error.hostZone'));
+    else if (built.resolved.applied.some(m => m.option.giveFear)) throw new Error(sharedText('damageDialog.error.hostFear'));
+    else { Object.assign(c, built.next); onDone(built.summary, built.resolved.negated ? 0 : built.resolved.final, built.resolved.damage > 0 && !built.resolved.negated); }
+    for (const m of reportResolved.applied.filter(m => m.option.reportRoll))
+      reportRoll?.(m.option.label, (reportResolved.used[m.id] ?? []).reduce((sum, value) => sum + value, 0));
+  }
+
+  const d = previewDamage().r;
   dialog = openDialog({ class: 'dh dh-rolldlg dh-damage-dlg dh-option-rolldlg', title: sharedText('damageDialog.title'), heading: 'h4',
     owner: host.ownerDocument, cancel, primary: apply, actions: [cancel, apply], body: [
     el('div', { class: 'muted' }, sharedText('damageDialog.thresholds', { major: d.major, severe: d.severe, massive: d.severe * 2 })),
@@ -236,9 +288,10 @@ function withInfo(text: string, info: string): string {
 }
 
 /** A passive option's line: applied or not, with the dice it rolled or the reason it does not apply. */
-function passiveLine(on: boolean, name: string, option: string, faces: number[] | undefined, reason: string | null | undefined): string {
+function passiveLine(on: boolean, name: string, option: string, faces: number[] | undefined, reason: string | null | undefined, pending = false): string {
   let line = sharedText(on ? 'damageDialog.passive.applied' : 'damageDialog.passive.notApplied', { name, option });
-  if (faces) line = sharedText('damageDialog.passive.rolled', { text: line, faces: faces.join(sharedJoin('damage.facesJoin')) });
+  if (faces) line = pending ? sharedText('damageDialog.passive.rollsOnApply', { text: line })
+    : sharedText('damageDialog.passive.rolled', { text: line, faces: faces.join(sharedJoin('damage.facesJoin')) });
   if (reason) line = sharedText('damageDialog.passive.reason', { text: line, reason });
   return line;
 }

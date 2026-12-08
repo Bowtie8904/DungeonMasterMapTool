@@ -19,7 +19,7 @@ import { requestedRollTrait, sourceLabels, rollOptionTag } from '../daggerheart/
 import { sheetActor, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { isObject } from '../core/util/json';
 import {
-  cryptoDie, type Interactions, type RuntimeContext, type RuntimeSource, type WorkflowState,
+  cryptoDie, dieByDie, type Interactions, type RuntimeContext, type RuntimeSource, type WorkflowState,
 } from '../automation/runtime';
 import { randomId } from '../random-id';
 import type { EditorHttp } from './host-api';
@@ -345,7 +345,7 @@ export function sandboxContext(box: Sandbox, interactions?: Interactions, dice?:
   const ally = { [SAMPLE_IDS.ally]: sheetActor(box.ally, SAMPLE_IDS.ally) };
   const party = [{ id: SAMPLE_IDS.ally, name: box.ally.name, connected: true }];
   const base = sheetContext(c, { sources: box.sources, fear: { value: box.settings.fear, max: 12 }, interactions, actors: ally, party,
-    ...dice && { rollDie: (sides: number) => dice.roll(sides) }, createId: randomId, ancestries: box.catalogs.data.ancestries });
+    ...dice && { rollDice: dieByDie(sides => dice.roll(sides)) }, createId: randomId, ancestries: box.catalogs.data.ancestries });
   return { ...base, ...box.state && { state: clone(box.state) },
     optionTag: (source, optionId) => rollOptionTag(c, source, optionId),
     // Forms come from the loaded class catalog (the sheet asks the host for it).

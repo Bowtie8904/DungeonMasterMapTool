@@ -104,6 +104,63 @@ The DM starts a group action from the DM chat with `/group <trait> <difficulty>`
 - The panel shows the leader and each support roll (its trait and total) with its Success or Failure (or **Waiting for the GM**), and the current bonus. The DM's panel on the map also shows the hidden Difficulty. Its ✓ and ✗ buttons set a result, **Use Difficulty** goes back to the host's judgement, and **End group action** ends it without a lead roll.
 - Group actions end at the end of the scene and on New Session.
 
+## Physical dice
+
+With **Physical dice** on (the checkbox in the session card of the Online Play tab, on by default), rolls tumble as 3D
+dice over the map for every player, and the roll card appears in chat once the dice have stopped (the chat shows nothing
+while they roll). The numbers are printed on the dice from the start: the result is the face that ends up on top, and
+the dice of different players knock into each other.
+
+- **Which rolls:** every roll with d4, d6, d8, d10, d12 or d20 dice (at most 12 at once): player and DM rolls, rolls from
+  the detached character sheet, automation (potions and other consumables, feature actions, rolls to keep or lose an
+  effect, after-roll rerolls and added dice), rests and rest Fear, damage reduction, the companion's rescue, death moves,
+  Reloading and Experience refunds. The result (card, report, sheet change) appears once the dice stopped. Other dice
+  sizes are rolled at once.
+- **Dice that depend on earlier dice** (Combo Dice, rerolling low dice, exploding dice, bonus dice for ones) are thrown as
+  follow-up throws by the same roller: first every die that is always rolled (the damage dice and the first two Combo
+  Dice), then, once those stopped, the dice the rule asks for because of them (another Combo Die, the rerolls, the extra
+  dice), and so on. The card appears after the last throw stopped; the dice shown are the dice counted
+  (`PhysicalDice.stage`). If a follow-up cannot be thrown (no faces in time, table turned off, too many dice), the host
+  rolls the rest at once.
+- **Dice a page rolls for itself:** browser code asks the host with `throwRequest` and gets the faces in `throwResult`
+  (`web/src/dice3d/physical-roll.ts`, `rollFaces`); host code uses `DiceThrowService.throwDice`, and HTTP actions hold their
+  answer until the dice stopped (`throwForRequest`). Code that runs more than once for one action (previews, re-staging,
+  retries) reuses the faces of its first run instead of throwing again.
+- **Secret and whispered rolls:** players see the DM's secret dice tumble with `?` faces; dice of a whisper show `?` to
+  everyone outside it.
+- **Hope and Fear light:** once a duality roll's dice stop, a soft halo glows under the deciding die: gold under the Hope die
+  for a roll with Hope, purple under the Fear die for a roll with Fear, gold under both on a critical (with a short burst of
+  rays). Dice whose numbers a viewer does not see never glow. The DM view and the player screen show it too (`glowLook`,
+  mirrored by `DiceProjection.glow`).
+- **Each player's settings** (Settings > Dice): **Show 3D dice** (off: nothing is drawn and no 3D graphics are loaded; the
+  dice still roll in the background, so results stay the same for everyone), **Quality** (Low: no shadows, plainer
+  edges), **Roll dice over windows** (off by default: the dice roll below character sheets, notes and handouts; on: over
+  them, still below menus and dialogs), and **My dice**: a design for the Hope die, the Fear die and all other dice (presets, body, number and edge colours,
+  Matte, Glossy, Metal or Glass). Everyone sees a player's dice in that player's design.
+- **Dice sounds:** every die hitting the table, a wall or another die makes a short sound, generated in the browser: duller
+  on the table, a click between dice, higher for small dice, ringing for metal and glass. **Dice volume** (Settings > Dice)
+  is the player's own and independent of the music and ambience the DM plays; turning sound off under Audio mutes the dice
+  too. Sounds play with 3D dice off as well. The sound source is behind `DiceSoundSource` (`web/src/dice3d/sound/`), so
+  recorded sound files can replace the generated sounds.
+- **The DM view and the player screen** show the dice too, drawn flat from above over the whole table, with their sounds
+  at the DM's own dice volume. The DM's desktop app cannot run the physics (its embedded browser has no WebGL, WebAssembly
+  or Web Audio), so one player page streams its tray: while the DM app shows dice and the table has physical dice on, the
+  host picks one map page that reported `diceReady` and sends it `diceStream` (on); that page sends the dice's positions,
+  rotations and fading every 4th tick, with the impacts since, in `diceFrames` batches of about 100 ms (a hidden page
+  sends what its 250 ms timer stepped), and one empty frame once its tray is empty. The host accepts frames only from that
+  page, checks them and hands them with every throw to the DM app (`OnlineSessionServer.Host#diceTray`); when the page
+  leaves or stops being ready, another ready page takes over. The DM app plays them 400 ms behind host time. The DM view
+  shows the numbers of secret and whispered dice with a dashed gold ring; the player screen shows them as `?`. Detached
+  character sheets have no tray and never stream.
+- **How the dice stay the same everywhere:** the host gives each throw a start time slightly ahead (enough for the slowest
+  player's connection) and each die's start position, rotation and speed. Every browser runs the same deterministic physics
+  (Rapier's deterministic build) on fixed steps of host time, fitting in a throw that arrived late by rewinding. The
+  roller's browser reports the faces and the host posts the roll with exactly those faces. If the roller leaves, another
+  player's report counts; if no report arrives within 15 seconds, the host rolls the dice itself.
+- **Code:** host `DiceThrowService`, `PhysicalDice` and `dmmt.online.dice` (`ThrowBook`, `DiceTable`); browser
+  `web/src/dice3d/` (`sim*.ts` physics, `view/` three.js drawing and the design editor, `tray.ts` wiring, `frame-stream.ts`
+  the stream to the DM app, `geometry.ts` dice shapes and numbering, `constants.ts` shared with `DiceTable`).
+
 ## Character automation and older data
 
 Character sheets, the Compendium and the DM tools run all class, feature, card, item and effect automation from the catalog files in `dmmap-daggerheart` (automation v2: rules with triggers and steps). The format is described in [Daggerheart data](DAGGERHEART_DATA.md#automation-rules); the full reference is the [automation v2 schema](AUTOMATION_V2_SCHEMA.md).

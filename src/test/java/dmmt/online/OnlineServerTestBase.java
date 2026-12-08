@@ -47,6 +47,8 @@ abstract class OnlineServerTestBase {
     volatile CompletableFuture<OnlineSessionServer.MoveResult> pendingMove;
     final List<String> drawings = new java.util.concurrent.CopyOnWriteArrayList<>();
     final List<JsonNode> dmMessages = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** What the host handed to {@code Host#diceTray}. */
+    final List<JsonNode> diceTray = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile boolean drawingSupported;
     final List<String> mapPings = new java.util.concurrent.CopyOnWriteArrayList<>();
     final List<String> portals = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -153,6 +155,11 @@ abstract class OnlineServerTestBase {
                     @Override
                     public void dmMessage(JsonNode message) {
                         dmMessages.add(message.deepCopy());
+                    }
+
+                    @Override
+                    public void diceTray(JsonNode message) {
+                        diceTray.add(message.deepCopy());
                     }
                 });
         server = harness.server();
@@ -311,6 +318,28 @@ abstract class OnlineServerTestBase {
         sheet.putObject("stress").put("on", 3).put("slots", 6);
         sheet.putObject("armorTrack").put("on", 3).put("slots", 6);
         return sheet;
+    }
+
+    /** Physical dice: the page simulates throws; returns once the host handled that. */
+    void diceReady(WebSocket ws, Inbox inbox) throws Exception {
+        ws.sendText("{\"type\":\"diceReady\",\"ready\":true}", true).join();
+        ws.sendText("{\"type\":\"clockSync\",\"id\":4242,\"clientSent\":1}", true).join();
+        inbox.next("clockSync", node -> node.path("id").asInt() == 4242, "No clock sync");
+    }
+
+    /** A page's report of the faces a thrown {@code diceThrow} stopped on. */
+    static String diceResult(JsonNode thrown, int... faces) {
+        ObjectNode result = MAPPER.createObjectNode().put("type", "diceResult").put("throwId", thrown.path("throwId").asText())
+                .put("settledTick", thrown.path("startTick").asLong() + 300);
+        for (int face : faces) result.withArray("values").add(face);
+        return result.toString();
+    }
+
+    /** A POST that may wait for thrown dice: its response arrives once they stopped. */
+    java.util.concurrent.CompletableFuture<HttpResponse<String>> postAsync(String cookie, String path, ObjectNode body) {
+        return http.sendAsync(HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Cookie", cookie).header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
     }
 
     HttpResponse<String> featureHttp(String cookie, ObjectNode body) throws Exception {

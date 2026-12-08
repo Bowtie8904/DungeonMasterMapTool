@@ -1197,6 +1197,8 @@ public final class AppSettings {
                 return key.equals("cache.textureTiles") ? new Placement(null, 0) : new Placement("Map image cache", 1);
             case "work":
                 return new Placement(null, 1);
+            case "online":
+                return key.startsWith("online.dice.") ? new Placement("Physical dice", 2) : new Placement(null, 0);
             case "ui":
                 if (key.matches("ui\\.tooltip\\w+")) {
                     return new Placement("Tooltips", 1);
@@ -1265,12 +1267,22 @@ public final class AppSettings {
         return Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
 
+    /** Labels of the physical dice settings, which read better than the words of their keys. */
+    private static final Map<String, String> DICE_LABELS = Map.of(
+            "online.dice.showOnDmView", "Show dice on the DM view",
+            "online.dice.showOnPlayerScreen", "Show dice on the player screen",
+            "online.dice.volume", "Dice volume");
+
     private static String label(String key, int skip) {
         if (key.equals("work.mode")) {
             return "Work mode";
         }
         if (key.equals("fog.actorSightTiles")) {
             return "Actor token fog sight range";
+        }
+        String dice = DICE_LABELS.get(key);
+        if (dice != null) {
+            return dice;
         }
         String[] parts = key.split("\\.");
         List<String> words = new ArrayList<>();

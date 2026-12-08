@@ -1,6 +1,6 @@
 // Daggerheart downtime: which moves a rest offers and what choosing them does to the sheet.
 import { CharacterSheet, tierOf } from './data';
-import { DiceRoll, RestKind, applyRest, armorOverflowHope, rollLocal, syncDerived } from './engine';
+import { DiceRoll, RestKind, applyRest, armorOverflowHope, syncDerived, unrolledDice } from './engine';
 import { formatRestReport } from './rest-summary';
 import { formatText } from '../core/util/text-template';
 import type { CompendiumEntry } from './compendium';
@@ -190,7 +190,7 @@ export interface RestResult { lines: string[]; dice?: RestDie[]; allies?: RestAl
   /** The structured line of each die (by index), sent with the report's dice (`reportedRestDice`). */
   diceText?: (RestDieText | null)[] }
 
-export function resolveRest(c: CharacterSheet, kind: RestKind, picks: RestPick[], o: RestOptions = {}, roll: DiceRoll = rollLocal,
+export function resolveRest(c: CharacterSheet, kind: RestKind, picks: RestPick[], o: RestOptions = {}, roll: DiceRoll = unrolledDice,
   context: RestContext = {}): RestResult {
   const next = structuredClone(c);
   const result = resolveRestOnSheet(next, kind, picks, o, roll, context);

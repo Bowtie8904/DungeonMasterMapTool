@@ -10,7 +10,7 @@ import { syncResources, type ActiveEffect } from '../daggerheart/engine';
 import { buildBatch } from '../daggerheart/automation/batch';
 import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { settleEffects } from '../daggerheart/automation/lifecycle';
-import { runRule, type Operation, type RuntimeSource } from './runtime';
+import { runRule, type Operation, type RuntimeSource, dieByDie } from './runtime';
 import type { Automation, Effect, Step } from './schema';
 import { sharedText } from '../daggerheart/text-catalog';
 import { testEntry } from '../test-support/test-catalogs';
@@ -54,7 +54,7 @@ function commit(c: CharacterSheet, operations: readonly Operation[], pools: Reco
 }
 
 async function run(c: CharacterSheet, name: string, rule: string, rollDie?: () => number) {
-  const ctx = { ...sheetContext(c, { sources: sheetSources(c).sources, rollDie, interactions: { requestDamage: async () => true } }) };
+  const ctx = { ...sheetContext(c, { sources: sheetSources(c).sources, ...rollDie && { rollDice: dieByDie(rollDie) }, interactions: { requestDamage: async () => true } }) };
   const result = await runRule(ctx, source(c, name), rule);
   if (result.status !== 'completed') throw new Error(JSON.stringify(result));
   commit(c, result.operations, result.state.pools);
@@ -174,7 +174,7 @@ describe('batches for the host (read by OnlineServerAutomationBatchTest)', () =>
   async function scenario(name: string, c: CharacterSheet, sourceName: string, rule: string, rollDie?: () => number) {
     const sources = sheetSources(c).sources;
     const src = sources.find(item => item.name === sourceName)!;
-    const ctx = sheetContext(c, { sources, rollDie, interactions: { requestDamage: async () => true } });
+    const ctx = sheetContext(c, { sources, ...rollDie && { rollDice: dieByDie(rollDie) }, interactions: { requestDamage: async () => true } });
     const before = structuredClone(ctx.state);
     const start = structuredClone({ resources: c.resources, effects: c.effects, inventory: c.inventory, features: c.features });
     const result = await runRule(ctx, src, rule);

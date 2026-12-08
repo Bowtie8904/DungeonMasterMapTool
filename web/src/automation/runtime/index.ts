@@ -9,7 +9,7 @@
 export { MAX_DICE, MAX_SIDES, CANCELLED, characterAncestry, counterMaxima, counterOverride, entityPoolSteps, formSteps,
   type AmountRequest, type BorrowChoice, type BorrowRequest, type ChatRollRequest, type ChoiceRequest, type DamageRequest,
   type DiceRequest, type EntityRequest, type HandlerApi, type Interactions, type NestedRuns, type Operation, type PartyMember,
-  type RegisteredHandler, type RollRequest, type RunSegment, type RuntimeContext, type RuntimeDiagnostic, type RuntimeEvent,
+  type RegisteredHandler, type RollDice, type RollRequest, type RunSegment, type RuntimeContext, type RuntimeDiagnostic, type RuntimeEvent,
   type RuntimeResult, type RuntimeSource, type SummonPool, type SummonRequest, type TargetRequest, type WorkflowState } from './context';
 export { groupMembers, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, poolUnavailable, resolvePool, sourcePoolKey,
   sourcePoolLabel, type GroupMember, type PoolDefinition } from './pools';
@@ -18,7 +18,7 @@ export { availableActions, counterUses, evaluateExpression, periodResourceResets
   ruleCollect, ruleCondition, ruleReport, ruleValue, runRule, sharedPoolInitials, summonPools, summonUnavailable, watchTransitions,
   type PeriodResourceResets } from './api';
 export { collectPassive, collectPassiveRollModifiers, collectPassiveStats, type PassiveRollModifier } from './passive';
-export { cryptoDie, plainRoll } from './steps/dice';
+export { cryptoDice, cryptoDie, dieByDie, plainRoll, replayDice, type RolledDice } from './steps/dice';
 export { fillBoundTexts } from './steps/effects';
 export { summonProblem } from './steps/entities';
 export { literalTrackLine } from './steps/resources';

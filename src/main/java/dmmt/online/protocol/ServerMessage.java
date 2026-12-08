@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.OnlineMeasurement;
 import dmmt.online.OnlineSessionServer;
+import dmmt.online.dice.DiceTable;
+import dmmt.online.dice.DieDesign;
 
 import java.util.Collection;
 import java.util.List;
@@ -52,7 +54,8 @@ public sealed interface ServerMessage {
 
     /** The first message of a player or DM sheet connection. */
     record Hello(int protocol, String playerId, String playerName, String accountColor, long serverTime, String sessionName,
-                 String campaignName, boolean paused, String sessionId, String campaignId, boolean chatActionReports)
+                 String campaignName, boolean paused, String sessionId, String campaignId, boolean chatActionReports,
+                 boolean physicalDice)
             implements ServerMessage {
         public String type() { return "hello"; }
     }
@@ -163,6 +166,41 @@ public sealed interface ServerMessage {
 
         public record SecretReal(String expression, List<Integer> rolls, int total) {
         }
+    }
+
+    /**
+     * A physical throw ({@code DiceThrow} in {@code web/src/dice3d/types.ts}): every browser simulates it from {@code startTick};
+     * the roll message follows, with {@code throwId}, once the roller's dice stopped. {@code hidden} dice show no numbers to
+     * this recipient (a DM secret roll, a whisper they are not part of).
+     */
+    record DiceThrow(String throwId, long seq, long startTick, String rollerId, String rollerName, List<Die> dice)
+            implements ServerMessage {
+        public String type() { return "diceThrow"; }
+
+        public record Die(int sides, String role, DieDesign design, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hidden,
+                          DiceTable.DieStart start) {
+        }
+
+        /** This throw as one recipient gets it: every die hidden or not. */
+        public DiceThrow seenBy(boolean hiddenDice) {
+            return new DiceThrow(throwId, seq, startTick, rollerId, rollerName, dice.stream()
+                    .map(die -> new Die(die.sides(), die.role(), die.design(), hiddenDice ? Boolean.TRUE : null, die.start())).toList());
+        }
+    }
+
+    /** The DM turned physical dice for the table on or off. */
+    record DiceTableState(boolean enabled) implements ServerMessage {
+        public String type() { return "diceTable"; }
+    }
+
+    /** The host picked this page to stream its tray to the DM app ({@code diceFrames}), or stopped it. */
+    record DiceStream(boolean on) implements ServerMessage {
+        public String type() { return "diceStream"; }
+    }
+
+    /** The faces of the dice a page asked for ({@code throwRequest}), in the order it asked. */
+    record ThrowResult(String requestId, List<Integer> values) implements ServerMessage {
+        public String type() { return "throwResult"; }
     }
 
     /**

@@ -1,6 +1,7 @@
 // The rolls of a rendered sheet: sending a roll for this sheet's character, the trait and weapon damage roll dialogs, and
 // the roll performers rules use (requested rolls, plain chat rolls, damage requests, card borrowing). `connect`
 // installs the performers in the sheet's options and the roll hooks on its SheetBus.
+import { afterDiceStill } from '../../dice3d/physical-roll';
 import { noticeDialog, confirmDialog } from '../../dialogs';
 import type { RollContribution, RollSource, SpellDamageSpec } from '../../protocol';
 import type { RollData } from '../../automation/evaluate';
@@ -35,6 +36,12 @@ export class SheetRolls {
    * runs its automatic after-roll triggers only once they settled, so the triggers start from the committed sheet.
    */
   private readonly holds = new Set<Promise<unknown>>();
+
+  /**
+   * Redraws the sheet after a roll was sent, once its dice stopped: a roll with a cost commits it while the dice are in the air,
+   * and redrawing then would make them stutter.
+   */
+  private readonly renderAfterRoll = afterDiceStill(() => this.sheet.render());
 
   constructor(private readonly sheet: SheetCore) {}
 
@@ -96,7 +103,7 @@ export class SheetRolls {
     const send = this.send(allTargets.join(','), weapon?.name, source, undefined, { tags: allTargets, ...(weapon && { weapon }), ...(source && { rollSource: source }) });
     openRollDialog({ host: root, character: c, label, trait: trait ? traitContributions(c, trait) : [], bonus,
       onRoll: request => send(request.difficulty !== undefined || difficulty === undefined ? request : { ...request, difficulty }),
-      onSent: () => { this.sheet.render(); }, targets: allTargets, actionWeapon: weapon, v2,
+      onSent: () => { this.renderAfterRoll(); }, targets: allTargets, actionWeapon: weapon, v2,
       ...fixed && { fixedContributions: fixed.contributions, lockRequestedReaction: fixed.lockAction } });
   }
 
@@ -122,7 +129,7 @@ export class SheetRolls {
     const sendDamage = this.send(tags.join(','), w.name, source, undefined, { tags, weapon: w, ...(source && { rollSource: source }) },
       action ? request => action.submit(request) : opts.onRoll);
     openRollDialog({ host: root, character: c, label: w.generated === 'feature' ? damageRollLabel(title) : sharedText('sheet.roll.weaponDamage', { weapon: title }), trait: [], bonus,
-      onRoll: sendDamage, onSent: () => { after?.(); this.sheet.render(); }, targets, weapon: w, critical, proficiencyBonus, halfProficiency: !!action,
+      onRoll: sendDamage, onSent: () => { after?.(); this.renderAfterRoll(); }, targets, weapon: w, critical, proficiencyBonus, halfProficiency: !!action,
       v2, onClose: hooks?.onClose, v2Pending: hooks?.pending });
   }
 
@@ -231,7 +238,7 @@ export class SheetRolls {
       };
       // The dialog closes once its options joined the run (a local step), so the run's prefix commit starts with them.
       openRollDialog({ host: root, character: c, label: title, trait: trait ? traitContributions(c, trait as TraitName) : [], bonus,
-        onRoll: roll, onSent: () => { this.sheet.render(); }, targets, actionWeapon: weapon, v2,
+        onRoll: roll, onSent: () => { this.renderAfterRoll(); }, targets, actionWeapon: weapon, v2,
         onClose: () => { if (sent) nested?.posted?.(); dialogSettled(); if (!sent) finish(undefined); }, lockRequestedReaction: true });
     });
   }

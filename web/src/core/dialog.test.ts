@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeDom, type FakeDom, type FakeElement } from '../test-support/fake-dom';
-import { button, openDialog } from './dom';
+import { button, closeDialog, hideDialog, openDialog, showDialog } from './dom';
 
 /** Runs the dialog's own listeners for a key press on `target` and tells whether one prevented its default. */
 async function press(dialog: FakeElement, key: string, target: FakeElement, modifiers: Partial<KeyboardEvent> = {}): Promise<boolean> {
@@ -21,6 +21,25 @@ describe('openDialog', () => {
     const standard = openDialog({ class: 'test', title: 'Plain' }) as unknown as FakeElement;
     expect([wide.classList.contains('wide'), standard.classList.contains('wide')]).toEqual([true, false]);
     expect(standard.className).toBe('modal test');
+  });
+
+  it('hides a dialog while its action finishes, shows it again with its state, and removes it on close', () => {
+    const closed = vi.fn();
+    const field = document.createElement('input');
+    const dialog = openDialog({ class: 'test', title: 'Rest', body: [field], onClose: closed });
+    const fake = dialog as unknown as FakeElement;
+    hideDialog(dialog);
+    expect(fake.open).toBe(false);
+    expect(closed).not.toHaveBeenCalled();
+    expect(fake.parentElement).toBe(dom.body);
+    showDialog(dialog);
+    expect(fake.open).toBe(true);
+    hideDialog(dialog);
+    closeDialog(dialog);
+    expect(closed).toHaveBeenCalledOnce();
+    expect(fake.parentElement).toBeNull();
+    showDialog(dialog);
+    expect(fake.open).toBe(false);
   });
 
   function open(extra: { cancelDisabled?: boolean; primaryDisabled?: boolean; withCancel?: boolean } = {}) {

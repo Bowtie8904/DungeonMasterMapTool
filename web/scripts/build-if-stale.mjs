@@ -1,4 +1,6 @@
 // Runs `npm run build` only when the browser client's inputs changed since the last successful build.
+// First it runs `npm install` when package.json or package-lock.json changed since the last install (a branch that adds a
+// library): Maven's `web-install` profile runs `npm ci` only when node_modules is missing.
 // Maven calls this in generate-resources, so Java-only builds do not pay ~30 s for tsc + vite every time.
 // Inputs are compared by content hash, not by timestamp, so branch switches, reverts and copied files are detected.
 // To force a rebuild, delete web/dist or web/node_modules/.cache/dmmt-web-build.sha256.
@@ -10,6 +12,33 @@ import { fileURLToPath } from 'node:url';
 
 const web = join(dirname(fileURLToPath(import.meta.url)), '..');
 const stampFile = join(web, 'node_modules', '.cache', 'dmmt-web-build.sha256');
+const depsStampFile = join(web, 'node_modules', '.cache', 'dmmt-web-deps.sha256');
+const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+
+function run(args) {
+  const result = spawnSync(npm, args, { cwd: web, stdio: 'inherit', shell: process.platform === 'win32' });
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
+function dependencyHash() {
+  const hash = createHash('sha256');
+  for (const file of ['package.json', 'package-lock.json']) {
+    hash.update(file + '\0');
+    if (existsSync(join(web, file))) hash.update(readFileSync(join(web, file)));
+    hash.update('\0');
+  }
+  return hash.digest('hex');
+}
+
+// `npm install`, not `npm ci`: ci deletes node_modules first and fails on Windows while a dev server holds a file in it.
+const dependencies = dependencyHash();
+const installed = existsSync(depsStampFile) ? readFileSync(depsStampFile, 'utf8').trim() : '';
+if (dependencies !== installed) {
+  console.log('web: package.json or package-lock.json changed since the last install, running npm install');
+  run(['install', '--no-audit', '--no-fund']);
+  mkdirSync(dirname(depsStampFile), { recursive: true });
+  writeFileSync(depsStampFile, dependencyHash() + '\n');
+}
 
 // Everything `tsc --noEmit && vite build` reads. validate.ts imports the schema from the Java resources.
 const inputs = [
@@ -56,9 +85,7 @@ if (current === previous && existsSync(join(web, 'dist', 'index.html'))) {
   process.exit(0);
 }
 
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const result = spawnSync(npm, ['run', 'build'], { cwd: web, stdio: 'inherit', shell: process.platform === 'win32' });
-if (result.status !== 0) process.exit(result.status ?? 1);
+run(['run', 'build']);
 
 // Records the inputs hashed before the build: a file edited during the build makes the next build run again.
 mkdirSync(dirname(stampFile), { recursive: true });

@@ -50,6 +50,12 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     public interface App {
         DmProject project();
 
+        /** The physical dice of the table for the DM view and the player screen (throws, streamed frames, table off); host threads. */
+        default void diceTray(JsonNode message) { }
+
+        /** Whether the DM view or the player screen shows the dice, so a player page streams their motion. */
+        default boolean dmDiceWanted() { return false; }
+
         Path projectFile();
 
         /** Stable id of the open map (manifest id for multilevel maps, otherwise the project id). */
@@ -226,6 +232,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 Tuning.ONLINE_LOGIN_LOCKOUT_SECONDS.get());
         server = new OnlineSessionServer(config, campaign, store, assets, this);
         server.start();
+        server.setDmDiceWanted(app.dmDiceWanted());
         publishNow();
         skipTicks = 0;
         timer = new Timeline(new KeyFrame(Duration.millis(TICK_MS), e -> {
@@ -270,6 +277,20 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             server.setPaused(paused);
             publishNow();
             app.changed();
+        }
+    }
+
+    /** The DM's table switch for physical (3D tray) dice of {@code c}; the hosted campaign's players get the change at once. */
+    public void setPhysicalDice(Campaign c, boolean enabled) throws IOException {
+        if (server != null && c == campaign) server.setPhysicalDice(enabled);
+        else {
+            c.setPhysicalDice(enabled);
+            try {
+                store.save(c);
+            } catch (IOException e) {
+                c.setPhysicalDice(!enabled);
+                throw e;
+            }
         }
     }
 
@@ -1069,6 +1090,11 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             resourceRefreshPending.set(false);
             app.actorResourcesChanged();
         });
+    }
+
+    @Override
+    public void diceTray(JsonNode message) {
+        app.diceTray(message);
     }
 
     @Override

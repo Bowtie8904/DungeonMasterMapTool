@@ -343,5 +343,54 @@
     }
    }
   ]
+ },
+ "Rolled Guard": {
+  "rules": [
+   {
+    "id": "mitigation-guard",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional",
+     "defaultOn": true
+    },
+    "label": "Rolled Guard",
+    "steps": [
+     {
+      "type": "damageDice",
+      "dice": {
+       "count": 2,
+       "sides": 6
+      }
+     },
+     {
+      "type": "changeFear",
+      "operation": "gain",
+      "amount": 1
+     },
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "after"
+     },
+     {
+      "type": "report",
+      "text": "Guard after-roll {after}.",
+      "values": {
+       "after": {
+        "expr": "results.after.total"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "name": "{source}",
+     "option": "Rolled Guard"
+    }
+   }
+  ]
  }
 }

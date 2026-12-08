@@ -1,6 +1,7 @@
 import { SessionInfo } from './protocol';
 import type { CharacterSheet } from './daggerheart/data';
 import { currentSession } from './core/session';
+import type { DiceDesigns, DieDesign } from './dice3d/types';
 
 /** The bearer token of a DM sheet or DM chat page (`startSession`); unset on player pages, which use the cookie. */
 export function dmSheetAuthorization(): string | undefined { return currentSession().dmSheetToken; }
@@ -91,6 +92,47 @@ export async function domainCardPreference(view?: DomainCardView): Promise<Domai
   if (typeof data.userId !== 'string' || !['card', 'list'].includes(data.domainCardView))
     throw new Error('The host returned an invalid domain card view preference.');
   return data;
+}
+
+const DIE_FINISHES = ['matte', 'gloss', 'metal', 'glass'];
+const HEX_COLOR = /^#[0-9a-f]{6}$/i;
+
+function isDieDesign(value: unknown): value is DieDesign {
+  const design = value as Partial<DieDesign> | null;
+  return typeof design === 'object' && design !== null && typeof design.body === 'string' && HEX_COLOR.test(design.body)
+    && typeof design.ink === 'string' && HEX_COLOR.test(design.ink) && DIE_FINISHES.includes(design.finish as string)
+    && (design.edge === undefined || typeof design.edge === 'string' && HEX_COLOR.test(design.edge));
+}
+
+/** Whether `value` is a complete set of dice designs (Hope, Fear and other dice, each with valid colours and finish). */
+export function isDiceDesigns(value: unknown): value is DiceDesigns {
+  const designs = value as Partial<DiceDesigns> | null;
+  return typeof designs === 'object' && designs !== null && isDieDesign(designs.hope) && isDieDesign(designs.fear)
+    && isDieDesign(designs.other);
+}
+
+async function diceDesignsRequest(init: RequestInit): Promise<DiceDesigns> {
+  const res = await hostFetch('/api/preferences', { credentials: 'same-origin', ...init });
+  if (!res.ok) throw await readError(res);
+  const data = await res.json() as { diceDesigns?: unknown };
+  if (!isDiceDesigns(data.diceDesigns)) throw new Error('The host returned invalid dice designs.');
+  return { hope: { ...data.diceDesigns.hope }, fear: { ...data.diceDesigns.fear }, other: { ...data.diceDesigns.other } };
+}
+
+/** The player's dice designs (the host's defaults until the player changes them). */
+export function diceDesignsPreference(): Promise<DiceDesigns> {
+  return diceDesignsRequest({});
+}
+
+/** Stores the player's dice designs; the host copies them onto the player's future throws. */
+export function saveDiceDesigns(designs: DiceDesigns): Promise<DiceDesigns> {
+  if (!isDiceDesigns(designs)) return Promise.reject(new Error('Invalid dice designs.'));
+  return diceDesignsRequest({ method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ diceDesigns: { hope: pickDesign(designs.hope), fear: pickDesign(designs.fear), other: pickDesign(designs.other) } }) });
+}
+
+function pickDesign(design: DieDesign): DieDesign {
+  return { body: design.body, ink: design.ink, finish: design.finish, ...design.edge && { edge: design.edge } };
 }
 
 export async function uploadArtwork(actorId: string, file: File): Promise<string> {

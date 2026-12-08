@@ -1,0 +1,128 @@
+package dmmt.app.dice;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import dmmt.model.Tuning;
+import dmmt.online.dice.DiceTable;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
+
+import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.LongSupplier;
+
+/**
+ * The physical dice in the DM app: the players' 3D dice replayed as flat drawings on the DM view and the player screen,
+ * with their sounds. One player's browser streams the motion of its dice tray; the Online Play host forwards it with
+ * the throws to {@link #accept} (see docs/ONLINE_PLAY.md, "Physical dice").
+ *
+ * <p>Settings: {@link Tuning#ONLINE_DICE_DM_VIEW}, {@link Tuning#ONLINE_DICE_PLAYER_SCREEN} and
+ * {@link Tuning#ONLINE_DICE_VOLUME}. The host should stream only while {@link #wantsFrames()}; the listener set with
+ * {@link #onWantsFramesChanged} hears when that changes.
+ *
+ * <p>{@link #accept} may be called on any thread. Everything else runs on the JavaFX application thread: the frame loop
+ * calls {@link #frame} once per rendered frame, then the views call {@link #draw} with their dice layer.
+ */
+public final class DmDice {
+    private static final String DRAWN = "dmmt.dice.drawn";
+
+    private final DiceFeed feed = new DiceFeed();
+    private final LongSupplier clockMs;
+    private DiceSounds sounds;
+    private Consumer<Boolean> wantsFramesListener = wanted -> { };
+    private Boolean lastWanted;
+    private List<DiceFeed.ShownDie> current = List.of();
+
+    public DmDice() {
+        this(System::currentTimeMillis);
+    }
+
+    DmDice(LongSupplier clockMs) {
+        this.clockMs = clockMs;
+    }
+
+    /** Takes a message the host forwards: {@code diceThrow}, {@code diceFrames} or {@code diceTable}. Any thread. */
+    public void accept(JsonNode message) {
+        feed.accept(message);
+    }
+
+    /** True while either view shows the dice, so the host should have a player stream them. */
+    public boolean wantsFrames() {
+        return Tuning.ONLINE_DICE_DM_VIEW.get() || Tuning.ONLINE_DICE_PLAYER_SCREEN.get();
+    }
+
+    /**
+     * Calls {@code listener} on the JavaFX application thread with {@link #wantsFrames()} now and whenever it changes
+     * (the settings are checked once per frame).
+     */
+    public void onWantsFramesChanged(Consumer<Boolean> listener) {
+        wantsFramesListener = listener == null ? wanted -> { } : listener;
+        lastWanted = null;
+    }
+
+    /** True while dice are shown or about to be (the frame loop keeps the animation rate). */
+    public boolean active() {
+        return !current.isEmpty() || feed.active(tickNow());
+    }
+
+    /** Advances to now: the dice to draw this frame and the sounds of the impacts just passed. */
+    public void frame() {
+        boolean wanted = wantsFrames();
+        if (lastWanted == null || lastWanted != wanted) {
+            lastWanted = wanted;
+            if (!wanted) feed.clear();
+            wantsFramesListener.accept(wanted);
+        }
+        double renderTick = tickNow();
+        List<DiceFeed.Impact> impacts = feed.takeImpacts(renderTick);
+        current = wanted ? feed.frameAt(renderTick) : List.of();
+        double volume = Tuning.ONLINE_DICE_VOLUME.get();
+        if (wanted && volume > 0 && (!impacts.isEmpty() || !current.isEmpty())) {
+            if (sounds == null) sounds = new DiceSounds();
+            sounds.prepare();
+            sounds.play(impacts, volume);
+        }
+    }
+
+    /**
+     * Draws this frame's dice on {@code layer} (the DM view when {@code dmView}, else the player screen), fitted to its
+     * size; clears it once after the last dice went and leaves it alone while there are none.
+     */
+    public void draw(Canvas layer, boolean dmView) {
+        draw(layer, dmView, 0);
+    }
+
+    /**
+     * Like {@link #draw(Canvas, boolean)}, with the table fitted to the part of the layer left of {@code rightInset} pixels
+     * (the DM view keeps the dice clear of the controls panel floating on its right).
+     */
+    public void draw(Canvas layer, boolean dmView, double rightInset) {
+        if (layer == null) return;
+        boolean enabled = dmView ? Tuning.ONLINE_DICE_DM_VIEW.get() : Tuning.ONLINE_DICE_PLAYER_SCREEN.get();
+        List<DiceFeed.ShownDie> dice = enabled ? current : List.of();
+        boolean drawn = Boolean.TRUE.equals(layer.getProperties().get(DRAWN));
+        if (dice.isEmpty() && !drawn) return;
+        GraphicsContext gc = layer.getGraphicsContext2D();
+        gc.clearRect(0, 0, layer.getWidth(), layer.getHeight());
+        layer.getProperties().put(DRAWN, !dice.isEmpty());
+        if (dice.isEmpty()) return;
+        double width = Math.max(0, layer.getWidth() - Math.max(0, rightInset));
+        DiceRenderer.draw(gc, DiceProjection.project(dice, DiceProjection.Fit.of(width, layer.getHeight()), dmView));
+    }
+
+    /** A dice layer for a view: as large as the view, never taking the mouse. */
+    public static Canvas newLayer() {
+        Canvas layer = new Canvas(1280, 720);
+        layer.setMouseTransparent(true);
+        return layer;
+    }
+
+    /** The host tick the dice are drawn at: {@link DiceFeed#DELAY_TICKS} behind host time, fractional for smooth motion. */
+    private double tickNow() {
+        return clockMs.getAsLong() * (double) DiceTable.TICK_HZ / 1000.0 - DiceFeed.DELAY_TICKS;
+    }
+
+    /** For tests: the dice of the last frame. */
+    List<DiceFeed.ShownDie> current() {
+        return current;
+    }
+}

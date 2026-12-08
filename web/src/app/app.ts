@@ -4,6 +4,9 @@ import { CompendiumPanel } from '../compendium';
 import { el } from '../core/dom';
 import { startSession, type SheetSession } from '../core/session';
 import { addToSheet } from '../daggerheart/compendium';
+import { PhysicalRoller, setDiceStill, setRollFaces } from '../dice3d/physical-roll';
+import { DiceSounds } from '../dice3d/sound/dice-sounds';
+import { TrayController } from '../dice3d/tray';
 import { PartyWindow } from '../daggerheart/party/window';
 import type { CharacterSheet } from '../daggerheart/data';
 import type { SheetConditions } from '../daggerheart/sheet/options';
@@ -24,6 +27,7 @@ import { EffectsOverlay } from './effects-overlay';
 import { FogSync } from './fog-sync';
 import { LoadingOverlay } from './loading-overlay';
 import { chatHandlers } from './handlers/chat';
+import { diceHandlers } from './handlers/dice';
 import { mapHandlers } from './handlers/map';
 import { sessionHandlers } from './handlers/session';
 import { sheetHandlers } from './handlers/sheet';
@@ -79,6 +83,16 @@ export class App {
   readonly conditions = new TokenConditions(this);
   readonly effects = new EffectsOverlay(this);
   readonly chat = new PlayerChat(this);
+  /** The physical dice tray's layer over the map (below every panel) and its controller. */
+  readonly diceLayer = el('div', { class: 'dice-tray-layer' });
+  /** The dice sounds: their own volume, independent of the DM's music and ambience; the player's sound switch mutes them. */
+  readonly diceSounds = new DiceSounds({ volume: () => settings.diceVolume, muted: () => settings.muted });
+  readonly tray = new TrayController({
+    send: message => this.conn.send(message),
+    serverNow: () => this.conn.clock.serverNow(performance.now()),
+    layer: this.diceLayer,
+    tableChanged: enabled => this.settingsPanel.setDiceTable(enabled),
+  }, { show3d: settings.show3dDice, quality: settings.diceQuality, sounds: this.diceSounds });
   /** The running Tag Team Rolls, on the map. */
   readonly tagTeams = new TagTeamOverlay({
     store: this.store,
@@ -160,7 +174,7 @@ export class App {
   });
   /** Every server message type, routed to the feature module that handles it. */
   private readonly handlers: MessageHandlers = {
-    ...sessionHandlers(this), ...mapHandlers(this), ...chatHandlers(this), ...sheetHandlers(this),
+    ...sessionHandlers(this), ...mapHandlers(this), ...chatHandlers(this), ...sheetHandlers(this), ...diceHandlers(this),
   };
   private toastEl = el('div', { class: 'toast hidden' });
   private overlay = el('div', { class: 'overlay hidden' });
@@ -178,7 +192,7 @@ export class App {
       files: this.handouts.element, settings: this.settingsPanel.element });
     const left = this.tools.build(this.sheets.quickAccessButton, this.effects.element);
     const { overlays } = this;
-    this.stageEl.append(canvas, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear,
+    this.stageEl.append(canvas, this.diceLayer, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear,
       el('div', { class: 'map-right-column' }, overlays.countdowns,
         el('div', { class: 'map-roll-panels' }, this.reactionRolls.element, this.groupActions.element, this.tagTeams.element)), right,
       this.compendiumWindow.element, overlays.banner, this.toastEl, this.conditions.menu);
@@ -202,7 +216,15 @@ export class App {
       () => this.store.lastSeq,
     );
     this.view.serverNow = () => this.conn.clock.serverNow(performance.now());
+    this.physicalRoller = new PhysicalRoller(message => this.conn.send(message));
+    setRollFaces(this.physicalRoller.roll);
+    // Sheet redraws wait for the dice here; the detached sheets ask through `dmmtDiceStill` (they share this page's thread).
+    setDiceStill(() => this.tray.whenStill());
+    window.dmmtDiceStill = () => this.tray.whenStill();
   }
+
+  /** The dice this page rolls for itself (automation, rests, damage reduction...), thrown on the tray by the host. */
+  readonly physicalRoller: PhysicalRoller;
 
   start(): void {
     this.loading.joining();
@@ -308,6 +330,7 @@ export class App {
   private status(s: ConnectionStatus): void {
     this.overlays.setStatus(s);
     if (s === 'closed') this.drawings.connectionLost();
+    if (s === 'closed' || s === 'kicked' || s === 'unauthorized') this.physicalRoller.disconnected();
     if (s === 'closed' || s === 'kicked' || s === 'unauthorized') this.sheets.deliverRoll(null);
     if (s === 'unauthorized') this.loggedOut();
   }
@@ -406,6 +429,8 @@ export class App {
     this.loading.dispose();
     this.notes.dispose();
     this.chat.dispose();
+    this.tray.dispose();
+    this.diceSounds.dispose();
     this.tools.dispose();
     this.conn.stop();
     this.view.destroy();
