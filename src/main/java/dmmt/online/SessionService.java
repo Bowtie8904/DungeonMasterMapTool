@@ -73,6 +73,10 @@ abstract class SessionService {
         return session.dice;
     }
 
+    final DiceThrowService diceThrows() {
+        return session.diceThrows;
+    }
+
     final SheetStore sheets() {
         return session.sheets;
     }

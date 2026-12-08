@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.dice.DiceTable;
+import dmmt.online.dice.DieDesign;
 import dmmt.online.protocol.ServerMessage;
 import org.junit.jupiter.api.Test;
 
@@ -49,7 +51,7 @@ class ServerMessageContractTest {
                 new ServerMessage.SheetChanged("hero", "\"version\""),
                 new ServerMessage.CardStock("hero"),
                 new ServerMessage.PartyInventory(4),
-                new ServerMessage.Hello(1, "p1", "Rowan", "#80d8ff", 1000, "Friday game", "Campaign", false, "s1", "c1", true),
+                new ServerMessage.Hello(1, "p1", "Rowan", "#80d8ff", 1000, "Friday game", "Campaign", false, "s1", "c1", true, true),
                 new ServerMessage.LinkedActors(true, List.of(sheetCopy), List.of("gone")),
                 new ServerMessage.Roster("#ffcc00", List.of(new OnlineSessionServer.RosterEntry("p1", "Rowan", 1, 25, "Aria", "#80d8ff", "she/her"))),
                 new ServerMessage.Measurements("m1/l1", List.of(new OnlineMeasurement("ms1", "p1", "distance", 0, 0, 70, 0))),
@@ -68,6 +70,10 @@ class ServerMessageContractTest {
                 new ServerMessage.HandoutShow("h1", "Cave"),
                 new ServerMessage.Roll(8, 1000, "dm", "DM", null, null, null, true, "1d20", List.of(0), 0,
                         new ServerMessage.Roll.SecretReal("1d20+2", List.of(14), 16)),
+                new ServerMessage.DiceThrow("t1", 3, 205_000, "p1", "Aria", List.of(new ServerMessage.DiceThrow.Die(12, "hope",
+                        new DieDesign("#d9a93a", "#3a2606", "gloss"), true, new DiceTable.DieStart(new double[]{0.5, 4, 5.9},
+                        new double[]{0, 0, 0, 1}, new double[]{1.5, 2, -24}, new double[]{3, -12.5, 20})))),
+                new ServerMessage.DiceTableState(true),
                 new ServerMessage.RollUpdate(8, 1000, NODES.textNode("hope"), NODES.arrayNode().add("p1:v2:source:rule"), null,
                         null, null, NODES.numberNode(16), NODES.textNode("1d20+2"), NODES.arrayNode().add(14), null, null),
                 new ServerMessage.Audio(audio),

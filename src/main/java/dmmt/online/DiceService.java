@@ -48,6 +48,9 @@ final class DiceService extends SessionService {
         }
     };
 
+    /** A duality roll's dice: the Hope die first, the Fear die second, then any other dice and modifiers. */
+    static final String DUALITY_EXPRESSION = "^(?:2d12|1d(?:12|20)\\+1d(?:12|20))(?:[+-](?:\\d*d\\d+|\\d+))*$";
+
     private static final Pattern DICE_TERM =
             Pattern.compile("([+-]?)(\\d*d\\d+(?:kh\\d+)?)");
 
@@ -73,6 +76,20 @@ final class DiceService extends SessionService {
         if (to != null && channels().clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
             return "Whisper recipient is offline. Choose another recipient.";
         }
+        PhysicalDice.Plan plan = diceThrows().dmPlan(expression);
+        if (plan != null) {
+            // Thrown on the tray: posted once a browser reported the faces (the host rolls them after the timeout).
+            String throwId = DiceThrowService.newThrowId();
+            diceThrows().startDmThrow(throwId, plan, to, secret, faces -> postDmRoll(DiceRoller.roll(expression, config.maxDice(),
+                    faces == null ? diceRandom : new PhysicalDice.FixedFaces(plan.sides(), faces)), to, secret, throwId));
+            return null;
+        }
+        postDmRoll(result, to, secret, null);
+        return null;
+    }
+
+    /** Posts a DM roll; {@code throwId} names the physical throw it came from (null: rolled instantly). */
+    private void postDmRoll(DiceRoller.Result result, String to, boolean secret, String throwId) {
         long id;
         synchronized (lock) {
             id = ++chat().chatId;
@@ -84,8 +101,9 @@ final class DiceService extends SessionService {
                         new ServerMessage.Roll.SecretReal(result.expression(), result.rolls(), result.total()))
                 : new ServerMessage.Roll(id, ts, "dm", "DM", null, to, chat().recipientName(to), null,
                         result.expression(), result.rolls(), result.total(), null);
-        chat().deliver(messageTree(roll), to);
-        return null;
+        ObjectNode out = messageTree(roll);
+        if (throwId != null) out.put("throwId", throwId);
+        chat().deliver(out, to);
     }
 
     /** Keeps only the dice terms of an expression, so a secret roll does not leak its modifiers. */
@@ -200,6 +218,35 @@ final class DiceService extends SessionService {
                 channels().sendTo(client.ctx, channels().error(e.getMessage()));
                 return;
             }
+            PhysicalDice.Plan plan = diceThrows().playerPlan(client, msg);
+            if (plan == null) {
+                postRoll(client, msg, to, rollSource, helpPool, resolved, null);
+                return;
+            }
+            // Thrown on the tray: resolved with the roller's faces once their dice stopped (see DiceThrowService).
+            String throwId = DiceThrowService.newThrowId();
+            ObjectNode source = rollSource, pool = helpPool;
+            diceThrows().startPlayerThrow(throwId, plan, client, ChatService.recipientId(to),
+                    faces -> postRoll(client, msg, to, source, pool, thrownDice(msg, plan, faces), throwId));
+        }
+    }
+
+    /** A thrown roll resolved with the faces its dice showed, or with the host's dice when none arrived in time. */
+    private RollResolver.ResolvedDice thrownDice(JsonNode msg, PhysicalDice.Plan plan, List<Integer> faces) {
+        if (faces != null) {
+            try {
+                return new RollResolver(config.maxDice(), new PhysicalDice.FixedFaces(plan.sides(), faces)).resolve(msg);
+            } catch (IllegalStateException e) {
+                LOG.warn("A thrown roll did not take its faces ({}); the host rolls it", e.getMessage());
+            }
+        }
+        return new RollResolver(config.maxDice(), diceRandom).resolve(msg);
+    }
+
+    /** Posts a resolved player roll; {@code throwId} names the physical throw it came from (null: rolled instantly). */
+    private void postRoll(OnlineClient client, JsonNode msg, String to, ObjectNode rollSource, ObjectNode helpPool,
+                          RollResolver.ResolvedDice resolved, String throwId) {
+        synchronized (lock) {
             DiceRoller.Result result = resolved.result();
             long id;
             synchronized (lock) {
@@ -209,6 +256,7 @@ final class DiceService extends SessionService {
                     chat().chatName(client.playerId, client.playerName), chat().chatArtwork(client.playerId),
                     ChatService.recipientId(to), chat().recipientName(to), null, result.expression(), result.rolls(),
                     result.total(), null));
+            if (throwId != null) out.put("throwId", throwId);
             if (rollSource != null) out.set("rollSource", rollSource);
             if (resolved.breakdown() != null) putBreakdown(out, msg, resolved);
             if (helpPool != null) {
@@ -323,7 +371,7 @@ final class DiceService extends SessionService {
                 out.put(hint, value.length() > maxLength ? value.substring(0, maxLength) : value);
             }
         }
-        if ("duality".equals(msg.path("kind").asText("")) && result.expression().matches("^(?:2d12|1d(?:12|20)\\+1d(?:12|20))(?:[+-](?:\\d*d\\d+|\\d+))*$")) {
+        if ("duality".equals(msg.path("kind").asText("")) && result.expression().matches(DUALITY_EXPRESSION)) {
             out.put("kind", "duality");
             if (!List.of(out.path("source").asText("").split(",")).contains("reaction"))
                 out.put("rewardClaimed", false);

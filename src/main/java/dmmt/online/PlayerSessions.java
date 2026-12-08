@@ -4,6 +4,7 @@ import dmmt.log.Log;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.dice.DiceDesigns;
 import dmmt.online.protocol.ServerMessage;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -454,6 +455,8 @@ final class PlayerSessions extends SessionService {
                 return;
             }
             OnlineClient removed = channels().clients.remove(sessionId);
+            // Also after a kick, which removed the connection already.
+            diceThrows().disconnected(sessionId);
             if (removed != null) {
                 LOG.info("{} disconnected after {}s (status {}{})", removed.logLabel(),
                         (System.currentTimeMillis() - removed.connectedAtMillis) / 1000, status,
@@ -662,33 +665,48 @@ final class PlayerSessions extends SessionService {
                 return;
             }
             String previous = dm ? campaign().getDmDomainCardView() : player.getDomainCardView();
+            DiceDesigns previousDesigns = dm ? null : player.getDiceDesigns();
             if (save) {
                 try {
+                    // A save names one preference or both: domainCardView and diceDesigns (the DM's dice are fixed).
                     JsonNode request = MAPPER.readTree(ctx.body());
                     JsonNode value = request == null ? null : request.get("domainCardView");
-                    if (value == null || !value.isTextual() || !List.of("card", "list").contains(value.asText())) {
+                    JsonNode designs = request == null ? null : request.get("diceDesigns");
+                    if (value == null && designs == null || value != null
+                            && (!value.isTextual() || !List.of("card", "list").contains(value.asText()))) {
                         json(ctx, 400, errorBody("Domain card view must be card or list."));
                         return;
                     }
-                    if (dm) campaign().setDmDomainCardView(value.asText());
-                    else player.setDomainCardView(value.asText());
+                    if (designs != null && dm) throw new IllegalArgumentException("The DM's dice cannot be redesigned.");
+                    DiceDesigns parsed = designs == null ? null : DiceDesigns.parse(designs);
+                    if (value != null && dm) campaign().setDmDomainCardView(value.asText());
+                    else if (value != null) player.setDomainCardView(value.asText());
+                    if (parsed != null) player.setDiceDesigns(parsed);
                 } catch (IOException e) {
                     json(ctx, 400, errorBody("Invalid preference request."));
+                    return;
+                } catch (IllegalArgumentException e) {
+                    json(ctx, 400, errorBody(e.getMessage()));
                     return;
                 }
                 try {
                     store.save(campaign());
                 } catch (IOException e) {
                     if (dm) campaign().setDmDomainCardView(previous);
-                    else player.setDomainCardView(previous);
-                    json(ctx, 500, errorBody("Could not save the domain card view preference: " + e.getMessage()));
+                    else {
+                        player.setDomainCardView(previous);
+                        player.setDiceDesigns(previousDesigns);
+                    }
+                    json(ctx, 500, errorBody("Could not save the preferences: " + e.getMessage()));
                     return;
                 }
             }
             String view = dm ? campaign().getDmDomainCardView() : player.getDomainCardView();
-            json(ctx, 200, MAPPER.createObjectNode()
+            ObjectNode body = MAPPER.createObjectNode()
                     .put("userId", dm ? "dm:" + campaign().getId() : playerId)
-                    .put("domainCardView", "list".equals(view) ? "list" : "card"));
+                    .put("domainCardView", "list".equals(view) ? "list" : "card");
+            body.set("diceDesigns", MAPPER.valueToTree(dm ? DiceDesigns.DM_DESIGNS : DiceDesigns.orDefault(player.getDiceDesigns())));
+            json(ctx, 200, body);
         }
     }
 }

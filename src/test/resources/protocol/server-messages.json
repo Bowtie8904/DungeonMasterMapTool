@@ -22,7 +22,8 @@
   "paused" : false,
   "sessionId" : "s1",
   "campaignId" : "c1",
-  "chatActionReports" : true
+  "chatActionReports" : true,
+  "physicalDice" : true
 }, {
   "type" : "linkedActors",
   "full" : true,
@@ -155,6 +156,32 @@
     "rolls" : [ 14 ],
     "total" : 16
   }
+}, {
+  "type" : "diceThrow",
+  "throwId" : "t1",
+  "seq" : 3,
+  "startTick" : 205000,
+  "rollerId" : "p1",
+  "rollerName" : "Aria",
+  "dice" : [ {
+    "sides" : 12,
+    "role" : "hope",
+    "design" : {
+      "body" : "#d9a93a",
+      "ink" : "#3a2606",
+      "finish" : "gloss"
+    },
+    "hidden" : true,
+    "start" : {
+      "p" : [ 0.5, 4.0, 5.9 ],
+      "q" : [ 0.0, 0.0, 0.0, 1.0 ],
+      "v" : [ 1.5, 2.0, -24.0 ],
+      "w" : [ 3.0, -12.5, 20.0 ]
+    }
+  } ]
+}, {
+  "type" : "diceTable",
+  "enabled" : true
 }, {
   "type" : "rollUpdate",
   "id" : 8,
