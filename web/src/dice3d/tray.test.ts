@@ -66,7 +66,7 @@ function fakeScheduler() {
 }
 
 function fixture(options: { show3d?: boolean; simFails?: boolean } = {}) {
-  const sim = new FakeSim();
+  const sims: FakeSim[] = [];
   const view = fakeView();
   const scheduler = fakeScheduler();
   const sent: Array<Record<string, unknown>> = [];
@@ -80,10 +80,14 @@ function fixture(options: { show3d?: boolean; simFails?: boolean } = {}) {
     hasRoll: (throwId: string) => posted.has(throwId),
     tableChanged: vi.fn(),
   } satisfies TrayHost;
-  const loadSim = vi.fn(() => options.simFails ? Promise.reject(new Error('no wasm')) : Promise.resolve(sim));
+  const loadSim = vi.fn(() => {
+    if (options.simFails) return Promise.reject(new Error('no wasm'));
+    sims.push(new FakeSim());
+    return Promise.resolve(sims.at(-1)!);
+  });
   const loadView = vi.fn(() => Promise.resolve(view));
   const tray = new TrayController(host, { show3d: options.show3d ?? true, quality: 'high', loadSim, loadView, scheduler });
-  return { tray, sim, view, scheduler, sent, host, loadSim, loadView, posted, setNow: (ms: number) => { now = ms; } };
+  return { tray, get sim() { return sims.at(-1)!; }, sims, view, scheduler, sent, host, loadSim, loadView, posted, setNow: (ms: number) => { now = ms; } };
 }
 
 const ready = (sent: Array<Record<string, unknown>>) => sent.filter(m => m.type === 'diceReady').map(m => m.ready);
@@ -107,8 +111,9 @@ describe('TrayController', () => {
     await settle();
     expect(ready(f.sent)).toEqual([true]);
     f.tray.connected(true);
+    await settle();
     expect(ready(f.sent)).toEqual([true, true]);
-    expect(f.loadSim).toHaveBeenCalledOnce();
+    expect(f.sims[0].disposed).toBe(true);
     f.tray.setTable(false);
     expect(ready(f.sent)).toEqual([true, true, false]);
     expect(f.sim.disposed).toBe(true);
@@ -150,6 +155,9 @@ describe('TrayController', () => {
     expect(f.view.render).toHaveBeenLastCalledWith({ dice: [] }, false);
     expect(f.scheduler.pending.frames).toBe(1);
     f.sim.clear();
+    f.scheduler.runFrames();
+    expect(f.scheduler.pending.frames).toBe(1);
+    f.sim.settleNext.push({ throwId: 't1', values: [1], settledTick: 120 });
     f.scheduler.runFrames();
     expect(f.scheduler.pending).toEqual({ frames: 0, intervals: 0 });
   });
@@ -234,5 +242,38 @@ describe('TrayController', () => {
     await settle();
     expect(f.view.attach).not.toHaveBeenCalled();
     expect(f.view.dispose).toHaveBeenCalledOnce();
+  });
+});
+
+describe('TrayController after a reconnect', () => {
+  it('starts a fresh world and adds every resent throw before its first step', async () => {
+    const f = fixture();
+    f.tray.connected(true);
+    await settle();
+    f.tray.addThrow(aThrow('old'));
+    f.scheduler.runFrames();
+    f.tray.connected(true);
+    f.tray.addThrow(aThrow('old'));
+    f.tray.addThrow(aThrow('missed', 5));
+    await settle();
+    const fresh = f.sims[1];
+    expect(fresh.added.map(t => t.throwId)).toEqual(['missed', 'old']);
+    expect(fresh.advanced).toEqual([]);
+    f.scheduler.runFrames();
+    expect(fresh.advanced).toHaveLength(1);
+  });
+
+  it('keeps stepping for a throw that starts later while the world is still empty', async () => {
+    const f = fixture();
+    f.tray.connected(true);
+    await settle();
+    f.tray.addThrow(aThrow('soon'));
+    f.sim.clear();
+    f.scheduler.runFrames();
+    f.scheduler.runFrames();
+    expect(f.sim.advanced).toHaveLength(2);
+    f.tray.rollArrived('soon');
+    f.scheduler.runFrames();
+    expect(f.scheduler.pending).toEqual({ frames: 0, intervals: 0 });
   });
 });

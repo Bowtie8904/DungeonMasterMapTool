@@ -103,11 +103,19 @@ export class TrayController {
 
   get tableEnabled(): boolean { return this.enabled; }
 
-  /** A (re)connection (`hello`): the host resends the unfinished throws, and needs this page's readiness again. */
+  /**
+   * A (re)connection (`hello`): the host resends the unfinished throws, and needs this page's readiness again. A page that
+   * reconnects starts a fresh world: the sim skips a throw more than `REWIND_TICKS` old once it has stepped, so the resent
+   * throws (queued while the fresh sim loads) must all be in it before its first step.
+   */
   connected(physicalDice: boolean): void {
     this.host.rolling.clear();
     this.readySent = null;
-    this.setTable(physicalDice);
+    if (this.enabled && physicalDice) {
+      this.restartSim();
+    } else {
+      this.setTable(physicalDice);
+    }
     this.announce();
   }
 
@@ -169,6 +177,18 @@ export class TrayController {
   dispose(): void {
     this.stopVisibility();
     this.shutDown();
+  }
+
+  /** Drops the world (keeping the view) and loads a fresh one. */
+  private restartSim(): void {
+    this.stopLoop();
+    this.simGeneration++;
+    this.sim?.dispose();
+    this.sim = null;
+    this.simState = 'none';
+    this.queued = [];
+    this.throws.clear();
+    this.ensureSim();
   }
 
   private ensureSim(): void {
@@ -269,10 +289,18 @@ export class TrayController {
     return tickAt(this.host.serverNow());
   }
 
-  /** Starts stepping while dice are in the world. */
+  /**
+   * Starts stepping (soon after a throw was added: the sim fits a late throw in at its next step). The loop runs while dice
+   * are in the world or a throw has not ended yet (one that starts later is not in the world before its start tick).
+   */
   private wake(): void {
-    if (this.frame !== null || this.interval !== null || !this.sim?.busy) return;
-    this.schedule();
+    if (this.frame !== null || this.interval !== null || !this.sim) return;
+    if (this.sim.busy || this.hasRunningThrow()) this.schedule();
+  }
+
+  private hasRunningThrow(): boolean {
+    for (const state of this.throws.values()) if (state === 'running') return true;
+    return false;
   }
 
   private schedule(): void {
@@ -288,7 +316,7 @@ export class TrayController {
     if (!sim) return this.stopLoop();
     sim.advanceTo(this.currentTick(), MAX_STEPS_PER_CALL);
     if (this.view && !this.scheduler.hidden()) this.view.render(sim.frame(), false);
-    if (!sim.busy) return this.stopLoop();
+    if (!sim.busy && !this.hasRunningThrow()) return this.stopLoop();
     // An animation frame runs once: the next one is requested here (the hidden page's interval keeps running by itself).
     if (this.frame === null && this.interval === null) this.schedule();
   }
