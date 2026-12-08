@@ -1,5 +1,6 @@
 package dmmt.app;
 
+import dmmt.app.dice.DmDice;
 import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorState;
 import dmmt.log.Log;
@@ -44,6 +45,9 @@ final class PlayerWindowController {
     interface Host {
         /** The DM Link client's view of the host's player output; null when this editor is not a client. */
         RemotePlayerLink remotePlayerLink();
+
+        /** The physical dice replayed over the player screen. */
+        DmDice dice();
 
         /** The host map context the client currently shows; null when none is shown. */
         UUID remoteDisplayedContext();
@@ -101,6 +105,8 @@ final class PlayerWindowController {
     Canvas playerForegroundCanvas;
     Canvas playerFogMaskCanvas;
     Canvas playerFogCanvas;
+    /** The physical dice over everything else on the player screen. */
+    Canvas playerDiceCanvas;
     Stage playerStage;
     PlayerViewTransition playerTransition;
     CanvasMapRenderer lastPlayerLayerRenderer;
@@ -191,10 +197,12 @@ final class PlayerWindowController {
         playerFogMaskCanvas.setMouseTransparent(true);
         playerFogCanvas = new Canvas(1280, 720);
         playerFogCanvas.setMouseTransparent(true);
+        playerDiceCanvas = DmDice.newLayer();
         StackPane root = new StackPane(playerBaseCanvas, playerFloorEffectsCanvas, playerTokenCanvas, playerBrightCoreCanvas, playerAmbientCanvas,
                 playerCanvas, playerLightningCanvas, playerWeatherCanvas, playerForegroundCanvas,
-                playerFogMaskCanvas, playerFogCanvas);
-        for (Canvas layer : List.of(playerFloorEffectsCanvas, playerTokenCanvas, playerWeatherCanvas, playerLightningCanvas, playerForegroundCanvas)) {
+                playerFogMaskCanvas, playerFogCanvas, playerDiceCanvas);
+        for (Canvas layer : List.of(playerFloorEffectsCanvas, playerTokenCanvas, playerWeatherCanvas, playerLightningCanvas, playerForegroundCanvas,
+                playerDiceCanvas)) {
             layer.setMouseTransparent(true);
             layer.widthProperty().bind(root.widthProperty());
             layer.heightProperty().bind(root.heightProperty());
@@ -231,6 +239,7 @@ final class PlayerWindowController {
         playerAmbientCanvas = null;
         playerFogMaskCanvas = null;
         playerFogCanvas = null;
+        playerDiceCanvas = null;
         host.playerOutputChanged();
         syncPlayerWindowToggle();
         updatePlayerOutputStatus();
@@ -258,6 +267,7 @@ final class PlayerWindowController {
             playerAmbientCanvas = null;
             playerFogMaskCanvas = null;
             playerFogCanvas = null;
+            playerDiceCanvas = null;
             host.playerOutputChanged();
         }
         syncPlayerWindowToggle();
@@ -441,6 +451,10 @@ final class PlayerWindowController {
         FrameProfiler.lap("player fog", section);
         boolean pointers = renderPlayerPointers(playerView, shown, frozen);
         playerFogCanvas.setVisible(pointers);
+        if (playerDiceCanvas != null) {
+            playerDiceCanvas.setVisible(true);
+            host.dice().draw(playerDiceCanvas, false);
+        }
         playerTransition.frameRendered();
     }
 
@@ -453,6 +467,7 @@ final class PlayerWindowController {
                 playerForegroundCanvas, playerFogMaskCanvas, playerFogCanvas, playerBrightCoreCanvas, playerAmbientCanvas)) {
             layer.setVisible(false);
         }
+        if (playerDiceCanvas != null) playerDiceCanvas.setVisible(false);
         playerCanvas.setVisible(true);
         gc.setFill(Color.BLACK);
         gc.fillRect(0, 0, playerCanvas.getWidth(), playerCanvas.getHeight());

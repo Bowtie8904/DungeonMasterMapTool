@@ -1,0 +1,183 @@
+package dmmt.app.dice;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Turns the dice of a frame into flat drawing instructions (the approved 2D look of the dice on the DM view): the table
+ * {@code 26 x 15} units fitted (contain) and centred in the view, seen straight down (screen x = x, screen y = z). Per
+ * die: a soft shadow, the faces turned up (glass also its far side, faintly) shaded by the light, and the numbers painted
+ * along each face's own axes. Pure geometry without JavaFX, so it is unit tested; {@link DiceRenderer} draws the result.
+ */
+public final class DiceProjection {
+    static final double TABLE_HALF_WIDTH = 13;
+    static final double TABLE_HALF_DEPTH = 7.5;
+    /** Number size per die size, relative to the face's half size (as the players' dice print them). */
+    static final Map<Integer, Double> FONT = Map.of(4, 0.18, 6, 0.48, 8, 0.34, 10, 0.32, 12, 0.4, 20, 0.3);
+    /** How far from the centre towards its corner a d4 number sits, relative to the corner distance. */
+    static final double D4_REACH = 0.5;
+    static final double[] LIGHT = DieGeometry.unit(new double[]{-0.45, 1, -0.55});
+    private static final double[] HALF = DieGeometry.unit(new double[]{LIGHT[0], LIGHT[1] + 1, LIGHT[2]});
+
+    /** Where the table lies in a view: pixels per unit and the screen position of the table centre. */
+    public record Fit(double scale, double cx, double cy) {
+        /** The table fitted (contain) and centred in a view of {@code width x height} pixels. */
+        public static Fit of(double width, double height) {
+            double scale = Math.max(0, Math.min(width / (TABLE_HALF_WIDTH * 2), height / (TABLE_HALF_DEPTH * 2)));
+            return new Fit(scale, width / 2, height / 2);
+        }
+
+        double x(double worldX) {
+            return cx + worldX * scale;
+        }
+
+        double y(double worldZ) {
+            return cy + worldZ * scale;
+        }
+    }
+
+    /**
+     * A number on a face: its text, the affine transform {@code [mxx, myx, mxy, myy, tx, ty]} that maps text space (pixels,
+     * centred on the number) onto the face as seen from above, its size in pixels, an underline (6 and 9) and how much it
+     * is dimmed on a tilted face.
+     */
+    public record Label(String text, double[] transform, double size, boolean underline, double dim) {
+    }
+
+    /**
+     * One face to draw: screen polygon, turned up or not (glass far side), fill colour (0..255) and alpha, the highlight
+     * strength, the soft light gradient (focus, centre, radius) and its numbers.
+     */
+    public record FaceDraw(double[] xs, double[] ys, boolean up, double[] rgb, double alpha, double spec,
+                           double focusX, double focusY, double centerX, double centerY, double radius, List<Label> labels) {
+    }
+
+    /** The shadow blob below a die: centre, radius and darkness. */
+    public record Shadow(double x, double y, double radius, double alpha) {
+    }
+
+    /** The gold ring around a secret die on the DM view: centre, radius, line width and dash lengths. */
+    public record Ring(double x, double y, double radius, double lineWidth, double dash, double gap) {
+    }
+
+    /** Everything to draw for one die, back to front. */
+    public record DieDraw(String key, String finish, String edge, String ink, double opacity, double edgeWidth,
+                          Shadow shadow, List<FaceDraw> faces, Ring ring) {
+    }
+
+    private DiceProjection() {
+    }
+
+    /**
+     * The drawing of {@code dice} in a view, lowest die first. {@code dmView}: secret dice show their numbers and a gold
+     * ring; otherwise (the player screen) they show {@code ?}.
+     */
+    public static List<DieDraw> project(List<DiceFeed.ShownDie> dice, Fit fit, boolean dmView) {
+        List<DiceFeed.ShownDie> sorted = new ArrayList<>(dice);
+        sorted.sort(Comparator.comparingDouble(d -> d.pos()[1]));
+        List<DieDraw> out = new ArrayList<>(sorted.size());
+        for (DiceFeed.ShownDie die : sorted) out.add(projectDie(die, fit, dmView));
+        return out;
+    }
+
+    static DieDraw projectDie(DiceFeed.ShownDie shown, Fit fit, boolean dmView) {
+        DiceFeed.ThrowDie info = shown.die();
+        DieGeometry.Shape shape = DieGeometry.shape(info.sides());
+        double[] pos = shown.pos(), q = shown.q();
+        double s = fit.scale();
+        String finish = info.finish();
+        boolean glass = finish.equals("glass"), metal = finish.equals("metal");
+        int[] body = rgb(info.body());
+        double[][] pts = new double[shape.vertices().length][];
+        for (int i = 0; i < pts.length; i++) pts[i] = DieGeometry.add(pos, DieGeometry.rotate(shape.vertices()[i], q));
+        boolean showNumbers = !(info.hidden() && !dmView);
+
+        List<FaceDraw> back = new ArrayList<>(), front = new ArrayList<>();
+        for (DieGeometry.Face f : shape.faces()) {
+            double[] n = DieGeometry.rotate(f.normal(), q);
+            boolean up = n[1] > 0;
+            if (!up && !glass) continue;
+            double[] xs = new double[f.idx().length], ys = new double[f.idx().length];
+            for (int k = 0; k < xs.length; k++) {
+                xs[k] = fit.x(pts[f.idx()[k]][0]);
+                ys[k] = fit.y(pts[f.idx()[k]][2]);
+            }
+            double diffuse = Math.max(0, DieGeometry.dot(n, LIGHT));
+            double spec = Math.pow(Math.max(0, DieGeometry.dot(n, HALF)), metal ? 14 : 40);
+            double[] base = mix(body, new double[]{0, 0, 0}, metal ? 0.55 - diffuse * 0.65 : 0.42 - diffuse * 0.5);
+            if (metal) base = mix(base, mix(body, new double[]{255, 255, 255}, 0.45), spec * 0.9);
+            double alpha = glass ? (up ? 0.34 : 0.16) : 1;
+            double[] fc = DieGeometry.rotate(f.centroid(), q);
+            double cx = fit.x(pos[0] + fc[0]), cy = fit.y(pos[2] + fc[2]);
+            double r = f.halfSize() * s * 1.1;
+            List<Label> labels = up ? labels(shape, f, q, pos, fit, info.sides(), showNumbers, n) : List.of();
+            FaceDraw face = new FaceDraw(xs, ys, up, base, alpha, spec, cx - LIGHT[0] * r * 0.6, cy - LIGHT[2] * r * 0.6,
+                    cx, cy, r * 1.2, labels);
+            (up ? front : back).add(face);
+        }
+        List<FaceDraw> faces = new ArrayList<>(back);
+        faces.addAll(front);
+
+        double height = Math.max(0, pos[1] - 0.7);
+        double radius = s * (0.95 + height * 0.12) * (info.sides() == 4 ? 0.85 : 1);
+        Shadow shadow = new Shadow(fit.x(pos[0] + height * 0.35), fit.y(pos[2] + height * 0.4), radius * 1.25,
+                0.42 * shown.opacity() / (1 + height * 0.35));
+        double edgeWidth = info.edge() != null ? Math.max(1.2, s * 0.07) : Math.max(1, s * (glass ? 0.035 : 0.03));
+        Ring ring = info.hidden() && dmView
+                ? new Ring(fit.x(pos[0]), fit.y(pos[2]), s * 1.55, Math.max(1.5, s * 0.06), s * 0.18, s * 0.12) : null;
+        return new DieDraw(shown.key(), finish, info.edge(), info.ink(), shown.opacity(), edgeWidth, shadow,
+                List.copyOf(faces), ring);
+    }
+
+    private static List<Label> labels(DieGeometry.Shape shape, DieGeometry.Face f, double[] q, double[] pos, Fit fit,
+                                      int sides, boolean showNumbers, double[] n) {
+        double s = fit.scale();
+        double[] fx = DieGeometry.rotate(f.x(), q), fy = DieGeometry.rotate(f.y(), q), fc = DieGeometry.rotate(f.centroid(), q);
+        // The face's own axes seen from above (text y runs down the face): a skewed transform that tilts the number with it.
+        double ax0 = fx[0], ax1 = fx[2], ay0 = -fy[0], ay1 = -fy[2];
+        double ox = fit.x(pos[0] + fc[0]), oy = fit.y(pos[2] + fc[2]);
+        double size = FONT.get(sides) * 2 * f.halfSize() * s;
+        double dim = 0.55 + 0.45 * Math.max(0, n[1]);
+        List<Label> labels = new ArrayList<>();
+        if (shape.vertexValues() != null) {
+            for (int vi : f.idx()) {
+                double[] d = DieGeometry.sub(shape.vertices()[vi], f.centroid());
+                double du = DieGeometry.dot(d, f.x()), dv = DieGeometry.dot(d, f.y());
+                String text = showNumbers ? String.valueOf(shape.vertexValues()[vi]) : "?";
+                labels.add(new Label(text, transform(ax0, ax1, ay0, ay1, ox, oy, du * D4_REACH * s, -dv * D4_REACH * s,
+                        Math.atan2(du, dv)), size, false, dim));
+            }
+        } else {
+            boolean underline = showNumbers && sides >= 8 && (f.value() == 6 || f.value() == 9);
+            labels.add(new Label(showNumbers ? String.valueOf(f.value()) : "?",
+                    transform(ax0, ax1, ay0, ay1, ox, oy, 0, 0, 0), size, underline, dim));
+        }
+        return labels;
+    }
+
+    /** The face axes, then a shift {@code (tu, tv)} and a rotation by {@code angle} in text space, as one affine matrix. */
+    static double[] transform(double ax0, double ax1, double ay0, double ay1, double ox, double oy,
+                              double tu, double tv, double angle) {
+        double cos = Math.cos(angle), sin = Math.sin(angle);
+        // A * R, with A = [[ax0, ay0], [ax1, ay1]] and R = [[cos, -sin], [sin, cos]].
+        double mxx = ax0 * cos + ay0 * sin, mxy = -ax0 * sin + ay0 * cos;
+        double myx = ax1 * cos + ay1 * sin, myy = -ax1 * sin + ay1 * cos;
+        return new double[]{mxx, myx, mxy, myy, ox + ax0 * tu + ay0 * tv, oy + ax1 * tu + ay1 * tv};
+    }
+
+    static int[] rgb(String hex) {
+        if (hex == null || !hex.matches("#[0-9a-fA-F]{6}")) return new int[]{128, 128, 128};
+        return new int[]{Integer.parseInt(hex.substring(1, 3), 16), Integer.parseInt(hex.substring(3, 5), 16),
+                Integer.parseInt(hex.substring(5, 7), 16)};
+    }
+
+    private static double[] mix(int[] a, double[] b, double k) {
+        return mix(new double[]{a[0], a[1], a[2]}, b, k);
+    }
+
+    private static double[] mix(double[] a, double[] b, double k) {
+        return new double[]{a[0] * (1 - k) + b[0] * k, a[1] * (1 - k) + b[1] * k, a[2] * (1 - k) + b[2] * k};
+    }
+}

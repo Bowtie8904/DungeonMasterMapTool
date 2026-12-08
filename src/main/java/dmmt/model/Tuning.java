@@ -270,6 +270,12 @@ public final class Tuning {
             "Maximum number of players connected at the same time.");
     public static final Setting<Boolean> ONLINE_AUDIO_STREAMING = bool(ONLINE, "online.audioStreaming", true, false,
             "Let players' browsers play the DM's music and sound effects during an online session (the DM can toggle it per session).");
+    public static final Setting<Boolean> ONLINE_DICE_DM_VIEW = bool(ONLINE, "online.dice.showOnDmView", true, false,
+            "Show the players' physical dice rolling over the DM view (secret dice with their numbers and a gold ring).");
+    public static final Setting<Boolean> ONLINE_DICE_PLAYER_SCREEN = bool(ONLINE, "online.dice.showOnPlayerScreen", true, false,
+            "Show the physical dice rolling over the player screen (secret dice show ?).");
+    public static final Setting<Double> ONLINE_DICE_VOLUME = decimal(ONLINE, "online.dice.volume", 0.6, 0, 1, false,
+            "Volume of the dice sounds on the DM's computer, independent of the music and sound effects (0 = silent).");
     public static final Setting<Boolean> ONLINE_AUTO_PULL_PLAYERS = bool(ONLINE, "online.autoPullPlayers", false, false,
             "Automatically move online players to the DM's map and level when the DM switches; otherwise wait for Pull players.");
     public static final Setting<Boolean> ONLINE_CHARACTER_LIGHT_CONTROLS = bool(ONLINE, "online.characterLightControls", true, false,

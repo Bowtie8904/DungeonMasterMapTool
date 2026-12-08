@@ -1,5 +1,6 @@
 package dmmt.app;
 
+import dmmt.app.dice.DmDice;
 import dmmt.model.DmProject;
 import dmmt.online.OnlineSessionController;
 import dmmt.service.MapLibraryService;
@@ -65,6 +66,11 @@ final class ControllerHosts {
             @Override
             public RemotePlayerLink remotePlayerLink() {
                 return app.replicaLinks.player;
+            }
+
+            @Override
+            public DmDice dice() {
+                return app.dice;
             }
 
             @Override

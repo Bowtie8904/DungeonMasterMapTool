@@ -1,6 +1,7 @@
 package dmmt.app;
 
 import dmmt.api.DmControlApi;
+import dmmt.app.dice.DmDice;
 import dmmt.app.editor.EditorHistory;
 import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorTool;
@@ -706,6 +707,9 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         playerViewport.finishPlayerViewportDrag();
         textEditing.commitTextEdit();
     }
+
+    /** The players' physical dice replayed on the DM view and the player screen, with their sounds. */
+    final DmDice dice = new DmDice();
 
     // Collaborators that hold parts of the editor. Declared last: they may read the fields above while constructed.
     final DmMapView mapView = new DmMapView(this);

@@ -1,5 +1,6 @@
 package dmmt.app;
 
+import dmmt.app.dice.DmDice;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.model.Tuning;
@@ -40,6 +41,8 @@ final class DmMapView {
     Canvas weatherCanvas;
     Canvas lightningCanvas;
     Canvas fogMaskCanvas;
+    /** The physical dice, above the fog and below the text box editor. */
+    Canvas diceCanvas;
     /** What the pointer overlay last showed; the overlay is skipped while it is unchanged and nothing moves. */
     private List<?> overlayKey;
     /** How often the pointer overlay was redrawn; package-private for tests. */
@@ -69,12 +72,13 @@ final class DmMapView {
         fogMaskCanvas.setMouseTransparent(true);
         dmFogCanvas = new Canvas(1280, 800);
         dmFogCanvas.setMouseTransparent(true);
+        diceCanvas = DmDice.newLayer();
         app.textEditing.textEditor = new TextBoxEditor();
         app.textEditing.initTextEditor();
         StackPane center = new StackPane(dmBaseCanvas, floorEffectsCanvas, tokenCanvas, brightCoreCanvas, ambientCanvas, dmCanvas,
                 lightningCanvas, weatherCanvas, dmForegroundCanvas,
-                fogMaskCanvas, dmFogCanvas, app.textEditing.textEditor.node());
-        for (Canvas layer : List.of(floorEffectsCanvas, tokenCanvas, weatherCanvas, lightningCanvas, dmForegroundCanvas)) {
+                fogMaskCanvas, dmFogCanvas, diceCanvas, app.textEditing.textEditor.node());
+        for (Canvas layer : List.of(floorEffectsCanvas, tokenCanvas, weatherCanvas, lightningCanvas, dmForegroundCanvas, diceCanvas)) {
             layer.setMouseTransparent(true);
             layer.widthProperty().bind(center.widthProperty());
             layer.heightProperty().bind(center.heightProperty());
@@ -138,6 +142,7 @@ final class DmMapView {
         app.overlayEditing.updateEffectStyleControls();
         app.controls.updateSelectionControls();
         renderPointerOverlay();
+        app.dice.draw(diceCanvas, true);
         app.textEditing.updateTextEditorPlacement();
         FrameProfiler.lap("dm tools/ui", toolsStart);
     }
