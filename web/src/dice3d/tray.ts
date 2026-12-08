@@ -12,8 +12,11 @@
  *   animation frame while the page is visible, which also draws. Nothing runs while the tray is empty.
  * - A throw's "is rolling" line ends with its roll card, shortly after its dice stopped here (a card this page never gets,
  *   such as another player's whisper), or after `LINE_MAX_MS` at the latest.
+ * - The one page the host picks (`diceStream`) also streams its world to the DM app (`frame-stream.ts`): it then steps to
+ *   every fourth tick and samples the dice there, however many ticks one step catches up. Nothing is sampled otherwise.
  */
 import { tickAt } from './constants';
+import { FrameStream, STREAM_EVERY_TICKS } from './frame-stream';
 import type { DiceImpact, DiceSim, DiceThrow, DiceView, ThrowResult } from './types';
 
 export type DiceQuality = 'low' | 'high';
@@ -110,6 +113,10 @@ export class TrayController {
   private readonly scheduler: TrayScheduler;
   private readonly sounds: TrayOptions['sounds'];
   private readonly stopVisibility: () => void;
+  /** Set while the host has this page stream its tray (`diceStream`). */
+  private stream: FrameStream | null = null;
+  /** The tick the sim stepped to, when known (null for a fresh world or one that fell behind). */
+  private simTick: number | null = null;
 
   constructor(private readonly host: TrayHost, options: TrayOptions) {
     this.show3d = options.show3d;
@@ -131,6 +138,8 @@ export class TrayController {
   connected(physicalDice: boolean): void {
     this.clearLines();
     this.readySent = null;
+    // The host picks a streamer among the pages that report ready again; it tells this one if it is picked.
+    this.stream = null;
     if (this.enabled && physicalDice) {
       this.restartSim();
     } else {
@@ -152,6 +161,12 @@ export class TrayController {
       this.clearLines();
     }
     this.host.tableChanged?.(enabled);
+  }
+
+  /** The host picked this page to stream its tray to the DM app, or stopped it (`diceStream`). */
+  setStream(on: boolean): void {
+    if (on && !this.stream) this.stream = new FrameStream(message => this.host.send(message));
+    else if (!on) this.stream = null;
   }
 
   /** A throw for the shared tray (`diceThrow`). */
@@ -224,6 +239,7 @@ export class TrayController {
     this.simGeneration++;
     this.sim?.dispose();
     this.sim = null;
+    this.simTick = null;
     this.simState = 'none';
     this.queued = [];
     this.throws.clear();
@@ -316,6 +332,7 @@ export class TrayController {
     this.simGeneration++;
     this.sim?.dispose();
     this.sim = null;
+    this.simTick = null;
     this.simState = 'none';
     this.queued = [];
     this.throws.clear();
@@ -390,17 +407,50 @@ export class TrayController {
     const sim = this.sim;
     if (!sim) return this.stopLoop();
     const tick = this.currentTick();
-    sim.advanceTo(tick, MAX_STEPS_PER_CALL);
-    const impacts = sim.takeImpacts();
+    const impacts = this.stream ? this.advanceStreaming(sim, tick, this.stream) : this.advance(sim, tick);
     if (impacts.length) this.sounds?.play(impacts, tick);
     const visible = !this.scheduler.hidden();
     if (!sim.busy && !this.hasRunningThrow()) {
       if (this.view && visible) this.view.render(sim.frame(), false);
+      this.stream?.end(tick);
       return this.stopLoop();
     }
     if (drawn && this.view && visible) this.view.render(sim.frame(), false);
+    this.stream?.flushIfDue(tick, !visible);
     // An animation frame runs once: the next one is requested here (the timer keeps running by itself).
     if (drawn) this.schedule();
+  }
+
+  /** Steps the world to `tick`; returns the impacts heard. */
+  private advance(sim: DiceSim, tick: number): DiceImpact[] {
+    const caughtUp = sim.advanceTo(tick, MAX_STEPS_PER_CALL);
+    this.simTick = caughtUp ? Math.max(this.simTick ?? tick, tick) : null;
+    return sim.takeImpacts();
+  }
+
+  /**
+   * Steps the world to `tick` through every tick divisible by `STREAM_EVERY_TICKS` and samples it there. A world whose
+   * tick is not known, or that is more than `MAX_STEPS_PER_CALL` behind, first catches up without samples.
+   */
+  private advanceStreaming(sim: DiceSim, tick: number, stream: FrameStream): DiceImpact[] {
+    const from = this.simTick;
+    if (from === null || tick - from > MAX_STEPS_PER_CALL) return this.advance(sim, tick);
+    const heard: DiceImpact[] = [];
+    for (let t = (Math.floor(from / STREAM_EVERY_TICKS) + 1) * STREAM_EVERY_TICKS; t <= tick; t += STREAM_EVERY_TICKS) {
+      const caughtUp = sim.advanceTo(t, MAX_STEPS_PER_CALL);
+      const impacts = sim.takeImpacts();
+      heard.push(...impacts);
+      stream.hear(impacts);
+      if (!caughtUp) {
+        this.simTick = null;
+        return heard;
+      }
+      this.simTick = t;
+      stream.sample(t, sim.frame());
+    }
+    const rest = this.advance(sim, tick);
+    stream.hear(rest);
+    return heard.concat(rest);
   }
 
   private stopLoop(): void {

@@ -183,6 +183,9 @@
   "type" : "diceTable",
   "enabled" : true
 }, {
+  "type" : "diceStream",
+  "on" : true
+}, {
   "type" : "throwResult",
   "requestId" : "r1",
   "values" : [ 4, 11 ]

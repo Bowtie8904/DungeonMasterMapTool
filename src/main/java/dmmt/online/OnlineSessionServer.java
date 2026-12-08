@@ -123,6 +123,14 @@ public final class OnlineSessionServer {
 
         /** The open Reaction Roll changed ({@code reactions}: a copy with its hidden Difficulty); may run on a server thread. */
         default void reactionRollsChanged(JsonNode reactions) { }
+
+        /**
+         * The physical dice for the DM view and the player screen, in order on a host thread (never the application thread):
+         * every {@code diceThrow} (a die {@code hidden} when any player does not see its number), the {@code diceFrames} the
+         * streaming page sends while {@link #setDmDiceWanted} is on, and {@code diceTable} {@code enabled:false} when the
+         * table is turned off.
+         */
+        default void diceTray(JsonNode message) { }
     }
 
     private final ServerContext session;
@@ -249,6 +257,11 @@ public final class OnlineSessionServer {
                 TimeUnit.SECONDS);
         // Physical throws without a usable dice result are rolled by the host after their timeout.
         pinger.scheduleWithFixedDelay(session.diceThrows::expire, 1, 1, TimeUnit.SECONDS);
+        session.diceThrows.trayRelay = Executors.newSingleThreadExecutor(r -> {
+            Thread thread = new Thread(r, "online-dice-tray");
+            thread.setDaemon(true);
+            return thread;
+        });
         Campaign campaign = session.campaign();
         LOG.info("Online session '{}' hosting on port {} (campaign {}, max {} players, session {})", config.sessionName(),
                 javalin.port(), campaign == null ? "none" : "'" + campaign.getName() + "'", config.maxPlayers(),
@@ -314,6 +327,9 @@ public final class OnlineSessionServer {
                 pings = pinger;
                 pinger = null;
                 if (pings != null) pings.shutdownNow();
+                ExecutorService relay = session.diceThrows.trayRelay;
+                session.diceThrows.trayRelay = null;
+                if (relay != null) relay.shutdown();
                 session.channels.broadcast(SESSION_ENDED);
                 for (OnlineClient client : new ArrayList<>(session.channels.clients.values())) {
                     try {
@@ -435,6 +451,14 @@ public final class OnlineSessionServer {
     /** The DM's table switch for physical (3D tray) dice: saved with the campaign and sent to every player. */
     public void setPhysicalDice(boolean enabled) throws IOException {
         session.diceThrows.setEnabled(enabled);
+    }
+
+    /**
+     * Whether the DM app shows the physical dice (DM view, player screen): while it does and the table has physical dice, one
+     * ready page streams its tray ({@code diceFrames}) to {@link Host#diceTray}.
+     */
+    public void setDmDiceWanted(boolean wanted) {
+        session.diceThrows.setDmDiceWanted(wanted);
     }
 
     /** Sequence of the DM's open map (or the default map when the DM's map has no players). */

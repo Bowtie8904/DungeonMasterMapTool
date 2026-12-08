@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { settle } from '../test-support/fake-dom';
 import { TICK_MS } from './constants';
 import { HIDDEN_STEP_MS, LINE_AFTER_SETTLE_MS, LINE_MAX_MS, MAX_STEPS_PER_CALL, STILL_MAX_WAIT_MS, TrayController, type TrayHost, type TrayScheduler } from './tray';
-import type { DiceImpact, DiceSim, DiceThrow, DiceView, ThrowResult, TrayFrame } from './types';
+import { STREAM_MAX_FRAMES } from './frame-stream';
+import type { DiceImpact, DiceSim, DiceThrow, DiceView, FrameDie, ThrowResult, TrayFrame } from './types';
 
 const design = { body: '#000000', ink: '#ffffff', finish: 'matte' } as const;
 
@@ -27,14 +28,19 @@ class FakeSim implements DiceSim {
   get busy(): boolean { return this.live.size > 0; }
   addThrow(t: DiceThrow): void { this.added.push(t); this.live.add(t.throwId); }
   removeThrow(throwId: string): void { this.removed.push(throwId); this.live.delete(throwId); }
+  /** The dice `frame` reports. */
+  dice: FrameDie[] = [];
+  /** Runs on every `advanceTo` (to hear impacts or change the dice on the way). */
+  onAdvance: ((tick: number) => void) | null = null;
   advanceTo(tick: number, maxSteps?: number): boolean {
     this.advanced.push([tick, maxSteps]);
+    this.onAdvance?.(tick);
     for (const result of this.settleNext.splice(0)) this.onSettled?.(result);
     return true;
   }
   /** Ends the dice's fade: the world is empty. */
   clear(): void { this.live.clear(); }
-  frame(): TrayFrame { return { dice: [] }; }
+  frame(): TrayFrame { return { dice: this.dice.map(die => ({ ...die })) }; }
   dispose(): void { this.disposed = true; }
 }
 
@@ -344,5 +350,110 @@ describe('TrayController after a reconnect', () => {
     f.tray.rollArrived('soon');
     f.scheduler.runFrames();
     expect(f.scheduler.pending).toEqual({ frames: 0, intervals: 0 });
+  });
+});
+
+const die = (key: string, x = 1.23456): FrameDie => ({ key, sides: 6, design, hidden: false, position: [x, 2, -3.00049],
+  rotation: [0.123456, 0, 0, 0.99], opacity: 1 });
+const streamed = (sent: Array<Record<string, unknown>>) => sent.filter(m => m.type === 'diceFrames')
+  .map(m => m.frames as Array<{ t: number; d: unknown[][]; i: unknown[][] }>);
+
+/** A streaming tray with one die in the air whose sim stepped to tick 100. */
+async function streaming() {
+  const f = fixture({ show3d: false });
+  f.tray.connected(true);
+  await settle();
+  f.tray.setStream(true);
+  f.tray.addThrow(aThrow('t1'));
+  f.sim.dice = [die('t1:0')];
+  f.setNow(100 * TICK_MS + 1);
+  f.scheduler.runIntervals();
+  return f;
+}
+
+describe('TrayController streaming to the DM app', () => {
+  it('samples nothing while streaming is off', async () => {
+    const f = fixture({ show3d: false });
+    f.tray.connected(true);
+    await settle();
+    f.tray.addThrow(aThrow('t1'));
+    f.sim.dice = [die('t1:0')];
+    const frame = vi.spyOn(f.sim, 'frame');
+    f.setNow(100 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    f.setNow(140 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    expect(f.sim.advanced.map(a => a[0])).toEqual([100, 140]);
+    expect(frame).not.toHaveBeenCalled();
+    expect(streamed(f.sent)).toEqual([]);
+  });
+
+  it('samples every fourth tick when one step catches up many ticks, and the sounds still get every impact', async () => {
+    const f = await streaming();
+    f.scheduler.setHidden(true);
+    f.sim.onAdvance = tick => f.sim.impacts.push({ tick: tick - 1, kind: 'wall', sides: 6, finish: 'gloss', strength: 0.51234, x: -0.25 });
+    f.setNow(130 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    expect(f.sim.advanced.map(a => a[0])).toEqual([100, 104, 108, 112, 116, 120, 124, 128, 130]);
+    const batches = streamed(f.sent);
+    expect(batches).toHaveLength(1);
+    expect(batches[0].map(frame => frame.t)).toEqual([104, 108, 112, 116, 120, 124, 128]);
+    expect(batches[0][0]).toEqual({ t: 104, d: [['t1:0', 1.235, 2, -3, 0.1235, 0, 0, 0.99, 1]], i: [['wall', 0.512, 6, 'gloss', -0.25]] });
+    expect(f.sounds.play).toHaveBeenLastCalledWith(expect.any(Array), 130);
+    expect(f.sounds.play.mock.lastCall![0]).toHaveLength(8);
+    // The impact heard on the way to tick 130 goes with the next frame.
+    f.setNow(132 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    expect(streamed(f.sent)[1]).toEqual([expect.objectContaining({ t: 132, i: [expect.anything(), expect.anything()] })]);
+  });
+
+  it('sends batches of about 100 ms on a visible page, and at most 15 frames per message', async () => {
+    const f = await streaming();
+    f.setNow(108 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    expect(streamed(f.sent)).toEqual([]);
+    f.setNow(116 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    expect(streamed(f.sent).map(batch => batch.map(frame => frame.t))).toEqual([[104, 108, 112, 116]]);
+    f.setNow(200 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    const sizes = streamed(f.sent).map(batch => batch.length);
+    expect(sizes).toEqual([4, STREAM_MAX_FRAMES, 6]);
+  });
+
+  it('sends one empty frame once the tray emptied, then stops', async () => {
+    const f = await streaming();
+    f.setNow(110 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    f.sim.dice = [];
+    f.sim.clear();
+    f.tray.rollArrived('t1');
+    f.setNow(114 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    const frames = streamed(f.sent).flat();
+    expect(frames.map(frame => [frame.t, frame.d.length])).toEqual([[104, 1], [108, 1], [112, 0]]);
+    expect(f.scheduler.pending).toEqual({ frames: 0, intervals: 0 });
+    f.tray.addThrow(aThrow('t2'));
+    f.setNow(120 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    expect(streamed(f.sent).flat()).toHaveLength(3);
+  });
+
+  it('stops when the host says so, and after a reconnect until the host picks this page again', async () => {
+    const f = await streaming();
+    f.tray.setStream(false);
+    f.setNow(140 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    expect(streamed(f.sent)).toEqual([]);
+    f.tray.setStream(true);
+    f.tray.connected(true);
+    await settle();
+    f.tray.addThrow(aThrow('t2'));
+    f.sim.dice = [die('t2:0')];
+    f.setNow(150 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    f.setNow(200 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    expect(streamed(f.sent)).toEqual([]);
   });
 });

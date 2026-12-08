@@ -193,6 +193,11 @@ public sealed interface ServerMessage {
         public String type() { return "diceTable"; }
     }
 
+    /** The host picked this page to stream its tray to the DM app ({@code diceFrames}), or stopped it. */
+    record DiceStream(boolean on) implements ServerMessage {
+        public String type() { return "diceStream"; }
+    }
+
     /** The faces of the dice a page asked for ({@code throwRequest}), in the order it asked. */
     record ThrowResult(String requestId, List<Integer> values) implements ServerMessage {
         public String type() { return "throwResult"; }
