@@ -4,13 +4,15 @@
 import { el, setDisabledReason } from '../core/dom';
 import { currentSession } from '../core/session';
 import { sharedText } from './text-catalog';
-import { actionPreview } from '../chat';
+import { actionPreview, isAdversaryDamage } from '../chat';
+import { icon } from '../icons';
 import { applyDeathRecovery, claimRollReward } from '../api';
 import { useSheetAction, type SheetSave } from './persist';
 import { openDeathRecovery } from './death-view';
 import { undyingTexts } from './death';
 import type { ChatMessage, RollMessage, RollSource } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
+import type { DamageType } from './damage';
 import { rollSourceFor } from './roll-source';
 import { actionButtonText, type RollActionSection, type RollContext } from './engine';
 import type { RollRequest, SheetBus, ChatRollAction } from './sheet/sheet-bus';
@@ -37,6 +39,11 @@ export interface RollButtonHost {
   toast(message: string): void;
   playerId?: string;
   sessionId?: () => string;
+  /**
+   * Opens the incoming-damage dialog of the player's active character with `damage` of `type` filled in (a GM's adversary
+   * damage roll); returns a message to show when it could not be opened.
+   */
+  takeDamage?(damage: number, type: DamageType): Promise<string | undefined>;
 }
 
 /**
@@ -216,6 +223,24 @@ function hostOption(sheet: RollButtonSheet, actorId: string, m: ChatMessage | Ro
       return { claimed: true };
     },
   };
+}
+
+/**
+ * A GM's adversary damage roll: every player gets "Take damage", which opens their active character's incoming-damage dialog
+ * with the total and damage type filled in. Armor, mitigation and Apply stay the player's choice.
+ */
+function takeDamageButtons(m: RollMessage, host: RollButtonHost): HTMLElement | null {
+  const takeDamage = host.takeDamage;
+  if (!takeDamage || !host.playerId) return null;
+  const box = el('div', { class: 'roll-actions' });
+  const button = el('button', { class: 'small primary take-damage', type: 'button', title: sharedText('rollButtons.takeDamage.title', { damage: m.total }) },
+    icon('shield'), sharedText('rollButtons.takeDamage.button'));
+  button.addEventListener('click', () => {
+    void takeDamage(m.total, m.damageType === 'magic' ? 'magic' : 'physical')
+      .then(problem => { if (problem) host.toast(problem); }, (e: Error) => host.toast(e.message));
+  });
+  box.append(button);
+  return box;
 }
 
 function chatDamageButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
@@ -442,6 +467,7 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
     return children.length === 1 ? children[0] : children.length ? el('div', {}, ...children) : null;
   }
   if (m.deathMove) return deathButtons(m, host);
+  if (isAdversaryDamage(m)) return takeDamageButtons(m, host);
   const actorId = m.actorId;
   const ctx = rollContext(m);
   if (!(ctx || actorId || host.actorIds?.().length)) return null;

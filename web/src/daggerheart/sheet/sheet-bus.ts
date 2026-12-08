@@ -3,6 +3,7 @@
 // automation hooks. This module holds types and the bus only, so that the chat and API code can use them without
 // importing the sheet view.
 import type { AdvantageDie, TraitName } from '../data';
+import type { DamageType } from '../damage';
 import type { ChatMessage, RollContribution, RollMessage, RollSource, ServerMessage, SpellDamageSpec } from '../../protocol';
 import type { RollRewardBonus, RollRuleView } from '../automation/surfaces';
 import type { SheetRollInput } from '../sheet-roll-event';
@@ -112,8 +113,8 @@ export class SheetBus {
    * `groupLead:<id>` and one entry per judged supporter); it cannot be switched to a reaction roll.
    */
   actionRoll?: (label: string, trait: TraitName, tags: string[], contributions: RollContribution[]) => boolean;
-  /** Opens incoming-damage mitigation without requiring a visible sheet. */
-  takeDamage?: () => boolean;
+  /** Opens incoming-damage mitigation without requiring a visible sheet, with `initial` damage filled in when given. */
+  takeDamage?: (initial?: { damage: number; type: DamageType }) => boolean;
   private listeners: Array<(save?: boolean) => void> = [];
   /** Recently sent rolls by ref with their original identity details. */
   readonly sent = new Map<string, SentSheetRoll>();

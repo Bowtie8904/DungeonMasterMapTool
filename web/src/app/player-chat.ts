@@ -263,6 +263,12 @@ export class PlayerChat {
       send: (roll) => conn.send({ type: 'roll', ...roll }),
       log: (text, rollSource) => { conn.send({ type: 'chat', text, rollSource, whisper: false }); },
       toast: (message) => this.host.toast(message),
+      takeDamage: async (damage, type) => {
+        const actor = actors.active();
+        if (!actor) return sharedText('rollButtons.takeDamage.noCharacter');
+        const handle = await sheets.ensureSheet(actor);
+        return handle.bus.takeDamage?.({ damage, type }) ? undefined : sharedText('rollButtons.takeDamage.notReady');
+      },
     });
   }
 }

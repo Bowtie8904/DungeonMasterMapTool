@@ -66,6 +66,11 @@ final class DiceService extends SessionService {
      * @return an error message, or {@code null} when the roll was made
      */
     String dmRoll(String expression, String toPlayerId, boolean secret) {
+        return dmRoll(expression, toPlayerId, secret, null);
+    }
+
+    /** {@link #dmRoll(String, String, boolean)} for an adversary statblock's damage roll ({@code damage} may be null). */
+    String dmRoll(String expression, String toPlayerId, boolean secret, AdversaryDamageRoll damage) {
         DiceRoller.Result result;
         try {
             result = DiceRoller.roll(expression, config.maxDice(), diceRandom);
@@ -81,15 +86,15 @@ final class DiceService extends SessionService {
             // Thrown on the tray: posted once a browser reported the faces (the host rolls them after the timeout).
             String throwId = DiceThrowService.newThrowId();
             diceThrows().startDmThrow(throwId, plan, to, secret,
-                    faces -> postDmRoll(thrownDmDice(expression, plan, faces), to, secret, throwId));
+                    faces -> postDmRoll(thrownDmDice(expression, plan, faces), to, secret, throwId, damage));
             return null;
         }
-        postDmRoll(result, to, secret, null);
+        postDmRoll(result, to, secret, null, damage);
         return null;
     }
 
     /** Posts a DM roll; {@code throwId} names the physical throw it came from (null: rolled instantly). */
-    private void postDmRoll(DiceRoller.Result result, String to, boolean secret, String throwId) {
+    private void postDmRoll(DiceRoller.Result result, String to, boolean secret, String throwId, AdversaryDamageRoll damage) {
         long id;
         synchronized (lock) {
             id = ++chat().chatId;
@@ -103,7 +108,26 @@ final class DiceService extends SessionService {
                         result.expression(), result.rolls(), result.total(), null);
         ObjectNode out = messageTree(roll);
         if (throwId != null) out.put("throwId", throwId);
+        // A secret roll stays a plain masked roll: its title and statblock text would tell players what it was.
+        if (damage != null && !secret) addAdversaryDamage(out, damage);
         chat().deliver(out, to);
+    }
+
+    /** The card fields of an adversary damage roll (web: `RollMessage` label, source "damage", damageType, rollSource). */
+    static void addAdversaryDamage(ObjectNode out, AdversaryDamageRoll damage) {
+        String adversary = damage.adversary() == null ? "" : damage.adversary().strip();
+        String attack = damage.attack() == null ? "" : damage.attack().strip();
+        String label = adversary.isEmpty() ? attack : attack.isEmpty() ? adversary
+                : TextCatalog.sharedText("chat.adversaryDamage.label", Map.of("adversary", adversary, "attack", attack));
+        if (!label.isEmpty()) out.put("label", label);
+        out.put("source", "damage");
+        if ("physical".equals(damage.damageType()) || "magic".equals(damage.damageType())) out.put("damageType", damage.damageType());
+        if (!adversary.isEmpty()) {
+            ObjectNode source = out.putObject("rollSource");
+            source.put("name", adversary);
+            source.put("text", damage.sourceText() == null ? "" : damage.sourceText());
+            source.put("source", TextCatalog.sharedText("chat.adversaryDamage.source"));
+        }
     }
 
     /** Keeps only the dice terms of an expression, so a secret roll does not leak its modifiers. */

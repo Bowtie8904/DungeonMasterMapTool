@@ -8,7 +8,7 @@ import { StatSource, derivedStats, statBreakdown, withDerivedValues, traitTotal 
 import { setManualStat } from '../engine';
 import { companionHopeTraining } from '../companion';
 import { hpHealingFloor } from '../death';
-import { iconButton } from '../../icons';
+import { icon, iconButton } from '../../icons';
 import type { SheetCtx } from './context';
 import { pips, vital } from './widgets';
 import { numberEdit, slotEditor } from './edit-controls';
@@ -125,9 +125,9 @@ export function vitals(ctx: SheetCtx): HTMLElement {
     return v;
   };
   const thresholds = vital(sharedText('sheet.vitals.thresholds'), el('div', { class: 'thresholds' }, thr(`< ${th.major}`, sharedText('sheet.vitals.minor')), sep(), thr(String(th.major), sharedText('sheet.vitals.major')), sep(), thr(String(th.severe), sharedText('sheet.vitals.severe'))), 'v-th');
-  const damageButton = iconButton('shield', sharedText('sheet.vitals.takeDamage'), () => ctx.dialogs.damage());
-  damageButton.classList.add('dh-dmg-btn');
-  damageButton.addEventListener('click', (e) => e.stopPropagation());
+  const damageButton = el('button', { type: 'button', class: 'dh-dmg-btn', title: sharedText('sheet.vitals.takeDamage') },
+    icon('shield'), sharedText('sheet.vitals.takeDamageLink'));
+  damageButton.addEventListener('click', (e) => { e.stopPropagation(); ctx.dialogs.damage(); });
   thresholds.querySelector('.lbl')?.append(damageButton);
   return el(
     'section', { class: 'vitals' },

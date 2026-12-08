@@ -108,9 +108,9 @@ function blockReadOnlyInput(root: HTMLElement, opts: SheetViewOptions): void {
 /** The bus hooks that are not rolls: damage from a minimised sheet, the chat's follow-ups, claims and rerolls, and refreshes. */
 function connectBus(ctx: SheetCtx, bus: NonNullable<SheetViewOptions['bus']>): void {
   const { c, v2 } = ctx;
-  bus.takeDamage = () => {
+  bus.takeDamage = (initial) => {
     if (ctx.readOnly() || !sheetReady(c)) return false;
-    ctx.dialogs.damage(document.body);
+    ctx.dialogs.damage(document.body, initial);
     return true;
   };
   let renderPending = false;

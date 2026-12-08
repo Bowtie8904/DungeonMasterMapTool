@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** Posted rolls and damage: dice, sources and breakdowns, roll rewards and their claims. */
 class OnlineServerRollsTest extends OnlineServerTestBase {
@@ -888,6 +889,36 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         JsonNode open = inbox.next("roll");
         assertFalse(open.path("secret").asBoolean());
         assertTrue(open.path("total").asInt() >= 1);
+    }
+
+    @Test
+    void adversaryDamageRollsCarryTheirCardUnlessSecret() throws Exception {
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        connect(cookie, inbox);
+        inbox.next("hello");
+        AdversaryDamageRoll club = new AdversaryDamageRoll("Ogre", "Club", "physical", "Club: 2d10+4 phy");
+        assertNull(server.dmRoll("2d10+4", null, false, club));
+        JsonNode open = inbox.next("roll");
+        assertEquals("damage", open.path("source").asText());
+        assertEquals("physical", open.path("damageType").asText());
+        assertTrue(open.path("label").asText().contains("Ogre") && open.path("label").asText().contains("Club"));
+        assertEquals("Ogre", open.path("rollSource").path("name").asText());
+        assertEquals("Club: 2d10+4 phy", open.path("rollSource").path("text").asText());
+
+        assertNull(server.dmRoll("2d10+4", null, true, club));
+        JsonNode secret = inbox.next("roll");
+        assertTrue(secret.path("secret").asBoolean());
+        assertFalse(secret.has("source") || secret.has("label") || secret.has("damageType") || secret.has("rollSource"));
+    }
+
+    @Test
+    void adversaryDamageTypeComesFromTheStatblockText() {
+        assertEquals("physical", AdversaryDamageRoll.damageTypeOf("2d10+4 phy"));
+        assertEquals("magic", AdversaryDamageRoll.damageTypeOf("2d6+3 magic damage"));
+        assertEquals("physical", AdversaryDamageRoll.damageTypeOf("1d8 direct Physical damage"));
+        assertNull(AdversaryDamageRoll.damageTypeOf("1d10+2"));
+        assertNull(AdversaryDamageRoll.damageTypeOf("1d6 physique"));
     }
 
     @Test
