@@ -6,7 +6,7 @@ import { el } from '../../core/dom';
 import type { RollMessage } from '../../protocol';
 import { sheetSources } from '../automation/dispatch';
 import { unavailableCommit, type DamagePending } from '../automation/interactions';
-import { CANCELLED, runRule, type ChatRollRequest, type Interactions, type Operation, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
+import { CANCELLED, cryptoDice, replayDice, runRule, type ChatRollRequest, type RolledDice, type Interactions, type Operation, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
 import { commitRun, isPostedRollChange, needsCommit, postedRollChange, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, rollRewardBonus, type RollRewardBonus, type RollRuleView, type SurfaceLabels, type SheetCommit, type CommitRequest, type CommitRun } from '../automation/surfaces';
 import { type Rule, type Step } from '../../automation/schema';
 import { isInsteadRewardRule } from '../../automation/validate';
@@ -291,15 +291,17 @@ export async function automaticRollTriggers(c: CharacterSheet, opts: AutomationS
     // for the changed roll comes after the roll is in chat.
     const done = new Set<string>();
     const taken = new Set<string>();
-    const first = await automaticPass(c, opts, posted, problems, done, taken, 'changes');
+    // The dice each rule's run threw, so a rule the first pass ran and left out replays them in the second pass.
+    const dice = new Map<string, RolledDice[]>();
+    const first = await automaticPass(c, opts, posted, problems, done, taken, dice, 'changes');
     if (!first.committed) {
-      if (!first.ran) await automaticPass(c, opts, posted, problems, done, taken, 'all');
+      if (!first.ran) await automaticPass(c, opts, posted, problems, done, taken, dice, 'all');
       return;
     }
     const updated = first.updated ? await first.updated : undefined;
     const next = updated ? rebuild?.(updated) ?? postedRoll(c, updated) : undefined;
     // Without a roll update (no host connection to report it), the remaining rules read the roll as it was posted.
-    await automaticPass(c, opts, next ?? posted, problems, done, taken, 'all');
+    await automaticPass(c, opts, next ?? posted, problems, done, taken, dice, 'all');
   } catch (error) {
     problems.push(sharedText('v2sheet.unavailable.rollTriggers', { problem: (error as Error).message }));
   } finally {
@@ -313,7 +315,7 @@ export async function automaticRollTriggers(c: CharacterSheet, opts: AutomationS
  * host's next update of it (armed before the commit), when the sheet can observe it.
  */
 async function automaticPass(c: CharacterSheet, opts: AutomationSheetOptions, posted: PostedRoll, problems: string[], done: Set<string>,
-  taken: Set<string>, mode: 'changes' | 'all'): Promise<{ ran: boolean; committed: boolean; updated?: Promise<RollMessage | undefined> }> {
+  taken: Set<string>, dice: Map<string, RolledDice[]>, mode: 'changes' | 'all'): Promise<{ ran: boolean; committed: boolean; updated?: Promise<RollMessage | undefined> }> {
   {
     const views = (await triggerViews(c, opts, posted)).filter(view => view.activation === 'automatic' && !done.has(claimKey(posted, view)));
     if (!views.length) return { ran: false, committed: false };
@@ -332,6 +334,11 @@ async function automaticPass(c: CharacterSheet, opts: AutomationSheetOptions, po
       const labels = sourceLabels(c, source);
       const ctx = runtimeContext(c, opts, sources, interactionsFor(opts, view.text, ruleRollTitle(source, rule, labels), automationRollSource(c, source)));
       if (state) ctx.state = state;
+      const ruleKey = `${source.key}
+${rule.id}`;
+      const record = dice.get(ruleKey) ?? [];
+      dice.set(ruleKey, record);
+      ctx.rollDice = replayDice(record, ctx.rollDice ?? cryptoDice);
       const result = await runRule(ctx, source, rule.id, event);
       // The first pass keeps only runs that change the posted roll; every other rule waits for the changed roll.
       // Every change of the posted roll goes in this first batch (one batch per roll reference).

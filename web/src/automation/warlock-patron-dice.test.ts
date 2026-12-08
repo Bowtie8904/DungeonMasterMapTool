@@ -12,7 +12,7 @@ import { syncResources } from '../daggerheart/engine';
 import { buildBatch } from '../daggerheart/automation/batch';
 import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
-import { runRule, type RuntimeSource } from './runtime';
+import { runRule, type RuntimeSource, dieByDie } from './runtime';
 import type { Automation } from './schema';
 import { actionReport, rollTriggerViews, ruleBlocker } from '../daggerheart/automation/surfaces';
 import { testEntry } from '../test-support/test-catalogs';
@@ -64,7 +64,7 @@ function source(c: CharacterSheet, name: string): RuntimeSource {
 async function run(c: CharacterSheet, name: string, ruleId: string, amount: number, faces: number[], roll?: ReturnType<typeof rollEventData>) {
   const queue = [...faces];
   const sources = sheetSources(c).sources;
-  const ctx = { ...sheetContext(c, { sources }), rollDie: () => queue.shift() ?? 1, interactions: { requestAmount: () => amount } };
+  const ctx = { ...sheetContext(c, { sources }), rollDice: dieByDie(() => queue.shift() ?? 1), interactions: { requestAmount: () => amount } };
   const src = source(c, name);
   const before = structuredClone(ctx.state);
   const result = await runRule(ctx, src, ruleId, roll && { roll });

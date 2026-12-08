@@ -7,7 +7,7 @@ import { testRulesData } from '../test-support/test-catalogs';
 import { loadCatalog } from '../automation/catalog';
 import { sheetContext, sheetSources } from './automation/dispatch';
 import { rollEventContext, rollEventData } from '../automation/roll-event';
-import { runRule, type RuntimeContext } from '../automation/runtime';
+import { runRule, type RuntimeContext, dieByDie } from '../automation/runtime';
 import { CatalogValidationError } from '../automation/diagnostics';
 import { readAutomationState } from './automation-state';
 import { martialStances, setKnownStances, stanceProblems } from './brawler';
@@ -265,7 +265,7 @@ describe('a stance roll trigger gaining a resource (Invigorating)', () => {
     c.resources = { focus };
     if (stance) c.effects.push({ id: 'stance', name: 'Lucky', kind: 'buff', until: 'scene', stance: true } as never);
     const { sources } = sheetSources(c);
-    const ctx: RuntimeContext = { ...sheetContext(c, { sources }), rollDie: () => face };
+    const ctx: RuntimeContext = { ...sheetContext(c, { sources }), rollDice: dieByDie(() => face) };
     const event = { roll: rollEventData(rollEventContext({ kind: 'action', tags: ['attack', 'action'] }), { total: 12 }) };
     const source = sources.find(item => item.name === stanceSource(c).name)!;
     const rule = source.automation.rules.find(item => item.id === 'trigger-lucky')!;

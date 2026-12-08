@@ -251,8 +251,14 @@ function chatFollowUpButtons(m: ChatMessage, host: RollButtonHost): HTMLElement 
     if (!followUp) return;
     const button = el('button', { type: 'button', class: 'small primary' }, followUp.text);
     setDisabledReason(button, followUp.blocker);
+    // One run at a time: its dice may still be rolling.
+    let running = false;
     button.addEventListener('click', () => {
-      void followUp.run().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message));
+      if (running) return;
+      running = true;
+      button.disabled = true;
+      void followUp.run().then(message => { if (message) host.toast(message); }, (e: Error) => host.toast(e.message))
+        .finally(() => { running = false; button.disabled = !!followUp.blocker; });
     });
     box.append(actionPreview(button, followUp.rollSource));
     box.hidden = false;

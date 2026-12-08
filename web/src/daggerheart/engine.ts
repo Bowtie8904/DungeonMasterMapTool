@@ -786,6 +786,27 @@ export function payExperience(c: CharacterSheet, replacements: readonly Experien
   else c.hope.on--;
 }
 
+/** The dice an Experience refund roll throws for its dice text ("1d6", "2d4+1"): one entry per die, its sides. */
+export function experienceRefundSides(dice: string): number[] {
+  return [...dice.toLowerCase().replace(/\s/g, '').matchAll(/(\d*)d(\d+)/g)]
+    .flatMap(m => Array.from({ length: m[1] ? Number(m[1]) : 1 }, () => Number(m[2])));
+}
+
+/** Totals refund dice texts from faces thrown before (`experienceRefundSides`, in order); local dice once they run out. */
+export function thrownRefundRoll(faces: readonly number[]): DiceRoll {
+  let next = 0;
+  return expression => {
+    let total = 0;
+    for (const m of expression.toLowerCase().replace(/\s/g, '').matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))/g)) {
+      const sign = m[1] === '-' ? -1 : 1;
+      if (m[3]) for (let i = 0; i < (m[2] ? Number(m[2]) : 1); i++)
+        total += sign * (faces[next++] ?? rollLocal(`d${m[3]}`));
+      else total += sign * Number(m[4]);
+    }
+    return total;
+  };
+}
+
 export function experienceRefundResult(name: string, rule: { dice: string; min: number },
   roll: DiceRoll = rollLocal, additional: readonly ExperienceCost[] = []):
   { refunded: boolean; contribution: RollContribution } {

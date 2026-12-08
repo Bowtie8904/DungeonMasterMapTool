@@ -12,7 +12,7 @@ import { restChoices, restTargetQuestion } from './rest-rules';
 import { syncAutomationState } from './automation-state';
 import { catalogFiles, dice, lookup, nameOf, optionsFor, picksFor, restAllyContext, ruleLabel, ruleLine, sheet, state, trackChange, uses } from '../test-support/rest';
 import { linkedActorSnapshot, sheetContext, sheetSources } from './automation/dispatch';
-import { runRule } from '../automation/runtime';
+import { runRule, dieByDie } from '../automation/runtime';
 import type { ActorSnapshot } from '../automation/evaluate';
 import type { LinkedActor } from '../protocol';
 import { emptyCharacter, type CharacterSheet } from './data';
@@ -247,7 +247,7 @@ describe('a rest report reroll', () => {
     const reroll = sources.find(item => item.name === nameOf(REROLL))!;
     const event = { rest: { kind: 'short', die: { index: 1, expression: '1d4+2', value: 4 } } };
     for (const [face, kept] of [[1, 4], [4, 6]]) {
-      const ctx = { ...sheetContext(c, { sources }), rollDie: () => face };
+      const ctx = { ...sheetContext(c, { sources }), rollDice: dieByDie(() => face) };
       const result = await runRule(ctx, reroll, 'rest-reroll', event);
       const ops = (result as { operations: Array<Record<string, unknown>> }).operations;
       expect(ops).toEqual([{ type: 'use', source: reroll.key, counter: 'source', used: 1, max: 1 },

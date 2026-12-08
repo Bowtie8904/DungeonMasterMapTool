@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { testEntry } from '../test-support/test-catalogs';
 import { sheetContext, sheetSources } from './automation/dispatch';
-import { runRule, type Operation } from '../automation/runtime';
+import { runRule, type Operation, dieByDie } from '../automation/runtime';
 import type { CommitRequest } from './automation/surfaces';
 import { ruleBlocker } from './automation/surfaces';
 import { FakeElement, installFakeDom, settle } from '../test-support/fake-dom';
@@ -106,7 +106,7 @@ async function rollV2(c: CharacterSheet, faces: number[]): Promise<{ lines: stri
   const sources = sheetSources(c).sources;
   const source = sources.find(item => item.name === PRAYER)!;
   let i = 0;
-  const result = await runRule({ ...sheetContext(c, { sources }), rollDie: () => faces[i++] }, source, 'action-roll');
+  const result = await runRule({ ...sheetContext(c, { sources }), rollDice: dieByDie(() => faces[i++]) }, source, 'action-roll');
   expect(result.status, JSON.stringify(result)).toBe('completed');
   if (result.status !== 'completed') throw new Error('not completed');
   applyOperations(c, result.operations);

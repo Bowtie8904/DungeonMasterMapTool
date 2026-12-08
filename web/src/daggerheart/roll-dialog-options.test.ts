@@ -13,6 +13,7 @@ import { emptyCharacter, type CharacterSheet } from './data';
 import { rollCostBlocker } from './engine';
 import { renderSheetView, SheetBus, type RollRequest } from './view';
 import { sharedPlural, sharedText } from './text-catalog';
+import { localFaces, setRollFaces } from '../dice3d/physical-roll';
 
 type Feature = { name: string; text: string; automation: Automation };
 const entry = (category: string, id: string): Feature => testEntry<Feature>(category, id);
@@ -49,7 +50,14 @@ async function traitDialog(body: FakeElement, root: FakeElement, trait: string):
 const optionRow = (dialog: FakeElement, text: string) =>
   dialog.querySelectorAll('div.dh-roll-option-row').find(row => row.text().includes(text))!;
 
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); setRollFaces(sides => Promise.resolve(localFaces(sides))); });
+
+/** The page's physical dice, answering every throw with `face(sides)` per die; returns the throws asked for. */
+function throwDice(face: (sides: number) => number): number[][] {
+  const throws: number[][] = [];
+  setRollFaces(async sides => { throws.push([...sides]); return sides.map(face); });
+  return throws;
+}
 
 describe('Experience cost replacement and refund', () => {
   const SWAP = 'test-experience-swap-card';
@@ -63,7 +71,7 @@ describe('Experience cost replacement and refund', () => {
     const swap = feature(SWAP);
     const cost = swap.automation.rules[0].steps.find(step => step.type === 'experienceCost') as Extract<Step, { type: 'experienceCost' }>;
     const refundStep = feature(REFUND).automation.rules[0].steps[0] as Extract<Step, { type: 'experienceRefund' }>;
-    for (const [random, refunded] of [[0.9, true], [0, false]] as const) {
+    for (const refunded of [true, false]) {
       const { body } = installFakeDom();
       const c = hero(wizard);
       const ui = render(c);
@@ -77,11 +85,13 @@ describe('Experience cost replacement and refund', () => {
       await dialog.querySelector('button.dh-exp-add')!.click();
       await dialog.querySelector('.popup-menu')!.buttons().find(item => item.text().includes('Trail'))!.click();
       await settle();
-      vi.spyOn(Math, 'random').mockReturnValue(random);
+      // The refund die is thrown physically before the roll is sent: highest faces refund, ones do not.
+      const throws = throwDice(sides => refunded ? sides : 1);
       await dialog.buttons(ROLL())[0].click();
       await settle();
-      vi.restoreAllMocks();
       expect(ui.rolls).toHaveLength(1);
+      expect(throws).toEqual([[...refundStep.diceText.matchAll(/(\d*)d(\d+)/gi)].flatMap(m =>
+        Array.from({ length: Number(m[1] || 1) }, () => Number(m[2])))]);
       const refund = ui.rolls[0].contributions!.find(part => part.notes?.some(note => note.label === sharedText('roll.note.experienceCost')))!;
       expect(refund.label).toMatch(new RegExp(`^${feature(REFUND).name}: ${refundStep.diceText} = [1-6]$`));
       expect(refund.notes).toEqual([{ label: sharedText('roll.note.experienceCost'),
@@ -160,6 +170,7 @@ describe('options that run after the send', () => {
       const c = hero(sheet => { sheet.features = [{ source: 'Class', name: 'Omens', text: '', automation: omen }] as CharacterSheet['features']; });
       const ui = render(c);
       ui.commit.mockResolvedValueOnce(false);
+      const throws = throwDice(() => 2);
       const dialog = await traitDialog(body, ui.root, 'Agility');
       await optionRow(dialog, 'Omen').querySelector('input[type="checkbox"]')!.toggle(true);
       await settle();
@@ -173,9 +184,10 @@ describe('options that run after the send', () => {
       await settle();
       expect(ui.commit).toHaveBeenCalledTimes(retry ? 2 : 1);
       expect(ui.rolls).toHaveLength(1);
-      // A retry replays the table result the first attempt drew.
+      // A retry replays the table result the first attempt drew, without throwing the table die again.
       if (retry) expect(ui.commit.mock.calls[1][0].runs[0].result.operations)
         .toEqual(ui.commit.mock.calls[0][0].runs[0].result.operations);
+      expect(throws).toEqual([[2]]);
     }
   });
 });

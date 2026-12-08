@@ -7,7 +7,7 @@ import type { RollContribution } from '../../protocol';
 import { sheetSources } from '../automation/dispatch';
 import type { JsonValue } from '../../automation/evaluate';
 import { unavailableCommit } from '../automation/interactions';
-import { collectPassive, cryptoDie, poolDeclarations, resolvePool, runRule, type Interactions, type NestedRuns, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
+import { collectPassive, cryptoDice, poolDeclarations, replayDice, type RolledDice, resolvePool, runRule, type Interactions, type NestedRuns, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
 import { commitRun, emptyBeforeRollFold, foldBeforeRoll, needsCommit, passiveDamagePools, passiveDamageTypeChoice, rollModifierParts, rollModifierValues, outgoingDamageSettings, probe, resourceViews, ruleAppliedLabel, rollOptionViews, rollPreview, rollVotes, ruleCost, ruleRollTitle, type BeforeRollFold, type CostPart, type OutgoingDamageSetting, type RollRuleView, type RollVotes, type SurfaceLabels, type CommitRequest, type CommitRun } from '../automation/surfaces';
 import { type Rule, type Step } from '../../automation/schema';
 import { NESTED_OPTION_TABLE } from '../../automation/validate';
@@ -189,7 +189,7 @@ export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, 
    * while staging, so every re-stage in this dialog (a declined or failed commit, a retried send) replays the first faces and a
    * retry can never produce a different outcome.
    */
-  const stagedDice = new Map<string, Array<[number, number]>>();
+  const stagedDice = new Map<string, RolledDice[]>();
   let unavailable: string | undefined;
   let checking = false;
   const showUnavailable = (message: string) => {
@@ -373,18 +373,9 @@ export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, 
     const ctx = context(c, opts, sources, interactionsFor(opts, option.text, ruleRollTitle(source, rule, labels), automationRollSource(c, source)));
     ctx.rollSnapshot = rollSnapshot;
     const key = `${source.key}\n${rule.id}\n${part}`;
-    const faces = stagedDice.get(key) ?? [];
-    stagedDice.set(key, faces);
-    let rolled = 0;
-    ctx.rollDie = sides => {
-      const known = faces[rolled];
-      if (known?.[0] === sides) { rolled++; return known[1]; }
-      const face = cryptoDie(sides);
-      faces.length = rolled;
-      faces.push([sides, face]);
-      rolled++;
-      return face;
-    };
+    const record = stagedDice.get(key) ?? [];
+    stagedDice.set(key, record);
+    ctx.rollDice = replayDice(record, ctx.rollDice ?? cryptoDice);
     const choices = new Map(option.choices);
     // An option that runs after the send asks nothing beyond its inline answers: a prompt would reveal its table result first.
     const provider = part === 'suffix' || part === 'all' && runsAfterSend(rule) ? undefined : ctx.interactions;
