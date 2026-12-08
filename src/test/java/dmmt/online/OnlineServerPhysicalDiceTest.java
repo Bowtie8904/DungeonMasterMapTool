@@ -107,6 +107,52 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
         } finally { ws.abort(); }
     }
 
+    private static ObjectNode comboRoll() {
+        ObjectNode combo = roll("2d6").put("source", "damage");
+        combo.putObject("damageRules").put("comboDie", 6);
+        var parts = combo.putArray("contributions");
+        parts.addObject().put("label", "Weapon").put("expression", "2d6");
+        parts.addObject().put("label", "Combo Strike").put("expression", "0").put("combo", "Combo Dice");
+        return combo;
+    }
+
+    @Test
+    void comboDiceAreThrownInFollowUpThrowsBeforeTheCardIsPosted() throws Exception {
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        try {
+            inbox.next("hello");
+            ready(ws);
+            send(ws, comboRoll());
+            JsonNode first = inbox.next("diceThrow");
+            assertEquals(4, first.path("dice").size(), "the damage dice and the first two Combo Dice");
+            send(ws, result(first, 3, 4, 2, 5));
+            JsonNode second = inbox.next("diceThrow", node -> !first.path("throwId").asText().equals(node.path("throwId").asText()),
+                    "No follow-up throw");
+            assertEquals(playerId(), second.path("rollerId").asText());
+            assertEquals(1, second.path("dice").size());
+            settle(ws, inbox);
+            assertFalse(received(inbox, "roll"), "the card waits for the last throw");
+            send(ws, result(second, 1));
+            JsonNode rolled = inbox.next("roll");
+            assertEquals(second.path("throwId").asText(), rolled.path("throwId").asText());
+            assertEquals(15, rolled.path("total").asInt());
+            assertEquals(5, rolled.path("rolls").size());
+
+            // The table turned off while a follow-up rolls: the host rolls the rest, keeping the thrown faces.
+            send(ws, comboRoll());
+            JsonNode again = inbox.next("diceThrow", node -> !List.of(first.path("throwId").asText(), second.path("throwId").asText())
+                    .contains(node.path("throwId").asText()), "No throw");
+            send(ws, result(again, 6, 6, 1, 1));
+            inbox.next("diceThrow", node -> !List.of(first.path("throwId").asText(), second.path("throwId").asText(),
+                    again.path("throwId").asText()).contains(node.path("throwId").asText()), "No follow-up throw");
+            server.setPhysicalDice(false);
+            JsonNode hosted = inbox.next("roll", node -> !second.path("throwId").asText().equals(node.path("throwId").asText()), "No roll");
+            assertEquals(List.of(6, 6, 1, 1), List.of(hosted.path("rolls").get(0).asInt(), hosted.path("rolls").get(1).asInt(),
+                    hosted.path("rolls").get(2).asInt(), hosted.path("rolls").get(3).asInt()));
+        } finally { ws.abort(); }
+    }
+
     @Test
     void anotherPlayersReportSettlesTheThrowWhenTheRollerLeaves() throws Exception {
         Campaign.Player bob = Campaign.Player.builder().name("Bob").passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build();

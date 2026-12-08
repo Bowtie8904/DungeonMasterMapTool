@@ -20,7 +20,8 @@ import java.util.stream.StreamSupport;
  * Resolves the dice of a player's roll request: rolls its expression, splits the result into the breakdown entries of its
  * contributions with their notes, and applies the damage rules the request names (a doubling option, maximum ones, rerolls
  * below a threshold, a weapon's ones rules and exploding dice, Combo Dice and matching dice). Pure apart from the random
- * source; the caller holds the shared lock.
+ * source; the caller holds the shared lock. Before a rule decides from rolled faces which dice to roll next, it calls
+ * {@link PhysicalDice#readingFaces}, where a roll thrown in stages throws the dice rolled so far.
  */
 final class RollResolver {
     private static final ObjectMapper MAPPER = SessionService.MAPPER;
@@ -94,6 +95,7 @@ final class RollResolver {
         if (msg.has("contributions")) splitContributions(msg, dice);
         String matchingExpression = dice.result.expression();
         JsonNode weaponRules = msg.path("damageRules").path("weaponRules");
+        if (weaponRules.has("onesBonus") || weaponRules.has("explode")) PhysicalDice.readingFaces(random);
         int onesBonusDice = weaponRules.has("onesBonus") ? DiceRoller.countOnes(dice.result, maxDice) : 0;
         if (weaponRules.has("explode")) explode(weaponRules, dice);
         if (onesBonusDice > 0) addOnesBonus(weaponRules, onesBonusDice, dice);
@@ -163,6 +165,7 @@ final class RollResolver {
         if (msg.path("damageRules").has("rerollBelow")) {
             JsonNode threshold = msg.path("damageRules").path("rerollBelow");
             if (!threshold.isInt()) throw new IllegalArgumentException("Invalid reroll threshold.");
+            PhysicalDice.readingFaces(random);
             dice.result = DiceRoller.rerollBelow(dice.result, threshold.asInt(), maxDice, random);
         }
         JsonNode weaponRules = msg.path("damageRules").path("weaponRules");
