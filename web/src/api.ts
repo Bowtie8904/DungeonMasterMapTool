@@ -136,8 +136,13 @@ export function saveDiceDesigns(designs: DiceDesigns): Promise<DiceDesigns> {
     body: JSON.stringify({ diceDesigns: { hope: pickDesign(designs.hope), fear: pickDesign(designs.fear), other: pickDesign(designs.other) } }) });
 }
 
+/** The fields of a die design the host stores (anything else on the object is left out). */
+const DESIGN_FIELDS = ['body', 'ink', 'finish', 'edge', 'texture', 'pattern', 'strength', 'seed', 'font'] as const satisfies ReadonlyArray<keyof DieDesign>;
+
 function pickDesign(design: DieDesign): DieDesign {
-  return { body: design.body, ink: design.ink, finish: design.finish, ...design.edge && { edge: design.edge } };
+  const picked: Record<string, unknown> = {};
+  for (const field of DESIGN_FIELDS) if (design[field] !== undefined) picked[field] = design[field];
+  return picked as unknown as DieDesign;
 }
 
 export async function uploadArtwork(actorId: string, file: File): Promise<string> {

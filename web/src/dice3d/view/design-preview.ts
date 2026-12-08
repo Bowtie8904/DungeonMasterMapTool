@@ -20,7 +20,9 @@ export class DesignPreview {
   private readonly camera = new PerspectiveCamera(30, 1, 0.1, 50);
   private readonly light = new DirectionalLight(0xffffff, 1.4);
   private readonly kit = new DiceKit('high');
-  private readonly meshes: Array<{ mesh: Mesh; key: string; third: number }> = [];
+  /** Small textures for the die being edited while a control is dragged (64 px faces build many times faster). */
+  private readonly draftKit = new DiceKit('draft');
+  private readonly meshes: Array<{ mesh: Mesh; key: string; third: number; kit: DiceKit }> = [];
   private spacing = MIN_SPACING;
   private readonly observer: IntersectionObserver | null;
   private readonly still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -42,19 +44,27 @@ export class DesignPreview {
     if (!this.observer) this.visible = true;
   }
 
-  show(designs: DiceDesigns, slot: DieRole): void {
+  /**
+   * Shows the designs, the slot being edited a little larger. `draft`: a control is being dragged, so the edited die is
+   * drawn with small textures (call again without it when the change is committed).
+   */
+  show(designs: DiceDesigns, slot: DieRole, draft = false): void {
     if (this.disposed) return;
-    for (const { mesh, key } of this.meshes.splice(0)) { this.scene.remove(mesh); this.kit.release(key); }
+    const rotations = new Map(this.meshes.map(({ mesh, third }) => [third, mesh.rotation.clone()]));
+    for (const { mesh, key, kit } of this.meshes.splice(0)) { this.scene.remove(mesh); kit.release(key); }
     LINEUP.forEach((d, i) => {
       const design = designs[d.slot];
-      const mesh = new Mesh(this.kit.geometry(d.sides), this.kit.acquire(design, d.sides, false));
+      const kit = draft && d.slot === slot ? this.draftKit : this.kit;
+      const mesh = new Mesh(kit.geometry(d.sides), kit.acquire(design, d.sides, false));
       mesh.position.x = d.third * this.spacing;
-      mesh.rotation.set(Math.sin(i) * 0.5, i, 0);
+      const rotation = rotations.get(d.third);
+      if (rotation) mesh.rotation.copy(rotation); else mesh.rotation.set(Math.sin(i) * 0.5, i, 0);
       if (d.slot === slot) mesh.scale.setScalar(1.15);
       this.scene.add(mesh);
-      this.meshes.push({ mesh, key: this.kit.key(design, d.sides, false), third: d.third });
+      this.meshes.push({ mesh, key: kit.key(design, d.sides, false), third: d.third, kit });
     });
     this.kit.prune(4);
+    this.draftKit.prune(2);
     this.wake();
   }
 
@@ -65,6 +75,7 @@ export class DesignPreview {
     this.raf = 0;
     this.meshes.length = 0;
     this.kit.dispose();
+    this.draftKit.dispose();
     if (this.renderer) {
       this.scene.environment?.dispose();
       this.renderer.dispose();
