@@ -14,6 +14,9 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "summon"
+    },
     "steps": [
      {
       "type": "spend",
@@ -35,7 +38,7 @@
      }
     ],
     "texts": {
-     "button": "Summon familiar",
+     "button": "Familiar",
      "chatButton": "Summon familiar",
      "roll": "Summon familiar",
      "reportTitle": "{source} - Summon familiar"
@@ -46,6 +49,9 @@
     "label": "Summon flying familiar",
     "trigger": {
      "type": "action"
+    },
+    "presentation": {
+     "menu": "summon"
     },
     "steps": [
      {
@@ -68,7 +74,7 @@
      }
     ],
     "texts": {
-     "button": "Summon flying familiar",
+     "button": "Flying familiar",
      "chatButton": "Summon flying familiar",
      "roll": "Summon flying familiar",
      "reportTitle": "{source} - Summon flying familiar"
@@ -137,6 +143,14 @@
      "applied": "Natural Familiar"
     }
    }
-  ]
+  ],
+  "presentation": {
+   "actionMenus": [
+    {
+     "id": "summon",
+     "label": "Summon familiar"
+    }
+   ]
+  }
  }
 }

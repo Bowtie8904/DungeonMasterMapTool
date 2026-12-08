@@ -206,8 +206,8 @@ final class SourceDeclarations {
         }
     }
 
-    /** The presentation fields that name a declaration: the Spellcast counter and the editable state fields. */
-    static void presentationChecks(JsonNode automation, String path, Declarations declared) {
+    /** The presentation fields that name a declaration: the Spellcast counter, the editable state fields and the sheet button menus. */
+    static void presentationChecks(JsonNode automation, String path, Declarations declared, String singleRulePath) {
         // The counter the card's Spellcast roll spends is declared by the source.
         JsonNode spellcastCounter = automation.path("presentation").get("spellcastCounter");
         if (spellcastCounter != null && spellcastCounter.isTextual() && !declared.counters.contains(spellcastCounter.textValue()))
@@ -229,6 +229,28 @@ final class SourceDeclarations {
                 throw reject(path + "/presentation/stateFields/" + i + "/once", "state",
                         "State field \"" + state + "\" can only be set once when its state is optional");
             if (!fields.add(state)) throw reject(at, "duplicate", "Duplicate state field \"" + state + "\"");
+        }
+        // A sheet button menu has a unique id and at least one rule in it; a rule's menu is one of them.
+        Set<String> menus = new HashSet<>();
+        List<JsonNode> actionMenus = list(automation.path("presentation"), "actionMenus");
+        for (int i = 0; i < actionMenus.size(); i++) {
+            String id = text(actionMenus.get(i), "id");
+            if (!menus.add(id)) throw reject(path + "/presentation/actionMenus/" + i + "/id", "duplicate", "Duplicate action menu \"" + id + "\"");
+        }
+        Set<String> used = new HashSet<>();
+        List<JsonNode> rules = list(automation, "rules");
+        for (int i = 0; i < rules.size(); i++) {
+            JsonNode menu = rules.get(i).path("presentation").get("menu");
+            if (menu == null || !menu.isTextual()) continue;
+            String rulePath = singleRulePath != null ? singleRulePath : path + "/rules/" + i;
+            if (!menus.contains(menu.textValue()))
+                throw reject(rulePath + "/presentation/menu", "reference", "Undeclared action menu \"" + menu.textValue() + "\"");
+            used.add(menu.textValue());
+        }
+        for (int i = 0; i < actionMenus.size(); i++) {
+            String id = text(actionMenus.get(i), "id");
+            if (!used.contains(id))
+                throw reject(path + "/presentation/actionMenus/" + i, "reference", "Action menu \"" + id + "\" has no rule in it");
         }
     }
 }

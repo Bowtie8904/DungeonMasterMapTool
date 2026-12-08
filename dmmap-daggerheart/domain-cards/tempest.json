@@ -137,6 +137,10 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "cast",
+     "noReport": true
+    },
     "steps": [
      {
       "type": "requestRoll",
@@ -146,13 +150,10 @@
      }
     ],
     "texts": {
-     "button": "Blizzard: Spellcast roll",
+     "button": "Blizzard (Spellcast roll)",
      "chatButton": "Blizzard: Spellcast roll",
      "roll": "Blizzard: Spellcast roll",
      "reportTitle": "{source} - Blizzard: Spellcast roll"
-    },
-    "presentation": {
-     "noReport": true
     }
    },
    {
@@ -160,6 +161,10 @@
     "label": "Hurricane: Spellcast roll",
     "trigger": {
      "type": "action"
+    },
+    "presentation": {
+     "menu": "cast",
+     "noReport": true
     },
     "steps": [
      {
@@ -170,13 +175,10 @@
      }
     ],
     "texts": {
-     "button": "Hurricane: Spellcast roll",
+     "button": "Hurricane (Spellcast roll)",
      "chatButton": "Hurricane: Spellcast roll",
      "roll": "Hurricane: Spellcast roll",
      "reportTitle": "{source} - Hurricane: Spellcast roll"
-    },
-    "presentation": {
-     "noReport": true
     }
    },
    {
@@ -184,6 +186,10 @@
     "label": "Sandstorm: Spellcast roll",
     "trigger": {
      "type": "action"
+    },
+    "presentation": {
+     "menu": "cast",
+     "noReport": true
     },
     "steps": [
      {
@@ -194,13 +200,10 @@
      }
     ],
     "texts": {
-     "button": "Sandstorm: Spellcast roll",
+     "button": "Sandstorm (Spellcast roll)",
      "chatButton": "Sandstorm: Spellcast roll",
      "roll": "Sandstorm: Spellcast roll",
      "reportTitle": "{source} - Sandstorm: Spellcast roll"
-    },
-    "presentation": {
-     "noReport": true
     }
    },
    {
@@ -307,7 +310,13 @@
    }
   ],
   "presentation": {
-   "hideProseControls": true
+   "hideProseControls": true,
+   "actionMenus": [
+    {
+     "id": "cast",
+     "label": "Cast Tempest"
+    }
+   ]
   }
  },
  "cardType": "Spell",

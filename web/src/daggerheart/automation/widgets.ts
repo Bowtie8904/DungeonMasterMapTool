@@ -2,7 +2,8 @@
 // same structure, classes and wording as the other sheet controls, and never look at feature names or IDs.
 
 import { el, openDialog, setDisabledReason, type DialogOptions } from '../../core/dom';
-import { sectionButtonClass, type ActionView, type CounterView, type EffectCounterView, type EntityView, type ModeView, type ResourceView, type RollRuleView, type SourceView, type StateFieldView } from './surfaces';
+import { openMenu } from '../../core/menu';
+import { chatButtonClass, isActionMenu, sectionButtonClass, type ActionItem, type ActionMenuView, type ActionView, type CounterView, type EffectCounterView, type EntityView, type ModeView, type ResourceView, type RollRuleView, type SourceView, type StateFieldView } from './surfaces';
 import { summonProblem, type SummonRequest } from '../../automation/runtime';
 import { signed } from '../../core/util/format';
 import { literalText } from '../../automation/required-texts';
@@ -145,9 +146,12 @@ export function stateField(view: StateFieldView, edit: (view: StateFieldView, va
   return [el('label', { class: 'state-field' }, view.label, input), error];
 }
 
-/** Sheet action button. It keeps its text and is disabled with the blocker as tooltip, and while its run is in progress. */
+/**
+ * Sheet action button, styled by its rule's `presentation.sheetButton` (primary without it). It keeps its text and is disabled
+ * with the blocker as tooltip, and while its run is in progress.
+ */
 export function actionButton(view: ActionView, run: (view: ActionView) => Promise<void>): HTMLButtonElement {
-  const button = el('button', { type: 'button', class: 'small primary' }, view.text);
+  const button = el('button', { type: 'button', class: chatButtonClass(view.rule.presentation?.sheetButton, 'primary') }, view.text);
   setDisabledReason(button, view.blocker && (view.title || view.blocker));
   let busy = false;
   button.addEventListener('click', async () => {
@@ -161,6 +165,37 @@ export function actionButton(view: ActionView, run: (view: ActionView) => Promis
   });
   return button;
 }
+
+/**
+ * Sheet button menu: its label and a menu marker, styled by the menu's `style` (primary without it). A click opens the menu of
+ * its actions, each with its own text; a blocked one stays in the menu, disabled, with its blocker. The button is disabled while
+ * a chosen action runs, and when every action is blocked for the same reason.
+ */
+export function actionMenuButton(view: ActionMenuView, run: (view: ActionView) => Promise<void>): HTMLButtonElement {
+  const button = el('button', { type: 'button', class: `${chatButtonClass(view.menu.style, 'primary')} action-menu-button` },
+    view.text, el('span', { class: 'action-menu-marker', ariaHidden: 'true' }, '\u25BE'));
+  button.setAttribute('aria-haspopup', 'menu');
+  setDisabledReason(button, view.blocker && (view.title || view.blocker));
+  let busy = false;
+  button.addEventListener('click', () => {
+    if (busy || view.blocker) return;
+    openMenu(button, view.actions.map(action => ({ label: action.text, disabled: !!action.blocker,
+      ...action.blocker && { reason: action.title || action.blocker },
+      choose: async () => {
+        busy = true;
+        button.disabled = true;
+        try { await run(action); } finally {
+          busy = false;
+          button.disabled = !!view.blocker;
+        }
+      } })), { ariaLabel: view.text });
+  });
+  return button;
+}
+
+/** The control of one row item: an action button or a button menu. */
+const actionControl = (item: ActionItem, run: (view: ActionView) => Promise<void>): HTMLButtonElement =>
+  isActionMenu(item) ? actionMenuButton(item, run) : actionButton(item, run);
 
 /**
  * Fills `row` (by default a new `div.row.actions`) with one source: resources, free actions, limited-action
@@ -182,10 +217,10 @@ export function sourceRow(view: SourceView, label: string, run: (view: ActionVie
     && !layout.groups.length && !layout.trailing.length && !fields.length) return null;
   row.replaceChildren(...resourceFields(resources, adjust, groupRow), ...view.modes.map(modeField), ...view.entities.map(entityField),
     ...view.effectCounters.map(effectCounterField),
-    ...layout.loose.map(action => actionButton(action, run)));
+    ...layout.loose.map(item => actionControl(item, run)));
   for (const group of layout.groups)
     row.append(el('span', { class: 'row actions', ariaLabel: sharedText('widgets.limitedActionsAria', { label }) },
-      ...group.actions.map(action => actionButton(action, run)), usageCounter(group.counter)));
+      ...group.actions.map(item => actionControl(item, run)), usageCounter(group.counter)));
   row.append(...layout.trailing.map(usageCounter));
   // Editable state fields follow the actions, where the card number fields sit.
   for (const field of fields) row.append(...stateField(field, editState!));

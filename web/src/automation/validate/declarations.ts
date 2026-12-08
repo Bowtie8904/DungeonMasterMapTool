@@ -169,9 +169,10 @@ function declare(declared: Declarations, rule: Rule, declaration: Extract<Step, 
 /**
  * The automation's presentation: the counter the card's Spellcast roll spends is declared by the source, and an editable state
  * field names a declared number state (optional or not), once, or an enum state (a choice field); `once` (an optional state
- * only) makes the field read-only once it holds a value.
+ * only) makes the field read-only once it holds a value. A sheet button menu has a unique id and holds at least one rule, and a
+ * rule's `presentation.menu` names one of them.
  */
-export function presentationChecks(automation: Automation, path: string, declared: Declarations): void {
+export function presentationChecks(automation: Automation, path: string, declared: Declarations, singleRulePath?: string): void {
   const fields = new Set<string>();
   const spellcastCounter: unknown = automation.presentation?.spellcastCounter;
   if (typeof spellcastCounter === 'string' && !declared.counters.has(spellcastCounter))
@@ -188,5 +189,21 @@ export function presentationChecks(automation: Automation, path: string, declare
       reject(`${path}/presentation/stateFields/${i}/once`, 'state', `State field "${field.state}" can only be set once when its state is optional`);
     if (fields.has(field.state)) reject(at, 'duplicate', `Duplicate state field "${field.state}"`);
     fields.add(field.state);
+  });
+  // A sheet button menu has a unique id and at least one rule in it; a rule's menu is one of them.
+  const menus = new Set<string>();
+  automation.presentation?.actionMenus?.forEach((menu, i) => {
+    if (menus.has(menu.id)) reject(`${path}/presentation/actionMenus/${i}/id`, 'duplicate', `Duplicate action menu "${menu.id}"`);
+    menus.add(menu.id);
+  });
+  const used = new Set<string>();
+  automation.rules.forEach((rule, i) => {
+    const menu: unknown = rule.presentation?.menu;
+    if (typeof menu !== 'string') return;
+    if (!menus.has(menu)) reject(`${singleRulePath ?? `${path}/rules/${i}`}/presentation/menu`, 'reference', `Undeclared action menu "${menu}"`);
+    used.add(menu);
+  });
+  automation.presentation?.actionMenus?.forEach((menu, i) => {
+    if (!used.has(menu.id)) reject(`${path}/presentation/actionMenus/${i}`, 'reference', `Action menu "${menu.id}" has no rule in it`);
   });
 }

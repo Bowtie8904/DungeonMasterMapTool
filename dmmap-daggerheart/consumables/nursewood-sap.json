@@ -12,6 +12,9 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "rub"
+    },
     "steps": [
      {
       "type": "selectTargets",
@@ -59,7 +62,7 @@
      }
     ],
     "texts": {
-     "button": "Rub on: clear 1d4 HP",
+     "button": "Clear 1d4 HP",
      "chatButton": "Rub on: clear 1d4 HP",
      "roll": "Rub on: clear 1d4 HP",
      "reportTitle": "{source} - Rub on: clear 1d4 HP"
@@ -70,6 +73,9 @@
     "label": "Rub on: clear 1d4 Stress",
     "trigger": {
      "type": "action"
+    },
+    "presentation": {
+     "menu": "rub"
     },
     "steps": [
      {
@@ -118,7 +124,7 @@
      }
     ],
     "texts": {
-     "button": "Rub on: clear 1d4 Stress",
+     "button": "Clear 1d4 Stress",
      "chatButton": "Rub on: clear 1d4 Stress",
      "roll": "Rub on: clear 1d4 Stress",
      "reportTitle": "{source} - Rub on: clear 1d4 Stress"
@@ -130,6 +136,9 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "rub"
+    },
     "steps": [
      {
       "type": "consumeItem",
@@ -137,12 +146,20 @@
      }
     ],
     "texts": {
-     "button": "Rub on: clear one condition",
+     "button": "Clear one condition",
      "chatButton": "Rub on: clear one condition",
      "roll": "Rub on: clear one condition",
      "reportTitle": "{source} - Rub on: clear one condition"
     }
    }
-  ]
+  ],
+  "presentation": {
+   "actionMenus": [
+    {
+     "id": "rub",
+     "label": "Rub on"
+    }
+   ]
+  }
  }
 }

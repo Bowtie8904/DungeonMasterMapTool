@@ -629,6 +629,12 @@ roll, a follow-up, a claim, a reaction to an ally's damage, a rest reroll) also 
 usual style, named in brackets), **Primary**, **Secondary** or **Tertiary**. A picked style always wins; on a roll card the button
 also moves to that style's group (primary with the result, secondary with the features, tertiary with the other buttons).
 
+**Button menus.** An entry with several sheet buttons that are variants of one thing can show them as one button that opens a
+menu. Under the entry's **Display**, add a **Button menu** with an internal name, a **Label** (the button's text) and a
+**Style**; then, under each behaviour's **Display**, pick that menu in **In button menu**. Each behaviour keeps its own button
+text, which becomes its line in the menu; one that cannot be used now stays in the menu, greyed out, with the reason. A
+behaviour that is not in a menu can pick its **Sheet button style** (primary, secondary or tertiary) there too.
+
 **Checks.** The panel on the right runs the game's own checks on every change. Errors (red) block **Save** and **Save as
 new...**; each says in words where the problem is, with **Show me** or **Go to the step** and, when possible, **Fix it**.
 Warnings (amber) do not block.

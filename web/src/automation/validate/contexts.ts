@@ -142,6 +142,15 @@ export const chatButtonRule = (trigger: Trigger): boolean => trigger.type === 'r
 export const CHAT_BUTTON_CONTEXT = 'chatButton only applies to rules offered as a chat card button: after-roll, action, claim and rest.reported rules';
 
 /**
+ * Whether a rule is offered as a sheet button, the rules that may declare `presentation.sheetButton` and `presentation.menu`: an
+ * action rule with action timing that is not chat-only.
+ */
+export const sheetButtonRule = (trigger: Trigger): boolean => trigger.type === 'action' && trigger.visibility !== 'chat'
+  && (trigger.timing ?? 'action') === 'action';
+export const SHEET_BUTTON_CONTEXT = 'sheetButton and menu only apply to sheet actions: action rules with action timing that are not chat-only';
+export const MENU_BUTTON_CONTEXT = "A rule in a menu has no button of its own: the menu's style styles its button";
+
+/**
  * Whether a rule is a roll reward bonus: an automatic after-roll rule for the roller's own roll, with no claims or
  * presentation, whose steps are all `rollReward`. Its amounts are added to the roll's one reward claim (the Hope, and
  * on a critical the Stress, claimed from a successful roll with Hope) when the trigger and condition match the posted roll; it

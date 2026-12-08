@@ -106,6 +106,34 @@ describe('v2 source rows', () => {
     expect(texts(row)).toEqual(['Strike', 'Parry', counterText(2, 2, 'shortRest')]);
   });
 
+  it('collapses the actions of a button menu into one menu button and styles sheet buttons', async () => {
+    const dom = installFakeDom();
+    const { c, ctx, source } = setup({ presentation: { actionMenus: [{ id: 'mend', label: 'Mend', style: 'secondary' },
+      { id: 'solo', label: 'Solo menu' }] }, rules: [
+      { id: 'limit', trigger: { type: 'passive' }, steps: [{ type: 'counter', id: 'greater', max: 1, per: 'longRest' }] },
+      { id: 'a', label: 'Small', presentation: { menu: 'mend' }, trigger: { type: 'action' }, steps: [] },
+      { id: 'b', label: 'Great', presentation: { menu: 'mend' }, trigger: { type: 'action' }, steps: [{ type: 'use', counter: 'greater' }] },
+      { id: 'c', label: 'Other', presentation: { sheetButton: 'tertiary' }, trigger: { type: 'action' }, steps: [] },
+      { id: 'd', label: 'Alone', presentation: { menu: 'solo' }, trigger: { type: 'action' }, steps: [] },
+    ] }, sheet => setUsed(sheet, 'greater', 1, 'longRest'));
+    const run = vi.fn(async () => {});
+    const row = sourceRow(await sourceView(ctx, source, { actor: c.name }), 'Spark', run) as unknown as FakeElement;
+    const [other, alone, group] = row.children as FakeElement[];
+    // A menu with one shown action is that action's own button; a counter one menu action uses groups the whole menu.
+    expect([other.className, other.text(), alone.className, alone.text()]).toEqual(['small related', 'Other', 'small primary', 'Alone']);
+    const menu = group.children[0] as FakeElement;
+    expect([menu.className, menu.text(), menu.getAttribute('aria-haspopup')]).toEqual(['small action-menu-button', 'Mend▾', 'menu']);
+    expect(texts(group).slice(1)).toEqual([counterText(0, 1, 'longRest')]);
+    await menu.click();
+    const items = dom.body.querySelector('.popup-menu')!.buttons();
+    expect(items.map(item => [item.querySelector('.popup-menu-label')!.text(), item.getAttribute('aria-disabled'),
+      item.querySelector('.popup-menu-reason')?.text()])).toEqual([['Small', null, undefined], ['Great', 'true', noUsesLeftText('longRest')]]);
+    await items[1].click();
+    expect(run).not.toHaveBeenCalled();
+    await items[0].click();
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ text: 'Small' }));
+  });
+
   it('returns null without touching the row when a source has nothing for the sheet', async () => {
     installFakeDom();
     const { c, ctx, source } = setup({ rules: [{ id: 'calm', trigger: { type: 'passive' }, steps: [{ type: 'modify', stat: 'evasion', value: 1 }] }] });

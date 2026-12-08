@@ -12,6 +12,10 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "throw",
+     "noReport": true
+    },
     "steps": [
      {
       "type": "requestRoll",
@@ -22,13 +26,10 @@
      }
     ],
     "texts": {
-     "button": "Throw (Agility 10)",
+     "button": "Agility roll (10)",
      "chatButton": "Throw (Agility 10)",
      "roll": "Throw (Agility 10)",
      "reportTitle": "{source} - Throw (Agility 10)"
-    },
-    "presentation": {
-     "noReport": true
     }
    },
    {
@@ -36,6 +37,10 @@
     "label": "Throw (Presence 10)",
     "trigger": {
      "type": "action"
+    },
+    "presentation": {
+     "menu": "throw",
+     "noReport": true
     },
     "steps": [
      {
@@ -47,13 +52,10 @@
      }
     ],
     "texts": {
-     "button": "Throw (Presence 10)",
+     "button": "Presence roll (10)",
      "chatButton": "Throw (Presence 10)",
      "roll": "Throw (Presence 10)",
      "reportTitle": "{source} - Throw (Presence 10)"
-    },
-    "presentation": {
-     "noReport": true
     }
    },
    {
@@ -78,6 +80,14 @@
      "reportTitle": "{source} - Force disadvantage on a nearby roll"
     }
    }
-  ]
+  ],
+  "presentation": {
+   "actionMenus": [
+    {
+     "id": "throw",
+     "label": "Throw"
+    }
+   ]
+  }
  }
 }

@@ -35,6 +35,9 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "spend"
+    },
     "steps": [
      {
       "type": "spend",
@@ -86,6 +89,9 @@
     "label": "Clear 2 Stress",
     "trigger": {
      "type": "action"
+    },
+    "presentation": {
+     "menu": "spend"
     },
     "steps": [
      {
@@ -139,6 +145,9 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "spend"
+    },
     "steps": [
      {
       "type": "spend",
@@ -155,6 +164,14 @@
      "reportTitle": "{source} - Heal or clear condition"
     }
    }
-  ]
+  ],
+  "presentation": {
+   "actionMenus": [
+    {
+     "id": "spend",
+     "label": "Spend a token"
+    }
+   ]
+  }
  }
 }

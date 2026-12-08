@@ -83,7 +83,7 @@ export interface FieldDescriptor {
 }
 
 export type IdRef = 'counter' | 'resource' | 'state' | 'pool' | 'rule' | 'template' | 'handler' | 'mode' | 'entity' | 'otherCounter'
-  | 'entry' | 'effect' | 'craft' | 'restMove';
+  | 'entry' | 'effect' | 'craft' | 'restMove' | 'actionMenu';
 
 export type FieldTable = Readonly<Record<string, FieldDescriptor>>;
 
