@@ -4,9 +4,10 @@ import { CHAT_FILTER_KINDS, chatFilterMode, setChatFilterMode, type ChatFilterMo
 import { el } from '../core/dom';
 import type { MapView } from '../map/map-view';
 import { markAudioGesture, settings } from '../settings';
+import { DiceSettings, type DiceSettingsHost } from './dice-settings';
 
 /** What the Settings section needs from the App shell. */
-export interface SettingsPanelHost {
+export interface SettingsPanelHost extends DiceSettingsHost {
   readonly view: MapView;
   readonly audio: OnlineAudio;
   toast(text: string): void;
@@ -55,7 +56,7 @@ const CHAT_FILTER_OPTIONS: ReadonlyArray<{ mode: ChatFilterMode; label: string }
 
 /**
  * The Settings section of the sidebar, in collapsible groups (collapsed by default): the shortcut list, audio (shown while
- * the host plays audio), display and performance settings of this device, the chat filter, and Log out. Browsers allow sound only after a gesture, so the first click or
+ * the host plays audio), display and performance settings of this device, dice, the chat filter, and Log out. Browsers allow sound only after a gesture, so the first click or
  * key press anywhere starts it.
  */
 export class SettingsPanel {
@@ -65,6 +66,7 @@ export class SettingsPanel {
   private soundToggle = el('input', { type: 'checkbox', checked: !settings.muted });
   private audioSection = settingsFold('Audio');
   private volumeBox = el('span', { class: 'volumes' });
+  private dice?: DiceSettings;
   private audioGesture = () => {
     if (this.audioAvailable && !settings.muted) { this.host.audio.enable(); this.updateSoundUi(); }
   };
@@ -79,7 +81,13 @@ export class SettingsPanel {
     this.updateSoundUi();
   }
 
+  /** Shows the Dice group's controls while the DM has physical dice on for the table. */
+  setDiceTable(enabled: boolean): void {
+    this.dice?.setTable(enabled);
+  }
+
   dispose(): void {
+    this.dice?.dispose();
     document.removeEventListener('pointerdown', this.audioGesture, true);
     document.removeEventListener('keydown', this.audioGesture, true);
   }
@@ -87,8 +95,9 @@ export class SettingsPanel {
   private build(): HTMLElement {
     const shortcuts = settingsFold('Shortcuts', el('ul', { class: 'shortcut-list' }, ...SHORTCUTS.map(line => el('li', {}, line))));
     this.buildAudio();
+    this.dice = new DiceSettings(this.host);
     return el('div', { class: 'settings-section' }, shortcuts, this.audioSection, this.displaySettings(),
-      this.performanceSettings(), this.chatSettings(), this.logoutButton());
+      this.performanceSettings(), this.dice.element, this.chatSettings(), this.logoutButton());
   }
 
   /** The chat filter: per message kind, see all, only the player's own, or none. Only this player's chat changes. */

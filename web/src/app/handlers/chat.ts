@@ -14,6 +14,8 @@ export interface ChatHandlersHost {
     refreshCardStock(actorId?: string): void;
   };
   readonly sheets: { deliverRoll(m: RollMessage): void; deliverRollUpdate(m: RollUpdate): void };
+  /** The physical dice tray: a roll of a throw ends the throw's "is rolling" line (and its dice, when the host rolled without them). */
+  readonly tray: { rollArrived(throwId: string): void };
 }
 
 /**
@@ -41,6 +43,7 @@ export function chatHandlers(app: ChatHandlersHost) {
     },
     roll: msg => {
       app.chat.add({ kind: 'roll', m: msg });
+      if (msg.throwId) app.tray.rollArrived(msg.throwId);
       app.sheets.deliverRoll(msg);
     },
     rollUpdate: msg => {

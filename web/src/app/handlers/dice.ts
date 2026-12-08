@@ -1,9 +1,15 @@
+import type { DiceThrow } from '../../dice3d/types';
 import type { MessageHandlerGroup } from '../message-router';
 
-/** Physical dice: throws for the shared tray and the DM's table switch. Wired to the tray in `dice3d/tray.ts`. */
-export function diceHandlers(_app: unknown) {
+/** What the physical dice messages need from the App shell. */
+export interface DiceHandlersHost {
+  readonly tray: { addThrow(t: DiceThrow): void; setTable(enabled: boolean): void };
+}
+
+/** Physical dice: throws for the shared tray and the DM's table switch (`dice3d/tray.ts`). */
+export function diceHandlers(app: DiceHandlersHost) {
   return {
-    diceThrow: () => { /* tray wiring pending */ },
-    diceTable: () => { /* tray wiring pending */ },
+    diceThrow: ({ type: _type, ...t }) => app.tray.addThrow(t),
+    diceTable: msg => app.tray.setTable(msg.enabled),
   } satisfies MessageHandlerGroup;
 }

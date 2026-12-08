@@ -95,6 +95,7 @@
   "chat.roll.result": "chat.roll.result",
   "chat.roll.secretNote": "chat.roll.secretNote",
   "chat.roll.total": "chat.roll.total",
+  "chat.rolling": "chat.rolling {name}",
   "chat.rolls.changedDice": "chat.rolls.changedDice",
   "chat.rolls.damage": "chat.rolls.damage",
   "chat.rolls.requested": "chat.rolls.requested",

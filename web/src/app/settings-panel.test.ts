@@ -57,7 +57,7 @@ function fixture() {
 it('collapses every settings group by default and lists the shortcuts in their own group', () => {
   const f = fixture();
   const folds = f.section.children.filter((node): node is Element => typeof node !== 'string' && node.tag === 'details');
-  expect(folds.map(fold => (fold.children[0] as Element).text())).toEqual(['Shortcuts', 'Audio', 'Display', 'Performance', 'Chat']);
+  expect(folds.map(fold => (fold.children[0] as Element).text())).toEqual(['Shortcuts', 'Audio', 'Display', 'Performance', 'Dice', 'Chat']);
   for (const fold of folds) {
     expect(fold.className.split(' ')).toContain('settings-fold');
     expect(fold.open).toBe(false);

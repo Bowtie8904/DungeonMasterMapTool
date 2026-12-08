@@ -4,6 +4,7 @@ import { CompendiumPanel } from '../compendium';
 import { el } from '../core/dom';
 import { startSession, type SheetSession } from '../core/session';
 import { addToSheet } from '../daggerheart/compendium';
+import { TrayController } from '../dice3d/tray';
 import { PartyWindow } from '../daggerheart/party/window';
 import type { CharacterSheet } from '../daggerheart/data';
 import type { SheetConditions } from '../daggerheart/sheet/options';
@@ -80,6 +81,16 @@ export class App {
   readonly conditions = new TokenConditions(this);
   readonly effects = new EffectsOverlay(this);
   readonly chat = new PlayerChat(this);
+  /** The physical dice tray's layer over the map (below every panel) and its controller. */
+  readonly diceLayer = el('div', { class: 'dice-tray-layer' });
+  readonly tray = new TrayController({
+    send: message => this.conn.send(message),
+    serverNow: () => this.conn.clock.serverNow(performance.now()),
+    layer: this.diceLayer,
+    rolling: this.chat.rolling,
+    hasRoll: throwId => this.chat.hasThrowRoll(throwId),
+    tableChanged: enabled => this.settingsPanel.setDiceTable(enabled),
+  }, { show3d: settings.show3dDice, quality: settings.diceQuality });
   /** The running Tag Team Rolls, on the map. */
   readonly tagTeams = new TagTeamOverlay({
     store: this.store,
@@ -179,7 +190,7 @@ export class App {
       files: this.handouts.element, settings: this.settingsPanel.element });
     const left = this.tools.build(this.sheets.quickAccessButton, this.effects.element);
     const { overlays } = this;
-    this.stageEl.append(canvas, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear,
+    this.stageEl.append(canvas, this.diceLayer, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear,
       el('div', { class: 'map-right-column' }, overlays.countdowns,
         el('div', { class: 'map-roll-panels' }, this.reactionRolls.element, this.groupActions.element, this.tagTeams.element)), right,
       this.compendiumWindow.element, overlays.banner, this.toastEl, this.conditions.menu);
@@ -407,6 +418,7 @@ export class App {
     this.loading.dispose();
     this.notes.dispose();
     this.chat.dispose();
+    this.tray.dispose();
     this.tools.dispose();
     this.conn.stop();
     this.view.destroy();

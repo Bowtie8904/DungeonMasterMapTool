@@ -95,6 +95,7 @@
   "chat.roll.result": "Result",
   "chat.roll.secretNote": "Secret – players see ? instead of the numbers",
   "chat.roll.total": "TOTAL",
+  "chat.rolling": "{name} is rolling",
   "chat.rolls.changedDice": "Changed dice",
   "chat.rolls.damage": "damage",
   "chat.rolls.requested": "Requested roll",

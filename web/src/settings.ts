@@ -105,6 +105,19 @@ export const settings = {
   set lowResource(on: boolean) {
     setFlag('dmmt.lowResource', on);
   },
+  /** Draws the physical dice tray in 3D; off, the dice still roll headless and three.js is never loaded. */
+  get show3dDice(): boolean {
+    return flag('dmmt.show3dDice', true);
+  },
+  set show3dDice(on: boolean) {
+    setFlag('dmmt.show3dDice', on);
+  },
+  get diceQuality(): 'low' | 'high' {
+    return localStorage.getItem('dmmt.diceQuality') === 'low' ? 'low' : 'high';
+  },
+  set diceQuality(quality: 'low' | 'high') {
+    localStorage.setItem('dmmt.diceQuality', quality);
+  },
   /** Particle cap after "Reduce weather particles". */
   get effectiveMaxParticles(): number {
     const capped = this.reduceParticles ? Math.min(this.maxParticles, REDUCED_MAX_PARTICLES) : this.maxParticles;
