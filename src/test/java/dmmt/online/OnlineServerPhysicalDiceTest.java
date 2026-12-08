@@ -108,11 +108,12 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
     }
 
     @Test
-    void anotherClientsReportSettlesTheThrowWhenTheRollerLeaves() throws Exception {
-        String cookie = cookie();
+    void anotherPlayersReportSettlesTheThrowWhenTheRollerLeaves() throws Exception {
+        Campaign.Player bob = Campaign.Player.builder().name("Bob").passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build();
+        campaign.getPlayers().add(bob);
         Inbox rollerInbox = new Inbox(), otherInbox = new Inbox();
-        WebSocket roller = connect(cookie, rollerInbox);
-        WebSocket other = connect(cookie, otherInbox);
+        WebSocket roller = connect(cookie(), rollerInbox);
+        WebSocket other = connect(playerCookie(bob), otherInbox);
         try {
             rollerInbox.next("hello");
             otherInbox.next("hello");
@@ -256,5 +257,30 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
             assertEquals("#112233", thrown.path("dice").get(0).path("design").path("body").asText());
             assertEquals("glass", thrown.path("dice").get(1).path("design").path("finish").asText());
         } finally { ws.abort(); }
+    }
+
+    @Test
+    void aDetachedSheetsRollIsThrownAndSettledByThePlayersMapPage() throws Exception {
+        String cookie = cookie();
+        Inbox mapInbox = new Inbox(), sheetInbox = new Inbox();
+        WebSocket map = connect(cookie, mapInbox);
+        WebSocket sheet = connect(cookie, sheetInbox);
+        try {
+            mapInbox.next("hello");
+            sheetInbox.next("hello");
+            ready(map);
+            settle(map, mapInbox);
+            // The sheet window has no dice tray (never ready); its player's map page simulates the dice.
+            send(sheet, roll("1d20+3"));
+            JsonNode thrown = mapInbox.next("diceThrow");
+            assertEquals(playerId(), thrown.path("rollerId").asText());
+            send(map, result(thrown, 17));
+            JsonNode rolled = sheetInbox.next("roll");
+            assertEquals(thrown.path("throwId").asText(), rolled.path("throwId").asText());
+            assertEquals(20, rolled.path("total").asInt());
+        } finally {
+            map.abort();
+            sheet.abort();
+        }
     }
 }

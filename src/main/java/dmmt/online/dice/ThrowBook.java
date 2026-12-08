@@ -32,17 +32,17 @@ public final class ThrowBook<T> {
     private static final class Entry<T> {
         final T payload;
         final List<Integer> sides;
-        final String rollerSession;
+        final String roller;
         final long startMs;
         final Consumer<List<Integer>> completion;
         final Map<String, List<Integer>> fallbacks = new LinkedHashMap<>();
         boolean rollerGone;
         long finishedMs = -1;
 
-        Entry(T payload, List<Integer> sides, String rollerSession, long startMs, Consumer<List<Integer>> completion) {
+        Entry(T payload, List<Integer> sides, String roller, long startMs, Consumer<List<Integer>> completion) {
             this.payload = payload;
             this.sides = List.copyOf(sides);
-            this.rollerSession = rollerSession;
+            this.roller = roller;
             this.startMs = startMs;
             this.completion = completion;
         }
@@ -51,21 +51,21 @@ public final class ThrowBook<T> {
     private final Map<String, Entry<T>> throwsById = new LinkedHashMap<>();
 
     /**
-     * Waits on a throw. {@code rollerSession} is the connection whose report counts (null: the first report of anyone);
+     * Waits on a throw. {@code roller} is the key (a player id) whose reports count (null: the first report of anyone);
      * {@code startMs} the host time its dice start; {@code completion} gets the faces in {@code sides} order, or null
      * when the host has to roll.
      */
-    public void add(String throwId, T payload, List<Integer> sides, String rollerSession, long startMs,
+    public void add(String throwId, T payload, List<Integer> sides, String roller, long startMs,
                     Consumer<List<Integer>> completion) {
         if (throwsById.containsKey(throwId)) throw new IllegalArgumentException("Duplicate throw " + throwId);
-        throwsById.put(throwId, new Entry<>(payload, sides, rollerSession, startMs, completion));
+        throwsById.put(throwId, new Entry<>(payload, sides, roller, startMs, completion));
     }
 
     /**
      * A client's faces for a throw. Faces of an unknown or finished throw are ignored; invalid faces (a wrong count, a
      * value outside its die) are refused with {@link IllegalArgumentException}.
      */
-    public Report report(String throwId, String sessionId, List<Integer> values, long nowMs) {
+    public Report report(String throwId, String reporter, List<Integer> values, long nowMs) {
         Entry<T> entry = throwsById.get(throwId);
         if (entry == null || entry.finishedMs >= 0) return Report.IGNORED;
         if (values == null || values.size() != entry.sides.size())
@@ -73,18 +73,18 @@ public final class ThrowBook<T> {
         for (int i = 0; i < values.size(); i++)
             if (values.get(i) == null || values.get(i) < 1 || values.get(i) > entry.sides.get(i))
                 throw new IllegalArgumentException("A d" + entry.sides.get(i) + " cannot show " + values.get(i) + ".");
-        if (entry.rollerSession == null || entry.rollerSession.equals(sessionId) || entry.rollerGone) {
+        if (entry.roller == null || entry.roller.equals(reporter) || entry.rollerGone) {
             finish(entry, List.copyOf(values), nowMs);
             return Report.COMPLETED;
         }
-        entry.fallbacks.putIfAbsent(sessionId, List.copyOf(values));
+        entry.fallbacks.putIfAbsent(reporter, List.copyOf(values));
         return Report.STORED;
     }
 
-    /** A connection closed: the throws it rolled complete with another client's stored report, or wait for the next one. */
-    public void disconnected(String sessionId, long nowMs) {
+    /** The roller left (no page of theirs simulates any more): their throws complete with another client's stored report, or wait for the next one. */
+    public void disconnected(String roller, long nowMs) {
         for (Entry<T> entry : List.copyOf(throwsById.values())) {
-            if (entry.finishedMs >= 0 || !sessionId.equals(entry.rollerSession)) continue;
+            if (entry.finishedMs >= 0 || !roller.equals(entry.roller)) continue;
             entry.rollerGone = true;
             if (!entry.fallbacks.isEmpty()) finish(entry, entry.fallbacks.values().iterator().next(), nowMs);
         }

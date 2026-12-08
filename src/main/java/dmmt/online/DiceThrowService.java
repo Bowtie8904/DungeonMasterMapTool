@@ -11,7 +11,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
-import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
@@ -24,11 +24,14 @@ import java.util.function.LongSupplier;
  * with the faces {@link ThrowBook} settles on.
  *
  * <p>Locking: {@link #book} and {@link #seq} are guarded by the shared lock, under which every throw is started, settled and
- * resolved. {@link #readySessions} is a concurrent set; {@link #clock} is volatile.
+ * resolved. {@link #readySessions} is a concurrent map; {@link #clock} is volatile.
+ *
+ * <p>The roller is a player, not one connection: a player's detached character sheet has no dice tray, so its rolls are
+ * thrown when another page of that player (the map page) simulates the dice, and that page's report counts.
  */
 final class DiceThrowService extends SessionService {
-    // Concurrent set: the game connections whose browser can simulate throws.
-    private final Set<String> readySessions = ConcurrentHashMap.newKeySet();
+    // Concurrent map: the game connections whose browser can simulate throws, to their player id.
+    private final Map<String, String> readySessions = new ConcurrentHashMap<>();
     // Guarded by the shared lock.
     private final ThrowBook<Pending> book = new ThrowBook<>();
     // Guarded by the shared lock.
@@ -79,7 +82,7 @@ final class DiceThrowService extends SessionService {
 
     /** {@code diceReady}: the connection's browser loaded the physics (true) or cannot simulate throws (false). */
     void onReady(OnlineClient client, JsonNode msg) {
-        if (msg.path("ready").asBoolean(false)) readySessions.add(client.ctx.sessionId());
+        if (msg.path("ready").asBoolean(false)) readySessions.put(client.ctx.sessionId(), client.playerId);
         else readySessions.remove(client.ctx.sessionId());
     }
 
@@ -94,19 +97,28 @@ final class DiceThrowService extends SessionService {
         }
         synchronized (lock) {
             try {
-                book.report(throwId, client.ctx.sessionId(), values, clock.getAsLong());
+                book.report(throwId, client.playerId, values, clock.getAsLong());
             } catch (IllegalArgumentException e) {
                 LOG.info("Ignored a dice result of throw {} from {}: {}", Log.clean(throwId), client.logLabel(), e.getMessage());
             }
         }
     }
 
-    /** A game connection closed: it is no longer ready, and the throws it rolled fall back to the other clients' reports. */
+    /**
+     * A game connection closed: it is no longer ready. When it was its player's last page that simulates the dice, that
+     * player's throws fall back to the other clients' reports.
+     */
     void disconnected(String sessionId) {
-        readySessions.remove(sessionId);
+        String playerId = readySessions.remove(sessionId);
+        if (playerId == null || playerReady(playerId)) return;
         synchronized (lock) {
-            book.disconnected(sessionId, clock.getAsLong());
+            book.disconnected(playerId, clock.getAsLong());
         }
+    }
+
+    /** Whether a page of the player simulates the dice. */
+    boolean playerReady(String playerId) {
+        return readySessions.containsValue(playerId);
     }
 
     /** Rolls the throws no usable report arrived for in time with the host's dice (runs every second; never throws). */
@@ -130,13 +142,13 @@ final class DiceThrowService extends SessionService {
 
     /** The throw plan of a player's roll, or null when it is rolled instantly (table off, roller's browser not ready, other dice). */
     PhysicalDice.Plan playerPlan(OnlineClient client, JsonNode msg) {
-        if (!enabled() || !readySessions.contains(client.ctx.sessionId())) return null;
+        if (!enabled() || !playerReady(client.playerId)) return null;
         return PhysicalDice.playerPlan(msg, config.maxDice());
     }
 
     /** The throw plan of a DM roll, or null when it is rolled instantly (table off, no browser ready, other dice). */
     PhysicalDice.Plan dmPlan(String expression) {
-        if (!enabled() || channels().clients.keySet().stream().noneMatch(readySessions::contains)) return null;
+        if (!enabled() || channels().clients.keySet().stream().noneMatch(readySessions::containsKey)) return null;
         return PhysicalDice.dmPlan(expression, config.maxDice());
     }
 
@@ -157,7 +169,7 @@ final class DiceThrowService extends SessionService {
             designs = DiceDesigns.orDefault(player == null ? null : player.getDiceDesigns());
             seat = DiceTable.playerSeat(index);
         }
-        start(throwId, plan, client.playerId, chat().chatName(client.playerId, client.playerName), client.ctx.sessionId(),
+        start(throwId, plan, client.playerId, chat().chatName(client.playerId, client.playerName), client.playerId,
                 designs, seat, toId, false, completion);
     }
 
@@ -176,7 +188,7 @@ final class DiceThrowService extends SessionService {
             long now = clock.getAsLong();
             List<Long> roundTrips = new ArrayList<>();
             for (OnlineClient connected : channels().clients.values())
-                if (readySessions.contains(connected.ctx.sessionId())) roundTrips.add(connected.rttMs);
+                if (readySessions.containsKey(connected.ctx.sessionId())) roundTrips.add(connected.rttMs);
             long startMs = now + DiceTable.leadMs(roundTrips);
             List<DiceTable.DieStart> starts = DiceTable.spawn(seat, plan.sides().size(), spawnRandom);
             List<ServerMessage.DiceThrow.Die> dice = new ArrayList<>();
