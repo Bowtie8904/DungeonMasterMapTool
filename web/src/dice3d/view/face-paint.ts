@@ -66,6 +66,30 @@ export function paintFace(ctx: Paint2D, n: number, art: FaceArt): void {
   });
 }
 
+/**
+ * The alpha map of a see-through face (green channel): the body at its finish's alpha, the face edges more opaque (glass
+ * edges catch the light), the numbers fully opaque.
+ */
+export function paintAlpha(ctx: Paint2D, n: number, art: FaceArt): void {
+  const finish = FINISH[art.design.finish];
+  const grey = (a: number) => { const v = Math.round(a * 255); return `rgb(${v},${v},${v})`; };
+  ctx.fillStyle = grey(finish.body);
+  ctx.fillRect(0, 0, n, n);
+  ctx.beginPath();
+  art.outline.forEach(([u, v], i) => (i ? ctx.lineTo(u * n, (1 - v) * n) : ctx.moveTo(u * n, (1 - v) * n)));
+  ctx.closePath();
+  ctx.strokeStyle = grey(finish.edge);
+  ctx.lineWidth = n * 0.05;
+  ctx.stroke();
+  eachLabel(ctx, n, art.labels, (label, fs) => {
+    const y = fs * 0.04;
+    ctx.fillStyle = ctx.strokeStyle = grey(1);
+    ctx.strokeText(label.text, 0, y);
+    ctx.fillText(label.text, 0, y);
+    underline(ctx, label, fs);
+  });
+}
+
 /** The roughness/metalness texture of a face: the finish everywhere except the matte, non-metallic numbers. */
 export function paintSurface(ctx: Paint2D, n: number, art: FaceArt): void {
   const finish = FINISH[art.design.finish];

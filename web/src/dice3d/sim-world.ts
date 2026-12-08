@@ -19,6 +19,8 @@ export type Rapier = typeof RapierModule;
 export type PhysicsWorld = RapierModule.World;
 
 const f = Math.fround;
+/** Contact forces below this are not reported at all (a resting d4 weighs about 30 force units, a d20 about 140). */
+const CONTACT_EVENT_THRESHOLD = 20;
 /** Half thickness of the table's floor, walls and ceiling (thick slabs, so nothing tunnels through). */
 const SLAB = 1;
 
@@ -78,7 +80,9 @@ export function spawnDie(R: Rapier, world: PhysicsWorld, die: ThrowDie): number 
     .setCanSleep(true).setCcdEnabled(true));
   const collider = R.ColliderDesc.convexHull(points(die.sides));
   if (!collider) throw new Error(`no convex hull for d${die.sides}`);
+  // Contact forces above a small threshold are reported for the dice sounds (sim-impacts.ts); they do not change the physics.
   world.createCollider(collider.setDensity(1)
+    .setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(f(CONTACT_EVENT_THRESHOLD))
     .setFriction(f(CONTACT.dice.friction)).setRestitution(f(CONTACT.dice.restitution))
     .setFrictionCombineRule(R.CoefficientCombineRule.Average).setRestitutionCombineRule(R.CoefficientCombineRule.Average), body);
   return body.handle;

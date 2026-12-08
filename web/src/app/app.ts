@@ -4,6 +4,7 @@ import { CompendiumPanel } from '../compendium';
 import { el } from '../core/dom';
 import { startSession, type SheetSession } from '../core/session';
 import { addToSheet } from '../daggerheart/compendium';
+import { DiceSounds } from '../dice3d/sound/dice-sounds';
 import { TrayController } from '../dice3d/tray';
 import { PartyWindow } from '../daggerheart/party/window';
 import type { CharacterSheet } from '../daggerheart/data';
@@ -83,6 +84,8 @@ export class App {
   readonly chat = new PlayerChat(this);
   /** The physical dice tray's layer over the map (below every panel) and its controller. */
   readonly diceLayer = el('div', { class: 'dice-tray-layer' });
+  /** The dice sounds: their own volume, independent of the DM's music and ambience; the player's sound switch mutes them. */
+  readonly diceSounds = new DiceSounds({ volume: () => settings.diceVolume, muted: () => settings.muted });
   readonly tray = new TrayController({
     send: message => this.conn.send(message),
     serverNow: () => this.conn.clock.serverNow(performance.now()),
@@ -90,7 +93,7 @@ export class App {
     rolling: this.chat.rolling,
     hasRoll: throwId => this.chat.hasThrowRoll(throwId),
     tableChanged: enabled => this.settingsPanel.setDiceTable(enabled),
-  }, { show3d: settings.show3dDice, quality: settings.diceQuality });
+  }, { show3d: settings.show3dDice, quality: settings.diceQuality, sounds: this.diceSounds });
   /** The running Tag Team Rolls, on the map. */
   readonly tagTeams = new TagTeamOverlay({
     store: this.store,
@@ -419,6 +422,7 @@ export class App {
     this.notes.dispose();
     this.chat.dispose();
     this.tray.dispose();
+    this.diceSounds.dispose();
     this.tools.dispose();
     this.conn.stop();
     this.view.destroy();

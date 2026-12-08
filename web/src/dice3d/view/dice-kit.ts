@@ -3,12 +3,12 @@
  * materials per (design, size, hidden, quality). Dice share these; a die clones its materials only while it fades.
  * Unused material sets are kept for reuse until more than `KEEP_UNUSED` pile up.
  */
-import { BufferGeometry, CanvasTexture, Float32BufferAttribute, MeshStandardMaterial, SRGBColorSpace, type Texture } from 'three';
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, MeshPhysicalMaterial, MeshStandardMaterial, SRGBColorSpace, type Texture } from 'three';
 import type { TraySides } from '../constants';
 import { dieShape } from '../geometry';
 import type { DieDesign } from '../types';
-import { paintFace, paintSurface, type FaceArt, type Paint2D } from './face-paint';
-import { FINISH, designKey, faceLabels, faceUv, faceUvPolygon, textureSize, type Quality } from './look';
+import { paintAlpha, paintFace, paintSurface, type FaceArt, type Paint2D } from './face-paint';
+import { FINISH, designKey, seeThrough, faceLabels, faceUv, faceUvPolygon, textureSize, type Quality } from './look';
 
 const KEEP_UNUSED = 12;
 
@@ -57,6 +57,16 @@ function buildMaterials(design: DieDesign, sides: TraySides, hidden: boolean, qu
     map.colorSpace = SRGBColorSpace;
     const surface = canvasTexture(n, ctx => paintSurface(ctx, n, art));
     textures.push(map, surface);
+    if (seeThrough(design.finish)) {
+      // Glass: a clear-coated body the map shows through (alpha map), opaque numbers, and the far faces drawn first so the
+      // die has depth. No refraction ("transmission"): it only bends what is inside the 3D scene, and the map is not.
+      const alphaMap = canvasTexture(n, ctx => paintAlpha(ctx, n, art));
+      textures.push(alphaMap);
+      return new MeshPhysicalMaterial({
+        map, roughnessMap: surface, metalnessMap: surface, alphaMap, roughness: 1, metalness: 1, envMapIntensity: 1.3,
+        clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: finish.opacity,
+      });
+    }
     return new MeshStandardMaterial({
       map, roughnessMap: surface, metalnessMap: surface, roughness: 1, metalness: 1, envMapIntensity: 0.9,
       transparent: finish.opacity < 1, opacity: finish.opacity,

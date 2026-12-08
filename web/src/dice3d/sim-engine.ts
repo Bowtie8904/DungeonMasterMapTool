@@ -14,9 +14,10 @@ import {
   STILL_LINEAR, THROW_TIMEOUT_TICKS,
 } from './constants';
 import { dieShape, readDie } from './geometry';
+import { ImpactListener, type ImpactDie } from './sim-impacts';
 import { cloneMeta, nudgeRandom, type ThrowMeta } from './sim-state';
 import { configureWorld, createWorld, spawnDie, type PhysicsWorld, type Rapier } from './sim-world';
-import type { DiceSim, DiceThrow, FrameDie, ThrowResult, TrayFrame } from './types';
+import type { DiceImpact, DiceSim, DiceThrow, FrameDie, ThrowResult, TrayFrame } from './types';
 
 interface Snapshot { tick: number; world: Uint8Array; meta: ThrowMeta[] }
 
@@ -43,9 +44,15 @@ export class TraySim implements DiceSim {
   /** The earliest start tick of throws that arrived late; the next `advanceTo` rewinds to it. */
   private rewindFrom = Infinity;
   private readonly vel = { x: 0, y: 0, z: 0 };
+  private readonly impacts: ImpactListener;
 
   constructor(private readonly R: Rapier) {
     this.world = createWorld(R);
+    this.impacts = new ImpactListener(R);
+  }
+
+  takeImpacts(): DiceImpact[] {
+    return this.impacts.take();
   }
 
   get busy(): boolean {
@@ -108,6 +115,7 @@ export class TraySim implements DiceSim {
 
   dispose(): void {
     this.world.free();
+    this.impacts.free();
     this.active = [];
     this.schedule = [];
     this.snapshots = [];
@@ -175,11 +183,25 @@ export class TraySim implements DiceSim {
       if (th.startTick > t) break;
       if (th.startTick === t && !this.removedBefore(th)) this.enter(th);
     }
-    this.world.step();
+    this.world.step(this.impacts.queue);
+    this.impacts.collect(this.world, t, this.impactDice());
     for (let i = 0; i < this.active.length; i++) {
       if (this.updateThrow(this.active[i], t)) this.removeAt(i--);
     }
     this.tick = t + 1;
+  }
+
+  /** The dice in the world by collider handle, for telling what an impact hit. */
+  private impactDice(): Map<number, ImpactDie> {
+    const dice = new Map<number, ImpactDie>();
+    for (const th of this.active) {
+      th.dice.forEach((d, i) => {
+        const body = this.world.getRigidBody(d.handle);
+        const die = th.def.dice[i];
+        dice.set(body.collider(0).handle, { sides: die.sides, finish: die.design.finish, mass: body.mass(), x: body.translation().x });
+      });
+    }
+    return dice;
   }
 
   private enter(t: DiceThrow): void {
@@ -204,6 +226,7 @@ export class TraySim implements DiceSim {
     if (this.active.length === 0) {
       this.world.free();
       this.world = createWorld(this.R);
+      this.impacts.reset();
     }
   }
 

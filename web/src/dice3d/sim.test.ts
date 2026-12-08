@@ -214,4 +214,25 @@ describe('dice sim', () => {
       expect(usedResults.find(r => r.throwId === next.throwId)).toEqual(freshResults.find(r => r.throwId === next.throwId));
     }
   });
+
+  it('reports the dice hitting the table, the walls and each other, each tick once even across a rewind', async () => {
+    const onTime = await newSim(), late = await newSim();
+    const a = makeThrow('a', 1, 100, 'bottom', [12, 12, 6]), b = makeThrow('b', 2, 100, 'left', [20, 8]);
+    onTime.addThrow(a);
+    onTime.addThrow(b);
+    onTime.advanceTo(900, Infinity);
+    const heard = onTime.takeImpacts();
+    expect(heard.some(i => i.kind === 'floor')).toBe(true);
+    expect(heard.every(i => i.strength > 0 && i.strength <= 1 && Math.abs(i.x) <= 1)).toBe(true);
+    expect(onTime.takeImpacts()).toEqual([]);
+    late.addThrow(a);
+    late.advanceTo(160, Infinity);
+    late.addThrow(b);
+    late.advanceTo(900, Infinity);
+    const lateHeard = late.takeImpacts();
+    const ticks = lateHeard.map(i => i.tick);
+    expect(ticks).toEqual([...ticks].sort((x, y) => x - y));
+    // Ticks before the rewind were heard as simulated then; after it, only new ticks add impacts.
+    expect(lateHeard.filter(i => i.tick > 160)).toEqual(heard.filter(i => i.tick > 160));
+  });
 });

@@ -112,6 +112,13 @@ export const settings = {
   set show3dDice(on: boolean) {
     setFlag('dmmt.show3dDice', on);
   },
+  /** The dice sounds' own volume (0..1), independent of the DM's music and ambience. */
+  get diceVolume(): number {
+    return Math.max(0, Math.min(1, num('dmmt.diceVolume', 0.6)));
+  },
+  set diceVolume(v: number) {
+    localStorage.setItem('dmmt.diceVolume', String(v));
+  },
   get diceQuality(): 'low' | 'high' {
     return localStorage.getItem('dmmt.diceQuality') === 'low' ? 'low' : 'high';
   },

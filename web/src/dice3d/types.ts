@@ -58,6 +58,15 @@ export interface FrameDie {
 
 export interface TrayFrame { dice: FrameDie[] }
 
+/** What a die hit: the table, a wall (or the ceiling), or another die (rolling or lying). */
+export type ImpactKind = 'floor' | 'wall' | 'die';
+
+/**
+ * A die hitting something hard enough to be heard, for the dice sounds. `strength` runs from 0 (a light touch) to 1 (a hard
+ * throw against a wall); `x` is where it happened, from -1 (left edge of the table) to 1 (right edge).
+ */
+export interface DiceImpact { tick: number; kind: ImpactKind; sides: TraySides; finish: DieFinish; strength: number; x: number }
+
 /** The physics side of the tray (`sim.ts`). */
 export interface DiceSim {
   /** Schedules a throw; one whose start tick has passed is fitted in by rewinding (up to `REWIND_TICKS`), or skipped. */
@@ -70,6 +79,11 @@ export interface DiceSim {
   readonly busy: boolean;
   /** The dice as they are now, for drawing. */
   frame(): TrayFrame;
+  /**
+   * The impacts of the ticks stepped since the last call (each tick heard once: a rewind's resimulation adds nothing it
+   * already reported), oldest first.
+   */
+  takeImpacts(): DiceImpact[];
   /** Called once per throw when all its dice have stopped (during `advanceTo`, also during a rewind's resimulation, once). */
   onSettled: ((result: ThrowResult) => void) | null;
   dispose(): void;

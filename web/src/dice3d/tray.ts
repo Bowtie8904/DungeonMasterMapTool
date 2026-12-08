@@ -14,7 +14,7 @@
  *   such as another player's whisper), or after `LINE_MAX_MS` at the latest.
  */
 import { tickAt } from './constants';
-import type { DiceSim, DiceThrow, DiceView, ThrowResult } from './types';
+import type { DiceImpact, DiceSim, DiceThrow, DiceView, ThrowResult } from './types';
 
 export type DiceQuality = 'low' | 'high';
 
@@ -62,6 +62,8 @@ export interface TrayOptions {
   loadSim?: () => Promise<DiceSim>;
   loadView?: (quality: DiceQuality) => Promise<DiceView>;
   scheduler?: TrayScheduler;
+  /** Plays the dice hitting things (`dice3d/sound`); without it the tray is silent. */
+  sounds?: { play(impacts: DiceImpact[], nowTick: number): void };
 }
 
 type ThrowState = 'running' | 'settled' | 'removed';
@@ -102,6 +104,7 @@ export class TrayController {
   private readonly loadSim: () => Promise<DiceSim>;
   private readonly loadView: (quality: DiceQuality) => Promise<DiceView>;
   private readonly scheduler: TrayScheduler;
+  private readonly sounds: TrayOptions['sounds'];
   private readonly stopVisibility: () => void;
 
   constructor(private readonly host: TrayHost, options: TrayOptions) {
@@ -110,6 +113,7 @@ export class TrayController {
     this.loadSim = options.loadSim ?? (() => import('./sim').then(module => module.createDiceSim()));
     this.loadView = options.loadView ?? (quality => import('./view/index').then(module => module.createDiceView(quality)));
     this.scheduler = options.scheduler ?? browserScheduler;
+    this.sounds = options.sounds;
     this.stopVisibility = this.scheduler.onVisibilityChange(() => this.visibilityChanged());
   }
 
@@ -350,7 +354,10 @@ export class TrayController {
   private step(drawn: boolean): void {
     const sim = this.sim;
     if (!sim) return this.stopLoop();
-    sim.advanceTo(this.currentTick(), MAX_STEPS_PER_CALL);
+    const tick = this.currentTick();
+    sim.advanceTo(tick, MAX_STEPS_PER_CALL);
+    const impacts = sim.takeImpacts();
+    if (impacts.length) this.sounds?.play(impacts, tick);
     const visible = !this.scheduler.hidden();
     if (!sim.busy && !this.hasRunningThrow()) {
       if (this.view && visible) this.view.render(sim.frame(), false);

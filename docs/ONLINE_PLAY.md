@@ -120,6 +120,13 @@ the dice of different players knock into each other.
   dice still roll in the background, so results stay the same for everyone), **Quality** (Low: no shadows, plainer
   edges), and **My dice**: a design for the Hope die, the Fear die and all other dice (presets, body and number colours,
   Matte, Glossy, Metal or Glass). Everyone sees a player's dice in that player's design.
+- **Dice sounds:** every die hitting the table, a wall or another die makes a short sound, generated in the browser: duller
+  on the table, a click between dice, higher for small dice, ringing for metal and glass. **Dice volume** (Settings > Dice)
+  is the player's own and independent of the music and ambience the DM plays; turning sound off under Audio mutes the dice
+  too. Sounds play with 3D dice off as well. The sound source is behind `DiceSoundSource` (`web/src/dice3d/sound/`), so
+  recorded sound files can replace the generated sounds.
+- **The DM's desktop app** shows neither the 3D dice nor their sounds: its embedded browser has no WebGL, WebAssembly or
+  Web Audio. The DM sees each roll's card when it is posted.
 - **How the dice stay the same everywhere:** the host gives each throw a start time slightly ahead (enough for the slowest
   player's connection) and each die's start position, rotation and speed. Every browser runs the same deterministic physics
   (Rapier's deterministic build) on fixed steps of host time, fitting in a throw that arrived late by rewinding. The

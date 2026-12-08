@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { settle } from '../test-support/fake-dom';
 import { TICK_MS } from './constants';
 import { HIDDEN_STEP_MS, LINE_AFTER_SETTLE_MS, LINE_MAX_MS, MAX_STEPS_PER_CALL, TrayController, type TrayHost, type TrayScheduler } from './tray';
-import type { DiceSim, DiceThrow, DiceView, ThrowResult, TrayFrame } from './types';
+import type { DiceImpact, DiceSim, DiceThrow, DiceView, ThrowResult, TrayFrame } from './types';
 
 const design = { body: '#000000', ink: '#ffffff', finish: 'matte' } as const;
 
@@ -18,6 +18,9 @@ class FakeSim implements DiceSim {
   removed: string[] = [];
   advanced: Array<[number, number | undefined]> = [];
   disposed = false;
+  /** Impacts handed out at the next `takeImpacts`. */
+  impacts: DiceImpact[] = [];
+  takeImpacts(): DiceImpact[] { return this.impacts.splice(0); }
   /** Throws that settle at the next `advanceTo`. */
   settleNext: ThrowResult[] = [];
   private live = new Set<string>();
@@ -93,8 +96,9 @@ function fixture(options: { show3d?: boolean; simFails?: boolean } = {}) {
     return Promise.resolve(sims.at(-1)!);
   });
   const loadView = vi.fn(() => Promise.resolve(view));
-  const tray = new TrayController(host, { show3d: options.show3d ?? true, quality: 'high', loadSim, loadView, scheduler });
-  return { tray, get sim() { return sims.at(-1)!; }, sims, view, scheduler, sent, host, loadSim, loadView, posted, setNow: (ms: number) => { now = ms; } };
+  const sounds = { play: vi.fn() };
+  const tray = new TrayController(host, { show3d: options.show3d ?? true, quality: 'high', loadSim, loadView, scheduler, sounds });
+  return { tray, sounds, get sim() { return sims.at(-1)!; }, sims, view, scheduler, sent, host, loadSim, loadView, posted, setNow: (ms: number) => { now = ms; } };
 }
 
 const ready = (sent: Array<Record<string, unknown>>) => sent.filter(m => m.type === 'diceReady').map(m => m.ready);
@@ -268,6 +272,20 @@ describe('TrayController', () => {
     await settle();
     expect(f.view.attach).not.toHaveBeenCalled();
     expect(f.view.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('hands the impacts of each step to the dice sounds with the tick it stepped to', async () => {
+    const f = fixture({ show3d: false });
+    f.tray.connected(true);
+    await settle();
+    f.tray.addThrow(aThrow('t1'));
+    const hit: DiceImpact = { tick: 199, kind: 'floor', sides: 6, finish: 'matte', strength: 0.5, x: 0 };
+    f.sim.impacts.push(hit);
+    f.setNow(200 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    expect(f.sounds.play).toHaveBeenCalledWith([hit], 200);
+    f.scheduler.runIntervals();
+    expect(f.sounds.play).toHaveBeenCalledOnce();
   });
 });
 

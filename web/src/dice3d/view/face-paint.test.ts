@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dieShape } from '../geometry';
-import { paintFace, paintSurface, type FaceArt, type Paint2D } from './face-paint';
+import { paintAlpha, paintFace, paintSurface, type FaceArt, type Paint2D } from './face-paint';
 import { faceLabels, faceUvPolygon } from './look';
 
 /** A 2D context that records the calls the painter makes. */
@@ -58,5 +58,14 @@ describe('face painting', () => {
     paintSurface(ctx, 128, art(20, 3));
     expect(calls[0]).toEqual({ op: 'fillRect', args: [0, 0, 128, 128], fillStyle: `rgb(0,${Math.round(0.38 * 255)},${Math.round(0.85 * 255)})` });
     expect(calls.find(c => c.op === 'fillText')!.fillStyle).toBe('rgb(0,235,0)');
+  });
+
+  it('makes a glass body see-through and keeps its numbers fully opaque', () => {
+    const { ctx, calls } = recorder();
+    const glass = { ...art(20, 3), design: { body: '#cfd8e3', ink: '#2a3442', finish: 'glass' as const } };
+    paintAlpha(ctx, 128, glass);
+    const v = Math.round(0.3 * 255);
+    expect(calls[0]).toEqual({ op: 'fillRect', args: [0, 0, 128, 128], fillStyle: `rgb(${v},${v},${v})` });
+    expect(calls.find(c => c.op === 'fillText')!.fillStyle).toBe('rgb(255,255,255)');
   });
 });

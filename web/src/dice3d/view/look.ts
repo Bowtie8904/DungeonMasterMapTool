@@ -8,13 +8,22 @@ import type { DiceDesigns, DieDesign, DieFinish, DieRole } from '../types';
 
 export type Quality = 'low' | 'high';
 
-/** Surface of each finish. Glass dice are see-through; the numbers are always painted matte (see `NUMBER_ROUGHNESS`). */
-export const FINISH: Record<DieFinish, { roughness: number; metalness: number; opacity: number }> = {
-  matte: { roughness: 0.8, metalness: 0, opacity: 1 },
-  gloss: { roughness: 0.34, metalness: 0, opacity: 1 },
-  metal: { roughness: 0.38, metalness: 0.85, opacity: 1 },
-  glass: { roughness: 0.14, metalness: 0, opacity: 0.8 },
+/**
+ * Surface of each finish. `opacity` is the material's (faded dice multiply it); `body` and `edge` are how opaque the body and
+ * the face edges are (alpha map), so glass dice show the map through them while their numbers stay fully opaque. The numbers
+ * are always painted matte (see `NUMBER_ROUGHNESS`).
+ */
+export const FINISH: Record<DieFinish, { roughness: number; metalness: number; opacity: number; body: number; edge: number }> = {
+  matte: { roughness: 0.8, metalness: 0, opacity: 1, body: 1, edge: 1 },
+  gloss: { roughness: 0.34, metalness: 0, opacity: 1, body: 1, edge: 1 },
+  metal: { roughness: 0.38, metalness: 0.85, opacity: 1, body: 1, edge: 1 },
+  glass: { roughness: 0.06, metalness: 0, opacity: 1, body: 0.3, edge: 0.85 },
 };
+
+/** True for a finish the map shows through. */
+export function seeThrough(finish: DieFinish): boolean {
+  return FINISH[finish].body < 1;
+}
 /** Roughness of the painted numbers (0..255 in the roughness map): matte and non-metallic on every finish. */
 export const NUMBER_ROUGHNESS = 235;
 
