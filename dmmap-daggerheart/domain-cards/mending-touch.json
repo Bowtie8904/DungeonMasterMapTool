@@ -28,6 +28,9 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "mend"
+    },
     "steps": [
      {
       "type": "spend",
@@ -80,6 +83,9 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "mend"
+    },
     "steps": [
      {
       "type": "spend",
@@ -131,6 +137,9 @@
     "label": "Clear 2 HP (once per long rest)",
     "trigger": {
      "type": "action"
+    },
+    "presentation": {
+     "menu": "mend"
     },
     "steps": [
      {
@@ -188,6 +197,9 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "mend"
+    },
     "steps": [
      {
       "type": "spend",
@@ -238,6 +250,14 @@
      "reportTitle": "{source} - Clear 2 Stress (once per long rest)"
     }
    }
-  ]
+  ],
+  "presentation": {
+   "actionMenus": [
+    {
+     "id": "mend",
+     "label": "Mend"
+    }
+   ]
+  }
  }
 }

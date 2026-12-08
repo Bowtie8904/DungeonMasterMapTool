@@ -221,7 +221,7 @@ final class AutomationValidator implements Checker {
     public Declarations automation(JsonNode automation, String path, boolean inventory, Map<String, ValueType> parameters, String singleRulePath) {
         Declarations declared = SourceDeclarations.declare(this, automation, path, singleRulePath);
         texts(automation.get("texts"), path + "/texts");
-        SourceDeclarations.presentationChecks(automation, path, declared);
+        SourceDeclarations.presentationChecks(automation, path, declared, singleRulePath);
         Set<String> stats = new HashSet<>();
         declared.entities.values().forEach(stats::addAll);
         List<JsonNode> rules = list(automation, "rules");
@@ -321,6 +321,11 @@ final class AutomationValidator implements Checker {
             throw reject(path + "/presentation/confirm", "presentation", "Confirmation text only applies to user-invoked rules");
         if (present(presentation, "chatButton") && !Contexts.chatButtonRule(trigger))
             throw reject(path + "/presentation/chatButton", "presentation", Contexts.CHAT_BUTTON_CONTEXT);
+        for (String field : List.of("sheetButton", "menu"))
+            if (present(presentation, field) && !Contexts.sheetButtonRule(trigger))
+                throw reject(path + "/presentation/" + field, "presentation", Contexts.SHEET_BUTTON_CONTEXT);
+        if (present(presentation, "sheetButton") && present(presentation, "menu"))
+            throw reject(path + "/presentation/sheetButton", "presentation", Contexts.MENU_BUTTON_CONTEXT);
         boolean option = false;
         // A damage.before rule (a mitigation option) may carry optionId only: the option that keeps its effect (unlessOption).
         boolean damageOption = "event".equals(triggerType) && "damage.before".equals(text(trigger, "event"));

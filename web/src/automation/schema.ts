@@ -159,10 +159,27 @@ export interface RulePresentation {
    * ally-damage reaction or a rest reroll is `secondary`.
    */
   chatButton?: ChatButtonStyle;
+  /**
+   * The style of the rule's sheet button (`primary` filled, `secondary` plain, `tertiary` muted); `primary` without it. A sheet
+   * action rule only, and not one in a `menu`: a menu entry is a menu item, the menu's own `style` styles its button.
+   */
+  sheetButton?: ChatButtonStyle;
+  /**
+   * The id of one of the source's `presentation.actionMenus`: the rule's sheet button is an entry of that menu instead of a button
+   * of its own. A sheet action rule only.
+   */
+  menu?: string;
 }
 
-/** A chat card button's style (`RulePresentation.chatButton`). */
+/** A chat card button's style (`RulePresentation.chatButton`); also a sheet button's (`sheetButton`, `ActionMenu.style`). */
 export type ChatButtonStyle = 'primary' | 'secondary' | 'tertiary';
+
+/**
+ * A sheet button menu of a source (`AutomationPresentation.actionMenus`): one button, `label` with a menu marker, that opens a
+ * popup menu of the sheet actions whose `presentation.menu` names it, in rule order. Unavailable entries stay in the menu,
+ * disabled with their reason. A menu with one shown entry is that entry's plain button; one without shown entries is not shown.
+ */
+export interface ActionMenu { id: string; label: string; style?: ChatButtonStyle }
 
 export interface Rule {
   id: string;
@@ -919,6 +936,8 @@ export interface AutomationPresentation {
   dicePools?: { label: string; effect: string; face: string }[];
   /** `card`: resources show in the sheet header and on the compact source card, not repeated in the action row. */
   resourceLayout?: 'card';
+  /** Sheet button menus that group the source's sheet actions (`RulePresentation.menu`). */
+  actionMenus?: ActionMenu[];
   /**
    * Editable number fields of declared number states on the source row ; blank clears an optional state. An
    * enum state is a choice field (a select of its values); `once` (optional states only) shows the field read-only once it holds

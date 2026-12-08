@@ -684,3 +684,5 @@ table.gear tr.pick.sel td.nm { color: var(--accent); }
 .dh .condition-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 3px 12px 3px 4px; min-height: 30px; }
 .dh .condition-pill:not(:has(img)) { padding-left: 12px; }
 .dh .condition-pill img { width: 22px; height: 22px; }
+/* A sheet button menu (`presentation.actionMenus`): its label, then the menu marker. */
+.action-menu-marker { margin-left: 4px; font-size: 0.85em; }

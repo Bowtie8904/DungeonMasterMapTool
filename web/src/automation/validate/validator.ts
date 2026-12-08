@@ -8,7 +8,7 @@ import { ExpressionError, expressionType, isAssignable, parseExpression, typeNam
 import { AFTER_ROLL_DICE, BEFORE_ROLL_DICE, CLAIM_STEPS } from '../step-sets';
 import { walkStepPaths, walkSteps } from '../step-tree';
 import { REST_EVENTS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind, type Dice, type Effect, type ResourceRef, type Rule, type Signature, type Step, type Template, type Trigger, type ValidationOptions, type Value, type ValueType } from '../schema';
-import { optionTableAtTopLevel, PASSIVE_ONLY, DAMAGE_AFTER_CONTEXT, ARMOR_CLEARED_CONTEXT, ARMOR_CLEARED_STEPS, HELP_ALLY_CONTEXT, TRANSFORM_CONTEXT, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL, BORROW_CONTEXT, REPLACE_ANCESTRY_CONTEXT, REFRESH_USES_CONTEXT, RESTORE_USE_CONTEXT, EXPIRY_CONTEXT, isLiteralTrackChange, isExpiryConsequence, PASSIVE_STEPS, isClaimSourceExpression, isClaimSourceTarget, REROLL_REST_DIE_CONTEXT, restRule, isRollRewardRule, isInsteadRewardRule, INSTEAD_REWARD_CONTEXT, userInvoked, chatButtonRule, CHAT_BUTTON_CONTEXT } from './contexts';
+import { optionTableAtTopLevel, PASSIVE_ONLY, DAMAGE_AFTER_CONTEXT, ARMOR_CLEARED_CONTEXT, ARMOR_CLEARED_STEPS, HELP_ALLY_CONTEXT, TRANSFORM_CONTEXT, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL, BORROW_CONTEXT, REPLACE_ANCESTRY_CONTEXT, REFRESH_USES_CONTEXT, RESTORE_USE_CONTEXT, EXPIRY_CONTEXT, isLiteralTrackChange, isExpiryConsequence, PASSIVE_STEPS, isClaimSourceExpression, isClaimSourceTarget, REROLL_REST_DIE_CONTEXT, restRule, isRollRewardRule, isInsteadRewardRule, INSTEAD_REWARD_CONTEXT, userInvoked, chatButtonRule, CHAT_BUTTON_CONTEXT, sheetButtonRule, SHEET_BUTTON_CONTEXT, MENU_BUTTON_CONTEXT } from './contexts';
 import { type Declarations, declarations, type Context, scopeFor } from './scope';
 import { definitionShapes, shapeDiagnostics, checkType, isOptional } from './shapes';
 import { templateSize, measureSteps } from './size';
@@ -79,7 +79,7 @@ export class Validator implements Checker {
     parameters: Record<string, ValueType> = {}, singleRulePath?: string): Declarations {
     const declared = declareSource(this, automation, path, singleRulePath);
     this.texts(automation.texts, `${path}/texts`);
-    presentationChecks(automation, path, declared);
+    presentationChecks(automation, path, declared, singleRulePath);
     const stats = new Set([...declared.entities.values()].flatMap(set => [...set]));
     automation.rules.forEach((rule, i) => {
       const rulePath = singleRulePath ?? `${path}/rules/${i}`;
@@ -158,6 +158,11 @@ export class Validator implements Checker {
       reject(`${path}/presentation/explicitReport`, 'presentation', 'explicitReport must be true and only applies to action and after-roll rules');
     if (rule.presentation?.chatButton !== undefined && !chatButtonRule(rule.trigger))
       reject(`${path}/presentation/chatButton`, 'presentation', CHAT_BUTTON_CONTEXT);
+    for (const field of ['sheetButton', 'menu'] as const)
+      if (rule.presentation?.[field] !== undefined && !sheetButtonRule(rule.trigger))
+        reject(`${path}/presentation/${field}`, 'presentation', SHEET_BUTTON_CONTEXT);
+    if (rule.presentation?.sheetButton !== undefined && rule.presentation.menu !== undefined)
+      reject(`${path}/presentation/sheetButton`, 'presentation', MENU_BUTTON_CONTEXT);
     // A damage.before rule (a mitigation option) may carry `optionId` only: the option that keeps its effect (`unlessOption`).
     const damageOption = rule.trigger.type === 'event' && rule.trigger.event === 'damage.before';
     if ((rule.presentation?.selectionGroup !== undefined || rule.presentation?.optionValue !== undefined

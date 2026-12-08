@@ -15,7 +15,7 @@ import type { JsonValue, RollContextData, RollData } from '../../automation/eval
 import { CANCELLED, collectPassive, counterOverride, dieByDie, evaluateExpression, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
   summonUnavailable, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
-import { type Automation, type ChatButtonStyle, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from '../../automation/schema';
+import { type ActionMenu, type Automation, type ChatButtonStyle, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from '../../automation/schema';
 import { walkSteps } from '../../automation/step-tree';
 import { isRollRewardRule, requiredRuleTexts } from '../../automation/validate';
 import { fillRuleTexts, ruleText, sourceActionLabel, stepText } from '../../automation/required-texts';
@@ -65,6 +65,27 @@ export interface ActionView {
   counters: string[];
 }
 
+/**
+ * A sheet button menu (`presentation.actionMenus`) with two or more shown actions: one button, `text` (its formatted label),
+ * that opens a menu of `actions`. It is blocked only when every action is blocked for the same reason.
+ */
+export interface ActionMenuView {
+  menu: ActionMenu;
+  text: string;
+  actions: ActionView[];
+  blocker?: string;
+  title?: string;
+}
+
+/** One control of a source's action row: an action button or a button menu. */
+export type ActionItem = ActionView | ActionMenuView;
+
+/** Whether a row control is a button menu. */
+export const isActionMenu = (item: ActionItem): item is ActionMenuView => 'menu' in item;
+
+/** The rules behind a row control. */
+const itemRules = (item: ActionItem): Rule[] => isActionMenu(item) ? item.actions.map(action => action.rule) : [item.rule];
+
 /** A read-only display of an active effect's counter ("3 / d6", or "Inactive"). */
 export interface EffectCounterView { label: string; text: string; cardOnly?: boolean }
 
@@ -88,8 +109,11 @@ export interface SourceView {
   resourceLayout?: 'card';
   counters: CounterView[];
   actions: ActionView[];
-  /** Row layout: free actions, then counter groups, then counters shown at the row end. */
-  layout: { loose: ActionView[]; groups: { counter: CounterView; actions: ActionView[] }[]; trailing: CounterView[] };
+  /**
+   * Row layout: free actions, then counter groups, then counters shown at the row end. The actions of a button menu are one
+   * control, placed where its first action is; a counter any of them uses groups the whole menu.
+   */
+  layout: { loose: ActionItem[]; groups: { counter: CounterView; actions: ActionItem[] }[]; trailing: CounterView[] };
 }
 
 export interface RollRuleView {
@@ -622,6 +646,26 @@ async function actionView(ctx: RuntimeContext, source: RuntimeSource, rule: Rule
     ...blocker && { blocker, title: blockedTitle(rule, blocker, vars) }, counters: [...new Set(counters)] };
 }
 
+/**
+ * The row controls of a source's shown actions, in rule order: the actions of a button menu (`presentation.menu`) become one
+ * menu where its first action is; a menu with one shown action is that action's own button.
+ */
+function actionItems(source: RuntimeSource, actions: ActionView[], labels: SurfaceLabels): ActionItem[] {
+  const menus = source.automation.presentation?.actionMenus ?? [];
+  const items: ActionItem[] = [];
+  for (const action of actions) {
+    const menu = menus.find(item => item.id === action.rule.presentation?.menu);
+    const members = menu ? actions.filter(other => other.rule.presentation?.menu === menu.id) : [];
+    if (!menu || members.length < 2) { items.push(action); continue; }
+    if (members[0] !== action) continue;
+    const blockers = new Set(members.map(member => member.blocker));
+    const blocker = blockers.size === 1 ? members[0].blocker : undefined;
+    items.push({ menu, text: formatText(menu.label, textVars(source, action.rule, labels)), actions: members,
+      ...blocker && { blocker, title: members[0].title } });
+  }
+  return items;
+}
+
 /** The sheet row of one source: resources, actions and limited-use counters laid out */
 export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, labels: SurfaceLabels): Promise<SourceView> {
   const resources = await resourceViews(ctx, source);
@@ -637,8 +681,9 @@ export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, lab
     const view = await actionView(ctx, source, rule, labels);
     if (view) actions.push(view);
   }
+  const items = actionItems(source, actions, labels);
   const sheetRules = source.automation.rules.filter(isSheetAction);
-  const grouped = new Set<ActionView>();
+  const grouped = new Set<ActionItem>();
   const groups: SourceView['layout']['groups'] = [];
   const trailing: CounterView[] = [];
   for (const counter of counters) {
@@ -647,14 +692,14 @@ export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, lab
     // row end, so the card always shows its uses left.
     if (!users.length) { trailing.push(counter); continue; }
     if (users.length === sheetRules.length) { trailing.push(counter); continue; }
-    const members = actions.filter(action => users.includes(action.rule) && !grouped.has(action));
-    members.forEach(action => grouped.add(action));
+    const members = items.filter(item => itemRules(item).some(rule => users.includes(rule)) && !grouped.has(item));
+    members.forEach(item => grouped.add(item));
     groups.push({ counter, actions: members });
   }
   return { source, resources, modes: modeViews(ctx, source), entities: entityViews(ctx, source), effectCounters: await effectCounterViews(ctx, source), stateFields: await stateFieldViews(ctx, source),
     counters, actions,
     ...source.automation.presentation?.resourceLayout && { resourceLayout: source.automation.presentation.resourceLayout },
-    layout: { loose: actions.filter(action => !grouped.has(action)), groups, trailing } };
+    layout: { loose: items.filter(item => !grouped.has(item)), groups, trailing } };
 }
 
 function diceText(json: JsonValue | undefined): string | undefined {

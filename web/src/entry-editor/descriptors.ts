@@ -292,6 +292,9 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
       explicitReport: field('Only its own report lines', 'toggle', 'The chat report shows only what it spends and its "Tell the table" lines. Also set in the behaviour\'s Chat report section.'),
       chatButton: choice('Chat button style', 'How its chat card button looks; overrides the automatic style. Also set in the behaviour\'s What players see section.',
         opts(['primary', 'primary'], ['secondary', 'secondary'], ['tertiary', 'tertiary'])),
+      sheetButton: choice('Sheet button style', 'How its sheet button looks (primary when not set). Not for a behaviour in a button menu.',
+        opts(['primary', 'primary'], ['secondary', 'secondary'], ['tertiary', 'tertiary'])),
+      menu: field('In button menu', 'id', 'Its sheet button becomes an entry of this button menu (the entry\'s Display: Button menus).', { ref: 'actionMenu' }),
     },
   },
   invite: {
@@ -333,6 +336,14 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
         },
       }),
       resourceLayout: field('Resources on the card', 'toggle', 'Shows the resources as a card instead of a row.'),
+      actionMenus: field('Button menus', 'list', 'Sheet buttons that open a menu of behaviours (their Display: In button menu).', {
+        fields: {
+          id: field('Internal name', 'id', 'Names the menu for its behaviours.'),
+          label: field('Label', 'name', 'The menu button\'s text.'),
+          style: choice('Style', 'How the menu button looks (primary when not set).',
+            opts(['primary', 'primary'], ['secondary', 'secondary'], ['tertiary', 'tertiary'])),
+        },
+      }),
       grantsFeatures: field('Granted features', 'list', 'Features this entry grants, by name.', { item: 'name' }),
       groupGrantedFeatures: field('Group granted features', 'toggle', 'Shows granted features grouped under the entry.'),
       stateFields: field('Editable values', 'list', 'Saved values the player can edit on the sheet.', {
@@ -1858,7 +1869,7 @@ export const VALUE_WORDS = {
   diceFormula: 'dice worked out by a formula',
   // Things the summary names by their label or describes, never by their internal name.
   uses: '{max} per {period}', usesUnknown: 'limited uses', otherUses: 'its uses',
-  savedValue: 'the saved value', ownResource: 'a resource of this entry', sharedPool: 'the shared pool', restMove: 'a rest move',
+  savedValue: 'the saved value', ownResource: 'a resource of this entry', sharedPool: 'the shared pool', restMove: 'a rest move', actionMenu: 'a button menu',
   rule: 'another behaviour of this entry', template: 'a template', handler: 'a registered handler', mode: 'a mode',
   entity: 'a creature', entry: 'another entry', effect: 'an effect', craft: 'a crafting move', labelled: '“{label}”',
   experienceRoll: 'an Experience roll', companionRoll: 'a companion roll',

@@ -87,6 +87,10 @@ final class Contexts {
     /** A chat button style on a rule that is never offered as a chat card button. */
     static final String CHAT_BUTTON_CONTEXT = "chatButton only applies to rules offered as a chat card button: after-roll, action, claim "
             + "and rest.reported rules";
+    /** A sheet button style or menu on a rule that is never offered as a sheet button. */
+    static final String SHEET_BUTTON_CONTEXT = "sheetButton and menu only apply to sheet actions: action rules with action timing that are not chat-only";
+    /** A sheet button style on a rule in a menu. */
+    static final String MENU_BUTTON_CONTEXT = "A rule in a menu has no button of its own: the menu's style styles its button";
     /** A misplaced roll reward bonus. */
     static final String ROLL_REWARD_CONTEXT = "rollReward requires an automatic after-roll rule for the roller (audience self, "
             + "no claims or presentation) whose steps are all rollReward";
@@ -137,6 +141,15 @@ final class Contexts {
         return "roll".equals(triggerType) && "after".equals(text(trigger, "phase"))
                 || "action".equals(triggerType) || "claim".equals(triggerType)
                 || "event".equals(triggerType) && "rest.reported".equals(text(trigger, "event"));
+    }
+
+    /**
+     * Mirrors {@code sheetButtonRule} in contexts.ts: a rule offered as a sheet button, the rules that may declare
+     * {@code presentation.sheetButton} and {@code presentation.menu}: an action rule with action timing that is not chat-only.
+     */
+    static boolean sheetButtonRule(JsonNode trigger) {
+        return trigger != null && "action".equals(type(trigger)) && !"chat".equals(text(trigger, "visibility"))
+                && (!trigger.has("timing") || "action".equals(text(trigger, "timing")));
     }
 
     static boolean userInvoked(JsonNode trigger) {

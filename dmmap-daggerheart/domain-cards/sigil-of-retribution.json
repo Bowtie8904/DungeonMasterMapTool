@@ -66,6 +66,9 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "manage"
+    },
     "steps": [
      {
       "type": "change",
@@ -88,6 +91,9 @@
     "label": "End Sigil: clear dice",
     "trigger": {
      "type": "action"
+    },
+    "presentation": {
+     "menu": "manage"
     },
     "steps": [
      {
@@ -154,7 +160,16 @@
      "optionId": "damage"
     }
    }
-  ]
+  ],
+  "presentation": {
+   "actionMenus": [
+    {
+     "id": "manage",
+     "label": "Manage",
+     "style": "secondary"
+    }
+   ]
+  }
  },
  "cardType": "Spell",
  "domain": "Codex",

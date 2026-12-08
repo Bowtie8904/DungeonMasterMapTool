@@ -482,6 +482,7 @@ function referenceOptions(ctx: FieldContext, ref: FieldDescriptor['ref']): Array
       label: label ? `“${label}”` : all.length > 1 ? `${VALUE_WORDS.savedValue} ${i + 1}` : VALUE_WORDS.savedValue }));
     case 'rule': return Object.entries(names.rules).map(([id, label]) => ({ value: id, label: label ? `“${label}”` : VALUE_WORDS.rule }));
     case 'effect': return Object.entries(names.effects).map(([key, name]) => ({ value: key, label: `“${name}”` }));
+    case 'actionMenu': return Object.entries(names.menus).map(([id, label]) => ({ value: id, label: label ? `“${label}”` : VALUE_WORDS.actionMenu }));
     default: return undefined;
   }
 }

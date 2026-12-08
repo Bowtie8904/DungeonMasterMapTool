@@ -51,6 +51,8 @@ export interface SummaryNames {
   choices: Record<string, Record<string, string>>;
   /** Roll option labels by option id (`presentation.optionId`). */
   options: Record<string, string>;
+  /** Sheet button menu labels by menu id (`presentation.actionMenus`). */
+  menus: Record<string, string | undefined>;
 }
 
 export interface SummaryOptions {
@@ -150,6 +152,7 @@ function refWords(ref: IdRef, id: string, names: Partial<SummaryNames>): string 
     case 'entity': return VALUE_WORDS.entity;
     case 'craft': return VALUE_WORDS.craft;
     case 'restMove': return VALUE_WORDS.restMove;
+    case 'actionMenu': return labelled(names.menus?.[id]) ?? VALUE_WORDS.actionMenu;
   }
 }
 
@@ -575,7 +578,7 @@ const text = (value: unknown) => typeof value === 'string' && value.trim() ? val
 
 /** The declarations of an automation by id, for `SummaryOptions.names` (nested automations of effects are left to their own). */
 export function summaryNames(automation: unknown): SummaryNames {
-  const names: SummaryNames = { resources: {}, counters: {}, states: {}, rules: {}, effects: {}, results: {}, choices: {}, options: {} };
+  const names: SummaryNames = { resources: {}, counters: {}, states: {}, rules: {}, effects: {}, results: {}, choices: {}, options: {}, menus: {} };
   if (!isObject(automation)) return names;
   const rules = Array.isArray(automation.rules) ? automation.rules : [];
   const visit = (steps: unknown): void => {
@@ -609,6 +612,8 @@ export function summaryNames(automation: unknown): SummaryNames {
   const presentation = isObject(automation.presentation) ? automation.presentation : {};
   for (const field of Array.isArray(presentation.stateFields) ? presentation.stateFields : [])
     if (isObject(field) && typeof field.state === 'string') names.states[field.state] = text(field.label);
+  for (const menu of Array.isArray(presentation.actionMenus) ? presentation.actionMenus : [])
+    if (isObject(menu) && typeof menu.id === 'string') names.menus[menu.id] = text(menu.label);
   return names;
 }
 
@@ -616,6 +621,6 @@ function mergeNames(outer: Partial<SummaryNames> | undefined, inner: SummaryName
   return {
     resources: { ...outer?.resources, ...inner.resources }, counters: { ...outer?.counters, ...inner.counters },
     states: { ...outer?.states, ...inner.states }, rules: inner.rules, effects: { ...outer?.effects, ...inner.effects },
-    results: inner.results, choices: inner.choices, options: { ...outer?.options, ...inner.options },
+    results: inner.results, choices: inner.choices, options: { ...outer?.options, ...inner.options }, menus: inner.menus,
   };
 }

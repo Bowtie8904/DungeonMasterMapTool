@@ -52,6 +52,9 @@
     "trigger": {
      "type": "action"
     },
+    "presentation": {
+     "menu": "manage"
+    },
     "steps": [
      {
       "type": "change",
@@ -74,6 +77,9 @@
     "label": "Release all spirits",
     "trigger": {
      "type": "action"
+    },
+    "presentation": {
+     "menu": "manage"
     },
     "steps": [
      {
@@ -166,6 +172,15 @@
      "expr": "(resources[\"wraith_spirits\"] > 0)"
     }
    }
-  ]
+  ],
+  "presentation": {
+   "actionMenus": [
+    {
+     "id": "manage",
+     "label": "Manage",
+     "style": "secondary"
+    }
+   ]
+  }
  }
 }

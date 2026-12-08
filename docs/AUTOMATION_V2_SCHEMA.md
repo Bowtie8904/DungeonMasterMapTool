@@ -3839,7 +3839,8 @@ after-roll rule: no "ACTION USED" report is logged when it completes, for exampl
 rolls and damage its host or chat card made for a trigger), `presentation.explicitReport` (true on an action or an after-roll
 rule: its report lists the leading cost line and its own `report` step lines only, not the lines generated for its other state
 changes), `presentation.chatButton` (`primary`, `secondary` or `tertiary`: the style of the rule's chat card button, which wins over
-every default; see below), `presentation.cardOnly`, `presentation.hideProseControls`, `presentation.resourceLayout: "card"` (resources stay in the
+every default; see below), `presentation.sheetButton` and `presentation.menu` (a sheet action's button style and button menu; see
+[Sheet UI surfaces](#sheet-ui-surfaces)), `presentation.cardOnly`, `presentation.hideProseControls`, `presentation.resourceLayout: "card"` (resources stay in the
 header and on the compact source card but leave the action row), `presentation.effectCounters` (read-only
 "value / dMax" or "Inactive" of the first active effect with that name, from its number state `counter` and the state
 step's derived, never-saved `max`), `presentation.dicePools` ([dice pools](#dice-pools): the held die effects of a
@@ -3968,6 +3969,24 @@ control is `secondary` when its trigger names a source (`on: "source:..."`) and 
 (`followUp`) is `primary`, and a claim, an ally-damage reaction (`offer: "allyDamage"`) and a `rest.reported` reroll are
 `secondary`. Both validators reject the field (code `presentation`) on any other rule: a before-roll option, a passive, watch or
 other event rule offers no chat button.
+
+**Sheet button style (`presentation.sheetButton`).** A sheet action's button is `primary` (filled) unless its rule sets
+`presentation.sheetButton` to `secondary` (plain) or `tertiary` (the muted related style).
+
+**Button menus (`presentation.actionMenus`, `presentation.menu`).** A source's automation may declare
+`presentation.actionMenus: [{id, label, style?}]`. A sheet action rule with `presentation.menu: "<id>"` is then an entry of that
+menu instead of a button of its own: the row shows one button, the menu's `label` (a text template like `texts.button`, with the
+rule variables of the menu's first shown action) and a menu marker, styled by the menu's `style` (`primary` without it). A click
+opens a popup menu of the menu's shown actions in rule order, each with its own button text and cost; a blocked action stays in
+the menu, disabled, with its blocker as the reason. The menu sits where its first shown action would; a uses counter any of its
+actions spends groups the whole menu with that counter. A menu with one shown action is that action's plain button, and one
+without shown actions (all hidden by their `condition`) is not shown. The menu button is disabled only when every action is
+blocked for the same reason, with that reason as its tooltip. Use a menu for variants of one action (Mending Touch's four
+heals behind "Mend") or for bookkeeping beside a main action (Sigil of Retribution's "Manage" menu, `style: "secondary"`).
+
+Both validators reject (code `presentation`) `sheetButton` or `menu` on a rule that is not a sheet action (an action rule with
+action timing that is not chat-only) and `sheetButton` on a rule in a menu; (code `reference`) a `menu` that names no declared
+menu and a declared menu that no rule names; and (code `duplicate`) two menus with the same `id`.
 
 **Roll events and reconstruction.** `sheetRollEvent` supplies the before-roll fields from the actual
 dialog input: tag-derived kind, tags, selected weapon/name/effective range/ownership, magic, damage
