@@ -86,15 +86,35 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
         }
     }
 
-    public record State(@JsonProperty(required = true) long revision, List<String> folders, List<Entry> entries)
+    /** {@code folders} is the Images tree and {@code adversaryFolders} the Adversaries tree. */
+    public record State(@JsonProperty(required = true) long revision, List<String> folders,
+                        List<String> adversaryFolders, List<Entry> entries)
     {
+        /** A snapshot with an empty Adversaries tree. */
+        public State(long revision, List<String> folders, List<Entry> entries)
+        {
+            this(revision, folders, List.of(), entries);
+        }
+
         public State
         {
+            if (folders == null || adversaryFolders == null || entries == null)
+                throw new IllegalArgumentException("Invalid token library snapshot.");
             folders = List.copyOf(folders);
+            adversaryFolders = List.copyOf(adversaryFolders);
             entries = List.copyOf(entries);
-            if (revision < 0 || folders.size() > MAX_FOLDERS || entries.size() > MAX_ENTRIES
-                    || new HashSet<>(folders).size() != folders.size()
+            if (revision < 0 || folders.size() + adversaryFolders.size() > MAX_FOLDERS || entries.size() > MAX_ENTRIES
                     || entries.stream().map(e -> e.token.id).distinct().count() != entries.size())
+                throw new IllegalArgumentException("Invalid token library snapshot.");
+            Set<String> images = tree(folders);
+            Set<String> adversaries = tree(adversaryFolders);
+            if (entries.stream().anyMatch(e -> !(e.token.adversary == null ? images : adversaries).contains(e.folder)))
+                throw new IllegalArgumentException("Token refers to a missing folder.");
+        }
+
+        private static Set<String> tree(List<String> folders)
+        {
+            if (new HashSet<>(folders).size() != folders.size())
                 throw new IllegalArgumentException("Invalid token library snapshot.");
             Set<String> known = new HashSet<>(folders);
             known.add("");
@@ -104,8 +124,7 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
                 if (path.isEmpty() || !known.contains(parent(path)))
                     throw new IllegalArgumentException("Invalid token folder hierarchy.");
             }
-            if (entries.stream().anyMatch(e -> !known.contains(e.folder)))
-                throw new IllegalArgumentException("Token refers to a missing folder.");
+            return known;
         }
     }
 
@@ -118,13 +137,31 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
         }
     }
 
+    /**
+     * {@code section} names the folder tree of a folder operation and is absent for token operations, whose tree
+     * follows the token's kind.
+     */
     public record Request(@JsonProperty(required = true) long revision, Operation operation,
-                          Definition token, String id, String folder, String parent, String name)
+                          Definition token, String id, String folder, String parent, String name,
+                          TokenLibraryService.Section section)
     {
+        /** A token operation, or a folder operation on the Images tree. */
+        public Request(long revision, Operation operation, Definition token, String id, String folder, String parent,
+                       String name)
+        {
+            this(revision, operation, token, id, folder, parent, name, operation == Operation.CREATE_FOLDER
+                    || operation == Operation.MOVE_FOLDER || operation == Operation.DELETE_FOLDER
+                    ? TokenLibraryService.Section.IMAGES : null);
+        }
+
         public Request
         {
             if (revision < 0 || operation == null)
                 throw new IllegalArgumentException("Token library is not ready.");
+            boolean folderOperation = operation == Operation.CREATE_FOLDER || operation == Operation.MOVE_FOLDER
+                    || operation == Operation.DELETE_FOLDER;
+            if (folderOperation != (section != null))
+                invalidFields();
             switch (operation)
             {
                 case PUT -> {
@@ -237,9 +274,9 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
                                 case PUT -> service.put(token, request.folder);
                                 case DELETE -> service.delete(request.id);
                                 case MOVE -> service.move(request.id, request.folder);
-                                case CREATE_FOLDER -> service.createFolder(request.parent, request.name);
-                                case MOVE_FOLDER -> service.moveFolder(request.folder, request.parent, request.name);
-                                case DELETE_FOLDER -> service.deleteFolder(request.folder);
+                                case CREATE_FOLDER -> service.createFolder(request.section, request.parent, request.name);
+                                case MOVE_FOLDER -> service.moveFolder(request.section, request.folder, request.parent, request.name);
+                                case DELETE_FOLDER -> service.deleteFolder(request.section, request.folder);
                             }
                             LOG.info("Remote token library change applied: {} (revision {})",
                                     request.operation, service.revision());
@@ -335,7 +372,8 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
                 if (!entry.isDeleted())
                     entries.add(new Entry(entry.getFolder(), publish(entry.getToken())));
             requireActive();
-            return MAPPER.<JsonNode>valueToTree(new State(revision, library.getFolders(), entries));
+            return MAPPER.<JsonNode>valueToTree(new State(revision, library.getFolders(),
+                    library.getAdversaryFolders(), entries));
         }).handleAsync(RemoteTokens::completed, owner);
     }
 
@@ -462,6 +500,7 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
                     {
                         var library = new TokenLibraryService.Library();
                         library.setFolders(new ArrayList<>(state.folders));
+                        library.setAdversaryFolders(new ArrayList<>(state.adversaryFolders));
                         Map<String, Image> crops = new LinkedHashMap<>();
                         Set<Path> validated = new HashSet<>();
                         for (Entry entry : state.entries)

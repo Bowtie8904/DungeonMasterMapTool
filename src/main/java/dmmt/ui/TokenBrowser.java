@@ -53,7 +53,8 @@ public final class TokenBrowser extends VBox
     private final TextField search = new TextField();
     private TokenLibraryService.Library library = new TokenLibraryService.Library();
     private final Map<String, Node> controls = new LinkedHashMap<>();
-    private final Set<String> expanded = new HashSet<>(Set.of(""));
+    private final Set<String> expandedImages = new HashSet<>(Set.of(""));
+    private final Set<String> expandedAdversaries = new HashSet<>(Set.of(""));
     private final Label remoteStatus = new Label();
     private RemoteOperations.Connection remote;
     private long remoteEpoch;
@@ -169,9 +170,20 @@ public final class TokenBrowser extends VBox
         adversaryActions.setVisible(value);
         adversaryActions.setManaged(value);
         hint.setText(value
-                ? "Import adversaries with Ctrl+V. Drag onto any map for a fresh encounter. Folders are shared with Images; placed adversaries are independent copies."
+                ? "Import adversaries with Ctrl+V. Drag onto any map for a fresh encounter. Placed adversaries are independent copies."
                 : "Drag tokens onto the map or into folders. Right-click to edit. Ctrl+V imports a clipboard image.");
         rebuild();
+    }
+
+    private TokenLibraryService.Section section()
+    {
+        return adversaries ? TokenLibraryService.Section.ADVERSARIES : TokenLibraryService.Section.IMAGES;
+    }
+
+    /** Expanded folders of the shown tab; each tab remembers its own. */
+    private Set<String> expanded()
+    {
+        return adversaries ? expandedAdversaries : expandedImages;
     }
 
     public Map<String, Node> controls()
@@ -325,7 +337,8 @@ public final class TokenBrowser extends VBox
                 {
                     requireContext(context);
                     var completed = definition == null ? request : new RemoteTokens.Request(request.revision(),
-                            request.operation(), definition, request.id(), request.folder(), request.parent(), request.name());
+                            request.operation(), definition, request.id(), request.folder(), request.parent(), request.name(),
+                            request.section());
                     return context.connection.command(RemoteTokens.DOMAIN, "change", RemoteTokens.json(completed));
                 }
                 catch (IOException error)
@@ -359,11 +372,17 @@ public final class TokenBrowser extends VBox
         });
     }
 
-    private void remoteChange(EditContext context, RemoteTokens.Operation operation, String id,
-                              String folder, String parent, String name)
+    private void remoteChange(EditContext context, RemoteTokens.Operation operation, String id, String folder)
     {
-        remoteChange(context, new RemoteTokens.Request(context.revision, operation, null, id, folder, parent, name),
+        remoteChange(context, new RemoteTokens.Request(context.revision, operation, null, id, folder, null, null),
                 CompletableFuture.completedFuture(null));
+    }
+
+    private void remoteFolderChange(EditContext context, RemoteTokens.Operation operation, String folder, String parent,
+                                    String name)
+    {
+        remoteChange(context, new RemoteTokens.Request(context.revision, operation, null, null, folder, parent, name,
+                section()), CompletableFuture.completedFuture(null));
     }
 
     private static String message(Throwable error)
@@ -379,14 +398,14 @@ public final class TokenBrowser extends VBox
         Map<String, TreeItem<Item>> folders = new LinkedHashMap<>();
         TreeItem<Item> root = new TreeItem<>(new Item("", null));
         folders.put("", root);
-        for (String folder : library.getFolders().stream().sorted().toList())
+        for (String folder : library.folders(section()).stream().sorted().toList())
         {
             TreeItem<Item> item = new TreeItem<>(new Item(folder, null));
             folders.put(folder, item);
             folders.get(parent(folder)).getChildren().add(item);
         }
         for (var entry : library.getEntries().stream().filter(e -> !e.isDeleted()
-                                && (e.getToken().getAdversary() != null) == adversaries)
+                                && e.section() == section())
                                 .sorted(Comparator.comparing(e -> e.getToken().getName(), String.CASE_INSENSITIVE_ORDER)).toList())
         {
             if (TokenLibraryService.matches(entry.getToken().getName(), entry.getFolder(), search.getText()))
@@ -396,6 +415,7 @@ public final class TokenBrowser extends VBox
         }
         if (!search.getText().isBlank())
             prune(root);
+        Set<String> expanded = expanded();
         folders.forEach((path, item) -> {
             item.setExpanded(!search.getText().isBlank() || expanded.contains(path));
             item.expandedProperty().addListener((obs, was, value) -> {
@@ -448,7 +468,8 @@ public final class TokenBrowser extends VBox
     {
         attempt(() -> {
             EditContext context = editContext();
-            String folder = selectedFolder();
+            // A selection in the Adversaries tree is no folder of the Images tree the new token lands in.
+            String folder = adversaries ? "" : selectedFolder();
             if (adversaries)
                 imagesSection.fire();
             if (context.connection != null)
@@ -497,8 +518,9 @@ public final class TokenBrowser extends VBox
     {
         attempt(() -> {
             EditContext context = editContext();
-            String folder = selectedFolder();
-            var imported = new DaggerheartAdversaryClipboard().parse(Clipboard.getSystemClipboard().getString());
+            // A selection in the Images tree is no folder of the Adversaries tree the import lands in.
+            String folder = adversaries ? selectedFolder() : "";
+            var imported =new DaggerheartAdversaryClipboard().parse(Clipboard.getSystemClipboard().getString());
             if (!adversaries)
                 adversariesSection.fire();
             TokenDefinition token = imported.tokenDefinition();
@@ -611,11 +633,11 @@ public final class TokenBrowser extends VBox
             requireContext(context);
             if (context.connection != null)
             {
-                expanded.add(parent.isEmpty() ? name.trim() : parent + "/" + name.trim());
-                remoteChange(context, RemoteTokens.Operation.CREATE_FOLDER, null, null, parent, name.trim());
+                expanded().add(parent.isEmpty() ? name.trim() : parent + "/" + name.trim());
+                remoteFolderChange(context, RemoteTokens.Operation.CREATE_FOLDER, null, parent, name.trim());
                 return;
             }
-            expanded.add(service.createFolder(parent, name));
+            expanded().add(service.createFolder(section(), parent, name));
             LOG.info("Created token folder '{}' in '{}'", name, parent);
             refresh();
         }));
@@ -641,10 +663,10 @@ public final class TokenBrowser extends VBox
                    {
                        if (context.connection != null)
                        {
-                           remoteChange(context, RemoteTokens.Operation.MOVE_FOLDER, null, item.folder, parent(item.folder), name.trim());
+                           remoteFolderChange(context, RemoteTokens.Operation.MOVE_FOLDER, item.folder, parent(item.folder), name.trim());
                            return;
                        }
-                       service.moveFolder(item.folder, parent(item.folder), name);
+                       service.moveFolder(section(), item.folder, parent(item.folder), name);
                        LOG.info("Renamed token folder '{}' to '{}'", item.folder, name);
                        refresh();
                    }
@@ -660,19 +682,21 @@ public final class TokenBrowser extends VBox
         EditContext context = editContext();
         if (Dialogs.confirmDanger(window(), "Delete token library item", "Delete " + item.name() + "?",
                                   "This removes the library entry" + (item.token == null ? " and all tokens in its subfolders" : "")
-                                          + " and unused library image files. Folders are shared by Images and Adversaries; deleting a folder removes both kinds. Placed tokens are kept; unopened maps retain their last-saved appearance.", "Delete"))
+                                          + " and unused library image files. Placed tokens are kept; unopened maps retain their last-saved appearance.", "Delete"))
         {
             attempt(() -> {
                 requireContext(context);
                 if (context.connection != null)
                 {
                     LOG.info("Deleting host token library {} '{}'", item.token == null ? "folder" : "token", item.name());
-                    remoteChange(context, item.token == null ? RemoteTokens.Operation.DELETE_FOLDER : RemoteTokens.Operation.DELETE,
-                            item.token == null ? null : item.token.getId(), item.token == null ? item.folder : null, null, null);
+                    if (item.token == null)
+                        remoteFolderChange(context, RemoteTokens.Operation.DELETE_FOLDER, item.folder, null, null);
+                    else
+                        remoteChange(context, RemoteTokens.Operation.DELETE, item.token.getId(), null);
                     return;
                 }
                 if (item.token == null)
-                    service.deleteFolder(item.folder);
+                    service.deleteFolder(section(), item.folder);
                 else
                     service.delete(item.token.getId());
                 LOG.info("Deleted token library {} '{}'", item.token == null ? "folder" : "token", item.name());
@@ -766,7 +790,7 @@ public final class TokenBrowser extends VBox
                         if (board.hasContent(TOKEN))
                         {
                             if (context.connection != null)
-                                remoteChange(context, RemoteTokens.Operation.MOVE, (String)board.getContent(TOKEN), folder, null, null);
+                                remoteChange(context, RemoteTokens.Operation.MOVE, (String)board.getContent(TOKEN), folder);
                             else
                                 service.move((String)board.getContent(TOKEN), folder);
                         }
@@ -774,13 +798,13 @@ public final class TokenBrowser extends VBox
                         {
                             String source = (String)board.getContent(FOLDER);
                             if (context.connection != null)
-                                remoteChange(context, RemoteTokens.Operation.MOVE_FOLDER, null, source, folder, source.substring(source.lastIndexOf('/') + 1));
+                                remoteFolderChange(context, RemoteTokens.Operation.MOVE_FOLDER, source, folder, source.substring(source.lastIndexOf('/') + 1));
                             else
-                                service.moveFolder(source, folder, source.substring(source.lastIndexOf('/') + 1));
+                                service.moveFolder(section(), source, folder, source.substring(source.lastIndexOf('/') + 1));
                         }
                         else
                             throw new IOException("Unsupported token drop.");
-                        expanded.add(folder);
+                        expanded().add(folder);
                         if (context.connection == null)
                             refresh();
                         success = true;
