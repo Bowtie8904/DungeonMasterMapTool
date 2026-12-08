@@ -98,9 +98,9 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
   if (quick) return quickEntry(ctx, 'weapon', w, meta,
     [...(w.feature ? [el('b', {}, w.feature.name), rich(w.feature.text)] : []),
       ...(w.attachments ?? []).map(attachment => el('p', {}, sharedText('sheet.equip.attached', { item: attachment.item.name })))],
-    [...(traitChoice ? [choiceField(sharedText('sheet.equip.attackTrait'), traitChoice)] : []),
+    [...(traitChoice ? [choiceField(sharedText('sheet.equip.attackTrait'), traitChoice, 'gear-trait')] : []),
       ...state, rolls, ...(actions ? [el('div', { class: 'inventory-controls' }, actions)] : [])]);
-  const body = gearBody(ctx, w, w.feature, actions, traitChoice ? [choiceField(sharedText('sheet.equip.attackTrait'), traitChoice)] : []);
+  const body = gearBody(ctx, w, w.feature, actions, traitChoice ? [choiceField(sharedText('sheet.equip.attackTrait'), traitChoice, 'gear-trait')] : []);
   const head = el('div', { class: 'top gear-head' }, el('div', { class: 'gear-title' }, el('span', { class: 'nm' }, w.name), meta));
   const node = share(ctx, el('div', { class: 'slot equipped' }, head,
     ...state, rolls, ...(body ? [body] : []),
