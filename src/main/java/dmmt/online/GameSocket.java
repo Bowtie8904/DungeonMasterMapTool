@@ -169,6 +169,7 @@ final class GameSocket extends SessionService {
             case "roll" -> dice().onRoll(client, msg);
             case "diceReady" -> diceThrows().onReady(client, msg);
             case "diceResult" -> diceThrows().onResult(client, msg);
+            case "diceFrames" -> diceThrows().onFrames(client, msg);
             case "throwRequest" -> diceThrows().onThrowRequest(client, msg);
             case "fogExplored" -> maps().onFogExplored(client, msg);
             case "resync" -> {

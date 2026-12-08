@@ -47,6 +47,8 @@ abstract class OnlineServerTestBase {
     volatile CompletableFuture<OnlineSessionServer.MoveResult> pendingMove;
     final List<String> drawings = new java.util.concurrent.CopyOnWriteArrayList<>();
     final List<JsonNode> dmMessages = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** What the host handed to {@code Host#diceTray}. */
+    final List<JsonNode> diceTray = new java.util.concurrent.CopyOnWriteArrayList<>();
     volatile boolean drawingSupported;
     final List<String> mapPings = new java.util.concurrent.CopyOnWriteArrayList<>();
     final List<String> portals = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -153,6 +155,11 @@ abstract class OnlineServerTestBase {
                     @Override
                     public void dmMessage(JsonNode message) {
                         dmMessages.add(message.deepCopy());
+                    }
+
+                    @Override
+                    public void diceTray(JsonNode message) {
+                        diceTray.add(message.deepCopy());
                     }
                 });
         server = harness.server();

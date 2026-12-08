@@ -138,16 +138,24 @@ the dice of different players knock into each other.
   is the player's own and independent of the music and ambience the DM plays; turning sound off under Audio mutes the dice
   too. Sounds play with 3D dice off as well. The sound source is behind `DiceSoundSource` (`web/src/dice3d/sound/`), so
   recorded sound files can replace the generated sounds.
-- **The DM's desktop app** shows neither the 3D dice nor their sounds: its embedded browser has no WebGL, WebAssembly or
-  Web Audio. The DM sees each roll's card when it is posted.
+- **The DM view and the player screen** show the dice too, drawn flat from above over the whole table, with their sounds
+  at the DM's own dice volume. The DM's desktop app cannot run the physics (its embedded browser has no WebGL, WebAssembly
+  or Web Audio), so one player page streams its tray: while the DM app shows dice and the table has physical dice on, the
+  host picks one map page that reported `diceReady` and sends it `diceStream` (on); that page sends the dice's positions,
+  rotations and fading every 4th tick, with the impacts since, in `diceFrames` batches of about 100 ms (a hidden page
+  sends what its 250 ms timer stepped), and one empty frame once its tray is empty. The host accepts frames only from that
+  page, checks them and hands them with every throw to the DM app (`OnlineSessionServer.Host#diceTray`); when the page
+  leaves or stops being ready, another ready page takes over. The DM app plays them 400 ms behind host time. The DM view
+  shows the numbers of secret and whispered dice with a dashed gold ring; the player screen shows them as `?`. Detached
+  character sheets have no tray and never stream.
 - **How the dice stay the same everywhere:** the host gives each throw a start time slightly ahead (enough for the slowest
   player's connection) and each die's start position, rotation and speed. Every browser runs the same deterministic physics
   (Rapier's deterministic build) on fixed steps of host time, fitting in a throw that arrived late by rewinding. The
   roller's browser reports the faces and the host posts the roll with exactly those faces. If the roller leaves, another
   player's report counts; if no report arrives within 15 seconds, the host rolls the dice itself.
 - **Code:** host `DiceThrowService`, `PhysicalDice` and `dmmt.online.dice` (`ThrowBook`, `DiceTable`); browser
-  `web/src/dice3d/` (`sim*.ts` physics, `view/` three.js drawing and the design editor, `tray.ts` wiring, `geometry.ts`
-  dice shapes and numbering, `constants.ts` shared with `DiceTable`).
+  `web/src/dice3d/` (`sim*.ts` physics, `view/` three.js drawing and the design editor, `tray.ts` wiring, `frame-stream.ts`
+  the stream to the DM app, `geometry.ts` dice shapes and numbering, `constants.ts` shared with `DiceTable`).
 
 ## Character automation and older data
 

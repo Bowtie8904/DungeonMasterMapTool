@@ -13,9 +13,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
@@ -25,8 +29,13 @@ import java.util.function.LongSupplier;
  * ({@code diceResult}). {@link DiceService} decides per roll whether it is thrown ({@link PhysicalDice}) and resolves it
  * with the faces {@link ThrowBook} settles on.
  *
- * <p>Locking: {@link #book} and {@link #seq} are guarded by the shared lock, under which every throw is started, settled and
- * resolved. {@link #readySessions} is a concurrent map; {@link #clock} is volatile.
+ * <p>The DM app cannot simulate the dice: while it wants them ({@link #setDmDiceWanted}) and the table has physical dice, one
+ * ready page (the streamer) sends the motion of its tray ({@code diceFrames}); the host relays those and every throw to
+ * {@link OnlineSessionServer.Host#diceTray}.
+ *
+ * <p>Locking: {@link #book}, {@link #seq} and changes of {@link #streamer} are guarded by the shared lock, under which every
+ * throw is started, settled and resolved. {@link #readySessions} is a concurrent map; {@link #clock}, {@link #streamer},
+ * {@link #dmDiceWanted} and {@link #trayRelay} are volatile.
  *
  * <p>The roller is a player, not one connection: a player's detached character sheet has no dice tray, so its rolls are
  * thrown when another page of that player (the map page) simulates the dice, and that page's report counts.
@@ -42,9 +51,28 @@ final class DiceThrowService extends SessionService {
     private final Random spawnRandom = new Random();
     /** The host clock in milliseconds; tests move it. */
     volatile LongSupplier clock = System::currentTimeMillis;
+    /** Whether the DM app shows the physical dice and wants the tray streamed. */
+    private volatile boolean dmDiceWanted;
+    /** The game connection that streams its tray ({@code diceStream} on), or null. Changed under the shared lock. */
+    private volatile String streamer;
+    /** Runs the {@code diceTray} calls in order, off the caller's thread (the DM app's own calls run on its UI thread); set while hosting. */
+    volatile ExecutorService trayRelay;
+
+    /** Most frames, dice per frame and impacts per frame one {@code diceFrames} message may carry. */
+    static final int MAX_STREAM_FRAMES = 15;
+    static final int MAX_STREAM_DICE = 64;
+    static final int MAX_STREAM_IMPACTS = 64;
+    static final int MAX_STREAM_KEY = 80;
+    private static final Set<String> IMPACT_KINDS = Set.of("floor", "wall", "die");
+    private static final Set<String> FINISHES = Set.of("matte", "gloss", "metal", "glass");
 
     /** A scheduled throw: its message (no die hidden) and who may see its numbers. */
     record Pending(ServerMessage.DiceThrow message, String rollerId, String toId, boolean secret) {
+        /** Some player sees no numbers: a DM secret roll or a whisper (the DM app marks its dice). */
+        boolean hiddenForSomePlayer() {
+            return secret || toId != null;
+        }
+
         /** Players see no numbers on a DM secret roll or a whisper they are not part of; the DM's own sheet views see all. */
         boolean hiddenFor(OnlineClient client) {
             if (client.dmActorId != null) return false;
@@ -79,6 +107,95 @@ final class DiceThrowService extends SessionService {
             channels().broadcast(messageJson(new ServerMessage.DiceTableState(enabled)));
             // Browsers stop simulating when the table is turned off: post the waiting rolls now instead of after the timeout.
             if (!enabled) book.finishAll(clock.getAsLong());
+            if (!enabled) relay(messageTree(new ServerMessage.DiceTableState(false)));
+            pickStreamer();
+        }
+    }
+
+    /** The DM app shows the physical dice (true) or stopped (false): a ready page streams its tray while it does. */
+    void setDmDiceWanted(boolean wanted) {
+        dmDiceWanted = wanted;
+        pickStreamer();
+    }
+
+    /**
+     * Keeps one ready connection streaming while the DM app wants the dice and the table has them: the current one while it
+     * stays connected and ready, otherwise another one (told {@code diceStream} on; the one it replaces is told off).
+     */
+    void pickStreamer() {
+        synchronized (lock) {
+            String current = streamer;
+            boolean streaming = dmDiceWanted && enabled();
+            if (streaming && current != null && readySessions.containsKey(current) && channels().clients.containsKey(current)) return;
+            String next = streaming
+                    ? channels().clients.keySet().stream().filter(readySessions::containsKey).findFirst().orElse(null) : null;
+            if (Objects.equals(current, next)) return;
+            streamer = next;
+            if (current != null) sendStream(current, false);
+            if (next != null) sendStream(next, true);
+            OnlineClient picked = next == null ? null : channels().clients.get(next);
+            LOG.info("Dice tray streaming for the DM app: {}", picked == null ? "off" : picked.logLabel());
+        }
+    }
+
+    private void sendStream(String sessionId, boolean on) {
+        OnlineClient client = channels().clients.get(sessionId);
+        if (client != null) channels().sendTo(client.ctx, messageJson(new ServerMessage.DiceStream(on)));
+    }
+
+    /** {@code diceFrames}: the streamer's tray motion, relayed to the DM app as it came; others' and malformed ones are ignored. */
+    void onFrames(OnlineClient client, JsonNode msg) {
+        if (!client.ctx.sessionId().equals(streamer)) {
+            LOG.debug("Ignored dice frames from {}: not the streaming page", client.logLabel());
+            return;
+        }
+        if (!validFrames(msg)) {
+            LOG.debug("Ignored malformed dice frames from {}", client.logLabel());
+            return;
+        }
+        relay(msg);
+    }
+
+    /** True for a {@code diceFrames} message in the shape the DM app reads, within the limits and with finite numbers only. */
+    static boolean validFrames(JsonNode msg) {
+        JsonNode frames = msg.path("frames");
+        if (!frames.isArray() || frames.isEmpty() || frames.size() > MAX_STREAM_FRAMES) return false;
+        for (JsonNode frame : frames) {
+            JsonNode dice = frame.path("d"), impacts = frame.path("i");
+            if (!frame.path("t").isIntegralNumber() || !dice.isArray() || dice.size() > MAX_STREAM_DICE
+                    || !impacts.isArray() || impacts.size() > MAX_STREAM_IMPACTS) return false;
+            for (JsonNode die : dice) {
+                if (!die.isArray() || die.size() != 9 || !die.get(0).isTextual() || die.get(0).asText().length() > MAX_STREAM_KEY
+                        || !finiteNumbers(die, 1, 9)) return false;
+            }
+            for (JsonNode impact : impacts) {
+                if (!impact.isArray() || impact.size() != 5 || !IMPACT_KINDS.contains(impact.get(0).asText())
+                        || !finiteNumbers(impact, 1, 3) || !FINISHES.contains(impact.get(3).asText())
+                        || !finiteNumbers(impact, 4, 5)) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean finiteNumbers(JsonNode array, int from, int to) {
+        for (int i = from; i < to; i++) if (!array.get(i).isNumber() || !Double.isFinite(array.get(i).asDouble())) return false;
+        return true;
+    }
+
+    /** Hands a message to the DM app's {@code diceTray}, in order on the relay thread; dropped once hosting stopped. */
+    private void relay(JsonNode message) {
+        ExecutorService relay = trayRelay;
+        if (relay == null) return;
+        try {
+            relay.execute(() -> {
+                try {
+                    host.diceTray(message);
+                } catch (RuntimeException e) {
+                    LOG.warn("The DM app could not take a {} message", message.path("type").asText(), e);
+                }
+            });
+        } catch (RejectedExecutionException stopped) {
+            LOG.debug("Dropped a {} message for the DM app: hosting stopped", message.path("type").asText());
         }
     }
 
@@ -86,6 +203,7 @@ final class DiceThrowService extends SessionService {
     void onReady(OnlineClient client, JsonNode msg) {
         if (msg.path("ready").asBoolean(false)) readySessions.put(client.ctx.sessionId(), client.playerId);
         else readySessions.remove(client.ctx.sessionId());
+        pickStreamer();
     }
 
     /** {@code diceResult}: a browser's faces of a stopped throw. Invalid or late reports are ignored. */
@@ -112,6 +230,7 @@ final class DiceThrowService extends SessionService {
      */
     void disconnected(String sessionId) {
         String playerId = readySessions.remove(sessionId);
+        if (sessionId.equals(streamer)) pickStreamer();
         if (playerId == null || playerReady(playerId)) return;
         synchronized (lock) {
             book.disconnected(playerId, clock.getAsLong());
@@ -306,6 +425,7 @@ final class DiceThrowService extends SessionService {
             book.add(throwId, pending, plan.sides(), rollerSession, startMs, faces -> complete(throwId, faces, completion));
             for (OnlineClient client : channels().clients.values())
                 channels().sendTo(client.ctx, messageJson(pending.message().seenBy(pending.hiddenFor(client))));
+            relay(messageTree(pending.message().seenBy(pending.hiddenForSomePlayer())));
         }
     }
 

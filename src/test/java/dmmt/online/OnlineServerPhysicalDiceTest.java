@@ -10,11 +10,13 @@ import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.Predicate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 /** Physical (3D tray) dice over the socket: the table switch, thrown rolls, their reports, fallbacks and hidden dice. */
 class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
@@ -352,6 +354,107 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
             JsonNode answer = inbox.next("throwResult", node -> "r2".equals(node.path("requestId").asText()), "No answer");
             assertEquals(List.of(5, 1), List.of(answer.path("values").get(0).asInt(), answer.path("values").get(1).asInt()));
             assertFalse(received(inbox, "roll"), "a page's own dice post no roll card");
+        } finally { ws.abort(); }
+    }
+
+    /** A {@code diceFrames} message with one frame at tick {@code t} holding one die. */
+    private static ObjectNode frames(long t, String key) {
+        ObjectNode msg = MAPPER.createObjectNode().put("type", "diceFrames");
+        ObjectNode frame = msg.putArray("frames").addObject().put("t", t);
+        frame.putArray("d").addArray().add(key).add(1.5).add(2).add(-3).add(0).add(0).add(0.1).add(0.995).add(1);
+        frame.putArray("i").addArray().add("floor").add(0.5).add(6).add("matte").add(-0.2);
+        return msg;
+    }
+
+    /** Waits for the message handed to the DM app's dice tray that matches. */
+    private JsonNode tray(Predicate<JsonNode> match) throws InterruptedException {
+        long until = System.currentTimeMillis() + 10_000;
+        while (System.currentTimeMillis() < until) {
+            for (JsonNode message : diceTray) if (match.test(message)) return message;
+            Thread.sleep(10);
+        }
+        return fail("The DM app's dice tray got no matching message: " + diceTray);
+    }
+
+    private static Predicate<JsonNode> framesAt(long t) {
+        return node -> "diceFrames".equals(node.path("type").asText()) && node.path("frames").get(0).path("t").asLong() == t;
+    }
+
+    @Test
+    void oneReadyPageStreamsItsTrayToTheDmAppWhileItWantsTheDice() throws Exception {
+        Campaign.Player bob = Campaign.Player.builder().name("Bob").passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build();
+        campaign.getPlayers().add(bob);
+        Inbox aliceInbox = new Inbox(), bobInbox = new Inbox();
+        WebSocket alice = connect(cookie(), aliceInbox);
+        WebSocket bobSocket = connect(harness.cookie(bob.getId()), bobInbox);
+        try {
+            aliceInbox.next("hello");
+            bobInbox.next("hello");
+            ready(alice);
+            send(alice, frames(4, "a:0"));
+            settle(alice, aliceInbox);
+            assertFalse(received(aliceInbox, "diceStream"), "nothing streams while the DM app does not want the dice");
+
+            server.setDmDiceWanted(true);
+            assertTrue(aliceInbox.next("diceStream").path("on").asBoolean(), "the ready page streams");
+            ready(bobSocket);
+            send(bobSocket, frames(8, "b:0"));
+            settle(bobSocket, bobInbox);
+            assertFalse(received(bobInbox, "diceStream"), "one page streams at a time");
+            ObjectNode tooMany = frames(12, "a:0");
+            for (int i = 0; i < 15; i++) tooMany.withArray("frames").add(tooMany.path("frames").get(0).deepCopy());
+            send(alice, tooMany);
+            alice.sendText(frames(12, "a:0").toString().replace("1.5", "1e400"), true).join();
+            send(alice, frames(16, "a:0"));
+            assertEquals(frames(16, "a:0").toString(), tray(framesAt(16)).toString(), "the streamer's frames reach the DM app as they came");
+            assertTrue(diceTray.stream().noneMatch(framesAt(4)), "frames from before the DM app wanted them are ignored");
+            assertTrue(diceTray.stream().noneMatch(framesAt(8)), "frames from another page are ignored");
+            assertTrue(diceTray.stream().noneMatch(framesAt(12)), "malformed frames are ignored");
+
+            alice.abort();
+            assertTrue(bobInbox.next("diceStream").path("on").asBoolean(), "another ready page takes over");
+            send(bobSocket, frames(20, "b:0"));
+            tray(framesAt(20));
+
+            server.setDmDiceWanted(false);
+            assertFalse(bobInbox.next("diceStream").path("on").asBoolean(), "streaming stops when the DM app no longer wants it");
+            send(bobSocket, frames(24, "b:0"));
+            settle(bobSocket, bobInbox);
+            server.setDmDiceWanted(true);
+            assertTrue(bobInbox.next("diceStream").path("on").asBoolean());
+            server.setPhysicalDice(false);
+            assertFalse(bobInbox.next("diceStream").path("on").asBoolean(), "streaming stops when the table is turned off");
+            tray(node -> "diceTable".equals(node.path("type").asText()) && !node.path("enabled").asBoolean(true));
+            assertTrue(diceTray.stream().noneMatch(framesAt(24)), "frames while the DM app did not want them are ignored");
+        } finally {
+            alice.abort();
+            bobSocket.abort();
+        }
+    }
+
+    @Test
+    void everyThrowReachesTheDmAppWithTheDiceSomePlayerDoesNotSeeHidden() throws Exception {
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        try {
+            inbox.next("hello");
+            ready(ws);
+            settle(ws, inbox);
+            assertNull(server.dmRoll("1d20+3", null, true));
+            String secret = inbox.next("diceThrow").path("throwId").asText();
+            JsonNode secretThrow = tray(node -> secret.equals(node.path("throwId").asText()));
+            assertEquals("diceThrow", secretThrow.path("type").asText());
+            assertTrue(secretThrow.path("dice").get(0).path("hidden").asBoolean());
+            assertEquals(20, secretThrow.path("dice").get(0).path("sides").asInt());
+            send(ws, roll("1d8").put("whisper", true));
+            JsonNode whisper = inbox.next("diceThrow", node -> !secret.equals(node.path("throwId").asText()), "No throw");
+            assertFalse(whisper.path("dice").get(0).has("hidden"), "the roller sees their own whisper");
+            String whisperId = whisper.path("throwId").asText();
+            assertTrue(tray(node -> whisperId.equals(node.path("throwId").asText())).path("dice").get(0).path("hidden").asBoolean());
+            send(ws, roll("1d6"));
+            String open = inbox.next("diceThrow", node -> !List.of(secret, whisperId).contains(node.path("throwId").asText()),
+                    "No throw").path("throwId").asText();
+            assertFalse(tray(node -> open.equals(node.path("throwId").asText())).path("dice").get(0).has("hidden"));
         } finally { ws.abort(); }
     }
 }
