@@ -5,6 +5,7 @@ import type { FeatureRequest } from '../api';
 import { mockCharacter } from './data';
 import { sharedText } from './text-catalog';
 import { openDamageDialog } from './damage-view';
+import { fakeThrownDice, type ThrownDice } from '../test-support/thrown-dice';
 import { syncAutomationState } from './automation-state';
 import FIXTURES from '../test-support/fixtures/daggerheart/damage-view-quantity-recovery.json';
 
@@ -42,7 +43,11 @@ class Element {
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-const stub = () => { vi.spyOn(Math, 'random').mockReturnValue(0.5); vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
+let dice: ThrownDice | undefined;
+afterEach(() => { dice?.restore(); dice = undefined; });
+
+/** Thrown dice show their middle faces (a d6 shows 4), as a stub `Math.random` of 0.5 rolled before the dice were thrown. */
+const stub = () => { dice = fakeThrownDice(sides => sides.map(side => 1 + Math.floor(side / 2))); vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
   addEventListener: () => {}, removeEventListener: () => {} }); };
 
 it('shows and applies a v2 quantity and recovery option', async () => {
@@ -106,7 +111,8 @@ it('commits a v2 option that gives Fear, clears Stress or hides its roll through
 it('posts the counted dice of a v2 option that reports its roll', async () => {
   stub();
   const run = async (automation: unknown) => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    dice?.restore();
+    dice = fakeThrownDice();
     const c = mockCharacter();
     c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.effects = []; c.usage = {}; c.activeArmor = undefined;
     c.features = [{ source: 'Test', name: 'Charm', text: '', automation: structuredClone(automation) as never }];

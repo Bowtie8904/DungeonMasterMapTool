@@ -1,5 +1,6 @@
 import type { CharacterSheet, CompanionChoices, CompanionTraining, Feature, RangerCompanion, Weapon } from './data';
 import type { DiceRoll } from './engine';
+import { rollFaces } from '../dice3d/physical-roll';
 import { hpHealingFloor } from './death';
 import { featureOrigin } from './feature-origin';
 import type { Automation } from '../automation/schema';
@@ -265,16 +266,50 @@ export function returnCompanion(c: CharacterSheet): string | undefined {
   return sharedText('companion.returns', { companion: c.companion.name });
 }
 
+/**
+ * The number of d6 the companion's rescue (Bonded) rolls now: the character marked its last HP and the rescue was not tried
+ * for it yet; undefined when no rescue is due.
+ */
+export function bondedRescueDice(c: CharacterSheet): number | undefined {
+  const pet = c.companion;
+  if (!pet || c.pendingDeathRoll || hpHealingFloor(c) >= c.hp.slots || !rescueTraining(c) || !companionAvailable(c) || c.hp.on < c.hp.slots || pet.bondedAttempted) return undefined;
+  return pet.stress.slots - pet.stress.on;
+}
+
+/** The companion's rescue (Bonded), when one is due ({@link bondedRescueDice}): rolls its d6 with `roll` and returns the report line. */
 export function resolveBonded(c: CharacterSheet, roll: DiceRoll): string | undefined {
+  const count = bondedRescueDice(c);
   const pet = c.companion;
   const rescue = rescueTraining(c);
-  if (!pet || c.pendingDeathRoll || hpHealingFloor(c) >= c.hp.slots || !rescue || !companionAvailable(c) || c.hp.on < c.hp.slots || pet.bondedAttempted) return undefined;
+  if (count === undefined || !pet || !rescue) return undefined;
   pet.bondedAttempted = true;
-  const count = pet.stress.slots - pet.stress.on;
   const dice = Array.from({ length: count }, () => roll('1d6'));
   pet.stress.on = pet.stress.slots;
   pet.unavailable = true;
   const rescued = dice.includes(6) && c.hp.on > hpHealingFloor(c);
   if (rescued) c.hp.on--;
   return sharedText(rescued ? 'companion.rescued' : 'companion.notRescued', { option: rescue, companion: pet.name, dice: dice.join(sharedJoin('damage.facesJoin')), count });
+}
+
+/** The characters whose companion's rescue dice are being thrown (one throw per rescue, however often the sheet renders). */
+const rescuing = new WeakSet<CharacterSheet>();
+
+/**
+ * Starts the companion's rescue (Bonded) when one is due ({@link bondedRescueDice}): its d6 are thrown physically together,
+ * and once they stopped the rescue is applied to `c` with their faces and `settle` gets its report line. Nothing changes while
+ * the dice roll, and a sheet that renders again meanwhile does not throw again. When the dice stopped on a sheet that can no
+ * longer change (`editable`), nothing is applied; when the rescue is no longer due as thrown (the HP or the companion's Stress
+ * changed), `settle` gets undefined and the next render throws again if a rescue is still due.
+ */
+export function throwBondedRescue(c: CharacterSheet, editable: () => boolean, settle: (line: string | undefined) => void): void {
+  const count = bondedRescueDice(c);
+  if (count === undefined || rescuing.has(c)) return;
+  rescuing.add(c);
+  void rollFaces(Array.from({ length: count }, () => 6)).then(faces => {
+    rescuing.delete(c);
+    if (!editable()) return;
+    if (bondedRescueDice(c) !== count) { settle(undefined); return; }
+    let at = 0;
+    settle(resolveBonded(c, () => faces[at++]));
+  }, () => rescuing.delete(c));
 }

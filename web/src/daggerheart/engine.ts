@@ -915,7 +915,18 @@ export function costText(cost?: Partial<Record<string, ModValue>>, c?: Character
 
 export type DiceRoll = (expression: string, clearingResource?: string) => number;
 
-/** Default local dice roller for expressions such as "1d4+1". */
+/**
+ * The default of rule code that rolls (rests, damage, a companion's rescue): its caller must pass the action's physical dice
+ * (`rollPhysically`) or a preview's stand-in, so a die that would be rolled without either fails instead of rolling unseen.
+ */
+export const unrolledDice: DiceRoll = (expression) => {
+  throw new Error(`The dice ${expression} were not rolled physically.`);
+};
+
+/**
+ * A local dice roller for expressions such as "1d4+1", for tests only: a real action's dice are thrown physically
+ * (physical-dice.ts `rollPhysically`) and a preview uses a stand-in (`previewRolls`).
+ */
 export const rollLocal: DiceRoll = (expression) => {
   let total = 0;
   for (const m of expression.toLowerCase().replace(/\s/g, '').matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))/g)) {

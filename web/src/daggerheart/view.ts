@@ -3,10 +3,10 @@
 // it to the host's options and bus, and rebuilds the page on every render.
 import { awaitsRetainedAncestryFeature } from './ancestry-swap';
 import { el } from '../core/dom';
-import { rollLocal, syncDerived, withDerivedValues } from './engine';
+import { syncDerived, withDerivedValues } from './engine';
 import { syncPairedEquipment } from './compendium';
 import { assignInstanceIds, hasUnassignedSourceRow } from './automation-state';
-import { resolveBonded } from './companion';
+import { throwBondedRescue } from './companion';
 import { sharedText } from './text-catalog';
 import { formatActionReport } from './action-summary';
 import { takeLifecycleReports } from './automation/lifecycle';
@@ -145,8 +145,11 @@ function prepareRender(ctx: SheetCtx, previousEquipment: Parameters<typeof syncP
   });
   ctx.layout.hideTooltip();
   ctx.layout.observer.disconnect();
-  const bonded = readOnly ? null : resolveBonded(c, rollLocal);
-  if (bonded) opts.onLog?.(bonded);
+  // A due rescue's dice are thrown; once they stopped it is reported and saved.
+  if (!readOnly) throwBondedRescue(c, () => opts.readOnly?.() !== true, line => {
+    if (line) opts.onLog?.(line);
+    ctx.render(!!line);
+  });
   syncPairedEquipment(c, previousEquipment);
   const next = structuredClone({ inventory: c.inventory, activeWeapons: c.activeWeapons, carriedWeapons: c.carriedWeapons });
   // A row just added from the compendium folds into derived values only with an instance ID; the autosave's state sync would

@@ -7,8 +7,10 @@ import { sharedText } from './text-catalog';
 import { FakeElement, installFakeDom } from '../test-support/fake-dom';
 import { REST_ALLY, restAllyContext } from '../test-support/rest';
 import type { FeatureRequest } from '../api';
+import { fakeThrownDice, type ThrownDice } from '../test-support/thrown-dice';
 
-afterEach(() => vi.unstubAllGlobals());
+let dice: ThrownDice | undefined;
+afterEach(() => { vi.unstubAllGlobals(); dice?.restore(); dice = undefined; });
 
 const resting = () => {
   const c = emptyCharacter('Mira');
@@ -71,5 +73,44 @@ describe('the rest dialog\'s target of a move aimed at another character', () =>
     // The resting character's own HP is untouched; the host clears the ally's.
     expect(rest.sheet.hp.on).toBe(4);
     expect(c.hp.on).toBe(4);
+  });
+});
+
+describe('the dice of the rest dialog', () => {
+  const choose = async (dom: ReturnType<typeof installFakeDom>, slot: number, move: string) => {
+    const select = dom.body.querySelectorAll('select')[slot];
+    select.value = move;
+    await select.dispatch('change');
+  };
+
+  it('throws the dice of every rolled move together, once, only on the rest button, and applies exactly their faces', async () => {
+    dice = fakeThrownDice(() => [2, 3]);
+    const { dom, c, go, commit } = open();
+    c.stress.slots = 6; c.stress.on = 5;
+    await choose(dom, 0, 'tend');
+    await choose(dom, 1, 'stress');
+    // Choosing moves (each redraw of the dialog) throws nothing.
+    expect(dice.throws).toEqual([]);
+    await go().click();
+    expect(dice.throws).toEqual([[4, 4]]);
+    expect(commit).not.toHaveBeenCalled();
+    // Tend: 2 + tier 1 = 3 HP; Clear Stress: 3 + 1 = 4 Stress.
+    expect(c.hp.on).toBe(1);
+    expect(c.stress.on).toBe(1);
+  });
+
+  it('retries a rest whose commit failed with the dice already thrown', async () => {
+    dice = fakeThrownDice(() => [4]);
+    const commit = vi.fn(async (_rest: NonNullable<FeatureRequest['rest']>) => {});
+    commit.mockRejectedValueOnce(new Error('offline'));
+    const { dom, pick, pill, go } = open(commit);
+    await pick('tend');
+    await pill()!.click();
+    await dom.body.querySelector('.dh-rest-target-menu')!.buttons()[1].click();
+    await go().click();
+    await go().click();
+    expect(dice.throws).toEqual([[4]]);
+    expect(commit).toHaveBeenCalledTimes(2);
+    expect(commit.mock.calls.map(call => call[0].result.allyMoves![0].amount)).toEqual([5, 5]);
   });
 });
