@@ -896,8 +896,8 @@ describe('v2 after-roll triggers on chat cards', () => {
 
   it('offers the optional self and any triggers on the sheet\'s own roll, in their sections', async () => {
     const { bus } = await setup([
-      after('spark', 'Spark', [spendCharge, report('Sparked.')], { section: 'result' }, { texts: { chatButton: 'Spark it' } }),
-      after('push', 'Push', [report('Pushed.')], { section: 'other' }),
+      after('spark', 'Spark', [spendCharge, report('Sparked.')], {}, { texts: { chatButton: 'Spark it' }, presentation: { chatButton: 'primary' } }),
+      after('push', 'Push', [report('Pushed.')], {}, { presentation: { chatButton: 'tertiary' } }),
       after('ally', 'Ally help', [report('Helped.')], { audience: 'ally' }),
       after('anyone', 'Anyone', [report('Anyone.')], { audience: 'any' }),
       after('auto', 'Auto', [report('Auto.')], { activation: 'automatic' }),

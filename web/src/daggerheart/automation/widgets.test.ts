@@ -43,8 +43,8 @@ const spark: Automation = { rules: [
     activation: 'required' }, steps: [{ type: 'rollModifier', value: -1 }] },
   { id: 'damage-only', label: 'Damage only', trigger: { type: 'roll', phase: 'before', on: 'damage', activation: 'optional' },
     steps: [{ type: 'rollModifier', value: 1 }] },
-  { id: 'recover', label: 'Recover', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional', section: 'result' },
-    steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 1 }] },
+  { id: 'recover', label: 'Recover', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' },
+    presentation: { chatButton: 'primary' }, steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 1 }] },
   { id: 'after-feature', label: 'Echo', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' }, steps: [] },
 ] };
 

@@ -17,8 +17,10 @@
      "on": "source:card:Test Hope Burst Card",
      "activation": "optional",
      "audience": "self",
-     "scope": "any",
-     "section": "result"
+     "scope": "any"
+    },
+    "presentation": {
+     "chatButton": "primary"
     },
     "steps": [
      {

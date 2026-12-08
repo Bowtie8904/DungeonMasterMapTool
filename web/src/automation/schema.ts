@@ -89,7 +89,7 @@ export type Trigger =
        */
       activation: Activation; audience?: 'self' | 'ally' | 'any' | 'otherPlayer';
       scope?: 'any' | 'sourceWeapon' | 'primaryWeapon' | 'secondaryWeapon' | 'anyWeapon';
-      defaultOn?: boolean; section?: 'result' | 'feature' | 'other';
+      defaultOn?: boolean;
       /**
        * After-roll claims. A rule is applied at most once per roll by each character unless `repeatable`; a rule in a
        * `group` also claims that group, so no rule of the group applies to that roll again. `groupScope: 'actor'` shares the
@@ -152,7 +152,17 @@ export interface RulePresentation {
    * for its other state changes.
    */
   explicitReport?: boolean;
+  /**
+   * The style of the rule's chat card button, overriding every default: `primary` (an after-roll button sits with the result),
+   * `secondary` (with the features) or `tertiary` (with the other buttons). Without it an after-roll button is `secondary` when
+   * its trigger names a source (`on: "source:..."`) and `tertiary` otherwise, a chat follow-up is `primary`, and a claim, an
+   * ally-damage reaction or a rest reroll is `secondary`.
+   */
+  chatButton?: ChatButtonStyle;
 }
+
+/** A chat card button's style (`RulePresentation.chatButton`). */
+export type ChatButtonStyle = 'primary' | 'secondary' | 'tertiary';
 
 export interface Rule {
   id: string;

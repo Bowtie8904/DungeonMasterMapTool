@@ -624,7 +624,10 @@ title of the chat report, and similar. Every one that applies must be filled in;
 A new behaviour has them filled in from the entry's name, and a text that is missing is marked "required". Words in
 `{curly braces}` are filled in by the game (`{source}` is the entry's name, `{amount}` a number, and so on; the hint under
 the field names the ones that work there). Write `{{` or `}}` for a brace you want to show. When you rename a behaviour the
-editor offers to change the texts that still contain its old name.
+editor offers to change the texts that still contain its old name. A behaviour that offers a button on a chat card (after a
+roll, a follow-up, a claim, a reaction to an ally's damage, a rest reroll) also has **Chat button style**: **Automatic** (the
+usual style, named in brackets), **Primary**, **Secondary** or **Tertiary**. A picked style always wins; on a roll card the button
+also moves to that style's group (primary with the result, secondary with the features, tertiary with the other buttons).
 
 **Checks.** The panel on the right runs the game's own checks on every change. Errors (red) block **Save** and **Save as
 new...**; each says in words where the problem is, with **Show me** or **Go to the step** and, when possible, **Fix it**.

@@ -35,8 +35,8 @@ class AutomationBatchAlternativeRollRewardTest {
 
     private static final String FEAR_REWARD = """
             {"id":"hope-reward-fear","label":"Remove 1 Fear instead","trigger":{"type":"roll","phase":"after","on":"trait:Presence",
-             "activation":"optional","audience":"self","section":"result"},
-             "condition":{"expr":"!event.roll.critical"},
+             "activation":"optional","audience":"self"},
+             "condition":{"expr":"!event.roll.critical"},"presentation":{"chatButton":"primary"},
              "steps":[{"type":"require","when":{"expr":"gm.fear >= 1"},"unavailable":"There is not enough GM Fear to remove."},
                       {"type":"rollReward","instead":true},{"type":"changeFear","operation":"clear","amount":1}]}""";
     private static final String PLAIN = """

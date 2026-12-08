@@ -202,8 +202,10 @@
        "on": "attack",
        "activation": "optional",
        "audience": "self",
-       "scope": "any",
-       "section": "feature"
+       "scope": "any"
+      },
+      "presentation": {
+       "chatButton": "secondary"
       },
       "steps": [
        {

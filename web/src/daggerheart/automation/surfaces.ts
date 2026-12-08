@@ -15,7 +15,7 @@ import type { JsonValue, RollContextData, RollData } from '../../automation/eval
 import { CANCELLED, collectPassive, counterOverride, dieByDie, evaluateExpression, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
   summonUnavailable, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
-import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from '../../automation/schema';
+import { type Automation, type ChatButtonStyle, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from '../../automation/schema';
 import { walkSteps } from '../../automation/step-tree';
 import { isRollRewardRule, requiredRuleTexts } from '../../automation/validate';
 import { fillRuleTexts, ruleText, sourceActionLabel, stepText } from '../../automation/required-texts';
@@ -667,9 +667,28 @@ function diceText(json: JsonValue | undefined): string | undefined {
   return signedDice(`${json.subtract === true ? '-' : ''}${count}d${sides}${bonus ? signed(bonus) : ''}`);
 }
 
-/** Default after-roll section: `trigger.section`, else `feature` for source-targeted triggers, else `other`. */
-export function rollSection(trigger: Extract<Trigger, { type: 'roll' }>): RollRuleView['section'] {
-  return trigger.section ?? (trigger.on.startsWith('source:') ? 'feature' : 'other');
+/** The roll card section of each chat button style: a primary button sits with the result, a secondary one with the features. */
+const STYLE_SECTION: Record<ChatButtonStyle, RollRuleView['section']> = { primary: 'result', secondary: 'feature', tertiary: 'other' };
+/** The button classes of each chat button style. */
+const STYLE_CLASS: Record<ChatButtonStyle, string> = { primary: 'small primary', secondary: 'small', tertiary: 'small related' };
+
+/** A chat card button's classes: its rule's `presentation.chatButton` (`style`) when it sets one, else the button's default style. */
+export function chatButtonClass(style: ChatButtonStyle | undefined, fallback: ChatButtonStyle): string {
+  return STYLE_CLASS[style ?? fallback];
+}
+
+/** The classes of a roll card section's buttons. */
+export function sectionButtonClass(section: RollRuleView['section']): string {
+  return { result: STYLE_CLASS.primary, feature: STYLE_CLASS.secondary, other: STYLE_CLASS.tertiary }[section];
+}
+
+/**
+ * After-roll section: the rule's `presentation.chatButton` when it sets one, else `feature` (secondary) for source-targeted
+ * triggers, else `other` (tertiary).
+ */
+export function rollSection(trigger: Extract<Trigger, { type: 'roll' }>, presentation?: Rule['presentation']): RollRuleView['section'] {
+  const style = presentation?.chatButton;
+  return style ? STYLE_SECTION[style] : trigger.on.startsWith('source:') ? 'feature' : 'other';
 }
 
 export async function rollPreview(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, event: RuntimeEvent,
@@ -770,7 +789,7 @@ async function rollRuleView(ctx: RuntimeContext, source: RuntimeSource, rule: Ru
     ...blocker && { blocker, title: blockedTitle(rule, blocker, vars) },
     checked: !blocker && (activation !== 'optional' || !!trigger.defaultOn),
     disabled: !!blocker || activation !== 'optional',
-    section: rollSection(trigger),
+    section: rollSection(trigger, rule.presentation),
     // Only an after-roll rule is a chat button.
     button: before ? '' : buttonText(ruleText(rule, 'chatButton'), vars, costLabel),
   };

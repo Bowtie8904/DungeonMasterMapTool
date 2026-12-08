@@ -153,14 +153,14 @@
            "phase": "after",
            "on": "damage",
            "activation": "optional",
-           "audience": "self",
-           "section": "feature"
+           "audience": "self"
           },
           "condition": {
            "expr": "contains(event.roll.tags, optionTag(\"damage\"))"
           },
           "presentation": {
-           "noReport": true
+           "noReport": true,
+           "chatButton": "secondary"
           },
           "steps": [
            {
@@ -211,11 +211,13 @@
            "phase": "after",
            "on": "damage",
            "activation": "optional",
-           "audience": "self",
-           "section": "feature"
+           "audience": "self"
           },
           "condition": {
            "expr": "contains(event.roll.tags, optionTag(\"damage\"))"
+          },
+          "presentation": {
+           "chatButton": "secondary"
           },
           "steps": [
            {

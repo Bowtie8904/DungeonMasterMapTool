@@ -192,8 +192,6 @@ export const TRIGGERS: Readonly<Record<'passive' | 'action' | 'roll' | 'event' |
         ['sourceWeapon', 'this weapon'], ['primaryWeapon', 'the primary weapon'], ['secondaryWeapon', 'the secondary weapon'],
         ['anyWeapon', 'any weapon'])),
       defaultOn: field('Ticked by default', 'toggle', 'The option starts ticked in the roll dialog (optional choices only).'),
-      section: advanced(choice('Chat section', 'Where the button sits on the posted roll (after a roll only).',
-        opts(['result', 'with the result'], ['feature', 'with the features'], ['other', 'with the other buttons']))),
       repeatable: advanced(field('Can be used again on the same roll', 'toggle', 'After a roll: may be claimed more than once per roll.')),
       group: advanced(field('Shared claim group', 'name', 'After a roll: rules in the same group share one claim per roll.')),
       groupScope: advanced(choice('Group shared by', 'Whether the claim group is shared by this entry or by the whole character.',
@@ -292,6 +290,8 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
       optionOwnUses: field('Option has its own uses', 'toggle', 'Before a roll: the option counts its own uses.'),
       noReport: field('No chat report', 'toggle', 'Posts no chat report when used. Also set in the behaviour\'s Chat report section.'),
       explicitReport: field('Only its own report lines', 'toggle', 'The chat report shows only what it spends and its "Tell the table" lines. Also set in the behaviour\'s Chat report section.'),
+      chatButton: choice('Chat button style', 'How its chat card button looks; overrides the automatic style. Also set in the behaviour\'s What players see section.',
+        opts(['primary', 'primary'], ['secondary', 'secondary'], ['tertiary', 'tertiary'])),
     },
   },
   invite: {

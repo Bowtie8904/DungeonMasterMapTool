@@ -51,7 +51,7 @@ describe('"When" sentence', () => {
   it('keeps every trigger field reachable: in the sentence or under "More settings"', () => {
     const full: Record<string, Json> = {
       action: { type: 'action', timing: 'action', visibility: 'both', offer: true },
-      roll: { type: 'roll', phase: 'after', on: 'any', activation: 'optional', audience: 'self', scope: 'any', defaultOn: false, section: 'result',
+      roll: { type: 'roll', phase: 'after', on: 'any', activation: 'optional', audience: 'self', scope: 'any', defaultOn: false,
         repeatable: true, group: 'g', groupScope: 'source' },
       event: { type: 'event', event: 'session.started', activation: 'automatic', defaultOn: true },
       watch: { type: 'watch', condition: { expr: 'true' }, edge: 'enter', given: { expr: 'true' } },

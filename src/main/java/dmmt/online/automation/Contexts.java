@@ -84,9 +84,12 @@ final class Contexts {
     /** An effect.expired rule step the effect lifecycle cannot apply itself. */
     static final String EXPIRY_CONTEXT = "An effect.expired rule is an effect lifecycle consequence: only change steps with a literal amount on hp, "
             + "stress, hope, armor or a resource of the source, and report steps without values";
+    /** A chat button style on a rule that is never offered as a chat card button. */
+    static final String CHAT_BUTTON_CONTEXT = "chatButton only applies to rules offered as a chat card button: after-roll, action, claim "
+            + "and rest.reported rules";
     /** A misplaced roll reward bonus. */
     static final String ROLL_REWARD_CONTEXT = "rollReward requires an automatic after-roll rule for the roller (audience self, "
-            + "no claims, section or presentation) whose steps are all rollReward";
+            + "no claims or presentation) whose steps are all rollReward";
     /** A misplaced alternative roll reward. */
     static final String INSTEAD_REWARD_CONTEXT = "rollReward instead requires an optional after-roll rule for the roller (audience self, "
             + "not repeatable) with one top-level rollReward instead step without amounts and at least one other step";
@@ -122,6 +125,18 @@ final class Contexts {
         String triggerType = type(trigger);
         return "event".equals(triggerType) && REST_EVENTS.contains(text(trigger, "event"))
                 || "action".equals(triggerType) && ("downtime".equals(text(trigger, "timing")) || "rest".equals(text(trigger, "timing")));
+    }
+
+    /**
+     * Mirrors {@code chatButtonRule} in contexts.ts: a rule that may be offered as a chat card button, the rules that may declare
+     * {@code presentation.chatButton}: an after-roll rule, an action rule, a claim rule and a {@code rest.reported} reroll rule.
+     */
+    static boolean chatButtonRule(JsonNode trigger) {
+        if (trigger == null) return false;
+        String triggerType = type(trigger);
+        return "roll".equals(triggerType) && "after".equals(text(trigger, "phase"))
+                || "action".equals(triggerType) || "claim".equals(triggerType)
+                || "event".equals(triggerType) && "rest.reported".equals(text(trigger, "event"));
     }
 
     static boolean userInvoked(JsonNode trigger) {

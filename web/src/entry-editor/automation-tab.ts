@@ -5,7 +5,8 @@
 
 import { button, el } from '../core/dom';
 import { isObject } from '../core/util/json';
-import type { Rule, Trigger, ValueType } from '../automation/schema';
+import type { ChatButtonStyle, Rule, Trigger, ValueType } from '../automation/schema';
+import { chatButtonRule } from '../automation/validate';
 import { placeOf, ruleContext } from './contexts';
 import { duplicateProblem } from './checks';
 import { conditionEditor } from './condition-editor';
@@ -189,11 +190,46 @@ function requiredTextLine(env: AutomationEnv, ctx: FieldContext, rulePointer: st
 /** The report texts of the behaviour's own report, which the Chat report section shows instead of "What players see". */
 const REPORT_TEXTS = new Set(['/texts/reportTitle', '/texts/report']);
 
+const CHAT_BUTTON_STYLES: readonly ChatButtonStyle[] = ['primary', 'secondary', 'tertiary'];
+const CHAT_BUTTON_WORDS: Record<ChatButtonStyle, string> = { primary: EDITOR_WORDS.chatButtonPrimary,
+  secondary: EDITOR_WORDS.chatButtonSecondary, tertiary: EDITOR_WORDS.chatButtonTertiary };
+
+/**
+ * The style a behaviour's chat button gets without `presentation.chatButton`: an after-roll button is secondary when its
+ * trigger names a source and tertiary otherwise, a chat follow-up is primary, and a claim, an ally-damage reaction or a rest
+ * reroll is secondary (rollSection and rollbuttons.ts).
+ */
+function defaultChatButton(trigger: Trigger): ChatButtonStyle {
+  if (trigger.type === 'roll') return trigger.on.startsWith('source:') ? 'secondary' : 'tertiary';
+  return trigger.type === 'action' && trigger.offer !== 'allyDamage' ? 'primary' : 'secondary';
+}
+
+/** "Chat button style": the behaviour's `presentation.chatButton`, or Automatic to leave it to the defaults. */
+function chatButtonRow(env: AutomationEnv, rulePointer: string, rule: Record<string, unknown>, label: string): HTMLElement | undefined {
+  const trigger = rule.trigger as Trigger | undefined;
+  if (!isObject(trigger) || !chatButtonRule(trigger)) return undefined;
+  const current = isObject(rule.presentation) ? rule.presentation.chatButton : undefined;
+  const options = [{ value: '', label: words(EDITOR_WORDS.chatButtonAuto, { style: CHAT_BUTTON_WORDS[defaultChatButton(trigger)] }) },
+    ...CHAT_BUTTON_STYLES.map(value => ({ value, label: CHAT_BUTTON_WORDS[value] }))];
+  const pick = focusKey(select(options, typeof current === 'string' ? current : '', `${EDITOR_WORDS.chatButton}: ${label}`), `${rulePointer}#chatButton`);
+  pick.addEventListener('change', () => {
+    const now = env.model.get(rulePointer);
+    if (!isObject(now)) return;
+    const { chatButton: _old, ...rest } = isObject(now.presentation) ? now.presentation : {};
+    void _old;
+    const next = { ...rest, ...pick.value && { chatButton: pick.value } };
+    env.model.set(`${rulePointer}/presentation`, (Object.keys(next).length ? next : undefined) as never, true);
+  });
+  return row(EDITOR_WORDS.chatButton, pick, EDITOR_WORDS.chatButtonHelp);
+}
+
 /** "What players see": the behaviour's required texts (and its steps'), marked required, then its other texts. */
 function textsSection(env: AutomationEnv, ctx: FieldContext, automationPointer: string, rulePointer: string): HTMLElement {
   const model = env.model;
   const rule = model.get(rulePointer);
   const box = el('section', { class: 'ee-texts' }, el('h4', {}, EDITOR_WORDS.whatPlayersSee));
+  const style = isObject(rule) ? chatButtonRow(env, rulePointer, rule, ruleLabel(rule, Number(splitPointer(rulePointer).at(-1)))) : undefined;
+  if (style) box.append(style);
   // The behaviour's report title and lines live in its Chat report section (when it has one).
   const inReport = (relative: string, step?: string) => !step && REPORT_TEXTS.has(relative) && reportMode(rule) !== 'none';
   const shown = new Set<string>();

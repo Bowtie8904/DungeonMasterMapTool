@@ -180,7 +180,8 @@
         "optionValue": { "$ref": "#/$defs/number" }, "optionDice": { "$ref": "#/$defs/dice" },
         "mergeRollModifier": { "type": "boolean" }, "optionId": { "$ref": "#/$defs/id" },
         "optionOwnUses": { "type": "boolean" }, "noReport": { "const": true },
-        "explicitReport": { "const": true }
+        "explicitReport": { "const": true },
+        "chatButton": { "enum": ["primary", "secondary", "tertiary"] }
       }
     },
     "rule": {
@@ -231,7 +232,7 @@
               "activation": { "enum": ["automatic", "optional", "required"] },
               "audience": { "enum": ["self", "ally", "any", "otherPlayer"] },
               "scope": { "enum": ["any", "sourceWeapon", "primaryWeapon", "secondaryWeapon", "anyWeapon"] },
-              "defaultOn": { "type": "boolean" }, "section": { "enum": ["result", "feature", "other"] },
+              "defaultOn": { "type": "boolean" },
               "repeatable": { "const": true }, "group": { "$ref": "#/$defs/label" }, "groupScope": { "enum": ["source", "actor"] }
             }
           }

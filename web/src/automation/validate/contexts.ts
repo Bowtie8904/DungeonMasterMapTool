@@ -134,8 +134,16 @@ export const restRule = (trigger: Trigger | undefined): boolean => trigger?.type
 export const REST_CONFIG_CONTEXT = 'restConfig must be directly in a passive rule, a rest choice (an optional rule on a rest event) or a downtime action rule';
 
 /**
- * Whether a rule is a roll reward bonus: an automatic after-roll rule for the roller's own roll, with no claims, chat
- * section or presentation, whose steps are all `rollReward`. Its amounts are added to the roll's one reward claim (the Hope, and
+ * Whether a rule may be offered as a chat card button, the rules that may declare `presentation.chatButton`: an after-roll
+ * rule, an action rule (a chat follow-up or an ally-damage reaction), a claim rule and a `rest.reported` reroll rule.
+ */
+export const chatButtonRule = (trigger: Trigger): boolean => trigger.type === 'roll' && trigger.phase === 'after'
+  || trigger.type === 'action' || trigger.type === 'claim' || trigger.type === 'event' && trigger.event === 'rest.reported';
+export const CHAT_BUTTON_CONTEXT = 'chatButton only applies to rules offered as a chat card button: after-roll, action, claim and rest.reported rules';
+
+/**
+ * Whether a rule is a roll reward bonus: an automatic after-roll rule for the roller's own roll, with no claims or
+ * presentation, whose steps are all `rollReward`. Its amounts are added to the roll's one reward claim (the Hope, and
  * on a critical the Stress, claimed from a successful roll with Hope) when the trigger and condition match the posted roll; it
  * never runs as a trigger. Derived from the trigger, steps and presentation only; `label`, `description` and `texts`
  * are display data and never change the classification.
@@ -144,7 +152,7 @@ export function isRollRewardRule(rule: Rule): boolean {
   const trigger = rule.trigger;
   return trigger.type === 'roll' && trigger.phase === 'after' && trigger.activation === 'automatic'
     && (trigger.audience ?? 'self') === 'self' && trigger.repeatable === undefined && trigger.group === undefined
-    && trigger.groupScope === undefined && trigger.section === undefined
+    && trigger.groupScope === undefined
     && rule.presentation === undefined
     && rule.steps.length > 0 && rule.steps.every(step => step.type === 'rollReward' && step.instead === undefined);
 }

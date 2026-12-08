@@ -12,8 +12,10 @@
      "on": "source:card:Stunning Sunlight",
      "activation": "optional",
      "audience": "self",
-     "scope": "any",
-     "section": "result"
+     "scope": "any"
+    },
+    "presentation": {
+     "chatButton": "primary"
     },
     "steps": [
      {

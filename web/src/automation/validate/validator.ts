@@ -8,7 +8,7 @@ import { ExpressionError, expressionType, isAssignable, parseExpression, typeNam
 import { AFTER_ROLL_DICE, BEFORE_ROLL_DICE, CLAIM_STEPS } from '../step-sets';
 import { walkStepPaths, walkSteps } from '../step-tree';
 import { REST_EVENTS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind, type Dice, type Effect, type ResourceRef, type Rule, type Signature, type Step, type Template, type Trigger, type ValidationOptions, type Value, type ValueType } from '../schema';
-import { optionTableAtTopLevel, PASSIVE_ONLY, DAMAGE_AFTER_CONTEXT, ARMOR_CLEARED_CONTEXT, ARMOR_CLEARED_STEPS, HELP_ALLY_CONTEXT, TRANSFORM_CONTEXT, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL, BORROW_CONTEXT, REPLACE_ANCESTRY_CONTEXT, REFRESH_USES_CONTEXT, RESTORE_USE_CONTEXT, EXPIRY_CONTEXT, isLiteralTrackChange, isExpiryConsequence, PASSIVE_STEPS, isClaimSourceExpression, isClaimSourceTarget, REROLL_REST_DIE_CONTEXT, restRule, isRollRewardRule, isInsteadRewardRule, INSTEAD_REWARD_CONTEXT, userInvoked } from './contexts';
+import { optionTableAtTopLevel, PASSIVE_ONLY, DAMAGE_AFTER_CONTEXT, ARMOR_CLEARED_CONTEXT, ARMOR_CLEARED_STEPS, HELP_ALLY_CONTEXT, TRANSFORM_CONTEXT, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL, BORROW_CONTEXT, REPLACE_ANCESTRY_CONTEXT, REFRESH_USES_CONTEXT, RESTORE_USE_CONTEXT, EXPIRY_CONTEXT, isLiteralTrackChange, isExpiryConsequence, PASSIVE_STEPS, isClaimSourceExpression, isClaimSourceTarget, REROLL_REST_DIE_CONTEXT, restRule, isRollRewardRule, isInsteadRewardRule, INSTEAD_REWARD_CONTEXT, userInvoked, chatButtonRule, CHAT_BUTTON_CONTEXT } from './contexts';
 import { type Declarations, declarations, type Context, scopeFor } from './scope';
 import { definitionShapes, shapeDiagnostics, checkType, isOptional } from './shapes';
 import { templateSize, measureSteps } from './size';
@@ -98,8 +98,6 @@ export class Validator implements Checker {
         reject(`${path}/trigger/defaultOn`, 'trigger', 'defaultOn is only valid for optional before-roll choices');
       if (rule.trigger.activation === 'required' && rule.trigger.phase !== 'before')
         reject(`${path}/trigger/activation`, 'trigger', 'Required selection only applies before a roll');
-      if (rule.trigger.section !== undefined && rule.trigger.phase !== 'after')
-        reject(`${path}/trigger/section`, 'trigger', 'Chat sections only apply after a roll');
       for (const field of ['repeatable', 'group'] as const)
         if (rule.trigger[field] !== undefined && rule.trigger.phase !== 'after')
           reject(`${path}/trigger/${field}`, 'trigger', 'Roll claims only apply after a roll');
@@ -158,6 +156,8 @@ export class Validator implements Checker {
     if (rule.presentation?.explicitReport !== undefined && (rule.presentation.explicitReport !== true
         || rule.trigger.type !== 'action' && !(rule.trigger.type === 'roll' && rule.trigger.phase === 'after')))
       reject(`${path}/presentation/explicitReport`, 'presentation', 'explicitReport must be true and only applies to action and after-roll rules');
+    if (rule.presentation?.chatButton !== undefined && !chatButtonRule(rule.trigger))
+      reject(`${path}/presentation/chatButton`, 'presentation', CHAT_BUTTON_CONTEXT);
     // A damage.before rule (a mitigation option) may carry `optionId` only: the option that keeps its effect (`unlessOption`).
     const damageOption = rule.trigger.type === 'event' && rule.trigger.event === 'damage.before';
     if ((rule.presentation?.selectionGroup !== undefined || rule.presentation?.optionValue !== undefined
@@ -181,7 +181,7 @@ export class Validator implements Checker {
     const insteadReward = reward >= 0 && (rule.steps[reward] as { instead?: true }).instead === true;
     if (insteadReward && !isInsteadRewardRule(rule)) reject(`${path}/steps/${reward}`, 'context', INSTEAD_REWARD_CONTEXT);
     if (reward >= 0 && !insteadReward && !isRollRewardRule(rule))
-      reject(`${path}/steps/${reward}`, 'context', 'rollReward requires an automatic after-roll rule for the roller (audience self, no claims, section or presentation) whose steps are all rollReward');
+      reject(`${path}/steps/${reward}`, 'context', 'rollReward requires an automatic after-roll rule for the roller (audience self, no claims or presentation) whose steps are all rollReward');
     optionTableAtTopLevel(rule, path);
     // A summon commits as runs of several sources, which a requested roll's paid prefix cannot split.
     const found: string[] = [];

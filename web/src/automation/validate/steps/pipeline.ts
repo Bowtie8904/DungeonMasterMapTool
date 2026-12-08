@@ -151,7 +151,7 @@ export function checkGeneratedWeapon(v: Checker, step: Extract<Step, { type: 'ge
 
 export function checkRollReward(_v: Checker, step: Extract<Step, { type: 'rollReward' }>, at: string, _context: Context, place: StepPlace): void {
   if (!place.topLevel && step.instead) reject(at, 'context', INSTEAD_REWARD_CONTEXT);
-  if (!place.topLevel) reject(at, 'context', 'rollReward requires an automatic after-roll rule for the roller (audience self, no claims, section or presentation) whose steps are all rollReward');
+  if (!place.topLevel) reject(at, 'context', 'rollReward requires an automatic after-roll rule for the roller (audience self, no claims or presentation) whose steps are all rollReward');
 }
 
 export function checkWeaponRestriction(_v: Checker, step: Extract<Step, { type: 'weaponRestriction' }>, at: string, _context: Context, _place: StepPlace): void {

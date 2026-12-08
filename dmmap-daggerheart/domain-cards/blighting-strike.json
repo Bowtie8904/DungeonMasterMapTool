@@ -35,14 +35,15 @@
      }
     ],
     "presentation": {
-     "noReport": true
+     "noReport": true,
+     "chatButton": "primary"
     },
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && ((event.roll.critical || event.roll.outcome == \"hope\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
     },
     "texts": {
-     "chatButton": "Blighting Strike: roll d6+1 damage (Hope)",
-     "roll": "Blighting Strike: roll d6+1 damage (Hope)"
+     "chatButton": "Damage (Hope)",
+     "roll": "Blighting Strike: Damage (Hope)"
     }
    },
    {
@@ -72,14 +73,15 @@
      }
     ],
     "presentation": {
-     "noReport": true
+     "noReport": true,
+     "chatButton": "primary"
     },
     "condition": {
      "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
     },
     "texts": {
-     "chatButton": "Blighting Strike: roll d10+1 damage (Fear)",
-     "roll": "Blighting Strike: roll d10+1 damage (Fear)"
+     "chatButton": "Damage (Fear)",
+     "roll": "Blighting Strike: Damage (Fear)"
     }
    },
    {
@@ -107,7 +109,7 @@
      "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
     },
     "texts": {
-     "chatButton": "Blighting Strike failed: spend a Hope",
+     "chatButton": "Failed: spend a Hope",
      "reportTitle": "Blighting Strike - Blighting Strike failed: spend a Hope"
     }
    },
@@ -137,7 +139,7 @@
      "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && (!event.roll.successKnown || !event.roll.success))"
     },
     "texts": {
-     "chatButton": "Blighting Strike failed: mark a Stress",
+     "chatButton": "Failed: mark a Stress",
      "reportTitle": "Blighting Strike - Blighting Strike failed: mark a Stress"
     }
    }

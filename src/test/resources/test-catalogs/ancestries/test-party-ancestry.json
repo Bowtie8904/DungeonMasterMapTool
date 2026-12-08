@@ -17,8 +17,10 @@
        "on": "source:experience",
        "activation": "optional",
        "audience": "self",
-       "scope": "any",
-       "section": "other"
+       "scope": "any"
+      },
+      "presentation": {
+       "chatButton": "tertiary"
       },
       "steps": [
        {

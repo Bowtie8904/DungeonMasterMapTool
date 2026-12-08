@@ -175,7 +175,7 @@ public final class SourceAutomation {
 
     /**
      * Mirrors {@code isRollRewardRule} in validate.ts: an automatic after-roll rule for the roller's own roll, with no claims,
-     * chat section or presentation, whose steps are all {@code rollReward}. Its amounts are added to the roll's one reward claim;
+     * or presentation, whose steps are all {@code rollReward}. Its amounts are added to the roll's one reward claim;
      * it never runs as a trigger. {@code label}, {@code description} and {@code texts} are display data and never
      * change the classification.
      */
@@ -184,7 +184,7 @@ public final class SourceAutomation {
         if (!"roll".equals(trigger.path("type").asText(null)) || !"after".equals(trigger.path("phase").asText(null))
                 || !"automatic".equals(trigger.path("activation").asText(null))) return false;
         if (trigger.has("audience") && !"self".equals(trigger.path("audience").asText(null))) return false;
-        for (String field : List.of("repeatable", "group", "groupScope", "section")) if (trigger.has(field)) return false;
+        for (String field : List.of("repeatable", "group", "groupScope")) if (trigger.has(field)) return false;
         if (rule.has("presentation")) return false;
         JsonNode steps = rule.path("steps");
         if (!steps.isArray() || steps.isEmpty()) return false;

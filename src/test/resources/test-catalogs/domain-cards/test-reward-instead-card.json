@@ -32,8 +32,7 @@
      "on": "action",
      "activation": "optional",
      "audience": "self",
-     "scope": "any",
-     "section": "result"
+     "scope": "any"
     },
     "condition": {
      "expr": "!event.roll.critical && (!event.roll.successKnown || event.roll.success)"
@@ -41,6 +40,9 @@
     "texts": {
      "chatButton": "Gain a test token instead of Hope",
      "reportTitle": "Test Reward Instead"
+    },
+    "presentation": {
+     "chatButton": "primary"
     },
     "steps": [
      {

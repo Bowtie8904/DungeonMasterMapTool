@@ -6,6 +6,7 @@ import type { AdvantageDie, TraitName } from '../data';
 import type { ChatMessage, RollContribution, RollMessage, RollSource, ServerMessage, SpellDamageSpec } from '../../protocol';
 import type { RollRewardBonus, RollRuleView } from '../automation/surfaces';
 import type { SheetRollInput } from '../sheet-roll-event';
+import type { ChatButtonStyle } from '../../automation/schema';
 
 export interface RollRequest {
   helpAdvantage?: boolean;
@@ -58,7 +59,10 @@ export interface SentSheetRoll {
 }
 
 /** A chat follow-up button of a report: its text, why it is disabled, and the run its click starts. */
-export interface FollowUpButton { text: string; blocker?: string; rollSource?: RollSource; run(): Promise<string> }
+export interface FollowUpButton { text: string; blocker?: string; rollSource?: RollSource;
+  /** The rule's `presentation.chatButton`, which overrides the button's default style. */
+  style?: ChatButtonStyle;
+  run(): Promise<string> }
 
 /** A chat report that offers benefits: its message identity and its `actionBenefits`. */
 export interface ClaimMessage { id: string | number; ts: number; claims: NonNullable<ChatMessage['actionBenefits']>;
@@ -67,6 +71,8 @@ export interface ClaimMessage { id: string | number; ts: number; claims: NonNull
 
 /** A claim button of a chat report: why it is disabled, and the claim its click runs. */
 export interface ClaimButton { blocker?: string;
+  /** The claim rule's `presentation.chatButton`, which overrides the button's default style. */
+  style?: ChatButtonStyle;
   /**
    * Runs and commits the claim; `claimed` once the host recorded it, else a message to show (none when the player cancelled).
    * `open` (`trigger.opens`) starts the action the claim opens on the sheet once it holds the claimed effect, and
@@ -79,6 +85,8 @@ export interface RestReportDie { index: number; expression: string; value: numbe
 
 /** A `rest.reported` rule of the sheet offered on a rest report's die, with what blocks it now. */
 export interface RestReroll { source: string; rule: string; name: string; blocker?: string;
+  /** The rule's `presentation.chatButton`, which overrides the button's default style. */
+  style?: ChatButtonStyle;
   /** Runs and commits the reroll; resolves "" once applied (or cancelled), else the message to show. */
   run(): Promise<string> }
 

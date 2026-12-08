@@ -17,7 +17,7 @@ export { ARMOR_CLEARED_CONTEXT, ARMOR_CLEARED_STEPS, BORROW_CONTEXT, CLAIM_SOURC
   NESTED_OPTION_TABLE, PARTY_GRANT_NESTED, REFRESH_USES_CONTEXT, REPLACE_ANCESTRY_CONTEXT, REPLACE_EVERYWHERE_CONTEXT,
   REROLL_REST_DIE_CONTEXT, REST_CONFIG_CONTEXT, RESTORE_USE_CONTEXT, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL, TAG_TEAM_CONTEXT, TRANSFORM_CONTEXT,
   UNARMORED_CONTEXT, isClaimSourceTarget, isExpiryConsequence, isInsteadRewardRule, isLiteralTrackChange, isPassiveRollModifier,
-  isRollRewardRule, restRule } from './contexts';
+  isRollRewardRule, restRule, chatButtonRule } from './contexts';
 export { missingRuleTexts, missingStepTextMessage, missingStepTexts, missingTextMessage, requiredRuleTexts, requiredStepTexts,
   stepTextValue, type RequiredStepText, type RequiredText } from './texts';
 export { eventScope } from './scope';

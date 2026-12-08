@@ -2,7 +2,7 @@
 // same structure, classes and wording as the other sheet controls, and never look at feature names or IDs.
 
 import { el, openDialog, setDisabledReason, type DialogOptions } from '../../core/dom';
-import type { ActionView, CounterView, EffectCounterView, EntityView, ModeView, ResourceView, RollRuleView, SourceView, StateFieldView } from './surfaces';
+import { sectionButtonClass, type ActionView, type CounterView, type EffectCounterView, type EntityView, type ModeView, type ResourceView, type RollRuleView, type SourceView, type StateFieldView } from './surfaces';
 import { summonProblem, type SummonRequest } from '../../automation/runtime';
 import { signed } from '../../core/util/format';
 import { literalText } from '../../automation/required-texts';
@@ -233,11 +233,9 @@ export function rollOptionRow(view: RollRuleView, onChange?: (checked: boolean, 
     choices, ...amount && { amount: amount.input } };
 }
 
-const SECTION_CLASS: Record<RollRuleView['section'], string> = { result: 'small primary', feature: 'small', other: 'small related' };
-
 /** After-roll trigger button, styled by its presentation section; a blocked one keeps its text, the blocker is its tooltip. */
 export function rollTriggerButton(view: RollRuleView, run: (view: RollRuleView) => Promise<void>): HTMLButtonElement {
-  const button = el('button', { type: 'button', class: SECTION_CLASS[view.section] }, view.button);
+  const button = el('button', { type: 'button', class: sectionButtonClass(view.section) }, view.button);
   setDisabledReason(button, view.blocker && (view.title || view.blocker));
   let busy = false;
   button.addEventListener('click', async () => {

@@ -95,7 +95,7 @@ and confirmation text for user-invoked rules, and hiding prose controls; they de
 |---|---|
 | `{type: "passive"}` | Collect declarations and reversible modifiers while the source is active; never spend, roll or perform an action on a render. |
 | `{type: "action", timing?, visibility?}` | Explicit invocation. `timing` is `action` (default), `downtime` or `rest`; `visibility` is `sheet` (default), `chat` or `both`. Timing and presentation do not grant extra rest slots. |
-| `{type: "roll", phase, on, activation, audience?, scope?, defaultOn?, section?, repeatable?, group?, groupScope?}` | `phase` is `before` or `after`; `activation` is `automatic`, `optional` or before-roll `required`. `audience` defaults to `self`, with `ally` and `any` supported. `defaultOn` is only for optional before-roll choices; `section` (`result`, `feature`, `other`) is only for after-roll controls. `repeatable: true`, `group` (a label) and `groupScope` (`source`, the default, or `actor`; requires `group`) configure the per-roll claims of an after-roll rule ([Per-roll claims](#per-roll-claims-and-audiences)) and are rejected before a roll (code `trigger`). |
+| `{type: "roll", phase, on, activation, audience?, scope?, defaultOn?, repeatable?, group?, groupScope?}` | `phase` is `before` or `after`; `activation` is `automatic`, `optional` or before-roll `required`. `audience` defaults to `self`, with `ally` and `any` supported. `defaultOn` is only for optional before-roll choices. An after-roll control's chat card style and group is the rule's `presentation.chatButton`. `repeatable: true`, `group` (a label) and `groupScope` (`source`, the default, or `actor`; requires `group`) configure the per-roll claims of an after-roll rule ([Per-roll claims](#per-roll-claims-and-audiences)) and are rejected before a roll (code `trigger`). |
 | `{type: "event", event}` | Core-owned notifications: `rest.started`, `rest.move`, `rest.completed`, `rest.ended`, `scene.ended`, `session.started`, `damage.before`, `damage.after`, `damage.dealt`, `hp.marked`, `action.used`, `attack.made`, `effect.applied`, `effect.expired`, `effect.removed`, `armor.cleared` ([armor clears](#armor-clears-ally-damage-offers-and-roll-records)), `rest.reported` ([rest report reroll](#cross-actor-rest-operations-casts-and-rerolls)) and `entities.summoned` (run by a
 `summonEntities` step, see [Entities](#entities)). They configure extensions, not replacement core state transitions. |
 | `{type: "event", event, activation?, defaultOn?}` | Optional/default activation is valid only for the choice events `damage.before` and the rest events (`rest.started`, `rest.move`, `rest.completed`, `rest.ended`; a rest choice is `optional` or `automatic`, never `required`). Other events are always automatic. |
@@ -603,7 +603,7 @@ Deathrun's effect holds these rules:
 - `option-<id>`: the option, before a damage roll, while `state.counter == 0` and the roll is a weapon roll that is not
   a spell's: `rollModifier 0`, `outgoingDamage {proficiency: 1, minimumProficiency: 0}` (the unfloored Proficiency plus one)
   and `setState counter + 1`.
-- `option-<id>-continue` ("Continue <name>", section `feature`, `noReport`): on a damage roll carrying the option's tag,
+- `option-<id>-continue` ("Continue <name>", `chatButton: "secondary"`, `noReport`): on a damage roll carrying the option's tag,
   `repostRoll` of one die where `die.kept && die.option == optionTag(id)`, `setState counter + 1`, and `removeEffect` of
   the run when one weapon die is left. The continuation is a chat button on the latest result with a die choice.
 - `option-<id>-exhausted` (automatic, `repeatable`, `noReport`): on the run's first roll, `removeEffect` when it keeps at
@@ -761,7 +761,7 @@ of Hope", "Gain 1 Favor instead of Hope", "Remove 1 Fear instead"). The primitiv
 no feature.
 
 **Shape (`isInsteadRewardRule`).** An *alternative reward rule* is an optional after-roll rule of the roller (`trigger.activation:
-"optional"`, audience `self`, not `repeatable`; a `label`, `texts.chatButton` and `section: "result"` place and word its button) with
+"optional"`, audience `self`, not `repeatable`; a `label`, `texts.chatButton` and `presentation.chatButton: "primary"` place and word its button) with
 exactly one top-level `rollReward {instead: true}` step, which takes no `hope` or `stress`, and at least one other step: the reward
 (`change`, `changeFear`, ...). Anything else with an `instead` step rejects with code `context`; a bonus `rollReward {hope, stress}`
 keeps its own shape (`isRollRewardRule`, which an `instead` step is not part of).
@@ -1950,7 +1950,7 @@ character; the others are described with the primitives they use: the healing wo
 [Remaining host-linked workflows](#cross-character-audiences-targets-and-exclusive-effects), and Conjured Steeds' benefits per Hope spent in
 [Witch and linked leftovers](#watch-conditions-cast-bound-claims-and-effect-state).
 
-**Stunning Sunlight.** The rule is an after-roll rule of its card (`on: source:card:Stunning Sunlight`, section `result`) whose condition
+**Stunning Sunlight.** The rule is an after-roll rule of its card (`on: source:card:Stunning Sunlight`, `chatButton: "primary"`) whose condition
 requires a known success (or an unknown outcome), the Spellcast tag and no reaction tag. Its steps: `requestAmount` of Hope (1 to the Hope
 held, "Not enough Hope" otherwise, the dialog's bounds), `spend` of that Hope, the report line "That many targets make a Reaction Roll
 (14).", `roll` 3d20+3 and 4d20+5 (the damage of the targets that succeed and fail the Reaction Roll), and one report line per result with
@@ -3649,7 +3649,7 @@ structured field, and the shown text is display only (so `texts.json` and entry 
 
 **Classification without display data.** A passive roll modifier (`isPassiveRollModifier`: automatic before-roll rule without
 `presentation`, all steps `rollModifier`) and a roll reward bonus (`isRollRewardRule`, both validators: automatic after-roll rule
-for the roller, no claims, section or `presentation`, all steps `rollReward`) are derived from the trigger, steps and
+for the roller, no claims or `presentation`, all steps `rollReward`) are derived from the trigger, steps and
 `presentation` only. `label`, `description` and `texts` never change the classification, so required texts can be added to these
 rules without changing what they do.
 
@@ -3838,12 +3838,13 @@ without another dialog. Other inline placements are rejected. Honors include
 after-roll rule: no "ACTION USED" report is logged when it completes, for example for a resource-roll dialog and for the chat
 rolls and damage its host or chat card made for a trigger), `presentation.explicitReport` (true on an action or an after-roll
 rule: its report lists the leading cost line and its own `report` step lines only, not the lines generated for its other state
-changes), `presentation.cardOnly`, `presentation.hideProseControls`, `presentation.resourceLayout: "card"` (resources stay in the
+changes), `presentation.chatButton` (`primary`, `secondary` or `tertiary`: the style of the rule's chat card button, which wins over
+every default; see below), `presentation.cardOnly`, `presentation.hideProseControls`, `presentation.resourceLayout: "card"` (resources stay in the
 header and on the compact source card but leave the action row), `presentation.effectCounters` (read-only
 "value / dMax" or "Inactive" of the first active effect with that name, from its number state `counter` and the state
 step's derived, never-saved `max`), `presentation.dicePools` ([dice pools](#dice-pools): the held die effects of a
 key with their saved face and their own action rules as controls, in the header and on the quick-access card), trigger
-visibility/timing/section/default activation, and the documented `texts` fields. Before-roll `presentation.selectionGroup`
+visibility/timing/default activation, and the documented `texts` fields. Before-roll `presentation.selectionGroup`
 blocks mutually exclusive selections across rows. Before-roll `presentation.optionValue` optionally specifies the numeric row
 preview independently of the mechanically evaluated modifier (alternative bonus sources do not change the ordinary per-unit row
 text); `presentation.optionDice` similarly preserves the unselected dice preview. `mergeRollModifier` keeps a rule's modifier
@@ -3948,11 +3949,20 @@ cannot satisfy a pending requested roll.
 
 **After-roll controls and execution.** Every sheet a client controls paints its controls on a roll's chat card: optional
 `self` and `any` rules on the sheet's own roll, `ally` and `any` rules on another character's roll
-([Per-roll claims and audiences](#per-roll-claims-and-audiences)), in their configured/default section; hidden optional
+([Per-roll claims and audiences](#per-roll-claims-and-audiences)), in the section of their style; hidden optional
 rules stay hidden. Automatic rules have no button, including hidden automatic rules: they run once per sent roll of the sheet,
 sequentially on staged state, with one commit request for all eligible state changes. Duplicate delivery is ignored. A rule
 whose per-roll claims the roll already holds is not shown. A repaint reuses the same control and status element for a given
 roll/source/rule; a running claim cannot run twice.
+
+**Chat button style (`presentation.chatButton`).** Every chat card button a rule offers has one of three styles: `primary`
+(filled), `secondary` (plain) or `tertiary` (the muted related style). A rule's `presentation.chatButton` sets it and wins over
+every other choice. On a roll card the style also picks the button's group: `primary` sits with the result (beside the Hope
+reward and Damage buttons), `secondary` with the features and `tertiary` with the other buttons. Without it an after-roll
+control is `secondary` when its trigger names a source (`on: "source:..."`) and `tertiary` otherwise, a chat follow-up
+(`followUp`) is `primary`, and a claim, an ally-damage reaction (`offer: "allyDamage"`) and a `rest.reported` reroll are
+`secondary`. Both validators reject the field (code `presentation`) on any other rule: a before-roll option, a passive, watch or
+other event rule offers no chat button.
 
 **Roll events and reconstruction.** `sheetRollEvent` supplies the before-roll fields from the actual
 dialog input: tag-derived kind, tags, selected weapon/name/effective range/ownership, magic, damage

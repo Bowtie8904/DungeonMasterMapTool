@@ -14,7 +14,8 @@ import type { AdvantageDie, CharacterSheet } from './data';
 import { rollSourceFor } from './roll-source';
 import { actionButtonText, type RollActionSection, type RollContext } from './engine';
 import type { RollRequest, SheetBus, ChatRollAction } from './sheet/sheet-bus';
-import { DICE_RESOURCE_NOTE, type RollRewardBonus } from './automation/surfaces';
+import type { ChatButtonStyle } from '../automation/schema';
+import { chatButtonClass, DICE_RESOURCE_NOTE, type RollRewardBonus } from './automation/surfaces';
 import type { Actor } from '../protocol';
 import { isTagTeamRoll, liveTagTeams, withTagTeamResult } from './tag-team-state';
 import { groupActionButtons, liveGroupAction } from './group-action';
@@ -174,7 +175,7 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
             console.error(`Claim option "${benefit.id}" has no texts.chatButton; it is not offered.`);
             continue;
           }
-          const button = el('button', { type: 'button', class: 'small' },
+          const button = el('button', { type: 'button', class: chatButtonClass(claim.style, 'secondary') },
             actionButtonText(benefit.texts.chatButton, { source: sheet.character.name, label: benefit.label, actor: sheet.character.name }, ''));
           setDisabledReason(button, claim.blocker);
           if (pending) button.disabled = true;
@@ -208,7 +209,7 @@ function benefitButtons(m: ChatMessage | RollMessage, host: RollButtonHost): HTM
 
 /** A host-built chat option (no claim rule): the host checks and applies it when it is claimed by its ID. */
 function hostOption(sheet: RollButtonSheet, actorId: string, m: ChatMessage | RollMessage, benefitId: string)
-  : { blocker?: string; run(): Promise<{ claimed: boolean; message?: string; open?: () => Promise<string | undefined> }> } {
+  : { blocker?: string; style?: ChatButtonStyle; run(): Promise<{ claimed: boolean; message?: string; open?: () => Promise<string | undefined> }> } {
   return {
     run: async () => {
       await useSheetAction(sheet.save, { actorId, key: '', actionId: 'claim', benefitId, roll: { id: m.id, ts: m.ts } });
@@ -249,7 +250,7 @@ function chatFollowUpButtons(m: ChatMessage, host: RollButtonHost): HTMLElement 
     const sheet = await host.sheet(m.actorId!);
     const followUp = await sheet?.bus.chatFollowUp?.(action.source, action.rule);
     if (!followUp) return;
-    const button = el('button', { type: 'button', class: 'small primary' }, followUp.text);
+    const button = el('button', { type: 'button', class: chatButtonClass(followUp.style, 'primary') }, followUp.text);
     setDisabledReason(button, followUp.blocker);
     // One run at a time: its dice may still be rolling.
     let running = false;
@@ -284,7 +285,7 @@ function restButtons(m: ChatMessage, host: RollButtonHost): HTMLElement | null {
         for (const reroll of await sheet.bus.restRerolls?.({ id: m.id, ts: m.ts }, { index, expression: die.expression, value: die.value }) ?? []) {
           if (reroll.blocker) continue;
           const resource = die.resource === 'hp' ? 'HP' : die.resource === 'stress' ? 'Stress' : die.resource === 'armor' ? 'Armor' : undefined;
-          const button = el('button', { type: 'button', class: 'small' }, `${reroll.name}: reroll ${resource ?? `die ${index + 1}`} ${die.expression}`);
+          const button = el('button', { type: 'button', class: chatButtonClass(reroll.style, 'secondary') }, `${reroll.name}: reroll ${resource ?? `die ${index + 1}`} ${die.expression}`);
           button.disabled = claiming;
           button.addEventListener('click', async () => {
             if (claiming) return;
@@ -368,7 +369,7 @@ function incomingReactionButtons(m: ChatMessage, host: RollButtonHost): HTMLElem
       // at most once per damage report (and character), like the one claim of a roll's reaction.
       for (const reaction of await sheet.bus.allyDamageReactions?.() ?? []) {
         const used = `${m.id}:${m.ts}:${id}:${reaction.key}`;
-        const button = el('button', { type: 'button', class: 'small' }, reaction.text);
+        const button = el('button', { type: 'button', class: chatButtonClass(reaction.style, 'secondary') }, reaction.text);
         setDisabledReason(button, usedAllyReactions.has(used) ? sharedText('rollButtons.allyReactionUsed') : reaction.blocker,
           sharedText('rollButtons.allyReactionHint'));
         button.addEventListener('click', () => {

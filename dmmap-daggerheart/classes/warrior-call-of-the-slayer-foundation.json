@@ -68,8 +68,7 @@
        "on": "action",
        "activation": "optional",
        "audience": "self",
-       "scope": "any",
-       "section": "result"
+       "scope": "any"
       },
       "condition": {
        "expr": "!event.roll.critical"
@@ -78,6 +77,9 @@
       "texts": {
        "chatButton": "Gain a Slayer Die instead of Hope",
        "reportTitle": "Slayer"
+      },
+      "presentation": {
+       "chatButton": "primary"
       },
       "steps": [
        {

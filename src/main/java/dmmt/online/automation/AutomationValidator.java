@@ -248,8 +248,6 @@ final class AutomationValidator implements Checker {
                 throw reject(path + "/trigger/defaultOn", "trigger", "defaultOn is only valid for optional before-roll choices");
             if ("required".equals(activation) && !"before".equals(phase))
                 throw reject(path + "/trigger/activation", "trigger", "Required selection only applies before a roll");
-            if (present(trigger, "section") && !"after".equals(phase))
-                throw reject(path + "/trigger/section", "trigger", "Chat sections only apply after a roll");
             for (String field : List.of("repeatable", "group"))
                 if (present(trigger, field) && !"after".equals(phase))
                     throw reject(path + "/trigger/" + field, "trigger", "Roll claims only apply after a roll");
@@ -321,6 +319,8 @@ final class AutomationValidator implements Checker {
             throw reject(path + "/presentation/explicitReport", "presentation", "explicitReport must be true and only applies to action and after-roll rules");
         if (present(presentation, "confirm") && !userInvoked(trigger))
             throw reject(path + "/presentation/confirm", "presentation", "Confirmation text only applies to user-invoked rules");
+        if (present(presentation, "chatButton") && !Contexts.chatButtonRule(trigger))
+            throw reject(path + "/presentation/chatButton", "presentation", Contexts.CHAT_BUTTON_CONTEXT);
         boolean option = false;
         // A damage.before rule (a mitigation option) may carry optionId only: the option that keeps its effect (unlessOption).
         boolean damageOption = "event".equals(triggerType) && "damage.before".equals(text(trigger, "event"));

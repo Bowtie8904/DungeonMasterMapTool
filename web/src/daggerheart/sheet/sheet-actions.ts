@@ -221,7 +221,8 @@ export async function followUpButton(c: CharacterSheet, opts: AutomationSheetOpt
   const labels = sourceLabels(c, source);
   const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(runtimeContext(c, opts, sources), source, rule);
   const rollSource = automationRollSource(c, source);
-  return { text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
+  const style = rule.presentation?.chatButton;
+  return { text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource }, ...style && { style },
     run: () => runSourceAction(c, opts, { sourceKey, ruleId, changed: ruleText(rule, 'label'), rowLabel: source.name }) };
 }
 
@@ -240,7 +241,9 @@ export async function allyDamageReactionButtons(c: CharacterSheet, opts: Automat
       const labels = sourceLabels(c, source);
       const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(runtimeContext(c, opts, sources), source, rule);
       const rollSource = automationRollSource(c, source);
+      const style = rule.presentation?.chatButton;
       out.push({ key: `${source.key}/${rule.id}`, text: ruleChatButtonText(source, rule, labels), ...blocker && { blocker }, ...rollSource && { rollSource },
+        ...style && { style },
         run: () => runSourceAction(c, opts, { sourceKey: source.key, ruleId: rule.id, changed: ruleText(rule, 'label'), rowLabel: source.name }) });
     }
   }
@@ -304,7 +307,8 @@ export async function claimButton(c: CharacterSheet, opts: AutomationSheetOption
   const actors = inviter ? { [inviter.id]: claimSourceSnapshot(inviter) } : undefined;
   const event = inviter ? { source: inviter.id } : undefined;
   const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(runtimeContext(c, opts, withSource(), undefined, actors), source, rule, event);
-  return { ...blocker && { blocker }, run: async () => {
+  const style = rule.presentation?.chatButton;
+  return { ...blocker && { blocker }, ...style && { style }, run: async () => {
     if (opts.readOnly?.()) return { claimed: false, message: sharedText('blocked.readOnly') };
     const sources = withSource();
     const ctx = runtimeContext(c, opts, sources, undefined, actors);
@@ -408,7 +412,8 @@ export async function restRerollButtons(c: CharacterSheet, opts: AutomationSheet
   for (const source of all) for (const rule of source.automation.rules) {
     if (rule.trigger.type !== 'event' || rule.trigger.event !== 'rest.reported') continue;
     const blocker = opts.readOnly?.() ? sharedText('blocked.readOnly') : await ruleBlocker(runtimeContext(c, opts, all), source, rule, event);
-    out.push({ source: source.key, rule: rule.id, name: source.name, ...blocker && { blocker }, run: async () => {
+    const style = rule.presentation?.chatButton;
+    out.push({ source: source.key, rule: rule.id, name: source.name, ...blocker && { blocker }, ...style && { style }, run: async () => {
       if (opts.readOnly?.()) return sharedText('blocked.readOnly');
       const sources = sheetSources(c).sources;
       const now = sources.find(item => item.key === source.key);

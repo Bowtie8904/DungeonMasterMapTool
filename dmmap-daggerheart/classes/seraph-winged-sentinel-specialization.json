@@ -25,8 +25,7 @@
        "on": "trait:Presence",
        "activation": "optional",
        "audience": "self",
-       "scope": "any",
-       "section": "result"
+       "scope": "any"
       },
       "condition": {
        "expr": "!event.roll.critical && (!event.roll.successKnown || event.roll.success)"
@@ -35,6 +34,9 @@
       "texts": {
        "chatButton": "Remove 1 Fear instead",
        "reportTitle": "{source}"
+      },
+      "presentation": {
+       "chatButton": "primary"
       },
       "steps": [
        {
