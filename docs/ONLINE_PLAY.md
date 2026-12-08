@@ -135,11 +135,19 @@ the dice of different players knock into each other.
 - **Each player's settings** (Settings > Dice): **Show 3D dice** (off: nothing is drawn and no 3D graphics are loaded; the
   dice still roll in the background, so results stay the same for everyone), **Quality** (Low: no shadows, plainer
   edges), **Roll dice over windows** (off by default: the dice roll below character sheets, notes and handouts; on: over
-  them, still below menus and dialogs), and **My dice**: a design for the Hope die, the Fear die and all other dice (presets, body, number and edge colours,
-  Matte, Glossy, Metal or Glass). Everyone sees a player's dice in that player's design.
+  them, still below menus and dialogs), and **My dice**: a design for the Hope die, the Fear die and all other dice, edited
+  beside a live preview of all three (click a die to edit it): presets, body, number and edge colours, Matte, Glossy, Metal
+  or Glass, a generated body texture (Solid, Gradient, Marble, Wood, Stone, Nebula, Flakes, Swirl or Scales) with its
+  pattern colour, strength and variation ("New pattern"), the number font (Sans, Serif, Medieval or Road Rage) and
+  Randomise. The editor warns when the numbers are hard to read on the die. Textures are a solid 3D pattern in die space
+  (`web/src/dice3d/view/texture.ts`), so they run across face edges without seams. Medieval (Pirata One) and Road Rage
+  are bundled in `web/public/fonts` (Pirata One under the SIL Open Font License; Road Rage by Youssef Habchi is free
+  for personal use only, see `RoadRage-README.txt`). Everyone sees a player's dice in that player's
+  design; the DM's desktop app draws textured dice in their body colour, with the design's number font (`DiceFonts`
+  loads the bundled fonts from the web client on the classpath).
 - **Dice sounds:** every die hitting the table, a wall or another die makes a short sound, generated in the browser: duller
-  on the table, a click between dice, higher for small dice, ringing for metal and glass. **Dice volume** (Settings > Dice)
-  is the player's own and independent of the music and ambience the DM plays; turning sound off under Audio mutes the dice
+  on the table, a click between dice, higher for small dice, ringing for metal and glass. **Dice volume** (Settings > Audio,
+  always listed) is the player's own and independent of the music and ambience the DM plays; turning sound off under Audio mutes the dice
   too. Sounds play with 3D dice off as well. The sound source is behind `DiceSoundSource` (`web/src/dice3d/sound/`), so
   recorded sound files can replace the generated sounds.
 - **The DM view and the player screen** show the dice too, drawn flat from above over the whole table, with their sounds

@@ -22,14 +22,11 @@ function fixture(stored: Record<string, string> = {}) {
 
 const listed = (node: FakeElement) => !node.classList.contains('hidden');
 
-it('lists the sections in a navigation, shows Display first and keeps Audio unlisted until the host plays audio', () => {
+it('lists every section in a navigation and shows Display first', () => {
   const f = fixture();
-  expect(f.tabs().map(node => node.text())).toEqual(['Audio', 'Display', 'Performance', 'Dice', 'Chat', 'Shortcuts']);
-  expect(f.tabs().filter(listed).map(node => node.text())).toEqual(['Display', 'Performance', 'Dice', 'Chat', 'Shortcuts']);
+  expect(f.tabs().filter(listed).map(node => node.text())).toEqual(['Audio', 'Display', 'Performance', 'Dice', 'Chat', 'Shortcuts']);
   expect(f.shownPane().map(pane => pane.text())).toEqual([expect.stringMatching(/^Display/)]);
   expect(f.tab('Display').getAttribute('aria-selected')).toBe('true');
-  f.panel.setAudioAvailable(true);
-  expect(listed(f.tab('Audio'))).toBe(true);
   expect(f.storage.setItem).not.toHaveBeenCalled();
 });
 
@@ -44,11 +41,19 @@ it('shows the chosen section, remembers it and opens on it again', async () => {
   expect(again.shownPane().map(pane => (pane.children[0] as FakeElement).text())).toEqual(['Chat']);
 });
 
-it('shows Display instead of a remembered Audio section while the host plays no audio', () => {
+it('always offers the dice volume under Audio and the music and ambience volumes only while the host plays audio', async () => {
   const f = fixture({ 'dmmt.settingsSection': 'audio' });
-  expect(f.shownPane().map(pane => (pane.children[0] as FakeElement).text())).toEqual(['Display']);
-  f.panel.setAudioAvailable(true);
   expect(f.shownPane().map(pane => (pane.children[0] as FakeElement).text())).toEqual(['Audio']);
+  const pane = f.shownPane()[0];
+  const slider = (label: string) => pane.all().find(node => node.getAttribute('aria-label') === label)!;
+  const visible = (node: FakeElement) => { for (let n: FakeElement | null = node; n; n = n.parent) if (n.classList.contains('hidden')) return false; return true; };
+  expect(visible(slider('Dice volume'))).toBe(true);
+  expect(visible(slider('Music volume'))).toBe(false);
+  f.panel.setAudioAvailable(true);
+  expect(visible(slider('Music volume'))).toBe(true);
+  slider('Dice volume').value = '0.25';
+  await slider('Dice volume').dispatch('input');
+  expect(f.storage.setItem).toHaveBeenCalledWith('dmmt.diceVolume', '0.25');
 });
 
 it('opens as a dialog with Log out in its footer and tells the host while it is open', () => {

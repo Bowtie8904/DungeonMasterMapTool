@@ -1,6 +1,6 @@
 /**
- * The live preview of the design editor: the Hope d12, the Fear d12 and an other-dice d20 turning slowly, the slot
- * being edited a little larger. It draws only while its canvas is in the page and on screen (a closed settings group
+ * The live preview of the design editor: the Hope d12, the Fear d12 and an other-dice d20 turning slowly, each in the
+ * middle of its third of the canvas (where the editor puts its name), the slot being edited a little larger. It draws only while its canvas is in the page and on screen (a closed settings group
  * stops it), creates its WebGL context the first time it is shown, and frees it on `dispose`. With reduced motion the
  * dice stand still and it draws only after a change.
  */
@@ -10,15 +10,18 @@ import type { DiceDesigns, DieRole } from '../types';
 import { DiceKit } from './dice-kit';
 import { fillLight, studioEnvironment } from './studio';
 
-const LINEUP: ReadonlyArray<{ slot: DieRole; sides: TraySides; x: number }> = [
-  { slot: 'hope', sides: 12, x: -2.7 }, { slot: 'fear', sides: 12, x: 0 }, { slot: 'other', sides: 20, x: 2.7 }];
+const LINEUP: ReadonlyArray<{ slot: DieRole; sides: TraySides; third: number }> = [
+  { slot: 'hope', sides: 12, third: -1 }, { slot: 'fear', sides: 12, third: 0 }, { slot: 'other', sides: 20, third: 1 }];
+/** The closest the dice stand to each other (centre to centre), so they never overlap on a narrow canvas. */
+const MIN_SPACING = 2.7;
 
 export class DesignPreview {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(30, 1, 0.1, 50);
   private readonly light = new DirectionalLight(0xffffff, 1.4);
   private readonly kit = new DiceKit('high');
-  private readonly meshes: Array<{ mesh: Mesh; key: string }> = [];
+  private readonly meshes: Array<{ mesh: Mesh; key: string; third: number }> = [];
+  private spacing = MIN_SPACING;
   private readonly observer: IntersectionObserver | null;
   private readonly still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   private renderer: WebGLRenderer | null = null;
@@ -45,11 +48,11 @@ export class DesignPreview {
     LINEUP.forEach((d, i) => {
       const design = designs[d.slot];
       const mesh = new Mesh(this.kit.geometry(d.sides), this.kit.acquire(design, d.sides, false));
-      mesh.position.x = d.x;
+      mesh.position.x = d.third * this.spacing;
       mesh.rotation.set(Math.sin(i) * 0.5, i, 0);
-      if (d.slot === slot) mesh.scale.setScalar(1.12);
+      if (d.slot === slot) mesh.scale.setScalar(1.15);
       this.scene.add(mesh);
-      this.meshes.push({ mesh, key: this.kit.key(design, d.sides, false) });
+      this.meshes.push({ mesh, key: this.kit.key(design, d.sides, false), third: d.third });
     });
     this.kit.prune(4);
     this.wake();
@@ -86,6 +89,10 @@ export class DesignPreview {
       renderer.setSize(width, height, false);
       this.camera.aspect = width / height;
       this.camera.updateProjectionMatrix();
+      // A third of the visible width at the dice (z = 0), seen from the camera's distance.
+      const halfWidth = Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.length() * this.camera.aspect;
+      this.spacing = Math.max(MIN_SPACING, (halfWidth * 2) / 3);
+      for (const { mesh, third } of this.meshes) mesh.position.x = third * this.spacing;
     }
     if (!this.still) {
       this.meshes.forEach(({ mesh }, i) => {

@@ -72,8 +72,8 @@ function storedSection(): SectionId {
 
 /**
  * The Settings window (gear at the bottom of the section rail, or Escape): a modal dialog with a navigation of sections on
- * the left and one section shown at a time (the last one is remembered): audio (listed while the host plays
- * audio), display and performance settings of this device, dice, the chat filter and the shortcut list. Every control
+ * the left and one section shown at a time (the last one is remembered): audio (dice volume always, the music and
+ * ambience volumes while the host plays audio), display and performance settings of this device, dice, the chat filter and the shortcut list. Every control
  * applies at once. The footer with Log out stays put while a section scrolls. Browsers allow sound only after a gesture,
  * so the first click or key press anywhere starts it.
  */
@@ -89,6 +89,10 @@ export class SettingsPanel {
   private soundToggle = el('input', { type: 'checkbox', checked: !settings.muted });
   private audioSection = el('div', { class: 'settings-pane-body' });
   private volumeBox = el('span', { class: 'volumes' });
+  /** The controls of the host's music and ambience, shown while the host plays audio. */
+  private streamBox = el('div', { class: 'settings-audio-stream' });
+  private streamOffHint = el('p', { class: 'tool-hint' }, 'Music and ambience volumes appear here while the DM plays audio.');
+  private diceVolume = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(settings.diceVolume), title: 'Dice volume' });
   private dice?: DiceSettings;
   private audioGesture = () => {
     if (this.audioAvailable && !settings.muted) { this.host.audio.enable(); this.updateSoundUi(); }
@@ -112,7 +116,7 @@ export class SettingsPanel {
         this.host.settingsOpenChanged(false);
       } });
     this.render();
-    this.navButtons.get(this.shownSection())?.focus();
+    this.navButtons.get(this.section)?.focus();
     this.host.settingsOpenChanged(true);
   }
 
@@ -124,7 +128,7 @@ export class SettingsPanel {
     if (this.dialog) this.close(); else this.open();
   }
 
-  /** Lists the Audio section while the host has audio enabled. */
+  /** Shows the music and ambience controls in the Audio section while the host has audio enabled. */
   setAudioAvailable(available: boolean): void {
     this.audioAvailable = available;
     this.updateSoundUi();
@@ -176,6 +180,7 @@ export class SettingsPanel {
     const foot = el('footer', { class: 'settings-foot' }, this.logoutButton(),
       el('p', { class: 'tool-hint' }, 'Changes apply at once and follow your player account to every device.'));
     this.updateSoundUi();
+    this.render();
     return el('div', { class: 'settings-window-body' }, head, main, foot);
   }
 
@@ -184,16 +189,11 @@ export class SettingsPanel {
     this.section = id;
     try { rememberSetting(SECTION_KEY, id); } catch { /* storage blocked: remembered for this page only */ }
     this.render();
-    this.panes.get(this.shownSection())!.scrollTop = 0;
-  }
-
-  /** The section on screen: the remembered one, or Display while Audio is not listed. */
-  private shownSection(): SectionId {
-    return this.section === 'audio' && !this.audioAvailable ? 'display' : this.section;
+    this.panes.get(this.section)!.scrollTop = 0;
   }
 
   private render(): void {
-    const shown = this.shownSection();
+    const shown = this.section;
     for (const [section, button] of this.navButtons) {
       const selected = section === shown;
       button.setAttribute('aria-selected', String(selected));
@@ -206,7 +206,7 @@ export class SettingsPanel {
   /** Up and Down (Left and Right too) move between the listed sections, Home and End to the first and last. */
   private navKey(event: KeyboardEvent): void {
     const listed = SECTIONS.map(([id]) => id).filter(id => !this.navButtons.get(id)!.classList.contains('hidden'));
-    const index = listed.indexOf(this.shownSection());
+    const index = listed.indexOf(this.section);
     const key = keyOf(event);
     const next = key === 'ArrowDown' || key === 'ArrowRight' ? listed[(index + 1) % listed.length]
       : key === 'ArrowUp' || key === 'ArrowLeft' ? listed[(index - 1 + listed.length) % listed.length]
@@ -250,7 +250,8 @@ export class SettingsPanel {
     const volume = slider('Master volume', () => settings.volume, (v) => (settings.volume = v));
     const musicVol = slider('Music volume', () => settings.musicVolume, (v) => (settings.musicVolume = v));
     const effectsVol = slider('Ambient volume', () => settings.effectsVolume, (v) => (settings.effectsVolume = v));
-    for (const input of [volume, musicVol, effectsVol]) input.setAttribute('aria-label', input.title);
+    for (const input of [volume, musicVol, effectsVol, this.diceVolume]) input.setAttribute('aria-label', input.title);
+    this.diceVolume.addEventListener('input', () => { settings.diceVolume = Number(this.diceVolume.value); });
     this.volumeBox.replaceChildren(
       el('label', { class: 'vol' }, 'Master volume', volume),
       el('label', { class: 'vol' }, 'Music volume', musicVol),
@@ -271,11 +272,14 @@ export class SettingsPanel {
     document.addEventListener('pointerdown', this.audioGesture, { capture: true });
     document.addEventListener('keydown', this.audioGesture, { capture: true });
     this.updateSoundUi();
+    this.streamBox.append(this.volumeBox, el('p', { class: 'tool-hint' }, 'Your volume is independent of the DM.'));
     this.audioSection.append(
-      el('label', { class: 'setting-check', title: 'Turn off to stop all music and effects and free audio resources.' },
+      el('label', { class: 'setting-check', title: 'Turn off to stop all music, effects and dice sounds and free audio resources.' },
         this.soundToggle, ' Enable sound'),
-      this.soundBtn, this.volumeBox,
-      el('p', { class: 'tool-hint' }, 'Your volume is independent of the DM.'));
+      this.soundBtn,
+      el('label', { class: 'vol' }, 'Dice volume', this.diceVolume),
+      el('p', { class: 'tool-hint' }, 'The sound of the dice hitting the table and each other, also with 3D dice off.'),
+      this.streamBox, this.streamOffHint);
   }
 
   private displaySettings(): HTMLElement {
@@ -349,11 +353,12 @@ export class SettingsPanel {
 
   private updateSoundUi(): void {
     const needsClick = this.audioAvailable && !settings.muted && !this.host.audio.running;
-    this.navButtons.get('audio')?.classList.toggle('hidden', !this.audioAvailable);
-    this.render();
+    this.streamBox.classList.toggle('hidden', !this.audioAvailable);
+    this.streamOffHint.classList.toggle('hidden', this.audioAvailable);
     this.soundBtn.classList.toggle('hidden', !needsClick);
     this.volumeBox.classList.toggle('disabled', settings.muted);
     for (const input of this.volumeBox.querySelectorAll('input')) input.disabled = settings.muted;
+    this.diceVolume.disabled = settings.muted;
     this.soundToggle.checked = !settings.muted;
   }
 }

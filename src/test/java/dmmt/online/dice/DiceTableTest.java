@@ -100,6 +100,15 @@ class DiceTableTest {
         for (String edge : List.of("\"red\"", "5"))
             assertThrows(IllegalArgumentException.class, () -> DieDesign.parse(MAPPER.readTree(
                     "{\"body\":\"#aabbcc\",\"ink\":\"#000000\",\"finish\":\"matte\",\"edge\":" + edge + "}")), edge);
+        // Texture, pattern, strength, seed and font are optional and validated.
+        DieDesign textured = DieDesign.parse(MAPPER.readTree("""
+                {"body":"#aabbcc","ink":"#000000","finish":"gloss","texture":"marble","pattern":"#FFFFFF","strength":0.5,"seed":42,"font":"roadrage"}"""));
+        assertEquals(new DieDesign("#aabbcc", "#000000", "gloss", null, "marble", "#ffffff", 0.5, 42, "roadrage"), textured);
+        assertEquals(textured, MAPPER.readValue(MAPPER.writeValueAsString(textured), DieDesign.class));
+        for (String bad : List.of("\"texture\":\"plaid\"", "\"texture\":1", "\"pattern\":\"red\"", "\"strength\":1.5",
+                "\"strength\":\"1\"", "\"seed\":-1", "\"seed\":10000", "\"seed\":1.5", "\"font\":\"comic\""))
+            assertThrows(IllegalArgumentException.class, () -> DieDesign.parse(MAPPER.readTree(
+                    "{\"body\":\"#aabbcc\",\"ink\":\"#000000\",\"finish\":\"matte\"," + bad + "}")), bad);
         for (String invalid : List.of("null", "{}", "[]",
                 "{\"hope\":{\"body\":\"#aabbcc\",\"ink\":\"#000000\",\"finish\":\"matte\"}}",
                 designs("\"#abc\"", "\"#000000\"", "\"matte\""), designs("\"#aabbcg\"", "\"#000000\"", "\"matte\""),

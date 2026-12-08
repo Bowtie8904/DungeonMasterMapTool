@@ -8,9 +8,24 @@ import type { TraySides } from './constants';
 
 export type DieFinish = 'matte' | 'gloss' | 'metal' | 'glass';
 
-/** How one die looks: body colour, number colour (both `#rrggbb`) and surface finish. */
-/** Body, number and (optional) edge colours as `#rrggbb`; without `edge` the face edges are a dark line. */
-export interface DieDesign { body: string; ink: string; finish: DieFinish; edge?: string }
+/** Generated body textures (see `view/texture.ts`); a design without one has a solid body. */
+export const DIE_TEXTURES = ['gradient', 'marble', 'wood', 'stone', 'nebula', 'flakes', 'swirl', 'scales'] as const;
+export type DieTexture = typeof DIE_TEXTURES[number];
+/** Number fonts besides the default sans-serif (see `view/fonts.ts`). */
+export const DIE_FONTS = ['serif', 'medieval', 'roadrage'] as const;
+export type DieFont = typeof DIE_FONTS[number];
+/** The highest texture seed. */
+export const MAX_TEXTURE_SEED = 9999;
+
+/**
+ * How one die looks (`dmmt.online.dice.DieDesign` on the host). Body, number and (optional) edge colours as `#rrggbb`;
+ * without `edge` the face edges are a dark line. An optional generated `texture` mixes the body with the `pattern` colour
+ * (`strength` 0..1, default 1; `seed` picks the variation, default 0). Without `font` the numbers are sans-serif.
+ */
+export interface DieDesign {
+  body: string; ink: string; finish: DieFinish; edge?: string;
+  texture?: DieTexture; pattern?: string; strength?: number; seed?: number; font?: DieFont;
+}
 
 /** A player's dice: their Hope die, Fear die and every other die. Stored on the host as a player preference. */
 export interface DiceDesigns { hope: DieDesign; fear: DieDesign; other: DieDesign }

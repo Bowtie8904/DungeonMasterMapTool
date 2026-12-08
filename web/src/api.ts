@@ -1,7 +1,7 @@
 import { SessionInfo } from './protocol';
 import type { CharacterSheet } from './daggerheart/data';
 import { currentSession } from './core/session';
-import type { DiceDesigns, DieDesign } from './dice3d/types';
+import { DIE_FONTS, DIE_TEXTURES, MAX_TEXTURE_SEED, type DiceDesigns, type DieDesign } from './dice3d/types';
 
 /** The bearer token of a DM sheet or DM chat page (`startSession`); unset on player pages, which use the cookie. */
 export function dmSheetAuthorization(): string | undefined { return currentSession().dmSheetToken; }
@@ -101,7 +101,12 @@ function isDieDesign(value: unknown): value is DieDesign {
   const design = value as Partial<DieDesign> | null;
   return typeof design === 'object' && design !== null && typeof design.body === 'string' && HEX_COLOR.test(design.body)
     && typeof design.ink === 'string' && HEX_COLOR.test(design.ink) && DIE_FINISHES.includes(design.finish as string)
-    && (design.edge === undefined || typeof design.edge === 'string' && HEX_COLOR.test(design.edge));
+    && (design.edge === undefined || typeof design.edge === 'string' && HEX_COLOR.test(design.edge))
+    && (design.texture === undefined || (DIE_TEXTURES as readonly unknown[]).includes(design.texture))
+    && (design.pattern === undefined || typeof design.pattern === 'string' && HEX_COLOR.test(design.pattern))
+    && (design.strength === undefined || typeof design.strength === 'number' && design.strength >= 0 && design.strength <= 1)
+    && (design.seed === undefined || Number.isInteger(design.seed) && design.seed! >= 0 && design.seed! <= MAX_TEXTURE_SEED)
+    && (design.font === undefined || (DIE_FONTS as readonly unknown[]).includes(design.font));
 }
 
 /** Whether `value` is a complete set of dice designs (Hope, Fear and other dice, each with valid colours and finish). */
