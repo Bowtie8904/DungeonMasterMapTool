@@ -15,7 +15,7 @@ import type { LinkedActor } from '../protocol';
 import { buildBatch } from '../daggerheart/automation/batch';
 import { linkedActorSnapshot, sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
-import { runRule, type RuntimeSource } from './runtime';
+import { runRule, type RuntimeSource, dieByDie } from './runtime';
 import type { Automation, Rule } from './schema';
 import type { ActorSnapshot } from './evaluate';
 import { actionReport } from '../daggerheart/automation/surfaces';
@@ -111,7 +111,7 @@ async function run(c: CharacterSheet, allies: Record<string, CharacterSheet>, ru
     () => true, linkedCopies);
   const sources = sheetSources(c).sources;
   let ids = 0;
-  const ctx = { ...sheetContext(c, { sources, actors: options.partyActors!(), party: options.partyMembers!() }), rollDie: () => faces.shift() ?? 1,
+  const ctx = { ...sheetContext(c, { sources, actors: options.partyActors!(), party: options.partyMembers!() }), rollDice: dieByDie(() => faces.shift() ?? 1),
     createId: () => `k7-effect-${ids++}`,
     interactions: {
       selectTargets: (request: { candidates: { id: string }[] }) => (answers.targets ?? []).filter(id => request.candidates.some(item => item.id === id)),

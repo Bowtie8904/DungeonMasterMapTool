@@ -13,7 +13,7 @@ import { prepareBorrowedCard } from '../daggerheart/copycat';
 import { buildBatch } from '../daggerheart/automation/batch';
 import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
-import { runRule, type RuntimeSource } from './runtime';
+import { runRule, type RuntimeSource, dieByDie } from './runtime';
 import type { Automation } from './schema';
 import { actionReport, costText, rollTriggerViews, ruleBlocker } from '../daggerheart/automation/surfaces';
 
@@ -50,7 +50,7 @@ const SPELLCAST = ['action', 'spellcast', `card:${NAME}`];
 async function run(c: CharacterSheet, amount: number, faces: number[], roll = posted(SPELLCAST)) {
   const queue = [...faces];
   const sources = sheetSources(c).sources;
-  const ctx = { ...sheetContext(c, { sources }), rollDie: () => queue.shift() ?? 1, interactions: { requestAmount: () => amount } };
+  const ctx = { ...sheetContext(c, { sources }), rollDice: dieByDie(() => queue.shift() ?? 1), interactions: { requestAmount: () => amount } };
   const src = source(c);
   const before = structuredClone(ctx.state);
   const result = await runRule(ctx, src, 'trigger-damage', { roll });
@@ -178,7 +178,7 @@ describe('a Copycat-borrowed roll-trigger card', () => {
     const views = await rollTriggerViews(sheetContext(c, { sources }), sources, posted(BORROWED), { actor: 'self' }, () => ({ actor: c.name }));
     expect(views.some(view => view.source.name === NAME)).toBe(true);
     const queue = [20, 1, 7, 3, 4, 5, 6];
-    const ctx = { ...sheetContext(c, { sources }), rollDie: () => queue.shift() ?? 1, interactions: { requestAmount: () => 2 } };
+    const ctx = { ...sheetContext(c, { sources }), rollDice: dieByDie(() => queue.shift() ?? 1), interactions: { requestAmount: () => 2 } };
     const src = sources.find(item => item.name === NAME)!;
     const result = await runRule(ctx, src, 'trigger-damage', { roll: posted(BORROWED) });
     if (result.status !== 'completed') throw new Error(JSON.stringify(result));

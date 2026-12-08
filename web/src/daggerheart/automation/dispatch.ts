@@ -403,7 +403,7 @@ export function sheetContext(c: CharacterSheet, options: DispatchOptions & {
   fear?: { value: number; max: number };
   actors?: Record<string, ActorSnapshot>;
   interactions?: RuntimeContext['interactions'];
-  rollDie?: RuntimeContext['rollDie'];
+  rollDice?: RuntimeContext['rollDice'];
   createId?: RuntimeContext['createId'];
   /** The party `selectTargets` offers; members also given in `actors` are offered with their snapshot. */
   party?: RuntimeContext['party'];
@@ -482,7 +482,7 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
     templates: options.templates,
     handlers: options.handlers,
     interactions: options.interactions,
-    rollDie: options.rollDie,
+    rollDice: options.rollDice,
     createId: options.createId,
     ...options.party && { party: options.party },
     ...activeGeneratedWeapon(c) !== undefined && { generatedWeapon: activeGeneratedWeapon(c) },

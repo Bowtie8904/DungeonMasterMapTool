@@ -5,7 +5,7 @@ import { formatText } from '../../../core/util/text-template';
 import { dieRecord, isRecord, NO_ROLL_IDENTITY, RollRef, toJson, type RollDie } from '../../evaluate';
 import type { Dice, Step } from '../../schema';
 import { stepText } from '../../required-texts';
-import { MAX_DICE, MAX_SIDES, type Frame, type Operation, child } from '../context';
+import { MAX_DICE, MAX_SIDES, type Frame, type Operation, type RollDice, child } from '../context';
 import type { Execution } from '../execution';
 
 /** Uniform integer in 1..sides from the platform CSPRNG (rejection sampling, no modulo bias). */
@@ -16,6 +16,34 @@ export function cryptoDie(sides: number): number {
     globalThis.crypto.getRandomValues(buffer);
     if (buffer[0] < limit) return (buffer[0] % sides) + 1;
   }
+}
+
+/** One cryptographic die per entry of `sides` (the default `RuntimeContext.rollDice`). */
+export const cryptoDice: RollDice = sides => sides.map(cryptoDie);
+
+/** A batch roller from a single-die roller (fixed or scripted faces: previews, tests, the editor's queued faces). */
+export const dieByDie = (roll: (sides: number) => number): RollDice => sides => sides.map(side => roll(side));
+
+/** The faces one request of a run got (`replayDice`). */
+export interface RolledDice { sides: number[]; faces: number[] }
+
+/**
+ * A roller that hands out the faces `record` holds for the same request of an earlier run of the same action (the n-th request
+ * of this run replays the n-th recorded one when it asks for the same dice), and rolls with `roll` and records what is new.
+ * A run that asks for other dice from some request on rolls again from there. Re-runs of one action (a re-staged roll option,
+ * a discarded pass) so never get new results and never throw dice again.
+ */
+export function replayDice(record: RolledDice[], roll: RollDice): RollDice {
+  let next = 0;
+  return async sides => {
+    const index = next++;
+    const known = record[index];
+    if (known && known.sides.length === sides.length && known.sides.every((side, i) => side === sides[i])) return [...known.faces];
+    const faces = await roll(sides);
+    record.length = index;
+    record.push({ sides: [...sides], faces: [...faces] });
+    return faces;
+  };
 }
 
 /**
@@ -31,45 +59,46 @@ export function plainRoll(id: string, faces: readonly number[], sides: number, s
     hasDuality: false, hope: 0, fear: 0, critical: false, outcome: '', successKnown: false, success: false, difficulty: 0, dice });
 }
 
-export function rollDice(ex: Execution, frame: Frame, dice: Dice, path: string, kind: string, pool: string, multiplier = 1): RollRef {
+/** Rolls a step's dice (one request for all of them). */
+export async function rollDice(ex: Execution, frame: Frame, dice: Dice, path: string, kind: string, pool: string, multiplier = 1): Promise<RollRef> {
   const count = ex.integer(frame, dice.count, `${path}/count`, 0, MAX_DICE) * multiplier;
   if (!Number.isInteger(count) || count < 0 || count > MAX_DICE)
     ex.fail(frame, `${path}/count`, 'limit', `A roll uses at most ${MAX_DICE} dice, got ${count}`);
   const sides = ex.integer(frame, dice.sides, `${path}/sides`, 2, MAX_SIDES);
   const bonus = dice.bonus === undefined ? 0 : ex.number(frame, dice.bonus, `${path}/bonus`);
-  const faces = Array.from({ length: count }, () => ex.die(frame, sides, path));
+  const faces = await ex.dice(frame, Array.from({ length: count }, () => sides), path);
   return plainRoll(ex.nextRoll(), faces, sides, frame.source.name, kind, pool, bonus);
 }
 
-export function rollStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'roll' }>, path: string): RollRef {
-  const roll = rollDice(ex, frame, step.dice, `${path}/dice`, 'plain', 'dice');
+export async function rollStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'roll' }>, path: string): Promise<RollRef> {
+  const roll = await rollDice(ex, frame, step.dice, `${path}/dice`, 'plain', 'dice');
   ex.emit({ type: 'roll', ...step.label !== undefined && { label: step.label }, roll: toJson(roll) });
   return roll;
 }
 
 /** Read by the code-owned damage resolution as a declaration; a run rolls it like a plain roll. */
-export function damageDiceStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'damageDice' }>, path: string): RollRef {
-  const roll = rollDice(ex, frame, step.dice, `${path}/dice`, 'plain', 'dice');
+export async function damageDiceStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'damageDice' }>, path: string): Promise<RollRef> {
+  const roll = await rollDice(ex, frame, step.dice, `${path}/dice`, 'plain', 'dice');
   ex.emit({ type: 'damageDice', source: frame.source.key, ...step.success !== undefined && { success: step.success },
     ...step.each !== undefined && { each: step.each }, roll: toJson(roll) } as unknown as Operation);
   return roll;
 }
 
-export function chatRollStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'chatRoll' }>, path: string): number {
-  const roll = rollDice(ex, frame, step.dice, `${path}/dice`, 'plain', 'dice');
+export async function chatRollStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'chatRoll' }>, path: string): Promise<number> {
+  const roll = await rollDice(ex, frame, step.dice, `${path}/dice`, 'plain', 'dice');
   ex.emit({ type: 'chatRoll', label: step.label, roll: toJson(roll) });
   return roll.data.total;
 }
 
-export function damageRollStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'damageRoll' }>, path: string): RollRef {
+export async function damageRollStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'damageRoll' }>, path: string): Promise<RollRef> {
   const proficiency = step.proficiency ? ex.actorSnapshot(frame, ex.ctx.actor, path).stats.proficiency : 1;
-  const roll = rollDice(ex, frame, step.dice, `${path}/dice`, 'damage', 'damage', proficiency);
+  const roll = await rollDice(ex, frame, step.dice, `${path}/dice`, 'damage', 'damage', proficiency);
   ex.emit({ type: 'damageRoll', ...step.damageType !== undefined && { damageType: step.damageType }, roll: toJson(roll) });
   return roll;
 }
 
 export async function tableStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'table' }>, path: string): Promise<number> {
-  const roll = rollDice(ex, frame, step.dice, `${path}/dice`, 'plain', 'dice');
+  const roll = await rollDice(ex, frame, step.dice, `${path}/dice`, 'plain', 'dice');
   const total = roll.data.total;
   const index = step.outcomes.findIndex(outcome => total >= outcome.min && total <= (outcome.max ?? outcome.min));
   if (index < 0) ex.fail(frame, `${path}/outcomes`, 'table', `No table outcome covers the result ${total}`);
@@ -125,14 +154,22 @@ export async function editDiceStep(ex: Execution, frame: Frame, step: Extract<St
   if (roll.id === 'event-roll' && frame.trigger?.type === 'roll' && frame.trigger.phase === 'after')
     return postedEdit(ex, frame, step, path, roll);
   const before = roll.data;
-  const dice = before.dice.map((die, i) => {
+  const selected = before.dice.map((die, i) => {
     const scoped = child(frame, { die: dieRecord(die, i) });
     scoped.depth = frame.depth;
-    if (!ex.boolean(scoped, step.where, `${path}/where`)) return die;
+    if (!ex.boolean(scoped, step.where, `${path}/where`)) return undefined;
     if (die.pool === 'hope' || die.pool === 'fear')
       ex.fail(frame, `${path}/where`, 'dice', `Die ${i} is the ${die.pool === 'hope' ? 'Hope' : 'Fear'} die; edit Duality dice with dualityDice`);
+    return scoped;
+  });
+  // The rerolled dice are rolled together.
+  const rerolled = step.operation === 'reroll'
+    ? await ex.dice(frame, before.dice.filter((_, i) => selected[i]).map(die => die.sides), path) : [];
+  const dice = before.dice.map((die, i) => {
+    const scoped = selected[i];
+    if (!scoped) return die;
     switch (step.operation) {
-      case 'reroll': return { ...die, face: ex.die(frame, die.sides, path) };
+      case 'reroll': return { ...die, face: rerolled.shift()! };
       case 'double': return { ...die, face: die.face * 2 };
       case 'remove': return { ...die, kept: false };
       case 'set': {
@@ -199,7 +236,7 @@ export async function rerollRestDieStep(ex: Execution, frame: Frame, _step: Extr
   if (!match || count < 1 || count > 100 || sides < 2 || sides > 1000)
     ex.fail(frame, path, 'value', `A rest die is 1-100 dice of 2-1000 sides, not "${expression}"`);
   const bonus = match![3] === undefined ? 0 : Number(`${match![3]}${match![4]}`);
-  const faces = Array.from({ length: count }, () => (ex.ctx.rollDie ?? cryptoDie)(sides));
+  const faces = await ex.dice(frame, Array.from({ length: count }, () => sides), path);
   const rolled = faces.reduce((sum, face) => sum + face, bonus);
   const previous = Number(die.value);
   ex.emit({ type: 'rerollRestDie', source: frame.source.key, die: Number(die.index), expression, previous, rolled,

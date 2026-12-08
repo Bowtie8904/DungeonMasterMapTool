@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ActorSnapshot } from './evaluate';
 import { availableActions, CANCELLED, collectPassive, collectPassiveStats, rollMatches, runRule, watchTransitions, type Interactions,
-  type NestedRuns, type RegisteredHandler, type RuntimeContext, type RuntimeResult, type RuntimeSource, type WorkflowState } from './runtime';
+  type NestedRuns, type RegisteredHandler, type RuntimeContext, type RuntimeResult, type RuntimeSource, type WorkflowState, dieByDie } from './runtime';
 import type { Automation, Rule, Signature, Step, Template, Trigger } from './schema';
 import { validateCatalog } from './validate';
 import { withTexts } from '../test-support/automation-texts';
@@ -471,7 +471,7 @@ describe('v2 runtime: dice, tables and reports', () => {
       { type: 'let', value: expr('results.edited.total'), as: 'after' },
       { type: 'let', value: expr('results.set.total'), as: 'final' },
     ])] });
-    const result = completed(await runRule(context({ rollDie: dice(1, 5, 6) }), src, 'act'));
+    const result = completed(await runRule(context({ rollDice: dieByDie(dice(1, 5, 6)) }), src, 'act'));
     expect(result.results).toMatchObject({ before: 13, after: 12, final: 13 });
     expect((result.results.set as { roll: { dice: unknown[] } }).roll.dice).toEqual([
       { face: 1, sides: 6, kept: false, source: 'Source', pool: 'dice' },
@@ -480,24 +480,24 @@ describe('v2 runtime: dice, tables and reports', () => {
     ]);
     const outOfRange = source({ rules: [action([{ type: 'roll', dice: { count: 1, sides: 6 }, as: 'r' },
       { type: 'editDice', roll: expr('results.r'), operation: 'set', where: true, value: 7 }])] });
-    expect(failed(await runRule(context({ rollDie: dice(2) }), outOfRange, 'act'))).toMatchObject({ code: 'range' });
-    expect(failed(await runRule(context({ rollDie: () => 9 }), source({ rules: [action([{ type: 'roll', dice: { count: 1, sides: 6 }, as: 'r' }])] }), 'act')))
+    expect(failed(await runRule(context({ rollDice: dieByDie(dice(2)) }), outOfRange, 'act'))).toMatchObject({ code: 'range' });
+    expect(failed(await runRule(context({ rollDice: dieByDie(() => 9) }), source({ rules: [action([{ type: 'roll', dice: { count: 1, sides: 6 }, as: 'r' }])] }), 'act')))
       .toMatchObject({ code: 'dice', message: 'The die roller returned 9 for a d6' });
   });
 
   it('multiplies damage dice by proficiency', async () => {
     const src = source({ rules: [action([{ type: 'damageRoll', dice: { count: 1, sides: 8 }, proficiency: true, as: 'd' },
       { type: 'let', value: expr('count(results.d.dice)'), as: 'n' }])] });
-    expect(completed(await runRule(context({ rollDie: dice(3, 4) }), src, 'act')).results.n).toBe(2);
+    expect(completed(await runRule(context({ rollDice: dieByDie(dice(3, 4)) }), src, 'act')).results.n).toBe(2);
   });
 
   it('runs the matching table outcome and fails on gaps', async () => {
     const src = source({ rules: [action([{ type: 'table', dice: { count: 1, sides: 4 }, as: 't', outcomes: [
       { min: 1, max: 2, text: 'Low', steps: [{ type: 'report', text: 'low' }] }, { min: 3, text: 'Three' }] }])] });
-    const result = completed(await runRule(context({ rollDie: dice(2) }), src, 'act'));
+    const result = completed(await runRule(context({ rollDice: dieByDie(dice(2)) }), src, 'act'));
     expect(result.reports).toEqual(['low']);
     expect(result.results).toEqual({ t: 2 });
-    expect(failed(await runRule(context({ rollDie: dice(4) }), src, 'act'))).toMatchObject({ code: 'table',
+    expect(failed(await runRule(context({ rollDice: dieByDie(dice(4)) }), src, 'act'))).toMatchObject({ code: 'table',
       message: 'No table outcome covers the result 4' });
   });
 

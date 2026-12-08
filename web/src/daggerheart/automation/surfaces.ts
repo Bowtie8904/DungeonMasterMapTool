@@ -12,7 +12,7 @@ import { applyReportLines, notEnoughTrackText, periodText, trackCountText } from
 import { sharedJoin, sharedPlural, sharedText } from '../text-catalog';
 import type { RollSource } from '../../protocol';
 import type { JsonValue, RollContextData, RollData } from '../../automation/evaluate';
-import { CANCELLED, collectPassive, counterOverride, evaluateExpression, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
+import { CANCELLED, collectPassive, counterOverride, dieByDie, evaluateExpression, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
   summonUnavailable, type Interactions, type Operation, type RollMeta,
   type RuntimeContext, type RuntimeEvent, type RuntimeResult, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
 import { type Automation, type Reset, type ResourceRef, type Rule, type Step, type Track, type Trigger, type Value } from '../../automation/schema';
@@ -145,6 +145,8 @@ const CANCEL_ALL: Interactions = {
   requestAmount: () => CANCELLED, requestRoll: () => CANCELLED, requestChatRoll: () => CANCELLED, requestDamage: () => CANCELLED,
   summonEntities: () => CANCELLED, borrowCard: () => CANCELLED, transform: () => CANCELLED,
 };
+/** The neutral faces of a blocker probe: it shows no result, so it throws no dice. */
+const NO_DICE = dieByDie(() => 1);
 
 const number = (value: JsonValue | undefined): number | undefined => typeof value === 'number' ? value : undefined;
 const sentence = (text: string) => text && text[0].toUpperCase() + text.slice(1);
@@ -569,7 +571,7 @@ async function ruleAvailability(ctx: RuntimeContext, source: RuntimeSource, rule
     } else available = number(await probe(ctx, source, { expr: `resources[${JSON.stringify(cost.pool.resource)}]` }));
     if (available !== undefined && cost.amount > available) return unpayableText(ctx, cost.pool, cost.amount);
   }
-  const result = await runRule({ ...ctx, interactions: CANCEL_ALL, rollDie: () => 1 }, source, rule.id, event);
+  const result = await runRule({ ...ctx, interactions: CANCEL_ALL, rollDice: NO_DICE }, source, rule.id, event);
   if (result.status !== 'failed') return undefined;
   const diagnostic = result.diagnostics[0];
   const step = stepAt(source.automation, diagnostic.path)

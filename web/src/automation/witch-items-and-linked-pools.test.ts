@@ -17,7 +17,7 @@ import { sheetRollEvent } from '../daggerheart/sheet-roll-event';
 import { buildBatch } from '../daggerheart/automation/batch';
 import { sheetContext, sheetSources } from '../daggerheart/automation/dispatch';
 import { rollEventContext, rollEventData } from './roll-event';
-import { isSourcePoolKey, runRule, sourcePoolKey, sourcePoolLabel, type RuntimeSource } from './runtime';
+import { isSourcePoolKey, runRule, sourcePoolKey, sourcePoolLabel, type RuntimeSource, dieByDie } from './runtime';
 import type { Automation, Effect, Step } from './schema';
 import { FOLDED_OPERATIONS, rollOptionViews, ruleBlocker } from '../daggerheart/automation/surfaces';
 
@@ -69,7 +69,7 @@ async function run(c: CharacterSheet, src: RuntimeSource, rule: string, answers:
   const base = sheetContext(c, { sources });
   const ctx = { ...base, state: { ...base.state, actors: { ...base.state.actors, ...actors } as never },
     party: Object.keys(actors).map(id => ({ id, name: id, connected: true })),
-    rollDie: () => 8, createId: () => `${prefix}-${ids++}`,
+    rollDice: dieByDie(() => 8), createId: () => `${prefix}-${ids++}`,
     interactions: {
       selectTargets: (request: { candidates: { id: string }[] }) => (answers.targets ?? []).filter(id => request.candidates.some(item => item.id === id)),
       requestAmount: () => amounts.shift() ?? 1,

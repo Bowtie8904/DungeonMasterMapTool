@@ -19,6 +19,7 @@ import type { CharacterSheet, TraitName } from '../data';
 import { TRAIT_ORDER } from '../data';
 import { activeWeapons, featureRollOrigin, traitTotal } from '../engine';
 import { rollSourceFor } from '../roll-source';
+import { rollFaces } from '../../dice3d/physical-roll';
 import type { RerollSpec } from '../rollbuttons';
 import type { CharacterIdentities } from '../game-choice';
 
@@ -143,6 +144,8 @@ export function runtimeContext(c: CharacterSheet, opts: AutomationSheetOptions, 
     ...selfUses?.length && { selfUses },
     ...ancestries && { ancestries } }),
     ...opts.actorId && { ownActor: opts.actorId },
+    // The sheet's runs throw their dice physically (one throw per step); probes and re-runs replace or replay this roller.
+    rollDice: sides => rollFaces(sides),
     optionTag: (source, optionId) => rollOptionTag(c, source, optionId),
     // An item's fixed form reads the served class catalog.
     catalogForms: async group => catalogFormSteps(await fetchCompendiumCategory('classes'), group),
