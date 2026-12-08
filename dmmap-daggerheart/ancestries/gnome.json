@@ -70,7 +70,7 @@
      },
      {
       "id": "action-use",
-      "label": "Flicker Step",
+      "label": "Teleport",
       "trigger": {
        "type": "action"
       },
@@ -85,8 +85,8 @@
        }
       ],
       "texts": {
-       "button": "Flicker Step",
-       "reportTitle": "Gnome - Flicker Step"
+       "button": "Teleport",
+       "reportTitle": "Gnome - Teleport"
       }
      }
     ]

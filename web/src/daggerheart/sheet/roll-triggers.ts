@@ -244,7 +244,7 @@ export async function rollTriggerActions(c: CharacterSheet, opts: AutomationShee
           { event: { roll: posted.roll }, phase: 'after',
             roll: posted.ref, confirm: text => confirmDialog(text, view.text),
             check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text, posted),
-            reports: run => silent ? [] : [chatReport(c, run.report, automationRollSource(c, source), { source, rule, maxClaims: run.result.inviteMaxClaims })] });
+            reports: run => silent || run.report.silent ? [] : [chatReport(c, run.report, automationRollSource(c, source), { source, rule, maxClaims: run.result.inviteMaxClaims })] });
         applied = outcome.status === 'applied';
         if (outcome.status === 'applied') {
           if (tracker.ruleClaims(view).length) wrapper.remove();
@@ -366,8 +366,8 @@ ${rule.id}`;
       return { ran: false, committed: false };
     }
     if (!runs.length) return { ran: false, committed: false };
-    // A rule without a report (presentation.noReport) posts none.
-    const reported = runs.filter(run => !run.source.automation.rules.find(item => item.id === run.rule)?.presentation?.noReport);
+    // A rule without a report (presentation.noReport), or a run whose chat roll is its only record, posts none.
+    const reported = runs.filter(run => !run.report.silent && !run.source.automation.rules.find(item => item.id === run.rule)?.presentation?.noReport);
     const request: CommitRequest = { actor: runtimeContext(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs,
       reports: reported.map(run => chatReport(c, run.report, automationRollSource(c, run.source),
         { source: run.source, rule: run.source.automation.rules.find(item => item.id === run.rule), maxClaims: run.result.inviteMaxClaims })) };

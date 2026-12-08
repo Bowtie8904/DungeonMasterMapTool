@@ -232,11 +232,13 @@ export function chatReport(c: CharacterSheet, report: { title: string; lines: st
 
 /** Logs a run's report, unless the commit callback already posted it with the commit (`commitReports`). */
 /**
- * Whether a sheet action's run posts no report: its rule has none (`presentation.noReport`), or its rule reports only its
- * own lines (`presentation.explicitReport`) and this run had none, so its chat roll is its record.
+ * Whether a sheet action's run posts no report: its rule has none (`presentation.noReport`), its rule reports only its
+ * own lines (`presentation.explicitReport`) and this run had none, or the run posted a chat roll and has no line of its
+ * own (`report.silent`), so its chat roll is its record.
  */
-export function silentRun(rule: Rule, report: { lines: string[] }): boolean {
-  return rule.presentation?.noReport === true || rule.presentation?.explicitReport === true && report.lines.length === 0;
+export function silentRun(rule: Rule, report: { lines: string[]; silent?: true }): boolean {
+  return rule.presentation?.noReport === true || report.silent === true
+    || rule.presentation?.explicitReport === true && report.lines.length === 0;
 }
 
 export function logReport(c: CharacterSheet, opts: AutomationSheetOptions, report: { title: string; lines: string[] }, rollSource: RollSource | undefined,

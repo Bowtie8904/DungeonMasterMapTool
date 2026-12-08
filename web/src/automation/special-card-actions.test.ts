@@ -112,6 +112,29 @@ describe('special card actions', () => {
   });
 });
 
+describe('a chat roll as the only record', () => {
+  const card = (steps: unknown[]): Entry => ({ id: 'chat-roll-card', name: 'Chat Roll Card', automation: { rules: [{ id: 'action-use',
+    label: 'Roll', trigger: { type: 'action' }, steps, texts: { button: 'Roll', reportTitle: 'Chat Roll Card - Roll', roll: 'Roll' } }] } as never });
+  const report = async (steps: unknown[]) => {
+    const c = sheet(card(steps));
+    c.hope.on = 3;
+    const { result, src, ctx } = await run(c, 'Chat Roll Card', 0);
+    if (result.status !== 'completed') throw new Error(result.status);
+    return actionReport(ctx, src, src.automation.rules[0] as Rule, result, { origin: 'sheet' } as never);
+  };
+  const roll = { type: 'requestChatRoll', label: 'Roll', count: 1, sides: 6 };
+
+  it('posts no action report when the chat roll is all the run did', async () => {
+    expect(await report([roll])).toMatchObject({ lines: [], silent: true });
+  });
+
+  it('still reports what the run spent alongside its chat roll', async () => {
+    const spent = await report([roll, { type: 'spend', resource: { track: 'hope' }, amount: 1 }]);
+    expect(spent.silent).toBeUndefined();
+    expect(spent.lines.length).toBeGreaterThan(0);
+  });
+});
+
 describe('the same steps under another source', () => {
   const automation: Automation = { rules: [{ id: 'action-use', label: 'Keep watch', trigger: { type: 'action' }, steps: [
     { type: 'applyEffect', effect: { key: 'Ward', name: 'Ward', kind: 'buff', duration: 'permanent', stacking: 'stack' }, as: 'ward' },
