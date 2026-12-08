@@ -2,22 +2,49 @@
    canvas itself is positioned by the view. Pressed buttons use the shared button[aria-pressed] style (base.css). */
 
 .dice-design-editor { display: flex; flex-direction: column; gap: 10px; }
-.dice-design-preview { display: block; width: 100%; height: 120px; border-radius: 10px; background: radial-gradient(ellipse at 50% 70%, var(--control-bg), var(--bg) 75%); }
+/* The stage: the three dice side by side, each with its name under it (click to edit). */
+.dice-design-stage { position: relative; border-radius: 10px; background: radial-gradient(ellipse at 50% 70%, var(--control-bg), var(--bg) 75%); }
+.dice-design-preview { display: block; width: 100%; height: 168px; cursor: pointer; }
+.dice-stage-labels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 0 0 8px; }
+button.dice-stage-label { justify-self: center; padding: 1px 8px 3px; border: 0; border-radius: 0; background: none; color: var(--muted); font-size: 12px; }
+button.dice-stage-label.selected { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
 .dice-design-seg { display: flex; }
 .dice-design-seg > button { flex: 1; min-width: 0; padding: 4px 6px; font-size: 12px; border-radius: 0; }
 .dice-design-seg > button:first-child { border-radius: 6px 0 0 6px; }
 .dice-design-seg > button:last-child { border-radius: 0 6px 6px 0; }
 .dice-design-seg > button + button { margin-left: -1px; }
 .dice-design-seg > button:focus-visible { position: relative; z-index: 1; }
-.dice-design-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-button.dice-preset { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 5px 2px 4px; background: none; color: var(--muted); font-size: 10.5px; border-radius: 8px; }
-button.dice-preset > b { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; border: 1px solid var(--black-44); }
-button.dice-preset > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button.dice-preset[aria-pressed='true'] { background: none; color: var(--text); border-color: var(--accent); }
-.dice-design-colours { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.dice-design-colour { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 4px 3px 9px; font-size: 12px; background: var(--control-bg); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
-.dice-design-colour input[type='color'] { width: 34px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+/* Two framed boxes side by side: Look and Colours and finish (one column on narrow screens). */
+.dice-design-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.dice-design-box { min-width: 0; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); padding: 0 10px 10px; }
+.dice-design-box > h5 { margin: 0 -10px 2px; padding: 7px 10px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--control-bg); border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; }
+.dice-design-sub { margin: 2px 0 0; font-size: 11px; font-weight: 600; color: var(--muted); }
+@media (max-width: 640px) { .dice-design-columns { grid-template-columns: minmax(0, 1fr); } }
+.dice-swatch { display: block; border-radius: 6px; }
+.dice-design-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+button.dice-preset, button.dice-texture { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 5px 2px 4px; background: none; color: var(--muted); font-size: 10.5px; border-radius: 8px; }
+.dice-preset-chip { position: relative; width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--black-44); overflow: hidden; }
+.dice-preset-chip > canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+.dice-preset-chip > b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 12px; }
+button.dice-preset > span:last-child, button.dice-texture > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.dice-preset[aria-pressed='true'], button.dice-texture[aria-pressed='true'] { background: none; color: var(--text); border-color: var(--accent); }
+.dice-design-textures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+button.dice-texture > canvas { width: 30px; height: 30px; border: 1px solid var(--black-44); }
+.dice-design-colours { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.dice-design-colour { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 4px 3px 9px; font-size: 12px; background: var(--control-bg); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.dice-design-colour > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dice-design-colour input[type='color'] { flex: none; width: 34px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
 .dice-design-colour:focus-within { border-color: var(--accent); }
+.dice-design-colour.disabled, .dice-design-pattern.disabled { opacity: .45; }
+.dice-design-colour.disabled, .dice-design-colour.disabled input { cursor: not-allowed; }
 .dice-design-edge { grid-column: 1 / -1; display: flex; gap: 6px; }
 .dice-design-edge > .dice-design-colour { flex: 1; }
 .dice-design-edge-default { font-size: 12px; }
+.dice-design-warning { margin: 0; color: var(--die-hope-edge); }
+.dice-design-fonts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.dice-design-fonts > button { min-width: 0; padding: 3px 6px; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dice-design-pattern { display: flex; align-items: center; gap: 8px; }
+.dice-design-strength { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.dice-design-strength input { flex: 1; min-width: 0; }
+.dice-design-pattern > button, .dice-design-randomise { font-size: 12px; white-space: nowrap; }
+.dice-design-randomise { align-self: flex-start; }

@@ -4,7 +4,8 @@
  */
 import { TABLE, TICK_HZ, type TraySides } from '../constants';
 import type { DieShape, Vec3 } from '../geometry';
-import type { DiceDesigns, DieDesign, DieFinish, DieRole } from '../types';
+import { DIE_TEXTURES, MAX_TEXTURE_SEED, type DiceDesigns, type DieDesign, type DieFinish, type DieRole, type DieTexture } from '../types';
+import { contrast, hexRgb, patternColour, rgbHex } from './texture';
 
 export type Quality = 'low' | 'high';
 
@@ -48,7 +49,18 @@ export const PRESETS: readonly Preset[] = [
   { name: 'Obsidian', body: '#16181d', ink: '#e0b04a', finish: 'gloss' },
   { name: 'Bone', body: '#e8e0cc', ink: '#3a2a1a', finish: 'matte' },
   { name: 'Frost', body: '#8fd3f0', ink: '#0e2f40', finish: 'glass' },
+  { name: 'Marble Dawn', body: '#efe8e2', ink: '#3b2f2a', finish: 'gloss', texture: 'marble', pattern: '#8f7f78' },
+  { name: 'Oak', body: '#9b6a3c', ink: '#f4e4c8', finish: 'matte', texture: 'wood', pattern: '#5b3a1d' },
+  { name: 'Granite', body: '#7d7a78', ink: '#fafafa', finish: 'matte', texture: 'stone', pattern: '#2a2826' },
+  { name: 'Starfall', body: '#3a2a7a', ink: '#f3eaff', finish: 'gloss', texture: 'nebula', pattern: '#e870c0' },
+  { name: 'Dragonscale', body: '#1f5a3a', ink: '#f2e6a0', finish: 'gloss', texture: 'scales', pattern: '#0b2416' },
+  { name: 'Sunset', body: '#ff9a3c', ink: '#2a0f2e', finish: 'gloss', texture: 'gradient', pattern: '#8a2a6a' },
+  { name: 'Stardust', body: '#1b1f3a', ink: '#ffe9a8', finish: 'metal', texture: 'flakes', pattern: '#e6c35a' },
 ];
+
+/** The body textures in the editor's order: the stored value (`undefined` = solid) and the name shown. */
+export const TEXTURES: ReadonlyArray<{ texture: DieTexture | undefined; label: string }> = [
+  { texture: undefined, label: 'Solid' }, ...DIE_TEXTURES.map(texture => ({ texture, label: texture[0].toUpperCase() + texture.slice(1) }))];
 
 export const SLOTS: ReadonlyArray<{ slot: DieRole; label: string }> = [
   { slot: 'hope', label: 'Hope die' }, { slot: 'fear', label: 'Fear die' }, { slot: 'other', label: 'Other dice' }];
@@ -68,20 +80,85 @@ export function withDesign(designs: DiceDesigns, slot: DieRole, patch: Partial<D
   return { ...designs, [slot]: { ...designs[slot], ...patch } };
 }
 
-/** A copy of `designs` with a preset's colours and finish on one slot. */
-export function applyPreset(designs: DiceDesigns, slot: DieRole, preset: DieDesign): DiceDesigns {
-  return { ...designs, [slot]: { body: preset.body, ink: preset.ink, finish: preset.finish, ...preset.edge && { edge: preset.edge } } };
+/** A copy of `design` with the given fields set; `undefined` values remove a field (so JSON and comparisons stay clean). */
+export function patchDesign(design: DieDesign, patch: Partial<DieDesign>): DieDesign {
+  const next: Record<string, unknown> = { ...design, ...patch };
+  for (const key of Object.keys(next)) if (next[key] === undefined) delete next[key];
+  return next as unknown as DieDesign;
 }
 
-/** Whether a design is exactly a preset (colours compared without case). */
+/** A copy of `designs` with a preset's colours, finish and texture on one slot (its strength, variation and font kept). */
+export function applyPreset(designs: DiceDesigns, slot: DieRole, preset: Preset): DiceDesigns {
+  const { name: _name, ...look } = preset;
+  return { ...designs, [slot]: patchDesign(designs[slot],
+    { edge: undefined, texture: undefined, pattern: undefined, ...look }) };
+}
+
+/** Whether a design shows a preset (colours compared without case; strength, variation and font are not compared). */
 export function isPreset(design: DieDesign, preset: DieDesign): boolean {
-  return design.body.toLowerCase() === preset.body.toLowerCase() && design.ink.toLowerCase() === preset.ink.toLowerCase()
-    && design.finish === preset.finish && (design.edge ?? '').toLowerCase() === (preset.edge ?? '').toLowerCase();
+  const same = (a?: string, b?: string) => (a ?? '').toLowerCase() === (b ?? '').toLowerCase();
+  return same(design.body, preset.body) && same(design.ink, preset.ink) && design.finish === preset.finish
+    && same(design.edge, preset.edge) && design.texture === preset.texture && (!design.texture || same(design.pattern, preset.pattern));
 }
 
 /** The cache key of a die's face materials: everything that changes a face texture. */
 export function designKey(design: DieDesign, sides: TraySides, hidden: boolean, quality: Quality): string {
-  return [design.body.toLowerCase(), design.ink.toLowerCase(), design.edge?.toLowerCase() ?? '', design.finish, sides, hidden ? 'hidden' : 'shown', quality].join('|');
+  const texture = design.texture ? [design.texture, patternColour(design).toLowerCase(), design.strength ?? 1, design.seed ?? 0].join(':') : '';
+  return [design.body.toLowerCase(), design.ink.toLowerCase(), design.edge?.toLowerCase() ?? '', design.finish, texture,
+    design.font ?? '', sides, hidden ? 'hidden' : 'shown', quality].join('|');
+}
+
+/** Below this contrast between the numbers and the body (or the texture's pattern) the editor warns that they are hard to read. */
+export const MIN_NUMBER_CONTRAST = 2.6;
+
+/**
+ * The contrast of the numbers against the die: against the body, and against the pattern colour where a texture shows
+ * it strongly enough to matter (the lower of both).
+ */
+export function numberContrast(design: DieDesign): number {
+  const ink = hexRgb(design.ink);
+  const body = contrast(ink, hexRgb(design.body));
+  if (!design.texture) return body;
+  const strength = design.strength ?? 1;
+  const pattern = hexRgb(patternColour(design));
+  const mixed = hexRgb(design.body).map((c, i) => c + (pattern[i] - c) * strength * 0.6);
+  return Math.min(body, contrast(ink, mixed));
+}
+
+/** HSL (h 0..360, s and l 0..1) as `#rrggbb`. */
+function hsl(h: number, s: number, l: number): string {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => { const k = (n + h / 30) % 12; return 255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))); };
+  return rgbHex([f(0), f(8), f(4)]);
+}
+
+/**
+ * A random design that reads well: a body colour, numbers in strong contrast (light on dark bodies, dark on light ones),
+ * a texture (or none) with a pattern in a related hue, and a finish. The font is kept. `random` returns 0..1.
+ */
+export function randomDesign(current: DieDesign, random: () => number = Math.random): DieDesign {
+  const hue = random() * 360;
+  const dark = random() < 0.6;
+  const body = hsl(hue, 0.35 + random() * 0.5, dark ? 0.16 + random() * 0.2 : 0.62 + random() * 0.2);
+  const inkHue = random() < 0.5 ? hue : (hue + 150 + random() * 60) % 360;
+  const ink = hsl(inkHue, 0.2 + random() * 0.6, dark ? 0.86 + random() * 0.1 : 0.08 + random() * 0.12);
+  const textures = TEXTURES.map(t => t.texture);
+  const texture = textures[Math.floor(random() * textures.length)];
+  const finish = FINISHES[Math.floor(random() * FINISHES.length)].finish;
+  const pattern = hsl((hue + (random() - 0.5) * 120 + 360) % 360, 0.4 + random() * 0.5, dark ? 0.45 + random() * 0.3 : 0.2 + random() * 0.25);
+  const design = patchDesign(current, {
+    body, ink, finish, edge: undefined, texture, pattern: texture && pattern, strength: undefined,
+    seed: texture && Math.floor(random() * (MAX_TEXTURE_SEED + 1)) });
+  if (numberContrast(design) >= MIN_NUMBER_CONTRAST) return design;
+  // Too little contrast (a saturated hue, or a pattern close to the numbers): plain light or dark numbers, whichever reads
+  // better, and a softer pattern if that is still not enough.
+  let best = design;
+  for (const strength of design.texture ? [undefined, 0.5, 0.25] : [undefined]) {
+    best = [ink, '#f4f4f4', '#101010'].map(c => patchDesign(design, { ink: c, strength }))
+      .reduce((a, b) => (numberContrast(b) > numberContrast(a) ? b : a));
+    if (numberContrast(best) >= MIN_NUMBER_CONTRAST) break;
+  }
+  return best;
 }
 
 /** The orthographic frustum that shows the whole table in a `width` × `height` area (contain; empty margin outside it). */

@@ -4,6 +4,7 @@
  * so a number never mirrors a light even on a shiny die.
  */
 import { FINISH, NUMBER_ROUGHNESS, type FaceLabel } from './look';
+import { numberFont } from './fonts';
 import type { DieDesign } from '../types';
 
 /** The part of a 2D canvas context the painter uses. */
@@ -12,18 +13,17 @@ export type Paint2D = Pick<CanvasRenderingContext2D, 'fillRect' | 'fillText' | '
   & { fillStyle: CanvasRenderingContext2D['fillStyle']; strokeStyle: CanvasRenderingContext2D['strokeStyle']; lineWidth: number;
     font: string; textAlign: CanvasTextAlign; textBaseline: CanvasTextBaseline; lineJoin: CanvasLineJoin };
 
-export interface FaceArt { design: DieDesign; outline: Array<[number, number]>; labels: FaceLabel[] }
-
-const FONT_FAMILY = '"Segoe UI", system-ui, sans-serif';
+/** What a face shows. `textured`: the canvas already holds the body (a generated texture), so it is not filled first. */
+export interface FaceArt { design: DieDesign; outline: Array<[number, number]>; labels: FaceLabel[]; textured?: boolean }
 
 /** Draws each label at its place and angle; `draw` paints the text at the origin, size `fs` pixels. */
-function eachLabel(ctx: Paint2D, n: number, labels: FaceLabel[], draw: (label: FaceLabel, fs: number) => void): void {
-  for (const label of labels) {
+function eachLabel(ctx: Paint2D, n: number, art: FaceArt, draw: (label: FaceLabel, fs: number) => void): void {
+  for (const label of art.labels) {
     const fs = n * label.size;
     ctx.save();
     ctx.translate(label.u * n, (1 - label.v) * n);
     if (label.angle) ctx.rotate(label.angle);
-    ctx.font = `800 ${fs}px ${FONT_FAMILY}`;
+    ctx.font = numberFont(art.design.font, fs);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
@@ -40,8 +40,10 @@ function underline(ctx: Paint2D, label: FaceLabel, fs: number): void {
 
 /** The colour texture of a face on an `n` × `n` canvas. */
 export function paintFace(ctx: Paint2D, n: number, art: FaceArt): void {
-  ctx.fillStyle = art.design.body;
-  ctx.fillRect(0, 0, n, n);
+  if (!art.textured) {
+    ctx.fillStyle = art.design.body;
+    ctx.fillRect(0, 0, n, n);
+  }
   const shade = ctx.createRadialGradient(n / 2, n / 2, n * 0.05, n / 2, n / 2, n * 0.6);
   shade.addColorStop(0, 'rgba(255,255,255,0.10)');
   shade.addColorStop(1, 'rgba(0,0,0,0.20)');
@@ -67,7 +69,7 @@ export function paintFace(ctx: Paint2D, n: number, art: FaceArt): void {
   ctx.strokeStyle = 'rgba(255,255,255,0.16)';
   ctx.lineWidth = n * 0.012;
   ctx.stroke();
-  eachLabel(ctx, n, art.labels, (label, fs) => {
+  eachLabel(ctx, n, art, (label, fs) => {
     const y = fs * 0.04;
     ctx.strokeStyle = 'rgba(0,0,0,0.30)';
     ctx.strokeText(label.text, 0, y);
@@ -92,7 +94,7 @@ export function paintAlpha(ctx: Paint2D, n: number, art: FaceArt): void {
   ctx.strokeStyle = grey(finish.edge);
   ctx.lineWidth = n * 0.05;
   ctx.stroke();
-  eachLabel(ctx, n, art.labels, (label, fs) => {
+  eachLabel(ctx, n, art, (label, fs) => {
     const y = fs * 0.04;
     ctx.fillStyle = ctx.strokeStyle = grey(1);
     ctx.strokeText(label.text, 0, y);
@@ -106,7 +108,7 @@ export function paintSurface(ctx: Paint2D, n: number, art: FaceArt): void {
   const finish = FINISH[art.design.finish];
   ctx.fillStyle = `rgb(0,${Math.round(finish.roughness * 255)},${Math.round(finish.metalness * 255)})`;
   ctx.fillRect(0, 0, n, n);
-  eachLabel(ctx, n, art.labels, (label, fs) => {
+  eachLabel(ctx, n, art, (label, fs) => {
     const y = fs * 0.04;
     ctx.fillStyle = ctx.strokeStyle = `rgb(0,${NUMBER_ROUGHNESS},0)`;
     ctx.strokeText(label.text, 0, y);

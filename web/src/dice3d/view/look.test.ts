@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { TABLE, TRAY_SIDES } from '../constants';
 import { dieShape } from '../geometry';
 import type { DiceDesigns } from '../types';
-import { PRESETS, applyPreset, defaultEdge, designKey, faceLabels, faceUv, faceUvPolygon, fitTable, isPreset, textureSize, withDesign } from './look';
+import {
+  MIN_NUMBER_CONTRAST, PRESETS, applyPreset, defaultEdge, designKey, faceLabels, faceUv, faceUvPolygon, fitTable, isPreset, numberContrast,
+  patchDesign, randomDesign, textureSize, withDesign,
+} from './look';
+import { DIE_TEXTURES } from '../types';
 
 const designs: DiceDesigns = {
   hope: { body: '#111111', ink: '#222222', finish: 'gloss' },
@@ -118,8 +122,13 @@ describe('designs', () => {
       designKey(d, 12, false, 'high'), designKey(d, 20, false, 'high'), designKey(d, 12, true, 'high'), designKey(d, 12, false, 'low'),
       designKey({ ...d, finish: 'metal' }, 12, false, 'high'), designKey({ ...d, ink: '#ffffff' }, 12, false, 'high'),
       designKey({ ...d, edge: '#ff0000' }, 12, false, 'high'),
+      designKey({ ...d, texture: 'marble' }, 12, false, 'high'), designKey({ ...d, texture: 'marble', pattern: '#123456' }, 12, false, 'high'),
+      designKey({ ...d, texture: 'marble', strength: 0.5 }, 12, false, 'high'), designKey({ ...d, texture: 'marble', seed: 3 }, 12, false, 'high'),
+      designKey({ ...d, font: 'roadrage' }, 12, false, 'high'),
     ]);
-    expect(keys.size).toBe(7);
+    expect(keys.size).toBe(12);
+    // Without a texture the pattern settings change nothing.
+    expect(designKey({ ...d, seed: 5, strength: 0.2 }, 12, false, 'high')).toBe(designKey(d, 12, false, 'high'));
   });
 
   it('applies a preset to one slot and keeps the others', () => {
@@ -138,16 +147,61 @@ describe('designs', () => {
     expect(defaultEdge({ body: '#ffffff', ink: '#000000', finish: 'matte' })).toBe('#9e9e9e');
   });
 
+  it('applies a textured preset with its pattern, keeps strength, variation and font, and a solid one removes the texture', () => {
+    const marble = PRESETS.find(p => p.texture === 'marble')!;
+    const styled = withDesign(designs, 'hope', { font: 'serif', strength: 0.5, seed: 9 });
+    const next = applyPreset(styled, 'hope', marble);
+    expect(next.hope).toEqual({ body: marble.body, ink: marble.ink, finish: marble.finish, texture: 'marble', pattern: marble.pattern, font: 'serif', strength: 0.5, seed: 9 });
+    expect(isPreset(next.hope, marble)).toBe(true);
+    expect(isPreset(next.hope, PRESETS[0])).toBe(false);
+    const solid = applyPreset(next, 'hope', PRESETS[0]);
+    expect(solid.hope.texture).toBeUndefined();
+    expect('pattern' in solid.hope).toBe(false);
+    expect(isPreset(solid.hope, PRESETS[0])).toBe(true);
+  });
+
+  it('removes fields set to undefined', () => {
+    expect(patchDesign({ body: '#000000', ink: '#ffffff', finish: 'matte', edge: '#ff0000' }, { edge: undefined })).toEqual({ body: '#000000', ink: '#ffffff', finish: 'matte' });
+  });
+
+  it('measures the number contrast against the body and a strong pattern', () => {
+    expect(numberContrast({ body: '#000000', ink: '#ffffff', finish: 'matte' })).toBeCloseTo(21);
+    expect(numberContrast({ body: '#777777', ink: '#808080', finish: 'matte' })).toBeLessThan(MIN_NUMBER_CONTRAST);
+    const light = { body: '#000000', ink: '#ffffff', finish: 'matte' as const, texture: 'marble' as const, pattern: '#ffffff' };
+    expect(numberContrast(light)).toBeLessThan(numberContrast({ ...light, texture: undefined }));
+    expect(numberContrast({ ...light, strength: 0.1 })).toBeGreaterThan(numberContrast(light));
+  });
+
+  it('randomises a readable design and keeps the font', () => {
+    let state = 1;
+    const random = () => { state = (state * 16807) % 2147483647; return state / 2147483647; };
+    for (let i = 0; i < 200; i++) {
+      const design = randomDesign({ body: '#000000', ink: '#ffffff', finish: 'matte', font: 'medieval', edge: '#ff0000' }, random);
+      expect(design.font).toBe('medieval');
+      expect(design.edge).toBeUndefined();
+      expect(design.body).toMatch(/^#[0-9a-f]{6}$/);
+      expect(design.ink).toMatch(/^#[0-9a-f]{6}$/);
+      if (design.texture) expect(DIE_TEXTURES).toContain(design.texture); else expect(design.pattern).toBeUndefined();
+      expect(numberContrast(design)).toBeGreaterThanOrEqual(MIN_NUMBER_CONTRAST);
+    }
+  });
+
   it('changes one property of one slot', () => {
     const next = withDesign(designs, 'other', { finish: 'metal' });
     expect(next.other).toEqual({ ...designs.other, finish: 'metal' });
     expect(next).not.toBe(designs);
   });
 
-  it('offers eight presets with distinct names and valid colours', () => {
-    expect(PRESETS).toHaveLength(8);
-    expect(new Set(PRESETS.map(p => p.name)).size).toBe(8);
-    for (const p of PRESETS) { expect(p.body).toMatch(/^#[0-9a-f]{6}$/); expect(p.ink).toMatch(/^#[0-9a-f]{6}$/); }
+  it('offers the eight solid presets first, then textured ones, with distinct names and valid colours', () => {
+    expect(PRESETS.slice(0, 8).map(p => p.name)).toEqual(['Gilded', 'Ember', 'Amethyst', 'Moonstone', 'Verdant', 'Obsidian', 'Bone', 'Frost']);
+    expect(PRESETS.slice(0, 8).every(p => !p.texture)).toBe(true);
+    expect(new Set(PRESETS.map(p => p.name)).size).toBe(PRESETS.length);
+    for (const p of PRESETS) {
+      expect(p.body).toMatch(/^#[0-9a-f]{6}$/);
+      expect(p.ink).toMatch(/^#[0-9a-f]{6}$/);
+      if (p.texture) { expect(DIE_TEXTURES).toContain(p.texture); expect(p.pattern).toMatch(/^#[0-9a-f]{6}$/); }
+      expect(numberContrast(p)).toBeGreaterThanOrEqual(MIN_NUMBER_CONTRAST);
+    }
   });
 
   it('uses larger textures on high quality', () => {
