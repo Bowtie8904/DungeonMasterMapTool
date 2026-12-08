@@ -220,7 +220,10 @@ final class DiceService extends SessionService {
             }
             PhysicalDice.Plan plan = diceThrows().playerPlan(client, msg);
             if (plan == null) {
-                postRoll(client, msg, to, rollSource, helpPool, resolved, null, diceRandom);
+                // Dice that depend on earlier faces (Combo Dice, rerolls, exploding dice, bonus dice for ones): thrown in stages.
+                List<Integer> first = PhysicalDice.conditional(msg) && diceThrows().throwsFor(client) ? firstStage(msg) : null;
+                if (first != null) throwStage(new StagedRoll(client, msg, to, rollSource, helpPool), List.of(), List.of(), first);
+                else postRoll(client, msg, to, rollSource, helpPool, resolved, null, diceRandom);
                 return;
             }
             // Thrown on the tray: resolved with the roller's faces once their dice stopped (see DiceThrowService). An attack
@@ -238,6 +241,59 @@ final class DiceService extends SessionService {
                             throwId, faces == null || reloadSides.isEmpty() ? diceRandom
                                     : new PhysicalDice.Thrown(reloadSides, faces.subList(rolled, faces.size()), diceRandom)));
         }
+    }
+
+    /** A player's roll thrown in stages ({@link PhysicalDice#stage}), with what posting it needs. */
+    private record StagedRoll(OnlineClient client, JsonNode msg, String to, ObjectNode rollSource, ObjectNode helpPool) {
+    }
+
+    /** The first throw of a roll thrown in stages, or null when it is rolled at once (no tray dice, more than fit). */
+    private List<Integer> firstStage(JsonNode msg) {
+        try {
+            PhysicalDice.Stage stage = PhysicalDice.stage(msg, config.maxDice(), List.of(), List.of());
+            return stage.resolved() == null && DiceThrowService.trayDice(stage.next()) ? stage.next() : null;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Throws the next dice of a roll thrown in stages ({@code next}, after the thrown {@code sides} with their {@code faces}).
+     * Once they stopped (under the lock), the roll resolves with every face so far: it is posted, or its next dice are
+     * thrown by the same roller. When no faces arrived in time, the table was turned off or the roller's pages no longer
+     * simulate, or the next dice do not fit the tray, the host rolls the rest at once. The card names the last throw.
+     */
+    private void throwStage(StagedRoll roll, List<Integer> sides, List<Integer> faces, List<Integer> next) {
+        String throwId = DiceThrowService.newThrowId();
+        PhysicalDice.Plan plan = new PhysicalDice.Plan(next, Collections.nCopies(next.size(), "other"));
+        diceThrows().startPlayerThrow(throwId, plan, roll.client(), ChatService.recipientId(roll.to()), thrown -> {
+            if (thrown == null) {
+                postStaged(roll, hostRest(roll.msg(), sides, faces), throwId);
+                return;
+            }
+            List<Integer> allSides = concat(sides, next), allFaces = concat(faces, thrown);
+            PhysicalDice.Stage stage;
+            try {
+                stage = PhysicalDice.stage(roll.msg(), config.maxDice(), allSides, allFaces);
+            } catch (IllegalStateException e) {
+                LOG.warn("A thrown roll did not take its faces ({}); the host rolls it", e.getMessage());
+                postStaged(roll, new RollResolver(config.maxDice(), diceRandom).resolve(roll.msg()), throwId);
+                return;
+            }
+            if (stage.resolved() != null) postStaged(roll, stage.resolved(), throwId);
+            else if (diceThrows().throwsFor(roll.client()) && DiceThrowService.trayDice(stage.next()))
+                throwStage(roll, allSides, allFaces, stage.next());
+            else postStaged(roll, hostRest(roll.msg(), allSides, allFaces), throwId);
+        });
+    }
+
+    /** A roll thrown in stages resolved with the faces thrown so far and the host's dice for the rest. */
+    private RollResolver.ResolvedDice hostRest(JsonNode msg, List<Integer> sides, List<Integer> faces) {
+        return new RollResolver(config.maxDice(), new PhysicalDice.Thrown(sides, faces, diceRandom)).resolve(msg);
+    }
+
+    private void postStaged(StagedRoll roll, RollResolver.ResolvedDice resolved, String throwId) {
+        postRoll(roll.client(), roll.msg(), roll.to(), roll.rollSource(), roll.helpPool(), resolved, throwId, diceRandom);
     }
 
     private static <T> List<T> concat(List<T> first, List<T> second) {

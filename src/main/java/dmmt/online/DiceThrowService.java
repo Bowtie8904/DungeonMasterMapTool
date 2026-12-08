@@ -144,8 +144,13 @@ final class DiceThrowService extends SessionService {
 
     /** The throw plan of a player's roll, or null when it is rolled instantly (table off, roller's browser not ready, other dice). */
     PhysicalDice.Plan playerPlan(OnlineClient client, JsonNode msg) {
-        if (!enabled() || !playerReady(client.playerId)) return null;
+        if (!throwsFor(client)) return null;
         return PhysicalDice.playerPlan(msg, config.maxDice());
+    }
+
+    /** True when the player's rolls are thrown: the table has physical dice and a page of theirs simulates them. */
+    boolean throwsFor(OnlineClient client) {
+        return enabled() && playerReady(client.playerId);
     }
 
     /** The throw plan of a DM roll, or null when it is rolled instantly (table off, no browser ready, other dice). */

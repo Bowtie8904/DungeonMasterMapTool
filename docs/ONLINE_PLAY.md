@@ -114,9 +114,14 @@ the dice of different players knock into each other.
 - **Which rolls:** every roll with d4, d6, d8, d10, d12 or d20 dice (at most 12 at once): player and DM rolls, rolls from
   the detached character sheet, automation (potions and other consumables, feature actions, rolls to keep or lose an
   effect, after-roll rerolls and added dice), rests and rest Fear, damage reduction, the companion's rescue, death moves,
-  Reloading and Experience refunds. The result (card, report, sheet change) appears once the dice stopped. Rolls whose dice
-  depend on earlier results (rerolling low dice, exploding dice, bonus dice for ones, Combo Dice) and other dice sizes are
-  rolled at once.
+  Reloading and Experience refunds. The result (card, report, sheet change) appears once the dice stopped. Other dice
+  sizes are rolled at once.
+- **Dice that depend on earlier dice** (Combo Dice, rerolling low dice, exploding dice, bonus dice for ones) are thrown as
+  follow-up throws by the same roller: first every die that is always rolled (the damage dice and the first two Combo
+  Dice), then, once those stopped, the dice the rule asks for because of them (another Combo Die, the rerolls, the extra
+  dice), and so on. The card appears after the last throw stopped; the dice shown are the dice counted
+  (`PhysicalDice.stage`). If a follow-up cannot be thrown (no faces in time, table turned off, too many dice), the host
+  rolls the rest at once.
 - **Dice a page rolls for itself:** browser code asks the host with `throwRequest` and gets the faces in `throwResult`
   (`web/src/dice3d/physical-roll.ts`, `rollFaces`); host code uses `DiceThrowService.throwDice`, and HTTP actions hold their
   answer until the dice stopped (`throwForRequest`). Code that runs more than once for one action (previews, re-staging,

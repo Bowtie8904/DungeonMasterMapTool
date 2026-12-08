@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Which rolls the tray throws, their dice roles, and resolving a thrown roll with the faces the tray showed. */
 class PhysicalDiceTest {
@@ -42,7 +43,7 @@ class PhysicalDiceTest {
     }
 
     @Test
-    void rollsThatCanRollMoreDiceDependingOnTheirFacesStayInstant() {
+    void rollsThatCanRollMoreDiceDependingOnTheirFacesHaveNoSinglePlan() {
         ObjectNode reroll = roll("2d6").put("source", "damage");
         reroll.putObject("damageRules").put("rerollBelow", 3);
         assertNull(PhysicalDice.playerPlan(reroll, MAX_DICE));
@@ -59,6 +60,61 @@ class PhysicalDiceTest {
         ObjectNode maximumOnes = roll("2d6").put("source", "damage");
         maximumOnes.putObject("damageRules").put("maximumOnes", true);
         assertEquals(List.of(6, 6), PhysicalDice.playerPlan(maximumOnes, MAX_DICE).sides());
+    }
+
+    private static ObjectNode comboRoll() {
+        ObjectNode combo = roll("2d6").put("source", "damage");
+        combo.putObject("damageRules").put("comboDie", 6);
+        ArrayNode parts = combo.putArray("contributions");
+        parts.addObject().put("label", "Weapon").put("expression", "2d6");
+        parts.addObject().put("label", "Combo Strike").put("expression", "0").put("combo", "Combo Dice");
+        return combo;
+    }
+
+    @Test
+    void comboDiceAreThrownWithTheDamageDiceAndThenOneByOne() {
+        ObjectNode combo = comboRoll();
+        assertTrue(PhysicalDice.conditional(combo));
+        // The first two Combo Dice are always rolled: they join the damage dice.
+        PhysicalDice.Stage first = PhysicalDice.stage(combo, MAX_DICE, List.of(), List.of());
+        assertNull(first.resolved());
+        assertEquals(List.of(6, 6, 6, 6), first.next());
+        PhysicalDice.Stage second = PhysicalDice.stage(combo, MAX_DICE, first.next(), List.of(3, 4, 2, 5));
+        assertEquals(List.of(6), second.next(), "the second die did not fall below the first: another Combo Die");
+        PhysicalDice.Stage last = PhysicalDice.stage(combo, MAX_DICE, List.of(6, 6, 6, 6, 6), List.of(3, 4, 2, 5, 1));
+        assertNotNull(last.resolved());
+        assertEquals(List.of(3, 4, 2, 5, 1), last.resolved().result().rolls());
+        assertEquals(15, last.resolved().result().total());
+        assertEquals(List.of(2, 5, 1), last.resolved().breakdown().get(last.resolved().comboEntry()).rolls());
+
+        PhysicalDice.Stage done = PhysicalDice.stage(combo, MAX_DICE, first.next(), List.of(3, 4, 5, 2));
+        assertEquals(14, done.resolved().result().total(), "a lower second die ends the Combo Dice at once");
+        assertThrows(IllegalStateException.class, () -> PhysicalDice.stage(combo, MAX_DICE, List.of(6, 6, 8), List.of(1, 1, 1)));
+        assertThrows(IllegalStateException.class, () -> PhysicalDice.stage(combo, MAX_DICE, List.of(6, 6, 6, 6, 6, 6),
+                List.of(3, 4, 5, 2, 1, 1)), "more faces than the roll rolls");
+    }
+
+    @Test
+    void rerollsExplodingDiceAndBonusDiceForOnesAreThrownAfterTheDiceTheyRead() {
+        ObjectNode reroll = roll("2d6").put("source", "damage");
+        reroll.putObject("damageRules").put("rerollBelow", 3);
+        assertEquals(List.of(6, 6), PhysicalDice.stage(reroll, MAX_DICE, List.of(), List.of()).next());
+        assertEquals(List.of(6), PhysicalDice.stage(reroll, MAX_DICE, List.of(6, 6), List.of(1, 5)).next());
+        assertEquals(List.of(4, 5), PhysicalDice.stage(reroll, MAX_DICE, List.of(6, 6, 6), List.of(1, 5, 4)).resolved().result().rolls());
+        assertEquals(11, PhysicalDice.stage(reroll, MAX_DICE, List.of(6, 6), List.of(6, 5)).resolved().result().total());
+
+        ObjectNode explode = roll("2d6").put("source", "damage");
+        explode.putObject("damageRules").putObject("weaponRules").put("explode", "repeat");
+        assertEquals(List.of(6, 6), PhysicalDice.stage(explode, MAX_DICE, List.of(), List.of()).next());
+        assertEquals(List.of(6, 6), PhysicalDice.stage(explode, MAX_DICE, List.of(6, 6), List.of(6, 6)).next());
+        assertEquals(List.of(6), PhysicalDice.stage(explode, MAX_DICE, List.of(6, 6, 6, 6), List.of(6, 6, 6, 2)).next());
+        assertEquals(23, PhysicalDice.stage(explode, MAX_DICE, List.of(6, 6, 6, 6, 6), List.of(6, 6, 6, 2, 3))
+                .resolved().result().total());
+
+        ObjectNode onesBonus = roll("2d6").put("source", "damage");
+        onesBonus.putObject("damageRules").putObject("weaponRules").put("onesBonus", 8);
+        assertEquals(List.of(8, 8), PhysicalDice.stage(onesBonus, MAX_DICE, List.of(6, 6), List.of(1, 1)).next());
+        assertEquals(17, PhysicalDice.stage(onesBonus, MAX_DICE, List.of(6, 6, 8, 8), List.of(1, 1, 7, 8)).resolved().result().total());
     }
 
     @Test
