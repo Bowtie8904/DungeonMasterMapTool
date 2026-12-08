@@ -91,8 +91,6 @@ export class App {
     send: message => this.conn.send(message),
     serverNow: () => this.conn.clock.serverNow(performance.now()),
     layer: this.diceLayer,
-    rolling: this.chat.rolling,
-    hasRoll: throwId => this.chat.hasThrowRoll(throwId),
     tableChanged: enabled => this.settingsPanel.setDiceTable(enabled),
   }, { show3d: settings.show3dDice, quality: settings.diceQuality, sounds: this.diceSounds });
   /** The running Tag Team Rolls, on the map. */

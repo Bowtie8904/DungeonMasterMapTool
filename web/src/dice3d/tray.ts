@@ -1,6 +1,6 @@
 /**
- * The physical dice tray of the player page: wires the socket, the host clock, the physics (`sim.ts`), the 3D view (`view/`)
- * and the chat's "is rolling" lines together.
+ * The physical dice tray of the player page: wires the socket, the host clock, the physics (`sim.ts`) and the 3D view
+ * (`view/`) together.
  *
  * - Off (the DM turned physical dice off for the table): nothing is loaded and nothing runs.
  * - On: the physics loads once and the page reports `diceReady` (again on every reconnect; `ready: false` when loading
@@ -10,8 +10,6 @@
  * - The world is stepped on host ticks while dice are in it: by a 250 ms timer that keeps the physics caught up whatever the
  *   frame rate (a hidden tab, or a visible one the browser throttles, still reports its results on time), and on each
  *   animation frame while the page is visible, which also draws. Nothing runs while the tray is empty.
- * - A throw's "is rolling" line ends with its roll card, shortly after its dice stopped here (a card this page never gets,
- *   such as another player's whisper), or after `LINE_MAX_MS` at the latest.
  * - The one page the host picks (`diceStream`) also streams its world to the DM app (`frame-stream.ts`): it then steps to
  *   every fourth tick and samples the dice there, however many ticks one step catches up. Nothing is sampled otherwise.
  */
@@ -27,9 +25,6 @@ export const MAX_STEPS_PER_CALL = 1200;
 export const STILL_MAX_WAIT_MS = 10000;
 /** How often the timer steps the world (also on a visible page, whose animation frames the browser may throttle). */
 export const HIDDEN_STEP_MS = 250;
-/** How long an "is rolling" line waits for its card after the dice stopped here, and at most in all. */
-export const LINE_AFTER_SETTLE_MS = 3000;
-export const LINE_MAX_MS = 20000;
 /** Throws remembered (to ignore resent throws and tell settled from unsettled ones when their card arrives). */
 const REMEMBERED_THROWS = 64;
 
@@ -40,10 +35,6 @@ export interface TrayHost {
   serverNow(): number;
   /** The element the view's canvas goes into: over the map, below the panels. */
   readonly layer: HTMLElement;
-  /** The chat's "<name> is rolling" lines. */
-  readonly rolling: { start(throwId: string, rollerName: string): void; finish(throwId: string): void; clear(): void };
-  /** Whether the chat already has the roll card of this throw (resent after a reconnect, already finished). */
-  hasRoll(throwId: string): boolean;
   /** The table's physical dice were turned on or off. */
   tableChanged?(enabled: boolean): void;
 }
@@ -104,8 +95,6 @@ export class TrayController {
   private readySent: boolean | null = null;
   private frame: number | null = null;
   private interval: number | null = null;
-  /** The timers that end the "is rolling" lines whose card does not come. */
-  private readonly lineTimers = new Map<string, number>();
   /** `whenStill` callers waiting for the running throws to stop. */
   private stillWaiters: Array<() => void> = [];
   private readonly loadSim: () => Promise<DiceSim>;
@@ -136,7 +125,6 @@ export class TrayController {
    * throws (queued while the fresh sim loads) must all be in it before its first step.
    */
   connected(physicalDice: boolean): void {
-    this.clearLines();
     this.readySent = null;
     // The host picks a streamer among the pages that report ready again; it tells this one if it is picked.
     this.stream = null;
@@ -158,7 +146,6 @@ export class TrayController {
     } else {
       this.shutDown();
       if (this.readySent !== false) this.sendReady(false);
-      this.clearLines();
     }
     this.host.tableChanged?.(enabled);
   }
@@ -171,10 +158,6 @@ export class TrayController {
 
   /** A throw for the shared tray (`diceThrow`). */
   addThrow(t: DiceThrow): void {
-    if (!this.host.hasRoll(t.throwId) && !this.lineTimers.has(t.throwId)) {
-      this.host.rolling.start(t.throwId, t.rollerName);
-      this.endLineAfter(t.throwId, LINE_MAX_MS);
-    }
     if (!this.enabled || this.throws.has(t.throwId)) return;
     this.remember(t.throwId, 'running');
     if (this.sim) {
@@ -186,12 +169,11 @@ export class TrayController {
   }
 
   /**
-   * The roll card of a throw arrived and ends its "is rolling" line. A throw whose dice still roll here (the host rolled it
-   * without them after a timeout) keeps its dice: they stop and fade like any other, because taking them out at this page's
+   * The roll card of a throw arrived. A throw whose dice still roll here (the host rolled it without them after a timeout)
+   * keeps its dice: they stop and fade like any other, because taking them out at this page's
    * own moment would make its world differ from everyone else's. Its result is no longer reported.
    */
   rollArrived(throwId: string): void {
-    this.finishLine(throwId);
     if (this.throws.get(throwId) === 'running') this.remember(throwId, 'removed');
   }
 
@@ -229,8 +211,6 @@ export class TrayController {
   dispose(): void {
     this.stopVisibility();
     this.shutDown();
-    for (const timer of this.lineTimers.values()) this.scheduler.clearTimeout(timer);
-    this.lineTimers.clear();
   }
 
   /** Drops the world (keeping the view) and loads a fresh one. */
@@ -275,7 +255,6 @@ export class TrayController {
   }
 
   private settled(result: ThrowResult): void {
-    if (this.lineTimers.has(result.throwId)) this.endLineAfter(result.throwId, LINE_AFTER_SETTLE_MS);
     if (this.throws.get(result.throwId) === 'removed') return;
     this.remember(result.throwId, 'settled');
     this.host.send({ type: 'diceResult', throwId: result.throwId, values: result.values, settledTick: result.settledTick });
@@ -345,26 +324,6 @@ export class TrayController {
     const waiters = this.stillWaiters;
     this.stillWaiters = [];
     for (const wake of waiters) wake();
-  }
-
-  /** Ends a throw's "is rolling" line after `ms` unless its card ends it first. */
-  private endLineAfter(throwId: string, ms: number): void {
-    const timer = this.lineTimers.get(throwId);
-    if (timer !== undefined) this.scheduler.clearTimeout(timer);
-    this.lineTimers.set(throwId, this.scheduler.setTimeout(() => this.finishLine(throwId), ms));
-  }
-
-  private finishLine(throwId: string): void {
-    const timer = this.lineTimers.get(throwId);
-    if (timer !== undefined) this.scheduler.clearTimeout(timer);
-    this.lineTimers.delete(throwId);
-    this.host.rolling.finish(throwId);
-  }
-
-  private clearLines(): void {
-    for (const timer of this.lineTimers.values()) this.scheduler.clearTimeout(timer);
-    this.lineTimers.clear();
-    this.host.rolling.clear();
   }
 
   private remember(throwId: string, state: ThrowState): void {

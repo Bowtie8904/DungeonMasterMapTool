@@ -87,7 +87,6 @@
     "chat.roll.result": {"kind": "template", "placeholders": []},
     "chat.roll.secretNote": {"kind": "template", "placeholders": []},
     "chat.roll.total": {"kind": "template", "placeholders": []},
-    "chat.rolling": {"kind": "template", "placeholders": ["name"]},
     "chat.rolls.changedDice": {"kind": "template", "placeholders": []},
     "chat.rolls.damage": {"kind": "template", "placeholders": []},
     "chat.rolls.requested": {"kind": "template", "placeholders": []},

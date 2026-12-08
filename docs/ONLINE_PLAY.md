@@ -107,8 +107,8 @@ The DM starts a group action from the DM chat with `/group <trait> <difficulty>`
 ## Physical dice
 
 With **Physical dice** on (the checkbox in the session card of the Online Play tab, on by default), rolls tumble as 3D
-dice over the map for every player, and the roll card appears in chat once the dice have stopped. Until then the chat shows
-"<name> is rolling". The numbers are printed on the dice from the start: the result is the face that ends up on top, and
+dice over the map for every player, and the roll card appears in chat once the dice have stopped (the chat shows nothing
+while they roll). The numbers are printed on the dice from the start: the result is the face that ends up on top, and
 the dice of different players knock into each other.
 
 - **Which rolls:** every roll with d4, d6, d8, d10, d12 or d20 dice (at most 12 at once): player and DM rolls, rolls from

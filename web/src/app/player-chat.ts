@@ -10,7 +10,6 @@ import { sharedText } from '../daggerheart/text-catalog';
 import type { Actor, ChatMessage, GameState, RollMessage } from '../protocol';
 import { INVENTORY_DRAG, postCard, postPartyCard, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from '../shared-cards';
 import type { Store } from '../store';
-import { RollingLines } from './rolling-lines';
 import type { SheetHandle } from './sheet-host';
 
 /** What the player chat needs from the App shell. */
@@ -44,8 +43,6 @@ export interface PlayerChatHost {
  */
 export class PlayerChat {
   readonly panel: ChatPanel;
-  /** "<name> is rolling" lines of the physical throws on the tray, after the last entry. */
-  readonly rolling = new RollingLines(() => this.panel.restoreChatScroll());
   private submitting = false;
   private actionReports?: ChatActionReports;
   private rollActionsPending = false;
@@ -58,7 +55,6 @@ export class PlayerChat {
       fixedRecipients: [{ value: '', label: 'Everyone' }, { value: 'dm', label: 'Gamemaster' }],
       onUnreadChanged: unread => host.setUnread(unread),
     });
-    this.panel.logEl.append(this.rolling.element);
     this.listenForDrops();
   }
 
@@ -83,11 +79,6 @@ export class PlayerChat {
     this.log.push(e);
     if (this.log.length > MAX_CHAT_ENTRIES) this.log.shift();
     this.render();
-  }
-
-  /** Whether the log already has the roll card of a physical throw (a throw the host resent after a reconnect). */
-  hasThrowRoll(throwId: string): boolean {
-    return this.log.some(e => e.kind === 'roll' && e.m.throwId === throwId);
   }
 
   /** Replaces the log with the chat tail of a snapshot. */

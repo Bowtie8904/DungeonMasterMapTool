@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { settle } from '../test-support/fake-dom';
 import { TICK_MS } from './constants';
-import { HIDDEN_STEP_MS, LINE_AFTER_SETTLE_MS, LINE_MAX_MS, MAX_STEPS_PER_CALL, STILL_MAX_WAIT_MS, TrayController, type TrayHost, type TrayScheduler } from './tray';
+import { HIDDEN_STEP_MS, MAX_STEPS_PER_CALL, STILL_MAX_WAIT_MS, TrayController, type TrayHost, type TrayScheduler } from './tray';
 import { STREAM_MAX_FRAMES } from './frame-stream';
 import type { DiceImpact, DiceSim, DiceThrow, DiceView, FrameDie, ThrowResult, TrayFrame } from './types';
 
@@ -87,13 +87,10 @@ function fixture(options: { show3d?: boolean; simFails?: boolean } = {}) {
   const scheduler = fakeScheduler();
   const sent: Array<Record<string, unknown>> = [];
   let now = 1000;
-  const posted = new Set<string>();
   const host = {
     send: (message: Record<string, unknown>) => { sent.push(message); return true; },
     serverNow: () => now,
     layer: { tag: 'layer' } as unknown as HTMLElement,
-    rolling: { start: vi.fn(), finish: vi.fn(), clear: vi.fn() },
-    hasRoll: (throwId: string) => posted.has(throwId),
     tableChanged: vi.fn(),
   } satisfies TrayHost;
   const loadSim = vi.fn(() => {
@@ -104,7 +101,7 @@ function fixture(options: { show3d?: boolean; simFails?: boolean } = {}) {
   const loadView = vi.fn(() => Promise.resolve(view));
   const sounds = { play: vi.fn() };
   const tray = new TrayController(host, { show3d: options.show3d ?? true, quality: 'high', loadSim, loadView, scheduler, sounds });
-  return { tray, sounds, get sim() { return sims.at(-1)!; }, sims, view, scheduler, sent, host, loadSim, loadView, posted, setNow: (ms: number) => { now = ms; } };
+  return { tray, sounds, get sim() { return sims.at(-1)!; }, sims, view, scheduler, sent, host, loadSim, loadView, setNow: (ms: number) => { now = ms; } };
 }
 
 const ready = (sent: Array<Record<string, unknown>>) => sent.filter(m => m.type === 'diceReady').map(m => m.ready);
@@ -221,7 +218,6 @@ describe('TrayController', () => {
     f.tray.rollArrived('stopped');
     f.tray.rollArrived('fallback');
     expect(f.sim.removed).toEqual([]);
-    expect(f.host.rolling.finish.mock.calls).toEqual([['stopped'], ['fallback']]);
     f.sim.settleNext.push({ throwId: 'fallback', values: [5], settledTick: 60 });
     f.scheduler.runFrames();
     expect(f.sent.filter(m => m.type === 'diceResult').map(m => m.throwId)).toEqual(['stopped']);
@@ -250,32 +246,6 @@ describe('TrayController', () => {
     f.scheduler.runTimeouts(STILL_MAX_WAIT_MS);
     await settle();
     expect(late).toBe(true);
-  });
-
-  it('ends an "is rolling" line whose card does not come: soon after the dice stopped, and at the latest after a while', async () => {
-    const f = fixture();
-    f.tray.connected(true);
-    await settle();
-    f.tray.addThrow(aThrow('whisper'));
-    f.tray.addThrow(aThrow('lost'));
-    f.sim.settleNext.push({ throwId: 'whisper', values: [3], settledTick: 30 });
-    f.scheduler.runFrames();
-    f.scheduler.runTimeouts(LINE_AFTER_SETTLE_MS);
-    expect(f.host.rolling.finish.mock.calls).toEqual([['whisper']]);
-    f.scheduler.runTimeouts(LINE_MAX_MS);
-    expect(f.host.rolling.finish.mock.calls).toEqual([['whisper'], ['lost']]);
-  });
-
-  it('shows "is rolling" for live throws only, and clears the lines on reconnect and when the table is turned off', async () => {
-    const f = fixture();
-    f.tray.connected(true);
-    f.posted.add('finished');
-    f.tray.addThrow(aThrow('live'));
-    f.tray.addThrow(aThrow('finished'));
-    expect(f.host.rolling.start.mock.calls).toEqual([['live', 'Kael']]);
-    f.tray.connected(true);
-    f.tray.setTable(false);
-    expect(f.host.rolling.clear).toHaveBeenCalledTimes(3);
   });
 
   it('loads the view only while 3D dice are shown, and disposes it when they are turned off', async () => {
