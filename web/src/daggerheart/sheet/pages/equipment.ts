@@ -19,7 +19,7 @@ import { setSourceState } from '../sheet-actions';
 import { generatedWeaponTraitChoice } from '../../generated-weapon';
 import type { Automation } from '../../../automation/schema';
 import type { SheetCtx } from '../context';
-import { card, weaponBadges } from '../widgets';
+import { card } from '../widgets';
 import { carriedGearRow, gearTable } from '../inventory-rows';
 
 export { featureCell } from '../inventory-rows';
@@ -40,18 +40,6 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
       : sharedText('sheet.equip.attackRoll', { weapon: weapon.name, trait: weapon.trait }), weapon.trait, [...(companion ? ['companion', 'spellcast'] : []), 'attack', `trait:${weapon.trait}`], weapon));
     return attack;
   };
-  const attack = attackButton(w);
-  const dmg = el('button', { class: 'small', type: 'button' }, sharedText('sheet.equip.damage'));
-  setDisabledReason(dmg, companion && !companionAvailable(c) ? sharedText('companion.unavailable') : undefined);
-  dmg.addEventListener('click', () => ctx.rolls.weaponDamage(w));
-  const profiles = weaponProfiles(w).map(profile => {
-    const alternate = weaponWithProfile(w, profile.label);
-    const damage = el('button', { class: 'small', type: 'button' }, sharedText('sheet.equip.damage'));
-    damage.addEventListener('click', () => ctx.rolls.weaponDamage(alternate));
-    return el('div', { class: 'weapon-profile' },
-      el('span', { class: 'muted' }, sharedText(alternate.damageType === 'magic' ? 'sheet.equip.profileMagic' : 'sheet.equip.profilePhysical', { profile: profile.label, trait: alternate.trait, range: alternate.range, damage: alternate.damage })),
-      el('div', { class: 'inventory-controls' }, attackButton(alternate), damage));
-  });
   const actions = actionRow(ctx, `weapon:${w.name}`, w.automation, w.feature?.name ?? w.name);
   // The host's Unloaded effect of a reloading weapon (an automation effect instance): its Reload action sits beside the attack.
   const unloaded = c.effects.find(e => e.unloadedWeapon === w.name && actorAutomationAvailable(e.sourceActorId));
@@ -67,13 +55,7 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
       }, async (error: Error) => { await noticeDialog(error.message, `${w.name} trait`); ctx.render(); });
     } }) : undefined;
   if (traitChoice) traitChoice.disabled = opts.readOnly?.() === true;
-  if (quick) return quickEntry(ctx, 'weapon', w, weaponBadges(w),
-    [...(w.feature ? [el('b', {}, w.feature.name), rich(w.feature.text)] : []),
-      ...(w.attachments ?? []).map(attachment => el('p', {}, sharedText('sheet.equip.attached', { item: attachment.item.name })))],
-    [...(traitChoice ? [choiceField(sharedText('sheet.equip.attackTrait'), traitChoice)] : []),
-      el('div', { class: 'inventory-controls' }, attack, dmg, ...(reload ? [reload] : []), ...(actions ? [actions] : [])), ...profiles]);
-
-  // The equipped card: one roll row per attack mode (the weapon itself, then each alternate profile), each with a joined
+  // The weapon's rolls (equipped card and Quick Access): one roll row per attack mode (the weapon itself, then each alternate profile), each with a joined
   // Attack | Damage pair; a blocking state strip (Unloaded) above the rows; the feature, its actions and attachments below.
   const damageButton = (weapon: Weapon) => {
     // The dice as rolled: one die per point of Proficiency unless the weapon's dice count is fixed (the roll's own formula).
@@ -103,6 +85,12 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
     : [];
   const meta = el('div', { class: 'gear-meta' }, el('span', {}, w.slot),
     el('span', {}, sharedText(w.hands === 2 ? 'sheet.equip.twoHanded' : 'sheet.equip.oneHanded')), el('span', {}, sharedText('sheet.equip.tier', { tier: w.tier })));
+  // The Quick Access entry: the same meta line, state strip and roll rows; the feature text folds into the expandable description.
+  if (quick) return quickEntry(ctx, 'weapon', w, meta,
+    [...(w.feature ? [el('b', {}, w.feature.name), rich(w.feature.text)] : []),
+      ...(w.attachments ?? []).map(attachment => el('p', {}, sharedText('sheet.equip.attached', { item: attachment.item.name })))],
+    [...(traitChoice ? [choiceField(sharedText('sheet.equip.attackTrait'), traitChoice)] : []),
+      ...state, rolls, ...(actions ? [el('div', { class: 'inventory-controls' }, actions)] : [])]);
   const body = gearBody(ctx, w, w.feature, actions, traitChoice ? [choiceField(sharedText('sheet.equip.attackTrait'), traitChoice)] : []);
   const head = el('div', { class: 'top gear-head' }, el('div', { class: 'gear-title' }, el('span', { class: 'nm' }, w.name), meta));
   const node = share(ctx, el('div', { class: 'slot equipped' }, head,
