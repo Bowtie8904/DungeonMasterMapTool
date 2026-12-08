@@ -104,6 +104,31 @@ The DM starts a group action from the DM chat with `/group <trait> <difficulty>`
 - The panel shows the leader and each support roll (its trait and total) with its Success or Failure (or **Waiting for the GM**), and the current bonus. The DM's panel on the map also shows the hidden Difficulty. Its ✓ and ✗ buttons set a result, **Use Difficulty** goes back to the host's judgement, and **End group action** ends it without a lead roll.
 - Group actions end at the end of the scene and on New Session.
 
+## Physical dice
+
+With **Physical dice** on (the checkbox in the session card of the Online Play tab, on by default), rolls tumble as 3D
+dice over the map for every player, and the roll card appears in chat once the dice have stopped. Until then the chat shows
+"<name> is rolling". The numbers are printed on the dice from the start: the result is the face that ends up on top, and
+the dice of different players knock into each other.
+
+- **Which rolls:** player rolls (sheet rolls, `/roll`, card buttons that roll) and the DM's rolls, when every die is a d4,
+  d6, d8, d10, d12 or d20 and there are at most 12 of them. Other rolls, rerolls and added dice on a posted card, death
+  moves, rest rolls and automation rolls are rolled at once as before.
+- **Secret and whispered rolls:** players see the DM's secret dice tumble with `?` faces; dice of a whisper show `?` to
+  everyone outside it.
+- **Each player's settings** (Settings > Dice): **Show 3D dice** (off: nothing is drawn and no 3D graphics are loaded; the
+  dice still roll in the background, so results stay the same for everyone), **Quality** (Low: no shadows, plainer
+  edges), and **My dice**: a design for the Hope die, the Fear die and all other dice (presets, body and number colours,
+  Matte, Glossy, Metal or Glass). Everyone sees a player's dice in that player's design.
+- **How the dice stay the same everywhere:** the host gives each throw a start time slightly ahead (enough for the slowest
+  player's connection) and each die's start position, rotation and speed. Every browser runs the same deterministic physics
+  (Rapier's deterministic build) on fixed steps of host time, fitting in a throw that arrived late by rewinding. The
+  roller's browser reports the faces and the host posts the roll with exactly those faces. If the roller leaves, another
+  player's report counts; if no report arrives within 15 seconds, the host rolls the dice itself.
+- **Code:** host `DiceThrowService`, `PhysicalDice` and `dmmt.online.dice` (`ThrowBook`, `DiceTable`); browser
+  `web/src/dice3d/` (`sim*.ts` physics, `view/` three.js drawing and the design editor, `tray.ts` wiring, `geometry.ts`
+  dice shapes and numbering, `constants.ts` shared with `DiceTable`).
+
 ## Character automation and older data
 
 Character sheets, the Compendium and the DM tools run all class, feature, card, item and effect automation from the catalog files in `dmmap-daggerheart` (automation v2: rules with triggers and steps). The format is described in [Daggerheart data](DAGGERHEART_DATA.md#automation-rules); the full reference is the [automation v2 schema](AUTOMATION_V2_SCHEMA.md).
