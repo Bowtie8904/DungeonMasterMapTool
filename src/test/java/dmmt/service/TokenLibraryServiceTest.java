@@ -48,7 +48,7 @@ class TokenLibraryServiceTest
         assertEquals(0, service.revision());
         service.load();
         assertEquals(0, service.revision());
-        service.createFolder("", "Party");
+        service.createFolder(TokenLibraryService.Section.IMAGES, "", "Party");
         assertEquals(1, service.revision());
         service.put(DmProject.TokenDefinition.builder().id("hero").name("Hero").build(), "Party");
         assertEquals(2, service.revision());
@@ -60,7 +60,7 @@ class TokenLibraryServiceTest
         assertEquals(4, service.revision());
         assertThrows(java.io.IOException.class, () -> service.move("missing", ""));
         assertEquals(4, service.revision());
-        service.deleteFolder("Party");
+        service.deleteFolder(TokenLibraryService.Section.IMAGES, "Party");
         assertEquals(5, service.revision());
     }
 
@@ -131,11 +131,94 @@ class TokenLibraryServiceTest
     }
 
     @Test
+    void imagesAndAdversariesHaveIndependentFolderTrees() throws Exception
+    {
+        var images = TokenLibraryService.Section.IMAGES;
+        var adversaries = TokenLibraryService.Section.ADVERSARIES;
+        TokenLibraryService service = new TokenLibraryService(temp);
+        service.createFolder(images, "", "Party");
+        service.createFolder(adversaries, "", "Party");
+        service.createFolder(adversaries, "", "Forest");
+        service.put(DmProject.TokenDefinition.builder().id("hero").name("Hero").build(), "Party");
+        service.put(adversary("goblin"), "Party");
+        assertThrows(java.io.IOException.class, () -> service.put(adversary("wolf"), "Missing"));
+        assertThrows(java.io.IOException.class,
+                () -> service.put(DmProject.TokenDefinition.builder().id("ranger").name("Ranger").build(), "Forest"),
+                "An image token cannot use an Adversaries folder");
+        assertThrows(java.io.IOException.class, () -> service.move("hero", "Forest"));
+
+        service.moveFolder(images, "Party", "", "Heroes");
+        var library = service.load();
+        assertEquals(List.of("Heroes"), library.getFolders());
+        assertEquals(List.of("Party", "Forest"), library.getAdversaryFolders());
+        assertEquals("Heroes", folderOf(library, "hero"));
+        assertEquals("Party", folderOf(library, "goblin"), "Renaming an Images folder leaves adversaries alone");
+
+        service.deleteFolder(adversaries, "Party");
+        library = service.load();
+        assertEquals(List.of("Heroes"), library.getFolders());
+        assertEquals(List.of("Forest"), library.getAdversaryFolders());
+        assertEquals(List.of("hero"), library.getEntries().stream().map(e -> e.getToken().getId()).toList(),
+                "Deleting an Adversaries folder keeps the image token in the same-named Images folder");
+    }
+
+    @Test
+    void sharedFoldersOfAnOlderLibrarySplitByTheTokensTheyHoldWithoutLosingAny() throws Exception
+    {
+        TokenLibraryService writer = new TokenLibraryService(temp);
+        for (String folder : List.of("Heroes", "Heroes/Empty", "Monsters", "Monsters/Caves", "Mixed", "Mixed/Bosses",
+                "Unused", "Unused/Deeper"))
+            writer.createFolder(TokenLibraryService.Section.IMAGES, folder.contains("/") ? folder.substring(0, folder.indexOf('/')) : "",
+                    folder.substring(folder.indexOf('/') + 1));
+        writer.put(DmProject.TokenDefinition.builder().id("hero").name("Hero").build(), "Heroes");
+        writer.put(DmProject.TokenDefinition.builder().id("guard").name("Guard").build(), "Mixed");
+        var stored = (com.fasterxml.jackson.databind.node.ObjectNode)JsonMappers.create().readTree(temp.resolve("tokens.json").toFile());
+        // Adversaries in shared folders, as an older library stored them, with no Adversaries tree of their own.
+        var entries = (com.fasterxml.jackson.databind.node.ArrayNode)stored.get("entries");
+        for (var adversary : List.of(List.of("bat", "Monsters/Caves"), List.of("boss", "Mixed/Bosses")))
+        {
+            var entry = JsonMappers.create().createObjectNode();
+            entry.set("token", JsonMappers.create().valueToTree(adversary(adversary.get(0))));
+            entry.put("folder", adversary.get(1));
+            entries.add(entry);
+        }
+        stored.remove("adversaryFolders");
+        JsonMappers.create().writeValue(temp.resolve("tokens.json").toFile(), stored);
+        String before = Files.readString(temp.resolve("tokens.json"));
+
+        TokenLibraryService service = new TokenLibraryService(temp);
+        var library = service.load();
+        assertEquals(List.of("Heroes", "Heroes/Empty", "Mixed", "Unused", "Unused/Deeper"), library.getFolders(),
+                "Empty folders follow their nearest ancestor with tokens; folders with no tokens at all go to both tabs");
+        assertEquals(List.of("Monsters", "Monsters/Caves", "Mixed", "Mixed/Bosses", "Unused", "Unused/Deeper"),
+                library.getAdversaryFolders());
+        assertEquals(before, Files.readString(temp.resolve("tokens.json")), "Loading alone never rewrites the library");
+        assertEquals(0, service.revision());
+
+        service.createFolder(TokenLibraryService.Section.ADVERSARIES, "", "Forest");
+        var saved = JsonMappers.create().readTree(temp.resolve("tokens.json").toFile());
+        assertEquals(7, saved.path("adversaryFolders").size(), "The first change stores both trees");
+        assertEquals(5, saved.path("folders").size());
+        assertEquals(library.getFolders(), service.load().getFolders(), "A stored split is not split again");
+    }
+
+    private static String folderOf(TokenLibraryService.Library library, String id)
+    {
+        return library.getEntries().stream().filter(e -> e.getToken().getId().equals(id)).findFirst().orElseThrow().getFolder();
+    }
+
+    private static DmProject.TokenDefinition adversary(String id)
+    {
+        return DmProject.TokenDefinition.builder().id(id).name(id)
+                .adversary(DaggerheartAdversary.builder().name(id).difficulty(10).maxHp(3).maxStress(1).build()).build();
+    }
+
+    @Test
     void nestedFoldersSearchMoveDuplicateAndDeletionPreservePlacedTokens() throws Exception
     {
         TokenLibraryService service = new TokenLibraryService(temp);
-        String party = service.createFolder("", "Party");
-        String heroes = service.createFolder(party, "Heroes");
+        String party = service.createFolder(TokenLibraryService.Section.IMAGES, "", "Party");
+        String heroes = service.createFolder(TokenLibraryService.Section.IMAGES, party, "Heroes");
         var token = definition();
         service.put(token, heroes);
         assertTrue(TokenLibraryService.matches("Ranger", heroes, "party ranger"));
@@ -145,11 +228,11 @@ class TokenLibraryServiceTest
         assertEquals("Ranger (Copy)", copy.getName());
         service.put(copy, party);
         service.move(copy.getId(), heroes);
-        service.moveFolder(party, "", "Characters");
+        service.moveFolder(TokenLibraryService.Section.IMAGES, party, "", "Characters");
         assertTrue(service.load().getEntries().stream().allMatch(e -> e.getFolder().equals("Characters/Heroes")));
-        assertThrows(java.io.IOException.class, () -> service.moveFolder("Characters", "Characters/Heroes", "Bad"));
+        assertThrows(java.io.IOException.class, () -> service.moveFolder(TokenLibraryService.Section.IMAGES, "Characters", "Characters/Heroes", "Bad"));
         DmProject map = map(token);
-        service.deleteFolder("Characters");
+        service.deleteFolder(TokenLibraryService.Section.IMAGES, "Characters");
         assertTrue(service.load().getEntries().isEmpty());
         try (var images = Files.list(temp.resolve("images")))
         {
@@ -367,7 +450,7 @@ class TokenLibraryServiceTest
         var legacy = JsonMappers.create().readTree(temp.resolve("tokens.json").toFile());
         ((com.fasterxml.jackson.databind.node.ObjectNode)legacy.path("entries").get(0)).put("deleted", true);
         JsonMappers.create().writeValue(temp.resolve("tokens.json").toFile(), legacy);
-        library.createFolder("", "Cleanup");
+        library.createFolder(TokenLibraryService.Section.IMAGES, "", "Cleanup");
         assertTrue(library.load().getEntries().isEmpty(), "Next library save purges old tombstones");
         try (var images = Files.list(temp.resolve("images")))
         {
@@ -405,9 +488,9 @@ class TokenLibraryServiceTest
         token.setName(" ");
         assertThrows(java.io.IOException.class, () -> service.put(token, ""));
         assertTrue(service.load().getEntries().isEmpty());
-        assertThrows(java.io.IOException.class, () -> service.createFolder("", "../bad"));
-        service.createFolder("", "Party");
-        assertThrows(java.io.IOException.class, () -> service.createFolder("", "party"));
+        assertThrows(java.io.IOException.class, () -> service.createFolder(TokenLibraryService.Section.IMAGES, "", "../bad"));
+        service.createFolder(TokenLibraryService.Section.IMAGES, "", "Party");
+        assertThrows(java.io.IOException.class, () -> service.createFolder(TokenLibraryService.Section.IMAGES, "", "party"));
         token.setName("Valid");
         token.setColor("invalid");
         assertThrows(java.io.IOException.class, () -> service.put(token, ""));

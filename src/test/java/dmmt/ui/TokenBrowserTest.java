@@ -103,9 +103,9 @@ class TokenBrowserTest
     {
         Fx.run(() -> {
             TokenLibraryService library = new TokenLibraryService(temp);
-            library.createFolder("", "Party");
-            library.createFolder("Party", "Heroes");
-            library.createFolder("", "Monsters");
+            library.createFolder(TokenLibraryService.Section.IMAGES, "", "Party");
+            library.createFolder(TokenLibraryService.Section.IMAGES, "Party", "Heroes");
+            library.createFolder(TokenLibraryService.Section.IMAGES, "", "Monsters");
             library.put(TokenDefinition.builder().id("hero").name("Ranger").build(), "Party/Heroes");
             library.put(TokenDefinition.builder().id("orc").name("Orc").build(), "Monsters");
             TokenBrowser browser = new TokenBrowser(library, token -> {
@@ -145,8 +145,11 @@ class TokenBrowserTest
             try
             {
                 var service = new TokenLibraryService(temp);
-                service.createFolder("", "Monsters");
-                service.createFolder("Monsters", "Caves");
+                service.createFolder(TokenLibraryService.Section.IMAGES, "", "Monsters");
+                service.createFolder(TokenLibraryService.Section.IMAGES, "Monsters", "Caves");
+                service.createFolder(TokenLibraryService.Section.IMAGES, "", "Portraits");
+                service.createFolder(TokenLibraryService.Section.ADVERSARIES, "", "Monsters");
+                service.createFolder(TokenLibraryService.Section.ADVERSARIES, "Monsters", "Caves");
                 service.put(TokenDefinition.builder().id("image").name("Cave image").build(), "Monsters/Caves");
                 AtomicReference<TokenDefinition> changed = new AtomicReference<>();
                 var browser = new TokenBrowser(service, changed::set);
@@ -157,7 +160,9 @@ class TokenBrowserTest
                 var visibility = new ControlVisibility();
                 browser.controls().forEach(visibility::register);
                 var api = new DmControlApi(visibility);
+                assertEquals(2, tree.getRoot().getChildren().size());
                 api.execute("tokens.adversaries", Map.of());
+                assertEquals(1, tree.getRoot().getChildren().size(), "Images folders are not Adversaries folders");
                 tree.getRoot().getChildren().getFirst().setExpanded(true);
                 tree.getSelectionModel().select(2);
                 var content = new javafx.scene.input.ClipboardContent();

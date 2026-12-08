@@ -1,5 +1,6 @@
 package dmmt.service;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.log.Log;
@@ -15,6 +16,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -27,19 +29,44 @@ public final class TokenLibraryService
     private static final Log LOG = Log.of(TokenLibraryService.class);
     private static final ObjectMapper COPY_MAPPER = JsonMappers.create();
 
+    /** The browser tabs. Each has its own folder tree; an entry belongs to the tab of its token's kind. */
+    public enum Section
+    {
+        IMAGES, ADVERSARIES;
+
+        public static Section of(TokenDefinition token)
+        {
+            return token.getAdversary() == null ? IMAGES : ADVERSARIES;
+        }
+    }
+
     @Data
     public static class Entry
     {
         private TokenDefinition token;
         private String folder = "";
         private boolean deleted;
+
+        @JsonIgnore
+        public Section section()
+        {
+            return Section.of(token);
+        }
     }
 
     @Data
     public static class Library
     {
+        /** Folder tree of the Images tab. */
         private List<String> folders = new ArrayList<>();
+        /** Folder tree of the Adversaries tab; absent in libraries saved before the tabs had separate trees. */
+        private List<String> adversaryFolders = new ArrayList<>();
         private List<Entry> entries = new ArrayList<>();
+
+        public List<String> folders(Section section)
+        {
+            return section == Section.ADVERSARIES ? adversaryFolders : folders;
+        }
     }
 
     private final Path file;
@@ -64,11 +91,55 @@ public final class TokenLibraryService
 
     public synchronized Library load() throws IOException
     {
-        Library library = Files.exists(file) ? mapper.readValue(file.toFile(), Library.class) : new Library();
+        Library library = new Library();
+        if (Files.exists(file))
+        {
+            var json = mapper.readTree(file.toFile());
+            library = mapper.treeToValue(json, Library.class);
+            if (!json.has("adversaryFolders"))
+                splitSharedFolders(library);
+        }
         for (Entry entry : library.entries)
             TokenAssets.read(entry.token, file.getParent());
-        LOG.debug("Loaded token library {} ({} token(s), {} folder(s))", file, library.entries.size(), library.folders.size());
+        LOG.debug("Loaded token library {} ({} token(s), {} image folder(s), {} adversary folder(s))", file,
+                library.entries.size(), library.folders.size(), library.adversaryFolders.size());
         return library;
+    }
+
+    /**
+     * Libraries saved before Images and Adversaries had separate folder trees kept one shared list. Each folder goes to
+     * the tab(s) whose tokens it or its subfolders hold. A folder without tokens follows its nearest ancestor that has
+     * some, and goes to both tabs when no ancestor has any, so no folder the DM made is lost. Nothing is written until
+     * the next library change, which then saves both trees.
+     */
+    static void splitSharedFolders(Library library)
+    {
+        var images = new LinkedHashSet<String>();
+        var adversaries = new LinkedHashSet<String>();
+        for (String folder : library.folders)
+        {
+            boolean image = false;
+            boolean adversary = false;
+            for (String scope = folder; !scope.isEmpty() && !image && !adversary; scope = parentOf(scope))
+            {
+                String path = scope;
+                image = library.entries.stream().anyMatch(e -> e.section() == Section.IMAGES && within(e.folder, path));
+                adversary = library.entries.stream().anyMatch(e -> e.section() == Section.ADVERSARIES && within(e.folder, path));
+            }
+            if (image || !adversary)
+                images.add(folder);
+            if (adversary || !image)
+                adversaries.add(folder);
+        }
+        library.folders = new ArrayList<>(images);
+        library.adversaryFolders = new ArrayList<>(adversaries);
+        LOG.info("Split the shared token folders: {} for Images, {} for Adversaries", images.size(), adversaries.size());
+    }
+
+    private static String parentOf(String folder)
+    {
+        int slash = folder.lastIndexOf('/');
+        return slash < 0 ? "" : folder.substring(0, slash);
     }
 
     private void save(Library library) throws IOException
@@ -120,7 +191,7 @@ public final class TokenLibraryService
     {
         validate(token);
         Library library = load();
-        requireFolder(library, folder);
+        requireFolder(library, Section.of(token), folder);
         Entry entry = library.entries.stream().filter(e -> e.token.getId().equals(token.getId())).findFirst().orElse(null);
         if (entry == null)
         {
@@ -146,32 +217,34 @@ public final class TokenLibraryService
     public synchronized void move(String id, String folder) throws IOException
     {
         Library library = load();
-        requireFolder(library, folder);
-        find(library, id).setFolder(folder);
+        Entry entry = find(library, id);
+        requireFolder(library, entry.section(), folder);
+        entry.setFolder(folder);
         save(library);
         LOG.info("Moved token {} to library folder \"{}\"", id, folder);
     }
 
-    public synchronized String createFolder(String parent, String name) throws IOException
+    public synchronized String createFolder(Section section, String parent, String name) throws IOException
     {
         Library library = load();
-        requireFolder(library, parent);
+        requireFolder(library, section, parent);
         String folder = parent.isEmpty() ? validName(name) : parent + "/" + validName(name);
-        if (library.folders.stream().anyMatch(f -> f.equalsIgnoreCase(folder)))
+        List<String> folders = library.folders(section);
+        if (folders.stream().anyMatch(f -> f.equalsIgnoreCase(folder)))
         {
             throw new IOException("A folder with that name already exists.");
         }
-        library.folders.add(folder);
+        folders.add(folder);
         save(library);
-        LOG.info("Created token folder \"{}\"", folder);
+        LOG.info("Created {} token folder \"{}\"", section, folder);
         return folder;
     }
 
-    public synchronized void moveFolder(String folder, String parent, String name) throws IOException
+    public synchronized void moveFolder(Section section, String folder, String parent, String name) throws IOException
     {
         Library library = load();
-        requireFolder(library, folder);
-        requireFolder(library, parent);
+        requireFolder(library, section, folder);
+        requireFolder(library, section, parent);
         if (folder.isEmpty() || within(parent, folder))
         {
             throw new IOException("Cannot move a folder into itself or a subfolder.");
@@ -181,29 +254,30 @@ public final class TokenLibraryService
         {
             return;
         }
-        if (library.folders.stream().anyMatch(f -> f.equalsIgnoreCase(target) && !f.equals(folder)))
+        List<String> folders = library.folders(section);
+        if (folders.stream().anyMatch(f -> f.equalsIgnoreCase(target) && !f.equals(folder)))
         {
             throw new IOException("A folder with that name already exists.");
         }
-        library.folders.replaceAll(f -> within(f, folder) ? target + f.substring(folder.length()) : f);
+        folders.replaceAll(f -> within(f, folder) ? target + f.substring(folder.length()) : f);
         library.entries.forEach(e -> {
-            if (within(e.folder, folder))
+            if (e.section() == section && within(e.folder, folder))
                 e.folder = target + e.folder.substring(folder.length());
         });
         save(library);
-        LOG.info("Moved token folder \"{}\" to \"{}\"", folder, target);
+        LOG.info("Moved {} token folder \"{}\" to \"{}\"", section, folder, target);
     }
 
-    public synchronized void deleteFolder(String folder) throws IOException
+    public synchronized void deleteFolder(Section section, String folder) throws IOException
     {
         if (folder.isEmpty())
             throw new IOException("Cannot delete the library root.");
         Library library = load();
-        requireFolder(library, folder);
-        library.folders.removeIf(f -> within(f, folder));
-        library.entries.removeIf(e -> within(e.folder, folder));
+        requireFolder(library, section, folder);
+        library.folders(section).removeIf(f -> within(f, folder));
+        library.entries.removeIf(e -> e.section() == section && within(e.folder, folder));
         save(library);
-        LOG.info("Deleted token folder \"{}\"", folder);
+        LOG.info("Deleted {} token folder \"{}\"", section, folder);
     }
 
     public void resolve(DmProject project) throws IOException
@@ -307,9 +381,9 @@ public final class TokenLibraryService
         return name.trim();
     }
 
-    private static void requireFolder(Library library, String folder) throws IOException
+    private static void requireFolder(Library library, Section section, String folder) throws IOException
     {
-        if (folder == null || (!folder.isEmpty() && !library.folders.contains(folder)))
+        if (folder == null || (!folder.isEmpty() && !library.folders(section).contains(folder)))
         {
             throw new IOException("The token folder no longer exists.");
         }

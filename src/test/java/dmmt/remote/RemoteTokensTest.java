@@ -133,6 +133,47 @@ class RemoteTokensTest
     }
 
     @Test
+    void folderCommandsNameTheirTabAndSnapshotsCarryBothFolderTrees() throws Exception
+    {
+        try (Harness h = new Harness())
+        {
+            var adversaries = TokenLibraryService.Section.ADVERSARIES;
+            h.change(new RemoteTokens.Request(h.state().revision(), RemoteTokens.Operation.CREATE_FOLDER,
+                    null, null, null, "", "Forest", adversaries));
+            h.change(new RemoteTokens.Request(h.state().revision(), RemoteTokens.Operation.CREATE_FOLDER,
+                    null, null, null, "", "Party"));
+            var adversary = new dmmt.service.DaggerheartAdversaryClipboard().parse("""
+                    {"format":"daggerheart-companion/adversary","version":1,"system":"daggerheart",
+                     "adversary":{"name":"Wolf","tier":1,"difficulty":11,"maxHp":4,"maxStress":2,"features":[]}}
+                    """).tokenDefinition();
+            var uploaded = h.await(RemoteTokens.upload(adversary, h.connection));
+            var state = h.change(new RemoteTokens.Request(h.state().revision(), RemoteTokens.Operation.PUT,
+                    uploaded, null, "Forest", null, null));
+            assertEquals(List.of("Party"), state.folders());
+            assertEquals(List.of("Forest"), state.adversaryFolders());
+            assertThrows(ExecutionException.class, () -> h.change(new RemoteTokens.Request(h.state().revision(),
+                    RemoteTokens.Operation.PUT, plain("hero", "Hero"), null, "Forest", null, null)),
+                    "An image token cannot use an Adversaries folder");
+            h.change(new RemoteTokens.Request(h.state().revision(), RemoteTokens.Operation.MOVE_FOLDER,
+                    null, null, "Forest", "", "Woods", adversaries));
+            var prepared = h.await(RemoteTokens.download(h.state(), h.connection, h.worker, h.owner::add));
+            assertEquals(List.of("Party"), prepared.library().getFolders());
+            assertEquals(List.of("Woods"), prepared.library().getAdversaryFolders());
+            assertEquals("Woods", prepared.library().getEntries().getFirst().getFolder());
+
+            assertThrows(IllegalArgumentException.class, () -> new RemoteTokens.Request(0,
+                    RemoteTokens.Operation.MOVE, null, "hero", "", null, null, adversaries),
+                    "Token operations take their tree from the token");
+            var unnamed = (com.fasterxml.jackson.databind.node.ObjectNode)RemoteTokens.json(new RemoteTokens.Request(0,
+                    RemoteTokens.Operation.CREATE_FOLDER, null, null, null, "", "Cave"));
+            unnamed.remove("section");
+            assertThrows(ExecutionException.class, () -> h.await(h.host.execute("change", unnamed)));
+            assertThrows(IllegalArgumentException.class, () -> new RemoteTokens.State(0, List.of(), List.of("Woods"),
+                    List.of(new RemoteTokens.Entry("Woods", plain("hero", "Hero")))));
+        }
+    }
+
+    @Test
     void localHostChangesInvalidateBothAlreadyStaleAndInFlightClientCommands() throws Exception
     {
         var service = new TokenLibraryService(directory.resolve("host-library"));
@@ -146,7 +187,7 @@ class RemoteTokensTest
                 RemoteTokens.Operation.PUT, token, null, "", null, null)));
         assertFalse(pending.isDone());
         service.put(token.materialize(null, null), "");
-        service.createFolder("", "Host change");
+        service.createFolder(TokenLibraryService.Section.IMAGES, "", "Host change");
         Thread worker = new Thread(preparation.remove(), "token-test-preparation");
         worker.start();
         worker.join(5000);
