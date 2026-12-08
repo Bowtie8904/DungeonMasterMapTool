@@ -4,6 +4,10 @@
 canvas.map { width: 100%; height: 100%; display: block; min-width: 0; }
 /* The map fills the screen and takes focus on every click, so the base focus ring would frame the whole window. */
 canvas.map:focus-visible { outline: none; }
+/* The physical dice tray (dice3d/tray.ts): the view's transparent canvas over the map, below every panel; it ignores the pointer. */
+.dice-tray-layer { position: absolute; top: 0; bottom: 0; left: 0; right: 70px; z-index: 0; pointer-events: none; overflow: hidden; }
+.dice-tray-layer > * { pointer-events: none; }
+.stage.sidebar-open .dice-tray-layer { right: calc(70px + min(320px, calc(100vw - 150px))); }
 .left-tools { position: absolute; top: 20px; left: 20px; width: 58px; }
 .tool-rail, .section-rail { display: flex; flex-direction: column; gap: 7px; padding: 8px; background: var(--tool-rail-bg); border: 1px solid var(--border); }
 .tool-rail { border-radius: 9px; }

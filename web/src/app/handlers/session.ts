@@ -23,6 +23,8 @@ export interface SessionHandlersHost {
   readonly overlays: { renderRoster(msg: MessageOf<'roster'>): void };
   readonly settingsPanel: { setAudioAvailable(available: boolean): void };
   readonly audio: { apply(msg: AudioMessage): Promise<void> };
+  /** The physical dice tray: on or off for the table, and this page's readiness for the (new) connection. */
+  readonly tray: { connected(physicalDice: boolean): void };
   toast(text: string): void;
   setPaused(paused: boolean): void;
   /** Stops the page and shows why. */
@@ -50,6 +52,7 @@ export function sessionHandlers(app: SessionHandlersHost) {
       app.view.campaignId = campaignId;
       app.tools.enable();
       app.setPaused(msg.paused);
+      app.tray.connected(msg.physicalDice === true);
     },
     roster: msg => {
       app.connectedPlayers = new Set(msg.players.filter(p => p.connections > 0).map(p => p.playerId));
