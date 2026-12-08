@@ -45,7 +45,6 @@ export class DiceSettings {
   private readonly controls = el('div', { class: 'settings-pane-body dice-settings hidden' });
   private readonly show3d = el('input', { type: 'checkbox', checked: settings.show3dDice });
   private readonly above = el('input', { type: 'checkbox', checked: settings.diceAboveWindows });
-  private readonly volume = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(settings.diceVolume), title: 'Dice volume' });
   private readonly qualityButtons: Array<[DiceQuality, HTMLButtonElement]>;
   private readonly editorSlot = el('div', { class: 'dice-design-editor' });
   private tableEnabled = false;
@@ -56,8 +55,6 @@ export class DiceSettings {
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly host: DiceSettingsHost, private readonly deps: DiceSettingsDeps = defaultDeps) {
-    this.volume.setAttribute('aria-label', 'Dice volume');
-    this.volume.addEventListener('input', () => { settings.diceVolume = Number(this.volume.value); });
     this.show3d.addEventListener('change', () => {
       settings.show3dDice = this.show3d.checked;
       this.host.tray.setShow3d(this.show3d.checked);
@@ -85,8 +82,6 @@ export class DiceSettings {
       el('div', { class: 'setting-select' }, el('span', {}, 'Quality'), quality),
       el('label', { class: 'setting-check', title: 'Roll the dice over character sheets, notes and handouts instead of below them.' }, this.above, ' Roll dice over windows'),
       el('p', { class: 'tool-hint' }, 'Off: nothing is drawn and no 3D graphics are loaded. The dice still roll in the background, so results stay the same for everyone and cards appear when the dice stop.'),
-      el('label', { class: 'vol' }, 'Dice volume', this.volume),
-      el('p', { class: 'tool-hint' }, 'The sound of the dice hitting the table and each other, also with 3D dice off. It is independent of the music and ambience the DM plays; turning sound off under Audio mutes it too.'),
       el('p', { class: 'settings-subhead' }, 'My dice'),
       this.editorSlot);
     this.element = el('div', { class: 'settings-pane-body' }, this.offLine, this.controls);
