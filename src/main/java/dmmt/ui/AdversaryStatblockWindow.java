@@ -41,8 +41,15 @@ public final class AdversaryStatblockWindow {
 
     @FunctionalInterface
     public interface RollHandler {
-        /** Attack rolls ask for advantage and an Experience; all other rolls are made directly. */
-        void roll(String label, String expression, boolean attack, List<String> experiences);
+        /**
+         * Attack rolls ask for advantage and an Experience; all other rolls are made directly. A damage roll names the attack
+         * or feature it belongs to ({@code damage}; null for other rolls), so chat shows it as that adversary's damage.
+         */
+        void roll(String label, String expression, boolean attack, List<String> experiences, DamageSource damage);
+    }
+
+    /** The attack or feature a damage roll belongs to: its name and the statblock text shown with the roll. */
+    public record DamageSource(String name, String text) {
     }
 
     @FunctionalInterface
@@ -65,6 +72,7 @@ public final class AdversaryStatblockWindow {
                     + "make an attack|"
                     + "(?:Strength|Agility|Finesse|Instinct|Presence|Knowledge)\\s+Reaction\\s+Roll)");
     private static final Pattern MARKDOWN_LINK = Pattern.compile("\\[([^\\]]+)]\\(([^)\\s]+)\\)");
+    private static final Pattern DAMAGE_AFTER = Pattern.compile("(?i)\\s+damage\\b");
     private static final Pattern REACTION = Pattern.compile(
             "(?i)(Strength|Agility|Finesse|Instinct|Presence|Knowledge)\\s+Reaction\\s+Roll");
 
@@ -166,10 +174,11 @@ public final class AdversaryStatblockWindow {
         attackCard.getChildren().add(wrapped(attackName + attackRange, "adversary-feature-name"));
         FlowPane attackRolls = new FlowPane(8, 6);
         attackRolls.getChildren().add(rollButton("Attack " + modifier(adversary.getAttackModifier()),
-                "1d20" + signed(adversary.getAttackModifier()), adversary, true));
+                "1d20" + signed(adversary.getAttackModifier()), adversary, true, null));
         if (has(adversary.getDefaultAttackDamage())) {
             attackRolls.getChildren().add(rollButton(adversary.getDefaultAttackDamage(),
-                    diceExpression(adversary.getDefaultAttackDamage()), adversary, false));
+                    diceExpression(adversary.getDefaultAttackDamage()), adversary, false,
+                    new DamageSource(attackName, attackName + attackRange + ": " + adversary.getDefaultAttackDamage())));
         }
         attackCard.getChildren().add(attackRolls);
         content.getChildren().add(attackCard);
@@ -192,7 +201,8 @@ public final class AdversaryStatblockWindow {
                 Region spacer = new Region();
                 HBox.setHgrow(spacer, Priority.ALWAYS);
                 title.getChildren().addAll(spacer, linkButton(adversary, feature));
-                card.getChildren().addAll(title, inlineText(feature.getDescription(), adversary));
+                card.getChildren().addAll(title, inlineText(feature.getDescription(), adversary,
+                        new DamageSource(feature.getName(), feature.getDescription())));
                 content.getChildren().add(card);
             }
         }
@@ -299,7 +309,7 @@ public final class AdversaryStatblockWindow {
         return button;
     }
 
-    private Node inlineText(String value, DaggerheartAdversary adversary) {
+    private Node inlineText(String value, DaggerheartAdversary adversary, DamageSource damage) {
         TextFlow flow = new TextFlow();
         flow.getStyleClass().add("adversary-flow");
         flow.setLineSpacing(4);
@@ -307,7 +317,7 @@ public final class AdversaryStatblockWindow {
         Matcher links = MARKDOWN_LINK.matcher(value);
         int linkEnd = 0;
         while (links.find()) {
-            addActions(flow, value.substring(linkEnd, links.start()), adversary);
+            addActions(flow, value.substring(linkEnd, links.start()), adversary, damage);
             String label = links.group(1);
             String url = links.group(2);
             if (LinkOpener.isWebLink(url)) {
@@ -323,11 +333,11 @@ public final class AdversaryStatblockWindow {
             }
             linkEnd = links.end();
         }
-        addActions(flow, value.substring(linkEnd), adversary);
+        addActions(flow, value.substring(linkEnd), adversary, damage);
         return flow;
     }
 
-    private void addActions(TextFlow flow, String value, DaggerheartAdversary adversary) {
+    private void addActions(TextFlow flow, String value, DaggerheartAdversary adversary, DamageSource damage) {
         if (value.isEmpty()) return;
         Matcher matcher = INLINE_ACTION.matcher(value);
         int last = 0;
@@ -344,9 +354,13 @@ public final class AdversaryStatblockWindow {
                 flow.getChildren().add(button);
             } else if ("make an attack".equalsIgnoreCase(action)) {
                 flow.getChildren().add(rollButton(action, "1d20" + signed(adversary.getAttackModifier()),
-                        adversary, true));
+                        adversary, true, null));
             } else {
-                flow.getChildren().add(rollButton(action, diceExpression(action), adversary, false));
+                // Only dice the text calls damage ("2d6+3 magic damage", "1d8 damage") post a damage card.
+                boolean dealsDamage = action.toLowerCase(java.util.Locale.ROOT).contains("damage")
+                        || DAMAGE_AFTER.matcher(value).region(matcher.end(), value.length()).lookingAt();
+                flow.getChildren().add(rollButton(action, diceExpression(action), adversary, false,
+                        dealsDamage ? damage : null));
             }
             last = matcher.end();
         }
@@ -369,10 +383,11 @@ public final class AdversaryStatblockWindow {
         return button;
     }
 
-    private Button rollButton(String text, String expression, DaggerheartAdversary adversary, boolean attack) {
+    private Button rollButton(String text, String expression, DaggerheartAdversary adversary, boolean attack,
+                              DamageSource damage) {
         Button button = styledRollButton(text);
         button.setOnAction(event -> rolls.roll(text, expression, attack,
-                attack ? adversary.getExperiences() : List.of()));
+                attack ? adversary.getExperiences() : List.of(), damage));
         return button;
     }
 

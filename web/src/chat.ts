@@ -429,7 +429,13 @@ function dualityOutcome(m: RollMessage): { outcome: string; success?: boolean } 
  * A roll card's state classes: gold `critical-roll`, else green `roll-success` / red `roll-failure` against a difficulty,
  * plus `with-hope` / `with-fear`, which colours the die that decided the roll.
  */
+/** A damage roll the GM made from an adversary statblock (host `AdversaryDamageRoll`): players can take its damage. */
+export function isAdversaryDamage(m: RollMessage): boolean {
+  return m.fromId === 'dm' && m.secret !== true && m.kind !== 'duality' && !!m.source?.split(',').includes('damage');
+}
+
 function rollCardClasses(roll: RollMessage): string {
+  if (isAdversaryDamage(roll)) return ' adversary-damage';
   const result = dualityOutcome(revealedSecret(roll) ?? roll);
   if (!result) return '';
   if (result.outcome === 'crit') return ' critical-roll';
@@ -447,6 +453,13 @@ function dieFace(sides: number, value: HTMLElement): HTMLElement {
 function rollTitle(m: RollMessage, secret: boolean, duality: boolean): string {
   const title = m.label ?? sharedText(secret ? 'roll.title.secret' : duality ? 'roll.title.duality' : 'roll.title.dice');
   return m.source?.split(',').includes('reaction') ? sharedText('roll.title.reaction', { title }) : title;
+}
+
+/** A roll card's title; an adversary damage roll's damage type is tagged beside it. */
+function rollTitleRow(m: RollMessage, title: string): HTMLElement {
+  const damageType = isAdversaryDamage(m) && (m.damageType === 'physical' || m.damageType === 'magic') ? m.damageType : undefined;
+  return el('div', { class: `roll-title${damageType ? ' with-tag' : ''}` }, title,
+    ...damageType ? [el('span', { class: `damage-tag ${damageType}` }, sharedText(`chat.adversaryDamage.type.${damageType}`))] : []);
 }
 
 function rollContent(roll: RollMessage): HTMLElement {
@@ -488,7 +501,7 @@ function rollContent(roll: RollMessage): HTMLElement {
     el('span', { class: 'roll-equals' }, '='),
     el('div', { class: 'roll-total' }, el('span', {}, sharedText('chat.roll.total')), el('strong', {}, secret ? '?' : String(m.total))));
   const title = rollTitle(m, secret || !!revealed, duality);
-  const area = el('div', { class: 'roll-summary' }, el('div', { class: 'roll-title' }, title), equation);
+  const area = el('div', { class: 'roll-summary' }, rollTitleRow(m, title), equation);
   const body = el('div', { class: 'roll-body' }, area);
   if (revealed) area.append(el('p', { class: 'roll-secret-note' }, sharedText('chat.roll.secretNote')));
   if (secret) {

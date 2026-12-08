@@ -369,6 +369,8 @@ export interface RollMessage {
   actorId?: string;
   /** Comma separated roll targets, for example "attack,trait:Agility,action" or "damage". */
   source?: string;
+  /** The damage type of a GM's adversary damage roll (host `AdversaryDamageRoll`), when the statblock text names one. */
+  damageType?: 'physical' | 'magic';
   weapon?: string;
   /** Host-authoritative Hope/Fear override; dice and total remain unchanged. */
   outcome?: 'hope' | 'fear';

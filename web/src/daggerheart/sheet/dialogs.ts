@@ -8,6 +8,7 @@ import { openTagTeam } from '../tag-team';
 import { sheetSources } from '../automation/dispatch';
 import { runHelpAlly, helpChoices, largestHelpDie } from './sheet-actions';
 import type { SheetCore } from './options';
+import type { DamageType } from '../damage';
 
 export class SheetDialogs {
   constructor(private readonly sheet: SheetCore) {}
@@ -50,7 +51,7 @@ export class SheetDialogs {
   }
 
   /** The incoming-damage dialog, attached to `host` (the sheet, or the page body for a minimised sheet). */
-  damage(host: HTMLElement = this.sheet.root): void {
+  damage(host: HTMLElement = this.sheet.root, initial?: { damage: number; type: DamageType }): void {
     const { c, opts } = this.sheet;
     openDamageDialog(host, c, (summary, severity, incomingDamage) => {
       opts.onLog?.(summary, undefined, undefined, incomingDamage);
@@ -59,6 +60,6 @@ export class SheetDialogs {
       if (severity >= 3 && opts.onDamageTaken) {
         void opts.onDamageTaken(severity).catch((e: Error) => opts.onLog?.(sharedText('sheet.error.damageLinkedEffects', { problem: e.message })));
       }
-    }, undefined, opts.onIncomingDamage, (label, value) => opts.onLog?.(sharedText(value === 8 ? 'sheet.wardDie.destroyed' : 'sheet.wardDie.report', { label, value })));
+    }, initial, opts.onIncomingDamage, (label, value) => opts.onLog?.(sharedText(value === 8 ? 'sheet.wardDie.destroyed' : 'sheet.wardDie.report', { label, value })));
   }
 }

@@ -602,7 +602,12 @@ public final class OnlineSessionServer {
      * @return an error message, or {@code null} when the roll was made
      */
     public String dmRoll(String expression, String toPlayerId, boolean secret) {
-        String error = session.dice.dmRoll(expression, toPlayerId, secret);
+        return dmRoll(expression, toPlayerId, secret, null);
+    }
+
+    /** A DM roll; {@code damage} (may be null) makes it an adversary damage card with a "Take damage" button for players. */
+    public String dmRoll(String expression, String toPlayerId, boolean secret, AdversaryDamageRoll damage) {
+        String error = session.dice.dmRoll(expression, toPlayerId, secret, damage);
         if (error == null) LOG.debug("DM rolled {}{}{}", expression, secret ? " (secret)" : "",
                 toPlayerId == null ? "" : " to " + session.players.playerName(toPlayerId));
         else LOG.info("DM roll {} refused: {}", expression, error);

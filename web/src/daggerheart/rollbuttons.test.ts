@@ -321,6 +321,27 @@ describe('cross-player roll buttons', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(box.queryAll('button')).toHaveLength(0);
   });
+  it('offers every player Take damage on a GM adversary damage roll, prefilled with its total and type', async () => {
+    vi.stubGlobal('document', { createElement: (tag: string) => new FakeElement(tag), createElementNS: (_namespace: string, tag: string) => new FakeElement(tag) });
+    const { host } = hostFor({ 'actor-a': character('Ann', undefined) });
+    const takeDamage = vi.fn(async () => 'not ready');
+    const damage: RollMessage = { id: 5, ts: 5, fromId: 'dm', from: 'DM', label: 'Ogre · Club', source: 'damage', damageType: 'magic',
+      expression: '2d10+4', rolls: [7, 6], total: 17 };
+    const box = rollButtons(damage, { ...host, playerId: 'player-a', takeDamage }) as unknown as FakeElement;
+    const [button] = box.queryAll('button');
+    expect(button.text).toBe(sharedText('rollButtons.takeDamage.button'));
+    await button.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(takeDamage).toHaveBeenCalledWith(17, 'magic');
+    expect(host.toast).toHaveBeenCalledWith('not ready');
+    // Untyped damage opens on Physical; a secret roll (players see no total) offers nothing.
+    const plain = rollButtons({ ...damage, damageType: undefined }, { ...host, playerId: 'player-a', takeDamage }) as unknown as FakeElement;
+    await plain.queryAll('button')[0].click();
+    expect(takeDamage).toHaveBeenLastCalledWith(17, 'physical');
+    const secret = rollButtons({ ...damage, secret: true }, { ...host, playerId: 'player-a', takeDamage }) as unknown as FakeElement | null;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(secret?.queryAll('button').some(b => b.className.includes('take-damage')) ?? false).toBe(false);
+  });
   it('never offers ordinary rewards or reactions for death-move rolls', () => {
     const { host } = hostFor({});
     for (const deathMove of ['avoid', 'risk'] as const) {

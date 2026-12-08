@@ -32,6 +32,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import dmmt.model.DaggerheartAdversary;
+import dmmt.online.AdversaryDamageRoll;
 import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;
 import dmmt.ui.OnlinePlayPanel;
@@ -155,6 +156,15 @@ final class TokenEditing {
         return id == null ? null : state.getProject().getTokens().stream().filter(t -> id.equals(t.getId())).findFirst().orElse(null);
     }
 
+    /** The chat card of a statblock damage roll: the token's adversary, the attack or feature, and the damage type. */
+    private AdversaryDamageRoll adversaryDamage(String id, String label, AdversaryStatblockWindow.DamageSource damage) {
+        DmProject.TokenInstance token = findToken(id);
+        DmProject.TokenDefinition definition = token == null ? null
+                : state.getProject().getTokenDefinitions().get(token.getDefinitionId());
+        String name = definition == null || definition.getAdversary() == null ? null : definition.getAdversary().getName();
+        return new AdversaryDamageRoll(name, damage.name(), AdversaryDamageRoll.damageTypeOf(label), damage.text());
+    }
+
     boolean isAdversary(DmProject.TokenInstance token) {
         DmProject.TokenDefinition definition = token == null ? null
                 : state.getProject().getTokenDefinitions().get(token.getDefinitionId());
@@ -178,7 +188,7 @@ final class TokenEditing {
                     return current == null ? null : state.getProject().getTokenDefinitions().get(current.getDefinitionId());
                 },
                 (label, mutation) -> changeToken(id, label, mutation),
-                (label, expression, attack, experiences) -> {
+                (label, expression, attack, experiences, damage) -> {
                     if (host.onlineController() == null || !host.onlineController().running()) {
                         reporter.status("Start an online session to roll into the chat.");
                         return;
@@ -189,7 +199,8 @@ final class TokenEditing {
                     roll.ifPresent(value -> {
                         // Public roll, secret when the chat's secret-roll toggle (ui.chat.secretRoll) is on.
                         String error = value == null || value.isBlank() ? "Enter dice to roll."
-                                : host.onlineController().rollDice(value, null, host.adversaryRollsSecret());
+                                : host.onlineController().rollDice(value, null, host.adversaryRollsSecret(),
+                                damage == null ? null : adversaryDamage(id, label, damage));
                         if (error != null) reporter.status(error);
                     });
                 },

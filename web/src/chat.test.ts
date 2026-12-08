@@ -563,3 +563,19 @@ it('colours roll cards by outcome and draws standard dice as shapes', () => {
     expect(dice.querySelectorAll('.roll-die')).toHaveLength(3);
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('marks a GM adversary damage roll and tags its damage type, but not a secret one', () => {
+  installFakeDom();
+  try {
+    const damage: RollMessage = { id: 7, ts: 0, fromId: 'dm', from: 'DM', label: 'Ogre · Club', source: 'damage', damageType: 'magic',
+      expression: '2d10+4', rolls: [7, 6], total: 17 };
+    const card = renderLogEntry({ kind: 'roll', m: damage }, 'player') as unknown as FakeElement;
+    expect(card.className.split(' ')).toContain('adversary-damage');
+    expect(card.querySelector('.roll-title.with-tag .damage-tag.magic')!.text()).toBe(sharedText('chat.adversaryDamage.type.magic'));
+    const secret = renderLogEntry({ kind: 'roll', m: { ...damage, secret: true } }, 'player') as unknown as FakeElement;
+    expect(secret.className.split(' ')).not.toContain('adversary-damage');
+    expect(secret.querySelector('.damage-tag')).toBeNull();
+    const player = renderLogEntry({ kind: 'roll', m: { ...damage, fromId: 'player' } }, 'player') as unknown as FakeElement;
+    expect(player.className.split(' ')).not.toContain('adversary-damage');
+  } finally { vi.unstubAllGlobals(); }
+});

@@ -1199,8 +1199,13 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
 
     /** Rolls dice as the DM; returns an error message or {@code null}. */
     public String rollDice(String expression, String toPlayerId, boolean secret) {
+        return rollDice(expression, toPlayerId, secret, null);
+    }
+
+    /** {@link #rollDice(String, String, boolean)} for an adversary statblock's damage roll ({@code damage} may be null). */
+    public String rollDice(String expression, String toPlayerId, boolean secret, AdversaryDamageRoll damage) {
         OnlineSessionServer current = server;
-        return current == null ? "No online session is running." : current.dmRoll(expression, toPlayerId, secret);
+        return current == null ? "No online session is running." : current.dmRoll(expression, toPlayerId, secret, damage);
     }
 
     public String deleteChatMessage(long id, long timestamp) {

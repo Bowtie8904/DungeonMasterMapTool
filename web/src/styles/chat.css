@@ -15,6 +15,9 @@
 .log-content > .chat-filtered { display: none; }
 .entry.roll.roll-success { border-color: var(--chat-success-border); background: var(--chat-success-bg); }
 .entry.roll.roll-failure { border-color: var(--chat-failure-border); background: var(--chat-failure-bg); }
+/* A GM's adversary damage roll: the "Damage taken" report's red stripe, and its damage type tag beside the title. */
+.entry.roll.adversary-damage { border-left: 4px solid var(--chat-damage-stripe); }
+.roll-title.with-tag { display: flex; align-items: center; gap: 8px; }
 .entry.roll.critical-roll { border-color: var(--chat-critical-border); background: var(--chat-critical-bg); box-shadow: 0 0 0 1px var(--chat-critical-ring), 0 1px 3px var(--chat-entry-shadow); }
 /* Whispers and emotes have no border. */
 .entry.whisper { color: var(--chat-whisper-text); border-color: transparent; }
@@ -171,6 +174,8 @@ button.share-icon:disabled { opacity: .25; }
 .entry > .roll-actions { margin: 0; padding: 0 12px 12px; }
 .roll-actions button { width: 100%; text-align: center; white-space: normal; }
 .roll-actions[hidden] { display: none; }
+.roll-actions button.take-damage { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.roll-actions button.take-damage svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .roll-action-group { display: flex; flex-direction: column; gap: 6px; }
 .roll-action-group + .roll-action-group { margin-top: 3px; padding-top: 9px; border-top: 1px solid var(--roll-action-group-border); }
 .roll-outcome { font-size: 10px; font-weight: 650; padding: 3px 7px; border-radius: 5px; background: var(--white-08); border: 1px solid var(--white-14); }
