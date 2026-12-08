@@ -359,6 +359,8 @@ export interface RollMessage {
   breakdown?: RollDetail[];
   rollSource?: RollSource;
   secret?: boolean;
+  /** The physical throw this roll came from (`diceThrow`); its dice are on the tray, so no animation is needed here. */
+  throwId?: string;
   /** DM chat page only: the real values of a DM secret roll (players get `?`, zeroed dice and a masked expression). */
   secretReal?: { expression: string; rolls: number[]; total: number };
   dmActions?: DmPlayerActions[];
@@ -558,6 +560,8 @@ export interface Hello {
   campaignId?: string;
   /** Transient, DM-only summaries of the controls rendered in player chat; false for a DM sheet client. */
   chatActionReports?: boolean;
+  /** The DM turned on physical (3D tray) dice for the table; changes arrive as `diceTable`. */
+  physicalDice?: boolean;
 }
 
 export interface HandoutFile { id: string; name: string; folder: string; ext: string; size: number }
@@ -579,6 +583,7 @@ export interface LinkedActor {
 export interface LinkedActorsMessage { type: 'linkedActors'; full: boolean; actors: LinkedActor[]; removed: string[] }
 
 import type { AudioMessage } from './audio';
+import type { DiceThrow } from './dice3d/types';
 
 export type ServerMessage =
   | { type: 'catalogChanged' }
@@ -605,6 +610,10 @@ export type ServerMessage =
   | { type: 'handouts'; folders: string[]; files: HandoutFile[] }
   | { type: 'handoutShow'; id: string; name: string }
   | ({ type: 'roll' } & RollMessage)
+  /** A physical throw: every browser simulates it from `startTick`; the roll card follows once the roller's dice stopped. */
+  | ({ type: 'diceThrow' } & DiceThrow)
+  /** The DM turned physical dice for the table on or off. */
+  | { type: 'diceTable'; enabled: boolean }
   | ({ type: 'rollUpdate'; id: number; ts: number } & Partial<Pick<RollMessage, 'outcome' | 'featureUses' | 'rewardClaimed' | 'deathResult' | 'featureRoll' | 'total' | 'expression' | 'rolls' | 'breakdown' | 'helpAlly'>>)
   | AudioMessage
   | { type: 'kicked'; reason?: string }

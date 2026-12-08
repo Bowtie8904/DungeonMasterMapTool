@@ -24,6 +24,7 @@ import { EffectsOverlay } from './effects-overlay';
 import { FogSync } from './fog-sync';
 import { LoadingOverlay } from './loading-overlay';
 import { chatHandlers } from './handlers/chat';
+import { diceHandlers } from './handlers/dice';
 import { mapHandlers } from './handlers/map';
 import { sessionHandlers } from './handlers/session';
 import { sheetHandlers } from './handlers/sheet';
@@ -160,7 +161,7 @@ export class App {
   });
   /** Every server message type, routed to the feature module that handles it. */
   private readonly handlers: MessageHandlers = {
-    ...sessionHandlers(this), ...mapHandlers(this), ...chatHandlers(this), ...sheetHandlers(this),
+    ...sessionHandlers(this), ...mapHandlers(this), ...chatHandlers(this), ...sheetHandlers(this), ...diceHandlers(this),
   };
   private toastEl = el('div', { class: 'toast hidden' });
   private overlay = el('div', { class: 'overlay hidden' });

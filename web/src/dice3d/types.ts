@@ -1,0 +1,87 @@
+/**
+ * The interfaces between the parts of the physical dice tray:
+ * - `sim.ts` (physics, no DOM, no three.js): one shared world, stepped on host ticks, results read from the dice;
+ * - `view/` (three.js, loaded only while 3D dice are shown): draws a `TrayFrame`;
+ * - `tray.ts`: wires the socket, the clock, the sim, the view and the chat together.
+ */
+import type { TraySides } from './constants';
+
+export type DieFinish = 'matte' | 'gloss' | 'metal' | 'glass';
+
+/** How one die looks: body colour, number colour (both `#rrggbb`) and surface finish. */
+export interface DieDesign { body: string; ink: string; finish: DieFinish }
+
+/** A player's dice: their Hope die, Fear die and every other die. Stored on the host as a player preference. */
+export interface DiceDesigns { hope: DieDesign; fear: DieDesign; other: DieDesign }
+
+export type DieRole = 'hope' | 'fear' | 'other';
+
+/** A die's state at its start tick: position, rotation quaternion `[x, y, z, w]`, linear and angular velocity. */
+export interface DieStart { p: [number, number, number]; q: [number, number, number, number]; v: [number, number, number]; w: [number, number, number] }
+
+export interface ThrowDie {
+  sides: TraySides;
+  role: DieRole;
+  design: DieDesign;
+  /** Players see `?` instead of numbers (DM secret rolls, whispers they are not part of). */
+  hidden?: true;
+  start: DieStart;
+}
+
+/**
+ * A throw scheduled by the host (`diceThrow` message). `seq` orders throws that start on the same tick; every
+ * browser adds them in (`startTick`, `seq`) order. `rollerId` is the player id of the roller, `'dm'` for the DM.
+ */
+export interface DiceThrow {
+  throwId: string;
+  seq: number;
+  startTick: number;
+  rollerId: string;
+  rollerName: string;
+  dice: ThrowDie[];
+}
+
+/** The outcome of a stopped throw: one value per die, in `DiceThrow.dice` order. */
+export interface ThrowResult { throwId: string; values: number[]; settledTick: number }
+
+/** One die as the view draws it. `key` is stable for the die's life (`throwId:index`). */
+export interface FrameDie {
+  key: string;
+  sides: TraySides;
+  design: DieDesign;
+  hidden: boolean;
+  position: [number, number, number];
+  rotation: [number, number, number, number];
+  /** 1 while rolling and resting, falling to 0 while fading out. */
+  opacity: number;
+}
+
+export interface TrayFrame { dice: FrameDie[] }
+
+/** The physics side of the tray (`sim.ts`). */
+export interface DiceSim {
+  /** Schedules a throw; one whose start tick has passed is fitted in by rewinding (up to `REWIND_TICKS`), or skipped. */
+  addThrow(t: DiceThrow): void;
+  /** Drops a throw's dice at once (the host rolled it without the dice, or it is gone). */
+  removeThrow(throwId: string): void;
+  /** Steps the world up to `tick` (at most `maxSteps` ticks per call; returns false when it is still behind). */
+  advanceTo(tick: number, maxSteps?: number): boolean;
+  /** True while any die is in the world; when false nothing needs stepping or drawing. */
+  readonly busy: boolean;
+  /** The dice as they are now, for drawing. */
+  frame(): TrayFrame;
+  /** Called once per throw when all its dice have stopped (during `advanceTo`, also during a rewind's resimulation, once). */
+  onSettled: ((result: ThrowResult) => void) | null;
+  dispose(): void;
+}
+
+/** The drawing side of the tray (`view/`). */
+export interface DiceView {
+  /** Puts the transparent canvas into `host` (positioned over the map, ignoring the pointer) and fits the table into it. */
+  attach(host: HTMLElement): void;
+  setQuality(quality: 'low' | 'high'): void;
+  /** Draws the dice; `showHidden` draws real numbers on hidden dice (the DM's own view). */
+  render(frame: TrayFrame, showHidden: boolean): void;
+  /** Removes the canvas and frees the WebGL context. */
+  dispose(): void;
+}

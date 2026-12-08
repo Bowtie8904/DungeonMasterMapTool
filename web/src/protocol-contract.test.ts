@@ -17,7 +17,7 @@ const PLAYER_TYPES = {
   catalogChanged: true, sheetChanged: true, hello: true, cardStock: true, partyInventory: true, linkedActors: true, roster: true,
   measurements: true, snapshot: true, delta: true, tokenMoved: true, ack: true, reject: true, clockSync: true, ping: true,
   pause: true, chat: true, chatDeleted: true, chatUpdate: true, handouts: true, handoutShow: true, roll: true,
-  rollUpdate: true, audio: true, kicked: true, error: true,
+  rollUpdate: true, audio: true, kicked: true, error: true, diceThrow: true, diceTable: true,
 } as const satisfies Record<ServerMessage['type'], true>;
 
 /** Each type of `DmServerMessage`, listed once. */
