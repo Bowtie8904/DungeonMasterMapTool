@@ -1,8 +1,9 @@
 /**
- * The "My dice" editor of the Settings window: a wide live preview stage (click a die to edit it), the slot being edited
- * (Hope die, Fear die, Other dice), and below it two boxes side by side: "Look" (presets and generated body textures) and
- * "Colours and finish" (body, number, pattern and edge colours, the finish, the number font, the texture's strength and
- * variation, and Randomise). Every change is reported as a new `DiceDesigns` object.
+ * The "My dice" editor of the Settings window: a fixed preview column with the Hope die, the Fear die and the other dice
+ * stacked (click one to edit it), and beside it a column of controls that scrolls on its own, so the dice stay in view:
+ * presets, the generated body texture with its strength and variation, the body, number, pattern and edge colours, the
+ * finish, the number font and Randomise. On narrow screens the dice stand in a row above the controls. Every change is
+ * reported as a new `DiceDesigns` object.
  */
 import { el } from '../../core/dom';
 import { MAX_TEXTURE_SEED, type DiceDesigns, type DieDesign, type DieRole } from '../types';
@@ -99,19 +100,10 @@ export function createDesignEditor(opts: { designs: DiceDesigns; onChange(design
   };
   const select = (next: DieRole) => { slot = next; sync(); };
 
-  // The stage: the three dice, each with its name under it; clicking a die (or its name) edits it.
-  const stageLabels = SLOTS.map(s => {
-    const label = el('button', { type: 'button', class: 'dice-stage-label', tabIndex: -1 }, s.label);
-    label.addEventListener('click', () => select(s.slot));
-    return { value: s.slot, label };
-  });
-  canvas.addEventListener('click', event => {
-    const width = canvas.clientWidth || 1;
-    select(SLOTS[Math.max(0, Math.min(2, Math.floor((event.offsetX / width) * 3)))].slot);
-  });
-  const stage = el('div', { class: 'dice-design-stage' }, canvas, el('div', { class: 'dice-stage-labels' }, ...stageLabels.map(s => s.label)));
-
-  const slotButtons = SLOTS.map(s => ({ value: s.slot, button: pressButton(s.label, () => select(s.slot)) }));
+  // The preview: the three dice over a button per die (its third of the canvas, its name at the bottom) that edits it.
+  const slotButtons = SLOTS.map(s => ({ value: s.slot, button: pressButton(s.label, () => select(s.slot), { className: 'dice-stage-slot' }) }));
+  const stage = el('div', { class: 'dice-design-stage' }, canvas,
+    group('dice-stage-slots', 'Die to design', slotButtons.map(s => s.button)));
 
   const presetButtons = PRESETS.map(p => {
     const button = pressButton('', () => change(applyPreset(designs, slot, p)), { title: p.name, ariaLabel: `${p.name} preset`, className: 'dice-preset' });
@@ -161,36 +153,28 @@ export function createDesignEditor(opts: { designs: DiceDesigns; onChange(design
   const randomise = el('button', { type: 'button', class: 'dice-design-randomise', title: 'A random design that reads well' }, 'Randomise');
   randomise.addEventListener('click', () => change({ ...designs, [slot]: randomDesign(current()) }));
 
-  const look = el('section', { class: 'dice-design-box' },
-    el('h5', {}, 'Look'),
-    group('dice-design-presets', 'Presets', presetButtons.map(p => p.button)),
-    el('p', { class: 'dice-design-sub' }, 'Texture'),
-    group('dice-design-textures', 'Texture', textureButtons.map(t => t.button)));
   const patternRow = el('div', { class: 'dice-design-pattern' },
     el('label', { class: 'dice-design-strength' }, el('span', {}, 'Strength'), strength), newPattern);
-  const colours = el('section', { class: 'dice-design-box' },
-    el('h5', {}, 'Colours and finish'),
-    el('div', { class: 'dice-design-colours' }, body.label, ink.label, pattern.label,
-      el('div', { class: 'dice-design-edge' }, edge.label, edgeDefault)),
-    contrastWarning,
-    group('dice-design-seg', 'Finish', finishButtons.map(f => f.button)),
-    el('p', { class: 'dice-design-sub' }, 'Numbers'),
-    group('dice-design-fonts', 'Number font', fontButtons.map(f => f.button)),
-    el('p', { class: 'dice-design-sub' }, 'Pattern'),
-    patternRow,
-    randomise);
+  const box = (title: string, ...children: HTMLElement[]) => el('section', { class: 'dice-design-box' }, el('h5', {}, title), ...children);
+  const controls = el('div', { class: 'dice-design-controls' },
+    box('Presets', group('dice-design-presets', 'Presets', presetButtons.map(p => p.button))),
+    box('Texture', group('dice-design-textures', 'Texture', textureButtons.map(t => t.button)), patternRow),
+    box('Colours and finish',
+      el('div', { class: 'dice-design-colours' }, body.label, ink.label, pattern.label,
+        el('div', { class: 'dice-design-edge' }, edge.label, edgeDefault)),
+      contrastWarning,
+      group('dice-design-seg', 'Finish', finishButtons.map(f => f.button))),
+    box('Numbers', group('dice-design-fonts', 'Number font', fontButtons.map(f => f.button))),
+    randomise,
+    el('p', { class: 'tool-hint' }, 'Everyone sees your dice in your design. Other dice covers d4 to d20 and damage dice.'));
 
-  const element = el('div', { class: 'dice-design-editor' },
-    stage,
-    group('dice-design-seg', 'Die to design', slotButtons.map(s => s.button)),
-    el('div', { class: 'dice-design-columns' }, look, colours),
-    el('p', { class: 'tool-hint' }, 'Everyone sees your dice in your design. Other dice covers d4 to d20 and damage dice. Click a die to edit it.'));
+  const element = el('div', { class: 'dice-design-editor' }, el('div', { class: 'dice-design-side' }, stage,
+    el('p', { class: 'tool-hint' }, 'Click a die to edit it.')), controls);
 
   let swatchKey = '';
   function sync(draft = false): void {
     const design = current();
     for (const s of slotButtons) s.button.setAttribute('aria-pressed', String(s.value === slot));
-    for (const s of stageLabels) s.label.classList.toggle('selected', s.value === slot);
     for (const f of finishButtons) f.button.setAttribute('aria-pressed', String(f.value === design.finish));
     for (const f of fontButtons) f.button.setAttribute('aria-pressed', String(f.value === design.font));
     for (const p of presetButtons) p.button.setAttribute('aria-pressed', String(isPreset(design, p.preset)));

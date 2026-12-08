@@ -136,7 +136,7 @@ the dice of different players knock into each other.
   dice still roll in the background, so results stay the same for everyone), **Quality** (Low: no shadows, plainer
   edges), **Roll dice over windows** (off by default: the dice roll below character sheets, notes and handouts; on: over
   them, still below menus and dialogs), and **My dice**: a design for the Hope die, the Fear die and all other dice, edited
-  beside a live preview of all three (click a die to edit it): presets, body, number and edge colours, Matte, Glossy, Metal
+  beside a live preview column of all three that stays in view while the controls scroll (click a die to edit it): presets, body, number and edge colours, Matte, Glossy, Metal
   or Glass, a generated body texture (Solid, Gradient, Marble, Wood, Stone, Nebula, Flakes, Swirl or Scales) with its
   pattern colour, strength and variation ("New pattern"), the number font (Sans, Serif, Medieval or Road Rage) and
   Randomise. The editor warns when the numbers are hard to read on the die. Textures are a solid 3D pattern in die space
