@@ -8,7 +8,7 @@
  */
 import { TICK_MS } from '../constants';
 import type { DiceImpact } from '../types';
-import { diceVoice, voiceLength } from './synth';
+import { ATTACK_S, diceVoice, voiceLength } from './synth';
 
 /** Plays one impact into `out` at audio time `when` and returns when it ends. */
 export interface DiceSoundSource {
@@ -35,7 +35,7 @@ export function playable(impacts: DiceImpact[], nowTick: number): DiceImpact[] {
   return [...best.values()].sort((a, b) => a.tick - b.tick);
 }
 
-/** Generated sounds: a filtered noise knock plus tones (see `synth.ts`). */
+/** Generated sounds: filtered noise clicks plus tones (see `synth.ts`). */
 export class SynthSource implements DiceSoundSource {
   private noise: AudioBuffer | null = null;
 
@@ -44,22 +44,25 @@ export class SynthSource implements DiceSoundSource {
     const pan = ctx.createStereoPanner();
     pan.pan.value = voice.pan;
     pan.connect(out);
-    const { noise } = voice;
-    const source = ctx.createBufferSource();
-    source.buffer = this.noiseBuffer(ctx);
-    const band = ctx.createBiquadFilter();
-    band.type = 'bandpass';
-    band.frequency.value = noise.freq;
-    band.Q.value = noise.q;
-    source.connect(band).connect(envelope(ctx, pan, noise.gain, when, noise.decay));
-    source.start(when, Math.random() * 0.4, noise.decay + 0.02);
+    for (const burst of voice.bursts) {
+      const start = when + burst.at;
+      const source = ctx.createBufferSource();
+      source.buffer = this.noiseBuffer(ctx);
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = Math.min(burst.freq, ctx.sampleRate * 0.45);
+      band.Q.value = burst.q;
+      source.connect(band).connect(envelope(ctx, pan, burst.gain, start, burst.decay));
+      source.start(start, Math.random() * 0.4, burst.decay + 0.02);
+    }
     for (const tone of voice.tones) {
+      const start = when + tone.at;
       const osc = ctx.createOscillator();
-      osc.frequency.setValueAtTime(tone.freq, when);
-      if (tone.drop) osc.frequency.exponentialRampToValueAtTime(tone.freq * tone.drop, when + tone.decay);
-      osc.connect(envelope(ctx, pan, tone.gain, when, tone.decay));
-      osc.start(when);
-      osc.stop(when + tone.decay + 0.02);
+      osc.frequency.setValueAtTime(tone.freq, start);
+      if (tone.drop) osc.frequency.exponentialRampToValueAtTime(tone.freq * tone.drop, start + tone.decay);
+      osc.connect(envelope(ctx, pan, tone.gain, start, tone.decay));
+      osc.start(start);
+      osc.stop(start + tone.decay + 0.02);
     }
     return when + voiceLength(voice);
   }
@@ -75,12 +78,12 @@ export class SynthSource implements DiceSoundSource {
   }
 }
 
-/** A gain node that rises in 2 ms to `peak` and decays exponentially over `decay` seconds, connected to `out`. */
+/** A gain node that rises in `ATTACK_S` to `peak` and decays exponentially over `decay` seconds, connected to `out`. */
 function envelope(ctx: BaseAudioContext, out: AudioNode, peak: number, when: number, decay: number): GainNode {
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, when);
-  gain.gain.linearRampToValueAtTime(Math.max(0.0001, peak), when + 0.002);
-  gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.002 + decay);
+  gain.gain.linearRampToValueAtTime(Math.max(0.0001, peak), when + ATTACK_S);
+  gain.gain.exponentialRampToValueAtTime(0.0001, when + ATTACK_S + decay);
   gain.connect(out);
   return gain;
 }

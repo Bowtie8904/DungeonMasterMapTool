@@ -145,8 +145,9 @@ the dice of different players knock into each other.
   for personal use only, see `RoadRage-README.txt`). Everyone sees a player's dice in that player's
   design; the DM's desktop app draws textured dice in their body colour, with the design's number font (`DiceFonts`
   loads the bundled fonts from the web client on the classpath).
-- **Dice sounds:** every die hitting the table, a wall or another die makes a short sound, generated in the browser: duller
-  on the table, a click between dice, higher for small dice, ringing for metal and glass. **Dice volume** (Settings > Audio,
+- **Dice sounds:** every die hitting the table, a wall or another die makes a short sound, generated in the browser to sound
+  like resin dice on an oak table: a warm "tock" on the table, a bright click between dice, a hollow knock on a wall,
+  higher for small dice, with small edge rattles after a hard landing. Every die sounds the same whatever its finish. **Dice volume** (Settings > Audio,
   always listed) is the player's own and independent of the music and ambience the DM plays; turning sound off under Audio mutes the dice
   too. Sounds play with 3D dice off as well. The sound source is behind `DiceSoundSource` (`web/src/dice3d/sound/`), so
   recorded sound files can replace the generated sounds.
