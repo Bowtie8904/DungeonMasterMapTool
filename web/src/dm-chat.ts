@@ -177,7 +177,7 @@ export class DmChatPage {
       submit: text => this.submit(text),
       placeholder: 'Message, /em, /r 2d6+3, /sr 1d20, /reaction Agility 12, /group Agility 14 or /gold 500',
       fixedRecipients: [{ value: '', label: 'Everyone' }],
-      composerControls: [this.secretToggle],
+      recipientControls: [this.secretToggle],
       statusLine: true,
       onUnreadChanged: unread => {
         this.host()?.unreadChanged?.(unread);

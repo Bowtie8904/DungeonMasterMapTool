@@ -80,8 +80,8 @@ export interface ChatPanelOptions {
   placeholder: string;
   /** Recipients always listed first ("Everyone", and "Gamemaster" for players). */
   fixedRecipients: RecipientOption[];
-  /** Controls placed after the Send button (the DM's secret-roll toggle). */
-  composerControls?: HTMLElement[];
+  /** Controls placed beside the "To" recipient picker (the DM's secret-roll toggle). */
+  recipientControls?: HTMLElement[];
   /** An inline status line under the composer (the DM page); players use toasts. */
   statusLine?: boolean;
   onUnreadChanged?(unread: boolean): void;
@@ -136,11 +136,14 @@ export class ChatPanel implements ChatLogState {
     this.sendButton.addEventListener('click', submit);
     // Enter sends (Shift+Enter too: the input is one line). `isKey` also matches JavaFX's WebView, which leaves `key` empty.
     this.input.addEventListener('keydown', (e) => isKey(e as KeyboardEvent, 'Enter') && submit());
+    const recipientLabel = el('label', { class: 'recipient' }, 'To', this.recipient);
     this.element = el('div', { class: 'chat-section' },
       el('div', { class: 'chat-history' }, this.logEl, this.latestButton),
       el('div', { class: 'composer' },
-        el('label', { class: 'recipient' }, 'To', this.recipient),
-        el('div', { class: 'row' }, this.input, this.sendButton, ...(options.composerControls ?? [])),
+        options.recipientControls?.length
+          ? el('div', { class: 'recipient-row' }, recipientLabel, ...options.recipientControls)
+          : recipientLabel,
+        el('div', { class: 'row' }, this.input, this.sendButton),
         ...(options.statusLine ? [this.status] : [])));
   }
 

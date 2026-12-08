@@ -29,6 +29,7 @@ export const CHAT_FILTER_KINDS = [
   { key: 'plainRolls', label: 'Plain dice rolls', title: '/roll and other dice rolls that are no action, reaction or damage roll.', mine: true },
   { key: 'gmRolls', label: 'GM rolls', title: 'The GM\'s public dice rolls.', mine: false },
   { key: 'gmSecretRolls', label: 'GM secret rolls', title: 'The GM\'s secret rolls, shown with hidden results.', mine: false },
+  { key: 'gmRestFearRolls', label: 'GM rest Fear rolls', title: 'The GM\'s Fear rolls for short rests and long rests.', mine: false },
   { key: 'actionReports', label: 'Action reports', title: '"Action used" cards: features and abilities used, benefits claimed, effects ended.', mine: true },
   { key: 'damageReports', label: 'Damage reports', title: '"Damage taken" cards.', mine: true },
   { key: 'restReports', label: 'Rest reports', title: 'Short rest and long rest cards.', mine: true },
@@ -83,6 +84,7 @@ export function chatFilterKind(e: LogEntry): ChatFilterKey | null {
   if (chat.partyEvent) return 'partyInventory';
   if (chat.sharedCard) return 'offers';
   if (chat.fromId === 'dm' && (chat.system === 'sceneEnd' || chat.system === 'newSession')) return 'sceneBanners';
+  if (chat.fromId === 'dm' && (chat.system === 'shortRestFear' || chat.system === 'longRestFear')) return 'gmRestFearRolls';
   if (chat.emote) return 'emotes';
   if (chat.helpAlly) return 'helpAlly';
   if (parseRestReport(chat.text)) return 'restReports';

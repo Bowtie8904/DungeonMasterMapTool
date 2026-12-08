@@ -35,6 +35,8 @@ describe('chatFilterKind', () => {
     expect(chatFilterKind(chat({ helpAlly: { helper: 'Bo', ally: 'Mira', die: 6, hopeSpent: 1 } }))).toBe('helpAlly');
     expect(chatFilterKind(chat({ emote: true }))).toBe('emotes');
     expect(chatFilterKind(chat({ fromId: 'dm', system: 'sceneEnd', text: 'SCENE ENDED\nx' }))).toBe('sceneBanners');
+    expect(chatFilterKind(chat({ fromId: 'dm', system: 'shortRestFear', text: 'SHORT REST\nx' }))).toBe('gmRestFearRolls');
+    expect(chatFilterKind(chat({ fromId: 'dm', system: 'longRestFear', text: 'LONG REST\nx' }))).toBe('gmRestFearRolls');
     expect(chatFilterKind(chat({ fromId: 'dm', reactionPrompt: { trait: 'Agility' } }))).toBe('reactionPrompts');
     expect(chatFilterKind(chat({ fromId: 'dm', groupActionPrompt: { id: 'g', trait: 'Agility' } }))).toBe('groupActionPrompts');
     expect(chatFilterKind(chat({ text: 'ACTION USED\nRally\nBo\n• Everyone gains a die' }))).toBe('actionReports');
