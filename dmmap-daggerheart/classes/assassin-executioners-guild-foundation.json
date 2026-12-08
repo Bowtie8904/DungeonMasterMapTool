@@ -18,6 +18,20 @@
    "automation": {
     "rules": [
      {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
       "id": "option-first-strike",
       "label": "First Strike (double damage)",
       "trigger": {
@@ -36,6 +50,10 @@
        {
         "type": "outgoingDamage",
         "multiplier": 2
+       },
+       {
+        "type": "use",
+        "counter": "source"
        }
       ],
       "description": "Only your first successful attack in the scene.",

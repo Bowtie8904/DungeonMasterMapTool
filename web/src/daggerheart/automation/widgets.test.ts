@@ -76,14 +76,16 @@ const texts = (node: FakeElement) => node.children.map(child => typeof child ===
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('v2 source rows', () => {
-  it('lays out resources, free actions and counter groups from rule data and hides non-sheet rules', async () => {
+  it('lays out resources, free actions, counter groups and roll-only counters from rule data and hides non-sheet rules', async () => {
     installFakeDom();
     const { c, ctx, source } = setup();
     const view = await sourceView(ctx, source, { actor: c.name });
     const row = sourceRow(view, 'Spark', async () => {}) as unknown as FakeElement;
     expect(row.className).toBe('row actions');
-    expect(row.children).toHaveLength(3);
-    const [resource, focus, group] = row.children as FakeElement[];
+    expect(row.children).toHaveLength(4);
+    const [resource, focus, group, boost] = row.children as FakeElement[];
+    // A counter only a roll option spends shows its uses at the row end.
+    expect([boost.text(), boost.className]).toEqual([counterText(2, 2, 'session'), 'muted usage-counter']);
     const input = resource.querySelector('input')!;
     expect([resource.text(), input.value, input.max, input.readOnly, input.title, input.ariaLabel])
       .toEqual(['Charge', '2', '3', true, resourceReadOnly(), 'Charge']);

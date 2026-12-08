@@ -37,6 +37,9 @@
        "chatButton": "Dark Cloud",
        "roll": "Dark Cloud",
        "reportTitle": "Nightwalker - Dark Cloud"
+      },
+      "presentation": {
+       "noReport": true
       }
      }
     ],

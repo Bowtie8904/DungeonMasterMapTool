@@ -27,6 +27,9 @@
      "chatButton": "Wrangle",
      "roll": "Wrangle",
      "reportTitle": "Wrangle"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {

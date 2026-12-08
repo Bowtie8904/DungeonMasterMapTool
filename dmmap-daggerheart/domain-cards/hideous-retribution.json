@@ -24,6 +24,9 @@
      "chatButton": "Hideous Retribution reaction",
      "roll": "Hideous Retribution reaction",
      "reportTitle": "{source} - Hideous Retribution reaction"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {

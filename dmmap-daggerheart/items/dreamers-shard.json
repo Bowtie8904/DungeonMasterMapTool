@@ -27,6 +27,9 @@
      "chatButton": "Prophetic dream (Instinct Reaction 14)",
      "roll": "Prophetic dream (Instinct Reaction 14)",
      "reportTitle": "{source} - Prophetic dream (Instinct Reaction 14)"
+    },
+    "presentation": {
+     "noReport": true
     }
    }
   ]

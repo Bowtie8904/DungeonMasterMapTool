@@ -45,6 +45,9 @@
        "chatButton": "Repudiate: Spellcast Reaction",
        "roll": "Repudiate: Spellcast Reaction",
        "reportTitle": "{source} - Repudiate: Spellcast Reaction"
+      },
+      "presentation": {
+       "noReport": true
       }
      },
      {
@@ -156,6 +159,9 @@
        "chatButton": "Construct command: Spellcast",
        "roll": "Construct command: Spellcast",
        "reportTitle": "{source} - Construct command: Spellcast"
+      },
+      "presentation": {
+       "noReport": true
       }
      },
      {

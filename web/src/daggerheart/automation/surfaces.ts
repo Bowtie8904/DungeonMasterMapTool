@@ -643,10 +643,9 @@ export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, lab
   const trailing: CounterView[] = [];
   for (const counter of counters) {
     const users = sheetRules.filter(rule => usesCounter(rule, counter.id));
-    if (!users.length) {
-      if (!source.automation.rules.some(rule => !isSheetAction(rule) && usesCounter(rule, counter.id))) trailing.push(counter);
-      continue;
-    }
+    // A counter no sheet action spends (one a roll option, chat trigger or damage option spends, or none) is shown at the
+    // row end, so the card always shows its uses left.
+    if (!users.length) { trailing.push(counter); continue; }
     if (users.length === sheetRules.length) { trailing.push(counter); continue; }
     const members = actions.filter(action => users.includes(action.rule) && !grouped.has(action));
     members.forEach(action => grouped.add(action));

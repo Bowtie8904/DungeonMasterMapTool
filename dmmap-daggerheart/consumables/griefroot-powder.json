@@ -94,6 +94,9 @@
            "chatButton": "Resist the grief (Presence 14)",
            "roll": "Resist the grief (Presence 14)",
            "reportTitle": "{source} - Resist the grief (Presence 14)"
+          },
+          "presentation": {
+           "noReport": true
           }
          }
         ]

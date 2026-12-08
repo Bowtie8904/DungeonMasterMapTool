@@ -29,6 +29,9 @@
        "chatButton": "Attack",
        "roll": "Attack",
        "reportTitle": "Vampire - Fangs - Attack"
+      },
+      "presentation": {
+       "noReport": true
       }
      },
      {

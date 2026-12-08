@@ -19,8 +19,35 @@
       "id": "banishDifficulty",
       "valueType": "number",
       "optional": true
+     },
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "rest"
      }
     ]
+   },
+   {
+    "id": "action-banish",
+    "label": "Banish the target",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "report",
+      "text": "The target failed its reaction roll and is banished from this realm."
+     }
+    ],
+    "texts": {
+     "button": "Banish the target",
+     "reportTitle": "Banish: target banished"
+    }
    },
    {
     "id": "trigger-difficulty",

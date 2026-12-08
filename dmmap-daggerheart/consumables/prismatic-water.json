@@ -28,6 +28,9 @@
      "chatButton": "Drink: roll Duality Dice",
      "roll": "Drink: roll Duality Dice",
      "reportTitle": "{source} - Drink: roll Duality Dice"
+    },
+    "presentation": {
+     "noReport": true
     }
    }
   ]

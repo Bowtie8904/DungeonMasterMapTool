@@ -67,6 +67,9 @@
      "chatButton": "Midnight Spirit: attack Spellcast",
      "roll": "Midnight Spirit: attack Spellcast",
      "reportTitle": "Midnight Spirit: attack Spellcast"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {
