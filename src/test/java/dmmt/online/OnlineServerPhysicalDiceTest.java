@@ -283,4 +283,29 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
             sheet.abort();
         }
     }
+
+    @Test
+    void aPagesOwnDiceAreThrownAndAnsweredWithTheRollersFacesOrRolledAtOnce() throws Exception {
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        try {
+            inbox.next("hello");
+            ObjectNode request = MAPPER.createObjectNode().put("type", "throwRequest").put("requestId", "r1");
+            request.putArray("sides").add(6).add(6);
+            send(ws, request);
+            JsonNode instant = inbox.next("throwResult");
+            assertEquals("r1", instant.path("requestId").asText());
+            assertEquals(2, instant.path("values").size(), "a page that cannot simulate gets the host's dice at once");
+            assertFalse(received(inbox, "diceThrow"));
+            ready(ws);
+            request.put("requestId", "r2");
+            send(ws, request);
+            JsonNode thrown = inbox.next("diceThrow");
+            assertEquals(playerId(), thrown.path("rollerId").asText());
+            send(ws, result(thrown, 5, 1));
+            JsonNode answer = inbox.next("throwResult", node -> "r2".equals(node.path("requestId").asText()), "No answer");
+            assertEquals(List.of(5, 1), List.of(answer.path("values").get(0).asInt(), answer.path("values").get(1).asInt()));
+            assertFalse(received(inbox, "roll"), "a page's own dice post no roll card");
+        } finally { ws.abort(); }
+    }
 }

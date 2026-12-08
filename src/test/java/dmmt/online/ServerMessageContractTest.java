@@ -74,6 +74,7 @@ class ServerMessageContractTest {
                         new DieDesign("#d9a93a", "#3a2606", "gloss"), true, new DiceTable.DieStart(new double[]{0.5, 4, 5.9},
                         new double[]{0, 0, 0, 1}, new double[]{1.5, 2, -24}, new double[]{3, -12.5, 20})))),
                 new ServerMessage.DiceTableState(true),
+                new ServerMessage.ThrowResult("r1", List.of(4, 11)),
                 new ServerMessage.RollUpdate(8, 1000, NODES.textNode("hope"), NODES.arrayNode().add("p1:v2:source:rule"), null,
                         null, null, NODES.numberNode(16), NODES.textNode("1d20+2"), NODES.arrayNode().add(14), null, null),
                 new ServerMessage.Audio(audio),

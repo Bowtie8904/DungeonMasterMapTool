@@ -183,6 +183,10 @@
   "type" : "diceTable",
   "enabled" : true
 }, {
+  "type" : "throwResult",
+  "requestId" : "r1",
+  "values" : [ 4, 11 ]
+}, {
   "type" : "rollUpdate",
   "id" : 8,
   "ts" : 1000,

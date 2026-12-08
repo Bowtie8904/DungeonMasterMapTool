@@ -614,6 +614,8 @@ export type ServerMessage =
   | ({ type: 'diceThrow' } & DiceThrow)
   /** The DM turned physical dice for the table on or off. */
   | { type: 'diceTable'; enabled: boolean }
+  /** The faces of the dice this page asked for (`throwRequest`, see `dice3d/physical-roll.ts`). */
+  | { type: 'throwResult'; requestId: string; values: number[] }
   | ({ type: 'rollUpdate'; id: number; ts: number } & Partial<Pick<RollMessage, 'outcome' | 'featureUses' | 'rewardClaimed' | 'deathResult' | 'featureRoll' | 'total' | 'expression' | 'rolls' | 'breakdown' | 'helpAlly'>>)
   | AudioMessage
   | { type: 'kicked'; reason?: string }

@@ -1,5 +1,6 @@
 import { acceptSheetVersion, getSheet, damageTaken, takeDeathMove, getDeathOptions, dmSheetAuthorization, hostFetch } from './api';
 import { installHostTexts, retryTexts, sharedText, TextsLoadError } from './daggerheart/text-catalog';
+import { PhysicalRoller, setRollFaces } from './dice3d/physical-roll';
 import { backoffDelay, Connection } from './net';
 import { el } from './core/dom';
 import { showLogin } from './login';
@@ -214,7 +215,10 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     {
       onOpen: () => {},
       onStatus: (s) => {
-        if (s === 'closed' || s === 'kicked' || s === 'unauthorized') bus.deliverRoll(null);
+        if (s === 'closed' || s === 'kicked' || s === 'unauthorized') {
+          bus.deliverRoll(null);
+          physicalRoller.disconnected();
+        }
         if (s === 'unauthorized' && !unauthorized) {
           unauthorized = true;
           if (dmSheetAuthorization()) report('The DM sheet session is unavailable. Close and reopen it while hosting.');
@@ -240,6 +244,10 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
         }
         if (m.type === 'roll') {
           bus.deliverRoll(m);
+          return;
+        }
+        if (m.type === 'throwResult') {
+          physicalRoller.answered(m.requestId, m.values);
           return;
         }
         if (m.type === 'catalogChanged') {
@@ -283,6 +291,9 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     },
     () => store.lastSeq,
   );
+  // The dice this sheet rolls for itself are thrown on the tray by the host; the player's map page simulates them.
+  const physicalRoller = new PhysicalRoller(message => conn.send(message));
+  setRollFaces(physicalRoller.roll);
   // The shared texts are loaded once, before the socket connects and the sheet shows (no round trip before a roll).
   try {
     await retryTexts(() => installHostTexts(path => hostFetch(path, { credentials: 'same-origin' })),

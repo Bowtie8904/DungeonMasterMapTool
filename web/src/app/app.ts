@@ -4,6 +4,7 @@ import { CompendiumPanel } from '../compendium';
 import { el } from '../core/dom';
 import { startSession, type SheetSession } from '../core/session';
 import { addToSheet } from '../daggerheart/compendium';
+import { PhysicalRoller, setRollFaces } from '../dice3d/physical-roll';
 import { DiceSounds } from '../dice3d/sound/dice-sounds';
 import { TrayController } from '../dice3d/tray';
 import { PartyWindow } from '../daggerheart/party/window';
@@ -217,7 +218,12 @@ export class App {
       () => this.store.lastSeq,
     );
     this.view.serverNow = () => this.conn.clock.serverNow(performance.now());
+    this.physicalRoller = new PhysicalRoller(message => this.conn.send(message));
+    setRollFaces(this.physicalRoller.roll);
   }
+
+  /** The dice this page rolls for itself (automation, rests, damage reduction...), thrown on the tray by the host. */
+  readonly physicalRoller: PhysicalRoller;
 
   start(): void {
     this.loading.joining();
@@ -323,6 +329,7 @@ export class App {
   private status(s: ConnectionStatus): void {
     this.overlays.setStatus(s);
     if (s === 'closed') this.drawings.connectionLost();
+    if (s === 'closed' || s === 'kicked' || s === 'unauthorized') this.physicalRoller.disconnected();
     if (s === 'closed' || s === 'kicked' || s === 'unauthorized') this.sheets.deliverRoll(null);
     if (s === 'unauthorized') this.loggedOut();
   }

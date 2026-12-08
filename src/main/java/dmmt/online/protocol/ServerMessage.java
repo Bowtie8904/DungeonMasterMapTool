@@ -193,6 +193,11 @@ public sealed interface ServerMessage {
         public String type() { return "diceTable"; }
     }
 
+    /** The faces of the dice a page asked for ({@code throwRequest}), in the order it asked. */
+    record ThrowResult(String requestId, List<Integer> values) implements ServerMessage {
+        public String type() { return "throwResult"; }
+    }
+
     /**
      * The parts of a posted roll that change after it is posted, copied from the stored roll: always its reactions
      * ({@code featureUses}) and dice, the others when the roll has them.

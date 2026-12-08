@@ -32,10 +32,11 @@ it('adds one "is rolling" line per throw at the end of the log and removes it wh
 
 it('routes throws and table switches to the tray, and a roll card of a throw ends its throw', () => {
   const tray = { addThrow: vi.fn(), setTable: vi.fn(), rollArrived: vi.fn() };
+  const physicalRoller = { answered: vi.fn() };
   const chat = { log: [], add: vi.fn(), render: vi.fn(), refreshCardStock: vi.fn() };
   const sheets = { deliverRoll: vi.fn(), deliverRollUpdate: vi.fn() };
   const handlers = { ...chatHandlers({ store: { state: null, applyRollUpdate: vi.fn() }, chat, sheets, tray }),
-    ...diceHandlers({ tray }) } as MessageHandlers;
+    ...diceHandlers({ tray, physicalRoller }) } as MessageHandlers;
   const t: DiceThrow = { throwId: 't1', seq: 0, startTick: 5, rollerId: 'p1', rollerName: 'Kael', dice: [] };
   routeMessage(handlers, { type: 'diceThrow', ...t });
   routeMessage(handlers, { type: 'diceTable', enabled: false });

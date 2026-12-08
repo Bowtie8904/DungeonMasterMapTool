@@ -161,10 +161,7 @@ final class DiceThrowService extends SessionService {
         DiceDesigns designs = DiceDesigns.DM_DESIGNS;
         DiceTable.Seat seat = DiceTable.Seat.TOP;
         if (client.dmActorId == null) {
-            // The roster's order (PlayerSessions.roster), without reading its sheets.
-            List<String> roster = channels().clients.values().stream().filter(connected -> connected.dmActorId == null)
-                    .map(connected -> connected.playerId).distinct().filter(id -> campaign().player(id) != null).toList();
-            int index = Math.max(0, roster.indexOf(client.playerId));
+            int index = Math.max(0, rosterOrder().indexOf(client.playerId));
             Campaign.Player player = campaign().player(client.playerId);
             designs = DiceDesigns.orDefault(player == null ? null : player.getDiceDesigns());
             seat = DiceTable.playerSeat(index);
@@ -176,6 +173,72 @@ final class DiceThrowService extends SessionService {
     /** A DM roll's throw: any browser's first report settles it. */
     void startDmThrow(String throwId, PhysicalDice.Plan plan, String toId, boolean secret, Consumer<List<Integer>> completion) {
         start(throwId, plan, "dm", "DM", null, DiceDesigns.DM_DESIGNS, DiceTable.Seat.TOP, toId, secret, completion);
+    }
+
+    /**
+     * Throws dice for any roll that is not a roll request: {@code faces} gets one face per entry of {@code sides}, in order.
+     * The dice are thrown on the tray when the table has physical dice, every die is a tray die (at most
+     * {@link DiceTable#MAX_THROW_DICE}) and a page of the roller simulates (for the DM, {@code rollerPlayerId} null, any page);
+     * then {@code faces} runs once the roller's dice stopped (under the lock, in its own sheet operation), with the host's
+     * dice after the timeout. Otherwise the host rolls at once and {@code faces} runs before this returns.
+     *
+     * @param dmSeat throw from the DM's seat with the DM's dice (the DM, or a DM's sheet view)
+     */
+    void throwDice(String rollerPlayerId, boolean dmSeat, List<Integer> sides, List<String> roles, Consumer<List<Integer>> faces) {
+        boolean thrown = enabled() && trayDice(sides)
+                && (rollerPlayerId == null ? channels().clients.keySet().stream().anyMatch(readySessions::containsKey)
+                    : playerReady(rollerPlayerId));
+        if (!thrown) {
+            faces.accept(hostFaces(sides));
+            return;
+        }
+        List<String> dieRoles = roles != null && roles.size() == sides.size() ? roles : java.util.Collections.nCopies(sides.size(), "other");
+        PhysicalDice.Plan plan = new PhysicalDice.Plan(List.copyOf(sides), List.copyOf(dieRoles));
+        Consumer<List<Integer>> settled = reported -> faces.accept(reported == null ? hostFaces(sides) : reported);
+        if (rollerPlayerId == null) {
+            start(newThrowId(), plan, "dm", "DM", null, DiceDesigns.DM_DESIGNS, DiceTable.Seat.TOP, null, false, settled);
+            return;
+        }
+        Campaign.Player player = campaign().player(rollerPlayerId);
+        String name = chat().chatName(rollerPlayerId, player == null ? rollerPlayerId : player.getName());
+        DiceDesigns designs = dmSeat ? DiceDesigns.DM_DESIGNS : DiceDesigns.orDefault(player == null ? null : player.getDiceDesigns());
+        DiceTable.Seat seat = dmSeat ? DiceTable.Seat.TOP : DiceTable.playerSeat(Math.max(0, rosterOrder().indexOf(rollerPlayerId)));
+        start(newThrowId(), plan, rollerPlayerId, name, rollerPlayerId, designs, seat, null, false, settled);
+    }
+
+    /**
+     * {@code throwRequest}: a page asks for dice it rolls itself (automation, rests, damage reduction...). The answer
+     * {@code throwResult} carries the faces: those of the thrown dice once they stopped, or the host's at once.
+     */
+    void onThrowRequest(OnlineClient client, JsonNode msg) {
+        String requestId = msg.path("requestId").asText("");
+        List<Integer> sides = new ArrayList<>();
+        for (JsonNode side : msg.path("sides")) sides.add(side.isInt() ? side.asInt() : 0);
+        List<String> roles = new ArrayList<>();
+        for (JsonNode role : msg.path("roles")) roles.add(List.of("hope", "fear").contains(role.asText()) ? role.asText() : "other");
+        if (requestId.isEmpty() || sides.isEmpty() || sides.size() > config.maxDice() || sides.stream().anyMatch(s -> s < 2 || s > 1000)) {
+            LOG.debug("Ignored a malformed dice request from {}", client.logLabel());
+            return;
+        }
+        throwDice(client.playerId, client.dmActorId != null, sides, roles, faces ->
+                channels().sendTo(client.ctx, messageJson(new ServerMessage.ThrowResult(requestId, faces))));
+    }
+
+    /** True when every die can be thrown on the tray and there are not too many of them. */
+    static boolean trayDice(List<Integer> sides) {
+        return !sides.isEmpty() && sides.size() <= DiceTable.MAX_THROW_DICE && DiceTable.TRAY_SIDES.containsAll(sides);
+    }
+
+    private List<Integer> hostFaces(List<Integer> sides) {
+        List<Integer> faces = new ArrayList<>();
+        for (int side : sides) faces.add(1 + dice().diceRandom.nextInt(side));
+        return faces;
+    }
+
+    /** The players in roster order (PlayerSessions.roster), without reading their sheets. */
+    private List<String> rosterOrder() {
+        return channels().clients.values().stream().filter(connected -> connected.dmActorId == null)
+                .map(connected -> connected.playerId).distinct().filter(id -> campaign().player(id) != null).toList();
     }
 
     static String newThrowId() {

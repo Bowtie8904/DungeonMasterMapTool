@@ -149,7 +149,7 @@ final class GameSocket extends SessionService {
                 return;
             }
             String type = msg.path("type").asText();
-            boolean infrastructure = List.of("clockSync", "pong", "resync", "diceReady", "diceResult").contains(type);
+            boolean infrastructure = List.of("clockSync", "pong", "resync", "diceReady", "diceResult", "throwRequest").contains(type);
             boolean sheetAction = List.of("roll", "chat").contains(type) && client.dmActorId.equals(msg.path("actorId").asText());
             if (!infrastructure && !sheetAction) {
                 LOG.warn("Refused a {} from {}: a DM sheet only controls its own character", Log.clean(type), client.logLabel());
@@ -169,6 +169,7 @@ final class GameSocket extends SessionService {
             case "roll" -> dice().onRoll(client, msg);
             case "diceReady" -> diceThrows().onReady(client, msg);
             case "diceResult" -> diceThrows().onResult(client, msg);
+            case "throwRequest" -> diceThrows().onThrowRequest(client, msg);
             case "fogExplored" -> maps().onFogExplored(client, msg);
             case "resync" -> {
                 LOG.info("{} asked to resync from seq {}", client.logLabel(), msg.path("lastSeq").asLong(0));
