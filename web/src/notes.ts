@@ -1,3 +1,4 @@
+import { rememberSetting } from './account-settings';
 import { notesRequest } from './api';
 import { bringToFront, makeDraggable, trackStacking } from './daggerheart/window';
 import { CANCEL_LABEL, el, openDialog } from './core/dom';
@@ -129,7 +130,7 @@ class NoteEditor {
     this.observer = new ResizeObserver(() => {
       if (this.element.classList.contains('minimised') || !this.element.offsetWidth) return;
       try {
-        localStorage.setItem(this.sizeKey, JSON.stringify([this.element.offsetWidth, this.element.offsetHeight]));
+        rememberSetting(this.sizeKey, JSON.stringify([this.element.offsetWidth, this.element.offsetHeight]));
       } catch (error) {
         if (!sizeWarning) report(`Could not remember note window size: ${(error as Error).message}`);
         sizeWarning = true;

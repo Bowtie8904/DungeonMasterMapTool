@@ -1,3 +1,4 @@
+import { rememberSetting } from './account-settings';
 import { bringToFront, makeDraggable, trackStacking } from './daggerheart/window';
 import { el, loadingNote } from './core/dom';
 import { sharedText } from './daggerheart/text-catalog';
@@ -87,7 +88,7 @@ class SeenHandouts {
     const keep = new Set(current);
     this.ids = new Set([...next].filter(id => keep.has(id)));
     if (!this.key) return;
-    try { localStorage.setItem(this.key, JSON.stringify([...this.ids])); } catch { /* storage full or blocked: dots return */ }
+    try { rememberSetting(this.key, JSON.stringify([...this.ids])); } catch { /* storage full or blocked: dots return */ }
   }
 
   get known(): boolean { return this.ids !== null; }

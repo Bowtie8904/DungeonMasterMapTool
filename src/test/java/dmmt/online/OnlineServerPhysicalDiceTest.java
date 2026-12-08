@@ -308,6 +308,30 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
     }
 
     @Test
+    void browserSettingsAreKeptOnThePlayerAccount() throws Exception {
+        String cookie = cookie();
+        assertEquals(0, MAPPER.readTree(preferences(cookie, null, null).body()).path("browserSettings").size());
+        HttpResponse<String> saved = preferences(cookie, null,
+                "{\"browserSettings\":{\"dmmt.diceAboveWindows\":\"1\",\"dmmt.volume\":\"0.3\"}}");
+        assertEquals(200, saved.statusCode(), saved.body());
+        assertEquals("1", MAPPER.readTree(saved.body()).path("browserSettings").path("dmmt.diceAboveWindows").asText());
+        HttpResponse<String> merged = preferences(cookie, null, "{\"browserSettings\":{\"dmmt.volume\":null,\"dmmt.muted\":\"1\"}}");
+        assertEquals(200, merged.statusCode(), merged.body());
+        assertEquals(java.util.Map.of("dmmt.diceAboveWindows", "1", "dmmt.muted", "1"),
+                store.load(campaign.getId()).player(playerId()).getBrowserSettings());
+        assertEquals(400, preferences(cookie, null, "{\"browserSettings\":{\"volume\":\"1\"}}").statusCode());
+        assertEquals(400, preferences(cookie, null, "{\"browserSettings\":{\"dmmt.volume\":1}}").statusCode());
+        assertEquals(400, preferences(cookie, null, "{\"browserSettings\":[]}").statusCode());
+        assertEquals(400, preferences(cookie, null,
+                "{\"browserSettings\":{\"dmmt.big\":\"" + "x".repeat(BrowserSettings.MAX_VALUE_LENGTH + 1) + "\"}}").statusCode());
+
+        campaign.getActors().add(Campaign.Actor.builder().id("settings-sheet").name("Sheet").ownerId(playerId()).build());
+        String token = URI.create(server.dmSheetUrl("settings-sheet")).getFragment();
+        assertEquals(400, preferences(null, token, "{\"browserSettings\":{\"dmmt.muted\":\"0\"}}").statusCode());
+        assertEquals(0, MAPPER.readTree(preferences(null, token, null).body()).path("browserSettings").size());
+    }
+
+    @Test
     void aDetachedSheetsRollIsThrownAndSettledByThePlayersMapPage() throws Exception {
         String cookie = cookie();
         Inbox mapInbox = new Inbox(), sheetInbox = new Inbox();

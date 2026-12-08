@@ -2242,7 +2242,11 @@ the key is probably misspelled.
 ## Browser-local preferences (not in the settings file)
 
 These preferences belong to the Online Play browser client and are **not** stored in `dmmt-settings.ini`.
-Unless noted otherwise, each one is kept in that browser's local storage and affects only that player's screen.
+Unless noted otherwise, each one affects only that player's screen. The page reads them from the browser's local
+storage, and the host keeps a copy on the player account (in the campaign file), so they come back when the session is
+reached through a new address (a new tunnel URL starts with empty local storage) or from another device. When the
+page starts after login, the account's copy wins; an account without a copy yet takes this browser's settings. Changes
+reach the host about half a second after they are made. The DM's own pages keep theirs in the DM's browser only.
 The player's Settings section groups them in collapsible groups (Shortcuts, Audio, Display, Performance, Chat), all
 collapsed when the page opens.
 

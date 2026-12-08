@@ -13,6 +13,8 @@ import lombok.NoArgsConstructor;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 
 /** A campaign: players, actors and control links; independent of projects and maps. */
@@ -130,6 +132,13 @@ public class Campaign {
         /** The player's dice on the physical dice tray; null until they choose (then {@link DiceDesigns#DEFAULT}). */
         @JsonInclude(JsonInclude.Include.NON_NULL)
         private DiceDesigns diceDesigns;
+        /**
+         * The player's browser settings ("dmmt." keys of the browser's local storage), kept here so they survive the
+         * session URL changing (a new tunnel address is a new origin with empty storage). See {@link BrowserSettings}.
+         */
+        @Builder.Default
+        @JsonInclude(JsonInclude.Include.NON_EMPTY)
+        private Map<String, String> browserSettings = new TreeMap<>();
         private String color;
         /** {@code argon2id$m$t$p$saltB64$hashB64}; absent until configured, even empty passwords are hashed. */
         private String passwordHash;

@@ -8,6 +8,7 @@ import { startDmChat } from './dm-chat';
 import { startDmParty } from './dm-party';
 import { startSession } from './core/session';
 import { installActionLog, installClientLog } from './client-log';
+import { loadAccountSettings } from './account-settings';
 
 const root = document.getElementById('app')!;
 const sheetMatch = /^\/sheet\/([^/]+)\/?$/.exec(location.pathname);
@@ -20,9 +21,12 @@ const pageName = params.get('dm-compendium') === '1' ? 'DM compendium' : params.
 installClientLog(pageName);
 installActionLog(pageName);
 
+/** Starts the map page once the player's account settings are in local storage (a new session URL starts empty). */
 function startMain(): void {
-  const app = new App(root, () => void showLogin(root, startMain));
-  app.start();
+  void loadAccountSettings().then(() => {
+    const app = new App(root, () => void showLogin(root, startMain));
+    app.start();
+  });
 }
 
 if (params.get('dm-compendium') === '1') {
@@ -38,7 +42,8 @@ if (params.get('dm-compendium') === '1') {
     startSession({ dmSheetToken: location.hash.slice(1) });
     history.replaceState(null, '', location.pathname + location.search);
   }
-  void startSheet(root, decodeURIComponent(sheetMatch[1]));
+  const accountSettings = params.get('dm-sheet') === '1' ? Promise.resolve() : loadAccountSettings();
+  void accountSettings.then(() => startSheet(root, decodeURIComponent(sheetMatch[1])));
 } else {
   // The session cookie is HttpOnly: try the socket first, the login screen appears when it is refused.
   startMain();

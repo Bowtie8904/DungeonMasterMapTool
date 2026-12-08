@@ -1,3 +1,4 @@
+import { rememberSetting } from './account-settings';
 import type { LogEntry } from './chat';
 import { isDeathMoveReport, parseActionReport } from './daggerheart/action-summary';
 import { parseDamageReport } from './daggerheart/damage-summary';
@@ -57,7 +58,7 @@ export function chatFilterMode(key: ChatFilterKey): ChatFilterMode {
 }
 
 export function setChatFilterMode(key: ChatFilterKey, mode: ChatFilterMode): void {
-  try { localStorage.setItem(STORAGE_PREFIX + key, mode); } catch { /* storage blocked: the choice lasts this page only */ }
+  try { rememberSetting(STORAGE_PREFIX + key, mode); } catch { /* storage blocked: the choice lasts this page only */ }
 }
 
 /** The filter kind of an entry, or null when it is always shown (plain chat, whispers). */

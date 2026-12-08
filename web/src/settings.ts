@@ -1,3 +1,4 @@
+import { rememberSetting } from './account-settings';
 import { DEFAULT_MAX_PARTICLES } from './weather';
 
 export const REDUCED_MAX_PARTICLES = 300;
@@ -8,7 +9,7 @@ function flag(key: string, fallback: boolean): boolean {
 }
 
 function setFlag(key: string, on: boolean): void {
-  localStorage.setItem(key, on ? '1' : '0');
+  rememberSetting(key, on ? '1' : '0');
 }
 
 function num(key: string, fallback: number): number {
@@ -21,25 +22,25 @@ export const settings = {
     return Math.max(0, Math.min(1, num('dmmt.volume', 0.5)));
   },
   set volume(v: number) {
-    localStorage.setItem('dmmt.volume', String(v));
+    rememberSetting('dmmt.volume', String(v));
   },
   get musicVolume(): number {
     return Math.max(0, Math.min(1, num('dmmt.musicVolume', 0.5)));
   },
   set musicVolume(v: number) {
-    localStorage.setItem('dmmt.musicVolume', String(v));
+    rememberSetting('dmmt.musicVolume', String(v));
   },
   get effectsVolume(): number {
     return Math.max(0, Math.min(1, num('dmmt.effectsVolume', 0.5)));
   },
   set effectsVolume(v: number) {
-    localStorage.setItem('dmmt.effectsVolume', String(v));
+    rememberSetting('dmmt.effectsVolume', String(v));
   },
   get muted(): boolean {
     return localStorage.getItem('dmmt.muted') === '1';
   },
   set muted(m: boolean) {
-    localStorage.setItem('dmmt.muted', m ? '1' : '0');
+    rememberSetting('dmmt.muted', m ? '1' : '0');
   },
   get maxParticles(): number {
     return Math.max(0, num('dmmt.maxParticles', DEFAULT_MAX_PARTICLES));
@@ -48,19 +49,19 @@ export const settings = {
     return localStorage.getItem('dmmt.smoothTokens') !== '0';
   },
   set smoothTokens(on: boolean) {
-    localStorage.setItem('dmmt.smoothTokens', on ? '1' : '0');
+    rememberSetting('dmmt.smoothTokens', on ? '1' : '0');
   },
   get moveLine(): boolean {
     return localStorage.getItem('dmmt.moveLine') !== '0';
   },
   set moveLine(on: boolean) {
-    localStorage.setItem('dmmt.moveLine', on ? '1' : '0');
+    rememberSetting('dmmt.moveLine', on ? '1' : '0');
   },
   get tokenResources(): boolean {
     return localStorage.getItem('dmmt.tokenResources') === '1';
   },
   set tokenResources(on: boolean) {
-    localStorage.setItem('dmmt.tokenResources', on ? '1' : '0');
+    rememberSetting('dmmt.tokenResources', on ? '1' : '0');
   },
   /** Performance toggles, each independent; they only change this browser's drawing. */
   get showWeather(): boolean {
@@ -124,13 +125,13 @@ export const settings = {
     return Math.max(0, Math.min(1, num('dmmt.diceVolume', 0.6)));
   },
   set diceVolume(v: number) {
-    localStorage.setItem('dmmt.diceVolume', String(v));
+    rememberSetting('dmmt.diceVolume', String(v));
   },
   get diceQuality(): 'low' | 'high' {
     return localStorage.getItem('dmmt.diceQuality') === 'low' ? 'low' : 'high';
   },
   set diceQuality(quality: 'low' | 'high') {
-    localStorage.setItem('dmmt.diceQuality', quality);
+    rememberSetting('dmmt.diceQuality', quality);
   },
   /** Particle cap after "Reduce weather particles". */
   get effectiveMaxParticles(): number {

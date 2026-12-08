@@ -666,22 +666,28 @@ final class PlayerSessions extends SessionService {
             }
             String previous = dm ? campaign().getDmDomainCardView() : player.getDomainCardView();
             DiceDesigns previousDesigns = dm ? null : player.getDiceDesigns();
+            Map<String, String> previousBrowser = dm ? null : player.getBrowserSettings();
             if (save) {
                 try {
-                    // A save names one preference or both: domainCardView and diceDesigns (the DM's dice are fixed).
+                    // A save names any of domainCardView, diceDesigns and browserSettings (the DM's dice are fixed, and the
+                    // DM's pages run on the DM's own computer, so their browser settings stay in that browser).
                     JsonNode request = MAPPER.readTree(ctx.body());
                     JsonNode value = request == null ? null : request.get("domainCardView");
                     JsonNode designs = request == null ? null : request.get("diceDesigns");
-                    if (value == null && designs == null || value != null
+                    JsonNode browser = request == null ? null : request.get("browserSettings");
+                    if (value == null && designs == null && browser == null || value != null
                             && (!value.isTextual() || !List.of("card", "list").contains(value.asText()))) {
                         json(ctx, 400, errorBody("Domain card view must be card or list."));
                         return;
                     }
                     if (designs != null && dm) throw new IllegalArgumentException("The DM's dice cannot be redesigned.");
+                    if (browser != null && dm) throw new IllegalArgumentException("The DM's browser settings stay in the DM's browser.");
                     DiceDesigns parsed = designs == null ? null : DiceDesigns.parse(designs);
+                    Map<String, String> mergedBrowser = browser == null ? null : BrowserSettings.merge(previousBrowser, browser);
                     if (value != null && dm) campaign().setDmDomainCardView(value.asText());
                     else if (value != null) player.setDomainCardView(value.asText());
                     if (parsed != null) player.setDiceDesigns(parsed);
+                    if (mergedBrowser != null) player.setBrowserSettings(mergedBrowser);
                 } catch (IOException e) {
                     json(ctx, 400, errorBody("Invalid preference request."));
                     return;
@@ -696,6 +702,7 @@ final class PlayerSessions extends SessionService {
                     else {
                         player.setDomainCardView(previous);
                         player.setDiceDesigns(previousDesigns);
+                        player.setBrowserSettings(previousBrowser);
                     }
                     json(ctx, 500, errorBody("Could not save the preferences: " + e.getMessage()));
                     return;
@@ -706,6 +713,7 @@ final class PlayerSessions extends SessionService {
                     .put("userId", dm ? "dm:" + campaign().getId() : playerId)
                     .put("domainCardView", "list".equals(view) ? "list" : "card");
             body.set("diceDesigns", MAPPER.valueToTree(dm ? DiceDesigns.DM_DESIGNS : DiceDesigns.orDefault(player.getDiceDesigns())));
+            body.set("browserSettings", MAPPER.valueToTree(dm || player.getBrowserSettings() == null ? Map.of() : player.getBrowserSettings()));
             json(ctx, 200, body);
         }
     }
