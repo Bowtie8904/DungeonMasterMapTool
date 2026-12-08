@@ -23,6 +23,11 @@ export interface DiceSettingsDeps {
   loadEditor(): Promise<CreateEditor>;
 }
 
+/** Puts the dice tray over the floating windows or below them (the page's `dice-above-windows` class, see map-ui.css). */
+export function applyDiceAboveWindows(on: boolean): void {
+  if (typeof document !== 'undefined') document.documentElement?.classList.toggle('dice-above-windows', on);
+}
+
 const defaultDeps: DiceSettingsDeps = {
   loadDesigns: diceDesignsPreference,
   saveDesigns: saveDiceDesigns,
@@ -39,6 +44,7 @@ export class DiceSettings {
   private readonly offLine = el('p', { class: 'tool-hint' }, 'Physical dice are turned off for this table.');
   private readonly controls = el('div', { class: 'settings-fold-body dice-settings hidden' });
   private readonly show3d = el('input', { type: 'checkbox', checked: settings.show3dDice });
+  private readonly above = el('input', { type: 'checkbox', checked: settings.diceAboveWindows });
   private readonly volume = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(settings.diceVolume), title: 'Dice volume' });
   private readonly qualityButtons: Array<[DiceQuality, HTMLButtonElement]>;
   private readonly editorSlot = el('div', { class: 'dice-design-editor' });
@@ -56,6 +62,10 @@ export class DiceSettings {
       this.host.tray.setShow3d(this.show3d.checked);
       this.updateQuality();
     });
+    this.above.addEventListener('change', () => {
+      settings.diceAboveWindows = this.above.checked;
+      applyDiceAboveWindows(this.above.checked);
+    });
     this.qualityButtons = (['low', 'high'] as const).map(quality => {
       const button = el('button', { type: 'button' }, quality === 'low' ? 'Low' : 'High');
       button.addEventListener('click', () => {
@@ -72,6 +82,7 @@ export class DiceSettings {
     this.controls.append(
       el('label', { class: 'setting-check', title: 'Draw the dice of every roll in 3D over the map.' }, this.show3d, ' Show 3D dice'),
       el('div', { class: 'setting-select' }, el('span', {}, 'Quality'), quality),
+      el('label', { class: 'setting-check', title: 'Roll the dice over character sheets, notes and handouts instead of below them.' }, this.above, ' Roll dice over windows'),
       el('p', { class: 'tool-hint' }, 'Off: nothing is drawn and no 3D graphics are loaded. The dice still roll in the background, so results stay the same for everyone and cards appear when the dice stop.'),
       el('label', { class: 'vol' }, 'Dice volume', this.volume),
       el('p', { class: 'tool-hint' }, 'The sound of the dice hitting the table and each other, also with 3D dice off. It is independent of the music and ambience the DM plays; turning sound off under Audio mutes it too.'),
@@ -80,6 +91,7 @@ export class DiceSettings {
     this.element = el('details', { class: 'settings-group settings-fold' }, el('summary', {}, 'Dice'),
       el('div', { class: 'settings-fold-body' }, this.offLine, this.controls));
     this.element.addEventListener('toggle', () => this.syncEditor());
+    applyDiceAboveWindows(settings.diceAboveWindows);
     this.updateQuality();
   }
 
@@ -97,6 +109,7 @@ export class DiceSettings {
 
   private updateQuality(): void {
     const on = this.show3d.checked;
+    this.above.disabled = !on;
     for (const [quality, button] of this.qualityButtons) {
       button.setAttribute('aria-pressed', String(quality === settings.diceQuality));
       button.disabled = !on;

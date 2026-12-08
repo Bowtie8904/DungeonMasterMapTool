@@ -47,6 +47,18 @@ function fixture() {
   return { dice, root, tray, toast, deps, editor, createEditor, checkbox, quality, open, change: (d: DiceDesigns) => onChange(d) };
 }
 
+it('rolls the dice below the windows by default and over them once chosen, stored on this device', async () => {
+  const f = fixture();
+  const html = (document as unknown as { documentElement: FakeElement }).documentElement;
+  const above = f.root.querySelectorAll('input').find(input => input.parentElement?.text().includes('Roll dice over windows'))!;
+  expect([above.checked, html.classList.contains('dice-above-windows')]).toEqual([false, false]);
+  await above.toggle(true);
+  expect(storage.get('dmmt.diceAboveWindows')).toBe('1');
+  expect(html.classList.contains('dice-above-windows')).toBe(true);
+  await f.checkbox.toggle(false);
+  expect(above.disabled).toBe(true);
+});
+
 it('shows 3D dice in high quality by default and stores both choices on this device', async () => {
   const f = fixture();
   expect(f.checkbox.checked).toBe(true);

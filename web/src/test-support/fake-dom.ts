@@ -181,7 +181,7 @@ export interface FakeDom { body: FakeElement; document: { activeElement: unknown
 export function installFakeDom(): FakeDom {
   const body = new FakeElement('body');
   const doc = {
-    body, activeElement: null as unknown,
+    body, documentElement: new FakeElement('html'), activeElement: null as unknown,
     createElement: (tag: string) => new FakeElement(tag),
     createElementNS: (_namespace: string, tag: string) => new FakeElement(tag),
     createTextNode: (text: string) => text,

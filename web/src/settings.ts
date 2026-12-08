@@ -112,6 +112,13 @@ export const settings = {
   set show3dDice(on: boolean) {
     setFlag('dmmt.show3dDice', on);
   },
+  /** Draws the dice tray over the floating windows (character sheets, notes, handouts) instead of below them. */
+  get diceAboveWindows(): boolean {
+    return flag('dmmt.diceAboveWindows', false);
+  },
+  set diceAboveWindows(on: boolean) {
+    setFlag('dmmt.diceAboveWindows', on);
+  },
   /** The dice sounds' own volume (0..1), independent of the DM's music and ambience. */
   get diceVolume(): number {
     return Math.max(0, Math.min(1, num('dmmt.diceVolume', 0.6)));
