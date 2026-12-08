@@ -17,11 +17,15 @@ beforeEach(() => { dom = installFakeDom(); });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('choice presentation', () => {
-  it('uses segmented buttons for up to six short plain labels', () => {
-    expect(choicePresentation(plain('Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'))).toBe('segmented');
+  it('uses segmented buttons for up to two short plain labels with one answer, and up to six with several', () => {
+    expect(choicePresentation(plain('Agility', 'Strength'))).toBe('segmented');
+    expect(choicePresentation(plain('Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'), 2)).toBe('segmented');
   });
 
-  it('uses a native select for a longer list of plain labels with one answer, and cards for several answers', () => {
+  it('uses a native select for more than two plain labels with one answer, and cards for a longer list with several answers', () => {
+    expect(choicePresentation(plain('Agility', 'Strength', 'Finesse'))).toBe('select');
+    expect(choicePresentation(plain('Agility', 'Strength', 'Finesse', 'Instinct', 'Presence', 'Knowledge'))).toBe('select');
+    expect(choicePresentation(plain('A label much longer than a segment', 'B', 'C'))).toBe('select');
     const seven = plain('A', 'B', 'C', 'D', 'E', 'F', 'G');
     expect(choicePresentation(seven)).toBe('select');
     expect(choicePresentation(seven, 2)).toBe('cards');
@@ -30,7 +34,9 @@ describe('choice presentation', () => {
   it('uses cards for any description or meta line, and for long labels', () => {
     expect(choicePresentation([{ id: 'a', label: 'A', description: 'Text' }, { id: 'b', label: 'B' }])).toBe('cards');
     expect(choicePresentation([{ id: 'a', label: 'A', meta: 'Tier 1' }])).toBe('cards');
+    expect(choicePresentation([{ id: 'a', label: 'A', description: 'Text' }, { id: 'b', label: 'B' }, { id: 'c', label: 'C' }])).toBe('cards');
     expect(choicePresentation(plain('A label much longer than a segment'))).toBe('cards');
+    expect(choicePresentation(plain('A label much longer than a segment', 'B', 'C'), 2)).toBe('cards');
   });
 
   it('with toggleMax uses segmented buttons up to that many options and a select beyond, also after new options', () => {
