@@ -42,6 +42,19 @@ class DiceFeedTest {
     }
 
     @Test
+    void reportsTheDualityGlowWithItsAgeFromTheFirstGlowingFrame() {
+        DiceFeed feed = new DiceFeed();
+        feed.accept(diceThrow("a", 1000));
+        String still = die("a:1", 0, 0.7, 0, 1);
+        String glowing = still.substring(0, still.length() - 1) + "," + DiceFeed.GLOW_CRIT + "]";
+        feed.accept(frames(frame(1000, still, ""), frame(1004, glowing, ""), frame(1008, glowing, "")));
+        assertEquals(0, feed.frameAt(1002).get(0).glow(), "no glow before the throw stopped");
+        DiceFeed.ShownDie lit = feed.frameAt(1010).get(0);
+        assertEquals(DiceFeed.GLOW_CRIT, lit.glow());
+        assertEquals(6, lit.glowAge(), 1e-9, "counted from the first glowing frame");
+    }
+
+    @Test
     void interpolatesBetweenTheFramesAroundTheRenderTick() {
         DiceFeed feed = new DiceFeed();
         feed.accept(diceThrow("a", 100));

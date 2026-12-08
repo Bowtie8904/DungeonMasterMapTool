@@ -2,8 +2,8 @@
  * The motion of the tray for the DM app (`diceFrames`): the DM's desktop app cannot run the physics, so the one page the
  * host picked (`diceStream`) samples its world and sends it; the host forwards it to the DM view and the player screen.
  *
- * - A frame every `STREAM_EVERY_TICKS` ticks, on ticks divisible by it: every die (key, position, rotation, opacity) and the
- *   impacts heard since the previous frame.
+ * - A frame every `STREAM_EVERY_TICKS` ticks, on ticks divisible by it: every die (key, position, rotation, opacity, and
+ *   the duality glow of a stopped Hope or Fear die, `STREAM_GLOW`) and the impacts heard since the previous frame.
  * - Frames go out in batches: once they cover `STREAM_BATCH_TICKS` (about 100 ms), at once on a hidden page (its 250 ms
  *   timer sends what it stepped), never more than `STREAM_MAX_FRAMES` per message.
  * - An empty tray is sent once (an empty `d`), then nothing until dice come again.
@@ -14,8 +14,10 @@ export const STREAM_EVERY_TICKS = 4;
 export const STREAM_BATCH_TICKS = 12;
 export const STREAM_MAX_FRAMES = 15;
 
-/** `[key, x, y, z, qx, qy, qz, qw, opacity]` */
-export type StreamDie = [string, number, number, number, number, number, number, number, number];
+/** `[key, x, y, z, qx, qy, qz, qw, opacity]`, plus the glow code (`STREAM_GLOW`) on a glowing die. */
+export type StreamDie = [string, number, number, number, number, number, number, number, number, number?];
+/** The tenth entry of a glowing die: gold (roll with Hope), purple (roll with Fear), gold on a critical. */
+export const STREAM_GLOW = { gold: 1, purple: 2, crit: 3 } as const;
 /** `[kind, strength, sides, finish, x]` */
 export type StreamImpact = [ImpactKind, number, number, DieFinish, number];
 export interface StreamFrame { t: number; d: StreamDie[]; i: StreamImpact[] }
@@ -52,7 +54,8 @@ export class FrameStream {
     const d = frame.dice.map((die): StreamDie => [die.key,
       round(die.position[0], 3), round(die.position[1], 3), round(die.position[2], 3),
       round(die.rotation[0], 4), round(die.rotation[1], 4), round(die.rotation[2], 4), round(die.rotation[3], 4),
-      round(die.opacity, 3)]);
+      round(die.opacity, 3),
+      ...die.glow ? [die.glow.crit ? STREAM_GLOW.crit : STREAM_GLOW[die.glow.color]] : []] as StreamDie);
     this.frames.push({ t, d, i: this.heard });
     this.heard = [];
     if (this.frames.length >= STREAM_MAX_FRAMES) this.flush();

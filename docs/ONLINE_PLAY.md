@@ -128,6 +128,10 @@ the dice of different players knock into each other.
   retries) reuses the faces of its first run instead of throwing again.
 - **Secret and whispered rolls:** players see the DM's secret dice tumble with `?` faces; dice of a whisper show `?` to
   everyone outside it.
+- **Hope and Fear light:** once a duality roll's dice stop, a soft halo glows under the deciding die: gold under the Hope die
+  for a roll with Hope, purple under the Fear die for a roll with Fear, gold under both on a critical (with a short burst of
+  rays). Dice whose numbers a viewer does not see never glow. The DM view and the player screen show it too (`glowLook`,
+  mirrored by `DiceProjection.glow`).
 - **Each player's settings** (Settings > Dice): **Show 3D dice** (off: nothing is drawn and no 3D graphics are loaded; the
   dice still roll in the background, so results stay the same for everyone), **Quality** (Low: no shadows, plainer
   edges), **Roll dice over windows** (off by default: the dice roll below character sheets, notes and handouts; on: over

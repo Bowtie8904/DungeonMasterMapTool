@@ -9,6 +9,7 @@ import {
 } from 'three';
 import type { DiceView, FrameDie, TrayFrame } from '../types';
 import { DiceKit } from './dice-kit';
+import { OutcomeGlow } from './outcome-glow';
 import { FINISH, fitTable, type Quality } from './look';
 import { fillLight, studioEnvironment, traySun } from './studio';
 
@@ -22,6 +23,7 @@ export class TrayView implements DiceView {
   private readonly sun = traySun();
   private readonly ground = new Mesh(new PlaneGeometry(300, 300), new ShadowMaterial({ opacity: 0.4 }));
   private readonly dice = new Map<string, DieMesh>();
+  private readonly glow = new OutcomeGlow(this.scene);
   private kit: DiceKit;
   private renderer: WebGLRenderer | null = null;
   private host: HTMLElement | null = null;
@@ -72,6 +74,7 @@ export class TrayView implements DiceView {
       this.place(die, die.hidden && !showHidden);
     }
     for (const key of [...this.dice.keys()]) if (!seen.has(key)) this.remove(key);
+    this.glow.update(frame.dice);
     this.kit.prune();
     // An empty tray needs one draw to clear the dice away, then none until dice come back.
     if (!this.renderer || (!frame.dice.length && !this.drewDice)) return;
@@ -83,6 +86,7 @@ export class TrayView implements DiceView {
     this.observer?.disconnect();
     this.observer = null;
     this.clearDice();
+    this.glow.dispose();
     this.kit.dispose();
     this.ground.geometry.dispose();
     this.ground.material.dispose();

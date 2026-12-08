@@ -3,6 +3,7 @@ package dmmt.app.dice;
 import com.fasterxml.jackson.databind.JsonNode;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,15 +39,24 @@ public final class DiceFeed {
     public record ThrowDie(int sides, String role, String body, String ink, String finish, String edge, boolean hidden) {
     }
 
-    /** A die to draw now: its throw definition, position, rotation {@code [x, y, z, w]} and opacity. */
-    public record ShownDie(String key, ThrowDie die, double[] pos, double[] q, double opacity) {
+    /**
+     * A die to draw now: its throw definition, position, rotation {@code [x, y, z, w]}, opacity, and its duality glow
+     * ({@link #GLOW_GOLD}, {@link #GLOW_PURPLE}, {@link #GLOW_CRIT}, 0 for none) with the ticks since it began.
+     */
+    public record ShownDie(String key, ThrowDie die, double[] pos, double[] q, double opacity, int glow, double glowAge) {
+        public ShownDie(String key, ThrowDie die, double[] pos, double[] q, double opacity) {
+            this(key, die, pos, q, opacity, 0, 0);
+        }
     }
+
+    /** The glow codes of a streamed die (the tenth entry, {@code STREAM_GLOW} in {@code web/src/dice3d/frame-stream.ts}). */
+    public static final int GLOW_GOLD = 1, GLOW_PURPLE = 2, GLOW_CRIT = 3;
 
     /** One impact of a frame: kind ({@code floor}, {@code wall}, {@code die}), strength 0..1, size, finish, x -1..1. */
     public record Impact(long tick, String kind, double strength, int sides, String finish, double x) {
     }
 
-    private record FrameDie(double[] pos, double[] q, double opacity) {
+    private record FrameDie(double[] pos, double[] q, double opacity, int glow) {
     }
 
     private record Frame(long tick, Map<String, FrameDie> dice, List<Impact> impacts) {
@@ -57,6 +67,8 @@ public final class DiceFeed {
 
     private final Map<String, Throw> throwsById = new LinkedHashMap<>();
     private final NavigableMap<Long, Frame> frames = new TreeMap<>();
+    /** The first frame tick each die glowed at: its glow's age counts from there (the throw stopped then). */
+    private final Map<String, Long> glowSince = new HashMap<>();
     private long lastThrowTick = Long.MIN_VALUE;
     private long impactsPlayedTo = Long.MIN_VALUE;
 
@@ -78,6 +90,7 @@ public final class DiceFeed {
     public synchronized void clear() {
         throwsById.clear();
         frames.clear();
+        glowSince.clear();
         lastThrowTick = Long.MIN_VALUE;
     }
 
@@ -119,8 +132,11 @@ public final class DiceFeed {
                     finite &= Double.isFinite(values[i]);
                 }
                 if (!finite) continue;
+                int glow = d.size() > 9 ? d.get(9).asInt(0) : 0;
+                if (glow < GLOW_GOLD || glow > GLOW_CRIT) glow = 0;
+                if (glow != 0) glowSince.merge(d.get(0).asText(), tick, Math::min);
                 dice.put(d.get(0).asText(), new FrameDie(new double[]{values[0], values[1], values[2]},
-                        new double[]{values[3], values[4], values[5], values[6]}, Math.clamp(values[7], 0, 1)));
+                        new double[]{values[3], values[4], values[5], values[6]}, Math.clamp(values[7], 0, 1), glow));
             }
             List<Impact> impacts = new ArrayList<>();
             for (JsonNode i : frame.path("i")) {
@@ -155,8 +171,10 @@ public final class DiceFeed {
             FrameDie db = b.dice().getOrDefault(entry.getKey(), da);
             double[] pos = new double[3];
             for (int i = 0; i < 3; i++) pos[i] = da.pos()[i] * (1 - k) + db.pos()[i] * k;
+            Long since = da.glow() == 0 ? null : glowSince.get(entry.getKey());
             shown.add(new ShownDie(entry.getKey(), die, pos, nlerp(da.q(), db.q(), k),
-                    da.opacity() * (1 - k) + db.opacity() * k));
+                    da.opacity() * (1 - k) + db.opacity() * k, since == null ? 0 : da.glow(),
+                    since == null ? 0 : Math.max(0, renderTick - since)));
         }
         return shown;
     }
@@ -216,6 +234,7 @@ public final class DiceFeed {
         for (Iterator<Map.Entry<String, Throw>> it = throwsById.entrySet().iterator(); it.hasNext(); ) {
             if (renderTick - it.next().getValue().startTick() > THROW_KEEP_TICKS) it.remove();
         }
+        glowSince.values().removeIf(tick -> renderTick - tick > THROW_KEEP_TICKS);
     }
 
     /** Normalized linear interpolation of two unit quaternions along the shorter way. */

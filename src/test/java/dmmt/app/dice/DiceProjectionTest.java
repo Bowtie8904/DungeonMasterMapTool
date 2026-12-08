@@ -120,4 +120,22 @@ class DiceProjectionTest {
     private static double max(double[] values) {
         return java.util.Arrays.stream(values).max().orElseThrow();
     }
+
+    @Test
+    void lightsTheDualityGlowLikeTheBrowsers() {
+        DiceProjection.Fit fit = DiceProjection.Fit.of(260, 150);
+        assertNull(DiceProjection.glow(0, 120, 1, 130, 75, fit.scale()));
+        DiceProjection.Glow fear = DiceProjection.glow(DiceFeed.GLOW_PURPLE, 120, 1, 130, 75, fit.scale());
+        assertArrayEquals(new double[]{168, 104, 255}, fear.rgb());
+        assertEquals(0.55, fear.alpha(), 1e-9);
+        assertEquals(0, fear.burstAlpha(), "no burst without a critical");
+        assertEquals(0, DiceProjection.glow(DiceFeed.GLOW_GOLD, 0, 1, 0, 0, 10).alpha(), 1e-9, "fades in from nothing");
+        DiceProjection.Glow crit = DiceProjection.glow(DiceFeed.GLOW_CRIT, 60, 1, 130, 75, fit.scale());
+        assertArrayEquals(new double[]{255, 196, 70}, crit.rgb(), "a critical is gold");
+        assertTrue(crit.burstAlpha() > 0 && crit.burstOuter() > crit.burstInner());
+        assertEquals(0, DiceProjection.glow(DiceFeed.GLOW_CRIT, 120, 1, 130, 75, fit.scale()).burstAlpha(), "the burst lasts a second");
+        DiceFeed.ShownDie shown = new DiceFeed.ShownDie("a:0", die(12, "matte", false, new double[]{0, 0.7, 0}, FLAT).die(),
+                new double[]{0, 0.7, 0}, FLAT, 1, DiceFeed.GLOW_GOLD, 120);
+        assertNotNull(DiceProjection.projectDie(shown, fit, false).glow());
+    }
 }

@@ -27,7 +27,32 @@ final class DiceRenderer {
 
     static void draw(GraphicsContext gc, List<DiceProjection.DieDraw> dice) {
         for (DiceProjection.DieDraw die : dice) drawShadow(gc, die.shadow());
+        for (DiceProjection.DieDraw die : dice) if (die.glow() != null) drawGlow(gc, die.glow());
         for (DiceProjection.DieDraw die : dice) drawDie(gc, die);
+    }
+
+    /** The duality glow under a die: a soft halo, and the rays of a critical's burst. */
+    private static void drawGlow(GraphicsContext gc, DiceProjection.Glow glow) {
+        double[] c = glow.rgb();
+        if (glow.radius() > 0 && glow.alpha() > 0) {
+            gc.setFill(new RadialGradient(0, 0, glow.x(), glow.y(), glow.radius(), false, CycleMethod.NO_CYCLE,
+                    new Stop(0.09, color(c, glow.alpha())), new Stop(0.55, color(c, glow.alpha() * 0.4)), new Stop(1, color(c, 0))));
+            gc.fillOval(glow.x() - glow.radius(), glow.y() - glow.radius(), glow.radius() * 2, glow.radius() * 2);
+        }
+        if (glow.burstAlpha() <= 0) return;
+        gc.setStroke(color(glow.burstRgb(), glow.burstAlpha()));
+        gc.setLineWidth(Math.max(1.5, glow.burstOuter() * 0.06));
+        gc.setLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+        for (int r = 0; r < DiceProjection.BURST_RAYS; r++) {
+            double angle = r * Math.PI * 2 / DiceProjection.BURST_RAYS, cos = Math.cos(angle), sin = Math.sin(angle);
+            gc.strokeLine(glow.x() + cos * glow.burstInner(), glow.y() + sin * glow.burstInner(),
+                    glow.x() + cos * glow.burstOuter(), glow.y() + sin * glow.burstOuter());
+        }
+    }
+
+    private static Color color(double[] rgb, double alpha) {
+        return Color.rgb((int) Math.round(Math.clamp(rgb[0], 0, 255)), (int) Math.round(Math.clamp(rgb[1], 0, 255)),
+                (int) Math.round(Math.clamp(rgb[2], 0, 255)), clamp(alpha));
     }
 
     private static void drawShadow(GraphicsContext gc, DiceProjection.Shadow shadow) {

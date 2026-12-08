@@ -17,7 +17,7 @@ import { dieShape, readDie } from './geometry';
 import { ImpactListener, type ImpactDie } from './sim-impacts';
 import { cloneMeta, nudgeRandom, type ThrowMeta } from './sim-state';
 import { configureWorld, createWorld, spawnDie, type PhysicsWorld, type Rapier } from './sim-world';
-import type { DiceImpact, DiceSim, DiceThrow, FrameDie, ThrowResult, TrayFrame } from './types';
+import type { DiceImpact, DiceSim, DiceThrow, DieGlow, FrameDie, ThrowResult, TrayFrame } from './types';
 
 interface Snapshot { tick: number; world: Uint8Array; meta: ThrowMeta[] }
 
@@ -100,13 +100,14 @@ export class TraySim implements DiceSim {
     for (const th of this.active) {
       const opacity = th.settledTick < 0 ? 1
         : Math.min(1, Math.max(0, 1 - (this.tick - th.settledTick - HOLD_TICKS) / FADE_TICKS));
+      const glows = th.settledTick < 0 ? undefined : dualityGlow(th.def, th.dice.map(d => d.value), this.tick - th.settledTick);
       th.dice.forEach((d, i) => {
         const body = this.world.getRigidBody(d.handle);
         const p = body.translation(), q = body.rotation();
         const die = th.def.dice[i];
         dice.push({
           key: `${th.def.throwId}:${i}`, sides: die.sides, design: die.design, hidden: die.hidden === true,
-          position: [p.x, p.y, p.z], rotation: [q.x, q.y, q.z, q.w], opacity,
+          position: [p.x, p.y, p.z], rotation: [q.x, q.y, q.z, q.w], opacity, ...glows?.[i] && { glow: glows[i] },
         });
       });
     }
@@ -295,4 +296,24 @@ export class TraySim implements DiceSim {
 
 function compareThrows(a: DiceThrow, b: DiceThrow): number {
   return a.startTick - b.startTick || a.seq - b.seq;
+}
+
+/**
+ * The glow of each die of a stopped throw (by index): a duality throw (one Hope and one Fear die) lights up its Hope die gold
+ * when Hope is higher, its Fear die purple when Fear is higher, and both dice gold on a critical (equal dice). Dice whose
+ * numbers this page does not see never glow, so the light cannot give a secret roll away.
+ */
+export function dualityGlow(t: DiceThrow, values: readonly number[], age: number): Array<DieGlow | undefined> | undefined {
+  const hope = t.dice.findIndex(d => d.role === 'hope'), fear = t.dice.findIndex(d => d.role === 'fear');
+  if (hope < 0 || fear < 0 || t.dice[hope].hidden || t.dice[fear].hidden) return undefined;
+  const glows: Array<DieGlow | undefined> = t.dice.map(() => undefined);
+  if (values[hope] === values[fear]) {
+    glows[hope] = { color: 'gold', crit: true, age };
+    glows[fear] = { color: 'gold', crit: true, age };
+  } else if (values[hope] > values[fear]) {
+    glows[hope] = { color: 'gold', crit: false, age };
+  } else {
+    glows[fear] = { color: 'purple', crit: false, age };
+  }
+  return glows;
 }

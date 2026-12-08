@@ -55,7 +55,15 @@ export interface FrameDie {
   rotation: [number, number, number, number];
   /** 1 while rolling and resting, falling to 0 while fading out. */
   opacity: number;
+  /** The duality outcome this die shows once its throw stopped (see `dualityGlow`), with the ticks since it stopped. */
+  glow?: DieGlow;
 }
+
+/**
+ * The light on a duality die after its throw stopped: gold on the Hope die of a roll with Hope, purple on the Fear die of a
+ * roll with Fear, gold on both dice of a critical (with a burst when they stop).
+ */
+export interface DieGlow { color: 'gold' | 'purple'; crit: boolean; age: number }
 
 export interface TrayFrame { dice: FrameDie[] }
 

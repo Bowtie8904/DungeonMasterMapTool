@@ -2,7 +2,7 @@
  * The approved look of the 3D dice as plain data and math (no three.js, no DOM): finishes, number sizes, presets,
  * the camera fit, face texture layout and the cache keys. Everything here is unit tested.
  */
-import { TABLE, type TraySides } from '../constants';
+import { TABLE, TICK_HZ, type TraySides } from '../constants';
 import type { DieShape, Vec3 } from '../geometry';
 import type { DiceDesigns, DieDesign, DieFinish, DieRole } from '../types';
 
@@ -130,4 +130,22 @@ export function faceLabels(shape: DieShape, faceIndex: number, hidden: boolean):
   }
   const underline = !hidden && shape.sides >= 8 && (face.value === 6 || face.value === 9);
   return [{ text: hidden ? '?' : String(face.value), u: 0.5, v: 0.5, angle: 0, size, underline }];
+}
+
+/** The glow colours (sRGB): gold for Hope and criticals, purple for Fear. */
+export const GLOW_COLOR = { gold: '#ffc446', purple: '#a868ff' } as const;
+
+/**
+ * How a die's glow looks `age` ticks after its throw stopped: a soft halo under the die (`radius` in table units, `alpha` at
+ * its centre) that fades in and then slowly breathes, and on a critical a burst of rays (`burst`) during the first second.
+ * Multiplied by the die's own fade (`opacity`). The DM app draws the same (`dmmt.app.dice.DiceProjection`).
+ */
+export function glowLook(age: number, crit: boolean, opacity: number):
+  { radius: number; alpha: number; burst?: { inner: number; outer: number; alpha: number } } {
+  const seconds = Math.max(0, age) / TICK_HZ;
+  const fadeIn = Math.min(1, seconds / 0.35);
+  const radius = 2.2 * (1 + 0.08 * Math.sin(seconds * 3.2));
+  const alpha = 0.55 * fadeIn * opacity * (crit ? 1.15 : 1);
+  if (!crit || seconds >= 1) return { radius, alpha };
+  return { radius, alpha, burst: { inner: 1.2 + seconds * 1.2, outer: 1.6 + seconds * 2.6, alpha: (1 - seconds) * 0.9 * opacity } };
 }

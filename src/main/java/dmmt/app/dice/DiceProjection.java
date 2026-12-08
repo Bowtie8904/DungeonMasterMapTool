@@ -62,9 +62,39 @@ public final class DiceProjection {
     public record Ring(double x, double y, double radius, double lineWidth, double dash, double gap) {
     }
 
-    /** Everything to draw for one die, back to front. */
+    /**
+     * The light under a duality die after its throw stopped: a halo (centre, radius, centre alpha, colour 0..255) and on a
+     * critical, during its first second, a burst of {@link #BURST_RAYS} rays from {@code burstInner} to {@code burstOuter}
+     * pixels (alpha 0 when none). Mirrors {@code glowLook} in {@code web/src/dice3d/view/look.ts}.
+     */
+    public record Glow(double x, double y, double radius, double alpha, double[] rgb,
+                       double burstInner, double burstOuter, double burstAlpha, double[] burstRgb) {
+    }
+
+    /** Everything to draw for one die, back to front; {@code glow} is null when the die does not glow. */
     public record DieDraw(String key, String finish, String edge, String ink, double opacity, double edgeWidth,
-                          Shadow shadow, List<FaceDraw> faces, Ring ring) {
+                          Shadow shadow, List<FaceDraw> faces, Ring ring, Glow glow) {
+    }
+
+    static final int BURST_RAYS = 10;
+    private static final double[] GOLD = {255, 196, 70}, PURPLE = {168, 104, 255};
+
+    /**
+     * The glow of a die {@code ageTicks} after its throw stopped: the halo fades in over 0.35 s and then breathes; a
+     * critical bursts during its first second. Null for a die that does not glow.
+     */
+    static Glow glow(int code, double ageTicks, double opacity, double x, double y, double scale) {
+        if (code < DiceFeed.GLOW_GOLD || code > DiceFeed.GLOW_CRIT) return null;
+        boolean crit = code == DiceFeed.GLOW_CRIT;
+        double[] rgb = code == DiceFeed.GLOW_PURPLE ? PURPLE : GOLD;
+        double seconds = Math.max(0, ageTicks) / 120.0;
+        double fadeIn = Math.min(1, seconds / 0.35);
+        double radius = 2.2 * (1 + 0.08 * Math.sin(seconds * 3.2)) * scale;
+        double alpha = Math.min(1, 0.55 * fadeIn * opacity * (crit ? 1.15 : 1));
+        boolean burst = crit && seconds < 1;
+        double outer = (1.6 + seconds * 2.6) * scale;
+        return new Glow(x, y, radius, alpha, rgb, burst ? outer * 0.6 : 0, burst ? outer * 0.96 : 0,
+                burst ? Math.min(1, (1 - seconds) * 0.9 * opacity) : 0, mix(rgb, new double[]{255, 255, 255}, 0.6));
     }
 
     private DiceProjection() {
@@ -128,7 +158,7 @@ public final class DiceProjection {
         Ring ring = info.hidden() && dmView
                 ? new Ring(fit.x(pos[0]), fit.y(pos[2]), s * 1.55, Math.max(1.5, s * 0.06), s * 0.18, s * 0.12) : null;
         return new DieDraw(shown.key(), finish, info.edge(), info.ink(), shown.opacity(), edgeWidth, shadow,
-                List.copyOf(faces), ring);
+                List.copyOf(faces), ring, glow(shown.glow(), shown.glowAge(), shown.opacity(), fit.x(pos[0]), fit.y(pos[2]), s));
     }
 
     private static List<Label> labels(DieGeometry.Shape shape, DieGeometry.Face f, double[] q, double[] pos, Fit fit,

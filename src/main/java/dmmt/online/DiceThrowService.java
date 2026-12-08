@@ -165,8 +165,10 @@ final class DiceThrowService extends SessionService {
             if (!frame.path("t").isIntegralNumber() || !dice.isArray() || dice.size() > MAX_STREAM_DICE
                     || !impacts.isArray() || impacts.size() > MAX_STREAM_IMPACTS) return false;
             for (JsonNode die : dice) {
-                if (!die.isArray() || die.size() != 9 || !die.get(0).isTextual() || die.get(0).asText().length() > MAX_STREAM_KEY
-                        || !finiteNumbers(die, 1, 9)) return false;
+                // Nine entries, or ten with a duality glow code (1 gold, 2 purple, 3 critical).
+                if (!die.isArray() || die.size() < 9 || die.size() > 10 || !die.get(0).isTextual()
+                        || die.get(0).asText().length() > MAX_STREAM_KEY || !finiteNumbers(die, 1, 9)
+                        || die.size() == 10 && !(die.get(9).isInt() && die.get(9).asInt() >= 1 && die.get(9).asInt() <= 3)) return false;
             }
             for (JsonNode impact : impacts) {
                 if (!impact.isArray() || impact.size() != 5 || !IMPACT_KINDS.contains(impact.get(0).asText())
