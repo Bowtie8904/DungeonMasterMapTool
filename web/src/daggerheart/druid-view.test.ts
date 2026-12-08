@@ -62,7 +62,8 @@ describe('transformation form picker', () => {
     expect(optionLabels(base)).toEqual(ordinary(byName('Test Greater Evolved Form').evolved!.maxTier));
     await pickChoice(base, 'Test Winged Form');
     const trait = findChoice(dialog, sharedText('formDialog.traitAria'))!;
-    expect(trait.querySelector('.choice-seg')).not.toBeNull();
+    // Six traits, one chosen: a dropdown.
+    expect(trait.querySelector('select')).not.toBeNull();
     await pickChoice(trait, 'Knowledge');
     await dialog.buttons(sharedText('formDialog.transform'))[0].click();
     expect(submit).toHaveBeenCalledWith({ form: 'Test Greater Evolved Form', base: 'Test Winged Form', trait: 'Knowledge' });

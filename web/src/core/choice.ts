@@ -75,8 +75,10 @@ export interface ChoiceConfig {
   class?: string;
 }
 
-/** The most options segmented buttons show. */
+/** The most options segmented buttons show when several may be chosen. */
 export const SEGMENTED_MAX = 6;
+/** The most options segmented buttons show when one is chosen; a longer plain list is a native select. */
+export const SINGLE_SEGMENTED_MAX = 2;
 /** The longest label segmented buttons show. */
 export const SEGMENT_LABEL_MAX = 20;
 /** The number of options from which a card grid gets a search box. */
@@ -87,15 +89,17 @@ const ALL_GROUPS = 'All';
 const NO_MATCH = 'Nothing matches the search.';
 
 /**
- * How a picker shows these options: portrait rows when any option has a portrait, segmented buttons for at most
- * {@link SEGMENTED_MAX} short plain labels, a native select for a longer list of plain labels of which one is chosen, else a card
- * grid (any option with a description or meta line, long labels, or a longer list of which several are chosen).
+ * How a picker shows these options: portrait rows when any option has a portrait; a native select for more than
+ * {@link SINGLE_SEGMENTED_MAX} plain labels of which one is chosen; segmented buttons for fewer short plain labels, or for at most
+ * {@link SEGMENTED_MAX} short plain labels of which several are chosen; else a card grid (any option with a description or meta
+ * line, long labels, or a longer list of which several are chosen).
  */
 export function choicePresentation(options: readonly ChoiceOption[], max = 1): ChoicePresentation {
   if (options.some(option => option.portrait)) return 'portraits';
   const plain = options.every(option => option.description === undefined && option.meta === undefined);
-  if (plain && options.length <= SEGMENTED_MAX && options.every(option => option.label.length <= SEGMENT_LABEL_MAX)) return 'segmented';
-  if (plain && options.length > SEGMENTED_MAX && max === 1) return 'select';
+  const short = options.every(option => option.label.length <= SEGMENT_LABEL_MAX);
+  if (plain && max === 1 && options.length > SINGLE_SEGMENTED_MAX) return 'select';
+  if (plain && options.length <= SEGMENTED_MAX && short) return 'segmented';
   return 'cards';
 }
 

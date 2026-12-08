@@ -227,6 +227,8 @@
 .dh .gear-state b { flex: 1; min-width: 0; }
 .dh .gear-rolls { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; border-top: 1px solid var(--border); }
 .dh .gear-roll { display: contents; }
+/* A weapon's attack trait picker: the control keeps its own width (a dropdown does not stretch across the card). */
+.dh .gear-trait { align-items: flex-start; }
 .dh .gear-roll > div { display: flex; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border); }
 .dh .gear-roll:last-child > div { border-bottom: 0; }
 .dh .gear-roll > .gear-roll-info { flex-wrap: wrap; gap: 2px 8px; min-width: 0; padding-left: 11px; font-size: 12px; color: var(--sheet-body-text); }

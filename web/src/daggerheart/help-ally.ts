@@ -3,7 +3,7 @@ import type { Actor } from '../protocol';
 import type { AdvantageDie, CharacterSheet } from './data';
 import type { RollRequest } from './sheet/sheet-bus';
 import { sharedText } from './text-catalog';
-import { choiceField } from '../core/choice';
+import { choiceField, choicePresentation, type ChoiceOption } from '../core/choice';
 import { characterChoice, characterOption, gameChoice, type CharacterIdentities } from './game-choice';
 
 export interface HelpAllyRequest { die?: AdvantageDie; description?: string }
@@ -77,9 +77,11 @@ export function openHelpAlly(host: HTMLElement, c: CharacterSheet, actors: () =>
   const optionText = (choice: HelpChoice) => choice.cost ? sharedText('help.choice', { name: choice.name, label: choice.label, cost: choice.cost })
     : sharedText('help.choiceFree', { name: choice.name, label: choice.label });
   const noHope = c.hope.on < 1 ? sharedText('help.blocked.noHope') : undefined;
-  const mode = gameChoice({ label: sharedText('help.dialog.featureAria'), onChange: () => refresh(),
-    options: [{ id: '', label: sharedText('help.standardOption'), ...noHope && { disabled: noHope } },
-      ...choices.map((choice, i) => ({ id: String(i), label: optionText(choice), ...choice.blocker && { disabled: choice.blocker } }))],
+  const modes: ChoiceOption[] = [{ id: '', label: sharedText('help.standardOption'), ...noHope && { disabled: noHope } },
+    ...choices.map((choice, i) => ({ id: String(i), label: optionText(choice), ...choice.blocker && { disabled: choice.blocker } }))];
+  // Never a select: the standard help's ID is '', which a select reads as no choice; cards instead, as long labels make it.
+  const mode = gameChoice({ label: sharedText('help.dialog.featureAria'), onChange: () => refresh(), options: modes,
+    ...choicePresentation(modes) === 'select' && { presentation: 'cards' as const },
     value: [initial && 'rule' in initial ? String(choices.findIndex(choice => choice.source === initial.source && choice.rule === initial.rule)) : ''] });
   const target = characterChoice({ label: sharedText('help.dialog.allyAria'),
     options: actors().map(actor => characterOption(actor, identities?.(actor.id))) });

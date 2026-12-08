@@ -309,6 +309,8 @@ describe('v2 dialogs and messages', () => {
     let dialog = openDialog(body, 'Pick')!;
     let picker = findChoice(dialog, 'Choose one')!;
     expect([dialog.querySelector('.choice-caption')!.text(), chosenLabels(picker)]).toEqual(['Choose one', ['Ash']]);
+    // More than two plain options with one answer: a dropdown.
+    expect(picker.querySelector('select')).not.toBeNull();
     await pickChoice(picker, 'Birch');
     await dialog.buttons(sharedText('dialog.continue'))[0].click();
     expect(await single).toEqual(['b']);
@@ -317,6 +319,8 @@ describe('v2 dialogs and messages', () => {
     dialog = openDialog(body, 'Pick')!;
     picker = findChoice(dialog, 'Choose two')!;
     const go = dialog.buttons(sharedText('dialog.continue'))[0];
+    // Several answers keep the toggle buttons.
+    expect([picker.querySelector('select'), picker.querySelector('.choice-seg') !== null]).toEqual([null, true]);
     expect([chosenLabels(picker), go.disabled]).toEqual([[], true]);
     await pickChoice(picker, 'Cedar');
     expect(go.disabled).toBe(true);
@@ -324,6 +328,18 @@ describe('v2 dialogs and messages', () => {
     expect(go.disabled).toBe(false);
     await go.click();
     expect(await several).toEqual(['a', 'c']);
+
+    // Options with a detail line keep the card picker; two plain options keep the toggle buttons.
+    const detailed = choiceDialog({ title: 'Pick', prompt: 'Choose a tree', items: items.map(item => ({ ...item, detail: 'Tall' })), min: 1, max: 1 });
+    dialog = openDialog(body, 'Pick')!;
+    expect(findChoice(dialog, 'Choose a tree')!.querySelector('.choice-cards')).not.toBeNull();
+    await dialog.buttons(sharedText('dialog.cancel'))[0].click();
+    expect(await detailed).toBeUndefined();
+    const pair = choiceDialog({ title: 'Pick', prompt: 'Choose a pair', items: items.slice(0, 2), min: 1, max: 1 });
+    dialog = openDialog(body, 'Pick')!;
+    expect(findChoice(dialog, 'Choose a pair')!.querySelector('.choice-seg')).not.toBeNull();
+    await dialog.buttons(sharedText('dialog.cancel'))[0].click();
+    expect(await pair).toBeUndefined();
 
     const empty = choiceDialog({ title: 'Pick', prompt: 'Choose', items: [], min: 1, max: 1 });
     dialog = openDialog(body, 'Pick')!;
