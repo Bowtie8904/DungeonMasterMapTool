@@ -52,6 +52,17 @@ final class DmMapView {
         this.app = app;
     }
 
+    /**
+     * How much of the DM view's right side the dice keep clear of: the controls panel (chat and the other sections) floats
+     * there, so the table is fitted to the map left of it, with a small gap.
+     */
+    double diceRightInset() {
+        var controls = app.dmControls;
+        if (controls == null || !controls.isVisible() || controls.getWidth() <= 0) return 0;
+        double left = controls.getBoundsInParent().getMinX();
+        return Math.max(0, Math.min(diceCanvas.getWidth() * 0.6, diceCanvas.getWidth() - left + 10));
+    }
+
     /** Creates the render layers, the text box editor on top of them and the stack that holds them. */
     StackPane createLayerStack() {
         dmBaseCanvas = new Canvas(1280, 800);
@@ -142,7 +153,7 @@ final class DmMapView {
         app.overlayEditing.updateEffectStyleControls();
         app.controls.updateSelectionControls();
         renderPointerOverlay();
-        app.dice.draw(diceCanvas, true);
+        app.dice.draw(diceCanvas, true, diceRightInset());
         app.textEditing.updateTextEditorPlacement();
         FrameProfiler.lap("dm tools/ui", toolsStart);
     }

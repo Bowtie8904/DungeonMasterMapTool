@@ -88,6 +88,14 @@ public final class DmDice {
      * size; clears it once after the last dice went and leaves it alone while there are none.
      */
     public void draw(Canvas layer, boolean dmView) {
+        draw(layer, dmView, 0);
+    }
+
+    /**
+     * Like {@link #draw(Canvas, boolean)}, with the table fitted to the part of the layer left of {@code rightInset} pixels
+     * (the DM view keeps the dice clear of the controls panel floating on its right).
+     */
+    public void draw(Canvas layer, boolean dmView, double rightInset) {
         if (layer == null) return;
         boolean enabled = dmView ? Tuning.ONLINE_DICE_DM_VIEW.get() : Tuning.ONLINE_DICE_PLAYER_SCREEN.get();
         List<DiceFeed.ShownDie> dice = enabled ? current : List.of();
@@ -97,7 +105,8 @@ public final class DmDice {
         gc.clearRect(0, 0, layer.getWidth(), layer.getHeight());
         layer.getProperties().put(DRAWN, !dice.isEmpty());
         if (dice.isEmpty()) return;
-        DiceRenderer.draw(gc, DiceProjection.project(dice, DiceProjection.Fit.of(layer.getWidth(), layer.getHeight()), dmView));
+        double width = Math.max(0, layer.getWidth() - Math.max(0, rightInset));
+        DiceRenderer.draw(gc, DiceProjection.project(dice, DiceProjection.Fit.of(width, layer.getHeight()), dmView));
     }
 
     /** A dice layer for a view: as large as the view, never taking the mouse. */

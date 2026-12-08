@@ -90,6 +90,22 @@ class DmDiceTest {
         });
     }
 
+    @Test
+    void keepsTheTableLeftOfARightInset() throws Exception {
+        AtomicLong clock = new AtomicLong(AT_TICK_1000 + 1);
+        DmDice dice = dice(clock);
+        Fx.run(() -> {
+            Canvas dm = new Canvas(260, 150);
+            dice.frame();
+            // The controls panel covers the right 100 px: the table fits the 160 px left of it, centred at x 80.
+            dice.draw(dm, true, 100);
+            assertTrue(opaque(snapshot(dm), 80, 75), "the middle die moved to the centre of the free part");
+            assertFalse(opaque(snapshot(dm), 130, 75), "nothing where the full-width table had its centre");
+            for (int x = 161; x < 260; x += 3)
+                for (int y = 0; y < 150; y += 3) assertFalse(opaque(snapshot(dm), x, y), "nothing under the panel at " + x + "," + y);
+        });
+    }
+
     private static WritableImage snapshot(Canvas canvas) {
         SnapshotParameters parameters = new SnapshotParameters();
         parameters.setFill(Color.TRANSPARENT);
