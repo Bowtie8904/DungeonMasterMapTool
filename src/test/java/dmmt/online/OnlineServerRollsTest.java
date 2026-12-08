@@ -580,6 +580,97 @@ class OnlineServerRollsTest extends OnlineServerTestBase {
         } finally { ws.abort(); }
     }
 
+    /** Incoming damage with a hidden-roll mitigation (Unyielding Armor's Proficiency d6, a 6 saves an Armor Slot). */
+    private ObjectNode hiddenRollDamage(ObjectNode before) throws Exception {
+        ObjectNode body = MAPPER.createObjectNode().put("actorId", "steadfast");
+        ObjectNode damage = body.putObject("incomingDamage");
+        damage.put("report", "Damage taken.\n• " + dmmt.online.text.TextTemplates.damageUsed(dmmt.online.text.TextTemplates.armorUsed(1, 1))
+                + "\n• " + dmmt.online.text.TextTemplates.damageUsed(dmmt.online.text.TextTemplates.mitigationUsed("Test Unyielding", null, List.of(1))));
+        ObjectNode next = before.deepCopy();
+        next.withObject("/armorTrack").put("on", 4);
+        next.withObject("/hp").put("on", 5);
+        damage.set("sheet", next);
+        ObjectNode input = damage.putObject("input").put("damage", 8).put("type", "physical").put("armor", true);
+        input.putArray("selected").add("effect:unyield/unyield");
+        damage.putObject("result").put("armorUsed", 1).put("armorMarked", 1).put("hp", 1).put("final", 1)
+                .putArray("applied").addObject().put("key", "effect:unyield").put("id", "unyield");
+        return body;
+    }
+
+    /** Physical dice: a hidden-roll mitigation's dice are thrown and the damage is committed with their faces. */
+    @Test
+    void aHiddenRollMitigationsDiceAreThrownBeforeTheDamageCommits() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("steadfast").name("Steadfast").ownerId(playerId()).build());
+        ObjectNode before = communitySheet(COMMUNITY);
+        before.putObject("proficiency").put("on", 2);
+        before.putArray("effects").add(MAPPER.readTree("""
+                {"id":"unyield","key":"Test Unyielding","name":"Test Unyielding","kind":"buff","until":"manual","stacking":"replaceKey",
+                 "source":"Test","params":{},"automation":{"rules":[{"id":"unyield","label":"Test Unyielding",
+                   "trigger":{"type":"event","event":"damage.before","activation":"optional"},
+                   "steps":[{"type":"damageGate","gate":"armorMarked"},
+                            {"type":"damageDice","dice":{"count":{"expr":"actor.base.proficiency"},"sides":6},"success":6,"hidden":true},
+                            {"type":"adjustDamage","operation":"saveArmor","amount":1}],
+                   "texts":{"name":"Test Unyielding","option":"Test Unyielding"}}]}}
+                """));
+        store.saveSheet(campaign.getId(), "steadfast", before.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            var instant = featureHttp(cookie, hiddenRollDamage(before));
+            assertEquals(200, instant.statusCode(), instant.body());
+            assertTrue(inbox.all.stream().noneMatch(node -> "diceThrow".equals(node.path("type").asText())), "not ready: rolled at once");
+            store.saveSheet(campaign.getId(), "steadfast", before.toString());
+
+            diceReady(ws, inbox);
+            var response = postAsync(cookie, "/api/feature", hiddenRollDamage(before));
+            JsonNode thrown = inbox.next("diceThrow");
+            int count = thrown.path("dice").size();
+            assertTrue(count >= 1);
+            assertTrue(thrown.path("dice").findValuesAsText("sides").stream().allMatch("6"::equals));
+            assertFalse(response.isDone(), "the response waits for the dice");
+            int[] faces = new int[count];
+            java.util.Arrays.fill(faces, 2);
+            faces[0] = 6;
+            ws.sendText(diceResult(thrown, faces), true).join();
+            var answered = response.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(200, answered.statusCode(), answered.body());
+            // The 6 saved the Armor Slot the browser marked.
+            assertEquals(3, MAPPER.readTree(store.loadSheet(campaign.getId(), "steadfast")).path("armorTrack").path("on").asInt());
+            List<Integer> shown = new java.util.ArrayList<>();
+            for (int face : faces) shown.add(face);
+            String line = dmmt.online.text.TextTemplates.damageUsed(dmmt.online.text.TextTemplates.mitigationUsed("Test Unyielding", null, shown));
+            assertTrue(inbox.all.stream().anyMatch(node -> node.path("text").asText().contains(line)), line);
+        } finally { ws.abort(); }
+    }
+
+    /** Physical dice: a thrown attack with a Reloading weapon throws its reloading die with the attack's dice, after them. */
+    @Test
+    void aThrownReloadingAttackThrowsItsReloadingDieWithTheAttack() throws Exception {
+        weaponSheet("test-reloading-weapon");
+        String weapon = TestCatalogs.entry("weapons", "test-reloading-weapon").path("name").asText();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        try {
+            inbox.next("hello");
+            diceReady(ws, inbox);
+            ws.sendText("""
+                    {"type":"roll","kind":"duality","expression":"2d12","source":"attack,trait:Finesse,action","actorId":"gunner","weapon":"%s"}
+                    """.formatted(weapon), true).join();
+            JsonNode thrown = inbox.next("diceThrow");
+            assertEquals(List.of("hope", "fear", "other"), thrown.path("dice").findValuesAsText("role"));
+            assertEquals(6, thrown.path("dice").get(2).path("sides").asInt());
+            ws.sendText(diceResult(thrown, 7, 3, 1), true).join();
+            JsonNode roll = inbox.next("roll");
+            assertEquals(2, roll.path("rolls").size());
+            assertEquals(10, roll.path("total").asInt());
+            assertEquals(TextCatalog.sharedText("roll.reloading.unloaded", java.util.Map.of("dice", "d6", "result", 1, "weapon", weapon)),
+                    roll.path("featureRoll").path("consequence").asText(), roll.toString());
+            assertEquals(weapon, MAPPER.readTree(store.loadSheet(campaign.getId(), "gunner")).path("effects").path(0).path("unloadedWeapon").asText());
+        } finally { ws.abort(); }
+    }
+
     @Test
     void weaponDamageRulesReplaceOnesAndAddExplodedDiceWithAccurateBreakdown() throws Exception {
         Inbox inbox = new Inbox();

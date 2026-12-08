@@ -22,6 +22,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -196,6 +197,15 @@ final class AutomationBatchEndpoint extends SessionService {
     }
 
     void handleAutomationBatch(Context ctx) {
+        automationBatch(ctx, null);
+    }
+
+    /**
+     * An automation batch. A batch that rolls host dice (a posted roll's rerolled or added dice, a host chat roll) throws them
+     * first and is applied again, re-checked, with their faces ({@code thrown}) once they stopped; the response, the changed
+     * roll card and the batch's messages wait for it.
+     */
+    private void automationBatch(Context ctx, Random thrown) {
         synchronized (lock) {
             String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
@@ -228,7 +238,20 @@ final class AutomationBatchEndpoint extends SessionService {
                 // A claim of another character's chat benefit, checked and recorded on the report. It is
                 // checked first, so a disabled or sheetless inviting character is refused with the claim's own message, not as a missing target.
                 FeatureClaims.ClaimContext claim = request.has("claim") ? claims().claimContext(request, sourceActor) : null;
-                applyBatch(ctx, new BatchRun(playerId, request, c, actorId, sourceActor, claim), appliedKey);
+                BatchRun run = new BatchRun(playerId, request, c, actorId, sourceActor, claim);
+                if (thrown == null) {
+                    List<Integer> sides = batchDice(run);
+                    if (!sides.isEmpty()) {
+                        diceThrows().throwForRequest(ctx, playerId, sides, null, faces -> automationBatch(ctx, faces));
+                        return;
+                    }
+                    // Rolls no dice: the dry run was the run.
+                    run.random = dice().diceRandom;
+                    finishBatch(ctx, run, appliedKey);
+                } else {
+                    run.random = thrown;
+                    applyBatch(ctx, run, appliedKey);
+                }
                 LOG.info("{} used '{}' for {} ({} operations, status {})", ActingPerson.name(),
                         Log.clean(request.path("source").path("name").asText("?")), sourceActor.getName(),
                         request.path("operations").size(), ctx.statusCode());
@@ -272,6 +295,8 @@ final class AutomationBatchEndpoint extends SessionService {
         final List<String> rerollLines = new ArrayList<>();
         /** The source of a message without a roll source of its own. */
         ObjectNode defaultSource;
+        /** The host dice the batch rolls: the thrown faces, the host's, or a dry run's recorder. */
+        Random random;
 
         BatchRun(String playerId, JsonNode request, Campaign c, String actorId, Campaign.Actor sourceActor,
                  FeatureClaims.ClaimContext claim) {
@@ -297,10 +322,37 @@ final class AutomationBatchEndpoint extends SessionService {
         return sourceActor;
     }
 
+    /**
+     * The host dice a batch rolls, in the order it rolls them, found by running its operations on the loaded sheets with a
+     * recorder (nothing is saved or sent; a refusal answers before any die is thrown). Without dice the run is complete as far.
+     */
+    private List<Integer> batchDice(BatchRun run) throws IOException {
+        loadBatchSheets(run);
+        try {
+            return PhysicalDice.sides(dry -> {
+                run.random = dry;
+                try {
+                    runOperations(run);
+                } catch (IOException e) {
+                    throw new java.io.UncheckedIOException(e);
+                }
+                for (AutomationBatch.HostRoll hostRoll : run.batch.hostRolls())
+                    DiceRoller.roll(FeatureSteps.hostRollExpression(hostRoll), config.maxDice(), dry);
+            });
+        } catch (java.io.UncheckedIOException e) {
+            throw e.getCause();
+        }
+    }
+
     /** Applies a batch whose request was accepted, saves it in one store transaction and announces it. */
     private void applyBatch(Context ctx, BatchRun run, String appliedKey) throws IOException {
         loadBatchSheets(run);
         runOperations(run);
+        finishBatch(ctx, run, appliedKey);
+    }
+
+    /** Finishes a batch whose operations ran: its rest rerolls, claim and help, then saves and announces it. */
+    private void finishBatch(Context ctx, BatchRun run, String appliedKey) throws IOException {
         rerollRestDice(run);
         checkClaim(run);
         List<ObjectNode> helpMessages = giveBatchHelp(run);
@@ -373,7 +425,7 @@ final class AutomationBatchEndpoint extends SessionService {
             dice().requireVisibleRoll(run.sourceActor, roll);
             // Audience otherPlayer compares the poster with the acting character's owner.
             boolean otherPlayer = run.sourceActor.getOwnerId() == null || !run.sourceActor.getOwnerId().equals(roll.path("fromId").asText(""));
-            posted = new AutomationBatch.PostedRoll(roll.deepCopy(), rules, config.maxDice(), dice().diceRandom, others,
+            posted = new AutomationBatch.PostedRoll(roll.deepCopy(), rules, config.maxDice(), run.random, others,
                     roll.path("actorId").asText(""), dice().rollIdentity(roll), otherPlayer);
         }
         // The sheet before the batch: a claim that leaves it unchanged is refused, and an invitation names its source as the
@@ -585,7 +637,7 @@ final class AutomationBatchEndpoint extends SessionService {
             reposted.add(copy);
         }
         for (AutomationBatch.HostRoll hostRoll : run.batch.hostRolls())
-            reposted.add(steps().hostRollMessage(run.sourceActor, run.acting, hostRoll, run.defaultSource, run.batch.fear()));
+            reposted.add(steps().hostRollMessage(run.sourceActor, run.acting, hostRoll, run.defaultSource, run.batch.fear(), run.random));
         return reposted;
     }
 

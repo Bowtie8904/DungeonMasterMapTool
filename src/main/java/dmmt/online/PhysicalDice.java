@@ -85,6 +85,63 @@ final class PhysicalDice {
         }
     }
 
+    /**
+     * The dice a host action rolls, found by running it without effect ({@code dryRun} must change nothing it keeps) with a
+     * random source that records each die and shows its lowest face. Not limited to tray dice: {@link DiceThrowService#throwDice}
+     * rolls dice it cannot throw at once.
+     */
+    static List<Integer> sides(java.util.function.Consumer<Random> dryRun) {
+        Sides sides = new Sides();
+        dryRun.accept(sides);
+        return List.copyOf(sides.bounds);
+    }
+
+    /** Records each die a dry run rolls and shows its lowest face. */
+    private static final class Sides extends Random {
+        final List<Integer> bounds = new ArrayList<>();
+
+        @Override
+        public int nextInt(int bound) {
+            bounds.add(bound);
+            return 0;
+        }
+
+        @Override
+        protected int next(int bits) {
+            throw new IllegalStateException("A host action may only roll dice.");
+        }
+    }
+
+    /**
+     * Hands out the faces of a host action's thrown dice, die by die. The action runs again after the dice stopped; when the
+     * state it reads changed meanwhile and it rolls other dice than were thrown, those and the rest come from {@code host}.
+     */
+    static final class Thrown extends Random {
+        private final List<Integer> sides;
+        private final List<Integer> faces;
+        private final Random host;
+        private int next;
+        private boolean diverged;
+
+        Thrown(List<Integer> sides, List<Integer> faces, Random host) {
+            this.sides = List.copyOf(sides);
+            this.faces = List.copyOf(faces);
+            this.host = host;
+        }
+
+        @Override
+        public int nextInt(int bound) {
+            if (!diverged && next < faces.size() && sides.get(next) == bound) return faces.get(next++) - 1;
+            diverged = true;
+            return host.nextInt(bound);
+        }
+
+        @Override
+        protected int next(int bits) {
+            throw new IllegalStateException("A host action may only roll dice.");
+        }
+    }
+
     /** Shows the faces the tray reported, die by die; a resolution that rolls other dice fails. */
     static final class FixedFaces extends Random {
         private final List<Integer> sides;

@@ -74,6 +74,30 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
         }
     }
 
+    /** Physical dice: the rest Fear's d4 is thrown from the DM's seat, and the Fear is gained once it stopped. */
+    @Test
+    void theRestFearDieIsThrownForTheDm() throws Exception {
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        try {
+            inbox.next("hello");
+            diceReady(ws, inbox);
+            campaign.setFear(1);
+            assertNull(server.restFear(false));
+            JsonNode thrown = inbox.next("diceThrow");
+            assertEquals("dm", thrown.path("rollerId").asText());
+            assertEquals(4, thrown.path("dice").get(0).path("sides").asInt());
+            assertEquals(1, campaign.getFear(), "no Fear before the die stopped");
+            assertTrue(inbox.all.stream().noneMatch(node -> "chat".equals(node.path("type").asText())));
+            ws.sendText(diceResult(thrown, 3), true).join();
+            JsonNode message = inbox.next("chat");
+            assertEquals("shortRestFear", message.path("system").asText());
+            assertEquals(3, rolled(message.path("text").asText()));
+            assertEquals(4, campaign.getFear());
+            assertEquals(4, store.load(campaign.getId()).getFear());
+        } finally { ws.abort(); }
+    }
+
     private static int rolled(String text) {
         var matcher = java.util.regex.Pattern.compile("restFear\\.roll (\\d)").matcher(text);
         assertTrue(matcher.find(), text);
@@ -188,6 +212,38 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
                 assertEquals("Personalized vial", inventory.get(1).path("note").asText());
             }
         }
+    }
+
+    /** Physical dice: a forage die is thrown before the rest commits, and the rest forages with its face. */
+    @Test
+    void aForageDieIsThrownBeforeTheRestCommits() throws Exception {
+        hostForagedItems();
+        ObjectNode before = sageArcanaSheet("Test Forage Card");
+        campaign.getActors().add(Campaign.Actor.builder().id("gatherer").name("Gatherer").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "gatherer", before.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            diceReady(ws, inbox);
+            ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "gatherer"));
+            ObjectNode request = MAPPER.createObjectNode().put("actorId", "gatherer");
+            ObjectNode rest = request.putObject("rest").put("kind", "long");
+            rest.set("sheet", saved.deepCopy().put("shortRestsInRow", 0));
+            rest.putArray("picks").addObject().put("move", "act:card:Test Forage Card|action-forage");
+            var response = postAsync(cookie, "/api/feature", request);
+            JsonNode thrown = inbox.next("diceThrow");
+            assertEquals(1, thrown.path("dice").size());
+            assertEquals(6, thrown.path("dice").get(0).path("sides").asInt());
+            assertFalse(response.isDone(), "the response waits for the die");
+            assertEquals(0, MAPPER.readTree(store.loadSheet(campaign.getId(), "gatherer")).path("inventory").size());
+            ws.sendText(diceResult(thrown, 4), true).join();
+            var answered = response.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(200, answered.statusCode(), answered.body());
+            JsonNode inventory = MAPPER.readTree(store.loadSheet(campaign.getId(), "gatherer")).path("inventory");
+            assertEquals("Test Found vial", inventory.get(0).path("name").asText(), inventory.toString());
+        } finally { ws.abort(); }
     }
 
     /**

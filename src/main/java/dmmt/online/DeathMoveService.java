@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.function.Function;
 
 /**
@@ -187,6 +188,14 @@ final class DeathMoveService extends SessionService {
     }
 
     void handleDeathMove(Context ctx) {
+        deathMove(ctx, null);
+    }
+
+    /**
+     * Takes a death move. A move that rolls (Avoid Death, Risk It All, a source's die) throws its dice first and is taken
+     * again, re-checked, with their faces ({@code thrown}) once they stopped; the response waits for it.
+     */
+    private void deathMove(Context ctx, Random thrown) {
         synchronized (lock) {
             String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
@@ -219,7 +228,18 @@ final class DeathMoveService extends SessionService {
                         return;
                     }
                 }
-                DeathMoves.Result result = DeathMoves.take(sheet, request, deathSources(sheet), dice().diceRandom);
+                if (thrown == null) {
+                    // The dice the move rolls, found on a copy (a refusal answers now, before any die is thrown).
+                    ObjectNode copy = sheet.deepCopy();
+                    List<DeathMoves.Source> copySources = deathSources(copy);
+                    List<Integer> sides = PhysicalDice.sides(dry -> DeathMoves.take(copy, request, copySources, dry));
+                    if (!sides.isEmpty()) {
+                        List<String> roles = "risk".equals(move) ? List.of("hope", "fear") : "avoid".equals(move) ? List.of("hope") : null;
+                        diceThrows().throwForRequest(ctx, playerId, sides, roles, faces -> deathMove(ctx, faces));
+                        return;
+                    }
+                }
+                DeathMoves.Result result = DeathMoves.take(sheet, request, deathSources(sheet), thrown == null ? dice().diceRandom : thrown);
                 ObjectNode message;
                 if (result.dice() == null) {
                     message = chat().chatMessage(playerId, campaign().player(playerId).getName(), null,

@@ -220,14 +220,47 @@ final class DiceService extends SessionService {
             }
             PhysicalDice.Plan plan = diceThrows().playerPlan(client, msg);
             if (plan == null) {
-                postRoll(client, msg, to, rollSource, helpPool, resolved, null);
+                postRoll(client, msg, to, rollSource, helpPool, resolved, null, diceRandom);
                 return;
             }
-            // Thrown on the tray: resolved with the roller's faces once their dice stopped (see DiceThrowService).
+            // Thrown on the tray: resolved with the roller's faces once their dice stopped (see DiceThrowService). An attack
+            // with a Reloading weapon throws its reloading die with the attack's dice, after them.
             String throwId = DiceThrowService.newThrowId();
             ObjectNode source = rollSource, pool = helpPool;
-            diceThrows().startPlayerThrow(throwId, plan, client, ChatService.recipientId(to),
-                    faces -> postRoll(client, msg, to, source, pool, thrownDice(msg, plan, faces), throwId));
+            List<Integer> reload = plan.roles().contains("hope") ? reloadingSides(client, msg) : List.of();
+            if (!reload.isEmpty() && !DiceThrowService.trayDice(concat(plan.sides(), reload))) reload = List.of();
+            List<Integer> reloadSides = reload;
+            PhysicalDice.Plan thrown = reloadSides.isEmpty() ? plan : new PhysicalDice.Plan(concat(plan.sides(), reloadSides),
+                    concat(plan.roles(), Collections.nCopies(reloadSides.size(), "other")));
+            int rolled = plan.sides().size();
+            diceThrows().startPlayerThrow(throwId, thrown, client, ChatService.recipientId(to),
+                    faces -> postRoll(client, msg, to, source, pool, thrownDice(msg, plan, faces == null ? null : faces.subList(0, rolled)),
+                            throwId, faces == null || reloadSides.isEmpty() ? diceRandom
+                                    : new PhysicalDice.Thrown(reloadSides, faces.subList(rolled, faces.size()), diceRandom)));
+        }
+    }
+
+    private static <T> List<T> concat(List<T> first, List<T> second) {
+        List<T> all = new java.util.ArrayList<>(first);
+        all.addAll(second);
+        return List.copyOf(all);
+    }
+
+    /**
+     * The dice of the Reloading check a player's attack roll would make on the roller's stored sheet (empty when it makes
+     * none), thrown with the attack's dice. The check itself is made again, with the sheet as it is, when the roll is posted.
+     */
+    private List<Integer> reloadingSides(OnlineClient client, JsonNode msg) {
+        Campaign.Actor actor = campaign() == null ? null : campaign().actor(msg.path("actorId").asText(""));
+        if (actor == null || !client.playerId.equals(actor.getOwnerId())) return List.of();
+        try {
+            ObjectNode probe = MAPPER.createObjectNode();
+            copyHints(msg, probe);
+            HostWeaponRules.Reloading reloading = reloadingCheck(sheets().storedSheet(actor.getId()), probe);
+            if (reloading == null) return List.of();
+            return PhysicalDice.sides(random -> DiceRoller.roll(reloading.dice(), config.maxDice(), random));
+        } catch (IOException | RuntimeException e) {
+            return List.of(); // the check at posting refuses or rolls it
         }
     }
 
@@ -257,7 +290,7 @@ final class DiceService extends SessionService {
 
     /** Posts a resolved player roll; {@code throwId} names the physical throw it came from (null: rolled instantly). */
     private void postRoll(OnlineClient client, JsonNode msg, String to, ObjectNode rollSource, ObjectNode helpPool,
-                          RollResolver.ResolvedDice resolved, String throwId) {
+                          RollResolver.ResolvedDice resolved, String throwId, Random reloadDice) {
         synchronized (lock) {
             DiceRoller.Result result = resolved.result();
             long id;
@@ -281,7 +314,7 @@ final class DiceService extends SessionService {
                 out.putObject("featureRoll").put("name", rollSource != null ? rollSource.path("name").asText("") : msg.path("label").asText(""))
                         .put("result", result.total())
                         .put("consequence", TextTemplates.format(msg.path("consequence").asText(), Map.of("result", result.total())));
-            completeRoll(client, msg, out, to, result);
+            completeRoll(client, msg, out, to, result, reloadDice);
             String rolled = rollSource != null ? rollSource.path("name").asText("") : msg.path("label").asText("");
             String actorId = msg.path("actorId").asText("");
             LOG.info("{} rolled{}{}: {} = {}{}", client.logLabel(),
@@ -369,13 +402,8 @@ final class DiceService extends SessionService {
         }
     }
 
-    private void completeRoll(OnlineClient client, JsonNode msg, ObjectNode out, String to, DiceRoller.Result result) {
-        String invisibilityRef = invisibilityRollRef(client, msg);
-        String label = msg.path("label").asText("").strip();
-        if (!label.isEmpty()) {
-            out.put("label", label.length() > 80 ? label.substring(0, 80) : label);
-        }
-        // Opaque hints that let the roller's own client attach buttons (Damage, rerolls) to the chat card.
+    /** Opaque hints that let the roller's own client attach buttons (Damage, rerolls) to the chat card. */
+    private static void copyHints(JsonNode msg, ObjectNode out) {
         for (String hint : new String[]{"ref", "actorId", "source", "weapon"}) {
             String value = msg.path(hint).asText("").strip();
             if (!value.isEmpty()) {
@@ -383,6 +411,16 @@ final class DiceService extends SessionService {
                 out.put(hint, value.length() > maxLength ? value.substring(0, maxLength) : value);
             }
         }
+    }
+
+    private void completeRoll(OnlineClient client, JsonNode msg, ObjectNode out, String to, DiceRoller.Result result,
+                              Random reloadDice) {
+        String invisibilityRef = invisibilityRollRef(client, msg);
+        String label = msg.path("label").asText("").strip();
+        if (!label.isEmpty()) {
+            out.put("label", label.length() > 80 ? label.substring(0, 80) : label);
+        }
+        copyHints(msg, out);
         if ("duality".equals(msg.path("kind").asText("")) && result.expression().matches(DUALITY_EXPRESSION)) {
             out.put("kind", "duality");
             if (!List.of(out.path("source").asText("").split(",")).contains("reaction"))
@@ -404,7 +442,7 @@ final class DiceService extends SessionService {
         }
         sessionRolls.add(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
         try {
-            boolean persisted = applyAutomaticFeatureTriggers(client, out);
+            boolean persisted = applyAutomaticFeatureTriggers(client, out, reloadDice);
             if (persisted && invisibilityRef != null) invisibilityRolls.put(invisibilityRef, out.deepCopy());
             chat().deliver(out, to, !persisted);
             tagTeams().afterRoll(client.playerId, out);
@@ -423,7 +461,7 @@ final class DiceService extends SessionService {
      * Spellcast success steps and effect ends) are not run; a roll that names a leftover version-1 source fails visibly
      * ({@link #requireCurrentTags}).
      */
-    private boolean applyAutomaticFeatureTriggers(OnlineClient client, ObjectNode roll) throws IOException {
+    private boolean applyAutomaticFeatureTriggers(OnlineClient client, ObjectNode roll, Random reloadDice) throws IOException {
         synchronized (lock) {
             Campaign.Actor actor = campaign().actor(roll.path("actorId").asText());
             if (actor == null || !client.playerId.equals(actor.getOwnerId())) return false;
@@ -431,7 +469,7 @@ final class DiceService extends SessionService {
             List<String> tags = List.of(roll.path("source").asText("").split(","));
             requireCurrentTags(sheet, tags);
             boolean changed = false;
-            if ("duality".equals(roll.path("kind").asText())) changed = applyReloading(sheet, roll);
+            if ("duality".equals(roll.path("kind").asText())) changed = applyReloading(sheet, roll, reloadDice);
             // The v2 effect lifecycle's attack.made, action.used and damage.dealt events of this roll (on a damage or plain
             // roll, damage.dealt ends an effect once the damage roll was sent). The roll is not in chat yet; nothing waits on a host
             // round trip.
@@ -540,22 +578,29 @@ final class DiceService extends SessionService {
         return effect;
     }
 
-    private boolean applyReloading(ObjectNode sheet, ObjectNode roll) {
+    /** The Reloading check an attack roll with the roll's weapon makes on the sheet, or null when it makes none. */
+    private HostWeaponRules.Reloading reloadingCheck(ObjectNode sheet, ObjectNode roll) {
         List<String> tags = List.of(roll.path("source").asText("").split(","));
         String weaponName = roll.path("weapon").asText("");
-        if (!tags.contains("attack") || tags.contains("reroll") || weaponName.isBlank()) return false;
+        if (!tags.contains("attack") || tags.contains("reroll") || weaponName.isBlank()) return null;
         JsonNode weapon = null;
         for (JsonNode candidate : sheet.path("activeWeapons"))
             if (weaponName.equals(candidate.path("name").asText())) weapon = candidate;
-        if (weapon == null) return false;
+        if (weapon == null) return null;
         // Reloading through SourceAutomation (the weapon's v2 passive reloading step).
-        HostWeaponRules.Reloading reloading = HostWeaponRules.reloading(
+        return HostWeaponRules.reloading(
                 sheets().sourceAutomation("weapon:" + weaponName, weaponName, weapon.path("automation")), weapon, weaponFold(sheet));
+    }
+
+    /** The Reloading check of an attack roll, with the faces of its thrown reloading die ({@code random}) or the host's dice. */
+    private boolean applyReloading(ObjectNode sheet, ObjectNode roll, Random random) {
+        HostWeaponRules.Reloading reloading = reloadingCheck(sheet, roll);
         if (reloading == null) return false;
+        String weaponName = roll.path("weapon").asText("");
         for (JsonNode effect : sheet.path("effects"))
             if (weaponName.equals(effect.path("unloadedWeapon").asText()))
                 throw new IllegalArgumentException(TextCatalog.sharedText("blocked.unloaded", Map.of("weapon", weaponName)));
-        DiceRoller.Result check = DiceRoller.roll(reloading.dice(), config.maxDice(), diceRandom);
+        DiceRoller.Result check = DiceRoller.roll(reloading.dice(), config.maxDice(), random);
         int fail = reloading.fail();
         String die = reloading.dice().replaceFirst("^1d", "d");
         // The check's lines are shared texts.

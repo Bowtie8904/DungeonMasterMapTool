@@ -19,6 +19,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
@@ -40,6 +41,14 @@ final class FeatureService extends SessionService {
     }
 
     void handleFeature(Context ctx) {
+        feature(ctx, null);
+    }
+
+    /**
+     * A feature request. Incoming damage with a hidden-roll mitigation and a rest that forages throw their host dice first
+     * and run again, re-checked, with the faces ({@code thrown}) once they stopped; the response waits for it.
+     */
+    private void feature(Context ctx, Random thrown) {
         synchronized (lock) {
             String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
@@ -58,7 +67,7 @@ final class FeatureService extends SessionService {
                 Campaign.Actor sourceActor = sheets().ownedActor(playerId, request.path("actorId").asText());
                 if (sourceActor.isDisabled()) throw new IllegalArgumentException("This character is disabled.");
                 if (request.has("expectedSheetVersion") && sheetChanged(ctx, request, c, sourceActor)) return;
-                if (runTransaction(ctx, playerId, sourceActor, request)) return;
+                if (runTransaction(ctx, playerId, sourceActor, request, thrown)) return;
                 refuseFeatureAction(sourceActor, request);
             } catch (SheetStore.FeatureIoException e) {
                 json(ctx, 500, errorBody("Could not read the target character sheet."));
@@ -117,11 +126,23 @@ final class FeatureService extends SessionService {
     }
 
     /** Runs the host transaction a feature request names, if any, and answers with the acting character's state. */
-    private boolean runTransaction(Context ctx, String playerId, Campaign.Actor sourceActor, JsonNode request) throws IOException {
-        if (request.has("incomingDamage")) resolveBoneValorDamage(sourceActor, request.path("incomingDamage"));
+    private boolean runTransaction(Context ctx, String playerId, Campaign.Actor sourceActor, JsonNode request, Random thrown)
+            throws IOException {
+        boolean damage = request.has("incomingDamage");
+        boolean rest = !damage && !request.has("helpAlly") && !request.has("transactionalRoll") && request.has("rest");
+        if (thrown == null && (damage || rest)) {
+            List<Integer> sides = damage ? hiddenDamageSides(sourceActor, request.path("incomingDamage"))
+                    : rest().forageSides(sourceActor, request.path("rest"));
+            if (!sides.isEmpty()) {
+                diceThrows().throwForRequest(ctx, playerId, sides, null, faces -> feature(ctx, faces));
+                return true;
+            }
+        }
+        Random random = thrown == null ? dice().diceRandom : thrown;
+        if (damage) resolveBoneValorDamage(sourceActor, request.path("incomingDamage"), random);
         else if (request.has("helpAlly")) resolveHelpAlly(sourceActor, request);
         else if (request.has("transactionalRoll")) resolveCardOptionRoll(sourceActor, request.path("transactionalRoll"));
-        else if (request.has("rest")) rest().resolveBoneValorRest(sourceActor, request.path("rest"));
+        else if (rest) rest().resolveBoneValorRest(sourceActor, request.path("rest"), random);
         else if (request.has("benefitId")) claims().claimActionBenefit(request, sourceActor);
         else return false;
         sheetApi().actionResponse(ctx, playerId, sourceActor);
@@ -191,6 +212,8 @@ final class FeatureService extends SessionService {
         final List<JsonNode> mitigations = new ArrayList<>();
         final List<Integer> quantities = new ArrayList<>();
         int stressCost = 0, hopeCost = 0, clearStress = 0, gainHope = 0;
+        /** The dice of a hidden-roll mitigation: the thrown faces, the host's, or a dry run's recorder. */
+        Random random;
 
         DamageCommit(ObjectNode before, ObjectNode next, JsonNode result, JsonNode input, int armorUsed, int armorMarked, int hp,
                      String report) {
@@ -206,9 +229,23 @@ final class FeatureService extends SessionService {
         }
     }
 
-    private void resolveBoneValorDamage(Campaign.Actor actor, JsonNode request) throws IOException {
+    /**
+     * The dice the incoming damage's hidden-roll mitigations roll, found on a copy of the request; its mitigations are checked
+     * (a refusal answers before any die is thrown).
+     */
+    private List<Integer> hiddenDamageSides(Campaign.Actor actor, JsonNode request) throws IOException {
+        DamageCommit damage = committedDamage(actor, request.deepCopy());
+        return PhysicalDice.sides(dry -> {
+            damage.random = dry;
+            Set<String> ids = new HashSet<>();
+            for (JsonNode selected : damage.result.path("applied")) selectMitigation(damage, selected, ids);
+        });
+    }
+
+    private void resolveBoneValorDamage(Campaign.Actor actor, JsonNode request, Random random) throws IOException {
         synchronized (lock) {
             DamageCommit damage = committedDamage(actor, request);
+            damage.random = random;
             Set<String> ids = new HashSet<>();
             for (JsonNode selected : damage.result.path("applied")) selectMitigation(damage, selected, ids);
             if (!damage.special || damage.fearGrant < 0 || damage.fearGrant > 1)
@@ -327,7 +364,7 @@ final class FeatureService extends SessionService {
         int armorUsed = damage.armorUsed;
         int count = CharacterSheetRules.proficiencyTotal(before, campaign());
         if (count < 1) throw new IllegalArgumentException("Unyielding Armor needs positive current Proficiency.");
-        DiceRoller.Result dice = DiceRoller.roll(count + "d6", config.maxDice(), dice().diceRandom);
+        DiceRoller.Result dice = DiceRoller.roll(count + "d6", config.maxDice(), damage.random);
         int saved = dice.rolls().contains(6) ? 1 : 0;
         int clientSaved = armorUsed - damage.armorMarked;
         int difference = clientSaved - saved;

@@ -19,6 +19,11 @@ final class ActingPerson {
         NAME.remove();
     }
 
+    /** The name the thread acts for, or null when nothing is set (to restore it with {@link #set}). */
+    static String current() {
+        return NAME.get();
+    }
+
     /** The name the thread acts for; "DM" when nothing is set (the desktop app). */
     static String name() {
         String name = NAME.get();

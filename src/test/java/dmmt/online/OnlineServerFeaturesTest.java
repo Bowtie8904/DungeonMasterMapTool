@@ -701,6 +701,104 @@ class OnlineServerFeaturesTest extends OnlineServerTestBase {
         assertEquals(1, campaign.getFear());
     }
 
+    /**
+     * Physical dice: a batch whose host rolls a chat roll throws its dice first; the batch (its Fear, use and roll card) is
+     * applied with their faces once they stopped, and the response waits for it.
+     */
+    @Test
+    void aBatchsHostRollIsThrownAndTheBatchAppliedOnceTheDiceStopped() throws Exception {
+        compendiumDir = catalogs;
+        var actor = Campaign.Actor.builder().id("special-v2").name("Ana").ownerId(playerId()).build();
+        campaign.getActors().add(actor);
+        ObjectNode sheet = witchHostSheet();
+        var cards = sheet.putArray("loadout");
+        for (JsonNode card : TestCatalogs.read(compendiumDir, "domain-cards").path("entries"))
+            if (THEFT.equals(card.path("name").asText())) cards.add(((ObjectNode) card.deepCopy()).put("instanceId", "c2"));
+        store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
+        campaign.setFear(5);
+        store.save(campaign);
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            diceReady(ws, inbox);
+            ObjectNode terror = MAPPER.createObjectNode().put("version", 1).put("actorId", actor.getId()).put("rule", "action-use");
+            terror.putObject("source").put("key", "c2").put("name", THEFT);
+            terror.putObject("sources").putObject("c2").putNull("expected").put("kind", "card").put("name", THEFT);
+            var terrorOps = terror.putArray("operations");
+            terrorOps.addObject().put("type", "use").put("source", "c2").put("counter", "source").put("used", 1).put("max", 1).put("per", "longRest");
+            terrorOps.addObject().put("type", "changeFear").put("operation", "clear").put("requested", 2).put("before", 5).put("after", 3);
+            terrorOps.addObject().put("type", "hostRoll").put("source", "c2").put("label", "Test theft damage").put("count", 2).put("sides", 6)
+                    .put("damage", "physical").put("consequence", "Test theft: {fear} left, damage {result}.");
+            terror.putArray("reports");
+            var response = postAsync(cookie, "/api/automation/batch", (ObjectNode) TestBatches.labeled(terror));
+            JsonNode thrown = inbox.next("diceThrow");
+            assertEquals(List.of(6, 6), List.of(thrown.path("dice").get(0).path("sides").asInt(), thrown.path("dice").get(1).path("sides").asInt()));
+            assertFalse(response.isDone(), "the response waits for the dice");
+            assertEquals(5, campaign.getFear(), "nothing is applied before the dice stopped");
+            ws.sendText(diceResult(thrown, 6, 5), true).join();
+            var answered = response.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(200, answered.statusCode(), answered.body());
+            assertEquals(3, campaign.getFear());
+            JsonNode posted = inbox.next("roll");
+            assertEquals(List.of(6, 5), List.of(posted.path("rolls").get(0).asInt(), posted.path("rolls").get(1).asInt()));
+            assertEquals("Test theft: 3 left, damage 11.", posted.path("featureRoll").path("consequence").asText());
+            assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()))
+                    .path("automationState").path("sources").path("c2").path("counters").path("source").path("used").asInt());
+        } finally { ws.abort(); }
+    }
+
+    /**
+     * Physical dice: an after-roll rule's dice added to a roll in chat are thrown first; the card is updated with their faces
+     * once they stopped.
+     */
+    @Test
+    void diceAddedToAPostedRollAreThrownBeforeTheCardChanges() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("booster").name("Booster").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("ally").name("Ally").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet(COMMUNITY);
+        sheet.putArray("effects").add(MAPPER.readTree("""
+                {"id":"boost","key":"Test Boost","name":"Test Boost","kind":"buff","until":"manual","stacking":"replaceKey",
+                 "source":"Test","params":{},"automation":{"rules":[{"id":"trigger-boost","label":"Test boost",
+                   "trigger":{"type":"roll","phase":"after","on":"any","activation":"optional","audience":"any"},
+                   "steps":[{"type":"rollModifier","dice":{"count":1,"sides":6}}],
+                   "texts":{"chatButton":"{label}","reportTitle":"{source} - {label}"}}]}}
+                """));
+        store.saveSheet(campaign.getId(), "booster", sheet.toString());
+        store.saveSheet(campaign.getId(), "ally", communitySheet(COMMUNITY).toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            ws.sendText("{\"type\":\"roll\",\"expression\":\"1d1\",\"actorId\":\"ally\"}", true).join();
+            JsonNode allyRoll = inbox.next("roll");
+            diceReady(ws, inbox);
+            ObjectNode boost = MAPPER.createObjectNode().put("version", 1).put("actorId", "booster").put("rule", "trigger-boost")
+                    .put("label", "Test boost");
+            boost.putObject("source").put("key", "effect:boost").put("name", "Test Boost");
+            boost.putObject("sources").putObject("effect:boost").putNull("expected").put("kind", "effect").put("name", "Test Boost");
+            boost.putArray("operations").addObject().put("type", "rollModifier").put("source", "effect:boost")
+                    .putObject("dice").put("count", 1).put("sides", 6);
+            ObjectNode reference = boost.putObject("roll").put("id", allyRoll.path("id").asLong()).put("ts", allyRoll.path("ts").asLong());
+            reference.set("rolls", allyRoll.path("rolls").deepCopy());
+            reference.set("total", allyRoll.path("total").deepCopy());
+            var response = postAsync(cookie, "/api/automation/batch", boost);
+            JsonNode thrown = inbox.next("diceThrow");
+            assertEquals(1, thrown.path("dice").size());
+            assertEquals(6, thrown.path("dice").get(0).path("sides").asInt());
+            assertFalse(response.isDone(), "the response waits for the die");
+            assertTrue(inbox.all.stream().noneMatch(node -> "rollUpdate".equals(node.path("type").asText())));
+            ws.sendText(diceResult(thrown, 5), true).join();
+            var answered = response.get(10, java.util.concurrent.TimeUnit.SECONDS);
+            assertEquals(200, answered.statusCode(), answered.body());
+            JsonNode update = inbox.next("rollUpdate");
+            assertEquals(6, update.path("total").asInt());
+            assertEquals(5, update.path("rolls").get(1).asInt());
+        } finally { ws.abort(); }
+    }
+
     private static final String COUNTDOWN = "Test Countdown Card";
     private static final String THEFT = "Test Fear Theft Card";
 
