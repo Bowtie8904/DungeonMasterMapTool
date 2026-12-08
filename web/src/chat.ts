@@ -14,6 +14,7 @@ import { isKey } from './keys';
 import { tagTeamEventCard, tagTeamRollMarks } from './daggerheart/tag-team-card';
 import { groupRollMarks } from './daggerheart/group-action';
 import { partyEventCard } from './daggerheart/party-event-card';
+import { dieShape, hasDieShape } from './dice-shapes';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
 let previewId = 0;
@@ -414,14 +415,32 @@ function revealedSecret(m: RollMessage): RollMessage | null {
   return real && typeof real === 'object' ? { ...m, expression: real.expression, rolls: real.rolls, total: real.total, secret: false } : null;
 }
 
-function isCriticalRoll(roll: RollMessage): boolean {
-  const m = revealedSecret(roll) ?? roll;
-  if (m.secret === true || (m.kind !== 'duality' && m.deathMove !== 'risk')) return false;
+/** An open duality roll's outcome (crit, hope or fear) and, when it had a difficulty, whether it succeeded. */
+function dualityOutcome(m: RollMessage): { outcome: string; success?: boolean } | null {
+  if (m.secret === true || (m.kind !== 'duality' && m.deathMove !== 'risk')) return null;
   const rolls = Array.isArray(m.rolls) ? m.rolls.filter((v): v is number => typeof v === 'number') : [];
-  if (rolls.length < 2) return false;
+  if (rolls.length < 2) return null;
   const result = dualityResult(rolls, m.total);
   const outcome = m.deathResult?.outcome ?? (result.outcome === 'crit' ? 'crit' : (m.outcome ?? result.outcome));
-  return outcome === 'crit';
+  return typeof m.difficulty === 'number' ? { outcome, success: dualitySucceeds(result, m.difficulty) } : { outcome };
+}
+
+/**
+ * A roll card's state classes: gold `critical-roll`, else green `roll-success` / red `roll-failure` against a difficulty,
+ * plus `with-hope` / `with-fear`, which colours the die that decided the roll.
+ */
+function rollCardClasses(roll: RollMessage): string {
+  const result = dualityOutcome(revealedSecret(roll) ?? roll);
+  if (!result) return '';
+  if (result.outcome === 'crit') return ' critical-roll';
+  const state = result.success === undefined ? '' : result.success ? ' roll-success' : ' roll-failure';
+  return `${state}${result.outcome === 'hope' || result.outcome === 'fear' ? ` with-${result.outcome}` : ''}`;
+}
+
+/** A die tile's face: its standard shape with the value on it, or (other dice) just the value. */
+function dieFace(sides: number, value: HTMLElement): HTMLElement {
+  const shape = dieShape(sides);
+  return shape ? el('span', { class: `die-face d${sides}` }, shape, value) : value;
 }
 
 /** A roll card's title: the roll's label, else its kind (texts.json `roll.title.*`), marked as a reaction roll. */
@@ -452,8 +471,11 @@ function rollContent(roll: RollMessage): HTMLElement {
       const name = duality ? sharedText(n === 0 ? 'roll.die.hope' : 'roll.die.fear') : `d${sides[i] ?? '?'}`;
       const discarded = kept[n] === false;
       const shown = secret ? '?' : String(value);
-      const tile = el('span', { class: `roll-die${discarded ? ' discarded' : ''}${duality ? (n === 0 ? ' hope' : ' fear') : ''}${secret ? ' secret' : ''}`, title: secret ? `${name}: secret` : `${detail.label}: ${value}${discarded ? ' (discarded)' : ''}` },
-        el('span', { class: 'roll-die-name' }, name), el('strong', {}, shown));
+      const dieSides = duality ? 12 : Number(sides[i]);
+      const shaped = hasDieShape(dieSides);
+      const tile = el('span', { class: `roll-die${shaped ? ' shaped' : ''}${discarded ? ' discarded' : ''}${duality ? (n === 0 ? ' hope' : ' fear') : ''}${secret ? ' secret' : ''}`, title: secret ? `${name}: secret` : `${detail.label}: ${value}${discarded ? ' (discarded)' : ''}` },
+        ...shaped ? [dieFace(dieSides, el('strong', {}, shown)), el('span', { class: 'roll-die-name' }, name)]
+          : [el('span', { class: 'roll-die-name' }, name), el('strong', {}, shown)]);
       tile.setAttribute('aria-label', `${name}: ${secret ? 'secret' : value}${discarded ? ' (discarded)' : ''}`);
       dice.append(tile);
     }
@@ -474,11 +496,9 @@ function rollContent(roll: RollMessage): HTMLElement {
     return body;
   }
   if (duality) {
-    const r = dualityResult(values, m.total);
-    const outcome = m.deathResult?.outcome ?? (r.outcome === 'crit' ? 'crit' : (m.outcome ?? r.outcome));
+    const { outcome, success } = dualityOutcome(m) ?? { outcome: dualityResult(values, m.total).outcome };
     const badges = el('div', { class: 'roll-outcomes' }, el('span', { class: `roll-outcome ${outcome}` }, sharedText(`roll.outcome.${outcome}`)));
-    if (typeof m.difficulty === 'number') {
-      const success = dualitySucceeds(r, m.difficulty);
+    if (typeof m.difficulty === 'number' && success !== undefined) {
       badges.append(el('span', { class: `roll-outcome ${success ? 'success' : 'failure'}` },
         sharedText(success ? 'roll.difficulty.success' : 'roll.difficulty.failure', { difficulty: m.difficulty })));
     }
@@ -544,7 +564,9 @@ export function automationRollsView(operations: ChatMessage['automationRolls'], 
   const strip = el('div', { class: 'roll-strip automation-rolls' }, ...rolls.map(roll => {
     const row = el('div', { class: 'roll-strip-row' }, el('span', { class: 'roll-strip-label' }, roll.label),
       ...roll.dice.map(die => {
-        const tile = el('span', { class: `roll-strip-die${die.kept ? '' : ' discarded'}`, title: `d${die.sides}: ${die.face}` }, String(die.face));
+        const shape = dieShape(die.sides);
+        const tile = el('span', { class: `roll-strip-die${shape ? ` shaped d${die.sides}` : ''}${die.kept ? '' : ' discarded'}`, title: `d${die.sides}: ${die.face}` },
+          ...shape ? [shape, el('span', {}, String(die.face))] : [String(die.face)]);
         tile.setAttribute('aria-label', `d${die.sides}: ${die.face}${die.kept ? '' : ' (dropped)'}`);
         return tile;
       }));
@@ -597,7 +619,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   const action = plainChat && !report && !damage ? parseActionReport(e.m.text) : null;
   const reaction = e.kind === 'chat' && plainChat && !report && !damage && !action && e.m.reactionPrompt ? e.m.reactionPrompt : null;
   const groupPrompt = e.kind === 'chat' && plainChat && m.fromId === 'dm' && !report && !damage && !action && e.m.groupActionPrompt ? e.m.groupActionPrompt : null;
-  const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' && isCriticalRoll(e.m) ? ' critical-roll' : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${groupPrompt ? ' group-action-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${partyEvent ? ' party-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
+  const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' ? rollCardClasses(e.m) : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${groupPrompt ? ' group-action-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${partyEvent ? ' party-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
   if (e.kind === 'chat' && e.m.tagTeamEvent && !m.toId) return tagTeamEventCard(card, e.m.tagTeamEvent, e.m.actorId);
   if (partyEvent) return partyEventCard(card, partyEvent, sender);
   if (m.toId) {

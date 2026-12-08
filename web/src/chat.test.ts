@@ -21,7 +21,7 @@ it('renders public and whispered emotes distinctly without interpreting their te
         .map(child => child.find(cls)).find(Boolean);
     }
   }
-  vi.stubGlobal('document', { createElement: () => new Element() });
+  vi.stubGlobal('document', { createElement: () => new Element(), createElementNS: () => new Element() });
   try {
     for (const toId of [undefined, 'dm']) {
       const m: ChatMessage = { id: 1, ts: 0, fromId: 'player', from: 'Mara', text: 'Mara says hello.', emote: true, toId };
@@ -65,7 +65,7 @@ it('renders structured Help an Ally announcements as a themed card', () => {
         .map(child => child.find(cls)).find(Boolean);
     }
   }
-  vi.stubGlobal('document', { createElement: () => new Element() });
+  vi.stubGlobal('document', { createElement: () => new Element(), createElementNS: () => new Element() });
   try {
     const card = renderLogEntry({ kind: 'chat', m: {
       id: 8, ts: 0, fromId: 'helper-id', from: 'Aria', text: 'legacy fallback',
@@ -139,7 +139,7 @@ describe('roll breakdowns', () => {
           .map(child => child.find(cls)).find(Boolean);
       }
     }
-    vi.stubGlobal('document', { createElement: () => new Element() });
+    vi.stubGlobal('document', { createElement: () => new Element(), createElementNS: () => new Element() });
     try {
       const base = { ...message, kind: 'dice' as const, expression: '2d8+2d6+1', rolls: [7, 3, 5, 2], total: 18 };
       for (const roll of [
@@ -151,7 +151,7 @@ describe('roll breakdowns', () => {
       ]) {
         const card = renderLogEntry({ kind: 'roll', m: roll }, 'player') as unknown as Element;
         const dice = card.find('roll-dice')!.children as Element[];
-        expect(dice.map(die => (die.children[0] as Element).text)).toEqual(['d8', 'd8', 'd6', 'd6']);
+        expect(dice.map(die => die.find('roll-die-name')!.text)).toEqual(['d8', 'd8', 'd6', 'd6']);
         expect(dice.map(die => die.attrs.get('aria-label'))).toEqual(roll.secret
           ? ['d8: secret', 'd8: secret', 'd6: secret', 'd6: secret']
           : roll.expression.includes('kh1')
@@ -212,7 +212,7 @@ describe('roll breakdowns', () => {
           .map(child => child.find(cls)).find(Boolean);
       }
     }
-    vi.stubGlobal('document', { createElement: () => new Element() });
+    vi.stubGlobal('document', { createElement: () => new Element(), createElementNS: () => new Element() });
     vi.stubGlobal('window', { innerWidth: 800, innerHeight: 700 });
     try {
       const card = renderLogEntry({ kind: 'roll', m: {
@@ -333,7 +333,7 @@ describe('roll breakdowns', () => {
       append(...children: Array<Element | string>) { this.children.push(...children); }
       setAttribute() {}
     }
-    vi.stubGlobal('document', { createElement: () => new Element() });
+    vi.stubGlobal('document', { createElement: () => new Element(), createElementNS: () => new Element() });
     try {
       const m: ChatMessage = {
         id: 2, ts: 0, fromId: 'player', from: 'Player', actorId: 'forager',
@@ -374,7 +374,7 @@ describe('roll breakdowns', () => {
           .map(child => child.find(cls)).find(Boolean);
       }
     }
-    vi.stubGlobal('document', { createElement: () => new Element() });
+    vi.stubGlobal('document', { createElement: () => new Element(), createElementNS: () => new Element() });
     try {
       for (const entry of [
         { kind: 'chat' as const, m: { id: 1, ts: 0, fromId: 'player', from: 'Mara', text: 'Hello', fromArtwork: '/a/portrait.img' } },
@@ -416,7 +416,7 @@ describe('roll breakdowns', () => {
           .map(child => child.find(cls)).find(Boolean);
       }
     }
-    vi.stubGlobal('document', { createElement: () => new Element() });
+    vi.stubGlobal('document', { createElement: () => new Element(), createElementNS: () => new Element() });
     try {
       for (const [result, consequence] of [[1, 'Marked 1 Stress.'], [6, 'No Stress marked.']] as const) {
         const card = renderLogEntry({ kind: 'roll', m: {
@@ -439,24 +439,24 @@ describe('roll breakdowns', () => {
           { label: 'Fear die', expression: '1d12', rolls: [4], total: 4 }],
         featureRoll: { name: 'Risk It All', result: 13, consequence: 'Clear 9 HP and/or Stress.' },
       } }, 'player') as unknown as Element;
-      expect(death.find('roll-dice')?.text).toBe(`${sharedText('roll.die.hope')}9${sharedText('roll.die.fear')}4`);
+      expect(death.find('roll-dice')?.text).toBe(`9${sharedText('roll.die.hope')}4${sharedText('roll.die.fear')}`);
       expect(death.find('roll-feature-result')?.text).toBe('Clear 9 HP and/or Stress.');
       const adjusted = renderLogEntry({ kind: 'roll', m: {
         ...message, kind: 'dice', deathMove: 'risk', expression: '2d12', rolls: [4, 5], total: 9,
         deathResult: { outcome: 'hope', hope: 4, fear: 5, adjustedHope: 5, bonus: 1, budget: 5, claimed: false, undying: false },
       } }, 'player') as unknown as Element;
-      expect(adjusted.find('roll-dice')?.text).toBe(`${sharedText('roll.die.hope')}4${sharedText('roll.die.fear')}5`);
+      expect(adjusted.find('roll-dice')?.text).toBe(`4${sharedText('roll.die.hope')}5${sharedText('roll.die.fear')}`);
       expect(adjusted.find('roll-outcome hope')?.text).toBe(sharedText('roll.outcome.hope'));
       expect(adjusted.text).toContain(sharedText('chat.roll.deathResult', { hope: 5, bonus: '+1', budget: 5 }));
       const rawCrit = renderLogEntry({ kind: 'roll', m: {
         ...message, kind: 'dice', deathMove: 'risk', expression: '2d12', rolls: [5, 5], total: 10,
         deathResult: { outcome: 'crit', hope: 5, fear: 5, adjustedHope: 7, bonus: 2, budget: 7, claimed: false, undying: false },
       } }, 'player') as unknown as Element;
-      expect(rawCrit.find('roll-dice')?.text).toBe(`${sharedText('roll.die.hope')}5${sharedText('roll.die.fear')}5`);
+      expect(rawCrit.find('roll-dice')?.text).toBe(`5${sharedText('roll.die.hope')}5${sharedText('roll.die.fear')}`);
       expect(rawCrit.find('roll-outcome crit')?.text).toBe(sharedText('roll.outcome.crit'));
       expect(rawCrit.className).toContain('critical-roll');
-      expect(rawCrit.find('roll-die hope')).toBeDefined();
-      expect(rawCrit.find('roll-die fear')).toBeDefined();
+      expect(rawCrit.find('roll-die shaped hope')).toBeDefined();
+      expect(rawCrit.find('roll-die shaped fear')).toBeDefined();
       expect(adjusted.className).not.toContain('critical-roll');
       const dualityCrit = renderLogEntry({ kind: 'roll', m: {
         ...message, kind: 'duality', expression: '2d12', rolls: [6, 6], total: 12,
@@ -545,5 +545,21 @@ it('shows the rolls an automation batch committed on its action report, and igno
     expect(automationRollsView([{ type: 'roll', roll: { roll: { total: Infinity } } }])).toBeNull();
     const plain = renderLogEntry({ kind: 'chat', m: { ...m, automationRolls: undefined } }, 'player') as unknown as FakeElement;
     expect(plain.querySelector('.automation-rolls')).toBeNull();
+  } finally { vi.unstubAllGlobals(); }
+});
+it('colours roll cards by outcome and draws standard dice as shapes', () => {
+  installFakeDom();
+  try {
+    const duality = { id: 1, ts: 0, fromId: 'p', from: 'P', kind: 'duality' as const, expression: '2d12+2' };
+    const card = (m: object) => renderLogEntry({ kind: 'roll', m: { ...duality, ...m } as RollMessage }, 'p') as unknown as FakeElement;
+    expect(card({ rolls: [9, 4], total: 15, difficulty: 12 }).className.split(' ')).toEqual(['entry', 'roll', 'roll-success', 'with-hope']);
+    expect(card({ rolls: [3, 10], total: 15, difficulty: 16 }).className.split(' ')).toEqual(['entry', 'roll', 'roll-failure', 'with-fear']);
+    expect(card({ rolls: [8, 5], total: 15 }).className.split(' ')).toEqual(['entry', 'roll', 'with-hope']);
+    expect(card({ rolls: [7, 7], total: 16, difficulty: 20 }).className.split(' ')).toEqual(['entry', 'roll', 'critical-roll']);
+    expect(card({ rolls: [9, 4], total: 15, difficulty: 12 }).querySelectorAll('.die-face.d12')).toHaveLength(2);
+    const dice = card({ kind: undefined, expression: '1d4+1d20+1d3', rolls: [2, 17, 1], total: 20 });
+    expect(dice.className.split(' ')).toEqual(['entry', 'roll']);
+    expect(dice.querySelectorAll('.roll-die.shaped').map(die => die.querySelector('.die-face')!.className)).toEqual(['die-face d4', 'die-face d20']);
+    expect(dice.querySelectorAll('.roll-die')).toHaveLength(3);
   } finally { vi.unstubAllGlobals(); }
 });

@@ -8,28 +8,30 @@
 .recipient { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .recipient select { flex: 1; min-width: 0; }
 .log { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; scrollbar-gutter: stable; background: var(--log-bg); overflow-anchor: none; }
-.entry { margin-bottom: 12px; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; border: 1px solid var(--chat-entry-border); border-radius: 12px; background: linear-gradient(145deg, var(--chat-entry-from), var(--chat-entry-to) 70%); box-shadow: 0 3px 12px var(--black-33), inset 0 1px var(--white-05); }
+.entry { margin-bottom: 12px; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; border: 1px solid var(--chat-entry-border); border-radius: 12px; background: var(--chat-entry-bg); box-shadow: 0 1px 3px var(--chat-entry-shadow); }
 /* Hidden by the player's chat filter; the card keeps its buttons for when the filter shows it again. */
 .log-content > .chat-filtered { display: none; }
-.entry.roll { border-color: var(--chat-roll-border); background: radial-gradient(ellipse at top right, var(--chat-roll-glow), transparent 70%), linear-gradient(145deg, var(--chat-roll-from), var(--chat-entry-to) 70%); }
-.entry.roll.critical-roll { border-color: var(--chat-critical-border); background: radial-gradient(ellipse at top right, var(--chat-critical-glow), transparent 72%), linear-gradient(145deg, var(--chat-critical-from), var(--chat-critical-to) 72%); box-shadow: 0 0 0 1px var(--chat-critical-ring), 0 0 18px var(--chat-critical-halo), 0 3px 12px var(--black-55), inset 0 1px var(--white-22); }
-.entry.whisper { color: var(--chat-whisper-text); border-color: var(--chat-whisper-border); }
-.entry.emote { border-color: var(--chat-emote-border); background: linear-gradient(145deg, var(--chat-emote-from), var(--chat-emote-to) 70%); }
+.entry.roll.roll-success { border-color: var(--chat-success-border); background: var(--chat-success-bg); }
+.entry.roll.roll-failure { border-color: var(--chat-failure-border); background: var(--chat-failure-bg); }
+.entry.roll.critical-roll { border-color: var(--chat-critical-border); background: var(--chat-critical-bg); box-shadow: 0 0 0 1px var(--chat-critical-ring), 0 1px 3px var(--chat-entry-shadow); }
+/* Whispers and emotes have no border. */
+.entry.whisper { color: var(--chat-whisper-text); border-color: transparent; }
+.entry.emote { border-color: transparent; }
 .entry.emote .message-text { color: var(--emote-text); font-style: italic; }
-.entry.rest-report { border-color: var(--chat-rest-border); border-left: 4px solid var(--chat-rest-stripe); background: radial-gradient(ellipse at top right, var(--chat-rest-glow), transparent 70%), linear-gradient(145deg, var(--chat-rest-from), var(--chat-rest-to) 70%); }
+.entry.rest-report { border-color: var(--chat-rest-border); border-left: 4px solid var(--chat-rest-stripe); background: var(--chat-rest-bg); }
 .rest-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; color: var(--rest-banner-text); }
 .rest-banner .rest-tag { margin-left: auto; font-size: 10px; letter-spacing: .04em; padding: 1px 7px; border: 1px solid var(--chat-rest-border); border-radius: 999px; color: var(--rest-tag-text); }
 .rest-subtitle { padding: 2px 12px 6px; color: var(--muted); font-style: italic; }
 .rest-moves { margin: 0; padding: 0 12px 12px 30px; display: flex; flex-direction: column; gap: 3px; }
-.entry.damage-report { border-color: var(--chat-damage-border); border-left: 4px solid var(--chat-damage-stripe); background: radial-gradient(ellipse at top right, var(--chat-damage-glow), transparent 70%), linear-gradient(145deg, var(--chat-damage-from), var(--chat-damage-to) 70%); }
+.entry.damage-report { border-color: var(--chat-damage-border); border-left: 4px solid var(--chat-damage-stripe); background: var(--chat-damage-bg); }
 .damage-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; color: var(--damage-banner-text); }
 .damage-tag { margin-left: auto; font-size: 10px; letter-spacing: .04em; padding: 1px 7px; border: 1px solid var(--chat-damage-border); border-radius: 999px; color: var(--damage-tag-text); }
 .damage-tag.magic { border-color: var(--damage-tag-magic-border); color: var(--damage-tag-magic-text); }
 .damage-hero { display: flex; align-items: center; gap: 12px; padding: 8px 12px 10px; }
-.damage-hp { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; min-width: 62px; padding: 6px 8px; border: 1px solid var(--damage-hp-border); border-radius: 10px; background: radial-gradient(circle at 50% 30%, var(--damage-hp-from), var(--damage-hp-to) 75%); box-shadow: 0 0 12px var(--damage-hp-shadow), inset 0 1px var(--white-10); }
+.damage-hp { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; min-width: 62px; padding: 6px 8px; border: 1px solid var(--damage-hp-border); border-radius: 10px; background: var(--damage-hp-bg); }
 .damage-hp strong { font-size: 24px; line-height: 1.05; color: var(--damage-hp-text); font-variant-numeric: tabular-nums; }
 .damage-hp span { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: var(--damage-hp-label-text); }
-.damage-hp.none { border-color: var(--chat-rest-border); background: radial-gradient(circle at 50% 30%, var(--damage-hp-none-from), var(--damage-hp-none-to) 75%); box-shadow: 0 0 12px var(--damage-hp-none-shadow), inset 0 1px var(--white-10); }
+.damage-hp.none { border-color: var(--chat-rest-border); }
 .damage-hp.none strong { color: var(--damage-hp-none-text); }
 .damage-hp.none span { color: var(--damage-hp-none-label-text); }
 .damage-facts { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
@@ -40,9 +42,9 @@
 .damage-severity { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 1px 8px; border-radius: 999px; background: var(--damage-severity-bg); border: 1px solid var(--damage-hp-border); color: var(--damage-severity-text); }
 .damage-severity.negated { background: var(--damage-severity-negated-bg); border-color: var(--chat-rest-border); color: var(--damage-severity-negated-text); }
 .damage-lines { margin: 0; padding: 8px 12px 12px 30px; display: flex; flex-direction: column; gap: 3px; border-top: 1px solid var(--white-0a); color: var(--report-lines-text); }
-.entry.action-report { border-color: var(--chat-action-border); border-left: 4px solid var(--chat-action-stripe); background: radial-gradient(ellipse at top right, var(--chat-action-glow), transparent 70%), linear-gradient(145deg, var(--chat-action-from), var(--chat-action-to) 70%); }
+.entry.action-report { border-color: var(--chat-action-border); border-left: 4px solid var(--chat-action-stripe); background: var(--chat-action-bg); }
 .action-banner { padding: 8px 12px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; color: var(--action-banner-text); }
-.help-ally-report { border-color: var(--help-ally-border); background: radial-gradient(ellipse at 92% 0, var(--help-ally-glow), transparent 55%), linear-gradient(145deg, var(--help-ally-from), var(--chat-entry-to) 72%); }
+.entry.help-ally-report { border-color: var(--help-ally-border); border-left: 4px solid var(--help-ally-stripe); background: var(--chat-report-bg); }
 .help-ally-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px 0; color: var(--help-ally-banner-text); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
 .help-ally-banner > span { border: 1px solid var(--help-ally-tag-border); border-radius: 999px; padding: 3px 9px; color: var(--help-ally-tag-text); font-size: 12px; letter-spacing: 0; text-transform: none; }
 .help-ally-pair { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 14px 12px 10px; font-size: 16px; }
@@ -50,7 +52,7 @@
 .help-ally-details { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 12px 12px; color: var(--help-ally-details-text); font-size: 11px; }
 .help-ally-details > span { border: 1px solid var(--help-ally-details-border); border-radius: 999px; padding: 2px 8px; }
 .help-ally-bonus { margin: 0 12px 12px; padding: 7px 10px; border-radius: 7px; background: var(--help-ally-bonus-bg); color: var(--help-ally-bonus-text); text-align: center; font-size: 12px; }
-.entry.party-report { border-color: var(--party-report-border); border-left: 4px solid var(--party-report-stripe); background: radial-gradient(ellipse at 92% 0, var(--party-report-glow), transparent 55%), linear-gradient(145deg, var(--party-report-from), var(--chat-entry-to) 72%); }
+.entry.party-report { border-color: var(--party-report-border); border-left: 4px solid var(--party-report-stripe); background: var(--chat-report-bg); }
 .party-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px 0; color: var(--party-banner-text); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
 .party-banner > span { border: 1px solid var(--party-tag-border); border-radius: 999px; padding: 3px 9px; color: var(--party-tag-text); font-size: 12px; letter-spacing: 0; text-transform: none; }
 .party-pair { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding: 12px 12px 6px; font-size: 15px; }
@@ -59,14 +61,14 @@
 .party-arrow { color: var(--party-arrow-text); font-size: 20px; }
 .party-item { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 4px 12px 12px; padding: 7px 10px; border-radius: 7px; background: var(--party-item-bg); text-align: center; font-size: 13px; }
 .action-title { padding: 2px 12px 0; font-weight: 600; color: var(--report-title-text); }
-.entry.reaction-report { border-color: var(--chat-reaction-border); border-left: 4px solid var(--chat-reaction-stripe); background: radial-gradient(ellipse at top right, var(--chat-reaction-glow), transparent 70%), linear-gradient(145deg, var(--chat-reaction-from), var(--chat-reaction-to) 70%); }
+.entry.reaction-report { border-color: var(--chat-reaction-border); border-left: 4px solid var(--chat-reaction-stripe); }
 .reaction-banner { padding: 8px 12px 10px; font-weight: 600; font-size: 12px; color: #e6c46a; }
-.entry.group-action-report { border-color: var(--group-action-border); border-left: 4px solid var(--group-action-stripe); background: radial-gradient(ellipse at top right, var(--group-action-glow), transparent 70%), linear-gradient(145deg, var(--group-action-from), var(--group-action-to) 70%); }
+.entry.group-action-report { border-color: var(--group-action-border); border-left: 4px solid var(--group-action-stripe); }
 .reaction-banner.group-action-banner { color: var(--group-action-text); }
 .action-lines { margin: 0; padding: 6px 12px 12px 30px; display: flex; flex-direction: column; gap: 3px; color: var(--report-lines-text); }
-.entry.system-report { border-color: var(--fear-border); border-left: 4px solid var(--fear-text); background: radial-gradient(ellipse at top right, var(--chat-system-glow), transparent 70%), linear-gradient(145deg, var(--chat-system-from), var(--chat-system-to) 70%); }
+.entry.system-report { border-color: var(--fear-border); border-left: 4px solid var(--fear-text); background: var(--chat-system-bg); }
 .system-banner { padding: 8px 12px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; color: var(--fear-light); }
-.message-header { display: flex; align-items: center; gap: 8px; padding: 11px 12px; border-bottom: 1px solid var(--white-08); background: var(--white-03); }
+.message-header { display: flex; align-items: center; gap: 8px; padding: 11px 12px; border-bottom: 1px solid var(--white-08); }
 .message-avatar { display: grid; place-items: center; flex-shrink: 0; width: 25px; height: 25px; border-radius: 8px; background: var(--message-avatar-bg); color: var(--message-avatar-text); font-size: 12px; font-weight: 700; }
 .message-avatar img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .whisper .message-avatar { background: var(--whisper-avatar-bg); color: var(--whisper-avatar-text); }
@@ -97,7 +99,7 @@ button.inventory-action:disabled, .entry button:not(.share-icon):disabled { back
 .shared-description { font-size: 12px; line-height: 1.65; }
 .shared-description p { margin: 6px 0; }
 .shared-stock { display: flex; align-items: center; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--white-0c); margin-top: 10px; padding-top: 8px; font-size: 11px; }
-.shared-domain { border-color: var(--shared-domain-border); background: linear-gradient(145deg, var(--shared-domain-from), var(--shared-card-bg)); }
+.shared-domain { border-color: var(--shared-domain-border); }
 button.share-icon, .dh button.share-icon { display: inline-grid; vertical-align: middle; width: 25px; height: 25px; min-width: 25px; padding: 4px; margin-left: 6px; background: transparent; border: 1px solid transparent; color: var(--muted); opacity: .6; }
 button.share-icon svg { width: 15px; height: 15px; }
 button.share-icon:hover:not(:disabled), button.share-icon:focus-visible { opacity: 1; color: var(--accent); border-color: var(--border); }
@@ -115,21 +117,48 @@ button.share-icon:disabled { opacity: .25; }
 .roll-strip { display: flex; flex-direction: column; gap: 6px; margin: 2px 6px 8px; }
 .roll-strip-row { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .roll-strip-label { flex: 1; min-width: 0; color: var(--roll-detail-text); font-size: 11.5px; }
-.roll-strip-die { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 7px; border: 1px solid var(--roll-die-border); background: linear-gradient(145deg, var(--roll-die-from), var(--roll-die-to)); color: var(--roll-die-text); font-weight: 700; font-size: 13px; }
+.roll-strip-die { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 7px; border: 1px solid var(--die-edge); background: var(--die-fill); color: var(--die-text); font-weight: 700; font-size: 13px; }
+.roll-strip-die.shaped { position: relative; width: 28px; min-width: 28px; height: 28px; padding: 0; border: 0; border-radius: 0; background: none; }
+.roll-strip-die.shaped > span { font-size: 11px; }
 .roll-strip-die.discarded { opacity: .45; text-decoration: line-through; border-style: dashed; }
 .roll-strip-total { min-width: 22px; text-align: right; color: var(--roll-total-text); font-size: 16px; }
 @media (prefers-reduced-motion: reduce) { .roll-area { transition: none; } }
 .roll-title { color: var(--roll-title-text); font-size: 11px; font-weight: 650; letter-spacing: .3px; margin-bottom: 12px; }
 .roll-equation { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
-.roll-dice { display: flex; gap: 5px; flex-wrap: wrap; min-width: 0; }
-.roll-die { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 45px; min-height: 56px; padding: 4px; border-radius: 10px; border: 1px solid var(--roll-die-border); background: linear-gradient(145deg, var(--roll-die-from), var(--roll-die-to)); box-shadow: inset 0 1px var(--white-18), 0 3px 6px var(--black-33); color: var(--roll-die-text); }
+.roll-dice { display: flex; align-items: flex-start; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.roll-die { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 45px; min-height: 56px; padding: 4px; border-radius: 10px; border: 1px solid var(--die-edge); background: var(--die-fill); color: var(--die-text); }
 .roll-die-name { font-size: 9px; font-weight: 650; letter-spacing: .5px; }
 .roll-die strong { font-size: 23px; line-height: 1.15; }
 .roll-die.discarded { opacity: .45; text-decoration: line-through; border-style: dashed; }
-.roll-die.hope { color: var(--hope-light); border-color: var(--roll-die-hope-border); background: linear-gradient(145deg, var(--roll-die-hope-from), var(--roll-die-hope-to)); }
-.roll-die.fear { color: var(--roll-die-fear-text); border-color: var(--roll-die-fear-border); background: linear-gradient(145deg, var(--roll-die-fear-from), var(--roll-die-fear-to)); }
-.critical-roll .roll-die.hope, .critical-roll .roll-die.fear { color: var(--roll-die-critical-text); border-color: var(--roll-die-critical-border); background: linear-gradient(145deg, var(--roll-die-critical-from), var(--roll-die-critical-to)); box-shadow: inset 0 1px var(--white-30), 0 0 10px var(--roll-die-critical-glow), 0 3px 8px var(--black-55); }
 .roll-die.secret { color: var(--roll-die-secret-text); border-color: var(--roll-die-secret-border); }
+/* Standard dice (d4-d20, d100) are drawn as their shape (dice-shapes.ts) with the value on it and the die name underneath. */
+.roll-die.shaped { width: 46px; min-height: 0; padding: 0; gap: 2px; border: 0; border-radius: 0; background: none; }
+.roll-die.shaped .roll-die-name { color: var(--die-name-text); }
+.die-face { position: relative; display: block; width: 46px; height: 46px; }
+.die-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.die-shape .die-body, .die-shape .die-front { fill: var(--die-fill); }
+.die-shape .die-shade { fill: var(--black); fill-opacity: .16; }
+/* Face lines are exactly 1px and the outline 1.5px (also on the small strip dice), in solid colours. */
+.die-shape .die-line, .die-shape .die-front, .die-shape .die-edge { stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.die-shape .die-line, .die-shape .die-front { stroke: color-mix(in srgb, var(--die-edge) 55%, var(--die-fill)); }
+.die-shape .die-line { fill: none; }
+.die-shape .die-edge { fill: none; stroke: var(--die-edge); stroke-width: 1.5; }
+/* The value is centred by layout (no half-pixel transform, which can render it a pixel off); the padding moves it onto
+   the numbered face of dice whose face is not in the middle. Percent padding is of the width, which equals the height. */
+.die-face strong, .roll-strip-die.shaped > span { position: absolute; inset: 0; box-sizing: border-box; display: grid; place-items: center; line-height: 1; font-variant-numeric: tabular-nums; }
+.die-face strong { font-size: 17px; }
+.die-face.d4 strong, .roll-strip-die.d4 > span { padding-top: 24%; }
+.die-face.d8 strong, .roll-strip-die.d8 > span { padding-bottom: 8%; }
+.die-face.d10 strong, .die-face.d100 strong, .roll-strip-die.d10 > span, .roll-strip-die.d100 > span { padding-bottom: 12%; }
+.die-face.d4 strong, .die-face.d8 strong, .die-face.d10 strong { font-size: 14px; }
+.die-face.d100 strong { font-size: 11px; }
+.roll-die.shaped.discarded { text-decoration: none; opacity: .4; border: 0; }
+.roll-die.shaped.discarded .die-edge { stroke-dasharray: 3 2; }
+.roll-die.shaped.discarded strong { text-decoration: line-through; }
+/* Hope and Fear dice: the die that decided the roll is gold (Hope) or purple (Fear); the other one looks like any die. */
+.with-hope .roll-die.hope { --die-fill: var(--die-hope-fill); --die-edge: var(--die-hope-edge); --die-text: var(--die-hope-text); --die-name-text: var(--die-hope-edge); }
+.with-fear .roll-die.fear { --die-fill: var(--die-fear-fill); --die-edge: var(--die-fear-edge); --die-text: var(--die-fear-text); --die-name-text: var(--die-fear-name); }
+.critical-roll .roll-die.hope, .critical-roll .roll-die.fear { --die-fill: var(--die-hope-fill); --die-edge: var(--die-crit-edge); --die-text: var(--die-crit-text); --die-name-text: var(--die-crit-edge); }
 .roll-modifier { font-size: 17px; font-weight: 650; color: var(--roll-modifier-text); }
 .roll-equals { color: var(--roll-equals-text); }
 .roll-total { margin-left: auto; min-width: 51px; text-align: center; color: var(--roll-total-text); border-left: 1px solid var(--white-14); padding-left: 10px; }
@@ -145,7 +174,7 @@ button.share-icon:disabled { opacity: .25; }
 .roll-outcome { font-size: 10px; font-weight: 650; padding: 3px 7px; border-radius: 5px; background: var(--white-08); border: 1px solid var(--white-14); }
 .roll-outcome.hope { color: #ffda84; background: var(--roll-outcome-hope-bg); border-color: var(--roll-outcome-hope-border); }
 .roll-outcome.fear { color: var(--roll-outcome-fear-text); background: var(--roll-outcome-fear-bg); border-color: var(--roll-outcome-fear-border); }
-.roll-outcome.crit { color: #ffe3a0; background: var(--roll-outcome-crit-bg); border-color: var(--roll-outcome-crit-border); box-shadow: 0 0 9px var(--roll-outcome-crit-shadow); }
+.roll-outcome.crit { color: #ffe3a0; background: var(--roll-outcome-crit-bg); border-color: var(--roll-outcome-crit-border); }
 .roll-outcome.success { color: var(--roll-outcome-success-text); background: var(--roll-outcome-success-bg); border-color: var(--roll-outcome-success-border); }
 .roll-outcome.failure, .roll-body .negative { color: var(--roll-outcome-failure-text); }
 .roll-outcome.tag-team { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
