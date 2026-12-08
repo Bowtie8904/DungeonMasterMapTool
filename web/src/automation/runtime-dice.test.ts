@@ -66,7 +66,7 @@ describe('dice requests of steps', () => {
 
   it('rerolls a rest die in one request', async () => {
     const { ctx, requests } = throwing(() => 3);
-    const rule: Rule = { id: 'reroll', label: 'Reroll', trigger: { type: 'event', event: 'rest.reported' }, steps: [{ type: 'rerollRestDie' }] };
+    const rule: Rule = { id: 'reroll', label: 'Reroll', trigger: { type: 'event', event: 'rest.reported' }, steps: [{ type: 'rerollRestDie', keep: 'higher' }] };
     const result = completed(await runRule(ctx, source(rule), 'reroll',
       { rest: { kind: 'short', die: { index: 1, expression: '2d4+1', value: 4 } } }));
     expect(requests).toEqual([[4, 4]]);
