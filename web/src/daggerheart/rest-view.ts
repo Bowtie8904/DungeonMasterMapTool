@@ -13,6 +13,7 @@ import {
 import { runRestRule, restChoices, restRuleId, restQuestions, findRestRule, restTargetQuestion, type RestQuestion } from './rest-rules';
 import type { ActorSnapshot } from '../automation/evaluate';
 import { loadAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
+import { replayRolls, rollPhysically, type RecordedRoll } from './physical-dice';
 
 /**
  * What the rest dialog needs for rest rules beyond the sheet: the other characters' host-linked copies (`actors`, by actor
@@ -161,6 +162,8 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
   }
 
   let pending = false;
+  /** The rest's dice thrown by an earlier attempt of this dialog (one that failed to commit), which a retry uses again. */
+  let thrownRolls: RecordedRoll[] = [];
   go.addEventListener('click', async () => {
     if (pending) return;
     pending = true;
@@ -181,23 +184,9 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       const chosen = picks.map((p) => ({ ...p }));
       const committedPicks = structuredClone(chosen);
       const committedOptions = structuredClone(o);
-      let recordedRolls: Array<Pick<NonNullable<RestResult['dice']>[number], 'expression' | 'value'>> = [];
-      let rollsRecorded = false;
-      const buildRest = (sheet: CharacterSheet) => {
+      const buildRest = (sheet: CharacterSheet, roll: DiceRoll) => {
         const next = structuredClone(sheet);
-        let rollIndex = 0;
-        const replayRoll: DiceRoll = expression => {
-          const die = recordedRolls[rollIndex++];
-          if (!die || die.expression !== expression) throw new Error(sharedText('restDialog.error.changed'));
-          return die.value;
-        };
-        const result = resolveRest(next, kind, committedPicks, committedOptions, rollsRecorded ? replayRoll : undefined, { actors: others() });
-        if (rollsRecorded && rollIndex !== recordedRolls.length)
-          throw new Error(sharedText('restDialog.error.changed'));
-        if (!rollsRecorded) {
-          recordedRolls = (result.dice ?? []).map(({ expression, value }) => ({ expression, value }));
-          rollsRecorded = true;
-        }
+        const result = resolveRest(next, kind, committedPicks, committedOptions, roll, { actors: others() });
         return {
           // The posted report's dice carry their structured lines.
           request: { kind, picks: committedPicks, options: committedOptions, sheet: next, result: { ...result, dice: reportedRestDice(result) },
@@ -205,7 +194,17 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
           result,
         };
       };
-      const { request: rest, result } = buildRest(c);
+      // The rest's dice are thrown physically (the button stays disabled meanwhile); a rebase on the host's newer sheet replays them.
+      // A retry after a failed commit reuses the dice already thrown.
+      const thrown = await rollPhysically(roll => buildRest(c, roll), thrownRolls);
+      thrownRolls = thrown.rolls;
+      const rebased = (sheet: CharacterSheet) => {
+        const replay = replayRolls(thrown.rolls, () => new Error(sharedText('restDialog.error.changed')));
+        const built = buildRest(sheet, replay.roll);
+        replay.finish();
+        return built.request;
+      };
+      const { request: rest, result } = thrown.value;
       const summary = rest.report;
       const hostRest = c.effects.some(e => e.dmManaged)
         // A downtime move whose consumable the host crafts or forages (restConfig craft, forage).
@@ -214,8 +213,8 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
         // Rest rules that changed other characters, and core moves aimed at them, which the host applies in the rest's transaction.
         || !!result.allies?.length || !!result.allyMoves?.length;
       // A changed ancestry is committed through the host's rest request, which refuses it visibly here.
-      if (commit && restChangesAncestry(c, rest.sheet)) await commit(rest, sheet => buildRest(sheet).request);
-      else if (commit && hostRest) await commit(rest, sheet => buildRest(sheet).request);
+      if (commit && restChangesAncestry(c, rest.sheet)) await commit(rest, rebased);
+      else if (commit && hostRest) await commit(rest, rebased);
       else if (!commit && hostRest) throw new Error(sharedText('restDialog.error.hostRest'));
       else Object.assign(c, rest.sheet);
       close();

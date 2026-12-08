@@ -2,7 +2,7 @@
 // Pure functions over the CharacterSheet so they can be unit-tested without a DOM.
 
 import type { CharacterSheet, InventoryItem } from './data';
-import { DiceRoll, activeFeatures, activeWeapons, derivedStats, evalValue, rollLocal, syncEffectDependencies, syncResources, isTransformationEffect, type ModValue } from './engine';
+import { DiceRoll, activeFeatures, activeWeapons, derivedStats, evalValue, syncEffectDependencies, unrolledDice, syncResources, isTransformationEffect, type ModValue } from './engine';
 import { formatDamageReport } from './damage-summary';
 import { notEnoughTrackText, trackCountText } from './texts';
 import { sharedJoin, sharedText } from './text-catalog';
@@ -315,7 +315,7 @@ function dice(state: Record<string, number[]>, id: string, n: number, sides: num
   return pool.slice(0, n);
 }
 
-export function computeDamage(c: CharacterSheet, options: AvailableMitigation[], input: DamageInput, roll: DiceRoll = rollLocal): DamageResult {
+export function computeDamage(c: CharacterSheet, options: AvailableMitigation[], input: DamageInput, roll: DiceRoll = unrolledDice): DamageResult {
   const d = derivedStats(c);
   const rolls = input.rolls ?? {};
   const used: Record<string, number[]> = {};
@@ -550,7 +550,7 @@ function damageBlocker(c: CharacterSheet, r: DamageResult, type: DamageType, sco
 }
 
 /** Marks HP and Armor Slots, pays costs, counts uses, consumes items. Returns the chat summary, or null when blocked. */
-export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType, roll: DiceRoll = rollLocal): string | null {
+export function applyDamage(c: CharacterSheet, r: DamageResult, type: DamageType, roll: DiceRoll = unrolledDice): string | null {
   if (damageBlocker(c, r, type)) return null;
   // `markedHpWithout` of each applied automation option, read on the sheet before the damage changes it.
   const without = new Map(r.applied.flatMap(m => m.v2 ? [[m, hpWithout(c, r, m, type, roll)] as const] : []));

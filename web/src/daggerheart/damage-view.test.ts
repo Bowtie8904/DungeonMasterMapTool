@@ -7,6 +7,7 @@ import { openDamageDialog } from './damage-view';
 import { syncAutomationState } from './automation-state';
 import type { Automation } from '../automation/schema';
 import FIXTURES from '../test-support/fixtures/daggerheart/damage-view.json';
+import { fakeThrownDice } from '../test-support/thrown-dice';
 
 class Element {
   className = '';
@@ -137,7 +138,7 @@ it('groups mitigation and Armor Slot counts beside independent checkboxes, and a
 it('keeps hidden mitigation faces out of every mitigation preview and reveals them only on Apply', async () => {
   vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
     addEventListener: () => {}, removeEventListener: () => {} });
-  vi.spyOn(Math, 'random').mockReturnValue(0.999);
+  const dice = fakeThrownDice();
   try {
     const c = mockCharacter();
     c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.activeArmor = undefined;
@@ -153,10 +154,13 @@ it('keeps hidden mitigation faces out of every mitigation preview and reveals th
     box.checked = true; box.fire('change');
     expect(root.text).not.toMatch(/rolled\s+6|\[6,\s*6\]/i);
     expect(done).not.toHaveBeenCalled();
+    // Showing the dialog throws no dice; Apply throws the option's dice once, together.
+    expect(dice.throws).toEqual([]);
     await root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0].onclick!();
+    expect(dice.throws).toEqual([[6, 6]]);
     expect(done).toHaveBeenCalledOnce();
     expect(done.mock.calls[0][0]).toContain(sharedText('damage.mitigationFaces', { label: 'Hidden Dice', dice: [6, 6].join(sharedJoin('damage.facesJoin')) }));
-  } finally { vi.restoreAllMocks(); }
+  } finally { dice.restore(); }
 });
 
 it('shows a v2 damage.before option exactly like its v1 option did, and applies it the same way', async () => {
@@ -189,4 +193,40 @@ it('shows a v2 damage.before option exactly like its v1 option did, and applies 
     tracks: [two.c.hp.on, two.c.stress.on, two.c.hope.on, two.c.armorTrack.on] }).toMatchSnapshot();
   // The spent use is in the source's saved counter.
   expect(Object.values(two.c.automationState!.sources).map(source => source.counters)).toContainEqual({ 'mitigation-ward': { used: 1, per: 'scene' } });
+});
+
+it('shows rolled mitigation as rolling on Apply, throws its dice once per stage there, and retries with the same faces', async () => {
+  vi.stubGlobal('document', { createElement: (tag: string) => new Element(tag), createElementNS: (_namespace: string, tag: string) => new Element(tag),
+    addEventListener: () => {}, removeEventListener: () => {} });
+  const dice = fakeThrownDice((_sides, at) => at === 0 ? [2, 3] : [4]);
+  try {
+    const c = mockCharacter();
+    c.heritage = []; c.loadout = []; c.inventory = []; c.activeWeapons = []; c.effects = []; c.usage = {}; c.activeArmor = undefined;
+    c.hp = { ...c.hp, on: 0, slots: 6 };
+    c.features = [{ source: 'Test', name: 'Guard', text: '', automation: fixture('Rolled Guard') }];
+    expect(syncAutomationState(c)).toBeUndefined();
+    const root = new Element('root');
+    const done = vi.fn();
+    const commit = vi.fn(async (_damage: NonNullable<FeatureRequest['incomingDamage']>) => {});
+    commit.mockRejectedValueOnce(new Error('offline'));
+    openDamageDialog(root as unknown as HTMLElement, c, done, { damage: 10, type: 'physical' }, commit);
+    // Showing the dialog throws nothing: the option's dice and the HP to mark are shown as rolling on Apply.
+    expect(dice.throws).toEqual([]);
+    expect(root.text).toContain(sharedText('damageDialog.rollsOnApply'));
+    expect(root.text).toContain(sharedText('damageDialog.markHpPending'));
+    const apply = () => root.all(e => e.tag === 'button' && e.text === sharedText('dialog.apply'))[0];
+    // A second click while the dice roll is ignored.
+    await Promise.all([apply().onclick!(), apply().onclick!()]);
+    // One throw for the resolution's dice, then one for the applied option's rolled step.
+    expect(dice.throws).toEqual([[6, 6], [4]]);
+    expect(commit).toHaveBeenCalledOnce();
+    expect(root.text).toContain('offline');
+    expect(root.text).toContain(sharedText('damageDialog.rolled', { faces: [2, 3].join(sharedJoin('damage.facesJoin')) }));
+    await apply().onclick!();
+    expect(dice.throws).toHaveLength(2);
+    expect(commit).toHaveBeenCalledTimes(2);
+    const request = commit.mock.calls[1][0];
+    expect(request.input.rolls).toEqual({ [Object.keys(request.input.rolls!)[0]]: [2, 3] });
+    expect(request.report).toContain('Guard after-roll 4.');
+  } finally { dice.restore(); }
 });

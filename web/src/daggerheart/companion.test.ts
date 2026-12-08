@@ -1,13 +1,14 @@
 // A companion (the Beastbound Ranger's): the test subclass "Test Companion Class: Companion Path" declares one (its foundation's
 // `companion` step, extra training picks at specialization and mastery); "Test Companion Class: Plain Path" has none. The tests
 // read the statistics and training options from that declaration.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { fakeThrownDice } from '../test-support/thrown-dice';
 import { testCatalog, testRulesData } from '../test-support/test-catalogs';
 import type { CompendiumFile } from './compendium';
 import { emptyCharacter, normalizeSheet } from './data';
 import type { CharacterSheet, CompanionTraining, LevelUpRecord } from './data';
 import { applyRest, damageExpression, derivedStats, rollBonus, syncDerived } from './engine';
-import { applyCompanionTraining, buildCompanion, companionAvailable, companionDeclaration, companionEntitlements, companionRules, companionTrainingProblems, companionWeapon, markCompanionDamage, resolveBonded } from './companion';
+import { applyCompanionTraining, buildCompanion, companionAvailable, companionDeclaration, companionEntitlements, companionRules, companionTrainingProblems, companionWeapon, markCompanionDamage, resolveBonded, throwBondedRescue } from './companion';
 import { applyLevelUp, buildCharacter, companionLevelUpCount, companionLevelUpProblems, creationProblems, emptyChoices, type RulesData } from './rules';
 import { applyDamage, computeDamage } from './damage';
 import { resolveRest } from './rest';
@@ -185,6 +186,38 @@ describe('a companion declaration', () => {
     expect(applyDamage(c, r, 'physical', () => 6)).toContain(sharedText('companion.rescued',
       { option: option('rescue').name, companion: 'Ash', dice: [6, 6, 6].join(sharedJoin('damage.facesJoin')), count: 3 }));
     expect(c.hp.on).toBe(5);
+  });
+  it('throws the dice of a due rescue once, applies nothing while they roll, then uses exactly their faces', async () => {
+    const dice = fakeThrownDice(sides => sides.map((_, i) => i === 1 ? 6 : 2));
+    try {
+      const c = owner(); train(c, [{ id: option('rescue').id }]); c.hp.on = c.hp.slots; c.companion!.stress.on = 1;
+      const settle = vi.fn();
+      // The sheet renders twice while the dice roll: one throw.
+      throwBondedRescue(c, () => true, settle);
+      throwBondedRescue(c, () => true, settle);
+      expect(dice.throws).toEqual([[6, 6]]);
+      expect(c.companion!.stress.on).toBe(1);
+      expect(c.hp.on).toBe(c.hp.slots);
+      await vi.waitFor(() => expect(settle).toHaveBeenCalledOnce());
+      expect(settle).toHaveBeenCalledWith(sharedText('companion.rescued',
+        { option: option('rescue').name, companion: 'Ash', dice: [2, 6].join(sharedJoin('damage.facesJoin')), count: 2 }));
+      expect(c.hp.on).toBe(c.hp.slots - 1);
+      // Resolved: no rescue is due any more.
+      throwBondedRescue(c, () => true, settle);
+      expect(dice.throws).toHaveLength(1);
+    } finally { dice.restore(); }
+  });
+  it('applies no rescue whose HP was healed while its dice rolled', async () => {
+    const dice = fakeThrownDice();
+    try {
+      const c = owner(); train(c, [{ id: option('rescue').id }]); c.hp.on = c.hp.slots;
+      const settle = vi.fn();
+      throwBondedRescue(c, () => true, settle);
+      c.hp.on--;
+      await vi.waitFor(() => expect(settle).toHaveBeenCalledWith(undefined));
+      expect(c.companion!.stress.on).toBe(0);
+      expect(companionAvailable(c)).toBe(true);
+    } finally { dice.restore(); }
   });
   it('does not consume companion Stress for HP that cannot be healed', () => {
     const c = owner(); train(c, [{ id: option('rescue').id }]); c.hp.on = c.hp.slots;
