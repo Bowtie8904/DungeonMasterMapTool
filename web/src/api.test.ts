@@ -162,4 +162,8 @@ it('reads and stores the dice designs through the preferences and rejects invali
   expect(isDiceDesigns({ ...DICE_DESIGNS, hope: { ...DICE_DESIGNS.hope, finish: 'chrome' } })).toBe(false);
   expect(isDiceDesigns(null)).toBe(false);
   expect(isDiceDesigns(DICE_DESIGNS)).toBe(true);
+  expect(isDiceDesigns({ ...DICE_DESIGNS, hope: { ...DICE_DESIGNS.hope, edge: '#c0ffee' } })).toBe(true);
+  expect(isDiceDesigns({ ...DICE_DESIGNS, hope: { ...DICE_DESIGNS.hope, edge: 'red' } })).toBe(false);
+  await saveDiceDesigns({ ...DICE_DESIGNS, hope: { ...DICE_DESIGNS.hope, edge: '#c0ffee' } });
+  expect(JSON.parse(String(fetch.mock.calls.at(-1)![1].body)).diceDesigns.hope.edge).toBe('#c0ffee');
 });

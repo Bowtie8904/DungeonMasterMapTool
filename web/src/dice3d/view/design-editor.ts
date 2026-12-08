@@ -1,11 +1,11 @@
 /**
  * The "My dice" editor of the settings panel: a live preview, the slot being edited (Hope die, Fear die, Other dice),
- * presets, the body and number colours and the finish. Every change is reported as a new `DiceDesigns` object.
+ * presets, the body, number and edge colours and the finish. Every change is reported as a new `DiceDesigns` object.
  */
 import { el } from '../../core/dom';
 import type { DiceDesigns, DieRole } from '../types';
 import { DesignPreview } from './design-preview';
-import { FINISHES, PRESETS, SLOTS, applyPreset, isPreset, withDesign } from './look';
+import { FINISHES, PRESETS, SLOTS, applyPreset, defaultEdge, isPreset, withDesign } from './look';
 
 export interface DesignEditor { readonly element: HTMLElement; setDesigns(designs: DiceDesigns): void; dispose(): void }
 
@@ -41,13 +41,20 @@ export function createDesignEditor(opts: { designs: DiceDesigns; onChange(design
     button.append(el('b', { style: `background:${p.body};color:${p.ink}` }, '12'), el('span', {}, p.name));
     return { preset: p, button };
   });
-  const colour = (key: 'body' | 'ink', label: string) => {
+  const colour = (key: 'body' | 'ink' | 'edge', label: string) => {
     const input = el('input', { type: 'color', id: `${id}-${key}` });
     input.addEventListener('input', () => change(withDesign(designs, slot, { [key]: input.value })));
     return { input, label: el('label', { class: 'dice-design-colour', htmlFor: input.id }, el('span', {}, label), input) };
   };
   const body = colour('body', 'Body');
   const ink = colour('ink', 'Numbers');
+  const edge = colour('edge', 'Edges');
+  // Without an edge colour the edges are a dark line; "Default" goes back to it.
+  const edgeDefault = el('button', { type: 'button', class: 'dice-design-edge-default', title: 'Plain dark edges' }, 'Default');
+  edgeDefault.addEventListener('click', () => {
+    const { edge: _chosen, ...plain } = designs[slot];
+    change({ ...designs, [slot]: plain });
+  });
   const finishButtons = FINISHES.map(f => ({
     value: f.finish, button: pressButton(f.label, () => change(withDesign(designs, slot, { finish: f.finish }))) }));
 
@@ -61,7 +68,7 @@ export function createDesignEditor(opts: { designs: DiceDesigns; onChange(design
     canvas,
     group('dice-design-seg', 'Die to design', slotButtons.map(s => s.button)),
     group('dice-design-presets', 'Presets', presetButtons.map(p => p.button)),
-    el('div', { class: 'dice-design-colours' }, body.label, ink.label),
+    el('div', { class: 'dice-design-colours' }, body.label, ink.label, el('div', { class: 'dice-design-edge' }, edge.label, edgeDefault)),
     group('dice-design-seg', 'Finish', finishButtons.map(f => f.button)),
     el('p', { class: 'tool-hint' }, 'Everyone sees your dice in your design. Other dice covers d4 to d20 and damage dice.'));
 
@@ -72,6 +79,9 @@ export function createDesignEditor(opts: { designs: DiceDesigns; onChange(design
     for (const p of presetButtons) p.button.setAttribute('aria-pressed', String(isPreset(design, p.preset)));
     if (body.input.value !== design.body.toLowerCase()) body.input.value = design.body;
     if (ink.input.value !== design.ink.toLowerCase()) ink.input.value = design.ink;
+    const shownEdge = (design.edge ?? defaultEdge(design)).toLowerCase();
+    if (edge.input.value !== shownEdge) edge.input.value = shownEdge;
+    edgeDefault.disabled = !design.edge;
     preview.show(designs, slot);
   }
   sync();

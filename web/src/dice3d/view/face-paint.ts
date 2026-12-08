@@ -50,9 +50,20 @@ export function paintFace(ctx: Paint2D, n: number, art: FaceArt): void {
   ctx.beginPath();
   art.outline.forEach(([u, v], i) => (i ? ctx.lineTo(u * n, (1 - v) * n) : ctx.moveTo(u * n, (1 - v) * n)));
   ctx.closePath();
-  ctx.strokeStyle = 'rgba(0,0,0,0.38)';
-  ctx.lineWidth = n * 0.04;
-  ctx.stroke();
+  if (art.design.edge) {
+    // A chosen edge colour: a band along the face's edges (half of the line lies outside the face), then a thin shade
+    // where two faces meet.
+    ctx.strokeStyle = art.design.edge;
+    ctx.lineWidth = n * 0.1;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+    ctx.lineWidth = n * 0.02;
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = 'rgba(0,0,0,0.38)';
+    ctx.lineWidth = n * 0.04;
+    ctx.stroke();
+  }
   ctx.strokeStyle = 'rgba(255,255,255,0.16)';
   ctx.lineWidth = n * 0.012;
   ctx.stroke();

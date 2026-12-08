@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -87,6 +89,17 @@ class DiceTableTest {
                  "other":{"body":"#010203","ink":"#040506","finish":"matte"}}"""));
         assertEquals(new DieDesign("#aabbcc", "#000000", "metal"), parsed.hope());
         assertEquals(parsed, MAPPER.readValue(MAPPER.writeValueAsString(parsed), DiceDesigns.class));
+        // The edge colour is optional: without one it is left out of the JSON, with one it is kept (lower case).
+        assertFalse(MAPPER.writeValueAsString(parsed).contains("edge"));
+        DiceDesigns edged = DiceDesigns.parse(MAPPER.readTree("""
+                {"hope":{"body":"#aabbcc","ink":"#000000","finish":"metal","edge":"#C0FFEE"},"fear":{"body":"#112233","ink":"#ffffff","finish":"glass"},
+                 "other":{"body":"#010203","ink":"#040506","finish":"matte","edge":null}}"""));
+        assertEquals(new DieDesign("#aabbcc", "#000000", "metal", "#c0ffee"), edged.hope());
+        assertNull(edged.other().edge());
+        assertEquals(edged, MAPPER.readValue(MAPPER.writeValueAsString(edged), DiceDesigns.class));
+        for (String edge : List.of("\"red\"", "5"))
+            assertThrows(IllegalArgumentException.class, () -> DieDesign.parse(MAPPER.readTree(
+                    "{\"body\":\"#aabbcc\",\"ink\":\"#000000\",\"finish\":\"matte\",\"edge\":" + edge + "}")), edge);
         for (String invalid : List.of("null", "{}", "[]",
                 "{\"hope\":{\"body\":\"#aabbcc\",\"ink\":\"#000000\",\"finish\":\"matte\"}}",
                 designs("\"#abc\"", "\"#000000\"", "\"matte\""), designs("\"#aabbcg\"", "\"#000000\"", "\"matte\""),

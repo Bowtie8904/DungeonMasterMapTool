@@ -56,6 +56,13 @@ export const SLOTS: ReadonlyArray<{ slot: DieRole; label: string }> = [
 export const FINISHES: ReadonlyArray<{ finish: DieFinish; label: string }> = [
   { finish: 'matte', label: 'Matte' }, { finish: 'gloss', label: 'Glossy' }, { finish: 'metal', label: 'Metal' }, { finish: 'glass', label: 'Glass' }];
 
+/** The colour the edges of a design without an edge colour look like (its body under the dark edge line), for the editor. */
+export function defaultEdge(design: DieDesign): string {
+  const body = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(design.body);
+  if (!body) return '#000000';
+  return '#' + body.slice(1).map(hex => Math.round(parseInt(hex, 16) * 0.62).toString(16).padStart(2, '0')).join('');
+}
+
 /** A copy of `designs` with `patch` applied to one slot (the other slots are kept as they are). */
 export function withDesign(designs: DiceDesigns, slot: DieRole, patch: Partial<DieDesign>): DiceDesigns {
   return { ...designs, [slot]: { ...designs[slot], ...patch } };
@@ -63,18 +70,18 @@ export function withDesign(designs: DiceDesigns, slot: DieRole, patch: Partial<D
 
 /** A copy of `designs` with a preset's colours and finish on one slot. */
 export function applyPreset(designs: DiceDesigns, slot: DieRole, preset: DieDesign): DiceDesigns {
-  return withDesign(designs, slot, { body: preset.body, ink: preset.ink, finish: preset.finish });
+  return { ...designs, [slot]: { body: preset.body, ink: preset.ink, finish: preset.finish, ...preset.edge && { edge: preset.edge } } };
 }
 
 /** Whether a design is exactly a preset (colours compared without case). */
 export function isPreset(design: DieDesign, preset: DieDesign): boolean {
   return design.body.toLowerCase() === preset.body.toLowerCase() && design.ink.toLowerCase() === preset.ink.toLowerCase()
-    && design.finish === preset.finish;
+    && design.finish === preset.finish && (design.edge ?? '').toLowerCase() === (preset.edge ?? '').toLowerCase();
 }
 
 /** The cache key of a die's face materials: everything that changes a face texture. */
 export function designKey(design: DieDesign, sides: TraySides, hidden: boolean, quality: Quality): string {
-  return [design.body.toLowerCase(), design.ink.toLowerCase(), design.finish, sides, hidden ? 'hidden' : 'shown', quality].join('|');
+  return [design.body.toLowerCase(), design.ink.toLowerCase(), design.edge?.toLowerCase() ?? '', design.finish, sides, hidden ? 'hidden' : 'shown', quality].join('|');
 }
 
 /** The orthographic frustum that shows the whole table in a `width` × `height` area (contain; empty margin outside it). */

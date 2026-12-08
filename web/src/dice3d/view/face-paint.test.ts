@@ -33,6 +33,21 @@ describe('face painting', () => {
     expect(calls.find(c => c.op === 'translate')!.args).toEqual([128, 128]);
   });
 
+  it('paints the face edges in the chosen edge colour, or as a dark line without one', () => {
+    const strokes = (edge?: string) => {
+      const { ctx, calls } = recorder();
+      const plain = art(20, 0);
+      const painted: string[] = [];
+      const stroke = ctx.stroke as () => void;
+      ctx.stroke = () => { painted.push(String(ctx.strokeStyle)); stroke.call(ctx); };
+      paintFace(ctx, 256, { ...plain, design: { ...plain.design, ...edge ? { edge } : {} } });
+      return { painted, calls };
+    };
+    expect(strokes('#c0ffee').painted[0]).toBe('#c0ffee');
+    expect(strokes().painted).not.toContain('#c0ffee');
+    expect(strokes().painted[0]).toBe('rgba(0,0,0,0.38)');
+  });
+
   it('underlines a 6', () => {
     const d8 = dieShape(8);
     const { ctx, calls } = recorder();

@@ -100,7 +100,8 @@ const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 function isDieDesign(value: unknown): value is DieDesign {
   const design = value as Partial<DieDesign> | null;
   return typeof design === 'object' && design !== null && typeof design.body === 'string' && HEX_COLOR.test(design.body)
-    && typeof design.ink === 'string' && HEX_COLOR.test(design.ink) && DIE_FINISHES.includes(design.finish as string);
+    && typeof design.ink === 'string' && HEX_COLOR.test(design.ink) && DIE_FINISHES.includes(design.finish as string)
+    && (design.edge === undefined || typeof design.edge === 'string' && HEX_COLOR.test(design.edge));
 }
 
 /** Whether `value` is a complete set of dice designs (Hope, Fear and other dice, each with valid colours and finish). */
@@ -131,7 +132,7 @@ export function saveDiceDesigns(designs: DiceDesigns): Promise<DiceDesigns> {
 }
 
 function pickDesign(design: DieDesign): DieDesign {
-  return { body: design.body, ink: design.ink, finish: design.finish };
+  return { body: design.body, ink: design.ink, finish: design.finish, ...design.edge && { edge: design.edge } };
 }
 
 export async function uploadArtwork(actorId: string, file: File): Promise<string> {

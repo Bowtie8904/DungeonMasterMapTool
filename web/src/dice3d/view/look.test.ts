@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TABLE, TRAY_SIDES } from '../constants';
 import { dieShape } from '../geometry';
 import type { DiceDesigns } from '../types';
-import { PRESETS, applyPreset, designKey, faceLabels, faceUv, faceUvPolygon, fitTable, isPreset, textureSize, withDesign } from './look';
+import { PRESETS, applyPreset, defaultEdge, designKey, faceLabels, faceUv, faceUvPolygon, fitTable, isPreset, textureSize, withDesign } from './look';
 
 const designs: DiceDesigns = {
   hope: { body: '#111111', ink: '#222222', finish: 'gloss' },
@@ -117,8 +117,9 @@ describe('designs', () => {
     const keys = new Set([
       designKey(d, 12, false, 'high'), designKey(d, 20, false, 'high'), designKey(d, 12, true, 'high'), designKey(d, 12, false, 'low'),
       designKey({ ...d, finish: 'metal' }, 12, false, 'high'), designKey({ ...d, ink: '#ffffff' }, 12, false, 'high'),
+      designKey({ ...d, edge: '#ff0000' }, 12, false, 'high'),
     ]);
-    expect(keys.size).toBe(6);
+    expect(keys.size).toBe(7);
   });
 
   it('applies a preset to one slot and keeps the others', () => {
@@ -130,6 +131,11 @@ describe('designs', () => {
     expect(designs.fear.body).toBe('#333333');
     expect(isPreset(next.fear, gilded)).toBe(true);
     expect(isPreset(next.hope, gilded)).toBe(false);
+    // A preset replaces a chosen edge colour (presets have plain edges), and an edge colour is no longer the preset.
+    const edged = applyPreset(withDesign(designs, 'fear', { edge: '#ff0000' }), 'fear', gilded);
+    expect(edged.fear.edge).toBeUndefined();
+    expect(isPreset({ ...edged.fear, edge: '#ff0000' }, gilded)).toBe(false);
+    expect(defaultEdge({ body: '#ffffff', ink: '#000000', finish: 'matte' })).toBe('#9e9e9e');
   });
 
   it('changes one property of one slot', () => {

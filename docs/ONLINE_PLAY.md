@@ -126,7 +126,7 @@ the dice of different players knock into each other.
 - **Each player's settings** (Settings > Dice): **Show 3D dice** (off: nothing is drawn and no 3D graphics are loaded; the
   dice still roll in the background, so results stay the same for everyone), **Quality** (Low: no shadows, plainer
   edges), **Roll dice over windows** (off by default: the dice roll below character sheets, notes and handouts; on: over
-  them, still below menus and dialogs), and **My dice**: a design for the Hope die, the Fear die and all other dice (presets, body and number colours,
+  them, still below menus and dialogs), and **My dice**: a design for the Hope die, the Fear die and all other dice (presets, body, number and edge colours,
   Matte, Glossy, Metal or Glass). Everyone sees a player's dice in that player's design.
 - **Dice sounds:** every die hitting the table, a wall or another die makes a short sound, generated in the browser: duller
   on the table, a click between dice, higher for small dice, ringing for metal and glass. **Dice volume** (Settings > Dice)

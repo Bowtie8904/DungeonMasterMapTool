@@ -9,7 +9,8 @@ import type { TraySides } from './constants';
 export type DieFinish = 'matte' | 'gloss' | 'metal' | 'glass';
 
 /** How one die looks: body colour, number colour (both `#rrggbb`) and surface finish. */
-export interface DieDesign { body: string; ink: string; finish: DieFinish }
+/** Body, number and (optional) edge colours as `#rrggbb`; without `edge` the face edges are a dark line. */
+export interface DieDesign { body: string; ink: string; finish: DieFinish; edge?: string }
 
 /** A player's dice: their Hope die, Fear die and every other die. Stored on the host as a player preference. */
 export interface DiceDesigns { hope: DieDesign; fear: DieDesign; other: DieDesign }
