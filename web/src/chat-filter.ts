@@ -18,30 +18,32 @@ export interface ChatFilterKind {
   readonly title: string;
   /** Whether "mine" applies (false for kinds only the GM sends). */
   readonly mine: boolean;
+  /** The heading the Settings window lists the kind under. */
+  readonly group: string;
 }
 
 export const CHAT_FILTER_KINDS = [
-  { key: 'actionRolls', label: 'Action rolls', title: 'Duality action rolls with a trait.', mine: true },
-  { key: 'reactionRolls', label: 'Reaction rolls', title: 'Reaction rolls.', mine: true },
-  { key: 'spellcastRolls', label: 'Spellcast rolls', title: 'Spellcast rolls.', mine: true },
-  { key: 'attackRolls', label: 'Weapon attack rolls', title: 'Attack rolls with a weapon.', mine: true },
-  { key: 'damageRolls', label: 'Damage rolls', title: 'Damage rolls of weapons, spells and features.', mine: true },
-  { key: 'plainRolls', label: 'Plain dice rolls', title: '/roll and other dice rolls that are no action, reaction or damage roll.', mine: true },
-  { key: 'gmRolls', label: 'GM rolls', title: 'The GM\'s public dice rolls.', mine: false },
-  { key: 'gmSecretRolls', label: 'GM secret rolls', title: 'The GM\'s secret rolls, shown with hidden results.', mine: false },
-  { key: 'gmRestFearRolls', label: 'GM rest Fear rolls', title: 'The GM\'s Fear rolls for short rests and long rests.', mine: false },
-  { key: 'actionReports', label: 'Action reports', title: '"Action used" cards: features and abilities used, benefits claimed, effects ended.', mine: true },
-  { key: 'damageReports', label: 'Damage reports', title: '"Damage taken" cards.', mine: true },
-  { key: 'restReports', label: 'Rest reports', title: 'Short rest and long rest cards.', mine: true },
-  { key: 'helpAlly', label: 'Help an Ally', title: 'Help an Ally cards.', mine: true },
-  { key: 'tagTeam', label: 'Tag Team', title: 'Tag Team start, cancel, pick and damage cards.', mine: true },
-  { key: 'deathMoves', label: 'Death moves', title: 'Death move rolls and death move reports.', mine: true },
-  { key: 'partyInventory', label: 'Party inventory', title: 'Items and gold put into or taken from the party inventory.', mine: true },
-  { key: 'offers', label: 'Item & gold offers', title: 'Items, cards and gold posted to everyone in chat.', mine: true },
-  { key: 'emotes', label: 'Emotes', title: '/em messages.', mine: true },
-  { key: 'sceneBanners', label: 'Scene & session banners', title: '"Scene ended" and "New session" cards.', mine: false },
-  { key: 'reactionPrompts', label: 'Reaction prompts', title: 'The GM\'s reaction roll prompts. You can still roll from the map panel.', mine: false },
-  { key: 'groupActionPrompts', label: 'Group Action prompts', title: 'The GM\'s Group Action prompts. You can still join from the map panel.', mine: false },
+  { key: 'actionRolls', label: 'Action rolls', title: 'Duality action rolls with a trait.', mine: true , group: 'Rolls' },
+  { key: 'reactionRolls', label: 'Reaction rolls', title: 'Reaction rolls.', mine: true , group: 'Rolls' },
+  { key: 'spellcastRolls', label: 'Spellcast rolls', title: 'Spellcast rolls.', mine: true , group: 'Rolls' },
+  { key: 'attackRolls', label: 'Weapon attack rolls', title: 'Attack rolls with a weapon.', mine: true , group: 'Rolls' },
+  { key: 'damageRolls', label: 'Damage rolls', title: 'Damage rolls of weapons, spells and features.', mine: true , group: 'Rolls' },
+  { key: 'plainRolls', label: 'Plain dice rolls', title: '/roll and other dice rolls that are no action, reaction or damage roll.', mine: true , group: 'Rolls' },
+  { key: 'gmRolls', label: 'GM rolls', title: 'The GM\'s public dice rolls.', mine: false , group: 'GM' },
+  { key: 'gmSecretRolls', label: 'GM secret rolls', title: 'The GM\'s secret rolls, shown with hidden results.', mine: false , group: 'GM' },
+  { key: 'gmRestFearRolls', label: 'GM rest Fear rolls', title: 'The GM\'s Fear rolls for short rests and long rests.', mine: false , group: 'GM' },
+  { key: 'actionReports', label: 'Action reports', title: '"Action used" cards: features and abilities used, benefits claimed, effects ended.', mine: true , group: 'Reports and cards' },
+  { key: 'damageReports', label: 'Damage reports', title: '"Damage taken" cards.', mine: true , group: 'Reports and cards' },
+  { key: 'restReports', label: 'Rest reports', title: 'Short rest and long rest cards.', mine: true , group: 'Reports and cards' },
+  { key: 'helpAlly', label: 'Help an Ally', title: 'Help an Ally cards.', mine: true , group: 'Reports and cards' },
+  { key: 'tagTeam', label: 'Tag Team', title: 'Tag Team start, cancel, pick and damage cards.', mine: true , group: 'Reports and cards' },
+  { key: 'deathMoves', label: 'Death moves', title: 'Death move rolls and death move reports.', mine: true , group: 'Reports and cards' },
+  { key: 'partyInventory', label: 'Party inventory', title: 'Items and gold put into or taken from the party inventory.', mine: true , group: 'Reports and cards' },
+  { key: 'offers', label: 'Item & gold offers', title: 'Items, cards and gold posted to everyone in chat.', mine: true , group: 'Reports and cards' },
+  { key: 'emotes', label: 'Emotes', title: '/em messages.', mine: true , group: 'Reports and cards' },
+  { key: 'sceneBanners', label: 'Scene & session banners', title: '"Scene ended" and "New session" cards.', mine: false , group: 'Reports and cards' },
+  { key: 'reactionPrompts', label: 'Reaction prompts', title: 'The GM\'s reaction roll prompts. You can still roll from the map panel.', mine: false , group: 'Prompts' },
+  { key: 'groupActionPrompts', label: 'Group Action prompts', title: 'The GM\'s Group Action prompts. You can still join from the map panel.', mine: false , group: 'Prompts' },
 ] as const satisfies readonly ChatFilterKind[];
 
 export type ChatFilterKey = typeof CHAT_FILTER_KINDS[number]['key'];

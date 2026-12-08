@@ -811,7 +811,7 @@ describe('map interaction cursors', () => {
     expect(vi.mocked(view.onRotate).mock.lastCall?.[1]).toBeCloseTo(180);
   });
 
-  it('does not rotate on cancellation, focus loss, pause, revoked control or map switch', () => {
+  it('does not rotate on cancellation, focus loss (also Escape opening Settings), pause, revoked control or map switch', () => {
     view.onRotate = vi.fn();
     const select = () => {
       canvas.pointer('pointerdown', 100, 100);
@@ -819,7 +819,6 @@ describe('map interaction cursors', () => {
     };
     for (const cancel of [
       () => canvas.pointer('pointercancel', 149, 100),
-      () => canvas.key('Escape'),
       () => canvas.blur(),
       () => { view.paused = true; },
       () => { current.tokens[0].controlledBy = []; view.setState(current); },

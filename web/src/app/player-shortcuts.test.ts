@@ -43,7 +43,7 @@ function fixture() {
       windows: new Map<string, typeof win | typeof other>([[actor.id, win], ['other', other]]),
       quickAccessButton: new Target(),
     },
-    view, tools, toast: vi.fn(), undoDrawing: vi.fn(),
+    view, tools, toast: vi.fn(), undoDrawing: vi.fn(), openSettings: vi.fn(),
     activeActor: () => context.myActors.find(a => !a.disabled),
   };
   const shortcuts = new PlayerShortcuts(context as never);
@@ -53,7 +53,11 @@ function fixture() {
     return { handled, event };
   };
   const settle = async () => { await Promise.resolve(); await Promise.resolve(); };
-  return { actor, context, toolButtons, closeTools, win, other, handle, measure, distance, press, settle, modal: (open: boolean) => { modal = open; } };
+  const escape = (overrides: Partial<KeyboardEvent> = {}) => {
+    const event = { key: 'Escape', target: new Target(), preventDefault: vi.fn(), ...overrides };
+    return { handled: shortcuts.settingsShortcut(event as never), event };
+  };
+  return { actor, context, toolButtons, closeTools, win, other, handle, measure, distance, press, escape, settle, modal: (open: boolean) => { modal = open; } };
 }
 
 describe('player character shortcuts', () => {
@@ -203,5 +207,21 @@ describe('player character shortcuts', () => {
     f.press('d');
     await f.settle();
     expect(f.context.toast).toHaveBeenLastCalledWith('Finish character creation and ancestry selection before taking damage.');
+  });
+});
+
+describe('Escape', () => {
+  it('opens Settings, also while typing, but not over a dialog or when something else took the key', () => {
+    const f = fixture();
+    const first = f.escape();
+    expect(first.handled).toBe(true);
+    expect(first.event.preventDefault).toHaveBeenCalled();
+    expect(f.context.openSettings).toHaveBeenCalledOnce();
+    expect(f.escape({ target: new Target(true) as never }).handled).toBe(true);
+    expect(f.escape({ defaultPrevented: true }).handled).toBe(false);
+    expect(f.escape({ repeat: true }).handled).toBe(false);
+    f.modal(true);
+    expect(f.escape().handled).toBe(false);
+    expect(f.context.openSettings).toHaveBeenCalledTimes(2);
   });
 });

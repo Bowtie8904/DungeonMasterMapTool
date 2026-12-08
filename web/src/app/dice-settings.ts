@@ -35,20 +35,21 @@ const defaultDeps: DiceSettingsDeps = {
 };
 
 /**
- * The Dice group of the Settings section: "Show 3D dice" and the quality (this device only), and "My dice", the editor of
+ * The Dice section of the Settings window: "Show 3D dice" and the quality (this device only), and "My dice", the editor of
  * the player's dice designs (stored on the host, seen by everyone). The editor (and three.js with it) loads only while the
- * group is open. While the DM has physical dice off for the table, the group only says so.
+ * section is shown. While the DM has physical dice off for the table, the section only says so.
  */
 export class DiceSettings {
-  readonly element: HTMLDetailsElement;
+  readonly element: HTMLElement;
   private readonly offLine = el('p', { class: 'tool-hint' }, 'Physical dice are turned off for this table.');
-  private readonly controls = el('div', { class: 'settings-fold-body dice-settings hidden' });
+  private readonly controls = el('div', { class: 'settings-pane-body dice-settings hidden' });
   private readonly show3d = el('input', { type: 'checkbox', checked: settings.show3dDice });
   private readonly above = el('input', { type: 'checkbox', checked: settings.diceAboveWindows });
   private readonly volume = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(settings.diceVolume), title: 'Dice volume' });
   private readonly qualityButtons: Array<[DiceQuality, HTMLButtonElement]>;
   private readonly editorSlot = el('div', { class: 'dice-design-editor' });
   private tableEnabled = false;
+  private shown = false;
   private editor: DesignEditor | null = null;
   private editorGeneration = 0;
   private designs: DiceDesigns | null = null;
@@ -88,9 +89,7 @@ export class DiceSettings {
       el('p', { class: 'tool-hint' }, 'The sound of the dice hitting the table and each other, also with 3D dice off. It is independent of the music and ambience the DM plays; turning sound off under Audio mutes it too.'),
       el('p', { class: 'settings-subhead' }, 'My dice'),
       this.editorSlot);
-    this.element = el('details', { class: 'settings-group settings-fold' }, el('summary', {}, 'Dice'),
-      el('div', { class: 'settings-fold-body' }, this.offLine, this.controls));
-    this.element.addEventListener('toggle', () => this.syncEditor());
+    this.element = el('div', { class: 'settings-pane-body' }, this.offLine, this.controls);
     applyDiceAboveWindows(settings.diceAboveWindows);
     this.updateQuality();
   }
@@ -100,6 +99,12 @@ export class DiceSettings {
     this.tableEnabled = enabled;
     this.offLine.classList.toggle('hidden', enabled);
     this.controls.classList.toggle('hidden', !enabled);
+    this.syncEditor();
+  }
+
+  /** The Settings window shows the Dice section (true) or closed it or switched to another section (false). */
+  setShown(shown: boolean): void {
+    this.shown = shown;
     this.syncEditor();
   }
 
@@ -117,9 +122,9 @@ export class DiceSettings {
     }
   }
 
-  /** Loads the editor while the group is open on a table with physical dice; frees it (and its preview) otherwise. */
+  /** Loads the editor while the section is shown on a table with physical dice; frees it (and its preview) otherwise. */
   private syncEditor(): void {
-    if (this.element.open && this.tableEnabled) {
+    if (this.shown && this.tableEnabled) {
       if (this.editor || this.editorSlot.childElementCount) return;
       void this.openEditor();
     } else {
