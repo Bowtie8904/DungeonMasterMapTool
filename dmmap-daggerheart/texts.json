@@ -1365,7 +1365,7 @@
   "widgets.summon.go": "Summon",
   "widgets.summon.none": "Choose at least one Entity to summon.",
   "widgets.summon.status": "Summoning {sum} of up to {perAction} this action; holding {held} of {total} in total.",
-  "sheet.header.tagTeam": "Tag Team Roll…",
+  "sheet.header.tagTeam": "Tag Team Roll",
   "sheet.header.tagTeamNoAllies": "No other characters in play",
   "sheet.header.tagTeamTitle": "Spend Hope to make a Tag Team Roll with an ally",
   "sheet.header.tagTeamUnavailable": "Tag Team Rolls are available in Online Play",
