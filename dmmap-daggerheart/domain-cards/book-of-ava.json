@@ -39,14 +39,15 @@
        }
       ],
       "presentation": {
-       "noReport": true
+       "noReport": true,
+       "chatButton": "primary"
       },
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
       },
       "texts": {
-       "chatButton": "Successful Power Push",
-       "roll": "Successful Power Push"
+       "chatButton": "Damage",
+       "roll": "Power Push: Damage"
       }
      }
     ]
@@ -184,14 +185,15 @@
        }
       ],
       "presentation": {
-       "noReport": true
+       "noReport": true,
+       "chatButton": "primary"
       },
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
       },
       "texts": {
-       "chatButton": "Successful Ice Spike",
-       "roll": "Successful Ice Spike"
+       "chatButton": "Damage",
+       "roll": "Ice Spike: Damage"
       }
      }
     ]

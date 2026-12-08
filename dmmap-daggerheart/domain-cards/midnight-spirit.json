@@ -100,14 +100,15 @@
      }
     ],
     "presentation": {
-     "noReport": true
+     "noReport": true,
+     "chatButton": "primary"
     },
     "condition": {
      "expr": "(hasEffect(\"Midnight Spirit\")) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
     },
     "texts": {
-     "chatButton": "Midnight Spirit damage",
-     "roll": "Midnight Spirit damage"
+     "chatButton": "Damage",
+     "roll": "Midnight Spirit: Damage"
     }
    }
   ],

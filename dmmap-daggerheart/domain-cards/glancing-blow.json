@@ -34,14 +34,15 @@
      }
     ],
     "presentation": {
-     "noReport": true
+     "noReport": true,
+     "chatButton": "primary"
     },
     "condition": {
      "expr": "(!event.roll.critical && (!event.roll.successKnown || !event.roll.success)) && (event.roll.weapon && contains(event.roll.tags, \"attack\"))"
     },
     "texts": {
-     "chatButton": "Glancing Blow",
-     "roll": "Glancing Blow"
+     "chatButton": "Glancing Blow damage",
+     "roll": "Glancing Blow: Damage"
     }
    }
   ]

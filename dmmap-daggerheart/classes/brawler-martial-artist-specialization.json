@@ -169,11 +169,12 @@
        }
       ],
       "texts": {
-       "chatButton": "Focus Cannon: damage (on success)",
-       "roll": "Focus Cannon: damage (on success)"
+       "chatButton": "Damage",
+       "roll": "Focus Cannon: Damage"
       },
       "presentation": {
-       "noReport": true
+       "noReport": true,
+       "chatButton": "primary"
       }
      }
     ]

@@ -30,14 +30,15 @@
      }
     ],
     "presentation": {
-     "noReport": true
+     "noReport": true,
+     "chatButton": "primary"
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
     },
     "texts": {
-     "chatButton": "Telekinesis damage",
-     "roll": "Telekinesis damage"
+     "chatButton": "Damage",
+     "roll": "Telekinesis: Damage"
     }
    }
   ]

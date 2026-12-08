@@ -44,14 +44,15 @@
       ],
       "description": "Targets that succeed on Reaction (13) take half damage.",
       "presentation": {
-       "noReport": true
+       "noReport": true,
+       "chatButton": "primary"
       },
       "condition": {
        "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
       },
       "texts": {
-       "chatButton": "Successful Fireball: damage",
-       "roll": "Successful Fireball: damage"
+       "chatButton": "Damage",
+       "roll": "Fireball: Damage"
       }
      }
     ]

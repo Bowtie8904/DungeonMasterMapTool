@@ -119,14 +119,15 @@
      }
     ],
     "presentation": {
-     "noReport": true
+     "noReport": true,
+     "chatButton": "primary"
     },
     "condition": {
      "expr": "(!event.roll.successKnown || event.roll.critical || event.roll.success)"
     },
     "texts": {
-     "chatButton": "Blood Puppet: puppet damage",
-     "roll": "Blood Puppet: puppet damage"
+     "chatButton": "Damage",
+     "roll": "Blood Puppet: Damage"
     }
    }
   ],
