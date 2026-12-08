@@ -4,7 +4,7 @@ import { CompendiumPanel } from '../compendium';
 import { el } from '../core/dom';
 import { startSession, type SheetSession } from '../core/session';
 import { addToSheet } from '../daggerheart/compendium';
-import { PhysicalRoller, setRollFaces } from '../dice3d/physical-roll';
+import { PhysicalRoller, setDiceStill, setRollFaces } from '../dice3d/physical-roll';
 import { DiceSounds } from '../dice3d/sound/dice-sounds';
 import { TrayController } from '../dice3d/tray';
 import { PartyWindow } from '../daggerheart/party/window';
@@ -220,6 +220,9 @@ export class App {
     this.view.serverNow = () => this.conn.clock.serverNow(performance.now());
     this.physicalRoller = new PhysicalRoller(message => this.conn.send(message));
     setRollFaces(this.physicalRoller.roll);
+    // Sheet redraws wait for the dice here; the detached sheets ask through `dmmtDiceStill` (they share this page's thread).
+    setDiceStill(() => this.tray.whenStill());
+    window.dmmtDiceStill = () => this.tray.whenStill();
   }
 
   /** The dice this page rolls for itself (automation, rests, damage reduction...), thrown on the tray by the host. */

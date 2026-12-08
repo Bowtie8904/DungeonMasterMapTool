@@ -20,6 +20,8 @@ export type DiceQuality = 'low' | 'high';
 
 /** Ticks one call may step (10 s); a page that fell further behind catches up over the next calls. */
 export const MAX_STEPS_PER_CALL = 1200;
+/** `whenStill` waits at most this long. */
+export const STILL_MAX_WAIT_MS = 10000;
 /** How often the timer steps the world (also on a visible page, whose animation frames the browser may throttle). */
 export const HIDDEN_STEP_MS = 250;
 /** How long an "is rolling" line waits for its card after the dice stopped here, and at most in all. */
@@ -101,6 +103,8 @@ export class TrayController {
   private interval: number | null = null;
   /** The timers that end the "is rolling" lines whose card does not come. */
   private readonly lineTimers = new Map<string, number>();
+  /** `whenStill` callers waiting for the running throws to stop. */
+  private stillWaiters: Array<() => void> = [];
   private readonly loadSim: () => Promise<DiceSim>;
   private readonly loadView: (quality: DiceQuality) => Promise<DiceView>;
   private readonly scheduler: TrayScheduler;
@@ -176,6 +180,26 @@ export class TrayController {
     if (this.throws.get(throwId) === 'running') this.remember(throwId, 'removed');
   }
 
+  /**
+   * Resolves once no throw rolls on this page any more (at once when none does), or after `maxMs` at the latest (a throw
+   * that never stops here, e.g. skipped as too late). Heavy page work (redrawing a sheet) waits for it, so it does not
+   * stall dice that are in the air.
+   */
+  whenStill(maxMs = STILL_MAX_WAIT_MS): Promise<void> {
+    if (!this.hasRunningThrow()) return Promise.resolve();
+    return new Promise(resolve => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        this.scheduler.clearTimeout(timer);
+        resolve();
+      };
+      const timer = this.scheduler.setTimeout(finish, maxMs);
+      this.stillWaiters.push(finish);
+    });
+  }
+
   /** The player's "Show 3D dice" setting. */
   setShow3d(on: boolean): void {
     this.show3d = on;
@@ -203,6 +227,7 @@ export class TrayController {
     this.simState = 'none';
     this.queued = [];
     this.throws.clear();
+    this.wakeStillWaiters();
     this.view?.render({ dice: [] }, false);
     this.ensureSim();
   }
@@ -294,6 +319,15 @@ export class TrayController {
     this.simState = 'none';
     this.queued = [];
     this.throws.clear();
+    this.wakeStillWaiters();
+  }
+
+  /** Releases the `whenStill` callers once no throw rolls any more. */
+  private wakeStillWaiters(): void {
+    if (!this.stillWaiters.length || this.hasRunningThrow()) return;
+    const waiters = this.stillWaiters;
+    this.stillWaiters = [];
+    for (const wake of waiters) wake();
   }
 
   /** Ends a throw's "is rolling" line after `ms` unless its card ends it first. */
@@ -320,6 +354,7 @@ export class TrayController {
     this.throws.delete(throwId);
     this.throws.set(throwId, state);
     while (this.throws.size > REMEMBERED_THROWS) this.throws.delete(this.throws.keys().next().value!);
+    if (state !== 'running') this.wakeStillWaiters();
   }
 
   private currentTick(): number {

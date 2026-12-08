@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PhysicalRoller, localFaces, rollFaces, setRollFaces } from './physical-roll';
+import { PhysicalRoller, afterDiceStill, localFaces, rollFaces, setDiceStill, setRollFaces } from './physical-roll';
 
-afterEach(() => { vi.useRealTimers(); setRollFaces(sides => Promise.resolve(localFaces(sides))); });
+afterEach(() => { vi.useRealTimers(); setRollFaces(sides => Promise.resolve(localFaces(sides))); setDiceStill(() => Promise.resolve()); });
 
 describe('dice a page rolls for itself', () => {
   it('asks the host and resolves with the faces of its answer', async () => {
@@ -35,5 +35,24 @@ describe('dice a page rolls for itself', () => {
     expect((await rollFaces([6, 6])).every(f => f >= 1 && f <= 6)).toBe(true);
     setRollFaces(sides => Promise.resolve(sides.map(() => 3)));
     await expect(rollFaces([6, 6])).resolves.toEqual([3, 3]);
+  });
+});
+
+describe('work that waits for the dice', () => {
+  it('runs once the dice are still, folding the calls made while waiting into one run', async () => {
+    let release: () => void = () => {};
+    setDiceStill(() => new Promise<void>(resolve => { release = resolve; }));
+    const run = vi.fn();
+    const later = afterDiceStill(run);
+    later(); later(); later();
+    await Promise.resolve();
+    expect(run).not.toHaveBeenCalled();
+    release();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(run).toHaveBeenCalledOnce();
+    setDiceStill(() => Promise.reject(new Error('map page gone')));
+    later();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });

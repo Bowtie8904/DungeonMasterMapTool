@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { settle } from '../test-support/fake-dom';
 import { TICK_MS } from './constants';
-import { HIDDEN_STEP_MS, LINE_AFTER_SETTLE_MS, LINE_MAX_MS, MAX_STEPS_PER_CALL, TrayController, type TrayHost, type TrayScheduler } from './tray';
+import { HIDDEN_STEP_MS, LINE_AFTER_SETTLE_MS, LINE_MAX_MS, MAX_STEPS_PER_CALL, STILL_MAX_WAIT_MS, TrayController, type TrayHost, type TrayScheduler } from './tray';
 import type { DiceImpact, DiceSim, DiceThrow, DiceView, ThrowResult, TrayFrame } from './types';
 
 const design = { body: '#000000', ink: '#ffffff', finish: 'matte' } as const;
@@ -219,6 +219,31 @@ describe('TrayController', () => {
     f.sim.settleNext.push({ throwId: 'fallback', values: [5], settledTick: 60 });
     f.scheduler.runFrames();
     expect(f.sent.filter(m => m.type === 'diceResult').map(m => m.throwId)).toEqual(['stopped']);
+  });
+
+  it('tells when no dice roll any more: at once on an empty tray, when the running throws stopped, at the latest after a while', async () => {
+    const f = fixture();
+    f.tray.connected(true);
+    await settle();
+    let still = false;
+    await f.tray.whenStill();
+    f.tray.addThrow(aThrow('a'));
+    f.tray.addThrow(aThrow('b'));
+    void f.tray.whenStill().then(() => { still = true; });
+    f.sim.settleNext.push({ throwId: 'a', values: [3], settledTick: 30 });
+    f.scheduler.runFrames();
+    await settle();
+    expect(still).toBe(false);
+    f.sim.settleNext.push({ throwId: 'b', values: [4], settledTick: 40 });
+    f.scheduler.runFrames();
+    await settle();
+    expect(still).toBe(true);
+    let late = false;
+    f.tray.addThrow(aThrow('lost'));
+    void f.tray.whenStill().then(() => { late = true; });
+    f.scheduler.runTimeouts(STILL_MAX_WAIT_MS);
+    await settle();
+    expect(late).toBe(true);
   });
 
   it('ends an "is rolling" line whose card does not come: soon after the dice stopped, and at the latest after a while', async () => {

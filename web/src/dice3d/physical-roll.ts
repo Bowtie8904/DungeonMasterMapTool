@@ -82,3 +82,39 @@ export function rollFaces(sides: number[], roles?: DieRole[]): Promise<number[]>
 export function setRollFaces(roll: RollFaces): void {
   current = roll;
 }
+
+declare global {
+  /** The map page's `whenDiceStill`, for the detached sheets it opened. */
+  interface Window { dmmtDiceStill?: () => Promise<void> }
+}
+
+let still: () => Promise<void> = () => Promise.resolve();
+
+/**
+ * Resolves once no dice roll on this page's tray (at once without one). Work that would stall the dice for a moment, such as
+ * redrawing a character sheet after a host change, waits for it.
+ */
+export function whenDiceStill(): Promise<void> {
+  return still();
+}
+
+/** Sets how this page waits for its dice (the map page asks its tray; the detached sheet asks the map page that opened it). */
+export function setDiceStill(wait: () => Promise<void>): void {
+  still = wait;
+}
+
+/**
+ * A function that runs `run` once the dice are still; calls made while waiting are folded into that one run, so a burst of
+ * changes redraws once.
+ */
+export function afterDiceStill(run: () => void): () => void {
+  let waiting = false;
+  return () => {
+    if (waiting) return;
+    waiting = true;
+    void whenDiceStill().catch(() => undefined).then(() => {
+      waiting = false;
+      run();
+    });
+  };
+}
