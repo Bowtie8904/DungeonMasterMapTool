@@ -273,6 +273,20 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         }
     }
 
+    /** The DM's table switch for physical (3D tray) dice of {@code c}; the hosted campaign's players get the change at once. */
+    public void setPhysicalDice(Campaign c, boolean enabled) throws IOException {
+        if (server != null && c == campaign) server.setPhysicalDice(enabled);
+        else {
+            c.setPhysicalDice(enabled);
+            try {
+                store.save(c);
+            } catch (IOException e) {
+                c.setPhysicalDice(!enabled);
+                throw e;
+            }
+        }
+    }
+
     /** Persists the campaign after the DM edited it and refreshes the running session. */
     public void campaignEdited(Campaign edited) throws IOException {
         store.save(edited);

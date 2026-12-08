@@ -247,6 +247,8 @@ public final class OnlineSessionServer {
         });
         pinger.scheduleWithFixedDelay(session.players::pingClients, 1, PlayerSessions.PING_INTERVAL_SECONDS,
                 TimeUnit.SECONDS);
+        // Physical throws without a usable dice result are rolled by the host after their timeout.
+        pinger.scheduleWithFixedDelay(session.diceThrows::expire, 1, 1, TimeUnit.SECONDS);
         Campaign campaign = session.campaign();
         LOG.info("Online session '{}' hosting on port {} (campaign {}, max {} players, session {})", config.sessionName(),
                 javalin.port(), campaign == null ? "none" : "'" + campaign.getName() + "'", config.maxPlayers(),
@@ -428,6 +430,11 @@ public final class OnlineSessionServer {
 
     public void setPaused(boolean paused) {
         session.maps.setPaused(paused);
+    }
+
+    /** The DM's table switch for physical (3D tray) dice: saved with the campaign and sent to every player. */
+    public void setPhysicalDice(boolean enabled) throws IOException {
+        session.diceThrows.setEnabled(enabled);
     }
 
     /** Sequence of the DM's open map (or the default map when the DM's map has no players). */

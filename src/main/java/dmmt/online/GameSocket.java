@@ -96,7 +96,8 @@ final class GameSocket extends SessionService {
                 channels().sendTo(ctx, messageJson(new ServerMessage.Hello(OnlineProtocol.VERSION, playerId, player.getName(),
                         client.dmActorId == null ? player.getColor() : c.getDmColor(), System.currentTimeMillis(),
                         config.sessionName(), c.getName(), maps().paused, channels().sessionId, c.getId(),
-                        client.dmActorId == null)));
+                        client.dmActorId == null, c.isPhysicalDice())));
+                diceThrows().sendRecent(client);
                 channels().sendLatestTo(ctx, LinkedActorCopies.LINKED_ACTORS_KEY, linked().linkedActorsMessage(client.playerId));
                 files().sendHandouts(files().handouts(), client);
                 if (maps().audioJson != null) {
@@ -148,7 +149,7 @@ final class GameSocket extends SessionService {
                 return;
             }
             String type = msg.path("type").asText();
-            boolean infrastructure = List.of("clockSync", "pong", "resync").contains(type);
+            boolean infrastructure = List.of("clockSync", "pong", "resync", "diceReady", "diceResult").contains(type);
             boolean sheetAction = List.of("roll", "chat").contains(type) && client.dmActorId.equals(msg.path("actorId").asText());
             if (!infrastructure && !sheetAction) {
                 LOG.warn("Refused a {} from {}: a DM sheet only controls its own character", Log.clean(type), client.logLabel());
@@ -166,10 +167,13 @@ final class GameSocket extends SessionService {
             case "chatActions" -> chat().onChatActions(client, msg);
             case "chatIdentity" -> channels().sendTo(ctx, channels().error("Chat names are chosen automatically from your first enabled actor."));
             case "roll" -> dice().onRoll(client, msg);
+            case "diceReady" -> diceThrows().onReady(client, msg);
+            case "diceResult" -> diceThrows().onResult(client, msg);
             case "fogExplored" -> maps().onFogExplored(client, msg);
             case "resync" -> {
                 LOG.info("{} asked to resync from seq {}", client.logLabel(), msg.path("lastSeq").asLong(0));
                 maps().onResync(client, msg.path("lastSeq").asLong(0));
+                diceThrows().sendRecent(client);
             }
             default -> {
                 LOG.warn("Refused an unknown message type '{}' from {}", Log.clean(msg.path("type").asText("")), client.logLabel());

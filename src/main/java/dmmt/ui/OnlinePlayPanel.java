@@ -101,6 +101,8 @@ public final class OnlinePlayPanel extends VBox {
     private final Button closeCampaign;
     /** Not part of the layout: pausing uses the pause key or the local API ({@code online.pause}). */
     private final ToggleButton pause = new ToggleButton("Pause");
+    /** The campaign's table switch for physical (3D tray) dice. */
+    private final CheckBox physicalDice = new CheckBox("Physical dice");
     private final Button copyLink;
 
     private final TabPane tabs = new TabPane();
@@ -141,6 +143,8 @@ public final class OnlinePlayPanel extends VBox {
         closeCampaign = Icons.button(MaterialDesignC.CLOSE, "Close campaign (hides the party list; stop the session first)",
                 this::closeCampaign);
         pause.setOnAction(e -> controller.setPaused(pause.isSelected()));
+        physicalDice.setTooltip(new Tooltip("Players' dice roll in 3D over the map; off: rolls appear at once."));
+        physicalDice.setOnAction(e -> setPhysicalDice(physicalDice.isSelected()));
 
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabs.getStyleClass().add("online-tabs");
@@ -285,12 +289,22 @@ public final class OnlinePlayPanel extends VBox {
         HBox.setHgrow(start, Priority.ALWAYS);
         HBox buttons = new HBox(6, start, stop);
 
-        VBox card = new VBox(8, nameRow, statusRow, linkRow, buttons);
+        VBox card = new VBox(8, nameRow, statusRow, linkRow, buttons, physicalDice);
         card.getStyleClass().addAll("session-card", "online-session-card");
         VBox header = new VBox(6, new VBox(2, title, subtitle), card);
         header.getStyleClass().add("session-panel");
         header.setStyle("-fx-padding: 0;");
         return header;
+    }
+
+    private void setPhysicalDice(boolean enabled) {
+        if (current == null) return;
+        try {
+            controller.setPhysicalDice(current, enabled);
+        } catch (IOException ex) {
+            Dialogs.error(window(), "Could not save the physical dice setting", ex.getMessage());
+        }
+        refresh();
     }
 
     private Node campaignsPage() {
@@ -493,6 +507,8 @@ public final class OnlinePlayPanel extends VBox {
             closeCampaign.setDisable(running);
             pause.setDisable(!running);
             pause.setSelected(running && controller.paused());
+            physicalDice.setDisable(current == null);
+            physicalDice.setSelected(current != null && current.isPhysicalDice());
             copyLink.setDisable(!running);
 
             playersHeading.setText(current == null ? "" : "Players of " + current.getName());

@@ -38,7 +38,8 @@
     "paused" : false,
     "sessionId" : "<id-2>",
     "campaignId" : "<id-3>",
-    "chatActionReports" : true
+    "chatActionReports" : true,
+    "physicalDice" : true
   }, {
     "type" : "linkedActors",
     "full" : true,
