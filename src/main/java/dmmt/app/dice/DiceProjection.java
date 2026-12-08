@@ -71,8 +71,11 @@ public final class DiceProjection {
                        double burstInner, double burstOuter, double burstAlpha, double[] burstRgb) {
     }
 
-    /** Everything to draw for one die, back to front; {@code glow} is null when the die does not glow. */
-    public record DieDraw(String key, String finish, String edge, String ink, double opacity, double edgeWidth,
+    /**
+     * Everything to draw for one die, back to front; {@code font} is the number font ({@link DiceFonts}, null for the
+     * default) and {@code glow} is null when the die does not glow.
+     */
+    public record DieDraw(String key, String finish, String edge, String ink, String font, double opacity, double edgeWidth,
                           Shadow shadow, List<FaceDraw> faces, Ring ring, Glow glow) {
     }
 
@@ -157,7 +160,7 @@ public final class DiceProjection {
         double edgeWidth = info.edge() != null ? Math.max(1.2, s * 0.07) : Math.max(1, s * (glass ? 0.035 : 0.03));
         Ring ring = info.hidden() && dmView
                 ? new Ring(fit.x(pos[0]), fit.y(pos[2]), s * 1.55, Math.max(1.5, s * 0.06), s * 0.18, s * 0.12) : null;
-        return new DieDraw(shown.key(), finish, info.edge(), info.ink(), shown.opacity(), edgeWidth, shadow,
+        return new DieDraw(shown.key(), finish, info.edge(), info.ink(), info.font(), shown.opacity(), edgeWidth, shadow,
                 List.copyOf(faces), ring, glow(shown.glow(), shown.glowAge(), shown.opacity(), fit.x(pos[0]), fit.y(pos[2]), s));
     }
 

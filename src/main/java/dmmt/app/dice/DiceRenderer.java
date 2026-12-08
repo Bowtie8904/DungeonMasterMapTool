@@ -7,8 +7,6 @@ import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
 import javafx.scene.shape.StrokeLineJoin;
-import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
 
 import java.util.List;
@@ -16,11 +14,11 @@ import java.util.List;
 /**
  * Draws the {@link DiceProjection} of a frame with flat {@link GraphicsContext} calls (the approved mock-up's look):
  * shadow blobs first, then each die's faces filled with the shaded body colour, a soft light gradient, a highlight for
- * gloss and glass, the edge colour or a dark line, and the numbers in a heavy sans font. JavaFX application thread only.
+ * gloss and glass, the edge colour or a dark line, and the numbers in the design's font ({@link DiceFonts}). JavaFX
+ * application thread only.
  */
 final class DiceRenderer {
     private static final Color SECRET = Color.web("#e0b04a");
-    private static final String FONT_FAMILY = "Segoe UI";
 
     private DiceRenderer() {
     }
@@ -90,7 +88,7 @@ final class DiceRenderer {
                     : glass ? Color.rgb(255, 255, 255, 0.55) : Color.rgb(0, 0, 0, 0.45));
             gc.setLineWidth(die.edgeWidth());
             gc.strokePolygon(face.xs(), face.ys(), face.xs().length);
-            for (DiceProjection.Label label : face.labels()) drawLabel(gc, label, ink, die.opacity());
+            for (DiceProjection.Label label : face.labels()) drawLabel(gc, label, ink, die.font(), die.opacity());
         }
         if (die.ring() != null) {
             // The DM's secret dice: a gold ring, so the DM knows the players see "?".
@@ -113,14 +111,14 @@ final class DiceRenderer {
                 new Stop(0, Color.rgb(255, 255, 255, glass ? 0.12 : 0.08)), new Stop(1, Color.rgb(0, 0, 0, 0.12)));
     }
 
-    private static void drawLabel(GraphicsContext gc, DiceProjection.Label label, Color ink, double opacity) {
+    private static void drawLabel(GraphicsContext gc, DiceProjection.Label label, Color ink, String font, double opacity) {
         double size = label.size();
         if (!(size > 0.5)) return;
         double[] m = label.transform();
         gc.save();
         gc.transform(m[0], m[1], m[2], m[3], m[4], m[5]);
         gc.setGlobalAlpha(clamp(opacity * label.dim()));
-        gc.setFont(Font.font(FONT_FAMILY, FontWeight.EXTRA_BOLD, size));
+        gc.setFont(DiceFonts.font(font, size));
         gc.setTextAlign(TextAlignment.CENTER);
         gc.setTextBaseline(VPos.CENTER);
         gc.setLineWidth(size * 0.12);

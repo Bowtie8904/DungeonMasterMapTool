@@ -25,8 +25,8 @@ class DiceFeedTest {
 
     static JsonNode diceThrow(String id, long startTick) {
         return json("{'type':'diceThrow','throwId':'" + id + "','seq':1,'startTick':" + startTick + ",'rollerId':'p','rollerName':'P',"
-                + "'dice':[{'sides':20,'role':'other','design':{'body':'#2f6b4f','ink':'#e6f5d0','finish':'matte','edge':'#e0b04a'}},"
-                + "{'sides':6,'role':'hope','design':{'body':'#d9a93a','ink':'#3a2606','finish':'metal'},'hidden':true}]}");
+                + "'dice':[{'sides':20,'role':'other','design':{'body':'#2f6b4f','ink':'#e6f5d0','finish':'matte','edge':'#e0b04a','font':'roadrage'}},"
+                + "{'sides':6,'role':'hope','design':{'body':'#d9a93a','ink':'#3a2606','finish':'metal','font':'comic'},'hidden':true}]}");
     }
 
     static JsonNode frames(String... frames) {
@@ -65,6 +65,7 @@ class DiceFeedTest {
         assertEquals(0.875, dice.getFirst().opacity(), EPS);
         assertEquals(20, dice.getFirst().die().sides());
         assertEquals("#e0b04a", dice.getFirst().die().edge());
+        assertEquals("roadrage", dice.getFirst().die().font());
         assertFalse(dice.getFirst().die().hidden());
     }
 
@@ -118,6 +119,7 @@ class DiceFeedTest {
         assertTrue(dice.getFirst().die().hidden());
         assertEquals("metal", dice.getFirst().die().finish());
         assertEquals(null, dice.getFirst().die().edge());
+        assertEquals(null, dice.getFirst().die().font(), "an unknown font is the default");
     }
 
     @Test

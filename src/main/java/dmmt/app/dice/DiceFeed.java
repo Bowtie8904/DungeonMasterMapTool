@@ -35,8 +35,15 @@ public final class DiceFeed {
     private static final int MAX_FRAMES = 2000;
     private static final int MAX_THROWS = 200;
 
-    /** How one die of a throw looks: size, role, design and whether its number is hidden from some player. */
-    public record ThrowDie(int sides, String role, String body, String ink, String finish, String edge, boolean hidden) {
+    /**
+     * How one die of a throw looks: size, role, design (with its number font, null for the default) and whether its
+     * number is hidden from some player.
+     */
+    public record ThrowDie(int sides, String role, String body, String ink, String finish, String edge, String font, boolean hidden) {
+        /** A die in the default number font. */
+        public ThrowDie(int sides, String role, String body, String ink, String finish, String edge, boolean hidden) {
+            this(sides, role, body, ink, finish, edge, null, hidden);
+        }
     }
 
     /**
@@ -102,9 +109,10 @@ public final class DiceFeed {
         for (JsonNode die : dice) {
             JsonNode design = die.path("design");
             String edge = design.path("edge").isTextual() ? design.path("edge").asText() : null;
+            String font = DiceFonts.known(design.path("font").asText("")) ? design.path("font").asText() : null;
             list.add(new ThrowDie(die.path("sides").asInt(), die.path("role").asText("other"),
                     colour(design.path("body").asText(""), "#cccccc"), colour(design.path("ink").asText(""), "#111111"),
-                    design.path("finish").asText("matte"), edge == null ? null : colour(edge, null),
+                    design.path("finish").asText("matte"), edge == null ? null : colour(edge, null), font,
                     die.path("hidden").asBoolean(false)));
         }
         long start = message.path("startTick").asLong(0);
