@@ -940,6 +940,7 @@
   "rollButtons.takeDamage.button": "Take damage",
   "rollButtons.takeDamage.noCharacter": "Choose your active character first, then take the damage.",
   "rollButtons.takeDamage.notReady": "Finish character creation and ancestry selection before taking damage.",
+  "rollButtons.takeDamage.secretTitle": "Open Take damage for your active character with the secret roll's damage filled in",
   "rollButtons.takeDamage.title": "Open Take damage for your active character with {damage} damage filled in",
   "rollButtons.trigger.changed": "{option} changed and cannot be used on this roll.",
   "rollButtons.triggersUnavailable": "Automation v2 roll triggers are unavailable: {problem}",

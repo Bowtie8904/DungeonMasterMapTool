@@ -579,3 +579,32 @@ it('marks a GM adversary damage roll and tags its damage type, but not a secret 
     expect(player.className.split(' ')).not.toContain('adversary-damage');
   } finally { vi.unstubAllGlobals(); }
 });
+
+it('never shows a secret adversary damage roll\'s hidden Take damage amount on its card', () => {
+  installFakeDom();
+  try {
+    const secret: RollMessage = { id: 8, ts: 0, fromId: 'dm', from: 'DM', secret: true, expression: '2d10', rolls: [0, 0], total: 0,
+      takeDamage: { damage: 4217, damageType: 'magic' } };
+    const card = renderLogEntry({ kind: 'roll', m: secret }, 'player') as unknown as FakeElement;
+    const shown = card.all().flatMap(node => [node.text(), node.title, node.ariaLabel, ...Object.values(node.attributes)]);
+    expect(shown.some(value => value.includes('4217'))).toBe(false);
+    expect(card.querySelector('.damage-tag')).toBeNull();
+    expect(card.className.split(' ')).not.toContain('adversary-damage');
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('keeps an adversary damage roll\'s statblock hover text for the GM only', () => {
+  installFakeDom();
+  try {
+    const damage: RollMessage = { id: 9, ts: 0, fromId: 'dm', from: 'DM', label: 'Ogre · Club', source: 'damage', damageType: 'physical',
+      expression: '2d10+4', rolls: [7, 6], total: 17, rollSource: { name: 'Ogre', text: 'Club: secret statblock text', source: 'Adversary' } };
+    const player = renderLogEntry({ kind: 'roll', m: damage }, 'player') as unknown as FakeElement;
+    expect(player.querySelector('.roll-title')!.text()).toContain('Ogre · Club');
+    expect(player.querySelector('.roll-source-preview')).toBeNull();
+    expect(player.querySelector('.has-source-preview')).toBeNull();
+    const playerShown = player.all().flatMap(node => [node.text(), node.title, node.ariaLabel, ...Object.values(node.attributes)]);
+    expect(playerShown.some(value => value.includes('secret statblock text'))).toBe(false);
+    const gm = renderLogEntry({ kind: 'roll', m: damage }, 'dm') as unknown as FakeElement;
+    expect(gm.querySelector('.roll-source-preview')!.text()).toContain('secret statblock text');
+  } finally { vi.unstubAllGlobals(); }
+});

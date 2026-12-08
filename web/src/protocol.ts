@@ -371,6 +371,11 @@ export interface RollMessage {
   source?: string;
   /** The damage type of a GM's adversary damage roll (host `AdversaryDamageRoll`), when the statblock text names one. */
   damageType?: 'physical' | 'magic';
+  /**
+   * A secret adversary damage roll's real total and damage type (host `DiceService.addSecretTakeDamage`), only for the
+   * players' "Take damage" button; the masked card never shows them.
+   */
+  takeDamage?: { damage: number; damageType?: 'physical' | 'magic' };
   weapon?: string;
   /** Host-authoritative Hope/Fear override; dice and total remain unchanged. */
   outcome?: 'hope' | 'fear';

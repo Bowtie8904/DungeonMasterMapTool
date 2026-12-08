@@ -4,7 +4,7 @@
 import { el, setDisabledReason } from '../core/dom';
 import { currentSession } from '../core/session';
 import { sharedText } from './text-catalog';
-import { actionPreview, isAdversaryDamage } from '../chat';
+import { actionPreview, adversaryDamageTaken } from '../chat';
 import { icon } from '../icons';
 import { applyDeathRecovery, claimRollReward } from '../api';
 import { useSheetAction, type SheetSave } from './persist';
@@ -227,16 +227,18 @@ function hostOption(sheet: RollButtonSheet, actorId: string, m: ChatMessage | Ro
 
 /**
  * A GM's adversary damage roll: every player gets "Take damage", which opens their active character's incoming-damage dialog
- * with the total and damage type filled in. Armor, mitigation and Apply stay the player's choice.
+ * with the total and damage type filled in. Armor, mitigation and Apply stay the player's choice. A secret roll's button
+ * fills in its hidden values but never names the amount (`rollButtons.takeDamage.secretTitle`).
  */
-function takeDamageButtons(m: RollMessage, host: RollButtonHost): HTMLElement | null {
+function takeDamageButtons(incoming: { damage: number; type: DamageType; secret: boolean }, host: RollButtonHost): HTMLElement | null {
   const takeDamage = host.takeDamage;
   if (!takeDamage || !host.playerId) return null;
   const box = el('div', { class: 'roll-actions' });
-  const button = el('button', { class: 'small primary take-damage', type: 'button', title: sharedText('rollButtons.takeDamage.title', { damage: m.total }) },
+  const title = incoming.secret ? sharedText('rollButtons.takeDamage.secretTitle') : sharedText('rollButtons.takeDamage.title', { damage: incoming.damage });
+  const button = el('button', { class: 'small primary take-damage', type: 'button', title },
     icon('shield'), sharedText('rollButtons.takeDamage.button'));
   button.addEventListener('click', () => {
-    void takeDamage(m.total, m.damageType === 'magic' ? 'magic' : 'physical')
+    void takeDamage(incoming.damage, incoming.type)
       .then(problem => { if (problem) host.toast(problem); }, (e: Error) => host.toast(e.message));
   });
   box.append(button);
@@ -467,7 +469,8 @@ export function rollButtons(m: RollMessage | ChatMessage, host: RollButtonHost):
     return children.length === 1 ? children[0] : children.length ? el('div', {}, ...children) : null;
   }
   if (m.deathMove) return deathButtons(m, host);
-  if (isAdversaryDamage(m)) return takeDamageButtons(m, host);
+  const incoming = adversaryDamageTaken(m);
+  if (incoming) return takeDamageButtons(incoming, host);
   const actorId = m.actorId;
   const ctx = rollContext(m);
   if (!(ctx || actorId || host.actorIds?.().length)) return null;

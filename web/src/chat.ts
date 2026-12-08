@@ -434,6 +434,17 @@ export function isAdversaryDamage(m: RollMessage): boolean {
   return m.fromId === 'dm' && m.secret !== true && m.kind !== 'duality' && !!m.source?.split(',').includes('damage');
 }
 
+/**
+ * The damage a player can take from a GM's adversary damage roll: an open card's total and type, or a secret roll's hidden
+ * `takeDamage` values (never shown on its masked card). `secret` marks the latter, whose button must not name the amount.
+ */
+export function adversaryDamageTaken(m: RollMessage): { damage: number; type: 'physical' | 'magic'; secret: boolean } | null {
+  if (isAdversaryDamage(m)) return { damage: m.total, type: m.damageType === 'magic' ? 'magic' : 'physical', secret: false };
+  const take = m.fromId === 'dm' && m.secret === true ? m.takeDamage : undefined;
+  if (!take || typeof take.damage !== 'number' || !Number.isFinite(take.damage)) return null;
+  return { damage: take.damage, type: take.damageType === 'magic' ? 'magic' : 'physical', secret: true };
+}
+
 function rollCardClasses(roll: RollMessage): string {
   if (isAdversaryDamage(roll)) return ' adversary-damage';
   const result = dualityOutcome(revealedSecret(roll) ?? roll);
@@ -711,7 +722,8 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     }
     return card;
   }
-  card.append(e.kind === 'roll' ? rollContent(e.m) : e.m.sharedCard
+  // Players see an adversary damage card's title only; its statblock text stays the GM's hover preview.
+  card.append(e.kind === 'roll' ? rollContent(playerId !== 'dm' && isAdversaryDamage(e.m) ? { ...e.m, rollSource: undefined } : e.m) : e.m.sharedCard
     ? sourcePreview(renderSharedCard(e.m.sharedCard, onGrab, onError, onToParty), m.rollSource)
     : sourcePreview(el('div', { class: 'message-text' }, e.m.text), m.rollSource));
   if (rollActions && (e.kind === 'roll' || e.m.actionBenefits || e.m.reactionPrompt)) {
