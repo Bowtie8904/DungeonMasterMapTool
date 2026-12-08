@@ -17,7 +17,8 @@ import javafx.scene.input.MouseEvent;
 
 /**
  * The render loop of the DM and player views. Frame rates are configurable: the target rate while the DM interacts,
- * the animation rate while lights flicker or effects move, and the idle rate otherwise; performance mode lowers them.
+ * the animation rate while lights flicker, effects move or physical dice roll, and the idle rate otherwise;
+ * performance mode lowers them.
  * Also records user input, which keeps the loop at the target rate for a moment.
  * <p>Runs on the JavaFX application thread; the frame rates are read by the player renderer as well.
  */
@@ -71,6 +72,7 @@ final class FrameLoop {
                     app.playerWindow.playerLightingEngine.update(app.playerWindow.frozenPlayerProject);
                 }
                 FrameProfiler.lap("light engine", section);
+                app.dice.frame();
                 app.renderDm();
                 FrameProfiler.measure("player overhead", () -> app.playerWindow.renderPlayer());
                 app.diagnostics.recordFrame(System.nanoTime() - frameStart, now, fps);
@@ -80,7 +82,7 @@ final class FrameLoop {
     }
 
     int renderFps(long now, boolean fogFading, boolean viewportScrolling) {
-        boolean animated = hasAnimation(app.state.getProject())
+        boolean animated = app.dice.active() || hasAnimation(app.state.getProject())
                 || (app.playerWindow.frozenPlayerProject != null && hasAnimation(app.playerWindow.frozenPlayerProject));
         boolean recentInput = now - app.lastInputNanos < Tuning.RECENT_INPUT_MS.get() * 1_000_000L
                 || app.playerWindow.laserActive || app.pointer.laserToolActive || !app.playerWindow.laserTrail.isEmpty() || !app.playerWindow.remoteLaserTrail.isEmpty()

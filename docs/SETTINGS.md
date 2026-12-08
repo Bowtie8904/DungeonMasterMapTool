@@ -252,6 +252,35 @@ Maximum number of dice in a single player roll.
 
 **Keywords:** online, dice, roll.
 
+### `online.dice.showOnDmView`
+
+**Default:** `true`. **Applies:** Live. **Label:** Show dice on the DM view.
+
+With Physical dice on, the DM view shows every roll's dice tumbling over the map, replayed from one player's browser
+(the table fitted to the view like on the players' screens). Secret and whispered dice show their numbers with a dashed
+gold ring, so the DM knows the players see `?`.
+
+**Keywords:** online, dice, physical dice, 3D dice, roll, DM view, secret roll.
+
+### `online.dice.showOnPlayerScreen`
+
+**Default:** `true`. **Applies:** Live. **Label:** Show dice on the player screen.
+
+Shows the same dice over the player screen (the DM's projection window); secret dice show `?`. With both dice settings
+off, no player's browser streams its dice to the host.
+
+**Keywords:** online, dice, physical dice, 3D dice, roll, player screen, player window.
+
+### `online.dice.volume`
+
+**Default:** `0.6`. **Range:** `0` to `1`. **Applies:** Live. **Label:** Dice volume.
+
+Volume of the dice sounds the DM's computer plays for the replayed dice (table, wall and dice hits, generated like the
+players' dice sounds). Independent of the music and sound effects volumes; `0` silences them. The sounds play while
+either dice setting above is on.
+
+**Keywords:** online, dice, sound, volume, audio.
+
 ### `online.loginMaxFailures`
 
 **Default:** `5`. **Range:** `1` to `100`. **Applies:** Live.
