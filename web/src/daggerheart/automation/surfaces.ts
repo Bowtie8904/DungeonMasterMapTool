@@ -643,10 +643,9 @@ export async function sourceView(ctx: RuntimeContext, source: RuntimeSource, lab
   const trailing: CounterView[] = [];
   for (const counter of counters) {
     const users = sheetRules.filter(rule => usesCounter(rule, counter.id));
-    if (!users.length) {
-      if (!source.automation.rules.some(rule => !isSheetAction(rule) && usesCounter(rule, counter.id))) trailing.push(counter);
-      continue;
-    }
+    // A counter no sheet action spends (one a roll option, chat trigger or damage option spends, or none) is shown at the
+    // row end, so the card always shows its uses left.
+    if (!users.length) { trailing.push(counter); continue; }
     if (users.length === sheetRules.length) { trailing.push(counter); continue; }
     const members = actions.filter(action => users.includes(action.rule) && !grouped.has(action));
     members.forEach(action => grouped.add(action));
@@ -873,7 +872,7 @@ async function rollViews(ctx: RuntimeContext, sources: readonly RuntimeSource[],
  * one line per visible change, then report texts. `texts.report` replaces the generated effect lines.
  */
 export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, result: Completed,
-  labels: SurfaceLabels): { title: string; lines: string[] } {
+  labels: SurfaceLabels): { title: string; lines: string[]; silent?: true } {
   const vars = textVars(source, rule, labels);
   const actorName = (id: string) => result.state.actors[id]?.name ?? ctx.state.actors[id]?.name ?? id;
   // A line about another character names them (texts.json `report.otherActor`).
@@ -920,9 +919,9 @@ export function actionReport(ctx: RuntimeContext, source: RuntimeSource, rule: R
     // that posts no titled report (a before-roll option, an event rule other than rest.reported) has none.
     title: rule.texts?.reportTitle !== undefined || requiredRuleTexts(rule).includes('reportTitle')
       ? formatText(ruleText(rule, 'reportTitle'), vars) : '',
-    // `explicitReport`: a run without a cost line or report step of its own reports nothing; its chat roll is its record.
-    lines: reported.length || rule.presentation?.explicitReport || !operations.some(op => op.type === 'requestChatRoll') ? reported
-      : [sharedText('report.used')],
+    lines: reported,
+    // A run whose only record is its chat roll (no line of its own) posts no report: the chat roll is its record.
+    ...!reported.length && operations.some(op => op.type === 'requestChatRoll') && { silent: true as const },
   };
 }
 
@@ -1064,7 +1063,8 @@ export interface CommitRun {
    */
   folded: Operation[];
   /** Report of the whole run, folded operations included. */
-  report: { title: string; lines: string[] };
+  /** `silent`: the run's chat roll is its only record, so no report is posted. */
+  report: { title: string; lines: string[]; silent?: true };
   /**
    * The roll in chat of an after-roll run, as the run saw it. A commit adapter sends it as the batch's `roll`: the host records the
    * rule's per-roll claims on it, even for a run without operations, and applies the run's posted-roll operations (see

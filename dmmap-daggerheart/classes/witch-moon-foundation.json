@@ -37,6 +37,9 @@
        "chatButton": "Night's Glamour (13)",
        "roll": "Night's Glamour (13)",
        "reportTitle": "Moon - Night’s Glamour - Night's Glamour (13)"
+      },
+      "presentation": {
+       "noReport": true
       }
      },
      {

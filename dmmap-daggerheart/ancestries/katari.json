@@ -74,6 +74,9 @@
        "chatButton": "Retracting Claws",
        "roll": "Retracting Claws",
        "reportTitle": "Katari - Retracting Claws"
+      },
+      "presentation": {
+       "noReport": true
       }
      }
     ]

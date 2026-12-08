@@ -23,6 +23,9 @@
      "chatButton": "Counterspell: Spellcast Reaction",
      "roll": "Counterspell: Spellcast Reaction",
      "reportTitle": "Counterspell: Spellcast Reaction"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {

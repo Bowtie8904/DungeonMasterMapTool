@@ -214,6 +214,9 @@
        "chatButton": "Spellcast (12)",
        "roll": "Spellcast (12)",
        "reportTitle": "Blood Hunter - Grim Psychometry - Spellcast (12)"
+      },
+      "presentation": {
+       "noReport": true
       }
      },
      {

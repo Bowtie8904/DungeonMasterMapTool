@@ -28,6 +28,9 @@
        "chatButton": "Fungril Network",
        "roll": "Fungril Network",
        "reportTitle": "Fungril - Fungril Network"
+      },
+      "presentation": {
+       "noReport": true
       }
      }
     ]

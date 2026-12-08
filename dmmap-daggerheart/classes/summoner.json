@@ -267,6 +267,9 @@
        "button": "Command entity",
        "reportTitle": "Summoner - Summon Entity - Command entity",
        "roll": "Command entity"
+      },
+      "presentation": {
+       "noReport": true
       }
      }
     ],

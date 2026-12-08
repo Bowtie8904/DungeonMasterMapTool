@@ -26,6 +26,9 @@
      "chatButton": "Throw (Agility 10)",
      "roll": "Throw (Agility 10)",
      "reportTitle": "{source} - Throw (Agility 10)"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {
@@ -48,6 +51,9 @@
      "chatButton": "Throw (Presence 10)",
      "roll": "Throw (Presence 10)",
      "reportTitle": "{source} - Throw (Presence 10)"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {

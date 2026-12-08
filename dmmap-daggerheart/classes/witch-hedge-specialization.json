@@ -73,6 +73,9 @@
        "chatButton": "Walk Between Worlds (13)",
        "roll": "Walk Between Worlds (13)",
        "reportTitle": "Hedge - Walk Between Worlds (13)"
+      },
+      "presentation": {
+       "noReport": true
       }
      },
      {
