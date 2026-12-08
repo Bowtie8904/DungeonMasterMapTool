@@ -27,6 +27,9 @@
      "chatButton": "Throw a snowball",
      "roll": "Throw a snowball",
      "reportTitle": "{source} - Throw a snowball"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {

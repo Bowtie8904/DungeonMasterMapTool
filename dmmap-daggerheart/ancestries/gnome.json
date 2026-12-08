@@ -51,7 +51,46 @@
   },
   {
    "name": "Flicker Step",
-   "text": "Once per scene, you can teleport to another point you can see within Far range."
+   "text": "Once per scene, you can teleport to another point you can see within Far range.",
+   "automation": {
+    "rules": [
+     {
+      "id": "limits",
+      "trigger": {
+       "type": "passive"
+      },
+      "steps": [
+       {
+        "type": "counter",
+        "id": "source",
+        "max": 1,
+        "per": "scene"
+       }
+      ]
+     },
+     {
+      "id": "action-use",
+      "label": "Flicker Step",
+      "trigger": {
+       "type": "action"
+      },
+      "steps": [
+       {
+        "type": "use",
+        "counter": "source"
+       },
+       {
+        "type": "report",
+        "text": "Teleported to a point within Far range."
+       }
+      ],
+      "texts": {
+       "button": "Flicker Step",
+       "reportTitle": "Gnome - Flicker Step"
+      }
+     }
+    ]
+   }
   }
  ]
 }

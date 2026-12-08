@@ -41,6 +41,9 @@
      "chatButton": "Troublemaker: Presence Roll",
      "roll": "Troublemaker: Presence Roll",
      "reportTitle": "Troublemaker: Presence Roll"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {

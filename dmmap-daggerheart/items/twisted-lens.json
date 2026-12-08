@@ -27,6 +27,9 @@
      "chatButton": "Look through (Presence Reaction 14)",
      "roll": "Look through (Presence Reaction 14)",
      "reportTitle": "{source} - Look through (Presence Reaction 14)"
+    },
+    "presentation": {
+     "noReport": true
     }
    }
   ]

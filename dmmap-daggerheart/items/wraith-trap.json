@@ -41,6 +41,9 @@
      "chatButton": "Trap an undead (Finesse)",
      "roll": "Trap an undead (Finesse)",
      "reportTitle": "{source} - Trap an undead (Finesse)"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {

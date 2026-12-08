@@ -25,6 +25,9 @@
      "chatButton": "Jam or remove (Finesse)",
      "roll": "Jam or remove (Finesse)",
      "reportTitle": "{source} - Jam or remove (Finesse)"
+    },
+    "presentation": {
+     "noReport": true
     }
    }
   ]

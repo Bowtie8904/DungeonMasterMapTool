@@ -28,6 +28,9 @@
      "chatButton": "Speak to plants and animals",
      "roll": "Speak to plants and animals",
      "reportTitle": "{source} - Speak to plants and animals"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {

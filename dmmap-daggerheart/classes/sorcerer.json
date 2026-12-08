@@ -157,6 +157,9 @@
        "chatButton": "Spellcast (10)",
        "roll": "Spellcast (10)",
        "reportTitle": "Sorcerer - Minor Illusion - Spellcast (10)"
+      },
+      "presentation": {
+       "noReport": true
       }
      }
     ],

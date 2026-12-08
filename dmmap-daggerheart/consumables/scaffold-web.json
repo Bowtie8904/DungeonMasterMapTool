@@ -31,6 +31,9 @@
      "chatButton": "Prevent the collapse (Agility Reaction 14)",
      "roll": "Prevent the collapse (Agility Reaction 14)",
      "reportTitle": "{source} - Prevent the collapse (Agility Reaction 14)"
+    },
+    "presentation": {
+     "noReport": true
     }
    }
   ]

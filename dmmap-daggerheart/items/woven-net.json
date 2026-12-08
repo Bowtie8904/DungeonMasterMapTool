@@ -25,6 +25,9 @@
      "chatButton": "Trap a creature",
      "roll": "Trap a creature",
      "reportTitle": "{source} - Trap a creature"
+    },
+    "presentation": {
+     "noReport": true
     }
    }
   ]

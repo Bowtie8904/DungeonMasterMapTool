@@ -65,6 +65,9 @@
      "chatButton": "Thought Delver: deeper thoughts Spellcast",
      "roll": "Thought Delver: deeper thoughts Spellcast",
      "reportTitle": "Thought Delver: deeper thoughts Spellcast"
+    },
+    "presentation": {
+     "noReport": true
     }
    }
   ],

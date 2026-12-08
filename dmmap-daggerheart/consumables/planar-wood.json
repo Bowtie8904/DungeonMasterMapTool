@@ -30,6 +30,9 @@
      "chatButton": "Craft a magic weapon (Finesse 15)",
      "roll": "Craft a magic weapon (Finesse 15)",
      "reportTitle": "{source} - Craft a magic weapon (Finesse 15)"
+    },
+    "presentation": {
+     "noReport": true
     }
    }
   ]

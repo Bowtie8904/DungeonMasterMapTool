@@ -26,6 +26,9 @@
      "chatButton": "Choose the result (Finesse 14)",
      "roll": "Choose the result (Finesse 14)",
      "reportTitle": "{source} - Choose the result (Finesse 14)"
+    },
+    "presentation": {
+     "noReport": true
     }
    }
   ]

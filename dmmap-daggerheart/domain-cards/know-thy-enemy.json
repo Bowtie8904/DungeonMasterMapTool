@@ -27,6 +27,9 @@
      "chatButton": "Observe creature",
      "roll": "Observe creature",
      "reportTitle": "{source} - Observe creature"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {

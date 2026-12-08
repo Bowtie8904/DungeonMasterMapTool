@@ -94,6 +94,9 @@
        "chatButton": "Attack",
        "roll": "Attack",
        "reportTitle": "Drakona - Elemental Breath - Attack"
+      },
+      "presentation": {
+       "noReport": true
       }
      },
      {

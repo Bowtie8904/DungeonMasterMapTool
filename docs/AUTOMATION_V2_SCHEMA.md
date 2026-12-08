@@ -3862,6 +3862,11 @@ read-only. Rest choices and downtime actions run in the rest dialog, not from th
 dialog only ([Incoming damage and mitigation](#incoming-damage-and-mitigation)). Entity display and entity-change
 reports are described in [Entities](#entities).
 
+**Counters.** The source row shows the uses left of every declared counter ("1/1 per rest", texts.json `counter.text`):
+grouped with the sheet actions that spend it when only some of them do, else at the row end, so a counter that every sheet
+action, no sheet action or only a roll option, chat trigger or damage option spends is always visible on the card
+(`sourceView`, `SourceView.layout`).
+
 **Modes.** The source row shows each mode group with an active mode as a read-only field: the group ID as its
 label (`elemental_form` reads "Elemental form") and the name of the effect the group's `setMode` step applies for that
 mode (else the mode ID); a group without an active mode shows nothing (`SourceView.modes`, `modeField`). An action

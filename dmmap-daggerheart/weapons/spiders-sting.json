@@ -39,6 +39,9 @@
      "chatButton": "Webslinger: Restrain a target",
      "roll": "Webslinger: Restrain a target",
      "reportTitle": "{source} - Webslinger: Restrain a target"
+    },
+    "presentation": {
+     "noReport": true
     }
    }
   ]

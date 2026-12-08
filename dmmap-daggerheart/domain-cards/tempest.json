@@ -150,6 +150,9 @@
      "chatButton": "Blizzard: Spellcast roll",
      "roll": "Blizzard: Spellcast roll",
      "reportTitle": "{source} - Blizzard: Spellcast roll"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {
@@ -171,6 +174,9 @@
      "chatButton": "Hurricane: Spellcast roll",
      "roll": "Hurricane: Spellcast roll",
      "reportTitle": "{source} - Hurricane: Spellcast roll"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {
@@ -192,6 +198,9 @@
      "chatButton": "Sandstorm: Spellcast roll",
      "roll": "Sandstorm: Spellcast roll",
      "reportTitle": "{source} - Sandstorm: Spellcast roll"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {

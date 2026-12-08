@@ -47,6 +47,9 @@
      "chatButton": "Mutual Suffering: Reaction",
      "roll": "Mutual Suffering: Reaction",
      "reportTitle": "Mutual Suffering: Reaction"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {

@@ -26,6 +26,9 @@
      "chatButton": "Hide your true nature (Presence Reaction)",
      "roll": "Hide your true nature (Presence Reaction)",
      "reportTitle": "{source} - Hide your true nature (Presence Reaction)"
+    },
+    "presentation": {
+     "noReport": true
     }
    }
   ]
