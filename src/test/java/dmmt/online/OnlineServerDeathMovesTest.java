@@ -334,4 +334,45 @@ class OnlineServerDeathMovesTest extends OnlineServerTestBase {
         String ended = DeathMovesTest.catalogTexts("spectral").path("ended").asText().replace("{actor}", "Hero");
         assertTrue(store.historyTail(campaign.getId(), 20).stream().anyMatch(m -> m.path("text").asText().contains(ended)));
     }
+
+    /**
+     * Physical dice: a death move's dice are thrown when a page of the player simulates them, and the move is taken with their
+     * faces once they stopped; the HTTP response waits for it. Without a ready page the host rolls at once.
+     */
+    @Test
+    void aDeathMovesDiceAreThrownAndTheMoveTakenWithTheirFaces() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("dying").name("Aria").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet(COMMUNITY);
+        ((ObjectNode) sheet.path("hp")).put("on", 6);
+        store.saveSheet(campaign.getId(), "dying", sheet.toString());
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            inbox.next("hello");
+            assertEquals(200, deathMoveHttp(cookie, "dying", "risk").statusCode(), "not ready: rolled at once");
+            assertFalse(inbox.next("roll").has("throwId"));
+            assertTrue(inbox.all.stream().noneMatch(node -> "diceThrow".equals(node.path("type").asText())));
+            store.saveSheet(campaign.getId(), "dying", sheet.toString());
+
+            diceReady(ws, inbox);
+            var response = postAsync(cookie, "/api/death-move", MAPPER.createObjectNode().put("actorId", "dying").put("move", "risk"));
+            JsonNode thrown = inbox.next("diceThrow");
+            assertEquals(playerId(), thrown.path("rollerId").asText());
+            assertEquals(List.of("hope", "fear"), thrown.path("dice").findValuesAsText("role"));
+            assertEquals(List.of(12, 12), List.of(thrown.path("dice").get(0).path("sides").asInt(), thrown.path("dice").get(1).path("sides").asInt()));
+            assertFalse(response.isDone(), "the response waits for the dice");
+            assertEquals(6, MAPPER.readTree(store.loadSheet(campaign.getId(), "dying")).path("hp").path("on").asInt());
+            ws.sendText(diceResult(thrown, 9, 4), true).join();
+            assertEquals(200, response.get(10, java.util.concurrent.TimeUnit.SECONDS).statusCode());
+            JsonNode roll = inbox.next("roll");
+            assertEquals(List.of(9, 4), List.of(roll.path("rolls").get(0).asInt(), roll.path("rolls").get(1).asInt()));
+            assertEquals("hope", roll.path("deathResult").path("outcome").asText());
+            assertEquals(9, roll.path("deathResult").path("hope").asInt());
+            assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "dying")).path("pendingDeathRoll").isObject());
+            // A move without dice is taken at once.
+            store.saveSheet(campaign.getId(), "dying", sheet.toString());
+            assertEquals(200, deathMoveHttp(cookie, "dying", "blaze").statusCode());
+        } finally { ws.abort(); }
+    }
 }

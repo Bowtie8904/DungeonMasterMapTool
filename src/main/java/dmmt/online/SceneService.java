@@ -44,40 +44,53 @@ final class SceneService extends SessionService {
 
     /**
      * DM button: the party rests and the GM gains Fear, 1d4 on a short rest and 1d4 plus the number of connected players on a
-     * long rest. A player counts while connected with a game socket and owning no active testing character. The Fear is
-     * saved with the chat announcement and shown on every map.
+     * long rest. A player counts while connected with a game socket and owning no active testing character. The d4 is thrown
+     * from the DM's seat when a page simulates the dice; the Fear is then gained once it stopped. The Fear is saved with the
+     * chat announcement and shown on every map.
+     *
+     * @return an error message, or {@code null} when the roll was made or thrown
      */
     String restFear(boolean longRest) {
         synchronized (lock) {
-            Campaign c = campaign();
-            if (c == null) return "No online session is running.";
-            try {
-                int roll = 1 + dice().diceRandom.nextInt(4);
-                int players = longRest ? restingPlayers(c) : 0;
-                int gain = roll + players;
-                int before = c.getFear();
-                int after = Math.min(Campaign.MAX_FEAR, before + gain);
-                List<String> lines = new ArrayList<>();
-                lines.add(TextCatalog.sharedText("restFear.roll", Map.of("result", roll)));
-                if (longRest) lines.add(TextCatalog.sharedPlural("restFear.players", players, Map.of("count", players)));
-                lines.add(TextCatalog.sharedText("restFear.fear", Map.of("before", before, "after", after, "gain", gain)));
-                if (before + gain > after) lines.add(TextCatalog.sharedText("restFear.capped",
-                        Map.of("max", Campaign.MAX_FEAR, "lost", before + gain - after)));
-                // The first line is the protocol marker (never shown), the second the subtitle, then the report lines.
-                String text = (longRest ? "LONG REST\n" : "SHORT REST\n")
-                        + TextCatalog.sharedText(longRest ? "restFear.subtitle.long" : "restFear.subtitle.short")
-                        + lines.stream().map(line -> "\n• " + line).reduce("", String::concat);
-                ObjectNode message = chat().chatMessage("dm", "DM", null, ChatService.clip(text));
-                message.put("system", longRest ? "longRestFear" : "shortRestFear");
-                store.saveFearReward(c.getId(), Map.of(), null, List.of(message), after);
-                c.setFear(after);
-                maps().patchAllMaps(snapshot -> snapshot.put("fear", after));
-                host.campaignChanged(c);
-                chat().deliver(message, null, false);
-                return null;
-            } catch (IOException | RuntimeException e) {
-                return "Could not roll the rest Fear: " + e.getMessage();
-            }
+            if (campaign() == null) return "No online session is running.";
+            String[] problem = new String[1];
+            diceThrows().throwFor(null, true, List.of(4), null, random -> {
+                problem[0] = gainRestFear(longRest, 1 + random.nextInt(4));
+                if (problem[0] != null) LOG.warn("Rest Fear: {}", problem[0]);
+            });
+            return problem[0];
+        }
+    }
+
+    /** Gains the rest Fear of a rolled d4 and announces it. */
+    private String gainRestFear(boolean longRest, int roll) {
+        Campaign c = campaign();
+        if (c == null) return "No online session is running.";
+        try {
+            int players = longRest ? restingPlayers(c) : 0;
+            int gain = roll + players;
+            int before = c.getFear();
+            int after = Math.min(Campaign.MAX_FEAR, before + gain);
+            List<String> lines = new ArrayList<>();
+            lines.add(TextCatalog.sharedText("restFear.roll", Map.of("result", roll)));
+            if (longRest) lines.add(TextCatalog.sharedPlural("restFear.players", players, Map.of("count", players)));
+            lines.add(TextCatalog.sharedText("restFear.fear", Map.of("before", before, "after", after, "gain", gain)));
+            if (before + gain > after) lines.add(TextCatalog.sharedText("restFear.capped",
+                    Map.of("max", Campaign.MAX_FEAR, "lost", before + gain - after)));
+            // The first line is the protocol marker (never shown), the second the subtitle, then the report lines.
+            String text = (longRest ? "LONG REST\n" : "SHORT REST\n")
+                    + TextCatalog.sharedText(longRest ? "restFear.subtitle.long" : "restFear.subtitle.short")
+                    + lines.stream().map(line -> "\n• " + line).reduce("", String::concat);
+            ObjectNode message = chat().chatMessage("dm", "DM", null, ChatService.clip(text));
+            message.put("system", longRest ? "longRestFear" : "shortRestFear");
+            store.saveFearReward(c.getId(), Map.of(), null, List.of(message), after);
+            c.setFear(after);
+            maps().patchAllMaps(snapshot -> snapshot.put("fear", after));
+            host.campaignChanged(c);
+            chat().deliver(message, null, false);
+            return null;
+        } catch (IOException | RuntimeException e) {
+            return "Could not roll the rest Fear: " + e.getMessage();
         }
     }
 

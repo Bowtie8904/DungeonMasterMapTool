@@ -6,6 +6,7 @@ import dmmt.online.dice.DiceDesigns;
 import dmmt.online.dice.DiceTable;
 import dmmt.online.dice.ThrowBook;
 import dmmt.online.protocol.ServerMessage;
+import io.javalin.http.Context;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
@@ -204,6 +206,42 @@ final class DiceThrowService extends SessionService {
         DiceDesigns designs = dmSeat ? DiceDesigns.DM_DESIGNS : DiceDesigns.orDefault(player == null ? null : player.getDiceDesigns());
         DiceTable.Seat seat = dmSeat ? DiceTable.Seat.TOP : DiceTable.playerSeat(Math.max(0, rosterOrder().indexOf(rollerPlayerId)));
         start(newThrowId(), plan, rollerPlayerId, name, rollerPlayerId, designs, seat, null, false, settled);
+    }
+
+    /**
+     * Throws the dice a host action rolls and runs the action with their faces ({@link PhysicalDice.Thrown}): once the dice
+     * stopped (under the lock, in its own sheet operation, acting for the same person), or before this returns when they are
+     * not thrown (host dice). Nothing is shown before the faces arrived; the action re-reads and re-checks the state it changes.
+     */
+    void throwFor(String rollerPlayerId, boolean dmSeat, List<Integer> sides, List<String> roles, Consumer<Random> action) {
+        String acting = ActingPerson.current();
+        throwDice(rollerPlayerId, dmSeat, sides, roles, faces -> {
+            String outer = ActingPerson.current();
+            ActingPerson.set(acting);
+            try {
+                action.accept(new PhysicalDice.Thrown(sides, faces, dice().diceRandom));
+            } finally {
+                ActingPerson.set(outer);
+            }
+        });
+    }
+
+    /**
+     * {@link #throwFor} for an HTTP request: the response is held ({@code ctx.future}) until {@code action}, which writes it,
+     * ran with the faces. A DM sheet page (bearer token) throws from the DM's seat with the DM's dice.
+     */
+    void throwForRequest(Context ctx, String rollerPlayerId, List<Integer> sides, List<String> roles, Consumer<Random> action) {
+        String authorization = ctx.header("Authorization");
+        boolean dmSeat = authorization != null && authorization.startsWith("Bearer ");
+        CompletableFuture<Void> answered = new CompletableFuture<>();
+        throwFor(rollerPlayerId, dmSeat, sides, roles, random -> {
+            try {
+                action.accept(random);
+            } finally {
+                answered.complete(null);
+            }
+        });
+        if (!answered.isDone()) ctx.future(() -> answered);
     }
 
     /**

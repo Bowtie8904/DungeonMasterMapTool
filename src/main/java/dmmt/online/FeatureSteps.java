@@ -19,6 +19,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
@@ -441,11 +442,11 @@ final class FeatureSteps extends SessionService {
      * The roll card of a host-posted chat roll of an automation batch, as a special card's feature roll is posted
      * ({@code featureRollMessage}, tagged {@code damage} for a damage roll, the consequence under the source's name).
      */
-    ObjectNode hostRollMessage(Campaign.Actor actor, ObjectNode sheet, AutomationBatch.HostRoll roll, ObjectNode fallbackSource, int fear) {
+    ObjectNode hostRollMessage(Campaign.Actor actor, ObjectNode sheet, AutomationBatch.HostRoll roll, ObjectNode fallbackSource, int fear,
+                               Random random) {
         ObjectNode row = AutomationBatch.findRow(sheet, roll.source().split("/", 2)[0]);
         JsonNode source = row != null ? row : fallbackSource;
-        DiceRoller.Result result = DiceRoller.roll(roll.count() + "d" + roll.sides() + (roll.bonus() > 0 ? "+" + roll.bonus() : ""),
-                config.maxDice(), dice().diceRandom);
+        DiceRoller.Result result = DiceRoller.roll(hostRollExpression(roll), config.maxDice(), random);
         ObjectNode message = featureRollMessage(actor, source, roll.label(), result);
         List<String> tags = new ArrayList<>();
         if (roll.damage() != null) tags.add("magic".equals(roll.damage()) ? "damage,magicdamage" : "damage");
@@ -454,6 +455,11 @@ final class FeatureSteps extends SessionService {
             message.putObject("featureRoll").put("name", source.path("name").asText()).put("result", result.total())
                     .put("consequence", TextTemplates.format(roll.consequence(), Map.of("result", result.total(), "fear", fear)));
         return message;
+    }
+
+    /** The dice expression of a host-posted chat roll of an automation batch. */
+    static String hostRollExpression(AutomationBatch.HostRoll roll) {
+        return roll.count() + "d" + roll.sides() + (roll.bonus() > 0 ? "+" + roll.bonus() : "");
     }
 
     /**
