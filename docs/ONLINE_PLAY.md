@@ -111,9 +111,16 @@ dice over the map for every player, and the roll card appears in chat once the d
 "<name> is rolling". The numbers are printed on the dice from the start: the result is the face that ends up on top, and
 the dice of different players knock into each other.
 
-- **Which rolls:** player rolls (sheet rolls, `/roll`, card buttons that roll) and the DM's rolls, when every die is a d4,
-  d6, d8, d10, d12 or d20 and there are at most 12 of them. Other rolls, rerolls and added dice on a posted card, death
-  moves, rest rolls and automation rolls are rolled at once as before.
+- **Which rolls:** every roll with d4, d6, d8, d10, d12 or d20 dice (at most 12 at once): player and DM rolls, rolls from
+  the detached character sheet, automation (potions and other consumables, feature actions, rolls to keep or lose an
+  effect, after-roll rerolls and added dice), rests and rest Fear, damage reduction, the companion's rescue, death moves,
+  Reloading and Experience refunds. The result (card, report, sheet change) appears once the dice stopped. Rolls whose dice
+  depend on earlier results (rerolling low dice, exploding dice, bonus dice for ones, Combo Dice) and other dice sizes are
+  rolled at once.
+- **Dice a page rolls for itself:** browser code asks the host with `throwRequest` and gets the faces in `throwResult`
+  (`web/src/dice3d/physical-roll.ts`, `rollFaces`); host code uses `DiceThrowService.throwDice`, and HTTP actions hold their
+  answer until the dice stopped (`throwForRequest`). Code that runs more than once for one action (previews, re-staging,
+  retries) reuses the faces of its first run instead of throwing again.
 - **Secret and whispered rolls:** players see the DM's secret dice tumble with `?` faces; dice of a whisper show `?` to
   everyone outside it.
 - **Each player's settings** (Settings > Dice): **Show 3D dice** (off: nothing is drawn and no 3D graphics are loaded; the
