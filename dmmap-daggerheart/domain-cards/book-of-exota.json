@@ -140,7 +140,8 @@
        "type": "action"
       },
       "presentation": {
-       "menu": "manage"
+       "menu": "manage",
+       "noReport": true
       },
       "steps": [
        {
@@ -162,9 +163,6 @@
        "chatButton": "Construct command: Spellcast",
        "roll": "Construct command: Spellcast",
        "reportTitle": "{source} - Construct command: Spellcast"
-      },
-      "presentation": {
-       "noReport": true
       }
      },
      {
