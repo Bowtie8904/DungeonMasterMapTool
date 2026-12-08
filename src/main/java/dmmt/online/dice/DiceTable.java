@@ -78,7 +78,7 @@ public final class DiceTable {
      * The start states of {@code count} dice thrown from {@code seat}: rows along the roller's edge, {@link #EDGE_INSET}
      * inside it at {@link #START_HEIGHT}, {@link #SPACING} apart (a row that would not fit between the side walls continues in
      * a row further in), flying towards the table centre at 22..30 units per second with up to 5 sideways and 1..5 upwards,
-     * in a uniformly random rotation spinning at up to 25 radians per second about each axis.
+     * in a uniformly random rotation, tumbling forward (see {@link #spin}).
      */
     public static List<DieStart> spawn(Seat seat, int count, Random random) {
         boolean horizontal = seat == Seat.TOP || seat == Seat.BOTTOM;
@@ -98,11 +98,26 @@ public final class DiceTable {
                 double speed = range(random, 22, 30), side = range(random, -5, 5), up = range(random, 1, 5);
                 double[] p = horizontal ? new double[]{offset, START_HEIGHT, edge} : new double[]{edge, START_HEIGHT, offset};
                 double[] v = horizontal ? new double[]{side, up, inward * speed} : new double[]{inward * speed, up, side};
-                double[] w = {range(random, -25, 25), range(random, -25, 25), range(random, -25, 25)};
+                double[] w = spin(v, random);
                 starts.add(new DieStart(f(p), f(randomRotation(random)), f(v), f(w)));
             }
         }
         return starts;
+    }
+
+    /** Strongest forward tumble and random wobble per axis of a thrown die, in radians per second. */
+    static final double MIN_TUMBLE = 30, MAX_TUMBLE = 45, WOBBLE = 10;
+
+    /**
+     * The start spin of a die flying with velocity {@code v}: {@link #MIN_TUMBLE}..{@link #MAX_TUMBLE} radians per second rolling
+     * forward (about up × the flight direction), so flat-faced dice tumble instead of sliding, plus up to {@link #WOBBLE} about
+     * each axis.
+     */
+    static double[] spin(double[] v, Random random) {
+        double length = Math.hypot(v[0], v[2]), tumble = range(random, MIN_TUMBLE, MAX_TUMBLE);
+        double ax = v[2] / length, az = -v[0] / length;
+        return new double[]{ax * tumble + range(random, -WOBBLE, WOBBLE), range(random, -WOBBLE, WOBBLE),
+                az * tumble + range(random, -WOBBLE, WOBBLE)};
     }
 
     /** A uniformly random unit quaternion {@code [x, y, z, w]} (Shoemake). */

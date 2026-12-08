@@ -59,7 +59,10 @@ class DiceTableTest {
                     };
                     assertTrue(inward >= 22 && inward <= 30, "speed " + inward);
                     assertTrue(start.v()[1] >= 1 && start.v()[1] <= 5);
-                    for (double w : start.w()) assertTrue(Math.abs(w) <= 25);
+                    double[] v = start.v(), w = start.w();
+                    double flat = Math.hypot(v[0], v[2]), forward = (w[0] * v[2] - w[2] * v[0]) / flat;
+                    assertTrue(forward >= DiceTable.MIN_TUMBLE - 2 * DiceTable.WOBBLE, "tumbles forward " + forward);
+                    for (double value : w) assertTrue(Math.abs(value) <= DiceTable.MAX_TUMBLE + DiceTable.WOBBLE);
                     double length = 0;
                     for (double q : start.q()) length += q * q;
                     assertEquals(1, length, 1e-6);
