@@ -205,6 +205,6 @@ describe('designs', () => {
   });
 
   it('uses larger textures on high quality', () => {
-    expect([textureSize('low'), textureSize('high')]).toEqual([128, 256]);
+    expect([textureSize('draft'), textureSize('low'), textureSize('high')]).toEqual([64, 128, 256]);
   });
 });

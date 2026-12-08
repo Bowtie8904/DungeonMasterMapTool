@@ -7,7 +7,8 @@ import type { DieShape, Vec3 } from '../geometry';
 import { DIE_TEXTURES, MAX_TEXTURE_SEED, type DiceDesigns, type DieDesign, type DieFinish, type DieRole, type DieTexture } from '../types';
 import { contrast, hexRgb, patternColour, rgbHex } from './texture';
 
-export type Quality = 'low' | 'high';
+/** Texture quality: the tray's Low and High settings, and `draft` for the editor's preview while a control is dragged. */
+export type Quality = 'draft' | 'low' | 'high';
 
 /**
  * Surface of each finish. `opacity` is the material's (faded dice multiply it); `body` and `edge` are how opaque the body and
@@ -35,7 +36,7 @@ export const D4_REACH = 0.5;
 
 /** Face texture size in pixels. */
 export function textureSize(quality: Quality): number {
-  return quality === 'high' ? 256 : 128;
+  return quality === 'high' ? 256 : quality === 'low' ? 128 : 64;
 }
 
 export interface Preset extends DieDesign { name: string }

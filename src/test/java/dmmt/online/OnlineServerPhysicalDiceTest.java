@@ -281,7 +281,7 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
         assertEquals("#4b3279", initial.path("diceDesigns").path("fear").path("body").asText());
         assertEquals("card", initial.path("domainCardView").asText());
         String designs = """
-                {"diceDesigns":{"hope":{"body":"#112233","ink":"#FFFFFF","finish":"metal"},
+                {"diceDesigns":{"hope":{"body":"#112233","ink":"#FFFFFF","finish":"metal","texture":"marble","pattern":"#aabbcc","strength":0.5,"seed":7,"font":"roadrage"},
                  "fear":{"body":"#445566","ink":"#000000","finish":"glass"},"other":{"body":"#778899","ink":"#000000","finish":"matte"}}}""";
         assertEquals(400, preferences(cookie, null, designs.replace("metal", "chrome")).statusCode());
         assertEquals(400, preferences(cookie, null, "{\"diceDesigns\":{}}").statusCode());
@@ -304,6 +304,13 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
             JsonNode thrown = inbox.next("diceThrow");
             assertEquals("#112233", thrown.path("dice").get(0).path("design").path("body").asText());
             assertEquals("glass", thrown.path("dice").get(1).path("design").path("finish").asText());
+            // The whole design reaches the dice: texture, pattern, strength, variation and number font.
+            JsonNode hope = thrown.path("dice").get(0).path("design");
+            assertEquals("marble", hope.path("texture").asText());
+            assertEquals("#aabbcc", hope.path("pattern").asText());
+            assertEquals(0.5, hope.path("strength").asDouble());
+            assertEquals(7, hope.path("seed").asInt());
+            assertEquals("roadrage", hope.path("font").asText());
         } finally { ws.abort(); }
     }
 

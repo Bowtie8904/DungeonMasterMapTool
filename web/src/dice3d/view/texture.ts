@@ -163,9 +163,11 @@ const DIE_RADIUS = 1.3;
 
 /**
  * The RGBA pixels (`n` × `n`, rows top down) of a face's textured body: each pixel coloured from its point on the die,
- * mixed into the body colour by the design's strength. Pixels well outside the face are left in the body colour.
+ * mixed into the body colour by the design's strength. Pixels well outside the face are left in the body colour. One
+ * sample fills a `step` × `step` block (2 on large textures: a quarter of the work, finer than the screen shows the dice).
  */
-export function paintTexture(design: DieDesign, face: DieShape['faces'][number], outline: ReadonlyArray<[number, number]>, n: number): Uint8ClampedArray {
+export function paintTexture(design: DieDesign, face: DieShape['faces'][number], outline: ReadonlyArray<[number, number]>, n: number,
+  step = n >= 256 ? 2 : 1): Uint8ClampedArray {
   const pixels = new Uint8ClampedArray(n * n * 4);
   const body = hexRgb(design.body);
   for (let i = 0; i < n * n; i++) { pixels[i * 4] = body[0]; pixels[i * 4 + 1] = body[1]; pixels[i * 4 + 2] = body[2]; pixels[i * 4 + 3] = 255; }
@@ -178,9 +180,6 @@ export function paintTexture(design: DieDesign, face: DieShape['faces'][number],
   const i0 = Math.max(0, Math.floor((Math.min(...us) - margin) * n)), i1 = Math.min(n - 1, Math.ceil((Math.max(...us) + margin) * n));
   const j0 = Math.max(0, Math.floor((1 - Math.max(...vs) - margin) * n)), j1 = Math.min(n - 1, Math.ceil((1 - Math.min(...vs) + margin) * n));
   const s = 2 * face.halfSize;
-  // Large textures are sampled on every second pixel in both directions (each sample fills a 2 × 2 block): a quarter of
-  // the work, and finer than the screen shows the dice.
-  const step = n >= 256 ? 2 : 1;
   for (let j = j0 - (j0 % step); j <= j1; j += step) {
     const dv = (1 - (j + step / 2) / n - 0.5) * s;
     for (let i = i0 - (i0 % step); i <= i1; i += step) {

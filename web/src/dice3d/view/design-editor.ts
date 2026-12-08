@@ -1,8 +1,9 @@
 /**
- * The "My dice" editor of the Settings window: a wide live preview stage (click a die to edit it), the slot being edited
- * (Hope die, Fear die, Other dice), and below it two boxes side by side: "Look" (presets and generated body textures) and
- * "Colours and finish" (body, number, pattern and edge colours, the finish, the number font, the texture's strength and
- * variation, and Randomise). Every change is reported as a new `DiceDesigns` object.
+ * The "My dice" editor of the Settings window: a fixed preview column with the Hope die, the Fear die and the other dice
+ * stacked (click one to edit it), and beside it a column of controls that scrolls on its own, so the dice stay in view:
+ * presets, the generated body texture with its strength and variation, the body, number, pattern and edge colours, the
+ * finish, the number font and Randomise. On narrow screens the dice stand in a row above the controls. Every change is
+ * reported as a new `DiceDesigns` object.
  */
 import { el } from '../../core/dom';
 import { MAX_TEXTURE_SEED, type DiceDesigns, type DieDesign, type DieRole } from '../types';
@@ -72,27 +73,37 @@ export function createDesignEditor(opts: { designs: DiceDesigns; onChange(design
   // The font buttons are written in their fonts, so every number font loads with the editor.
   for (const f of NUMBER_FONTS) void loadFont(f.font);
 
-  const change = (next: DiceDesigns) => {
+  /** `draft`: a control is being dragged; the preview draws the edited die with small textures until the change commits. */
+  const change = (next: DiceDesigns, draft = false) => {
     designs = next;
-    sync();
+    sync(draft);
     opts.onChange(designs);
   };
-  const patch = (fields: Partial<DieDesign>) => change({ ...designs, [slot]: patchDesign(current(), fields) });
+  const patch = (fields: Partial<DieDesign>, draft = false) => change({ ...designs, [slot]: patchDesign(current(), fields) }, draft);
+
+  // Colour pickers and the strength slider send a stream of input events while dragged: they are applied at most once per
+  // frame as drafts, and once more in full when the control reports the final value (its change event).
+  let dragFrame = 0;
+  let dragging = false;
+  const dragged = (input: HTMLInputElement, fields: () => Partial<DieDesign>) => {
+    input.addEventListener('input', () => {
+      dragging = true;
+      if (dragFrame) return;
+      dragFrame = requestAnimationFrame(() => { dragFrame = 0; patch(fields(), true); });
+    });
+    input.addEventListener('change', () => {
+      cancelAnimationFrame(dragFrame);
+      dragFrame = 0;
+      dragging = false;
+      patch(fields());
+    });
+  };
   const select = (next: DieRole) => { slot = next; sync(); };
 
-  // The stage: the three dice, each with its name under it; clicking a die (or its name) edits it.
-  const stageLabels = SLOTS.map(s => {
-    const label = el('button', { type: 'button', class: 'dice-stage-label', tabIndex: -1 }, s.label);
-    label.addEventListener('click', () => select(s.slot));
-    return { value: s.slot, label };
-  });
-  canvas.addEventListener('click', event => {
-    const width = canvas.clientWidth || 1;
-    select(SLOTS[Math.max(0, Math.min(2, Math.floor((event.offsetX / width) * 3)))].slot);
-  });
-  const stage = el('div', { class: 'dice-design-stage' }, canvas, el('div', { class: 'dice-stage-labels' }, ...stageLabels.map(s => s.label)));
-
-  const slotButtons = SLOTS.map(s => ({ value: s.slot, button: pressButton(s.label, () => select(s.slot)) }));
+  // The preview: the three dice over a button per die (its third of the canvas, its name at the bottom) that edits it.
+  const slotButtons = SLOTS.map(s => ({ value: s.slot, button: pressButton(s.label, () => select(s.slot), { className: 'dice-stage-slot' }) }));
+  const stage = el('div', { class: 'dice-design-stage' }, canvas,
+    group('dice-stage-slots', 'Die to design', slotButtons.map(s => s.button)));
 
   const presetButtons = PRESETS.map(p => {
     const button = pressButton('', () => change(applyPreset(designs, slot, p)), { title: p.name, ariaLabel: `${p.name} preset`, className: 'dice-preset' });
@@ -112,7 +123,7 @@ export function createDesignEditor(opts: { designs: DiceDesigns; onChange(design
 
   const colour = (key: 'body' | 'ink' | 'edge' | 'pattern', label: string) => {
     const input = el('input', { type: 'color', id: `${id}-${key}` });
-    input.addEventListener('input', () => patch({ [key]: input.value }));
+    dragged(input, () => ({ [key]: input.value }));
     return { input, label: el('label', { class: 'dice-design-colour', htmlFor: input.id }, el('span', {}, label), input) };
   };
   const body = colour('body', 'Body');
@@ -134,56 +145,43 @@ export function createDesignEditor(opts: { designs: DiceDesigns; onChange(design
   const contrastWarning = el('p', { class: 'tool-hint dice-design-warning hidden' },
     'The numbers are hard to read on this die. Pick a lighter or darker number colour.');
 
-  // The strength slider redraws the preview at most once per frame while it is dragged.
   const strength = el('input', { type: 'range', min: '0.1', max: '1', step: '0.05', title: 'Pattern strength' });
   strength.setAttribute('aria-label', 'Pattern strength');
-  let strengthFrame = 0;
-  strength.addEventListener('input', () => {
-    if (strengthFrame) return;
-    strengthFrame = requestAnimationFrame(() => { strengthFrame = 0; patch({ strength: Number(strength.value) }); });
-  });
+  dragged(strength, () => ({ strength: Number(strength.value) }));
   const newPattern = el('button', { type: 'button', title: 'Another variation of this texture' }, 'New pattern');
   newPattern.addEventListener('click', () => patch({ seed: ((current().seed ?? 0) + 1 + Math.floor(Math.random() * 997)) % (MAX_TEXTURE_SEED + 1) }));
   const randomise = el('button', { type: 'button', class: 'dice-design-randomise', title: 'A random design that reads well' }, 'Randomise');
   randomise.addEventListener('click', () => change({ ...designs, [slot]: randomDesign(current()) }));
 
-  const look = el('section', { class: 'dice-design-box' },
-    el('h5', {}, 'Look'),
-    group('dice-design-presets', 'Presets', presetButtons.map(p => p.button)),
-    el('p', { class: 'dice-design-sub' }, 'Texture'),
-    group('dice-design-textures', 'Texture', textureButtons.map(t => t.button)));
   const patternRow = el('div', { class: 'dice-design-pattern' },
     el('label', { class: 'dice-design-strength' }, el('span', {}, 'Strength'), strength), newPattern);
-  const colours = el('section', { class: 'dice-design-box' },
-    el('h5', {}, 'Colours and finish'),
-    el('div', { class: 'dice-design-colours' }, body.label, ink.label, pattern.label,
-      el('div', { class: 'dice-design-edge' }, edge.label, edgeDefault)),
-    contrastWarning,
-    group('dice-design-seg', 'Finish', finishButtons.map(f => f.button)),
-    el('p', { class: 'dice-design-sub' }, 'Numbers'),
-    group('dice-design-fonts', 'Number font', fontButtons.map(f => f.button)),
-    el('p', { class: 'dice-design-sub' }, 'Pattern'),
-    patternRow,
-    randomise);
+  const box = (title: string, ...children: HTMLElement[]) => el('section', { class: 'dice-design-box' }, el('h5', {}, title), ...children);
+  const controls = el('div', { class: 'dice-design-controls' },
+    box('Presets', group('dice-design-presets', 'Presets', presetButtons.map(p => p.button))),
+    box('Texture', group('dice-design-textures', 'Texture', textureButtons.map(t => t.button)), patternRow),
+    box('Colours and finish',
+      el('div', { class: 'dice-design-colours' }, body.label, ink.label, pattern.label,
+        el('div', { class: 'dice-design-edge' }, edge.label, edgeDefault)),
+      contrastWarning,
+      group('dice-design-seg', 'Finish', finishButtons.map(f => f.button))),
+    box('Numbers', group('dice-design-fonts', 'Number font', fontButtons.map(f => f.button))),
+    randomise,
+    el('p', { class: 'tool-hint' }, 'Everyone sees your dice in your design. Other dice covers d4 to d20 and damage dice.'));
 
-  const element = el('div', { class: 'dice-design-editor' },
-    stage,
-    group('dice-design-seg', 'Die to design', slotButtons.map(s => s.button)),
-    el('div', { class: 'dice-design-columns' }, look, colours),
-    el('p', { class: 'tool-hint' }, 'Everyone sees your dice in your design. Other dice covers d4 to d20 and damage dice. Click a die to edit it.'));
+  const element = el('div', { class: 'dice-design-editor' }, el('div', { class: 'dice-design-side' }, stage,
+    el('p', { class: 'tool-hint' }, 'Click a die to edit it.')), controls);
 
   let swatchKey = '';
-  function sync(): void {
+  function sync(draft = false): void {
     const design = current();
     for (const s of slotButtons) s.button.setAttribute('aria-pressed', String(s.value === slot));
-    for (const s of stageLabels) s.label.classList.toggle('selected', s.value === slot);
     for (const f of finishButtons) f.button.setAttribute('aria-pressed', String(f.value === design.finish));
     for (const f of fontButtons) f.button.setAttribute('aria-pressed', String(f.value === design.font));
     for (const p of presetButtons) p.button.setAttribute('aria-pressed', String(isPreset(design, p.preset)));
     for (const t of textureButtons) t.button.setAttribute('aria-pressed', String(t.value === design.texture));
     // The texture swatches show the edited die's colours; repainted only when those change.
     const key = [design.body, patternColour(design), design.seed ?? 0].join('|');
-    if (key !== swatchKey) {
+    if (key !== swatchKey && !draft) {
       swatchKey = key;
       for (const t of textureButtons) paintSwatch(t.face, patchDesign(design, { texture: t.value, strength: undefined }));
     }
@@ -197,15 +195,15 @@ export function createDesignEditor(opts: { designs: DiceDesigns; onChange(design
     pattern.input.disabled = strength.disabled = newPattern.disabled = !textured;
     pattern.label.classList.toggle('disabled', !textured);
     patternRow.classList.toggle('disabled', !textured);
-    if (!strengthFrame) strength.value = String(design.strength ?? 1);
+    if (!dragging) strength.value = String(design.strength ?? 1);
     contrastWarning.classList.toggle('hidden', numberContrast(design) >= MIN_NUMBER_CONTRAST);
-    preview.show(designs, slot);
+    preview.show(designs, slot, draft);
   }
   sync();
 
   return {
     element,
     setDesigns(next) { designs = next; sync(); },
-    dispose() { cancelAnimationFrame(strengthFrame); preview.dispose(); },
+    dispose() { cancelAnimationFrame(dragFrame); preview.dispose(); },
   };
 }

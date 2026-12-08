@@ -46,7 +46,7 @@ export class DiceSettings {
   private readonly show3d = el('input', { type: 'checkbox', checked: settings.show3dDice });
   private readonly above = el('input', { type: 'checkbox', checked: settings.diceAboveWindows });
   private readonly qualityButtons: Array<[DiceQuality, HTMLButtonElement]>;
-  private readonly editorSlot = el('div', { class: 'dice-design-editor' });
+  private readonly editorSlot = el('div', { class: 'dice-design-slot' });
   private tableEnabled = false;
   private shown = false;
   private editor: DesignEditor | null = null;
@@ -77,10 +77,12 @@ export class DiceSettings {
     const quality = el('div', { class: 'dice-quality' }, ...this.qualityButtons.map(([, button]) => button));
     quality.setAttribute('role', 'group');
     quality.setAttribute('aria-label', 'Dice quality');
+    // The device settings share one row, so "My dice" below gets most of the window's height.
     this.controls.append(
-      el('label', { class: 'setting-check', title: 'Draw the dice of every roll in 3D over the map.' }, this.show3d, ' Show 3D dice'),
-      el('div', { class: 'setting-select' }, el('span', {}, 'Quality'), quality),
-      el('label', { class: 'setting-check', title: 'Roll the dice over character sheets, notes and handouts instead of below them.' }, this.above, ' Roll dice over windows'),
+      el('div', { class: 'dice-settings-row' },
+        el('label', { class: 'setting-check', title: 'Draw the dice of every roll in 3D over the map.' }, this.show3d, ' Show 3D dice'),
+        el('div', { class: 'setting-select' }, el('span', {}, 'Quality'), quality),
+        el('label', { class: 'setting-check', title: 'Roll the dice over character sheets, notes and handouts instead of below them.' }, this.above, ' Roll dice over windows')),
       el('p', { class: 'tool-hint' }, 'Off: nothing is drawn and no 3D graphics are loaded. The dice still roll in the background, so results stay the same for everyone and cards appear when the dice stop.'),
       el('p', { class: 'settings-subhead' }, 'My dice'),
       this.editorSlot);

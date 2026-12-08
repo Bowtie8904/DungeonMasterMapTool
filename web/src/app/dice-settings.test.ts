@@ -94,7 +94,7 @@ it('loads "My dice" when the section is shown, saves changes after a pause and f
   f.dice.setTable(true);
   expect(f.deps.loadEditor).not.toHaveBeenCalled();
   await f.open(true);
-  expect(f.root.querySelector('.dice-design-editor')!.children).toEqual([f.editor.element]);
+  expect(f.root.querySelector('.dice-design-slot')!.children).toEqual([f.editor.element]);
   vi.useFakeTimers();
   const blue = { ...DESIGNS, other: { ...DESIGNS.other, body: '#0000ff' } };
   f.change({ ...DESIGNS, other: { ...DESIGNS.other, body: '#ff0000' } });

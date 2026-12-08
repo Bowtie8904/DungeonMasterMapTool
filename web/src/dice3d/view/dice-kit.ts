@@ -60,7 +60,7 @@ function buildMaterials(design: DieDesign, sides: TraySides, hidden: boolean, qu
   const materials = shape.faces.map((face, fi) => {
     const outline = faceUvPolygon(shape, fi);
     const art: FaceArt = { design, outline, labels: faceLabels(shape, fi, hidden), textured: !!design.texture };
-    const body = design.texture ? new ImageData(paintTexture(design, face, outline, n) as Uint8ClampedArray<ArrayBuffer>, n, n) : null;
+    const body = design.texture ? new ImageData(paintTexture(design, face, outline, n, quality === 'low' ? 1 : 2) as Uint8ClampedArray<ArrayBuffer>, n, n) : null;
     const map = canvasTexture(n, ctx => {
       if (body) ctx.putImageData(body, 0, 0);
       paintFace(ctx as Paint2D, n, art);

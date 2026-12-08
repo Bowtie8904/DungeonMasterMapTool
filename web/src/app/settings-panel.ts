@@ -166,7 +166,8 @@ export class SettingsPanel {
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-controls', `settings-pane-${id}`);
       button.addEventListener('click', () => this.select(id));
-      const pane = el('div', { class: 'settings-pane hidden', id: `settings-pane-${id}` },
+      // The Dice section fills the window instead of scrolling: its dice editor scrolls its controls beside a fixed preview.
+      const pane = el('div', { class: `settings-pane hidden${id === 'dice' ? ' settings-pane-fill' : ''}`, id: `settings-pane-${id}` },
         el('h4', { class: 'settings-pane-title' }, title), bodies[id]);
       pane.setAttribute('role', 'tabpanel');
       pane.setAttribute('aria-labelledby', button.id);
