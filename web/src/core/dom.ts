@@ -115,6 +115,33 @@ export interface DialogOptions {
   onClose?: () => void;
 }
 
+/** How each open dialog is removed (`openDialog`), and the dialogs hidden while their action finishes (`hideDialog`). */
+const removals = new WeakMap<HTMLDialogElement, () => void>();
+const hiddenDialogs = new WeakSet<HTMLDialogElement>();
+
+/**
+ * Hides an open dialog while the action it started finishes (dice rolling, a host round trip), so the player sees the table
+ * at once. The dialog keeps its state: `showDialog` brings it back (to show a failure), `closeDialog` removes it.
+ */
+export function hideDialog(dialog: HTMLDialogElement | undefined): void {
+  if (!dialog || hiddenDialogs.has(dialog) || !removals.has(dialog)) return;
+  hiddenDialogs.add(dialog);
+  dialog.close();
+}
+
+/** Shows a dialog hidden by `hideDialog` again. */
+export function showDialog(dialog: HTMLDialogElement | undefined): void {
+  if (!dialog || !hiddenDialogs.delete(dialog) || !dialog.isConnected) return;
+  dialog.showModal();
+}
+
+/** Closes and removes a dialog opened by `openDialog`, also while it is hidden. */
+export function closeDialog(dialog: HTMLDialogElement | undefined): void {
+  if (!dialog) return;
+  if (hiddenDialogs.delete(dialog)) removals.get(dialog)?.();
+  else dialog.close();
+}
+
 /** Whether Enter on this element belongs to the element itself rather than to the dialog's main action. */
 function ownsEnter(target: EventTarget | null): boolean {
   if (!target || typeof (target as Element).closest !== 'function') return false;
@@ -149,11 +176,18 @@ export function openDialog(options: DialogOptions): HTMLDialogElement {
     event.preventDefault();
     main.click();
   });
-  dialog.addEventListener('close', () => {
+  let removed = false;
+  const remove = () => {
+    if (removed) return;
+    removed = true;
+    removals.delete(dialog);
     dialog.remove();
     if (options.restoreFocus && previous instanceof HTMLElement && previous.isConnected) previous.focus();
     options.onClose?.();
-  }, { once: true });
+  };
+  removals.set(dialog, remove);
+  // The event comes after `close()` returned: a dialog hidden (`hideDialog`) or shown again since then stays.
+  dialog.addEventListener('close', () => { if (!hiddenDialogs.has(dialog) && !dialog.open) remove(); });
   owner.body.append(dialog);
   dialog.showModal();
   return dialog;

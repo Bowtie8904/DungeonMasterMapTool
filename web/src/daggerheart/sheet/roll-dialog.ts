@@ -2,7 +2,7 @@
 // roll, the weapon's damage with its critical and the options' outgoing-damage settings. It builds the roll request and
 // hands it to the sheet's sender; options commit only after the roll was sent.
 import { signed } from '../../core/util/format';
-import { el, openDialog } from '../../core/dom';
+import { closeDialog, el, hideDialog, openDialog, showDialog } from '../../core/dom';
 import { choiceField } from '../../core/choice';
 import { damageTypeChoice } from '../game-choice';
 import { noticeDialog } from '../../dialogs';
@@ -139,7 +139,7 @@ export function openRollDialog(options: RollDialogOptions): void {
   const damageOptionTags = () => [...new Set(v2Outgoing().flatMap(s => s.tag ? [s.tag] : []))];
   /** Selected options that start a Combo Strike: only one Combo cost can be chosen. */
   const combos = () => v2Outgoing().filter(s => s.combo).length;
-  const close = () => { if (!sending) dialog?.close(); };
+  const close = () => { if (!sending) closeDialog(dialog); };
   const go = el('button', { class: 'primary', type: 'button' }, sharedText('rollDialog.go'));
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   const error = el('div', { class: 'error', role: 'alert' });
@@ -340,6 +340,8 @@ export function openRollDialog(options: RollDialogOptions): void {
     let settleV2: (() => void) | undefined;
     const panel = v2Panel;
     setSending(true);
+    // The dialog gets out of the way while option and refund dice roll and the roll is sent; when the roll is not sent it comes back.
+    hideDialog(dialog);
     try {
       if (v2Pending) {
         const changed = await v2Pending.recheck();
@@ -481,7 +483,7 @@ export function openRollDialog(options: RollDialogOptions): void {
         closeOnFailure = lockRequestedReaction;
       }
     } catch (e) { error.textContent = (e as Error).message; }
-    finally { settleV2?.(); setSending(false); if (closeOnFailure) close(); }
+    finally { settleV2?.(); setSending(false); if (closeOnFailure) close(); else showDialog(dialog); }
   });
   const optionFieldset = el('fieldset', {}, el('legend', {}, sharedText('rollDialog.optionsLegend')));
   optionFieldset.hidden = true;

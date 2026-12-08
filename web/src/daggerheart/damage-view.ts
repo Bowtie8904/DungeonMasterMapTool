@@ -1,6 +1,6 @@
 import { formatText } from '../core/util/text-template';
 import { sharedJoin, sharedPlural, sharedText } from './text-catalog';
-import { el, openDialog } from '../core/dom';
+import { closeDialog, el, hideDialog, openDialog, showDialog } from '../core/dom';
 import { choiceField } from '../core/choice';
 import { stepper, stepperField } from '../core/stepper';
 import { damageTypeChoice, gameChoice } from './game-choice';
@@ -28,7 +28,7 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     quantities: {}, rolls: {},
   };
   let dialog: HTMLDialogElement | undefined;
-  const close = () => dialog?.close();
+  const close = () => closeDialog(dialog);
   /** Applying: the dice are rolling or the damage is being committed, so Apply ignores another click. */
   let busy = false;
   /** The dice of the applied damage's consequences thrown by an earlier attempt (one that failed), which a retry uses again. */
@@ -205,10 +205,13 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
         const currentGuard = initial?.guard?.();
         if (currentGuard) { failure = currentGuard; return; }
         cancel.disabled = true;
+        // The dialog gets out of the way while the dice roll and the damage commits; a failure brings it back with the error.
+        hideDialog(dialog);
         await applyRolled();
         close();
       } catch (e) { failure = (e as Error).message; }
       finally {
+        if (failure !== undefined) showDialog(dialog);
         busy = false;
         cancel.disabled = false;
         // The dialog shows the faces thrown so far; a failure stays shown.

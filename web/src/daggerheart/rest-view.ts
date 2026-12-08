@@ -1,4 +1,4 @@
-import { el, openDialog } from '../core/dom';
+import { closeDialog, el, hideDialog, openDialog, showDialog } from '../core/dom';
 import { choiceField, choicePortrait, type ChoicePortrait } from '../core/choice';
 import { openMenu } from '../core/menu';
 import { characterChoice, characterOption, gameChoice, type CharacterIdentities, type CharacterIdentity } from './game-choice';
@@ -41,7 +41,7 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
   const error = el('div', { class: 'error', role: 'alert' });
   const go = el('button', { class: 'primary', type: 'button' }, sharedText(kind === 'long' ? 'restDialog.go.long' : 'restDialog.go.short'));
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
-  const close = () => dialog?.close();
+  const close = () => closeDialog(dialog);
 
   const check = (label: string, get: () => boolean | undefined, set: (v: boolean) => void, disabled = false, description?: string): HTMLElement => {
     const input = el('input', { type: 'checkbox' });
@@ -168,6 +168,8 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
     if (pending) return;
     pending = true;
     go.disabled = cancel.disabled = true;
+    // The dialog gets out of the way while the dice roll and the rest commits; a failure brings it back with the error.
+    hideDialog(dialog);
     try {
       // A switched-on choice that casts an action first (restConfig cast): the action runs and commits as the sheet's
       // button runs it, the rest is then read on the refreshed sheet, and the cast must have made the choice unavailable (the
@@ -220,6 +222,7 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       close();
       if (!commit || !hostRest && !restChangesAncestry(c, rest.sheet)) onDone(summary, result);
     } catch (e) {
+      showDialog(dialog);
       error.textContent = e instanceof Error ? e.message : sharedText('restDialog.error.failed');
     } finally {
       pending = false;
