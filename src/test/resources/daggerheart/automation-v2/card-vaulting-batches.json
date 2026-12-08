@@ -227,7 +227,24 @@
         }
       ],
       "heritage": [],
-      "activeWeapons": [],
+      "activeWeapons": [
+        {
+          "generated": "unarmed",
+          "name": "sheet.equip.unarmedName",
+          "slot": "Primary",
+          "range": "Melee",
+          "damage": "d4",
+          "damageType": "phys",
+          "hands": 2,
+          "tier": 1,
+          "trait": "Strength",
+          "feature": {
+            "name": "sheet.equip.unarmedFeature",
+            "text": "sheet.equip.unarmedText"
+          },
+          "instanceId": "weapon-5"
+        }
+      ],
       "carriedWeapons": [],
       "carriedArmor": [],
       "gold": 0,
@@ -281,7 +298,7 @@
       "permanentHp": 0,
       "scars": 0,
       "resources": {},
-      "nextInstanceId": 5
+      "nextInstanceId": 6
     },
     "request": {
       "version": 1,
@@ -421,7 +438,24 @@
       "experiences": [],
       "features": [],
       "heritage": [],
-      "activeWeapons": [],
+      "activeWeapons": [
+        {
+          "generated": "unarmed",
+          "name": "sheet.equip.unarmedName",
+          "slot": "Primary",
+          "range": "Melee",
+          "damage": "d4",
+          "damageType": "phys",
+          "hands": 2,
+          "tier": 1,
+          "trait": "Strength",
+          "feature": {
+            "name": "sheet.equip.unarmedFeature",
+            "text": "sheet.equip.unarmedText"
+          },
+          "instanceId": "weapon-7"
+        }
+      ],
       "carriedWeapons": [],
       "carriedArmor": [],
       "gold": 0,
@@ -553,7 +587,7 @@
       "scars": 0,
       "spectralBlocked": false,
       "resources": {},
-      "nextInstanceId": 7
+      "nextInstanceId": 8
     },
     "request": {
       "version": 1,
@@ -683,7 +717,24 @@
       "experiences": [],
       "features": [],
       "heritage": [],
-      "activeWeapons": [],
+      "activeWeapons": [
+        {
+          "generated": "unarmed",
+          "name": "sheet.equip.unarmedName",
+          "slot": "Primary",
+          "range": "Melee",
+          "damage": "d4",
+          "damageType": "phys",
+          "hands": 2,
+          "tier": 1,
+          "trait": "Strength",
+          "feature": {
+            "name": "sheet.equip.unarmedFeature",
+            "text": "sheet.equip.unarmedText"
+          },
+          "instanceId": "weapon-4"
+        }
+      ],
       "carriedWeapons": [],
       "carriedArmor": [],
       "gold": 0,
@@ -794,7 +845,7 @@
       "scars": 0,
       "spectralBlocked": false,
       "resources": {},
-      "nextInstanceId": 4
+      "nextInstanceId": 5
     },
     "request": {
       "version": 1,
@@ -917,7 +968,24 @@
       "experiences": [],
       "features": [],
       "heritage": [],
-      "activeWeapons": [],
+      "activeWeapons": [
+        {
+          "generated": "unarmed",
+          "name": "sheet.equip.unarmedName",
+          "slot": "Primary",
+          "range": "Melee",
+          "damage": "d4",
+          "damageType": "phys",
+          "hands": 2,
+          "tier": 1,
+          "trait": "Strength",
+          "feature": {
+            "name": "sheet.equip.unarmedFeature",
+            "text": "sheet.equip.unarmedText"
+          },
+          "instanceId": "weapon-3"
+        }
+      ],
       "carriedWeapons": [],
       "carriedArmor": [],
       "gold": 0,
@@ -1145,7 +1213,7 @@
       "scars": 0,
       "spectralBlocked": false,
       "resources": {},
-      "nextInstanceId": 3
+      "nextInstanceId": 4
     },
     "request": {
       "version": 1,
@@ -1292,7 +1360,24 @@
       "experiences": [],
       "features": [],
       "heritage": [],
-      "activeWeapons": [],
+      "activeWeapons": [
+        {
+          "generated": "unarmed",
+          "name": "sheet.equip.unarmedName",
+          "slot": "Primary",
+          "range": "Melee",
+          "damage": "d4",
+          "damageType": "phys",
+          "hands": 2,
+          "tier": 1,
+          "trait": "Strength",
+          "feature": {
+            "name": "sheet.equip.unarmedFeature",
+            "text": "sheet.equip.unarmedText"
+          },
+          "instanceId": "weapon-3"
+        }
+      ],
       "carriedWeapons": [],
       "carriedArmor": [],
       "gold": 0,
@@ -1520,7 +1605,7 @@
       "scars": 0,
       "spectralBlocked": false,
       "resources": {},
-      "nextInstanceId": 3
+      "nextInstanceId": 4
     },
     "request": {
       "version": 1,

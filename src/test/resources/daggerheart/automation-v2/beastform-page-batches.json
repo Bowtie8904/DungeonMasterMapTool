@@ -539,7 +539,24 @@
         }
       ],
       "heritage": [],
-      "activeWeapons": [],
+      "activeWeapons": [
+        {
+          "generated": "unarmed",
+          "name": "sheet.equip.unarmedName",
+          "slot": "Primary",
+          "range": "Melee",
+          "damage": "d4",
+          "damageType": "phys",
+          "hands": 2,
+          "tier": 1,
+          "trait": "Finesse",
+          "feature": {
+            "name": "sheet.equip.unarmedFeature",
+            "text": "sheet.equip.unarmedText"
+          },
+          "instanceId": "weapon-2"
+        }
+      ],
       "carriedWeapons": [],
       "carriedArmor": [],
       "gold": 0,
@@ -566,7 +583,7 @@
       "scars": 0,
       "spectralBlocked": false,
       "resources": {},
-      "nextInstanceId": 2
+      "nextInstanceId": 3
     },
     "request": {
       "version": 1,

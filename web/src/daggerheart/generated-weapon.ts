@@ -1,8 +1,10 @@
 import type { Step, Trait } from '../automation/schema';
 import { signed } from '../core/util/format';
 import { readAutomationState, sourceInstances } from './automation-state';
-import { isSourceWeapon, SOURCE_WEAPON, TRAIT_ORDER, type CharacterSheet, type TraitName } from './data';
-import { automationSources, highestTrait, type ActiveEffect } from './engine';
+import { isSourceWeapon, isUnarmedWeapon, SOURCE_WEAPON, TRAIT_ORDER, UNARMED_TRAITS, UNARMED_WEAPON, type CharacterSheet, type TraitName,
+  type UnarmedTrait, type Weapon } from './data';
+import { automationSources, highestTrait, traitTotal, type ActiveEffect } from './engine';
+import { sharedText } from './text-catalog';
 
 type GeneratedWeaponStep = Extract<Step, { type: 'generatedWeapon' }>;
 
@@ -63,9 +65,27 @@ function v2Trait(c: CharacterSheet, spec: GeneratedWeaponSpec, previous?: TraitN
   return savedTrait(c, spec.automation, trait.state) ?? previous ?? highestTrait(c);
 }
 
+/** The trait of the default unarmed attack: the saved choice, else the higher of Strength and Finesse (Strength on a tie). */
+export function unarmedTrait(c: CharacterSheet): UnarmedTrait {
+  if (c.unarmedTrait && (UNARMED_TRAITS as readonly string[]).includes(c.unarmedTrait)) return c.unarmedTrait;
+  return traitTotal(c, 'Finesse') > traitTotal(c, 'Strength') ? 'Finesse' : 'Strength';
+}
+
 /**
- * Keeps the source-granted weapon in sync : while a source grants one and the character has no
- * other active weapon, it is the only active weapon; otherwise it is removed. A legacy stored +1 Evasion effect is removed.
+ * The default unarmed attack (a punch or a kick): a two-handed Melee weapon dealing d4 physical damage with Proficiency,
+ * using Strength or Finesse. Its name and feature are shared texts.
+ */
+function unarmedWeapon(c: CharacterSheet, instanceId: string | undefined): Weapon {
+  return { generated: UNARMED_WEAPON, name: sharedText('sheet.equip.unarmedName'), slot: 'Primary', range: 'Melee', damage: 'd4',
+    damageType: 'phys', hands: 2, tier: 1, trait: unarmedTrait(c),
+    feature: { name: sharedText('sheet.equip.unarmedFeature'), text: sharedText('sheet.equip.unarmedText') },
+    ...(instanceId ? { instanceId } : {}) };
+}
+
+/**
+ * Keeps the generated weapon in sync: while a source grants one and the character has no other active weapon, it is the
+ * only active weapon; without such a source the default unarmed attack takes its place; with a real active weapon neither
+ * is present. A legacy stored +1 Evasion effect is removed.
  */
 export function syncGeneratedWeapon(c: CharacterSheet): void {
   const spec = generatedWeaponSpec(c);
@@ -73,7 +93,7 @@ export function syncGeneratedWeapon(c: CharacterSheet): void {
   const real = c.activeWeapons.filter(w => !w.generated);
   c.effects = c.effects.filter(e => e.source !== V1_EFFECT_SOURCE);
   if (!spec || real.length) {
-    c.activeWeapons = real;
+    c.activeWeapons = real.length ? real : [unarmedWeapon(c, c.activeWeapons.find(isUnarmedWeapon)?.instanceId)];
     syncGeneratedWeaponEffect(c, undefined);
     return;
   }

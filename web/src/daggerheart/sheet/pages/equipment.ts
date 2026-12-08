@@ -6,7 +6,7 @@ import { el, setDisabledReason } from '../../../core/dom';
 import { choiceField } from '../../../core/choice';
 import { gameChoice } from '../../game-choice';
 import { noticeDialog } from '../../../dialogs';
-import { Armor, TRAIT_ORDER, Weapon, handsUsed, ignoresWeaponBurden, isSourceWeapon } from '../../data';
+import { Armor, TRAIT_ORDER, UNARMED_TRAITS, Weapon, handsUsed, ignoresWeaponBurden, isSourceWeapon, isUnarmedWeapon } from '../../data';
 import { activeWeapons, damageExpression, derivedStats, traitTotal } from '../../engine';
 import { rollSourceFor } from '../../roll-source';
 import { weaponAttackBlocker, weaponProfiles, weaponWithProfile } from '../../engine';
@@ -16,7 +16,7 @@ import { rich } from '../../rich';
 import { formatActionReport } from '../../action-summary';
 import { actorAutomationAvailable } from '../../copycat';
 import { setSourceState } from '../sheet-actions';
-import { generatedWeaponTraitChoice } from '../../generated-weapon';
+import { generatedWeaponTraitChoice, syncGeneratedWeapon } from '../../generated-weapon';
 import type { Automation } from '../../../automation/schema';
 import type { SheetCtx } from '../context';
 import { card } from '../widgets';
@@ -46,14 +46,23 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
   const reload = unloaded ? actionRow(ctx, `effect:${unloaded.id}`, (unloaded as { automation?: Automation }).automation, unloaded.name) : null;
   // A source-granted weapon's trait choice: the granting source's declared state.
   const choice = isSourceWeapon(w) ? generatedWeaponTraitChoice(c) : undefined;
-  const traitChoice = choice ? gameChoice({ label: `${w.name} trait`, options: TRAIT_ORDER.map(name => ({ id: name, label: name })), value: [w.trait],
+  const sourceTraitChoice = choice ? gameChoice({ label: `${w.name} trait`, options: TRAIT_ORDER.map(name => ({ id: name, label: name })), value: [w.trait],
     onChange: ([trait]) => {
-      traitChoice!.disabled = true;
+      sourceTraitChoice!.disabled = true;
       void setSourceState(c, ctx.v2, choice.automation, choice.state, trait).then(async message => {
         if (message) await noticeDialog(message, `${w.name} trait`);
         ctx.render();
       }, async (error: Error) => { await noticeDialog(error.message, `${w.name} trait`); ctx.render(); });
     } }) : undefined;
+  // The default unarmed attack's trait: Strength or Finesse, saved on the sheet.
+  const unarmedChoice = !sourceTraitChoice && isUnarmedWeapon(w) ? gameChoice({ label: `${w.name} trait`,
+    options: UNARMED_TRAITS.map(name => ({ id: name, label: name })), value: [w.trait],
+    onChange: ([trait]) => {
+      c.unarmedTrait = UNARMED_TRAITS.find(name => name === trait);
+      syncGeneratedWeapon(c);
+      ctx.render();
+    } }) : undefined;
+  const traitChoice = sourceTraitChoice ?? unarmedChoice;
   if (traitChoice) traitChoice.disabled = opts.readOnly?.() === true;
   // The weapon's rolls (equipped card and Quick Access): one roll row per attack mode (the weapon itself, then each alternate profile), each with a joined
   // Attack | Damage pair; a blocking state strip (Unloaded) above the rows; the feature, its actions and attachments below.

@@ -223,6 +223,8 @@ export interface CharacterSheet {
   companion?: RangerCompanion;
   knownStances?: string[];
   brawlerTrait?: TraitName;
+  /** The trait of the default unarmed attack (Strength or Finesse); unset uses the higher of the two. */
+  unarmedTrait?: UnarmedTrait;
   /** Authoritative marker supplied by the actor's host, not a player toggle. */
   testingCharacter?: boolean;
   vitalityBenefits?: Array<'hp' | 'stress' | 'thresholds'>;
@@ -337,6 +339,21 @@ export const TRAIT_ORDER: TraitName[] = ['Agility', 'Strength', 'Finesse', 'Inst
  * unchanged.
  */
 export const SOURCE_WEAPON = 'brawler';
+
+/**
+ * `Weapon.generated` of the default unarmed attack every character has while no weapon is active and no source grants
+ * one (a source-granted weapon such as Brawler's Strike replaces it).
+ */
+export const UNARMED_WEAPON = 'unarmed';
+
+/** The traits the default unarmed attack may use. */
+export const UNARMED_TRAITS = ['Strength', 'Finesse'] as const;
+export type UnarmedTrait = typeof UNARMED_TRAITS[number];
+
+/** Whether a weapon row is the default unarmed attack. */
+export function isUnarmedWeapon(w: Pick<Weapon, 'generated'>): boolean {
+  return w.generated === UNARMED_WEAPON;
+}
 
 /** Whether a weapon row is a source-granted weapon. */
 export function isSourceWeapon(w: Pick<Weapon, 'generated'>): boolean {

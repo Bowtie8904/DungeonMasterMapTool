@@ -147,7 +147,8 @@ it('equips and unequips an item-linked weapon from Loot, making room under norma
   expect(test.c.carriedWeapons.map(w => w.name)).toEqual(['Test Two-Handed Blade']);
   expect(test.c.inventory[0].qty).toBe(1);
   button('sheet.equip.unequip').click();
-  expect(test.c.activeWeapons).toHaveLength(0);
+  // Without an active weapon only the default unarmed attack remains.
+  expect(test.c.activeWeapons.map(w => w.generated)).toEqual(['unarmed']);
   expect(test.c.carriedWeapons.map(w => w.name)).toEqual(['Test Two-Handed Blade', linked.name]);
   expect(button('sheet.equip.equip').disabled).toBe(false);
 });

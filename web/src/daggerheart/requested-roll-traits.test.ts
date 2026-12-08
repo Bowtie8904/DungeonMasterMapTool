@@ -52,11 +52,16 @@ describe('requested rolls with the Beastform trait', () => {
     expect(ui.rolls[0].source!.split(',')).toEqual(expect.arrayContaining(['attack', 'trait:Finesse']));
   });
 
-  it('is unavailable without a weapon', async () => {
-    installFakeDom();
-    const ui = render(hero([strike]));
+  it('uses the unarmed attack trait without another weapon', async () => {
+    const { body } = installFakeDom();
+    const ui = render(hero([strike], c => { c.unarmedTrait = 'Finesse'; }));
     await settle();
-    expect([button(ui.root).disabled, button(ui.root).title]).toEqual([true, sharedText('v2sheet.error.noBeastformWeapon')]);
+    expect(button(ui.root).disabled).toBe(false);
+    void button(ui.root).click();
+    await settle();
+    await body.querySelector('dialog.dh-roll-dialog')!.buttons(sharedText('rollDialog.go'))[0].click();
+    await settle();
+    expect(ui.rolls[0].source!.split(',')).toEqual(expect.arrayContaining(['attack', 'trait:Finesse']));
   });
 });
 

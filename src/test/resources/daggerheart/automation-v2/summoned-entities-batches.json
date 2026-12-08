@@ -383,7 +383,24 @@
         }
       ],
       "heritage": [],
-      "activeWeapons": [],
+      "activeWeapons": [
+        {
+          "generated": "unarmed",
+          "name": "sheet.equip.unarmedName",
+          "slot": "Primary",
+          "range": "Melee",
+          "damage": "d4",
+          "damageType": "phys",
+          "hands": 2,
+          "tier": 1,
+          "trait": "Strength",
+          "feature": {
+            "name": "sheet.equip.unarmedFeature",
+            "text": "sheet.equip.unarmedText"
+          },
+          "instanceId": "weapon-7"
+        }
+      ],
       "carriedWeapons": [],
       "carriedArmor": [],
       "gold": 0,
@@ -415,7 +432,7 @@
         "test-summon-circle-3": 0,
         "test-summon-circle-4": 0
       },
-      "nextInstanceId": 7
+      "nextInstanceId": 8
     },
     "request": {
       "version": 1,
@@ -901,7 +918,24 @@
         }
       ],
       "heritage": [],
-      "activeWeapons": [],
+      "activeWeapons": [
+        {
+          "generated": "unarmed",
+          "name": "sheet.equip.unarmedName",
+          "slot": "Primary",
+          "range": "Melee",
+          "damage": "d4",
+          "damageType": "phys",
+          "hands": 2,
+          "tier": 1,
+          "trait": "Strength",
+          "feature": {
+            "name": "sheet.equip.unarmedFeature",
+            "text": "sheet.equip.unarmedText"
+          },
+          "instanceId": "weapon-7"
+        }
+      ],
       "carriedWeapons": [],
       "carriedArmor": [],
       "gold": 0,
@@ -933,7 +967,7 @@
         "test-summon-circle-3": 0,
         "test-summon-circle-4": 0
       },
-      "nextInstanceId": 7
+      "nextInstanceId": 8
     },
     "request": {
       "version": 1,
@@ -1408,7 +1442,24 @@
         }
       ],
       "heritage": [],
-      "activeWeapons": [],
+      "activeWeapons": [
+        {
+          "generated": "unarmed",
+          "name": "sheet.equip.unarmedName",
+          "slot": "Primary",
+          "range": "Melee",
+          "damage": "d4",
+          "damageType": "phys",
+          "hands": 2,
+          "tier": 1,
+          "trait": "Strength",
+          "feature": {
+            "name": "sheet.equip.unarmedFeature",
+            "text": "sheet.equip.unarmedText"
+          },
+          "instanceId": "weapon-7"
+        }
+      ],
       "carriedWeapons": [],
       "carriedArmor": [],
       "gold": 0,
@@ -1440,7 +1491,7 @@
         "test-summon-circle-3": 0,
         "test-summon-circle-4": 0
       },
-      "nextInstanceId": 7
+      "nextInstanceId": 8
     },
     "request": {
       "version": 1,
