@@ -141,7 +141,8 @@ the dice of different players knock into each other.
   pattern colour, strength and variation ("New pattern"), the number font (Sans, Serif, Medieval or Road Rage) and
   Randomise. The editor warns when the numbers are hard to read on the die. Textures are a solid 3D pattern in die space
   (`web/src/dice3d/view/texture.ts`), so they run across face edges without seams. Medieval (Pirata One) and Road Rage
-  are bundled in `web/public/fonts` under the SIL Open Font License. Everyone sees a player's dice in that player's
+  are bundled in `web/public/fonts` (Pirata One under the SIL Open Font License; Road Rage by Youssef Habchi is free
+  for personal use only, see `RoadRage-README.txt`). Everyone sees a player's dice in that player's
   design; the DM's desktop app draws textured dice in their body colour, with the design's number font (`DiceFonts`
   loads the bundled fonts from the web client on the classpath).
 - **Dice sounds:** every die hitting the table, a wall or another die makes a short sound, generated in the browser: duller

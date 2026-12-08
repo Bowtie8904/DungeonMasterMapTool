@@ -23,7 +23,7 @@ final class DiceFonts {
     static final Map<String, Look> LOOKS = Map.of(
             "serif", new Look("Times New Roman", FontWeight.BOLD, 1.05, null),
             "medieval", new Look("Pirata One", FontWeight.NORMAL, 1.12, "/web/fonts/PirataOne-Regular.ttf"),
-            "roadrage", new Look("Road Rage", FontWeight.NORMAL, 1.18, "/web/fonts/RoadRage-Regular.ttf"));
+            "roadrage", new Look("Road Rage", FontWeight.NORMAL, 0.78, "/web/fonts/RoadRage.otf"));
 
     /** The family each bundled file was registered under, or null when it could not be loaded. */
     private static final Map<String, String> LOADED = new HashMap<>();

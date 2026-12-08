@@ -20,7 +20,7 @@ class DiceFontsTest {
         assertFalse(DiceFonts.known(null));
         assertSame(DiceFonts.DEFAULT, DiceFonts.look(null));
         assertSame(DiceFonts.DEFAULT, DiceFonts.look("comic"));
-        assertEquals(1.18, DiceFonts.look("roadrage").scale());
+        assertEquals(0.78, DiceFonts.look("roadrage").scale());
     }
 
     @Test

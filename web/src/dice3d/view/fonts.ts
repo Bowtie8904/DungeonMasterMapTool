@@ -1,6 +1,7 @@
 /**
  * The number fonts of the dice. Sans (the default) and Serif are system fonts; Medieval (Pirata One) and Road Rage are
- * bundled under `/fonts` (SIL Open Font License, see the licence files next to them) and loaded the first time a die uses
+ * bundled under `/fonts` (Pirata One: SIL Open Font License; Road Rage by Youssef Habchi: free for personal use only; see
+ * the licence files next to them) and loaded the first time a die uses
  * them. A face painted before its font arrived is painted again once it has (see `DiceKit`).
  */
 import type { DieFont } from '../types';
@@ -11,7 +12,7 @@ const LOOKS: Record<DieFont | 'sans', FontLook> = {
   sans: { family: '"Segoe UI", system-ui, sans-serif', weight: 800, scale: 1 },
   serif: { family: '"Times New Roman", Times, "Liberation Serif", serif', weight: 700, scale: 1.05 },
   medieval: { family: '"DMMT Pirata One", serif', weight: 400, scale: 1.12, file: '/fonts/PirataOne-Regular.ttf' },
-  roadrage: { family: '"DMMT Road Rage", sans-serif', weight: 400, scale: 1.18, file: '/fonts/RoadRage-Regular.ttf' },
+  roadrage: { family: '"DMMT Road Rage", sans-serif', weight: 400, scale: 0.78, file: '/fonts/RoadRage.otf' },
 };
 
 /** The fonts in the editor's order: the stored value (`undefined` = sans) and the name shown. */
