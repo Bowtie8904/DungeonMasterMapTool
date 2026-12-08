@@ -96,7 +96,29 @@ describe('plain-words summary', () => {
         { type: 'removeEffect', key: 'storm-ward' }] },
     ], presentation: { stateFields: [{ state: 'element', label: 'Element' }] } };
     expect(summaryLines(automation.rules[1], { names: summaryNames(automation) })).toEqual(['When you use it:',
-      '  1. Use it once (1 use per long rest).', '  2. Spend 1 “Favor”.', '  3. Set “Element” to ice.', '  4. Remove an effect.']);
+      '  1. Use it once (1 use per long rest).', '  2. Spend 1 “Favor”.', '  3. Set “Element” to ice.', '  4. Remove an effect.',
+      '  Chat report: posts (no title yet) to the chat, listing what it did.']);
+  });
+
+  it('closes with whether and what the behaviour posts to the chat', () => {
+    const action = { id: 'a', trigger: { type: 'action' }, texts: { reportTitle: 'Blood Puppet' },
+      steps: [{ type: 'requestRoll', roll: { kind: 'spellcast' } }] };
+    const last = (rule: unknown) => summaryLines(rule).at(-1);
+    expect(last(action)).toBe('  Chat report: posts “Blood Puppet” to the chat, listing what it did. '
+      + 'The roll it asks for gets its own roll card and is shown on the report again.');
+    expect(last({ ...action, presentation: { noReport: true } })).toBe('  Chat report: none, nothing is posted to the chat when it is used.');
+    expect(last({ ...action, presentation: { explicitReport: true } })).toBe('  Chat report: posts “Blood Puppet” to the chat, '
+      + 'with only what it spends and its “Tell the table” lines (nothing is posted when there is nothing to say).');
+    expect(last({ ...action, texts: { reportTitle: 'Blood Puppet', report: ['It hurts.'] }, steps: [{ type: 'roll', dice: { count: 1, sides: 6 } }] }))
+      .toBe('  Chat report: posts “Blood Puppet” to the chat, with its own report lines. The dice it rolls are shown on the report.');
+    expect(last({ id: 'w', trigger: { type: 'watch', condition: { expr: 'actor.hp == 0' } }, texts: { reportTitle: 'Down' }, steps: [] }))
+      .toBe('  Chat report: posts “Down” to the chat, listing what it did.');
+    expect(ruleSentence({ ...action, presentation: { noReport: true } })).toMatch(/Chat report: none/);
+    // Kinds without a report of their own say nothing about one: an always-on bonus, a roll option, a roll reward, a rest choice.
+    for (const rule of [{ trigger: { type: 'passive' }, steps: [] }, { trigger: { type: 'roll', phase: 'before', on: 'attack' }, steps: [] },
+      { trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'automatic' }, steps: [{ type: 'rollReward', hope: 1 }] },
+      { trigger: { type: 'action', timing: 'rest' }, steps: [] }])
+      expect(summarizeRule(rule).report).toBeUndefined();
   });
 
   it('reads amounts with their nouns in the right number, and names the character who changes first', () => {

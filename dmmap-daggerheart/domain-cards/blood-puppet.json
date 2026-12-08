@@ -22,6 +22,9 @@
      "chatButton": "Blood Puppet: control Spellcast roll",
      "roll": "Blood Puppet: control Spellcast roll",
      "reportTitle": "Blood Puppet: control Spellcast roll"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {
@@ -43,6 +46,9 @@
      "chatButton": "Blood Puppet: puppet attack Spellcast roll",
      "roll": "Blood Puppet: puppet attack Spellcast roll",
      "reportTitle": "Blood Puppet: puppet attack Spellcast roll"
+    },
+    "presentation": {
+     "noReport": true
     }
    },
    {
@@ -71,7 +77,7 @@
      },
      {
       "type": "report",
-      "text": "Move or attack with the controlled creature; resolve its movement manually.",
+      "text": "Move or attack with the controlled creature.",
       "values": {
        "amount": {
         "expr": "max(0, results.reportAmount)"

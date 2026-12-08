@@ -6,7 +6,8 @@
 
 import { isObject } from '../core/util/json';
 import { AUDIENCE_SUBJECT, EVENTS, NOUNS, PERIOD_SHORT, ROLL_ON_OPTIONS, SETTING_PHRASES, SHAPES, STEPS, SUMMARY_TIDY, TRACK_ONE, TRACK_OPTIONS,
-  VALUE_WORDS, WHEN_PHRASES } from './descriptors';
+  VALUE_WORDS, WHEN_PHRASES, REPORT_PHRASES } from './descriptors';
+import { ownReportLines, reportedDice, reportMode } from './chat-report';
 import { describeFormula, parseCharacter, parseCharacterList } from './expressions';
 import { CHARACTER_WORDS } from './expression-words';
 import type { FieldDescriptor, IdRef, StepDescriptor, SummaryVariant } from './types';
@@ -25,6 +26,8 @@ export interface RuleSummary {
   /** "only if …", when the rule has a condition. */
   condition?: string;
   steps: SummaryLine[];
+  /** "Chat report: …", whether and what the behaviour posts to the chat; absent when its kind posts no report of its own. */
+  report?: string;
 }
 
 /**
@@ -515,7 +518,23 @@ export function summarizeRule(rule: unknown, options: SummaryOptions = {}): Rule
   const summary: RuleSummary = { when, ...choice && { choice }, steps: summarizeSteps(value.steps, options) };
   if (value.condition !== undefined)
     summary.condition = fill(WHEN_PHRASES.onlyIf, { condition: words.value(value.condition, SHAPES.rule.fields.condition) ?? VALUE_WORDS.custom });
+  const report = reportWords(value);
+  if (report) summary.report = report;
   return summary;
+}
+
+/** The "Chat report: …" sentence of a behaviour (`RuleSummary.report`). */
+function reportWords(rule: Record<string, unknown>): string | undefined {
+  const mode = reportMode(rule);
+  if (mode === 'none') return undefined;
+  if (mode === 'off') return REPORT_PHRASES.off;
+  const texts = isObject(rule.texts) ? rule.texts : {};
+  const title = typeof texts.reportTitle === 'string' && texts.reportTitle.trim() ? texts.reportTitle.trim() : undefined;
+  const lines = mode === 'explicit' ? REPORT_PHRASES.explicitLines : ownReportLines(rule).length ? REPORT_PHRASES.ownLines : REPORT_PHRASES.autoLines;
+  const posts = fill(REPORT_PHRASES.posts, { title: title ?? '', lines }).replace('“”', REPORT_PHRASES.noTitle);
+  if (mode === 'explicit') return posts;
+  const dice = reportedDice(rule);
+  return dice ? `${posts} ${REPORT_PHRASES[dice]}` : posts;
 }
 
 function heading(summary: RuleSummary): string {
@@ -524,12 +543,13 @@ function heading(summary: RuleSummary): string {
 
 function ruleLine(rule: unknown, options: SummaryOptions): SummaryLine {
   const summary = summarizeRule(rule, options);
-  return { text: heading(summary), children: summary.steps.length ? summary.steps : [{ text: WHEN_PHRASES.stepsNone }] };
+  const children = summary.steps.length ? summary.steps : [{ text: WHEN_PHRASES.stepsNone }];
+  return { text: heading(summary), children: summary.report ? [...children, { text: summary.report }] : children };
 }
 
 /**
- * A behaviour as text lines: the "When" heading, then its steps numbered, nested steps indented under them:
- * "Before you make an attack roll, you may choose to:", "  1. Spend 1 Hope.", "  2. Add 1d6 to the roll.".
+ * A behaviour as text lines: the "When" heading, then its steps numbered, nested steps indented under them, and last whether
+ * it posts a chat report: "When you use it:", "  1. Spend 1 Hope.", "  Chat report: posts “Used” to the chat, listing what it did.".
  */
 export function summaryLines(rule: unknown, options: SummaryOptions = {}): string[] {
   const summary = summarizeRule(rule, options);
@@ -540,14 +560,15 @@ export function summaryLines(rule: unknown, options: SummaryOptions = {}): strin
   });
   if (summary.steps.length) add(summary.steps, 1);
   else lines.push(`  ${WHEN_PHRASES.stepsNone}`);
+  if (summary.report) lines.push(`  ${summary.report}`);
   return lines;
 }
 
-/** A behaviour as one sentence-like paragraph ("When …: Step. Step."); nested steps are left out. */
+/** A behaviour as one sentence-like paragraph ("When …: Step. Step. Chat report: …"); nested steps are left out. */
 export function ruleSentence(rule: unknown, options: SummaryOptions = {}): string {
   const summary = summarizeRule(rule, options);
   const steps = summary.steps.map(step => step.text).join(' ');
-  return `${heading(summary)} ${steps || WHEN_PHRASES.stepsNone}`;
+  return `${heading(summary)} ${steps || WHEN_PHRASES.stepsNone}${summary.report ? ` ${summary.report}` : ''}`;
 }
 
 const text = (value: unknown) => typeof value === 'string' && value.trim() ? value : undefined;

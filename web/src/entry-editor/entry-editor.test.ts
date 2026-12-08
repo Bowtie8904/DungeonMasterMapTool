@@ -264,6 +264,36 @@ describe('entry editor screens', () => {
     expect(editor.current!.dirty()).toBe(false);
   });
 
+  it('shows, hides and words the chat report in its own section', async () => {
+    const { editor, root } = await opened();
+    await root.buttons().find(button => button.dataset.tab === 'automation')!.click(); await openBehaviours(root);
+    const section = () => root.querySelector('.ee-chat-report')!;
+    expect(section().text()).toContain('CHAT REPORT');
+    expect(byFocus(root, '/automation/rules/0/texts/reportTitle')).toBeTruthy();
+    const pick = () => byFocus(root, '/automation/rules/0#report');
+    expect(pick().value).toBe('auto');
+    expect(root.text()).toContain('Chat report: posts “Test Card” to the chat, listing what it did.');
+    pick().value = 'off';
+    await pick().dispatch('change');
+    expect(editor.current!.get('/automation/rules/0/presentation')).toEqual({ noReport: true });
+    expect(root.text()).toContain('Chat report: none');
+    expect(root.all().some(node => node.dataset.focus === '/automation/rules/0/texts/reportTitle')).toBe(false);
+    pick().value = 'explicit';
+    await pick().dispatch('change');
+    expect(editor.current!.get('/automation/rules/0/presentation')).toEqual({ explicitReport: true });
+    pick().value = 'auto';
+    await pick().dispatch('change');
+    expect(editor.current!.get('/automation/rules/0/presentation')).toBeUndefined();
+    expect(editor.current!.entry).toEqual(entry());
+    // Switched on without a title, it gets the usual one.
+    editor.current!.set('/automation/rules/0/presentation', { noReport: true }, true);
+    editor.current!.set('/automation/rules/0/texts/reportTitle', undefined, true);
+    pick().value = 'auto';
+    await pick().dispatch('change');
+    expect(editor.current!.get('/automation/rules/0/texts/reportTitle')).toEqual(expect.any(String));
+    expect(editor.currentChecks.filter(check => check.severity === 'error')).toEqual([]);
+  });
+
   it('adds a behaviour and a step through the picker', async () => {
     const { editor, root } = await opened();
     await root.buttons().find(button => button.dataset.tab === 'automation')!.click(); await openBehaviours(root);

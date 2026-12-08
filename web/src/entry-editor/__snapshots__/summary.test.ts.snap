@@ -25,7 +25,8 @@ exports[`plain-words summary > summarizes consumables/test-buff-draught 1`] = `
       - Before you make a Strength roll, you may choose to:
         - Add 1 to the roll.
         - Remove the effect “Test Buff”.
-  2. Use up 1 of this item."
+  2. Use up 1 of this item.
+  Chat report: posts “{source} - Drink” to the chat, listing what it did."
 `;
 
 exports[`plain-words summary > summarizes domain-cards/test-pool-card 1`] = `
@@ -34,7 +35,8 @@ exports[`plain-words summary > summarizes domain-cards/test-pool-card 1`] = `
 
 When you use it:
   1. Spend 1 “Test Tokens”.
-  2. Clear 1 Stress."
+  2. Clear 1 Stress.
+  Chat report: posts “{source} - Test Pool Spend” to the chat, listing what it did."
 `;
 
 exports[`plain-words summary > summarizes domain-cards/test-step-zoo-card 1`] = `
@@ -45,21 +47,27 @@ exports[`plain-words summary > summarizes domain-cards/test-step-zoo-card 1`] = 
 
 When you use it:
   1. Switch to the mode “Mode”.
+  Chat report: posts “Test Step Zoo Card” to the chat, listing what it did.
 
 When you use it:
   1. Spend 1 Hope.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Gain 1 Hope.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Use it once (1 use per long rest).
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. The GM gains 1 Fear.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Set the saved value to 0.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 Always:
   1. Grant +1 Evasion while the character has this.
@@ -75,6 +83,7 @@ Before you make any roll, you may choose to:
 
 After you make any roll, you may choose to:
   1. The roll counts as rolled with Hope.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 Before you make any roll, you may choose to:
   1. Roll with Agility instead.
@@ -91,71 +100,93 @@ Before you make any roll, you may choose to:
 When you use it:
   1. Roll 1d6.
   2. Reroll the dice of the result of “Roll dice (keep the roll)” where always.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did. The dice it rolls are shown on the report.
 
 After you make any roll, you may choose to:
   1. Remove 1 die ("Choose a die to remove") and post the roll again.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Ask for a roll with Agility.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did. The roll it asks for gets its own roll card and is shown on the report again.
 
 When you use it:
   1. Roll 1d6 in the chat ("Roll").
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Ask for a damage roll of 1d8 (physical).
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Roll 1d6 ("Roll").
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did. The dice it rolls are shown on the report.
 
 When you use it:
   1. Roll 1d6.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did. The dice it rolls are shown on the report.
 
 When you use it:
   1. Roll 1d8 damage.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did. The dice it rolls are shown on the report.
 
 When you use it:
   1. Roll 1d6 on a table:
     - On 1–6:
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did. The dice it rolls are shown on the report.
 
 When you use it:
   1. Roll 1d6.
   2. Ask the player to pick 1 die from the result of “Roll dice (keep the roll)” ("Choose dice").
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did. The dice it rolls are shown on the report.
 
 When you use it:
   1. Give the effect “Test Zoo Glow” (until the scene ends).
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Remove the effect “Test Zoo Glow”.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Switch to the mode “Mode”.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. End the current mode.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Tell the table: ""
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Start the countdown "Countdown" at 3.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Ask the player to pick 1 of “A” or “B” ("Choose one").
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Ask the player for a number from 1 to 1 ("How many?").
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Ask the player to pick 1 character from the connected party ("Choose allies").
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Ask the player to pick 1 creature ("Choose").
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Borrow a card up to level 1 ("Choose a card").
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Only continue if always (otherwise: "This is not possible right now.").
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 Always:
   1. If always:
@@ -232,12 +263,15 @@ Always:
 
 When you use it:
   1. Uses come back as after a short rest.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Restore one use ("Choose a feature").
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When a rest report is posted, you may choose to:
   1. Reroll a rest die and keep the higher result.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 Always:
   1. Death move: Hope bonus.
@@ -250,6 +284,7 @@ Always:
 
 When you use it:
   1. Transform (Transform).
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 Always:
   1. A companion (Evasion 10, 3 Stress slots).
@@ -259,9 +294,11 @@ Always:
 
 When you use it:
   1. Summon 1 creature.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Help an ally with a d6.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 Always:
   1. Help with a d8.
@@ -283,9 +320,11 @@ Always:
 
 When you use it:
   1. Move a card to the vault.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it:
   1. Change ancestry to Human, keeping Feature.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did.
 
 When you use it as a downtime move:
   1. Rest: on a long rest, does not take a move.
@@ -301,11 +340,13 @@ When a rest has ended, you may choose to:
 
 When you use it:
   1. Death move: opens Avoid Death.
+  Chat report: posts “Test Step Zoo Card” to the chat, listing what it did.
 
 When you use it:
   1. Create the creature “Creature”.
   2. Add to the stats of the result of “Create a creature”: hp 1.
   3. Remove the result of “Create a creature”.
+  Chat report: posts “Test Step Zoo Card” to the chat, listing what it did.
 
 After you make an action roll:
   1. The roll's reward gives 1 more Hope."
@@ -313,7 +354,8 @@ After you make an action roll:
 
 exports[`plain-words summary > summarizes items/test-step-zoo-item 1`] = `
 "When you use it:
-  1. Use up 1 of this item."
+  1. Use up 1 of this item.
+  Chat report: posts “Test Step Zoo” to the chat, listing what it did."
 `;
 
 exports[`plain-words summary > summarizes weapons/test-linked-lantern 1`] = `

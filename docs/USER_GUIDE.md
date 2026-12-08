@@ -597,8 +597,21 @@ for the copy if it needs one. Consumables cannot be linked.
 
 Each behaviour can be moved up or down, duplicated or deleted, and **+ Add a behaviour** offers the kinds above with an
 example each. **In plain words** at the bottom of a behaviour is written automatically from its steps, so you can check that
-it says what the card says. An entry with features or spells (a class, for example) has a **Behaviours of** picker for the
+it says what the card says. It ends with a **Chat report:** line saying whether the behaviour posts a card to the chat, under
+which title and with what on it. An entry with features or spells (a class, for example) has a **Behaviours of** picker for the
 entry itself and for each feature or spell.
+
+**Chat report.** Below **DO**, every behaviour that can post a card to the chat has a **CHAT REPORT** section:
+
+- **Post a chat report when it is used?** offers **Yes, listing what it did**, **Yes, only what it spends and its "Tell the
+  table" lines** (nothing is posted when there is nothing to say), or **No chat report**. Buttons after a roll, claims and
+  things that happen at a rest always post one; the section says so.
+- **Report title** is the card's heading. Switching a report back on fills in the usual title when there is none.
+- **Report lines** replace the automatic list of what it did; leave them empty to keep that list, or write `{effects}` on a line
+  to put it back among your own lines. The cost line always comes first.
+- **Follow-up action** and **Claims on the report** add another action or claims for other characters to the report.
+- When the behaviour asks for a roll, the section notes that the roll gets its own roll card and also shows on the report. Pick
+  **No chat report** when you only want the roll card. Use **Test it** to see the cards.
 
 **Numbers.** Wherever a step needs a number you choose **A fixed number**, **Based on...** (a trait, Proficiency, your level
 or tier, an earlier step's result, marked Hit Points and similar, with an optional "times" and "plus"), or **Expert formula**

@@ -334,6 +334,7 @@ describe('screens', () => {
       '  3. For each picked character:',
       '    - That character gains 3 Hope.',
       '  4. Gain 3 Hope.',
+      '  Chat report: posts “Test Bond Card” to the chat, listing what it did.',
     ]);
     // Nothing was saved.
     expect(calls.filter(call => call.method !== 'GET')).toEqual([]);

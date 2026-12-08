@@ -86,6 +86,9 @@
        "button": "Spellcast roll",
        "reportTitle": "Necromancy - Hunger of the Grave - Spellcast roll",
        "roll": "Spellcast roll"
+      },
+      "presentation": {
+       "noReport": true
       }
      },
      {

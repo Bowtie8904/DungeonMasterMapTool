@@ -15,7 +15,8 @@ The editor is generated from a description of the format written for people, not
 ## Principles
 
 1. **Behaviours read as sentences.** Each automation rule is a card: *When* (trigger as a sentence with dropdowns),
-   *Only if* (conditions as plain-language rows), *Do* (numbered steps), *What players see* (button and chat texts).
+   *Only if* (conditions as plain-language rows), *Do* (numbered steps), *Chat report* (whether and what it posts to the
+   chat, always visible; the plain-words summary ends with a "Chat report:" line), *What players see* (button and chat texts).
 2. **Steps are verbs in plain words**, such as "Spend", "Add to the roll" and "Ask the player to pick". Their fields are
    dropdowns, steppers, dice pickers and resource pickers.
 3. **Every number has four sources:** a fixed number, "based on…" (a trait, Proficiency, level, an earlier step's

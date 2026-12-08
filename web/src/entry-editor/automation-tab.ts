@@ -16,7 +16,8 @@ import {
   addRule, addStep, automationSources, childPointer, duplicateRule, knownStep, nestedTextNames, renameRule, ruleOfStep, splitPointer,
   stepType, textsNaming, type AutomationSource, type EntryModel, type OpenSet,
 } from './model';
-import { requiredTextFields, type RequiredTextField } from './player-texts';
+import { requiredTextFields, prefillRequiredTexts, type RequiredTextField } from './player-texts';
+import { presentationFor, REPORT_CHOICES, reportChoosable, reportedDice, reportMode, reports, type ReportChoice } from './chat-report';
 import { addPreset, PRESETS, presetFits } from './presets';
 import { openStepPicker } from './step-picker';
 import { summarizeSteps, summaryLines, summaryNames, type SummaryNames } from './summary';
@@ -160,36 +161,51 @@ function placeholderHelp(text: string): string {
   return words(EDITOR_WORDS.textsHelp, { placeholders: list.map(name => `{${name}} ${PLACEHOLDER_WORDS[name] ?? PLACEHOLDER_OTHER}`).join(', ') });
 }
 
+/** The required texts of a behaviour and of its steps, with their prefills; none when the rule cannot be read. */
+function requiredOf(env: AutomationEnv, automationPointer: string, rule: unknown): RequiredTextField[] {
+  try {
+    return requiredTextFields(rule as Rule, nestedTextNames(env.model, automationPointer));
+  } catch {
+    return [];
+  }
+}
+
+/** One required text: its field marked required, its help with the placeholders it uses, and the suggestion while it is empty. */
+function requiredTextLine(env: AutomationEnv, ctx: FieldContext, rulePointer: string, field: RequiredTextField): HTMLElement {
+  const model = env.model;
+  const pointer = rulePointer + field.pointer;
+  const current = model.get(pointer);
+  const stepName = field.step && knownStep(field.step) ? `${STEPS[field.step].name}: ` : '';
+  const label = `${stepName}${field.name}`;
+  const control = textControl(ctx, pointer, label, false);
+  const help = el('small', { class: 'ee-help' }, `${field.help} ${placeholderHelp(typeof current === 'string' ? current : field.value)}`);
+  const line = el('div', { class: 'ee-field ee-required' },
+    el('span', { class: 'ee-field-name' }, label, el('span', { class: 'ee-required-mark' }, ` (${EDITOR_WORDS.required})`)), control, help);
+  if ((typeof current !== 'string' || !current.trim()) && field.value.trim())
+    line.append(button(words(EDITOR_WORDS.suggestion, { text: field.value }), () => model.set(pointer, field.value, true), { class: 'link' }));
+  return line;
+}
+
+/** The report texts of the behaviour's own report, which the Chat report section shows instead of "What players see". */
+const REPORT_TEXTS = new Set(['/texts/reportTitle', '/texts/report']);
+
 /** "What players see": the behaviour's required texts (and its steps'), marked required, then its other texts. */
 function textsSection(env: AutomationEnv, ctx: FieldContext, automationPointer: string, rulePointer: string): HTMLElement {
   const model = env.model;
   const rule = model.get(rulePointer);
   const box = el('section', { class: 'ee-texts' }, el('h4', {}, EDITOR_WORDS.whatPlayersSee));
-  let required: RequiredTextField[] = [];
-  try {
-    required = requiredTextFields(rule as Rule, nestedTextNames(model, automationPointer));
-  } catch {
-    required = [];
-  }
+  // The behaviour's report title and lines live in its Chat report section (when it has one).
+  const inReport = (relative: string, step?: string) => !step && REPORT_TEXTS.has(relative) && reportMode(rule) !== 'none';
   const shown = new Set<string>();
-  for (const field of required) {
-    const pointer = rulePointer + field.pointer;
-    shown.add(pointer);
-    const current = model.get(pointer);
-    const stepName = field.step && knownStep(field.step) ? `${STEPS[field.step].name}: ` : '';
-    const label = `${stepName}${field.name}`;
-    const control = textControl(ctx, pointer, label, false);
-    const help = el('small', { class: 'ee-help' }, `${field.help} ${placeholderHelp(typeof current === 'string' ? current : field.value)}`);
-    const line = el('div', { class: 'ee-field ee-required' },
-      el('span', { class: 'ee-field-name' }, label, el('span', { class: 'ee-required-mark' }, ` (${EDITOR_WORDS.required})`)), control, help);
-    if ((typeof current !== 'string' || !current.trim()) && field.value.trim())
-      line.append(button(words(EDITOR_WORDS.suggestion, { text: field.value }), () => model.set(pointer, field.value, true), { class: 'link' }));
-    box.append(line);
+  for (const field of requiredOf(env, automationPointer, rule)) {
+    shown.add(rulePointer + field.pointer);
+    if (inReport(field.pointer, field.step)) continue;
+    box.append(requiredTextLine(env, ctx, rulePointer, field));
   }
   const others: HTMLElement[] = [];
   for (const [key, field] of Object.entries(SHAPES.texts.fields)) {
     const pointer = `${rulePointer}/texts/${key}`;
-    if (shown.has(pointer)) continue;
+    if (shown.has(pointer) || inReport(`/texts/${key}`)) continue;
     if (field.kind === 'list') {
       others.push(...fieldRows(ctx, `${rulePointer}/texts`, { [key]: field }, isObject(isObject(rule) ? rule.texts : undefined) ? (rule as { texts: Record<string, unknown> }).texts : {}));
       continue;
@@ -202,6 +218,76 @@ function textsSection(env: AutomationEnv, ctx: FieldContext, automationPointer: 
 
 const RULE_MORE: FieldTable = Object.fromEntries(Object.entries(SHAPES.rule.fields)
   .filter(([key]) => !['trigger', 'condition', 'label', 'texts', 'steps'].includes(key)));
+
+/** The settings of the chat report (its follow-up action and claims), shown in the Chat report section, not hidden as advanced. */
+const REPORT_EXTRAS = ['followUp', 'invite'] as const;
+
+/**
+ * "Chat report": whether the behaviour posts a card to the chat when used, its title and lines, and what the card offers
+ * (a follow-up action, claims). Absent for kinds that post no report of their own (`reportMode` "none").
+ */
+function chatReportSection(env: AutomationEnv, ctx: FieldContext, automationPointer: string, rulePointer: string): HTMLElement | undefined {
+  const model = env.model;
+  const rule = model.get(rulePointer);
+  const mode = reportMode(rule);
+  if (mode === 'none' || !isObject(rule)) return undefined;
+  const box = el('section', { class: 'ee-rule-part ee-chat-report' }, el('h4', {}, EDITOR_WORDS.chatReport));
+  box.dataset.pointer = `${rulePointer}#report`;
+  const label = ruleLabel(rule, Number(splitPointer(rulePointer).at(-1)));
+  if (mode === 'always') box.append(el('p', { class: 'ee-help' }, EDITOR_WORDS.chatReportAlways));
+  else {
+    const choices: Record<ReportChoice, string> = { auto: EDITOR_WORDS.chatReportAuto, explicit: EDITOR_WORDS.chatReportExplicit, off: EDITOR_WORDS.chatReportOff };
+    const help: Record<ReportChoice, string> = { auto: EDITOR_WORDS.chatReportAutoHelp, explicit: EDITOR_WORDS.chatReportExplicitHelp, off: EDITOR_WORDS.chatReportOffHelp };
+    const pick = focusKey(select(REPORT_CHOICES.map(value => ({ value, label: choices[value] })), mode, `${EDITOR_WORDS.chatReportPick}: ${label}`), `${rulePointer}#report`);
+    pick.addEventListener('change', () => {
+      const current = model.get(rulePointer);
+      if (!isObject(current)) return;
+      const choice = pick.value as ReportChoice;
+      const presentation = presentationFor(current.presentation, choice);
+      // A report needs a title: switching one on fills in the usual one when there is none.
+      // The rule is changed in place, so its card and open steps stay open.
+      if (choice !== 'off') {
+        const texts = isObject(current.texts) ? current.texts : {};
+        if (typeof texts.reportTitle !== 'string' || !texts.reportTitle.trim()) {
+          try {
+            const next = { ...structuredClone(current), ...presentation ? { presentation } : {} };
+            if (!presentation) delete next.presentation;
+            const filled = prefillRequiredTexts(next as unknown as Rule, nestedTextNames(model, automationPointer));
+            if (filled.texts?.reportTitle) model.set(`${rulePointer}/texts/reportTitle`, filled.texts.reportTitle);
+          } catch { /* left for the checks to name */ }
+        }
+      }
+      model.set(`${rulePointer}/presentation`, presentation as never, true);
+    });
+    box.append(row(EDITOR_WORDS.chatReportPick, pick, help[mode as ReportChoice]));
+  }
+  if (reports(mode)) {
+    const title = requiredOf(env, automationPointer, rule).find(field => !field.step && field.pointer === '/texts/reportTitle');
+    if (title) box.append(requiredTextLine(env, ctx, rulePointer, title));
+    const texts = isObject(rule.texts) ? rule.texts : {};
+    // Explicit reports show only the "Tell the table" lines: their own report lines would not be shown.
+    if (mode !== 'explicit' || texts.report !== undefined)
+      box.append(...fieldRows(ctx, `${rulePointer}/texts`, { report: SHAPES.texts.fields.report }, texts));
+  }
+  if (reportChoosable(rule)) {
+    const extras: FieldTable = Object.fromEntries(REPORT_EXTRAS.map(key => {
+      const { advanced: _advanced, ...shown } = SHAPES.rule.fields[key];
+      void _advanced;
+      return [key, shown];
+    }));
+    if (reports(mode)) box.append(...fieldRows(ctx, rulePointer, extras, {}));
+    else {
+      const set = Object.fromEntries(Object.entries(extras).filter(([key]) => rule[key] !== undefined));
+      if (Object.keys(set).length) box.append(el('p', { class: 'ee-help' }, EDITOR_WORDS.chatReportOffExtras), ...fieldRows(ctx, rulePointer, set, {}));
+    }
+  }
+  if (reports(mode) && mode !== 'explicit') {
+    const dice = reportedDice(rule);
+    if (dice) box.append(el('p', { class: 'ee-help' }, dice === 'requestRoll' ? EDITOR_WORDS.chatReportRequestRoll : EDITOR_WORDS.chatReportDice));
+  }
+  if (reports(mode)) box.append(el('small', { class: 'ee-help' }, EDITOR_WORDS.chatReportTest));
+  return box;
+}
 
 /** Duplicate, greyed out with the reason when the copy would not be valid (`duplicateProblem`). */
 function duplicateButton(model: EntryModel, pointer: string, label: string): HTMLElement {
@@ -290,14 +376,21 @@ function ruleCard(env: AutomationEnv, automationPointer: string, index: number, 
 
   const section = (title: string, ...content: HTMLElement[]) => el('section', { class: 'ee-rule-part' }, el('h4', {}, title), ...content);
   const trigger = rule.trigger as Record<string, unknown>;
+  const report = chatReportSection(env, ctx, automationPointer, pointer);
   card.append(
     section(EDITOR_WORDS.when, ...whenSentence(ctx, `${pointer}/trigger`, type, trigger)),
     section(EDITOR_WORDS.onlyIf, conditionEditor(ctx, `${pointer}/condition`, `${EDITOR_WORDS.onlyIf}: ${label}`)),
     section(EDITOR_WORDS.do, stepList(env, ctx, automationPointer, pointer, `${pointer}/steps`, false)),
+    ...report ? [report] : [],
     textsSection(env, ctx, automationPointer, pointer));
+  // The report's follow-up action and claims sit in the Chat report section of the behaviours that can post one.
+  const moved = reportChoosable(rule) ? ['description', ...REPORT_EXTRAS] : ['description'];
+  const more = Object.fromEntries(Object.entries(RULE_MORE).filter(([key]) => !moved.includes(key)));
+  // Only the keys the editor does not know count as "other settings"; the rest have their own controls on the card.
+  const moreValue = Object.fromEntries(Object.entries(rule).filter(([key]) => Object.hasOwn(more, key) || !Object.hasOwn(SHAPES.rule.fields, key)));
   card.append(el('details', { class: 'ee-more' }, el('summary', {}, EDITOR_WORDS.moreSettings),
     row(SHAPES.rule.fields.description.name, textControl(ctx, `${pointer}/description`, SHAPES.rule.fields.description.name, true), SHAPES.rule.fields.description.help),
-    ...fieldRows(ctx, pointer, Object.fromEntries(Object.entries(RULE_MORE).filter(([key]) => key !== 'description')), rule)));
+    ...fieldRows(ctx, pointer, more, moreValue)));
 
   card.append(el('section', { class: 'ee-rule-part ee-plain-box' }, el('h4', {}, EDITOR_WORDS.plainWords), plain,
     el('small', { class: 'ee-help' }, EDITOR_WORDS.plainWordsHelp)));

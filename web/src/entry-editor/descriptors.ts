@@ -251,7 +251,7 @@ const TEXT_FIELDS: FieldTable = {
   chatButton: field('Chat button', 'text', 'The button in the chat.'),
   roll: field('Roll title', 'text', 'The title of the roll it asks for.'),
   reportTitle: field('Report title', 'text', 'The title of the chat report.'),
-  report: field('Report lines', 'list', 'Extra lines of the chat report.', { item: 'text' }),
+  report: field('Report lines', 'list', 'The lines of the chat report, in place of the list of what it did. Leave empty to list what it did; a line of just {effects} puts that list back in. The cost line always comes first.', { item: 'text' }),
   name: field('Option name', 'text', 'The option\'s name in the roll or damage dialog.'),
   option: field('Option text', 'text', 'The option\'s label in the dialog.'),
   optionNote: field('Option note', 'text', 'A small note under the option.'),
@@ -290,8 +290,8 @@ export const SHAPES: Readonly<Record<ShapeName, ShapeDescriptor>> = {
       mergeRollModifier: field('Merge into the roll bonus', 'toggle', 'Before a roll: its bonus joins the roll\'s own bonus line.'),
       optionId: field('Option id', 'id', 'Before a roll or incoming damage: names the option for "unless" ends.'),
       optionOwnUses: field('Option has its own uses', 'toggle', 'Before a roll: the option counts its own uses.'),
-      noReport: field('No chat report', 'toggle', 'Posts no chat report when used.'),
-      explicitReport: field('Only its own report lines', 'toggle', 'The chat report shows only the lines its steps write.'),
+      noReport: field('No chat report', 'toggle', 'Posts no chat report when used. Also set in the behaviour\'s Chat report section.'),
+      explicitReport: field('Only its own report lines', 'toggle', 'The chat report shows only what it spends and its "Tell the table" lines. Also set in the behaviour\'s Chat report section.'),
     },
   },
   invite: {
@@ -1831,6 +1831,19 @@ export const WHEN_PHRASES = {
   claim: 'When another character claims it from the chat',
   onlyIf: 'only if {condition}',
   stepsNone: 'Nothing happens.',
+};
+
+/** Phrases of the "Chat report" line that closes a behaviour's plain-words summary. */
+export const REPORT_PHRASES = {
+  /** {title} is the quoted report title (or `noTitle`), {lines} one of the line phrases. */
+  posts: 'Chat report: posts “{title}” to the chat, {lines}.',
+  noTitle: '(no title yet)',
+  autoLines: 'listing what it did',
+  ownLines: 'with its own report lines',
+  explicitLines: 'with only what it spends and its “Tell the table” lines (nothing is posted when there is nothing to say)',
+  off: 'Chat report: none, nothing is posted to the chat when it is used.',
+  requestRoll: 'The roll it asks for gets its own roll card and is shown on the report again.',
+  dice: 'The dice it rolls are shown on the report.',
 };
 
 /** Words for values in the summary. */
