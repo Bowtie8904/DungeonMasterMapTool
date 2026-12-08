@@ -1,16 +1,12 @@
 /**
  * The 3D side of the dice tray. This module (and three.js with it) is loaded with a dynamic `import()` only while
- * 3D dice are shown or the dice design editor is open. Implemented in the view task.
+ * 3D dice are shown or the dice design editor is open.
  */
-import type { DiceDesigns, DiceView } from '../types';
+import type { DiceView } from '../types';
+import { TrayView } from './tray-view';
 
-export async function createDiceView(_quality: 'low' | 'high'): Promise<DiceView> {
-  throw new Error('dice view not implemented yet');
-}
+export { createDesignEditor, type DesignEditor } from './design-editor';
 
-/** The "My dice" editor: preview of the Hope, Fear and other dice, presets, colours and finish. */
-export interface DesignEditor { readonly element: HTMLElement; setDesigns(designs: DiceDesigns): void; dispose(): void }
-
-export function createDesignEditor(_opts: { designs: DiceDesigns; onChange(designs: DiceDesigns): void }): DesignEditor {
-  throw new Error('dice design editor not implemented yet');
+export async function createDiceView(quality: 'low' | 'high'): Promise<DiceView> {
+  return new TrayView(quality);
 }

@@ -1,0 +1,20 @@
+/* The physical dice tray: the "My dice" design editor of the settings panel (dice3d/view/design-editor.ts). The tray
+   canvas itself is positioned by the view. Pressed buttons use the shared button[aria-pressed] style (base.css). */
+
+.dice-design-editor { display: flex; flex-direction: column; gap: 10px; }
+.dice-design-preview { display: block; width: 100%; height: 120px; border-radius: 10px; background: radial-gradient(ellipse at 50% 70%, var(--control-bg), var(--bg) 75%); }
+.dice-design-seg { display: flex; }
+.dice-design-seg > button { flex: 1; min-width: 0; padding: 4px 6px; font-size: 12px; border-radius: 0; }
+.dice-design-seg > button:first-child { border-radius: 6px 0 0 6px; }
+.dice-design-seg > button:last-child { border-radius: 0 6px 6px 0; }
+.dice-design-seg > button + button { margin-left: -1px; }
+.dice-design-seg > button:focus-visible { position: relative; z-index: 1; }
+.dice-design-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+button.dice-preset { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 5px 2px 4px; background: none; color: var(--muted); font-size: 10.5px; border-radius: 8px; }
+button.dice-preset > b { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; font-size: 12px; border: 1px solid var(--black-44); }
+button.dice-preset > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.dice-preset[aria-pressed='true'] { background: none; color: var(--text); border-color: var(--accent); }
+.dice-design-colours { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dice-design-colour { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 3px 4px 3px 9px; font-size: 12px; background: var(--control-bg); border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+.dice-design-colour input[type='color'] { width: 34px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+.dice-design-colour:focus-within { border-color: var(--accent); }
