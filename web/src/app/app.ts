@@ -189,7 +189,7 @@ export class App {
     const canvas = el('canvas', { class: 'map' });
     this.settingsPanel = new SettingsPanel(this);
     const right = this.sidebar.build({ chat: this.chat.element, actors: this.actors.element, notes: this.notes.element,
-      files: this.handouts.element, settings: this.settingsPanel.element });
+      files: this.handouts.element });
     const left = this.tools.build(this.sheets.quickAccessButton, this.effects.element);
     const { overlays } = this;
     this.stageEl.append(canvas, this.diceLayer, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear,
@@ -266,6 +266,9 @@ export class App {
   scheduleRollActions(): void { this.chat.scheduleRollActions(); }
   refreshTokenResources(): void { this.effects.refreshTokenResources(); }
   chatFilterChanged(): void { this.chat.render(); }
+  settingsOpenChanged(open: boolean): void { this.sidebar.settingsButton?.setAttribute('aria-pressed', String(open)); }
+  toggleSettings(): void { this.settingsPanel.toggle(); }
+  openSettings(): void { this.settingsPanel.open(); }
   sendMissingConditionEffects(actorId: string, character: CharacterSheet): void {
     void this.conditions.sendMissingEffects(actorId, character);
   }

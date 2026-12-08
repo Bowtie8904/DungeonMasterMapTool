@@ -40,8 +40,7 @@ function fixture() {
   const checkbox = root.querySelector('input')!;
   const quality = (label: string) => root.buttons(label)[0];
   const open = async (isOpen: boolean) => {
-    root.open = isOpen;
-    await root.dispatch('toggle');
+    dice.setShown(isOpen);
     await settle();
   };
   return { dice, root, tray, toast, deps, editor, createEditor, checkbox, quality, open, change: (d: DiceDesigns) => onChange(d) };
@@ -79,7 +78,7 @@ it('shows 3D dice in high quality by default and stores both choices on this dev
 it('hides the 3D controls and loads no editor while the table has physical dice off', async () => {
   const f = fixture();
   await f.open(true);
-  const [offLine, controls] = (f.root.querySelector('.settings-fold-body')!.children as FakeElement[]);
+  const [offLine, controls] = (f.root.children as FakeElement[]);
   expect(controls.classList.contains('hidden')).toBe(true);
   expect(offLine.classList.contains('hidden')).toBe(false);
   expect(f.deps.loadEditor).not.toHaveBeenCalled();
@@ -90,7 +89,7 @@ it('hides the 3D controls and loads no editor while the table has physical dice 
   expect(f.createEditor).toHaveBeenCalledWith(expect.objectContaining({ designs: DESIGNS }));
 });
 
-it('loads "My dice" when the group opens, saves changes after a pause and frees the editor when it closes', async () => {
+it('loads "My dice" when the section is shown, saves changes after a pause and frees the editor when it is hidden', async () => {
   const f = fixture();
   f.dice.setTable(true);
   expect(f.deps.loadEditor).not.toHaveBeenCalled();

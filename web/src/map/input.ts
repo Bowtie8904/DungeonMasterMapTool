@@ -402,7 +402,6 @@ export class MapInput {
       else this.host.onUndo();
     }
     if (isAnyKey(e, 'Delete', 'Backspace')) { e.preventDefault(); this.deleteSelection(); }
-    if (isKey(e, 'Escape')) { this.cancelGesture(); this.host.setTool('navigate'); this.host.onSelectTool(); }
   }
 
   /** Arrow keys move the selected own tokens by half a cell. */

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Settings window browser regression</title></head>
+<body><div id="app"></div><pre id="result" style="position:fixed;bottom:0;left:250px;z-index:100;background:#111;color:#fff"></pre>
+<script type="module">
+import '../src/styles/index.css';
+import { defaultState } from '../src/protocol.ts';
+import { useTextCatalog } from '../src/daggerheart/text-catalog.ts';
+
+// The check needs no real wording: texts read as their keys.
+useTextCatalog({ text: key => key, plural: key => key, join: () => ', ' });
+const { App } = await import('../src/app/app.ts');
+
+const checks = [];
+const assert = (condition, name) => { if (!condition) throw Error(name); checks.push(name); };
+const frame = () => new Promise(resolve => setTimeout(resolve, 80));
+const until = async (condition) => { for (let i = 0; i < 25 && !condition(); i++) await frame(); return condition(); };
+const key = (target, name) => target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+try {
+  const app = new App(document.getElementById('app'), () => {});
+  app.conn.send = () => true;
+  app.handle({ type: 'hello', protocol: 1, playerId: 'alice', playerName: 'Alice', campaignId: 'campaign', paused: false });
+  app.handle({ type: 'snapshot', seq: 1, state: defaultState() });
+  await frame();
+  assert(!document.querySelector('.sidebar .settings-pane, .sidebar .logout'), 'the sidebar has no settings section');
+  const gear = document.querySelector('.section-rail button[aria-label="Settings"]');
+  assert(gear && gear.getAttribute('aria-pressed') === 'false', 'gear at the bottom of the rail, not pressed');
+
+  gear.click();
+  await frame();
+  const dialog = document.querySelector('dialog.settings-window[open]');
+  assert(dialog, 'the gear opens the Settings window');
+  assert(gear.getAttribute('aria-pressed') === 'true', 'gear pressed while open');
+  const tabs = [...dialog.querySelectorAll('[role="tab"]')].filter(tab => tab.offsetParent !== null).map(tab => tab.textContent);
+  assert(JSON.stringify(tabs) === JSON.stringify(['Display', 'Performance', 'Dice', 'Chat', 'Shortcuts']), 'sections without Audio while the host plays none');
+  const logout = dialog.querySelector('.settings-foot .logout');
+  const box = dialog.getBoundingClientRect();
+  assert(logout && logout.getBoundingClientRect().bottom <= box.bottom, 'Log out sits in the footer');
+
+  dialog.querySelector('#settings-tab-chat').click();
+  await frame();
+  const pane = dialog.querySelector('#settings-pane-chat');
+  assert(pane.offsetParent !== null, 'Chat section shown');
+  assert([...pane.querySelectorAll('.chat-filter-group > h5')].map(h => h.textContent).join('|') === 'Rolls|GM|Reports and cards|Prompts', 'chat filter in four groups');
+  pane.scrollTop = pane.scrollHeight;
+  await frame();
+  const footerTop = dialog.querySelector('.settings-foot').getBoundingClientRect().top;
+  assert(logout.getBoundingClientRect().top >= footerTop && logout.getBoundingClientRect().bottom <= box.bottom, 'Log out stays visible while the section scrolls');
+  pane.scrollTop = 0;
+
+  key(dialog.querySelector('#settings-tab-chat'), 'Escape');
+  assert(await until(() => !document.querySelector('dialog.settings-window')), 'Escape closes the window');
+  assert(gear.getAttribute('aria-pressed') === 'false', 'gear released after closing');
+
+  key(document.querySelector('canvas.map'), 'Escape');
+  await until(() => document.querySelector('dialog.settings-window[open]'));
+  const again = document.querySelector('dialog.settings-window[open]');
+  assert(again && again.querySelector('#settings-tab-chat').getAttribute('aria-selected') === 'true', 'Escape opens it again on the last section');
+  document.getElementById('result').textContent = `PASS ${checks.length}\n${checks.join('\n')}`;
+} catch (error) {
+  document.getElementById('result').textContent = `FAIL ${error.message}\n${checks.join('\n')}`;
+}
+</script>
+</body>
+</html>

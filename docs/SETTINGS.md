@@ -2283,9 +2283,9 @@ changes.
 
 **Settings > Chat** chooses, per kind of message, what the player's own chat shows: *See all* (default), *See mine*
 (only messages the player sent or that are about one of their characters, including Help an Ally given to them and Tag
-Teams they are part of) or *See none*. Kinds only the GM sends (GM rolls, GM secret rolls, scene and session banners,
+Teams they are part of) or *See none*. Kinds only the GM sends (GM rolls, GM secret rolls, GM rest Fear rolls, scene and session banners,
 reaction and Group Action prompts) offer *See all* and *See none*. The kinds are: action, reaction, Spellcast, weapon
-attack, damage and plain dice rolls (sorted by the roll's tags), GM rolls, GM secret rolls, action reports, damage
+attack, damage and plain dice rolls (sorted by the roll's tags), GM rolls, GM secret rolls, GM rest Fear rolls (short and long rest), action reports, damage
 reports, rest reports, Help an Ally, Tag Team, death moves, party inventory, item and gold offers, emotes, scene and
 session banners, reaction prompts and Group Action prompts. Plain messages and whispers to or from the player are
 always shown. Each choice is kept as `dmmt.chatFilter.<kind>` (for example `dmmt.chatFilter.partyInventory`). The

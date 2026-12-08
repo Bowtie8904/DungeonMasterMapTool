@@ -57,7 +57,7 @@
 .dh .vitals[hidden] { display: none; }
 .dh .v-left { display: grid; grid-template-columns: 60px 114px minmax(120px, 1fr) 114px 114px; gap: 6px; min-width: 546px; }
 .dh .v-left .v-e .big { text-align: center; }
-.dh .v-left .v-a, .dh .v-left .v-hp, .dh .v-left .v-st { width: 114px; padding: 4px 6px; }
+.dh .v-left .v-a, .dh .v-left .v-hp, .dh .v-left .v-st { width: 114px; padding: 6px 6px 4px; }
 .dh .v-left .big { font-size: 20px; }
 .dh .v-left .pips { flex-wrap: wrap; }
 .dh .v-left .pips[data-kind='armor'], .dh .v-left .pips[data-kind='hp'], .dh .v-left .pips[data-kind='stress'] { display: grid; grid-template-columns: repeat(6, 14px); }
@@ -430,7 +430,7 @@ dialog.modal.dh-restdlg, dialog.modal.dh-sorcerer-dialog { width: 560px; }
 .dh-adv-btn.dis.on { background: var(--disadvantage); }
 .dh-adv-btn.norm.on { background: var(--accent); }
 .dh .vital .lbl:has(.dh-dmg-btn) { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
-.dh .vital .dh-dmg-btn { width: 18px; height: 18px; padding: 1px; border: 0; background: transparent; color: var(--muted); opacity: .6; cursor: pointer; }
+.dh .vital .dh-dmg-btn { width: 18px; height: 18px; margin: -2px 0; padding: 1px; border: 0; background: transparent; color: var(--muted); opacity: .6; cursor: pointer; }
 .dh .vital .dh-dmg-btn:hover, .dh .vital .dh-dmg-btn:focus-visible { opacity: 1; color: var(--text); }
 .dh .vital .dh-dmg-btn svg { width: 14px; height: 14px; }
 .dh-dmg-body { display: flex; flex-direction: column; gap: 6px; }
@@ -521,7 +521,8 @@ dialog.modal.dh-wiz.small { width: fit-content; max-width: min(520px, calc(100vw
 .token-artwork-dialog .row, .token-artwork-dialog .acts { flex-wrap: wrap; }
 .dh .name input { width: min(100%, 300px); font: inherit; }
 .dh .trait input.md { width: 76px; max-width: 100%; text-align: center; padding: 2px; }
-.dh .v-e input { width: 100%; padding: 2px 0; text-align: center; }
+.dh .v-e input { width: 100%; padding: 2px 0; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.dh .v-e input::-webkit-outer-spin-button, .dh .v-e input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .dh .exp input[type="text"] { flex: 1; min-width: 0; }
 .dh .exp input[type="number"] { width: 64px; }
 .dh input[readonly], .dh textarea[readonly] { background: transparent; border-color: transparent; }

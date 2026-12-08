@@ -803,6 +803,13 @@
     -fx-icon-size: 20px;
 }
 
+/* Unread dot on the chat rail icon (ControlsPanel). */
+.rail-unread-dot {
+    -fx-fill: -dm-accent;
+    -fx-stroke: #1a1c21;
+    -fx-stroke-width: 1;
+}
+
 .dm-flyout-scroll > .viewport {
     -fx-background-color: transparent;
 }

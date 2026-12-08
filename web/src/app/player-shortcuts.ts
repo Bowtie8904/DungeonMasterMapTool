@@ -21,16 +21,20 @@ export interface PlayerShortcutsHost {
   activeActor(): Actor | undefined;
   undoDrawing(): void;
   toast(text: string): void;
+  /** Opens the Settings window (Escape; the window closes itself on Escape). */
+  openSettings(): void;
 }
 
 /**
  * The player's keyboard shortcuts: C (sheet), F (Quick Access), D (damage), R (Distance ruler), Space (center on the
  * character), P (ping) and Ctrl/Cmd+Z (undo the latest drawing edit). None acts while typing or while a dialog is open.
+ * Escape opens Settings, also while typing, unless a dialog is open or something it belongs to (a menu, a popup) took it.
  */
 export class PlayerShortcuts {
   constructor(private readonly host: PlayerShortcutsHost) {}
 
   readonly onKeyDown = (e: KeyboardEvent): void => {
+    if (this.settingsShortcut(e)) return;
     if (this.characterShortcut(e)) return;
     const target = e.target;
     if (e.defaultPrevented || target instanceof HTMLElement &&
@@ -43,6 +47,14 @@ export class PlayerShortcuts {
       e.preventDefault(); this.host.undoDrawing();
     }
   };
+
+  /** Escape opens Settings; false when it is not Escape or must not act now. */
+  settingsShortcut(e: KeyboardEvent): boolean {
+    if (!isKey(e, 'Escape') || e.defaultPrevented || e.repeat || e.isComposing || document.querySelector(MODAL)) return false;
+    e.preventDefault();
+    this.host.openSettings();
+    return true;
+  }
 
   /** Handles C, F, D, R and Space; false when the key is not one of them or must not act now. */
   characterShortcut(e: KeyboardEvent): boolean {

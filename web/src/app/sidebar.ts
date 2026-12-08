@@ -1,7 +1,7 @@
 import { el } from '../core/dom';
 import { closeButton, iconButton } from '../icons';
 
-export type SidebarSection = 'chat' | 'actors' | 'notes' | 'files' | 'settings';
+export type SidebarSection = 'chat' | 'actors' | 'notes' | 'files';
 
 const RAIL = [['chat', 'Chat'], ['actors', 'My actors'], ['notes', 'Notes'], ['compendium', 'Compendium'], ['files', 'Files'],
   ['settings', 'Settings']] as const;
@@ -16,15 +16,18 @@ export interface SidebarHost {
   readonly handouts: { setVisible(visible: boolean): void };
   /** Opens or closes the Compendium window, which the rail lists among the sections. */
   toggleCompendium(): void;
+  /** Opens or closes the Settings window (the gear at the bottom of the rail). */
+  toggleSettings(): void;
 }
 
 /**
  * The right sidebar: a rail of section buttons and the panel of the open section (one at a time, or none). Chat is open
- * at the start; Files appears once the host accepted the login.
+ * at the start; Files appears once the host accepted the login. The Compendium and Settings buttons open their windows.
  */
 export class Sidebar {
   section: SidebarSection | null = 'chat';
   compendiumButton?: HTMLButtonElement;
+  settingsButton?: HTMLButtonElement;
   private readonly panel = el('aside', { class: 'sidebar', id: 'player-sidebar' });
   private readonly sectionTitle = el('h2', {}, 'Chat');
   private readonly sections = new Map<string, HTMLElement>();
@@ -41,6 +44,15 @@ export class Sidebar {
         const button = iconButton(id, label, () => this.host.toggleCompendium());
         button.setAttribute('aria-pressed', 'false');
         this.compendiumButton = button;
+        rail.append(button);
+        continue;
+      }
+      if (id === 'settings') {
+        const button = iconButton(id, 'Settings (Esc)', () => this.host.toggleSettings());
+        button.setAttribute('aria-label', label);
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.setAttribute('aria-pressed', 'false');
+        this.settingsButton = button;
         rail.append(button);
         continue;
       }
