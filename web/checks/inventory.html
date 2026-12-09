@@ -180,7 +180,7 @@ try {
   window.fetch = async () => new Response(JSON.stringify({ available: 0 }), { status: 200 });
   const offer = renderSharedCard({ ...card, offerQuantity: 2 }, async (_, all) => { grabbed.push(all); });
   chat.append(offer);
-  assert(offer.textContent.includes('Transfer offer from Mara') && offer.textContent.includes('2 remaining'), 'offers identify the character and remaining quantity');
+  assert(offer.querySelector('.transfer-banner') && offer.textContent.includes('2 remaining'), 'offers show their banner and remaining quantity');
   offer.querySelectorAll('button')[1].click();
   await frame();
   assert(grabbed[0] === 'all', 'Grab all sends an explicit bulk claim');

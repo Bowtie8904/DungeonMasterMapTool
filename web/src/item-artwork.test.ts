@@ -14,6 +14,7 @@ class Element {
   replacement?: Element;
   constructor(readonly tag: string) {}
   append(...children: Array<Element | string>): void { this.children.push(...children); }
+  replaceChildren(...children: Array<Element | string>): void { this.children = children; }
   addEventListener(event: string, handler: () => void): void { this.listeners.set(event, handler); }
   replaceWith(node: Element): void { this.replacement = node; }
   all(): Element[] { return [this, ...this.children.flatMap(child => typeof child === 'string' ? [] : child.all())]; }

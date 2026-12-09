@@ -216,7 +216,9 @@ final class CardSharingService extends SessionService {
                 return;
             try {
                 JsonNode card = visibleCard(playerId, ctx.pathParam("id"));
-                json(ctx, 200, MAPPER.createObjectNode().put("available", offerRemaining(card)).put("cancelled", cancelled(card)));
+                ObjectNode stock = MAPPER.createObjectNode().put("available", offerRemaining(card)).put("cancelled", cancelled(card));
+                if (card.path("takes").isArray()) stock.set("takes", card.get("takes").deepCopy());
+                json(ctx, 200, stock);
             } catch (IllegalArgumentException e) {
                 json(ctx, 404, errorBody(e.getMessage()));
             } catch (IOException e) {
@@ -278,7 +280,9 @@ final class CardSharingService extends SessionService {
                 Map<String, ObjectNode> transferred = new LinkedHashMap<>();
                 transferred.put(sourceId, source);
                 transferred.put(targetActor.getId(), target);
-                commits().commitFeatureSheets(transferred);
+                ObjectNode replacement = takenCard(card, targetActor.getId(), targetActor.getName(), quantity);
+                commits().commitFeatureSheets(transferred, replacement, false);
+                sharedCards.put(cardId, replacement);
                 commits().sendFeatureState(sourceActor, source);
                 commits().sendFeatureState(targetActor, target);
                 commits().inventoryChanged(sourceActor, source);
@@ -314,22 +318,43 @@ final class CardSharingService extends SessionService {
         int quantity = grabQuantity(request, requested, remaining);
         ChatCards.creditGold(target, quantity);
         target.put("inventoryRevision", target.path("inventoryRevision").asLong(0) + 1);
-        ObjectNode updated = claimedDmCard(card, quantity);
+        ObjectNode updated = claimedDmCard(card, quantity, targetActor.getId(), targetActor.getName());
         store.saveSheetsAndRoll(campaign().getId(), Map.of(targetActor.getId(), target), updated);
         sharedCards.put(card.path("cardId").asText(), updated);
         commits().inventoryChanged(targetActor, target);
         commits().stockChanged("");
     }
 
-    /** A copy of a DM offer's chat message with {@code quantity} more units claimed (saved by the caller). */
-    private ObjectNode claimedDmCard(JsonNode card, int quantity) {
+    /**
+     * A copy of a DM offer's chat message with {@code quantity} more units claimed into {@code takerId} (saved by the caller);
+     * see {@link #takenCard}.
+     */
+    private ObjectNode claimedDmCard(JsonNode card, int quantity, String takerId, String takerName) {
         int remaining = dmRemaining(card);
-        if (!(sharedCardMessage(card.path("cardId").asText()) instanceof ObjectNode current))
-            throw new IllegalArgumentException("Shared card is unavailable.");
-        ObjectNode updated = current.deepCopy();
+        ObjectNode updated = takenCard(card, takerId, takerName, quantity);
         ObjectNode shared = (ObjectNode)updated.get("sharedCard");
         shared.put("claimed", shared.path("claimed").asInt(0) + quantity);
         shared.put("available", remaining - quantity);
+        return updated;
+    }
+
+    /**
+     * A copy of an offer's current chat message with {@code quantity} more units taken by {@code takerId} (the receiving
+     * character, or {@link PartyInventory#ID}), saved by the caller with the transfer. The card's {@code takes} keeps one row
+     * per taker ({@code {id, name, quantity}}, in order of their first take): a repeated take adds to its row.
+     */
+    private ObjectNode takenCard(JsonNode card, String takerId, String takerName, int quantity) {
+        if (!(sharedCardMessage(card.path("cardId").asText()) instanceof ObjectNode current))
+            throw new IllegalArgumentException("Shared card is unavailable.");
+        ObjectNode updated = current.deepCopy();
+        ArrayNode takes = ((ObjectNode) updated.get("sharedCard")).withArray("takes");
+        for (JsonNode row : takes) {
+            if (takerId.equals(row.path("id").asText())) {
+                ((ObjectNode) row).put("name", takerName).put("quantity", row.path("quantity").asInt(0) + quantity);
+                return updated;
+            }
+        }
+        takes.addObject().put("id", takerId).put("name", takerName).put("quantity", quantity);
         return updated;
     }
 
@@ -352,7 +377,9 @@ final class CardSharingService extends SessionService {
         ObjectNode claims = party.withObject("/transferClaims");
         claims.put(cardId, claims.path(cardId).asInt(0) + quantity);
         target.put("inventoryRevision", target.path("inventoryRevision").asLong(0) + 1);
-        commits().commitWithParty(Map.of(targetActor.getId(), target), party, null, List.of());
+        ObjectNode replacement = takenCard(card, targetActor.getId(), targetActor.getName(), quantity);
+        commits().commitWithParty(Map.of(targetActor.getId(), target), party, replacement, List.of());
+        sharedCards.put(cardId, replacement);
         return quantity;
     }
 
@@ -434,17 +461,17 @@ final class CardSharingService extends SessionService {
                 boolean fromDm = card.path("fromDm").asBoolean(false);
                 int quantity = fromDm ? dmOfferToParty(card, request, requested, party)
                         : sheetOfferToParty(card, request, requested, party, changed);
-                ObjectNode replacement = fromDm ? claimedDmCard(card, quantity) : null;
+                String partyName = TextCatalog.sharedText("party.title");
+                ObjectNode replacement = fromDm ? claimedDmCard(card, quantity, PartyInventory.ID, partyName)
+                        : takenCard(card, PartyInventory.ID, partyName, quantity);
                 sheets().refreshCatalogSheet(party, beforeParty);
                 String category = card.path("category").asText();
                 List<ObjectNode> lines = List.of("dm".equals(playerId)
                         ? party().dmChatLine(category, quantity, card.path("item"))
                         : party().chatLine(playerId, false, category, quantity, card.path("item")));
                 commits().commitWithParty(changed, party, replacement, lines);
-                if (replacement != null) {
-                    sharedCards.put(card.path("cardId").asText(), replacement);
-                    commits().stockChanged("");
-                }
+                sharedCards.put(card.path("cardId").asText(), replacement);
+                if (fromDm) commits().stockChanged("");
                 json(ctx, 200, MAPPER.createObjectNode().put("transferred", true).put("quantity", quantity));
             } catch (IllegalArgumentException e) {
                 json(ctx, 409, errorBody(e.getMessage()));

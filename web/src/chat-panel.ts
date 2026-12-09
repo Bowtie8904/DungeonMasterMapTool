@@ -1,5 +1,6 @@
 import { el } from './core/dom';
 import { isKey, openRollBreakdown, type LogEntry } from './chat';
+import { STOCK_CARD_SELECTOR } from './shared-cards';
 import type { ChatMessage, RollMessage } from './protocol';
 
 /**
@@ -52,7 +53,7 @@ export function renderChatLog(state: ChatLogState, visible: boolean, updatedEntr
       state.logCards.set(e, card);
       card.dataset.messageId = String(e.m.id);
       card.dataset.messageTs = String(e.m.ts);
-      card.querySelector('.shared-card')?.dispatchEvent(new Event('refresh-stock'));
+      card.querySelector(STOCK_CARD_SELECTOR)?.dispatchEvent(new Event('refresh-stock'));
     }
     if (shown) card.classList.toggle('chat-filtered', !shown(e));
     return card;
@@ -226,7 +227,7 @@ export class ChatPanel implements ChatLogState {
   refreshCardStock(actorId?: string): void {
     for (const entry of this.log) {
       if (entry.kind !== 'chat' || !entry.m.sharedCard || actorId !== undefined && entry.m.sharedCard.actorId !== actorId) continue;
-      this.logCards.get(entry)?.querySelector('.shared-card')?.dispatchEvent(new Event('refresh-stock'));
+      this.logCards.get(entry)?.querySelector(STOCK_CARD_SELECTOR)?.dispatchEvent(new Event('refresh-stock'));
     }
   }
 

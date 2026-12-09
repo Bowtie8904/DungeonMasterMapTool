@@ -4,7 +4,7 @@ import { asObject } from './core/util/json';
 import type { ChatMessage, RollDetail, RollMessage, RollSource, SystemAnnouncement } from './protocol';
 import { dualityResult, dualitySucceeds } from './daggerheart/data';
 import { sharedJoin, sharedPlural, sharedText } from './daggerheart/text-catalog';
-import { renderSharedCard, type CancelOfferHandler, type GrabQuantity, type SharedCard, type ToPartyHandler } from './shared-cards';
+import { isTransferOffer, renderSharedCard, type CancelOfferHandler, type GrabQuantity, type SharedCard, type ToPartyHandler } from './shared-cards';
 import { parseRestReport } from './daggerheart/rest-summary';
 import { parseDamageReport } from './daggerheart/damage-summary';
 import { isDeathMoveReport, parseActionReport } from './daggerheart/action-summary';
@@ -644,13 +644,20 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   const action = plainChat && !report && !damage ? parseActionReport(e.m.text) : null;
   const reaction = e.kind === 'chat' && plainChat && !report && !damage && !action && e.m.reactionPrompt ? e.m.reactionPrompt : null;
   const groupPrompt = e.kind === 'chat' && plainChat && m.fromId === 'dm' && !report && !damage && !action && e.m.groupActionPrompt ? e.m.groupActionPrompt : null;
-  const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' ? rollCardClasses(e.m) : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${groupPrompt ? ' group-action-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${partyEvent ? ' party-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
+  const transferOffer = e.kind === 'chat' && e.m.sharedCard && isTransferOffer(e.m.sharedCard) ? e.m.sharedCard : null;
+  const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' ? rollCardClasses(e.m) : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${groupPrompt ? ' group-action-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${partyEvent ? ' party-report' : ''}${transferOffer ? ' transfer-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
   if (e.kind === 'chat' && e.m.tagTeamEvent && !m.toId) return tagTeamEventCard(card, e.m.tagTeamEvent, e.m.actorId);
   if (partyEvent) return partyEventCard(card, partyEvent, sender);
-  if (m.toId) {
-    card.append(el('div', { class: 'message-recipient' }, el('span', { class: 'whisper-label' },
-      sharedText('chat.whisperTo', { recipient: m.toId === 'dm' ? sharedText('chat.gmName') : m.to ?? (m.toId === playerId ? sharedText('chat.whisperYou') : m.toId) }))));
+  const recipient = m.toId ? el('div', { class: 'message-recipient' }, el('span', { class: 'whisper-label' },
+    sharedText('chat.whisperTo', { recipient: m.toId === 'dm' ? sharedText('chat.gmName') : m.to ?? (m.toId === playerId ? sharedText('chat.whisperYou') : m.toId) }))) : null;
+  if (transferOffer) {
+    // A transfer offer is a message of its own like the other special messages: its banner first, then the whisper line.
+    // The viewer's own offer shows "Cancel offer" in place of Grab.
+    card.append(renderSharedCard(transferOffer, onGrab, onError, onToParty, m.fromId === playerId ? onCancelOffer : undefined,
+      { recipient, wrapEntry: item => sourcePreview(item, m.rollSource) }));
+    return card;
   }
+  if (recipient) card.append(recipient);
   if (system && e.kind === 'chat') {
     const lines = e.m.text.split('\n');
     card.append(el('div', { class: 'system-banner' }, el('strong', {}, sharedText(SYSTEM_BANNERS[system]))),
@@ -725,8 +732,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   }
   // Players see an adversary damage card's title only; its statblock text stays the GM's hover preview.
   card.append(e.kind === 'roll' ? rollContent(playerId !== 'dm' && isAdversaryDamage(e.m) ? { ...e.m, rollSource: undefined } : e.m) : e.m.sharedCard
-    // The viewer's own offer shows "Cancel offer" in place of Grab.
-    ? sourcePreview(renderSharedCard(e.m.sharedCard, onGrab, onError, onToParty, m.fromId === playerId ? onCancelOffer : undefined), m.rollSource)
+    ? sourcePreview(renderSharedCard(e.m.sharedCard, onGrab, onError, onToParty), m.rollSource)
     : sourcePreview(el('div', { class: 'message-text' }, e.m.text), m.rollSource));
   if (rollActions && (e.kind === 'roll' || e.m.actionBenefits || e.m.reactionPrompt)) {
     const actions = rollActions(e.m);

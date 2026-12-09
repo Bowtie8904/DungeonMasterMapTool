@@ -441,6 +441,45 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
     }
 
     @Test
+    void anOfferRecordsWhoTookHowManyWithOneMergedRowPerTaker() throws Exception {
+        compendiumDir = catalogs;
+        campaign.getActors().add(Campaign.Actor.builder().id("source").name("Mara").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("target").name("Rook").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "source", "{\"name\":\"Mara\",\"inventory\":[{\"name\":\"Party Flask\",\"type\":\"consumable\",\"qty\":5}]}");
+        store.saveSheet(campaign.getId(), "target", "{\"name\":\"Rook\",\"inventory\":[]}");
+        server.publish(state("m1", 0), "m1/l1");
+        String cookie = cookie();
+        ObjectNode request = MAPPER.createObjectNode().put("actorId", "source").put("category", "item").put("offerQuantity", 5);
+        request.set("item", MAPPER.readTree("{\"name\":\"Party Flask\",\"type\":\"consumable\",\"qty\":5}"));
+        var offer = cardHttp(cookie, "", request);
+        assertEquals(200, offer.statusCode(), offer.body());
+        String id = MAPPER.readTree(offer.body()).path("cardId").asText();
+        assertFalse(MAPPER.readTree(cardHttp(cookie, "/" + id, null).body()).has("takes"), "nothing taken yet");
+
+        assertEquals(200, cardHttp(cookie, "/" + id + "/grab", MAPPER.createObjectNode().put("actorId", "target")).statusCode());
+        assertEquals(200, cardHttp(cookie, "/" + id + "/to-party", MAPPER.createObjectNode().put("quantity", 1)).statusCode());
+        assertEquals(200, cardHttp(cookie, "/" + id + "/grab", MAPPER.createObjectNode().put("actorId", "target").put("quantity", 2)).statusCode());
+
+        JsonNode expected = MAPPER.readTree("[{\"id\":\"target\",\"name\":\"Rook\",\"quantity\":3},{\"id\":\""
+                + PartyInventory.ID + "\",\"name\":\"" + TextCatalog.sharedText("party.title") + "\",\"quantity\":1}]");
+        JsonNode stock = MAPPER.readTree(cardHttp(cookie, "/" + id, null).body());
+        assertEquals(1, stock.path("available").asInt());
+        assertEquals(expected, stock.path("takes"), "a second take by the same character adds to its row");
+        assertEquals(expected, store.historyTail(campaign.getId(), 50).stream()
+                .filter(m -> id.equals(m.path("sharedCard").path("cardId").asText())).findFirst().orElseThrow()
+                .path("sharedCard").path("takes"), "the takes are persisted in the chat history");
+
+        assertNull(server.dmOfferGold(10, ""));
+        String gold = store.historyTail(campaign.getId(), 50).stream().filter(m -> m.path("sharedCard").path("fromDm").asBoolean())
+                .findFirst().orElseThrow().path("sharedCard").path("cardId").asText();
+        for (int amount : new int[] { 2, 3 })
+            assertEquals(200, cardHttp(cookie, "/" + gold + "/grab", MAPPER.createObjectNode().put("actorId", "target").put("quantity", amount)).statusCode());
+        JsonNode goldStock = MAPPER.readTree(cardHttp(cookie, "/" + gold, null).body());
+        assertEquals(5, goldStock.path("available").asInt());
+        assertEquals(MAPPER.readTree("[{\"id\":\"target\",\"name\":\"Rook\",\"quantity\":5}]"), goldStock.path("takes"));
+    }
+
+    @Test
     void partyEntriesArePostedAndOnlyTheDmOffersThemForPlayersToGrab() throws Exception {
         compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("target").name("Rook").ownerId(playerId()).build());

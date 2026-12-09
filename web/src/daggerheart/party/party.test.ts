@@ -296,6 +296,32 @@ describe('Cancel offer on transfer cards', () => {
   });
 });
 
+describe('Taken list on transfer cards', () => {
+  const card = (extra: Partial<SharedCard> = {}): SharedCard => ({ category: 'item', item: { name: 'Rope', type: 'gear', qty: 5 }, cardId: 'c1',
+    actorId: 'hero', actorName: 'Hero', available: 5, offerQuantity: 5, ...extra } as SharedCard);
+  const rows = (root: FakeElement) => root.querySelectorAll('.transfer-take').map(row => row.text());
+
+  it('is a message of its own: banner, entry, stock and the taken list, no boxed card inside', () => {
+    const root = renderSharedCard(card(), async () => {}) as unknown as FakeElement;
+    expect(root.classList.contains('transfer-offer')).toBe(true);
+    expect(root.querySelector('.shared-card')).toBeNull();
+    expect(root.querySelector('.transfer-banner')!.text()).toBe(sharedText('offer.title'));
+    expect(root.querySelector('.transfer-takes')!.classList.contains('hidden')).toBe(true);
+  });
+
+  it('lists one row per taker, the party with its name, and repaints from the stock with merged quantities', async () => {
+    const root = renderSharedCard(card({ takes: [{ id: 'rook', name: 'Rook', quantity: 1 }] }), async () => {}) as unknown as FakeElement;
+    body.append(root);
+    expect(rows(root)).toEqual([`Rook${sharedText('offer.takenQuantity', { quantity: 1 })}`]);
+    route = () => ({ body: { available: 1, takes: [{ id: 'rook', name: 'Rook', quantity: 3 }, { id: 'party-inventory', name: 'Party', quantity: 1 }] } });
+    await root.dispatch('refresh-stock');
+    await settle();
+    expect(root.querySelector('.transfer-takes')!.classList.contains('hidden')).toBe(false);
+    expect(rows(root)).toEqual([`Rook${sharedText('offer.takenQuantity', { quantity: 3 })}`,
+      `${sharedText('party.title')}${sharedText('offer.takenQuantity', { quantity: 1 })}`]);
+  });
+});
+
 describe('party choice in the DM compendium', () => {
   it('offers the party only for armor, weapons, items and consumables, always asking', async () => {
     const index = [{ category: 'items', label: 'Items', count: 1 }, { category: 'domain-cards', label: 'Domain cards', count: 1 }];

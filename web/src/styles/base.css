@@ -180,7 +180,9 @@
   --shared-card-bg: #10172188;
   --transfer-offer-border: #5da89b88;
   --transfer-offer-stripe: #5da89b;
-  --transfer-offer-source-text: #8bc7ba;
+  --transfer-banner-text: #8bc7ba;
+  --transfer-tag-text: #d9f3ec;
+  --transfer-takes-bg: #5da89b1a;
   --shared-qty-n-border: #5da89b99;
   --shared-qty-n-bg: #5da89b26;
   --shared-qty-n-text: #d9f3ec;

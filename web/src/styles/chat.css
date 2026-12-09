@@ -82,8 +82,20 @@
 .message-text { padding: 12px; white-space: pre-wrap; }
 .shared-card { margin: 10px; padding: 12px; border: 1px solid var(--shared-card-border); border-radius: 8px; background: var(--shared-card-bg); color: var(--text); }
 .shared-card h3 { margin: 4px 0 8px; font-size: 15px; line-height: 1.3; }
-.shared-card.transfer-offer { border-color: var(--transfer-offer-border); border-left: 3px solid var(--transfer-offer-stripe); }
-.transfer-offer .shared-source { color: var(--transfer-offer-source-text); font-weight: 600; }
+/* A transfer offer is a message of its own (like .party-report): banner, entry, stock with its buttons, who took how many. */
+.entry.transfer-report { border-color: var(--transfer-offer-border); border-left: 4px solid var(--transfer-offer-stripe); background: var(--chat-report-bg); }
+.transfer-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px 0; color: var(--transfer-banner-text); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
+.transfer-item { padding: 8px 14px 0; color: var(--text); }
+.transfer-item h3 { margin: 2px 0 8px; font-size: 15px; line-height: 1.3; }
+.transfer-stock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 14px 12px; padding-top: 10px; border-top: 1px solid var(--white-0a); }
+.transfer-stock .shared-qty { margin-top: 0; }
+.transfer-stock .shared-stock { flex-wrap: wrap; margin: 0 0 0 auto; padding: 0; border-top: 0; }
+.transfer-takes { margin: 0 12px 12px; padding: 7px 10px; border-radius: 7px; background: var(--transfer-takes-bg); font-size: 12px; }
+.transfer-takes-title { margin-bottom: 3px; color: var(--transfer-banner-text); text-transform: uppercase; letter-spacing: .07em; font-size: 10px; }
+.transfer-take { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 2px 0; }
+.transfer-take-name { min-width: 0; overflow-wrap: anywhere; }
+.transfer-take-name.party-chest { font-weight: 400; }
+.transfer-take b { flex-shrink: 0; color: var(--transfer-tag-text); font-variant-numeric: tabular-nums; }
 .shared-qty { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-width: 0; }
 .shared-qty-n { min-width: 40px; max-width: 100%; overflow-wrap: anywhere; padding: 2px 9px; border: 1px solid var(--shared-qty-n-border); border-radius: 7px; background: var(--shared-qty-n-bg); color: var(--shared-qty-n-text); font-size: 22px; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
 .shared-qty-text { display: flex; flex-direction: column; line-height: 1.25; }

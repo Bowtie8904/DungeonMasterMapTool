@@ -92,7 +92,7 @@ it('moves units of an own offer into the party, saving the source sheet before a
   chat.add({ kind: 'chat', m: message });
   await settle();
   calls = [];
-  const card = body.querySelectorAll('.shared-card')[0];
+  const card = body.querySelectorAll('.transfer-offer')[0];
   expect(card.querySelector('.shared-stock')!.buttons().map(button => button.text())).toEqual([sharedText('party.toParty'), sharedText('offer.cancel')]);
   void card.buttons(sharedText('party.toParty'))[0].click();
   await settle();

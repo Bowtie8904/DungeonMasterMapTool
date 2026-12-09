@@ -68,7 +68,7 @@ Each command may carry `reqId` (a string of up to 64 characters, or an integer).
 
 ## HTTP
 
-- `GET /api/chat-cards/{cardId}` with the DM bearer: `{available}` for any card the DM can see (public, or whispered to or from the DM), with the same counting as for players, plus `cancelled`. 404 for unknown or invisible cards. Grabbing stays player-only.
+- `GET /api/chat-cards/{cardId}` with the DM bearer: `{available}` for any card the DM can see (public, or whispered to or from the DM), with the same counting as for players, plus `cancelled` and `takes` (one `{id, name, quantity}` row per receiving character or the party, merged across repeated takes). 404 for unknown or invisible cards. Grabbing stays player-only.
 - `POST /api/chat-cards/{cardId}/cancel` (DM bearer or player): cancels the caller's own transfer offer (409 for anyone else's). The card's chat message is rewritten with `cancelled: true`; grabs and **To party** on it are refused from then on, past transfers stay.
 - `/a/<hash>.img` portraits need no auth. History portraits are registered when the history is sent; live messages register theirs when they are created.
 - The page itself is `GET /?dm-chat=1` (the normal `index.html`). The `dm-chat.ts` entry selects the DM mode.

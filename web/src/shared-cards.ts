@@ -3,6 +3,7 @@ import type { Armor, DomainCard, Feature, InventoryItem, Weapon } from './dagger
 import { rich } from './daggerheart/rich';
 import { CANCEL_LABEL, el, openDialog } from './core/dom';
 import { quantityField } from './core/stepper';
+import { icon } from './icons';
 import { INVENTORY_ITEM_ICONS, itemName } from './item-artwork';
 import { drawingId } from './tools';
 import { sharedText } from './daggerheart/text-catalog';
@@ -17,7 +18,9 @@ export type SharedEntry =
   | { category: 'armor'; item: Armor }
   | { category: 'item'; item: InventoryItem }
   | { category: 'gold'; item: { name: string } };
-export type SharedCard = SharedEntry & { cardId: string; actorId: string; actorName: string; available: number; offerQuantity?: number; fromDm?: boolean; claimed?: number; cancelled?: boolean; badges?: string[]; sections?: Array<{ name?: string; text: string }> };
+export type SharedCard = SharedEntry & { cardId: string; actorId: string; actorName: string; available: number; offerQuantity?: number; fromDm?: boolean; claimed?: number; cancelled?: boolean; takes?: OfferTake[]; badges?: string[]; sections?: Array<{ name?: string; text: string }> };
+/** A row of a transfer offer's taken list: a receiving character (or the party inventory) and every unit it took, merged. */
+export interface OfferTake { id: string; name: string; quantity: number }
 export const INVENTORY_DRAG = 'application/x-dmmt-inventory';
 /** What a dragged sheet row carries: its character, the entry, the token of the source sheet's save, and the units it can offer. */
 export interface InventoryDrop { actorId: string; entry: SharedEntry; token: string; available?: number }
@@ -142,12 +145,21 @@ export type ToPartyHandler = (card: SharedCard, quantity: number) => Promise<voi
 /** Cancels the viewer's own transfer offer (the offerer's "Cancel offer" button). */
 export type CancelOfferHandler = (card: SharedCard) => Promise<void>;
 
+/** What the chat message places into a transfer offer: its whisper line (under the banner) and the entry's source hover. */
+export interface OfferParts {
+  recipient?: HTMLElement | null;
+  wrapEntry?: (entry: HTMLElement) => HTMLElement;
+}
+
 /**
- * A shared card. `onCancel` marks the viewer as the offerer: their offer shows "Cancel offer" in place of Grab and Grab all
- * (they cannot grab into the character that offers it anyway).
+ * A shared card: a boxed card of the entry, or for a transfer offer (`offerQuantity`) the contents of its own chat message
+ * (`.transfer-offer`, placed straight in the message as the other special messages): banner, entry, stock with its buttons
+ * and the list of who took how many. `onCancel` marks the viewer as the offerer: their offer shows "Cancel offer" in place
+ * of Grab and Grab all (they cannot grab into the character that offers it anyway).
  */
 export function renderSharedCard(card: SharedCard, onGrab?: (card: SharedCard, quantity: GrabQuantity) => Promise<void>,
-                                 onError?: (message: string) => void, onToParty?: ToPartyHandler, onCancel?: CancelOfferHandler): HTMLElement {
+                                 onError?: (message: string) => void, onToParty?: ToPartyHandler, onCancel?: CancelOfferHandler,
+                                 parts: OfferParts = {}): HTMLElement {
   const body = el('div', { class: 'shared-description' });
   const featureBlock = (name: string, text: string) => el('div', { class: 'shared-feature-block' },
     el('div', { class: 'shared-feature-name' }, name), rich(text));
@@ -184,13 +196,37 @@ export function renderSharedCard(card: SharedCard, onGrab?: (card: SharedCard, q
       section.name ? featureBlock(section.name, section.text) : rich(section.text)));
   }
   const displayBadges = card.badges ?? badges;
-  const offer = transferable(card) && (card.offerQuantity ?? 0) > 0;
-  const root = el('section', { class: `shared-card shared-${card.category}${offer ? ' transfer-offer' : ''}` },
-    el('div', { class: 'shared-source' }, offer ? `Transfer offer from ${card.actorName}` : card.actorName),
-    el('h3', {}, itemName(card.item, card.category === 'item' ? INVENTORY_ITEM_ICONS[card.item.type] : undefined)),
-    el('div', { class: 'shared-badges' }, ...displayBadges.map(text => el('span', {}, text))), body);
-  if (offer) appendOfferStock(root, card, onCancel ? undefined : onGrab, onError, onToParty, onCancel);
+  const entry = [el('h3', {}, itemName(card.item, card.category === 'item' ? INVENTORY_ITEM_ICONS[card.item.type] : undefined)),
+    el('div', { class: 'shared-badges' }, ...displayBadges.map(text => el('span', {}, text))), body];
+  if (!isTransferOffer(card)) {
+    return el('section', { class: `shared-card shared-${card.category}` }, el('div', { class: 'shared-source' }, card.actorName), ...entry);
+  }
+  const item = el('div', { class: 'transfer-item' }, ...entry);
+  const root = el('div', { class: 'transfer-offer' },
+    el('div', { class: 'transfer-banner' }, el('strong', {}, sharedText('offer.title'))),
+    ...(parts.recipient ? [parts.recipient] : []), parts.wrapEntry ? parts.wrapEntry(item) : item);
+  appendOfferStock(root, card, onCancel ? undefined : onGrab, onError, onToParty, onCancel);
   return root;
+}
+
+/** Whether a shared card is a transfer offer (rendered as a message of its own, `.transfer-offer`). */
+export function isTransferOffer(card: SharedCard): boolean {
+  return transferable(card) && (card.offerQuantity ?? 0) > 0;
+}
+
+/** The selector of a rendered shared card that listens for `refresh-stock` (a boxed card or a transfer offer). */
+export const STOCK_CARD_SELECTOR = '.shared-card, .transfer-offer';
+
+/** Fills an offer's taken list: one row per receiving character (the party with its chest), hidden while nothing was taken. */
+function paintTakes(list: HTMLElement, takes: OfferTake[] | undefined): void {
+  const rows = (takes ?? []).filter(take => take.quantity > 0);
+  list.classList.toggle('hidden', !rows.length);
+  list.replaceChildren(el('div', { class: 'transfer-takes-title' }, sharedText('offer.taken')), ...rows.map(take => {
+    const party = take.id === PARTY_ACTOR_ID;
+    return el('div', { class: 'transfer-take' },
+      el('span', { class: `transfer-take-name${party ? ' party-chest' : ''}` }, ...(party ? [icon('chest'), sharedText('party.title')] : [take.name])),
+      el('b', {}, sharedText('offer.takenQuantity', { quantity: take.quantity })));
+  }));
 }
 
 /**
@@ -202,6 +238,8 @@ export function renderSharedCard(card: SharedCard, onGrab?: (card: SharedCard, q
 function appendOfferStock(root: HTMLElement, card: SharedCard, onGrab: ((card: SharedCard, quantity: GrabQuantity) => Promise<void>) | undefined,
                           onError: ((message: string) => void) | undefined, onToParty: ToPartyHandler | undefined,
                           onCancel: CancelOfferHandler | undefined): void {
+  const takes = el('div', { class: 'transfer-takes' });
+  paintTakes(takes, card.takes);
   const amount = el('b', { class: 'shared-qty-n' }, String(card.available));
   const remainingText = () => card.cancelled ? ` ${sharedText('offer.cancelled')}` : ' remaining';
   const label = el('span', { class: 'shared-qty-label' }, remainingText());
@@ -254,17 +292,19 @@ function appendOfferStock(root: HTMLElement, card: SharedCard, onGrab: ((card: S
     cancelButton = action(sharedText('offer.cancel'), sharedText('offer.cancelHint'), () => onCancel(card));
   }
   paint();
-  root.append(count, ...(buttons.length ? [el('div', { class: 'shared-stock' }, ...buttons)] : []));
+  root.append(el('div', { class: 'transfer-stock' }, count, ...(buttons.length ? [el('div', { class: 'shared-stock' }, ...buttons)] : [])), takes);
   let request = 0;
   const refresh = async () => {
     const current = ++request;
     known = false;
     paint();
     try {
-      const stock = await cardRequest<{ available: number; cancelled?: boolean }>(`/${encodeURIComponent(card.cardId)}`);
+      const stock = await cardRequest<{ available: number; cancelled?: boolean; takes?: OfferTake[] }>(`/${encodeURIComponent(card.cardId)}`);
       if (request !== current) return;
       card.available = stock.available;
       card.cancelled = stock.cancelled === true;
+      card.takes = Array.isArray(stock.takes) ? stock.takes : card.takes;
+      paintTakes(takes, card.takes);
       known = true;
       amount.textContent = String(card.available);
       label.textContent = remainingText();
