@@ -1,4 +1,4 @@
-import { el, openDialog } from '../core/dom';
+import { closeDialog, el, hideDialog, openDialog, showDialog } from '../core/dom';
 import { stepper, stepperField } from '../core/stepper';
 import type { CharacterSheet } from './data';
 import { basicDeathOptions, canMakeDeathMove, recoverableHp, undyingTexts, type DeathMove, type DeathMoveExtras, type DeathOptions } from './death';
@@ -69,13 +69,16 @@ export function openDeathDialog(root: HTMLElement, c: CharacterSheet, take: (mov
     if (values.blessedHope !== undefined && (!Number.isInteger(values.blessedHope) || values.blessedHope > c.hope.on)) { error.textContent = sharedText('death.dialog.invalidHope'); return; }
     if (values.mask && !values.wearingMask) { error.textContent = maskRefusal; return; }
     confirm.disabled = select.disabled = cancel.disabled = true;
+    // The dialog gets out of the way while the dice roll and the move commits; a failure brings it back with the error.
+    hideDialog(dialog);
     try {
       if (Object.keys(values).length) await take(select.value as DeathMove, values);
       else await take(select.value as DeathMove);
-      dialog?.close();
+      closeDialog(dialog);
     } catch (e) {
       error.textContent = (e as Error).message;
       confirm.disabled = select.disabled = cancel.disabled = false;
+      showDialog(dialog);
     }
   });
   dialog = openDialog({ class: 'dh dh-rolldlg dh-option-rolldlg', wide: true, ariaLabel: sharedText('death.dialog.ariaLabel'), heading: 'h4',
