@@ -44,6 +44,9 @@ import java.util.function.LongSupplier;
 final class DiceThrowService extends SessionService {
     // Concurrent map: the game connections whose browser can simulate throws, to their player id.
     private final Map<String, String> readySessions = new ConcurrentHashMap<>();
+    // Concurrent set: the ready connections whose page is hidden (minimized or in a background tab); the browser throttles
+    // their timers, so they make a poor streamer.
+    private final Set<String> hiddenSessions = ConcurrentHashMap.newKeySet();
     // Guarded by the shared lock.
     private final ThrowBook<Pending> book = new ThrowBook<>();
     // Guarded by the shared lock.
@@ -120,16 +123,21 @@ final class DiceThrowService extends SessionService {
     }
 
     /**
-     * Keeps one ready connection streaming while the DM app wants the dice and the table has them: the current one while it
-     * stays connected and ready, otherwise another one (told {@code diceStream} on; the one it replaces is told off).
+     * Keeps one ready connection streaming while the DM app wants the dice and the table has them, preferring a visible page
+     * (a hidden page's throttled timers send the frames late and in bursts): the current one while it stays connected and
+     * ready and is visible or no other page is, otherwise another one (told {@code diceStream} on; the one it replaces is
+     * told off).
      */
     void pickStreamer() {
         synchronized (lock) {
             String current = streamer;
             boolean streaming = dmDiceWanted && enabled();
-            if (streaming && current != null && readySessions.containsKey(current) && channels().clients.containsKey(current)) return;
-            String next = streaming
-                    ? channels().clients.keySet().stream().filter(readySessions::containsKey).findFirst().orElse(null) : null;
+            List<String> ready = streaming
+                    ? channels().clients.keySet().stream().filter(readySessions::containsKey).toList() : List.of();
+            String visible = ready.stream().filter(session -> !hiddenSessions.contains(session)).findFirst().orElse(null);
+            String next;
+            if (current != null && ready.contains(current) && (visible == null || !hiddenSessions.contains(current))) next = current;
+            else next = visible != null ? visible : ready.isEmpty() ? null : ready.get(0);
             if (Objects.equals(current, next)) return;
             streamer = next;
             if (current != null) sendStream(current, false);
@@ -202,10 +210,20 @@ final class DiceThrowService extends SessionService {
         }
     }
 
-    /** {@code diceReady}: the connection's browser loaded the physics (true) or cannot simulate throws (false). */
+    /**
+     * {@code diceReady}: the connection's browser loaded the physics (true) or cannot simulate throws (false); a ready page
+     * sends it again when it is hidden or shown ({@code visible}, true when missing).
+     */
     void onReady(OnlineClient client, JsonNode msg) {
-        if (msg.path("ready").asBoolean(false)) readySessions.put(client.ctx.sessionId(), client.playerId);
-        else readySessions.remove(client.ctx.sessionId());
+        String sessionId = client.ctx.sessionId();
+        if (msg.path("ready").asBoolean(false)) {
+            readySessions.put(sessionId, client.playerId);
+            if (msg.path("visible").asBoolean(true)) hiddenSessions.remove(sessionId);
+            else hiddenSessions.add(sessionId);
+        } else {
+            readySessions.remove(sessionId);
+            hiddenSessions.remove(sessionId);
+        }
         pickStreamer();
     }
 
@@ -233,6 +251,7 @@ final class DiceThrowService extends SessionService {
      */
     void disconnected(String sessionId) {
         String playerId = readySessions.remove(sessionId);
+        hiddenSessions.remove(sessionId);
         if (sessionId.equals(streamer)) pickStreamer();
         if (playerId == null || playerReady(playerId)) return;
         synchronized (lock) {

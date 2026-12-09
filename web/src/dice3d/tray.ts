@@ -3,10 +3,12 @@
  * (`view/`) together.
  *
  * - Off (the DM turned physical dice off for the table): nothing is loaded and nothing runs.
- * - On: the physics loads once and the page reports `diceReady` (again on every reconnect; `ready: false` when loading
- *   failed or the table was turned off). Every `diceThrow` enters the shared world; when a throw's dice stop, the page reports
- *   `diceResult` (every page reports, the host decides whose report counts).
+ * - On: the physics loads once and the page reports `diceReady` (again on every reconnect and whenever the page is hidden
+ *   or shown, with `visible`; `ready: false` when loading failed or the table was turned off). Every `diceThrow` enters the shared
+ *   world; when a throw's dice stop, the page reports `diceResult` (every page reports, the host decides whose report
+ *   counts).
  * - The 3D view (three.js) loads only while the player shows 3D dice; without it the physics still runs headless.
+ * - The dice are heard only while the page is visible: a hidden page's throttled timer steps in bursts.
  * - The world is stepped on host ticks while dice are in it: by a 250 ms timer that keeps the physics caught up whatever the
  *   frame rate (a hidden tab, or a visible one the browser throttles, still reports its results on time), and on each
  *   animation frame while the page is visible, which also draws. Nothing runs while the tray is empty.
@@ -267,9 +269,10 @@ export class TrayController {
     else if (this.simState === 'failed') this.sendReady(false);
   }
 
+  /** A ready page also says whether it is visible: the host prefers a visible page to stream the tray to the DM app. */
   private sendReady(ready: boolean): void {
     this.readySent = ready;
-    this.host.send({ type: 'diceReady', ready });
+    this.host.send(ready ? { type: 'diceReady', ready, visible: !this.scheduler.hidden() } : { type: 'diceReady', ready });
   }
 
   /** Loads the view while the table is on and 3D dice are shown; disposes it otherwise. */
@@ -367,8 +370,9 @@ export class TrayController {
     if (!sim) return this.stopLoop();
     const tick = this.currentTick();
     const impacts = this.stream ? this.advanceStreaming(sim, tick, this.stream) : this.advance(sim, tick);
-    if (impacts.length) this.sounds?.play(impacts, tick);
     const visible = !this.scheduler.hidden();
+    // A hidden page is silent: its throttled timer steps in bursts, which would play many impacts at once.
+    if (impacts.length && visible) this.sounds?.play(impacts, tick);
     if (!sim.busy && !this.hasRunningThrow()) {
       if (this.view && visible) this.view.render(sim.frame(), false);
       this.stream?.end(tick);
@@ -421,6 +425,8 @@ export class TrayController {
 
   /** A page that is hidden or shown again switches between animation frames and the slow interval. */
   private visibilityChanged(): void {
+    // A hidden page's timers are throttled: the host moves the stream to a visible page while there is one.
+    if (this.readySent === true) this.sendReady(true);
     // A page shown again draws the dice as they are now (they may have stopped or faded while it was hidden).
     if (!this.scheduler.hidden() && this.view && this.sim) this.view.render(this.sim.frame(), false);
     if (this.frame === null && this.interval === null) return;

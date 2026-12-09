@@ -495,6 +495,45 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
     }
 
     @Test
+    void aVisiblePageStreamsRatherThanAHiddenOne() throws Exception {
+        Campaign.Player bob = Campaign.Player.builder().name("Bob").passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build();
+        campaign.getPlayers().add(bob);
+        Inbox aliceInbox = new Inbox(), bobInbox = new Inbox();
+        WebSocket alice = connect(cookie(), aliceInbox);
+        WebSocket bobSocket = connect(harness.cookie(bob.getId()), bobInbox);
+        try {
+            aliceInbox.next("hello");
+            bobInbox.next("hello");
+            alice.sendText("{\"type\":\"diceReady\",\"ready\":true,\"visible\":false}", true).join();
+            settle(alice, aliceInbox);
+            server.setDmDiceWanted(true);
+            assertTrue(aliceInbox.next("diceStream").path("on").asBoolean(), "a hidden page streams while no other page is ready");
+
+            bobSocket.sendText("{\"type\":\"diceReady\",\"ready\":true,\"visible\":true}", true).join();
+            assertTrue(bobInbox.next("diceStream").path("on").asBoolean(), "a visible page takes over from a hidden one");
+            assertFalse(aliceInbox.next("diceStream").path("on").asBoolean(), "the hidden page stops");
+
+            alice.sendText("{\"type\":\"diceReady\",\"ready\":true,\"visible\":true}", true).join();
+            settle(alice, aliceInbox);
+            assertEquals(2, aliceInbox.all.stream().filter(node -> "diceStream".equals(node.path("type").asText())).count(),
+                    "a visible streamer keeps streaming when another page is shown");
+
+            bobSocket.sendText("{\"type\":\"diceReady\",\"ready\":true,\"visible\":false}", true).join();
+            assertTrue(aliceInbox.next("diceStream").path("on").asBoolean(), "the stream moves when the streamer is hidden");
+            assertFalse(bobInbox.next("diceStream").path("on").asBoolean());
+
+            alice.sendText("{\"type\":\"diceReady\",\"ready\":true,\"visible\":false}", true).join();
+            settle(alice, aliceInbox);
+            settle(bobSocket, bobInbox);
+            assertEquals(3, aliceInbox.all.stream().filter(node -> "diceStream".equals(node.path("type").asText())).count(),
+                    "with every page hidden the streamer stays");
+        } finally {
+            alice.abort();
+            bobSocket.abort();
+        }
+    }
+
+    @Test
     void everyThrowReachesTheDmAppWithTheDiceSomePlayerDoesNotSeeHidden() throws Exception {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);

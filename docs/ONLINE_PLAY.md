@@ -159,16 +159,19 @@ the dice of different players knock into each other.
   like resin dice on an oak table: a warm "tock" on the table, a bright click between dice, a hollow knock on a wall,
   higher for small dice, with small edge rattles after a hard landing. Every die sounds the same whatever its finish. **Dice volume** (Settings > Audio,
   always listed) is the player's own and independent of the music and ambience the DM plays; turning sound off under Audio mutes the dice
-  too. Sounds play with 3D dice off as well. The sound source is behind `DiceSoundSource` (`web/src/dice3d/sound/`), so
+  too. Sounds play with 3D dice off as well, but not while the page is hidden (minimized or a background tab): the browser
+  throttles its timers there, so the dice step in bursts that would play many impacts at once. The sound source is behind `DiceSoundSource` (`web/src/dice3d/sound/`), so
   recorded sound files can replace the generated sounds.
 - **The DM view and the player screen** show the dice too, drawn flat from above over the whole table, with their sounds
   at the DM's own dice volume. The DM's desktop app cannot run the physics (its embedded browser has no WebGL, WebAssembly
   or Web Audio), so one player page streams its tray: while the DM app shows dice and the table has physical dice on, the
-  host picks one map page that reported `diceReady` and sends it `diceStream` (on); that page sends the dice's positions,
+  host picks one map page that reported `diceReady` and sends it `diceStream` (on), preferring a visible page (a ready page
+  sends `diceReady` again with `visible` whenever it is hidden or shown, because the browser throttles a minimized or
+  background page's timers); that page sends the dice's positions,
   rotations and fading every 4th tick, with the impacts since, in `diceFrames` batches of about 100 ms (a hidden page
   sends what its 250 ms timer stepped), and one empty frame once its tray is empty. The host accepts frames only from that
   page, checks them and hands them with every throw to the DM app (`OnlineSessionServer.Host#diceTray`); when the page
-  leaves or stops being ready, another ready page takes over. The DM app plays them 400 ms behind host time. The DM view
+  leaves, stops being ready or is hidden while another ready page is visible, that page takes over. The DM app plays them 400 ms behind host time. The DM view
   shows the numbers of secret and whispered dice with a dashed gold ring; the player screen shows them as `?`. Detached
   character sheets have no tray and never stream.
 - **How the dice stay the same everywhere:** the host gives each throw a start time slightly ahead (enough for the slowest

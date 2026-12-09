@@ -135,6 +135,24 @@ describe('TrayController', () => {
     expect(f.host.tableChanged.mock.calls).toEqual([[true], [false]]);
   });
 
+  it('says whether the ready page is visible, again whenever it is hidden or shown', async () => {
+    const f = fixture();
+    f.scheduler.setHidden(true);
+    f.tray.connected(true);
+    await settle();
+    f.scheduler.setHidden(false);
+    f.scheduler.setHidden(true);
+    const reports = f.sent.filter(m => m.type === 'diceReady');
+    expect(reports).toEqual([
+      { type: 'diceReady', ready: true, visible: false },
+      { type: 'diceReady', ready: true, visible: true },
+      { type: 'diceReady', ready: true, visible: false },
+    ]);
+    f.tray.setTable(false);
+    f.scheduler.setHidden(false);
+    expect(f.sent.filter(m => m.type === 'diceReady').slice(3)).toEqual([{ type: 'diceReady', ready: false }]);
+  });
+
   it('reports not ready when the physics cannot be loaded', async () => {
     const f = fixture({ simFails: true });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -288,6 +306,24 @@ describe('TrayController', () => {
     f.scheduler.runIntervals();
     expect(f.sounds.play).toHaveBeenCalledOnce();
   });
+
+  it('plays no dice sounds while the page is hidden', async () => {
+    const f = fixture({ show3d: false });
+    f.tray.connected(true);
+    await settle();
+    f.tray.addThrow(aThrow('t1'));
+    f.scheduler.setHidden(true);
+    f.sim.impacts.push({ tick: 199, kind: 'floor', sides: 6, finish: 'matte', strength: 0.5, x: 0 });
+    f.setNow(200 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    expect(f.sounds.play).not.toHaveBeenCalled();
+    f.scheduler.setHidden(false);
+    const hit: DiceImpact = { tick: 209, kind: 'wall', sides: 6, finish: 'matte', strength: 0.5, x: 0 };
+    f.sim.impacts.push(hit);
+    f.setNow(210 * TICK_MS + 1);
+    f.scheduler.runIntervals();
+    expect(f.sounds.play).toHaveBeenCalledWith([hit], 210);
+  });
 });
 
 describe('TrayController after a reconnect', () => {
@@ -360,8 +396,8 @@ describe('TrayController streaming to the DM app', () => {
 
   it('samples every fourth tick when one step catches up many ticks, and the sounds still get every impact', async () => {
     const f = await streaming();
-    f.scheduler.setHidden(true);
     f.sim.onAdvance = tick => f.sim.impacts.push({ tick: tick - 1, kind: 'wall', sides: 6, finish: 'gloss', strength: 0.51234, x: -0.25 });
+    // The timer's step catches up 30 ticks (a page whose animation frames do not come).
     f.setNow(130 * TICK_MS + 1);
     f.scheduler.runIntervals();
     expect(f.sim.advanced.map(a => a[0])).toEqual([100, 104, 108, 112, 116, 120, 124, 128, 130]);
@@ -371,7 +407,8 @@ describe('TrayController streaming to the DM app', () => {
     expect(batches[0][0]).toEqual({ t: 104, d: [['t1:0', 1.235, 2, -3, 0.1235, 0, 0, 0.99, 1]], i: [['wall', 0.512, 6, 'gloss', -0.25]] });
     expect(f.sounds.play).toHaveBeenLastCalledWith(expect.any(Array), 130);
     expect(f.sounds.play.mock.lastCall![0]).toHaveLength(8);
-    // The impact heard on the way to tick 130 goes with the next frame.
+    // The impact heard on the way to tick 130 goes with the next frame (sent at once: the page is hidden now).
+    f.scheduler.setHidden(true);
     f.setNow(132 * TICK_MS + 1);
     f.scheduler.runIntervals();
     expect(streamed(f.sent)[1]).toEqual([expect.objectContaining({ t: 132, i: [expect.anything(), expect.anything()] })]);
