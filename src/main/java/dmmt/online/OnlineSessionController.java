@@ -89,6 +89,11 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         void applyRotation(String tokenId, double rotationDeg);
         void togglePortal(DmProject.Interactable portal);
 
+        /** Switches a map light (not one carried by a token) on or off. */
+        default void toggleLight(DmProject.LightSource light) {
+            light.setEnabled(!light.isEnabled());
+        }
+
         void applyOverlay(String id, DmProject.OverlayShape shape);
 
         private void requireOpenMap(DmProject target) {
@@ -109,6 +114,10 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         default void togglePlayerPortal(DmProject target, DmProject.Interactable portal) {
             requireOpenMap(target);
             togglePortal(portal);
+        }
+        default void togglePlayerLight(DmProject target, DmProject.LightSource light) {
+            requireOpenMap(target);
+            toggleLight(light);
         }
         default void applyPlayerOverlay(DmProject target, String id, DmProject.OverlayShape shape) {
             requireOpenMap(target);
@@ -807,6 +816,37 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             } catch (RuntimeException ex) {
                 app.status("Online portal interaction failed: " + ex.getMessage());
                 result.complete(OnlineSessionServer.MoveResult.rejected("Portal interaction failed"));
+            }
+        });
+        return result;
+    }
+
+    /** A player switches a map light on or off; lights carried by tokens are not player controlled. */
+    @Override
+    public CompletableFuture<OnlineSessionServer.MoveResult> toggleLight(String playerId, String id,
+                                                                        String mapId, String levelId) {
+        CompletableFuture<OnlineSessionServer.MoveResult> result = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            if (result.isDone()) return;
+            try {
+                PlayerMap map = playerMapFor(playerId);
+                if (!running() || paused() || !sameMap(map, mapId, levelId)) {
+                    result.complete(OnlineSessionServer.MoveResult.rejected("Map changed or game paused"));
+                    return;
+                }
+                DmProject project = map.project();
+                DmProject.LightSource light = project == null ? null : project.getLighting().getLights().stream()
+                        .filter(l -> id.equals(l.getId())).findFirst().orElse(null);
+                if (light == null) {
+                    result.complete(OnlineSessionServer.MoveResult.rejected("Light not found"));
+                    return;
+                }
+                app.togglePlayerLight(project, light);
+                publishNow();
+                result.complete(OnlineSessionServer.MoveResult.accepted());
+            } catch (RuntimeException ex) {
+                app.status("Online light interaction failed: " + ex.getMessage());
+                result.complete(OnlineSessionServer.MoveResult.rejected("Light interaction failed"));
             }
         });
         return result;

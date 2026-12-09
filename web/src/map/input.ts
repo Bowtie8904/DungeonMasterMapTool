@@ -1,7 +1,7 @@
 import type { FogState } from '../fogstate';
 import { isAnyKey, isKey, keyOf } from '../keys';
 import { stopAtObstacle } from '../movement';
-import type { Door, GameState, Measurement, Overlay, Token } from '../protocol';
+import type { Door, GameState, Light, Measurement, Overlay, Token } from '../protocol';
 import {
   DrawingStyle, DrawMode, drawingBounds, drawingHit, drawingId, MapTool, measurementBounds, measurementHit, ownsDrawing,
   resizeDrawing, translateDrawing,
@@ -9,6 +9,7 @@ import {
 import { blockingSegments } from '../vision';
 import type { Viewport } from './camera';
 import { doorVisible } from './layers/doors';
+import { LIGHT_BUTTON_HIT_RADIUS, lightButtonVisible, switchableLights } from './layers/light-buttons';
 
 const MOVE_TICK_MS = 50;
 const PING_HOLD_MS = 600;
@@ -98,6 +99,11 @@ export interface MapInputHost {
   onUndo(): void;
   onMove(m: MoveCommit): void;
   onPortal(id: string): void;
+  onLight(id: string): void;
+  /** Which map buttons the player shows (Settings); hidden ones cannot be clicked either. */
+  readonly showDoors: boolean;
+  readonly showWindows: boolean;
+  readonly showLights: boolean;
   onRotate(tokenId: string, rotationDeg: number): void;
   onOpenActor(actorId: string): void;
   onTokenContext(token: Token, screenX: number, screenY: number): boolean;
@@ -117,6 +123,8 @@ export class MapInput {
   marquee: { start: Point; end: Point } | null = null;
   group: GroupMove | null = null;
   hover: Point | null = null;
+  /** The door, window or light button last drawn hovered, so hover changes redraw. */
+  private buttonHover: string | null = null;
   gesture: Gesture | null = null;
   drag: Drag | null = null;
   rotation: Rotation | null = null;
@@ -300,8 +308,34 @@ export class MapInput {
   portalAt(x: number, y: number): Door | undefined {
     const s = this.host.state;
     if (!s) return undefined;
-    return [...s.doors].reverse().find(d => doorVisible(d, s, this.host.fog, this.scale) &&
+    return [...s.doors].reverse().find(d => this.portalShown(d) && doorVisible(d, s, this.host.fog, this.scale) &&
       Math.hypot(x - (d.x1 + d.x2) / 2, y - (d.y1 + d.y2) / 2) <= 12 / this.scale);
+  }
+
+  /** Whether the player shows this door's or window's badge (Settings). */
+  portalShown(d: Door): boolean {
+    return (d.kind ?? '').toLowerCase() === 'window' ? this.host.showWindows : this.host.showDoors;
+  }
+
+  /** The map light whose button is at the point, when the player shows light buttons. */
+  lightAt(x: number, y: number): Light | undefined {
+    const s = this.host.state;
+    if (!s || !this.host.showLights) return undefined;
+    return switchableLights(s).reverse().find(l => lightButtonVisible(l, s, this.host.fog, this.scale) &&
+      Math.hypot(x - l.x, y - l.y) <= LIGHT_BUTTON_HIT_RADIUS / this.scale);
+  }
+
+  /** The unlocked door or window badge under the pointer, drawn hovered. */
+  hoveredPortalId(): string | null {
+    if (!this.hover || this.drag || this.marquee || this.gesture || this.rotation || this.group) return null;
+    const portal = this.portalAt(this.hover.x, this.hover.y);
+    return portal && !portal.locked ? portal.id : null;
+  }
+
+  /** The light button under the pointer, drawn hovered. */
+  hoveredLightId(): string | null {
+    if (!this.hover || this.drag || this.marquee || this.gesture || this.rotation || this.group) return null;
+    return this.lightAt(this.hover.x, this.hover.y)?.id ?? null;
   }
 
   updateCursor(): void {
@@ -321,7 +355,7 @@ export class MapInput {
     if (this.hover && !this.marquee) {
       const hit = this.selectionAt(this.hover.x, this.hover.y);
       if (hit) return hit.kind === 'shape' && hit.resize ? 'nwse-resize' : 'grab';
-      if (this.portalAt(this.hover.x, this.hover.y)) return 'pointer';
+      if (this.portalAt(this.hover.x, this.hover.y) || this.lightAt(this.hover.x, this.hover.y)) return 'pointer';
     }
     return 'default';
   }
@@ -508,6 +542,11 @@ export class MapInput {
       if (!portal.locked) host.onPortal(portal.id);
       return true;
     }
+    const light = !hit ? this.lightAt(w.x, w.y) : undefined;
+    if (light) {
+      host.onLight(light.id);
+      return true;
+    }
     if (hit?.kind === 'rotation') {
       const t = hit.token;
       this.rotation = { tokenId: t.id, startAngle: Math.atan2(w.y - t.y, w.x - t.x),
@@ -574,6 +613,8 @@ export class MapInput {
       return;
     }
     this.updateCursor();
+    const buttonHover = this.hoveredPortalId() ?? this.hoveredLightId();
+    if (buttonHover !== this.buttonHover) { this.buttonHover = buttonHover; host.invalidate(); }
     if (this.rotation) {
       const token = host.state?.tokens.find(t => t.id === this.rotation?.tokenId && host.isMine(t));
       if (token && !host.paused && Math.hypot(this.hover.x - token.x, this.hover.y - token.y) > 0.001) {

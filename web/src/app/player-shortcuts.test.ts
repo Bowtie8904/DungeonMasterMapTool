@@ -43,7 +43,7 @@ function fixture() {
       windows: new Map<string, typeof win | typeof other>([[actor.id, win], ['other', other]]),
       quickAccessButton: new Target(),
     },
-    view, tools, toast: vi.fn(), undoDrawing: vi.fn(), openSettings: vi.fn(),
+    view, tools, toast: vi.fn(), undoDrawing: vi.fn(), openSettings: vi.fn(), toggleLightButtons: vi.fn(),
     activeActor: () => context.myActors.find(a => !a.disabled),
   };
   const shortcuts = new PlayerShortcuts(context as never);
@@ -223,5 +223,25 @@ describe('Escape', () => {
     f.modal(true);
     expect(f.escape().handled).toBe(false);
     expect(f.context.openSettings).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('L', () => {
+  it('toggles the light buttons, but not with modifiers, on repeat or over a dialog', () => {
+    const f = fixture();
+    vi.stubGlobal('HTMLInputElement', class {});
+    const shortcuts = new PlayerShortcuts(f.context as never);
+    const press = (overrides: Partial<KeyboardEvent> = {}) => {
+      const event = { key: 'l', target: new Target(), preventDefault: vi.fn(), ...overrides };
+      shortcuts.onKeyDown(event as never);
+      return event;
+    };
+    expect(press().preventDefault).toHaveBeenCalled();
+    press({ key: 'L' });
+    expect(f.context.toggleLightButtons).toHaveBeenCalledTimes(2);
+    press({ ctrlKey: true }); press({ repeat: true }); press({ defaultPrevented: true });
+    f.modal(true);
+    press();
+    expect(f.context.toggleLightButtons).toHaveBeenCalledTimes(2);
   });
 });

@@ -76,6 +76,10 @@ public final class OnlineSessionServer {
             return CompletableFuture.completedFuture(MoveResult.rejected("Portal controls are unavailable on this host"));
         }
 
+        default CompletableFuture<MoveResult> toggleLight(String playerId, String id, String mapId, String levelId) {
+            return CompletableFuture.completedFuture(MoveResult.rejected("Light controls are unavailable on this host"));
+        }
+
         default CompletableFuture<MoveResult> rotateToken(String playerId, String tokenId, String mapId,
                                                            String levelId, double rotationDeg) {
             return CompletableFuture.completedFuture(MoveResult.rejected("Token rotation is unavailable on this host"));

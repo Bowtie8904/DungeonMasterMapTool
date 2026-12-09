@@ -63,6 +63,25 @@ export const settings = {
   set tokenResources(on: boolean) {
     rememberSetting('dmmt.tokenResources', on ? '1' : '0');
   },
+  /** Map buttons this player shows; hidden ones cannot be clicked. L toggles the light buttons. */
+  get showDoors(): boolean {
+    return flag('dmmt.showDoors', true);
+  },
+  set showDoors(on: boolean) {
+    setFlag('dmmt.showDoors', on);
+  },
+  get showWindows(): boolean {
+    return flag('dmmt.showWindows', true);
+  },
+  set showWindows(on: boolean) {
+    setFlag('dmmt.showWindows', on);
+  },
+  get showLights(): boolean {
+    return flag('dmmt.showLights', true);
+  },
+  set showLights(on: boolean) {
+    setFlag('dmmt.showLights', on);
+  },
   /** Performance toggles, each independent; they only change this browser's drawing. */
   get showWeather(): boolean {
     return flag('dmmt.showWeather', true);

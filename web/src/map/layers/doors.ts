@@ -7,16 +7,19 @@ export function doorVisible(d: Door, s: GameState, fog: FogState, scale: number)
   return fog.hasUncoveredCircle((d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2, 12 / scale);
 }
 
-/** Screen-sized door/window badge: closed shows a shut panel, open shows an ajar one. */
+/**
+ * Screen-sized door/window badge: closed shows a shut panel, open shows an ajar one. Hovered, it grows and its
+ * background turns opaque, like a light button.
+ */
 export function drawDoorBadge(ctx: CanvasRenderingContext2D, scale: number, cx: number, cy: number, color: string,
-  window: boolean, open: boolean): void {
-  const k = 1 / scale;
+  window: boolean, open: boolean, hovered = false): void {
+  const k = (hovered ? 1.2 : 1) / scale;
   ctx.save();
   ctx.translate(cx, cy);
   ctx.scale(k, k);
   ctx.beginPath();
   ctx.arc(0, 0, 11, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(26,26,31,0.88)';
+  ctx.fillStyle = hovered ? 'rgb(26,26,31)' : 'rgba(26,26,31,0.88)';
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = color;

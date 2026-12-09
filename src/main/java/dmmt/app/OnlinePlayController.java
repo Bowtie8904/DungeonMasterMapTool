@@ -436,6 +436,10 @@ final class OnlinePlayController {
         @Override public void togglePortal(DmProject.Interactable portal) {
             app.wallEditing.toggleInteractable(portal);
         }
+        @Override public void toggleLight(DmProject.LightSource light) {
+            app.lightEditing.updateLight(light.getId(), light.isEnabled() ? "Player turned light off" : "Player turned light on",
+                    l -> l.setEnabled(!l.isEnabled()));
+        }
         @Override public void applyOverlay(String id, DmProject.OverlayShape shape) {
             DmProject.OverlayShape before = app.overlayEditing.cloneOverlayOrNull(app.overlayEditing.findOverlay(id));
             app.overlayEditing.applyOverlayState(id, shape);
@@ -466,6 +470,15 @@ final class OnlinePlayController {
                 var token = requireParked(target).map.project().getTokens().stream()
                         .filter(t -> tokenId.equals(t.getId())).findFirst().orElseThrow();
                 token.setRotationDeg(rotationDeg);
+                playerStateChanged(target);
+            }
+        }
+        @Override public void togglePlayerLight(DmProject target, DmProject.LightSource light) {
+            if (target == app.state.getProject()) {
+                toggleLight(light);
+            } else {
+                requireParked(target);
+                light.setEnabled(!light.isEnabled());
                 playerStateChanged(target);
             }
         }

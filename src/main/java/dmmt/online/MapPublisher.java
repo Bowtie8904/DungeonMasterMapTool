@@ -412,6 +412,7 @@ final class MapPublisher extends SessionService {
             "mapPing", this::mapPing,
             "setTokenCondition", this::setTokenCondition,
             "togglePortal", this::togglePortal,
+            "toggleLight", this::toggleLight,
             "rotateToken", this::rotateToken,
             "drawing", this::editDrawing,
             "moveToken", this::moveToken);
@@ -483,6 +484,15 @@ final class MapPublisher extends SessionService {
         }
         answerHostCommand(client, cmdId, host.togglePortal(client.playerId, msg.path("id").asText(), msg.path("mapId").asText(),
                 msg.path("levelId").asText()), "Portal interaction failed");
+    }
+
+    private void toggleLight(OnlineClient client, JsonNode msg, String cmdId) {
+        if (paused || !msg.path("id").isTextual() || msg.path("id").asText().isBlank() || !namesMapLevel(msg)) {
+            channels().sendTo(client.ctx, reject(cmdId, paused ? "paused" : "Invalid or unsupported light interaction", null));
+            return;
+        }
+        answerHostCommand(client, cmdId, host.toggleLight(client.playerId, msg.path("id").asText(), msg.path("mapId").asText(),
+                msg.path("levelId").asText()), "Light interaction failed");
     }
 
     private void rotateToken(OnlineClient client, JsonNode msg, String cmdId) {

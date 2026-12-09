@@ -950,7 +950,8 @@ describe('map interaction cursors', () => {
     view.fog.bitmap();
     view['drawDoors'](canvas.getContext() as unknown as CanvasRenderingContext2D, current);
     expect(badge).toHaveBeenCalledTimes(1);
-    expect(badge).toHaveBeenCalledWith(expect.anything(), 20, 20, '#dddddd', kind === 'window', false);
+    // The earlier press left the pointer on the badge, so it is drawn hovered.
+    expect(badge).toHaveBeenCalledWith(expect.anything(), 20, 20, '#dddddd', kind === 'window', false, true);
     expect(view['portalAt'](20, 20)?.id).toBe('portal');
     canvas.pointer('pointerdown', 20, 20); canvas.pointer('pointerup', 20, 20);
     expect(toggle).toHaveBeenCalledWith('portal');
@@ -959,6 +960,68 @@ describe('map interaction cursors', () => {
     expect(view['portalAt'](100, 20)).toBeUndefined();
     current.view = { gridOpacity: 0.08, ...current.view, fogEnabled: false };
     expect(view['portalAt'](100, 20)?.id).toBe('portal');
+  });
+
+  it('shows map light buttons where uncovered, toggles them on click and leaves token lights out', () => {
+    current.lights = [
+      { id: 'lamp', x: 20, y: 20, range: 100, brightness: 1, on: true },
+      { id: 'token-light-hero', x: 60, y: 60, range: 100, brightness: 1, on: true },
+    ];
+    view.fog.configure({ originX: 0, originY: 0, cellSize: 10, cols: 8, rows: 8 });
+    view.fog.bitmap();
+    const toggle = vi.fn();
+    view.onLight = toggle;
+    const translate = vi.fn();
+    const ctx = { save: vi.fn(), restore: vi.fn(), translate, scale: vi.fn(), beginPath: vi.fn(), arc: vi.fn(), fill: vi.fn(),
+      stroke: vi.fn() } as unknown as CanvasRenderingContext2D;
+    const draw = (): number => { translate.mockClear(); view['drawLightButtons'](ctx, current); return translate.mock.calls.length; };
+    expect(draw()).toBe(0);
+    canvas.pointer('pointerdown', 20, 20); canvas.pointer('pointerup', 20, 20);
+    expect(toggle).not.toHaveBeenCalled();
+
+    view.fog.visible.fill(1);
+    view.fog.bitmapDirty = true;
+    view.fog.bitmap();
+    expect(draw()).toBe(1);
+    canvas.pointer('pointerdown', 20, 20); canvas.pointer('pointerup', 20, 20);
+    expect(toggle).toHaveBeenCalledWith('lamp');
+    canvas.pointer('pointerdown', 60, 60); canvas.pointer('pointerup', 60, 60);
+    expect(toggle).toHaveBeenCalledTimes(1);
+
+    view.showLights = false;
+    expect(draw()).toBe(0);
+    canvas.pointer('pointerdown', 20, 20); canvas.pointer('pointerup', 20, 20);
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws an unlocked door badge hovered while the pointer is over it', () => {
+    current.doors = [{ id: 'door', x1: 10, y1: 20, x2: 30, y2: 20, kind: 'door', open: false }];
+    const badge = vi.spyOn(view, 'drawBadge' as never).mockImplementation(() => {});
+    const ctx = canvas.getContext() as unknown as CanvasRenderingContext2D;
+    canvas.pointer('pointermove', 20, 20);
+    view['drawDoors'](ctx, current);
+    expect(badge).toHaveBeenLastCalledWith(expect.anything(), 20, 20, '#dddddd', false, false, true);
+    current.doors[0].locked = true;
+    view['drawDoors'](ctx, current);
+    expect(badge).toHaveBeenLastCalledWith(expect.anything(), 20, 20, '#dddddd', false, false, false);
+    current.doors[0].locked = false;
+    canvas.pointer('pointermove', 200, 200);
+    view['drawDoors'](ctx, current);
+    expect(badge).toHaveBeenLastCalledWith(expect.anything(), 20, 20, '#dddddd', false, false, false);
+  });
+
+  it('hides and disables door or window badges the player turned off', () => {
+    current.doors = [{ id: 'door', x1: 10, y1: 20, x2: 30, y2: 20, kind: 'door', open: false },
+      { id: 'window', x1: 50, y1: 20, x2: 70, y2: 20, kind: 'window', open: false }];
+    const badge = vi.spyOn(view, 'drawBadge' as never).mockImplementation(() => {});
+    view.showDoors = false;
+    view['drawDoors'](canvas.getContext() as unknown as CanvasRenderingContext2D, current);
+    expect(badge).toHaveBeenCalledTimes(1);
+    expect(view['portalAt'](20, 20)).toBeUndefined();
+    expect(view['portalAt'](60, 20)?.id).toBe('window');
+    view.showDoors = true; view.showWindows = false;
+    expect(view['portalAt'](20, 20)?.id).toBe('door');
+    expect(view['portalAt'](60, 20)).toBeUndefined();
   });
 
   it('draws weather beneath fog and fog-enabled badges after fog', () => {

@@ -202,6 +202,9 @@ export class App {
     applyEffectSettings(this.view);
     this.view.smoothMovement = settings.smoothTokens;
     this.view.showMoveLine = settings.moveLine;
+    this.view.showDoors = settings.showDoors;
+    this.view.showWindows = settings.showWindows;
+    this.view.showLights = settings.showLights;
     this.tools.updateDrawingMode('pen');
     this.connectView();
     document.addEventListener('keydown', this.shortcuts.onKeyDown);
@@ -269,6 +272,12 @@ export class App {
   settingsOpenChanged(open: boolean): void { this.sidebar.settingsButton?.setAttribute('aria-pressed', String(open)); }
   toggleSettings(): void { this.settingsPanel.toggle(); }
   openSettings(): void { this.settingsPanel.open(); }
+  toggleLightButtons(): void {
+    settings.showLights = !settings.showLights;
+    this.view.showLights = settings.showLights;
+    this.view.invalidate();
+    this.settingsPanel.syncMapButtons();
+  }
   sendMissingConditionEffects(actorId: string, character: CharacterSheet): void {
     void this.conditions.sendMissingEffects(actorId, character);
   }
@@ -307,6 +316,12 @@ export class App {
       const state = this.store.state;
       if (state && !this.conn.send({ type: 'command', kind: 'togglePortal', id,
         cmdId: `portal-${this.nextCommandNumber()}`, mapId: state.mapId, levelId: state.levelId }))
+        this.toast(sharedText('app.notConnected.edit'));
+    };
+    view.onLight = id => {
+      const state = this.store.state;
+      if (state && !this.conn.send({ type: 'command', kind: 'toggleLight', id,
+        cmdId: `light-${this.nextCommandNumber()}`, mapId: state.mapId, levelId: state.levelId }))
         this.toast(sharedText('app.notConnected.edit'));
     };
     view.onRotate = (tokenId, rotationDeg) => {

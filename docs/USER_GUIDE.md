@@ -238,6 +238,7 @@ The *Lighting* section controls lights and ambience.
   - **Blocked by walls**,
   - **Remove**.
 - Light is blocked by walls and closed doors; open doors let light through.
+- **Online players** see each map light as a small see-through dot where their fog is uncovered (the same warm colour for every light: filled when on, a dark dot with a warm rim when off) and click it to switch the light on or off; they cannot move lights. Lights carried by tokens or equipment have no dot. The switch is undoable for the DM. Players hide the dots with **L** or **Settings > Display > Show lights**.
 - Overlapping lights (and glowing effects, see [Effects](#9-effects-aoe-shapes-and-textures)) brighten the area together and blend their colours by how much each contributes, instead of only the brightest light showing.
 - **Light tint** slider: strength of the light colour over lit areas (0–30 %, saved per map).
 - Online Play uses the DM view's light-tint strength and falloff. Overlapping lights blend colours without stacking extra tint; outdoor lights lose their tint and bright cores outside Night, while indoor lights remain active when indoor darkness is enabled. Player ambient darkness stays at its normal strength.
@@ -267,6 +268,7 @@ Imported doors and windows, and those drawn with the Map building tools, are int
 - Each has a round **icon badge** in the DM view (open/closed glyph, green when open and red when closed by default for both doors and windows) above the fog. Door and window colours are configured separately.
 - With the Select tool, **click the badge or the door line** to open or close it. Hovering highlights it.
 - State affects line of sight and lighting immediately, is undoable and is saved with the map.
+- Online players click a door's or window's badge to open or close it unless it is locked. **Settings > Display > Show doors / Show windows** hides those badges for that player.
 - With Select, **right-click a badge or line** to change its type to **Door** or **Window**, or choose **Delete** to replace it with an ordinary wall. Type changes preserve position, length and open/closed state; both changes and deletion are undoable.
 
 ## 9. Effects (AOE shapes and textures)

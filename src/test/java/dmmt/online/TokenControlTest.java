@@ -476,6 +476,39 @@ class TokenControlTest {
     }
 
     @Test
+    void playersToggleMapLightsButNotTokenLightsAndRecheckPauseAndMap() throws Exception {
+        TestApp app = new TestApp();
+        var controller = new OnlineSessionController(temp, app);
+        Campaign campaign = controller.store().create("Lights");
+        campaign.getPlayers().add(Campaign.Player.builder().id("player").name("Player").build());
+        DmProject.LightSource lamp = DmProject.LightSource.builder().id("lamp").build();
+        try {
+            Fx.call(() -> {
+                try (var socket = new java.net.ServerSocket(0)) {
+                    String port = String.valueOf(socket.getLocalPort());
+                    Tuning.apply(key -> "online.port".equals(key) ? port : null);
+                }
+                app.project.getLighting().getLights().add(lamp);
+                app.project.getTokens().getFirst().setLight(DmProject.LightSource.builder().id("token-light-token").build());
+                controller.start(campaign);
+                return null;
+            });
+            assertTrue(controller.toggleLight("player", "lamp", "map", "level").get(30, TimeUnit.SECONDS).ok());
+            assertFalse(lamp.isEnabled());
+            assertTrue(controller.toggleLight("player", "lamp", "map", "level").get(30, TimeUnit.SECONDS).ok());
+            assertTrue(lamp.isEnabled());
+            assertFalse(controller.toggleLight("player", "token-light-token", "map", "level").get(5, TimeUnit.SECONDS).ok());
+            assertFalse(controller.toggleLight("player", "missing", "map", "level").get(5, TimeUnit.SECONDS).ok());
+            assertFalse(controller.toggleLight("player", "lamp", "wrong", "level").get(5, TimeUnit.SECONDS).ok());
+            Fx.call(() -> { controller.server().setPaused(true); return null; });
+            assertFalse(controller.toggleLight("player", "lamp", "map", "level").get(5, TimeUnit.SECONDS).ok());
+            assertTrue(lamp.isEnabled());
+        } finally {
+            Fx.call(() -> { controller.stop(); Tuning.reset(); return null; });
+        }
+    }
+
+    @Test
     void mapPingsAreTransientSharedAndValidatePlayerMapPauseAndCoordinates() throws Exception {
         TestApp app = new TestApp();
         var controller = new OnlineSessionController(temp, app);

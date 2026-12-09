@@ -35,6 +35,7 @@ const SHORTCUTS = [
   'R - Activate the Distance ruler.',
   'Space - Center on character.',
   'P - Ping.',
+  'L - Show or hide light buttons.',
   'Arrow keys - Move selected controlled tokens by half a tile.',
   'Ctrl+Z / Cmd+Z - Undo your latest drawing edit.',
   'Delete / Backspace - Delete selected owned drawings or measurements.',
@@ -91,6 +92,9 @@ export class SettingsPanel {
   private audioSection = el('div', { class: 'settings-pane-body' });
   private volumeBox = el('span', { class: 'volumes' });
   /** The controls of the host's music and ambience, shown while the host plays audio. */
+  private readonly showDoors = el('input', { type: 'checkbox', checked: settings.showDoors });
+  private readonly showWindows = el('input', { type: 'checkbox', checked: settings.showWindows });
+  private readonly showLights = el('input', { type: 'checkbox', checked: settings.showLights });
   private streamBox = el('div', { class: 'settings-audio-stream' });
   private streamOffHint = el('p', { class: 'tool-hint' }, 'Music and ambience volumes appear here while the DM plays audio.');
   private diceVolume = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(settings.diceVolume), title: 'Dice volume' });
@@ -302,6 +306,13 @@ export class SettingsPanel {
       settings.tokenResources = resources.checked;
       this.host.refreshTokenResources();
     });
+    const mapButton = (box: HTMLInputElement, set: (on: boolean) => void) => box.addEventListener('change', () => {
+      set(box.checked);
+      this.host.view.invalidate();
+    });
+    mapButton(this.showDoors, on => { settings.showDoors = this.host.view.showDoors = on; });
+    mapButton(this.showWindows, on => { settings.showWindows = this.host.view.showWindows = on; });
+    mapButton(this.showLights, on => { settings.showLights = this.host.view.showLights = on; });
     const uiSize = el('select', {}, ...UI_SIZE_CHOICES.map(factor =>
       el('option', { value: String(factor) }, factor === 1 ? '100% (fit to screen)' : `${Math.round(factor * 100)}%`)));
     uiSize.value = String(uiSizeFactor());
@@ -318,7 +329,20 @@ export class SettingsPanel {
       el('label', { class: 'setting-check', title: 'While dragging your token, show a dashed line from its start with the distance in tiles and Daggerheart range.' },
         moveLine, ' Show movement distance line'),
       el('label', { class: 'setting-check', title: 'Show HP, Stress, Armor and Hope on your own tokens, like the DM sees them.' },
-        resources, ' Show resources on my tokens'));
+        resources, ' Show resources on my tokens'),
+      el('label', { class: 'setting-check', title: 'Show the door buttons on the map. Click one to open or close the door.' },
+        this.showDoors, ' Show doors'),
+      el('label', { class: 'setting-check', title: 'Show the window buttons on the map. Click one to open or close the window.' },
+        this.showWindows, ' Show windows'),
+      el('label', { class: 'setting-check', title: 'Show the light buttons on the map. Click one to turn the light on or off. L toggles this.' },
+        this.showLights, ' Show lights'));
+  }
+
+  /** Re-reads the map button settings after a shortcut changed them. */
+  syncMapButtons(): void {
+    this.showDoors.checked = settings.showDoors;
+    this.showWindows.checked = settings.showWindows;
+    this.showLights.checked = settings.showLights;
   }
 
   private performanceSettings(): HTMLElement {

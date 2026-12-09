@@ -23,11 +23,13 @@ export interface PlayerShortcutsHost {
   toast(text: string): void;
   /** Opens the Settings window (Escape; the window closes itself on Escape). */
   openSettings(): void;
+  /** Shows or hides the light buttons on the map (L). */
+  toggleLightButtons(): void;
 }
 
 /**
  * The player's keyboard shortcuts: C (sheet), F (Quick Access), D (damage), R (Distance ruler), Space (center on the
- * character), P (ping) and Ctrl/Cmd+Z (undo the latest drawing edit). None acts while typing or while a dialog is open.
+ * character), P (ping), L (show or hide light buttons) and Ctrl/Cmd+Z (undo the latest drawing edit). None acts while typing or while a dialog is open.
  * Escape opens Settings, also while typing, unless a dialog is open or something it belongs to (a menu, a popup) took it.
  */
 export class PlayerShortcuts {
@@ -43,6 +45,8 @@ export class PlayerShortcuts {
     if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && isKey(e, 'p')
       && !document.querySelector('dialog[open]') && !this.host.view.paused) {
       e.preventDefault(); this.host.tools.clickPing();
+    } else if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && isKey(e, 'l') && !document.querySelector('dialog[open]')) {
+      e.preventDefault(); this.host.toggleLightButtons();
     } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && isKey(e, 'z')) {
       e.preventDefault(); this.host.undoDrawing();
     }

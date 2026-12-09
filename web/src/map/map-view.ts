@@ -12,6 +12,7 @@ import type { LoadProgress } from './load-progress';
 import { MapInput, MoveCommit } from './input';
 import { drawToolAnnotations } from './layers/annotations';
 import { doorVisible, drawDoorBadge } from './layers/doors';
+import { drawLightButton, lightButtonVisible, switchableLights } from './layers/light-buttons';
 import { drawFog } from './layers/fog';
 import { drawGrid } from './layers/grid';
 import { LightingLayer } from './layers/lighting';
@@ -60,6 +61,11 @@ export class MapView {
   serverNow: () => number = () => Date.now();
   onMove: (m: MoveCommit) => void = () => {};
   onPortal: (id: string) => void = () => {};
+  onLight: (id: string) => void = () => {};
+  /** Which map buttons this player shows (Settings; L toggles the light buttons). */
+  showDoors = true;
+  showWindows = true;
+  showLights = true;
   onRotate: (tokenId: string, rotationDeg: number) => void = () => {};
   onOpenActor: (actorId: string) => void = () => {};
   onTokenContext: (token: Token, screenX: number, screenY: number) => boolean = () => false;
@@ -444,6 +450,8 @@ export class MapView {
     this.viewport.world(ctx);
     this.drawFog(ctx, s);
     if (s.view?.fogEnabled !== false && this.fog.grid) this.drawDoors(ctx, s);
+    // Light buttons stay out of the cached scene so hovering one redraws it.
+    this.drawLightButtons(ctx, s);
     this.drawPings(ctx, s);
     this.drawToolAnnotations(ctx, s);
   }
@@ -461,15 +469,26 @@ export class MapView {
   }
 
   private drawDoors(ctx: CanvasRenderingContext2D, s: GameState): void {
+    const hovered = this.input.hoveredPortalId();
     for (const d of s.doors) {
-      if (!doorVisible(d, s, this.fog, this.viewport.screenScale)) continue;
+      if (!this.input.portalShown(d) || !doorVisible(d, s, this.fog, this.viewport.screenScale)) continue;
       const window = (d.kind ?? '').toLowerCase() === 'window';
-      this.drawBadge(ctx, (d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2, '#dddddd', window, d.open);
+      this.drawBadge(ctx, (d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2, '#dddddd', window, d.open, d.id === hovered);
     }
   }
 
-  private drawBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string, window: boolean, open: boolean): void {
-    drawDoorBadge(ctx, this.viewport.screenScale, cx, cy, color, window, open);
+  /** The switchable map lights' buttons, the hovered one emphasized. */
+  private drawLightButtons(ctx: CanvasRenderingContext2D, s: GameState): void {
+    if (!this.showLights) return;
+    const hovered = this.input.hoveredLightId();
+    for (const l of switchableLights(s)) {
+      if (lightButtonVisible(l, s, this.fog, this.viewport.screenScale)) drawLightButton(ctx, this.viewport.screenScale, l, l.id === hovered);
+    }
+  }
+
+  private drawBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string, window: boolean, open: boolean,
+    hovered = false): void {
+    drawDoorBadge(ctx, this.viewport.screenScale, cx, cy, color, window, open, hovered);
   }
 
   private drawTokens(ctx: CanvasRenderingContext2D, s: GameState, ppc: number): void {
