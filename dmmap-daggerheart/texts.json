@@ -1145,7 +1145,7 @@
   "sheet.feature.use": "Use",
   "sheet.header.castFallback": "The spell",
   "sheet.header.class": "Class: ",
-  "sheet.header.deathMove": "Death move...",
+  "sheet.header.deathMove": "Death move",
   "sheet.header.deathMoveTitle": "Choose a death move when all HP are marked",
   "sheet.header.domains": "Domains: ",
   "sheet.header.helpAlly": "Help an Ally",

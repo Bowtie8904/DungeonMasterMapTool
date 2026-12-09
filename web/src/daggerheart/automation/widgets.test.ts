@@ -236,6 +236,11 @@ describe('v2 roll rows', () => {
     const select = many.querySelector('.dh-roll-option-control select')!;
     expect([select.getAttribute('aria-label'), many.querySelectorAll('.choice-seg').length]).toEqual(['Weapon trait', 0]);
     expect(chosenLabels(many.querySelector('.choice')!)).toEqual(['Agility -1']);
+    // Long labels never become pills, which do not wrap and would squeeze the option text beside them.
+    const long = rollOptionRow({ ...boost, choices: [{ binding: 'experience', label: 'Helper Experience', ariaLabel: 'Helper Experience',
+      value: 'none', options: [{ id: 'none', label: 'No Experience' }, { id: 'experience-0', label: 'Tactician: Testing experience (+2)' }] }] })
+      .row as unknown as FakeElement;
+    expect([long.querySelectorAll('.dh-roll-option-control select').length, long.querySelectorAll('.choice-seg').length]).toEqual([1, 0]);
   });
 
   it('renders after-roll triggers as section-styled buttons with costs', async () => {

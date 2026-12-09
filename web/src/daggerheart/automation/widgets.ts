@@ -8,7 +8,7 @@ import { summonProblem, type SummonRequest } from '../../automation/runtime';
 import { signed } from '../../core/util/format';
 import { literalText } from '../../automation/required-texts';
 import { sharedPlural, sharedText } from '../text-catalog';
-import { choiceField, type ChoiceControl } from '../../core/choice';
+import { choiceField, SEGMENT_LABEL_MAX, type ChoiceControl } from '../../core/choice';
 import { stepper, stepperField, type StepperControl } from '../../core/stepper';
 import { characterChoice, characterOption, gameChoice, type CharacterIdentity } from '../game-choice';
 
@@ -239,9 +239,13 @@ export function optionRowText(view: RollRuleView): string {
     + `${view.costText ? ` (${view.costText}${view.amount?.costSuffix ?? ''})` : ''}`;
 }
 
-/** Roll-dialog option row with a checkbox; returns the row and its input. */
-/** The most options a roll option's inline choice shows as a pill toggle; more become a compact select. */
+/**
+ * The most options a roll option's inline choice shows as a pill toggle; more, or any label longer than
+ * {@link SEGMENT_LABEL_MAX}, become a compact select.
+ */
 export const ROLL_TOGGLE_MAX = 3;
+
+/** Roll-dialog option row with a checkbox; returns the row and its input. */
 
 export function rollOptionRow(view: RollRuleView, onChange?: (checked: boolean, controlChanged: boolean) => void):
   { row: HTMLElement; input: HTMLInputElement; amount?: HTMLInputElement; choices: Map<string, ChoiceControl> } {
@@ -255,11 +259,13 @@ export function rollOptionRow(view: RollRuleView, onChange?: (checked: boolean, 
     onChange: () => onChange?.(input.checked, true) });
   const choices = new Map<string, ChoiceControl>();
   // An inline choice sits in the control column without a caption (its prompt is the accessible name): up to
-  // ROLL_TOGGLE_MAX options as a small pill toggle, more as a compact select.
+  // ROLL_TOGGLE_MAX short options as a small pill toggle, more or longer ones as a compact select (long pills
+  // never wrap, so they would squeeze the option text beside them to nothing).
   const controls = (view.choices ?? []).map(control => {
+    const options = control.options.map(option => ({ id: option.id, label: `${option.label}${option.detail === undefined ? '' : ` ${signed(option.detail)}`}` }));
+    const pills = options.length <= ROLL_TOGGLE_MAX && options.every(option => option.label.length <= SEGMENT_LABEL_MAX);
     const picker = gameChoice({ label: control.ariaLabel, value: [control.value], onChange: () => onChange?.(input.checked, true),
-      toggleMax: ROLL_TOGGLE_MAX, class: 'choice-compact',
-      options: control.options.map(option => ({ id: option.id, label: `${option.label}${option.detail === undefined ? '' : ` ${signed(option.detail)}`}` })) });
+      presentation: pills ? 'segmented' : 'select', class: 'choice-compact', options });
     choices.set(control.binding, picker);
     return el('div', { class: 'dh-roll-option-control' }, picker.element);
   });
