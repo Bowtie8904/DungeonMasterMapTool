@@ -105,9 +105,11 @@ try {
   app.chatRecipient.value = 'dm';
   const chat = appRoot.querySelector('.chat-section');
   chat.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }));
-  await until(() => requests.some(request => request.url === '/api/chat-cards'));
+  await until(() => document.querySelector('dialog.inventory-picker') || requests.some(request => request.url === '/api/chat-cards' && request.body?.actorId === 'source'));
+  document.querySelector('dialog.inventory-picker')?.querySelector('button[type=submit]').click();
+  await until(() => requests.some(request => request.url === '/api/chat-cards' && request.body?.actorId === 'source'));
   const posted = requests.find(request => request.url === '/api/chat-cards' && request.body?.actorId === 'source');
-  assert(posted?.body.toId === 'dm' && posted.body.category === 'item', 'Dropping in real chat posts to the selected recipient');
+  assert(posted?.body.toId === 'dm' && posted.body.category === 'item' && posted.body.offerQuantity > 0, 'Dropping in real chat offers the entry for transfer to the selected recipient');
   app.myActors = [{ id: 'one', name: 'Rook' }, { id: 'two', name: 'Mira' }];
   app.ensureSheet = async () => ({ save: { flush: async () => {}, refresh: async () => {} }, bus: { notify: () => {} } });
   const grabbing = app.grabCard({ ...common, ...entries[4] }, 1);

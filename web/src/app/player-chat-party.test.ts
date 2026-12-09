@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
 import { sharedText } from '../daggerheart/text-catalog';
+import { INVENTORY_DRAG, prepareInventoryDrag } from '../shared-cards';
 import type { ChatMessage } from '../protocol';
 import { Store } from '../store';
 import { PlayerChat, type PlayerChatHost } from './player-chat';
@@ -25,6 +26,52 @@ beforeEach(() => {
   }));
 });
 afterEach(() => vi.unstubAllGlobals());
+
+function dropHost(handle: SheetHandle): PlayerChatHost {
+  return {
+    playerId: 'p1', store: new Store(),
+    conn: { isOpen: true, sessionId: 's', chatActionReports: false, send: () => true },
+    sheets: { handles: new Map([['hero', handle]]), ensureSheet: async () => handle },
+    actors: { mine: [{ id: 'hero', name: 'Hero' } as never], active: () => undefined, enabled: () => [] },
+    toast: vi.fn(), chatVisible: () => true, showChat: () => {}, setUnread: () => {},
+  };
+}
+
+async function dropOnChat(chat: PlayerChat, payload: Record<string, unknown>): Promise<void> {
+  Object.assign(chat.panel.recipient, { selectedOptions: [] });
+  const [drop] = (chat.element as unknown as FakeElement).listeners.get('drop')!;
+  await drop({ preventDefault() {}, dataTransfer: { types: [INVENTORY_DRAG], getData: () => JSON.stringify(payload) } } as never);
+  await settle();
+}
+
+it('offers a dropped sheet row for transfer, asking how many (all by default) like the transfer button', async () => {
+  const handle = { character: {}, save: { flush: vi.fn(async () => {}) } } as unknown as SheetHandle;
+  const chat = new PlayerChat(dropHost(handle));
+  body.append(chat.element as unknown as FakeElement);
+  const entry = { category: 'item', item: { name: 'Torch', type: 'gear', qty: 4 } };
+  await dropOnChat(chat, { actorId: 'hero', entry, token: prepareInventoryDrag(async () => {}), available: 4 });
+  const dialog = openDialog(body, 'Offer Torch')!;
+  expect(dialog.querySelector('input.stepper-value')!.value).toBe('4');
+  await dialog.querySelectorAll('button').find(button => button.ariaLabel.startsWith('Decrease'))!.click();
+  await dialog.querySelector('form')!.dispatch('submit');
+  await settle();
+  expect(calls).toEqual([{ url: '/api/chat-cards', body: { actorId: 'hero', ...entry, offerQuantity: 3 } }]);
+});
+
+it('offers a single dropped unit without asking, and posts nothing when the offer is cancelled', async () => {
+  const handle = { character: {}, save: { flush: vi.fn(async () => {}) } } as unknown as SheetHandle;
+  const chat = new PlayerChat(dropHost(handle));
+  body.append(chat.element as unknown as FakeElement);
+  const sword = { category: 'weapon', item: { name: 'Sword' } };
+  await dropOnChat(chat, { actorId: 'hero', entry: sword, token: prepareInventoryDrag(async () => {}), available: 1 });
+  expect(openDialog(body)).toBeUndefined();
+  expect(calls).toEqual([{ url: '/api/chat-cards', body: { actorId: 'hero', ...sword, offerQuantity: 1 } }]);
+  calls = [];
+  await dropOnChat(chat, { actorId: 'hero', entry: { category: 'gold', item: { name: 'Gold' } }, token: prepareInventoryDrag(async () => {}), available: 5 });
+  await openDialog(body, 'Offer Gold')!.buttons('Cancel')[0].click();
+  await settle();
+  expect(calls).toEqual([]);
+});
 
 it('moves units of an own offer into the party, saving the source sheet before and reloading it after', async () => {
   const order: string[] = [];

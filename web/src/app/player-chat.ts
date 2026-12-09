@@ -8,7 +8,7 @@ import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from '../chat-panel';
 import { rollButtons } from '../daggerheart/rollbuttons';
 import { sharedText } from '../daggerheart/text-catalog';
 import type { Actor, ChatMessage, GameState, RollMessage } from '../protocol';
-import { INVENTORY_DRAG, postCard, postPartyCard, waitForInventoryDrag, type GrabQuantity, type SharedCard, type SharedEntry } from '../shared-cards';
+import { INVENTORY_DRAG, pickOfferQuantity, postCard, postPartyCard, waitForInventoryDrag, type InventoryDrop, type GrabQuantity, type SharedCard, type SharedEntry } from '../shared-cards';
 import type { Store } from '../store';
 import type { SheetHandle } from './sheet-host';
 
@@ -38,7 +38,8 @@ export interface PlayerChatHost {
 
 /**
  * The player's chat: the log with roll and action buttons for the player's sheets, the composer (messages, `/em` emotes
- * and `/roll`), and the shared cards. Inventory entries dropped on the chat are posted as cards; a card's items can be
+ * and `/roll`), and the shared cards. Inventory entries dropped on the chat are offered for transfer
+ * (asking how many, like the transfer button); a card's items can be
  * grabbed into another owned character.
  */
 export class PlayerChat {
@@ -229,9 +230,11 @@ export class PlayerChat {
       if (!e.dataTransfer?.types.includes(INVENTORY_DRAG)) return;
       e.preventDefault();
       const drop = async () => {
-        const payload: { actorId: string; entry: SharedEntry; token: string } = JSON.parse(e.dataTransfer!.getData(INVENTORY_DRAG));
+        const payload = JSON.parse(e.dataTransfer!.getData(INVENTORY_DRAG)) as InventoryDrop;
         await waitForInventoryDrag(payload.token);
-        await this.shareEntry(payload.actorId, payload.entry);
+        // Like the transfer button: offer all units of the entry, asking how many when there is more than one.
+        const quantity = await pickOfferQuantity(payload.entry, payload.available ?? 1);
+        if (quantity !== null) await this.shareEntry(payload.actorId, payload.entry, quantity);
       };
       void drop().catch((e: Error) => this.host.toast(e.message));
     });

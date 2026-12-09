@@ -1,11 +1,10 @@
 // The tools on sheet entries: post to chat, offer for transfer, drag to another character, favorite and delete; the
 // party inventory's rows reuse post, offer and delete (entryTools) with a take tool of their own.
-import { CANCEL_LABEL, el, openDialog } from '../../core/dom';
-import { quantityField } from '../../core/stepper';
+import { el } from '../../core/dom';
 import { confirmDialog } from '../../dialogs';
 import { DomainCard } from '../data';
 import { iconButton } from '../../icons';
-import { INVENTORY_DRAG, prepareInventoryDrag, transferable, type SharedEntry } from '../../shared-cards';
+import { INVENTORY_DRAG, pickOfferQuantity, prepareInventoryDrag, transferable, type SharedEntry } from '../../shared-cards';
 import { favoriteKey, isFavorite, type FavoriteCategory } from '../quick-access';
 import type { SheetCtx } from './context';
 import type { InventoryCtx } from './inventory-rows';
@@ -51,7 +50,7 @@ export function share(ctx: SheetCtx, node: HTMLElement, entry: SharedEntry, offe
       if (!e.dataTransfer) return;
       const token = prepareInventoryDrag(opts.onPrepareShare!);
       e.dataTransfer.effectAllowed = 'copy';
-      e.dataTransfer.setData(INVENTORY_DRAG, JSON.stringify({ actorId: opts.actorId, entry, token }));
+      e.dataTransfer.setData(INVENTORY_DRAG, JSON.stringify({ actorId: opts.actorId, entry, token, available: offerAvailable(ctx, entry) }));
     });
   }
   return node;
@@ -99,8 +98,9 @@ function deleteEntryButton(ctx: InventoryCtx, entry: SharedEntry, texts: () => D
   });
 }
 
-export function offerEntry(ctx: InventoryCtx, entry: SharedEntry): void {
-  const { c, opts } = ctx;
+/** How many units of an entry the character holds for a transfer offer: its gold, or all its identical stacks. */
+export function offerAvailable(ctx: InventoryCtx, entry: SharedEntry): number {
+  const { c } = ctx;
   const identity = (item: SharedEntry['item']) => {
     const fields = Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'qty' && key !== 'image' && key !== 'instanceId'));
     if ('catalog' in item && item.catalog?.values) {
@@ -111,28 +111,16 @@ export function offerEntry(ctx: InventoryCtx, entry: SharedEntry): void {
     return JSON.stringify(fields, (_key, value: unknown) => value && typeof value === 'object' && !Array.isArray(value)
       ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b))) : value);
   };
-  const available = entry.category === 'gold' ? Math.max(0, Math.floor(c.gold))
+  return entry.category === 'gold' ? Math.max(0, Math.floor(c.gold))
     : (entry.category === 'item' ? c.inventory : entry.category === 'weapon' ? c.carriedWeapons : c.carriedArmor)
       .filter(item => identity(item) === identity(entry.item))
       .reduce((n, item) => n + ('qty' in item ? item.qty : 1), 0);
-  if (available <= 0) return;
-  if (available <= 1) { opts.onShare?.(entry, 1); return; }
-  const field = quantityField(`Quantity (up to ${available})`, { value: available, min: 1, max: available, label: 'Quantity to offer' });
-  const quantity = field.control;
-  const cancel = el('button', { type: 'button' }, CANCEL_LABEL);
-  const submit = el('button', { type: 'submit', class: 'primary' }, 'Offer transfer');
-  const form = el('form', {}, el('h3', {}, `Offer ${entry.item.name}`),
-    field.element, el('div', { class: 'acts' }, cancel, submit));
-  cancel.addEventListener('click', () => dialog.close());
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    if (!form.reportValidity()) return;
-    opts.onShare?.(entry, quantity.value);
-    dialog.close();
+}
+
+export function offerEntry(ctx: InventoryCtx, entry: SharedEntry): void {
+  void pickOfferQuantity(entry, offerAvailable(ctx, entry)).then(quantity => {
+    if (quantity !== null) ctx.opts.onShare?.(entry, quantity);
   });
-  const dialog = openDialog({ class: 'inventory-picker', ariaLabel: `Offer ${entry.item.name}`, body: [form], cancel });
-  quantity.focus();
-  quantity.input.select();
 }
 
 export function deleteCardButton(ctx: SheetCtx, d: DomainCard): HTMLButtonElement {

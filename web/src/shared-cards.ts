@@ -19,6 +19,8 @@ export type SharedEntry =
   | { category: 'gold'; item: { name: string } };
 export type SharedCard = SharedEntry & { cardId: string; actorId: string; actorName: string; available: number; offerQuantity?: number; fromDm?: boolean; claimed?: number; cancelled?: boolean; badges?: string[]; sections?: Array<{ name?: string; text: string }> };
 export const INVENTORY_DRAG = 'application/x-dmmt-inventory';
+/** What a dragged sheet row carries: its character, the entry, the token of the source sheet's save, and the units it can offer. */
+export interface InventoryDrop { actorId: string; entry: SharedEntry; token: string; available?: number }
 
 export function transferable(entry: SharedEntry): boolean {
   return (entry.category === 'weapon' && !entry.item.generated) || entry.category === 'armor' || entry.category === 'item' || entry.category === 'gold';
@@ -120,6 +122,13 @@ export function pickQuantity(options: QuantityDialog): Promise<number | null> {
     quantity.focus();
     quantity.input.select();
   });
+}
+
+/** Asks how many units of an entry to offer for transfer (all by default; one is offered without asking); null when cancelled. */
+export function pickOfferQuantity(entry: SharedEntry, available: number): Promise<number | null> {
+  if (available <= 0) return Promise.resolve(null);
+  return pickQuantity({ max: available, start: available, title: `Offer ${entry.item.name}`, label: `Quantity (up to ${available})`,
+    confirm: 'Offer transfer', stepperLabel: 'Quantity to offer' });
 }
 
 /** Asks how many units to grab; resolves null when cancelled. */

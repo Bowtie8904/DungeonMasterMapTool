@@ -1,7 +1,7 @@
 // Moving units between the party inventory and a player's character: Take (party row -> character) and dropping a
 // sheet row on the party window (character -> party). Both save the character's sheet first and reload it after.
 import { pickActor, type ActorChoice } from '../../actor-picker';
-import { INVENTORY_DRAG, pickQuantity, waitForInventoryDrag, type SharedEntry } from '../../shared-cards';
+import { INVENTORY_DRAG, pickQuantity, waitForInventoryDrag, type InventoryDrop, type SharedEntry } from '../../shared-cards';
 import { sharedText } from '../text-catalog';
 import { putIntoParty, takeFromParty, type PartyCategory } from './api';
 import type { PartyModel } from './model';
@@ -23,8 +23,6 @@ export interface PartyTransferHost {
   loadedSheet(actorId: string): PartySheet | undefined;
 }
 
-/** What a sheet row dropped on the party window carries (`share` in sheet/sharing.ts). */
-export interface InventoryDrop { actorId: string; entry: SharedEntry; token: string }
 
 function partyCategory(entry: SharedEntry): PartyCategory | null {
   return entry.category === 'gold' || entry.category === 'item' || entry.category === 'weapon' || entry.category === 'armor' ? entry.category : null;

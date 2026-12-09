@@ -333,7 +333,7 @@ it('offers matching inventory stacks together when only their artwork differs', 
     const form = body.querySelectorAll('form').at(-1)!;
     expect(form.querySelectorAll('input')[0].value).toBe('2');
     Reflect.apply(form.listeners.get('submit')!, form, [{ preventDefault() {} }]);
-    expect(onShare).toHaveBeenLastCalledWith({ category: 'item', item }, 2);
+    await vi.waitFor(() => expect(onShare).toHaveBeenLastCalledWith({ category: 'item', item }, 2));
   }
 });
 
