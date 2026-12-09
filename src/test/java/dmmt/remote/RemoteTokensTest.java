@@ -122,7 +122,9 @@ class RemoteTokensTest
             var saved = h.service.load().getEntries().getFirst().getToken();
             assertEquals("Customized Burrower", saved.getName());
             assertEquals("#123456", saved.getColor());
-            assertEquals(token.getAdversary(), saved.getAdversary());
+            var renamedAdversary = dmmt.service.TokenLibraryService.copy(token).getAdversary();
+            renamedAdversary.setName("Customized Burrower");
+            assertEquals(renamedAdversary, saved.getAdversary(), "The token name leads; the statblock follows a rename");
             assertFalse(Files.exists(directory.resolve("client-library").resolve("tokens.json")));
             var invalid = dmmt.service.TokenLibraryService.copy(token).getAdversary();
             invalid.setMaxHp(101);

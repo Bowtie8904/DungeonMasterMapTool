@@ -2,6 +2,7 @@ package dmmt.ui;
 
 import dmmt.model.DaggerheartAdversary;
 import dmmt.model.DmProject;
+import dmmt.service.TokenLibraryService;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -85,6 +86,8 @@ public final class AdversaryStatblockWindow {
     private final FeatureHandler featureLinks;
     private final VBox content = new VBox(10);
     private final ScrollPane scroll = new ScrollPane(content);
+    /** The token name, which leads over the imported statblock's name. */
+    private String adversaryName;
 
     public AdversaryStatblockWindow(Window owner, Supplier<DmProject.TokenInstance> tokenSupplier,
                                     Supplier<DmProject.TokenDefinition> definitionSupplier,
@@ -131,12 +134,13 @@ public final class AdversaryStatblockWindow {
             return;
         }
         DaggerheartAdversary adversary = definition.getAdversary();
+        adversaryName = TokenLibraryService.adversaryName(definition);
         double scrollPosition = scroll.getVvalue();
         content.getChildren().clear();
-        stage.setTitle(adversary.getName());
+        stage.setTitle(adversaryName);
         DaggerheartAdversary.CombatState state = token.getAdversaryState();
 
-        VBox header = new VBox(4, heading(adversary.getName()));
+        VBox header = new VBox(4, heading(adversaryName));
         Label tier = new Label("Tier " + adversary.getTier() + optional(" · ", adversary.getCategoryDisplayText()));
         tier.getStyleClass().add("adversary-subtitle");
         header.getChildren().add(tier);
@@ -304,7 +308,7 @@ public final class AdversaryStatblockWindow {
         button.setMaxHeight(ROLL_HEIGHT + 4);
         button.setTooltip(new Tooltip("Link " + feature.getName() + " in chat"));
         button.setAccessibleText("Link " + feature.getName() + " in chat");
-        button.setOnAction(event -> featureLinks.link(adversary.getName(), feature.getName(),
+        button.setOnAction(event -> featureLinks.link(adversaryName, feature.getName(),
                 feature.getClassification(), feature.getDescription()));
         return button;
     }
@@ -350,7 +354,7 @@ public final class AdversaryStatblockWindow {
                 Button button = styledRollButton(action);
                 button.getStyleClass().add("reaction");
                 button.setAccessibleText("Prompt players to roll a " + trait + " reaction");
-                button.setOnAction(event -> reactions.prompt(adversary.getName() + " · " + trait + " Reaction", trait));
+                button.setOnAction(event -> reactions.prompt(adversaryName + " · " + trait + " Reaction", trait));
                 flow.getChildren().add(button);
             } else if ("make an attack".equalsIgnoreCase(action)) {
                 flow.getChildren().add(rollButton(action, "1d20" + signed(adversary.getAttackModifier()),

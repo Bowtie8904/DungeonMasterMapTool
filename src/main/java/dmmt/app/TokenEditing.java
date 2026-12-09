@@ -148,6 +148,8 @@ final class TokenEditing {
             host.requestRemoteCommit();
         }
         host.clipboardDefinitionChanged(definition);
+        adversaryWindows.values().stream().filter(AdversaryStatblockWindow::isShowing).toList()
+                .forEach(AdversaryStatblockWindow::refresh);
         host.renderDm();
         host.renderPlayer();
     }
@@ -161,7 +163,7 @@ final class TokenEditing {
         DmProject.TokenInstance token = findToken(id);
         DmProject.TokenDefinition definition = token == null ? null
                 : state.getProject().getTokenDefinitions().get(token.getDefinitionId());
-        String name = definition == null || definition.getAdversary() == null ? null : definition.getAdversary().getName();
+        String name = definition == null || definition.getAdversary() == null ? null : TokenLibraryService.adversaryName(definition);
         return new AdversaryDamageRoll(name, damage.name(), AdversaryDamageRoll.damageTypeOf(label), damage.text());
     }
 
@@ -531,6 +533,7 @@ final class TokenEditing {
             DmProject.TokenDefinition after = TokenLibraryService.copy(edited);
             after.setId(before.getId());
             after.setAdversary(before.getAdversary());
+            TokenLibraryService.syncAdversaryName(after);
             String definitionId = before.getId();
             history.execute("Edit adversary token", () -> {
                 state.getProject().getTokenDefinitions().put(definitionId, TokenLibraryService.copy(after));

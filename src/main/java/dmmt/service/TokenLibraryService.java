@@ -358,6 +358,7 @@ public final class TokenLibraryService
             throw new IOException("Enter a non-empty token name without control characters.");
         }
         token.setName(token.getName().trim());
+        syncAdversaryName(token);
         if (!Double.isFinite(token.getSizeTiles()) || token.getSizeTiles() < 0.5
                 || token.getSizeTiles() * 2 != Math.rint(token.getSizeTiles() * 2))
         {
@@ -369,6 +370,21 @@ public final class TokenLibraryService
         }
         if (token.getShape() == null)
             throw new IOException("Choose a token shape.");
+    }
+
+    /** The token name is leading: an imported adversary statblock takes the name of its token. */
+    public static void syncAdversaryName(TokenDefinition token)
+    {
+        if (token.getAdversary() != null && token.getName() != null && !token.getName().isBlank())
+            token.getAdversary().setName(token.getName().trim());
+    }
+
+    /** The name an adversary token goes by in its statblock and the chat: the token name, else the statblock's. */
+    public static String adversaryName(TokenDefinition token)
+    {
+        if (token.getName() != null && !token.getName().isBlank())
+            return token.getName().trim();
+        return token.getAdversary() == null ? null : token.getAdversary().getName();
     }
 
     private static String validName(String name) throws IOException

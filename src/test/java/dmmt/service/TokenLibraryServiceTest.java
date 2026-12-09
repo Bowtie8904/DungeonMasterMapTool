@@ -42,6 +42,23 @@ class TokenLibraryServiceTest
     }
 
     @Test
+    void renamingAnAdversaryTokenRenamesItsStatblock() throws Exception
+    {
+        var definition = DmProject.TokenDefinition.builder().id("burrower").name("Acid Burrower")
+                .color("#336699").shape(DmProject.TokenShape.CIRCLE).sizeTiles(1)
+                .adversary(DaggerheartAdversary.builder().name("Acid Burrower").difficulty(14).maxHp(8).maxStress(3).build())
+                .build();
+        var stale = TokenLibraryService.copy(definition);
+        stale.setName("Big Worm");
+        assertEquals("Big Worm", TokenLibraryService.adversaryName(stale), "The token name leads even before saving");
+
+        TokenLibraryService service = new TokenLibraryService(temp);
+        service.put(stale, "");
+
+        assertEquals("Big Worm", service.load().getEntries().getFirst().getToken().getAdversary().getName());
+    }
+
+    @Test
     void mutationRevisionTracksTheCommonServiceWithoutMakingReadsIntoMutations() throws Exception
     {
         TokenLibraryService service = new TokenLibraryService(temp);
