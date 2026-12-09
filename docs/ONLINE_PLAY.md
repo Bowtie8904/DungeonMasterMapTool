@@ -146,7 +146,8 @@ the dice of different players knock into each other.
   (`web/src/dice3d/view/texture.ts`), so they run across face edges without seams. Medieval (Pirata One) and Road Rage
   are bundled in `web/public/fonts` (Pirata One under the SIL Open Font License; Road Rage by Youssef Habchi is free
   for personal use only, see `RoadRage-README.txt`). Everyone sees a player's dice in that player's
-  design; the DM's desktop app draws textured dice in their body colour, with the design's number font (`DiceFonts`
+  design, except Help an Ally dice: each is thrown with the roll but in the "other dice" design of the player owning the
+  helper character (the roller's design when the DM owns it; `HelpAllyRules.helperDice`); the DM's desktop app draws textured dice in their body colour, with the design's number font (`DiceFonts`
   loads the bundled fonts from the web client on the classpath).
 - **Dice sounds:** every die hitting the table, a wall or another die makes a short sound, generated in the browser to sound
   like resin dice on an oak table: a warm "tock" on the table, a bright click between dice, a hollow knock on a wall,

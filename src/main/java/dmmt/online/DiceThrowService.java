@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.log.Log;
 import dmmt.online.dice.DiceDesigns;
 import dmmt.online.dice.DiceTable;
+import dmmt.online.dice.DieDesign;
 import dmmt.online.dice.ThrowBook;
 import dmmt.online.protocol.ServerMessage;
 import io.javalin.http.Context;
@@ -286,6 +287,16 @@ final class DiceThrowService extends SessionService {
      */
     void startPlayerThrow(String throwId, PhysicalDice.Plan plan, OnlineClient client, String toId,
                           Consumer<List<Integer>> completion) {
+        startPlayerThrow(throwId, plan, client, toId, Map.of(), completion);
+    }
+
+    /**
+     * A player's throw ({@link #startPlayerThrow(String, PhysicalDice.Plan, OnlineClient, String, Consumer)}) whose dice at
+     * the indices of {@code helpers} are Help an Ally dice, thrown in the design of the player owning that helper character
+     * (the roller's design when a DM or nobody owns it).
+     */
+    void startPlayerThrow(String throwId, PhysicalDice.Plan plan, OnlineClient client, String toId, Map<Integer, String> helpers,
+                          Consumer<List<Integer>> completion) {
         DiceDesigns designs = DiceDesigns.DM_DESIGNS;
         DiceTable.Seat seat = DiceTable.Seat.TOP;
         if (client.dmActorId == null) {
@@ -295,12 +306,23 @@ final class DiceThrowService extends SessionService {
             seat = DiceTable.playerSeat(index);
         }
         start(throwId, plan, client.playerId, chat().chatName(client.playerId, client.playerName), client.playerId,
-                designs, seat, toId, false, completion);
+                designs, helperDesigns(helpers), seat, toId, false, completion);
+    }
+
+    /** The designs of Help an Ally dice by die index: each helper's owner's other-die design, when a player owns the helper. */
+    private Map<Integer, DieDesign> helperDesigns(Map<Integer, String> helpers) {
+        Map<Integer, DieDesign> designs = new java.util.HashMap<>();
+        helpers.forEach((index, actorId) -> {
+            Campaign.Actor helper = campaign().actor(actorId);
+            Campaign.Player owner = helper == null || helper.getOwnerId() == null ? null : campaign().player(helper.getOwnerId());
+            if (owner != null) designs.put(index, DiceDesigns.orDefault(owner.getDiceDesigns()).other());
+        });
+        return designs;
     }
 
     /** A DM roll's throw: any browser's first report settles it. */
     void startDmThrow(String throwId, PhysicalDice.Plan plan, String toId, boolean secret, Consumer<List<Integer>> completion) {
-        start(throwId, plan, "dm", "DM", null, DiceDesigns.DM_DESIGNS, DiceTable.Seat.TOP, toId, secret, completion);
+        start(throwId, plan, "dm", "DM", null, DiceDesigns.DM_DESIGNS, Map.of(), DiceTable.Seat.TOP, toId, secret, completion);
     }
 
     /**
@@ -324,14 +346,14 @@ final class DiceThrowService extends SessionService {
         PhysicalDice.Plan plan = new PhysicalDice.Plan(List.copyOf(sides), List.copyOf(dieRoles));
         Consumer<List<Integer>> settled = reported -> faces.accept(reported == null ? hostFaces(sides) : reported);
         if (rollerPlayerId == null) {
-            start(newThrowId(), plan, "dm", "DM", null, DiceDesigns.DM_DESIGNS, DiceTable.Seat.TOP, null, false, settled);
+            start(newThrowId(), plan, "dm", "DM", null, DiceDesigns.DM_DESIGNS, Map.of(), DiceTable.Seat.TOP, null, false, settled);
             return;
         }
         Campaign.Player player = campaign().player(rollerPlayerId);
         String name = chat().chatName(rollerPlayerId, player == null ? rollerPlayerId : player.getName());
         DiceDesigns designs = dmSeat ? DiceDesigns.DM_DESIGNS : DiceDesigns.orDefault(player == null ? null : player.getDiceDesigns());
         DiceTable.Seat seat = dmSeat ? DiceTable.Seat.TOP : DiceTable.playerSeat(Math.max(0, rosterOrder().indexOf(rollerPlayerId)));
-        start(newThrowId(), plan, rollerPlayerId, name, rollerPlayerId, designs, seat, null, false, settled);
+        start(newThrowId(), plan, rollerPlayerId, name, rollerPlayerId, designs, Map.of(), seat, null, false, settled);
     }
 
     /**
@@ -410,7 +432,8 @@ final class DiceThrowService extends SessionService {
     }
 
     private void start(String throwId, PhysicalDice.Plan plan, String rollerId, String rollerName, String rollerSession,
-                       DiceDesigns designs, DiceTable.Seat seat, String toId, boolean secret, Consumer<List<Integer>> completion) {
+                       DiceDesigns designs, Map<Integer, DieDesign> overrides, DiceTable.Seat seat, String toId, boolean secret,
+                       Consumer<List<Integer>> completion) {
         synchronized (lock) {
             long now = clock.getAsLong();
             List<Long> roundTrips = new ArrayList<>();
@@ -421,7 +444,7 @@ final class DiceThrowService extends SessionService {
             List<ServerMessage.DiceThrow.Die> dice = new ArrayList<>();
             for (int i = 0; i < plan.sides().size(); i++)
                 dice.add(new ServerMessage.DiceThrow.Die(plan.sides().get(i), plan.roles().get(i),
-                        designs.forRole(plan.roles().get(i)), null, starts.get(i)));
+                        overrides.getOrDefault(i, designs.forRole(plan.roles().get(i))), null, starts.get(i)));
             Pending pending = new Pending(new ServerMessage.DiceThrow(throwId, ++seq, DiceTable.tickAt(startMs), rollerId,
                     rollerName, dice), rollerId, toId, secret);
             book.add(throwId, pending, plan.sides(), rollerSession, startMs, faces -> complete(throwId, faces, completion));

@@ -9,6 +9,7 @@ import dmmt.online.text.TextCatalog;
 import dmmt.service.JsonMappers;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -124,6 +125,40 @@ final class HelpAllyRules {
             labels.add(label.asText());
         }
         return help;
+    }
+
+    /**
+     * The helpers of a roll's help dice, by the index of the die in the roll's rolling order (contributions roll in their
+     * order, as {@link DiceRoller#breakdown} reads them): each help die is a {@code 1dN} contribution labelled by the name of
+     * a help effect the request's {@code advantagePool} names on the roller's {@code sheet}, whose {@code sourceActorId} is
+     * its helper. Empty when the request has no help dice or its contributions cannot be read.
+     */
+    static Map<Integer, String> helperDice(JsonNode request, JsonNode sheet, int maxDice) {
+        Map<String, String> helperByLabel = new HashMap<>();
+        Set<String> keys = new HashSet<>();
+        for (JsonNode key : request.path("advantagePool").path("sourceKeys")) keys.add(key.asText(""));
+        for (JsonNode effect : sheet == null ? MAPPER.createArrayNode() : sheet.path("effects")) {
+            String helper = effect.path("sourceActorId").asText("");
+            String name = effect.path("name").asText("");
+            if (!helper.isEmpty() && !name.isEmpty() && keys.contains("effect:" + effect.path("id").asText("")))
+                helperByLabel.putIfAbsent(name.length() > 120 ? name.substring(0, 120) : name, helper);
+        }
+        Map<Integer, String> helpers = new HashMap<>();
+        if (helperByLabel.isEmpty()) return helpers;
+        int index = 0;
+        try {
+            for (JsonNode part : request.path("contributions")) {
+                String expression = part.path("expression").asText("");
+                int dice = DiceRoller.diceCount(expression, maxDice);
+                String helper = helperByLabel.get(part.path("label").asText(""));
+                if (helper != null && dice == 1 && expression.strip().toLowerCase(java.util.Locale.ROOT).matches("1d\\d+"))
+                    helpers.put(index, helper);
+                index += dice;
+            }
+        } catch (IllegalArgumentException e) {
+            return Map.of();
+        }
+        return helpers;
     }
 
     static int die(JsonNode value) {

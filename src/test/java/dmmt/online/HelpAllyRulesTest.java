@@ -48,4 +48,22 @@ class HelpAllyRulesTest {
     void refusesAHelpDieOfAnUnsupportedSize() {
         assertThrows(IllegalArgumentException.class, () -> HelpAllyRules.die(MAPPER.getNodeFactory().numberNode(7)));
     }
+
+    @Test
+    void helperDiceAreFoundByTheirPlaceInTheRollingOrder() throws Exception {
+        ObjectNode sheet = (ObjectNode) MAPPER.readTree("""
+                {"effects":[{"id":"e1","name":"Help from Ana","sourceActorId":"ana"},
+                            {"id":"e2","name":"Help from Bo","sourceActorId":"bo"},
+                            {"id":"e3","name":"Help from Cy","sourceActorId":"cy"}]}""");
+        ObjectNode request = (ObjectNode) MAPPER.readTree("""
+                {"expression":"2d12+2+1d6+1d8+1d6",
+                 "contributions":[{"label":"Duality","expression":"2d12"},{"label":"Agility","expression":"2"},
+                                  {"label":"Advantage","expression":"1d6"},{"label":"Help from Ana","expression":"1d8"},
+                                  {"label":"Help from Bo","expression":"1d6"},{"label":"Help from Cy","expression":"0"}],
+                 "advantagePool":{"labels":["Help from Ana","Help from Bo"],"sourceKeys":["effect:e1","effect:e2"]}}""");
+        // 2d12 are dice 0-1, the roller's own advantage die is 2; Cy's help is not in the pool and rolls no die.
+        assertEquals(java.util.Map.of(3, "ana", 4, "bo"), HelpAllyRules.helperDice(request, sheet, 100));
+        assertEquals(java.util.Map.of(), HelpAllyRules.helperDice(request, MAPPER.createObjectNode(), 100));
+        assertEquals(java.util.Map.of(), HelpAllyRules.helperDice(request, null, 100));
+    }
 }

@@ -277,10 +277,21 @@ final class DiceService extends SessionService {
             PhysicalDice.Plan thrown = reloadSides.isEmpty() ? plan : new PhysicalDice.Plan(concat(plan.sides(), reloadSides),
                     concat(plan.roles(), Collections.nCopies(reloadSides.size(), "other")));
             int rolled = plan.sides().size();
-            diceThrows().startPlayerThrow(throwId, thrown, client, ChatService.recipientId(to),
+            diceThrows().startPlayerThrow(throwId, thrown, client, ChatService.recipientId(to), helperDice(msg, helpPool),
                     faces -> postRoll(client, msg, to, source, pool, thrownDice(msg, plan, faces == null ? null : faces.subList(0, rolled)),
                             throwId, faces == null || reloadSides.isEmpty() ? diceRandom
                                     : new PhysicalDice.Thrown(reloadSides, faces.subList(rolled, faces.size()), diceRandom)));
+        }
+    }
+
+    /** The helpers of a roll's Help an Ally dice by die index (empty without help dice or a stored roller sheet). */
+    private Map<Integer, String> helperDice(JsonNode msg, ObjectNode helpPool) {
+        Campaign.Actor actor = helpPool == null || campaign() == null ? null : campaign().actor(msg.path("actorId").asText(""));
+        if (actor == null) return Map.of();
+        try {
+            return HelpAllyRules.helperDice(msg, sheets().storedSheet(actor.getId()), config.maxDice());
+        } catch (IOException | RuntimeException e) {
+            return Map.of(); // cosmetic only: the help dice keep the roller's design
         }
     }
 

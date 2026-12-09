@@ -260,6 +260,11 @@ public final class DiceRoller {
         return total * terms.multiplier();
     }
 
+    /** The number of dice an expression rolls (before any rule rolls more); invalid expressions fail like {@link #roll}. */
+    static int diceCount(String expression, int maxDice) {
+        return terms(expression, maxDice).dice().size();
+    }
+
     private static Terms terms(String expression, int maxDice) {
         expression = expression == null ? "" : expression.trim().toLowerCase(Locale.ROOT).replace(" ", "");
         if (expression.isEmpty() || expression.length() > 100) {
