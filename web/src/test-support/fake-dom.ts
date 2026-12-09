@@ -121,10 +121,14 @@ export class FakeElement {
     this.listeners.set(type, (this.listeners.get(type) ?? []).filter(item => item !== handler));
   }
   /** Runs the element's own listeners and waits for async handlers. */
-  async dispatch(type: string): Promise<void> {
-    const event: FakeEvent = { type, target: this, preventDefault() {}, stopPropagation() {} };
+  async dispatch(type: string, init: Record<string, unknown> = {}): Promise<void> {
+    const event: FakeEvent = { type, target: this, preventDefault() {}, stopPropagation() {}, ...init };
     for (const handler of [...this.listeners.get(type) ?? []]) await handler(event);
   }
+  dispatchEvent(event: { type: string }): boolean { void this.dispatch(event.type); return true; }
+  selectionStart = 0;
+  selectionEnd = 0;
+  setSelectionRange(start: number, end: number): void { this.selectionStart = start; this.selectionEnd = end; }
   async click(): Promise<void> { if (!this.disabled) await this.dispatch('click'); }
   /** Toggles a checkbox like a user would and fires `change`. */
   async toggle(checked = !this.checked): Promise<void> {

@@ -429,6 +429,24 @@ describe('DM chat page', () => {
     expect(log.scrollTop).toBe(300);
   });
 
+  it('brings back the last sent text on Arrow Up in an empty input, keeping a draft', async () => {
+    const sent: string[] = [];
+    const panel = new ChatPanel({ renderCard: e => renderLogEntry(e, 'dm'), submit: text => { sent.push(text); }, placeholder: '', fixedRecipients: [] });
+    const input = panel.input as unknown as FakeElement & { selectionStart: number };
+    await input.dispatch('keydown', { key: 'ArrowUp' });
+    expect(input.value).toBe('');
+    input.value = '  /r 2d6+1 ';
+    await input.dispatch('keydown', { key: 'Enter' });
+    expect(sent).toEqual(['/r 2d6+1']);
+    input.value = '';
+    await input.dispatch('keydown', { key: 'ArrowUp' });
+    expect(input.value).toBe('/r 2d6+1');
+    expect(input.selectionStart).toBe(8);
+    input.value = 'draft';
+    await input.dispatch('keydown', { key: 'ArrowUp' });
+    expect(input.value).toBe('draft');
+  });
+
   it('follows new messages only at the bottom and offers Jump to latest', () => {
     const panel = new ChatPanel({ renderCard: e => renderLogEntry(e, 'dm'), submit: () => {}, placeholder: '', fixedRecipients: [] });
     const log = panel.logEl as unknown as FakeElement & { scrollHeight: number };

@@ -135,13 +135,27 @@ export class ChatPanel implements ChatLogState {
     this.resize = new ResizeObserver(() => this.restoreChatScroll());
     this.resize.observe(this.logEl);
     this.resize.observe(this.logContent);
+    // The last text sent from this composer, for Arrow Up (this page session only, never stored).
+    let lastSent = '';
     const submit = () => {
       const text = this.input.value.trim();
-      if (text) void options.submit(text);
+      if (!text) return;
+      lastSent = text;
+      void options.submit(text);
     };
     this.sendButton.addEventListener('click', submit);
     // Enter sends (Shift+Enter too: the input is one line). `isKey` also matches JavaFX's WebView, which leaves `key` empty.
-    this.input.addEventListener('keydown', (e) => isKey(e as KeyboardEvent, 'Enter') && submit());
+    // Arrow Up in an empty input brings back the last sent text (an open command list takes Arrow Up first); a draft stays.
+    this.input.addEventListener('keydown', (e) => {
+      const key = e as KeyboardEvent;
+      if (isKey(key, 'Enter')) submit();
+      else if (isKey(key, 'ArrowUp') && lastSent && !this.input.value) {
+        key.preventDefault();
+        this.input.value = lastSent;
+        this.input.setSelectionRange(lastSent.length, lastSent.length);
+        this.input.dispatchEvent(new Event('input'));
+      }
+    });
     const recipientLabel = el('label', { class: 'recipient' }, 'To', this.recipient);
     const composer = el('div', { class: 'composer' },
       options.recipientControls?.length
