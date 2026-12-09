@@ -613,6 +613,8 @@ export type ServerMessage =
   | { type: 'pause'; paused: boolean }
   | ({ type: 'chat' } & ChatMessage)
   | { type: 'chatDeleted'; id: number; ts: number }
+  /** The DM cleared the whole chat history. */
+  | { type: 'chatCleared' }
   | { type: 'chatUpdate'; message: ChatMessage }
   | { type: 'handouts'; folders: string[]; files: HandoutFile[] }
   | { type: 'handoutShow'; id: string; name: string }

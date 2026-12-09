@@ -266,6 +266,13 @@ public final class CampaignStore {
         }
     }
 
+    /** Removes the whole chat history of a campaign. */
+    public synchronized void clearHistory(String campaignId) throws IOException {
+        recoverSheetTransfer(campaignId);
+        historyIndexes.remove(campaignId);
+        Files.deleteIfExists(dir(campaignId).resolve("history.jsonl"));
+    }
+
     /** Replaces a persisted history message while keeping the same identity and ordering. */
     public synchronized void replaceHistoryEntry(String campaignId, long id, long timestamp, ObjectNode replacement)
             throws IOException {

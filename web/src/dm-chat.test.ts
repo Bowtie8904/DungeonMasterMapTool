@@ -157,6 +157,14 @@ describe('DM chat page', () => {
     expect(cards().map(card => card.dataset.messageId)).toEqual(['1']);
   });
 
+  it('empties the log on chatCleared', () => {
+    const { page: dm, socket } = page();
+    socket.receive({ type: 'dmHistory', messages: [chat(1), roll(2)] });
+    socket.receive({ type: 'chatCleared' });
+    expect(cards()).toEqual([]);
+    expect(dm.chat.log).toEqual([]);
+  });
+
   it('parses every DM command', () => {
     expect(dmCommand('Hello there', undefined, false)).toEqual({ type: 'dmChat', text: 'Hello there' });
     expect(dmCommand('Psst', 'p1', false)).toEqual({ type: 'dmChat', text: 'Psst', toId: 'p1' });

@@ -29,6 +29,7 @@ import org.kordamp.ikonli.Ikon;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignA;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignB;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignD;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
@@ -129,11 +130,13 @@ final class ControlsPanel {
         return panel;
     }
 
-    /** The chat section with a pop-out action and an unread dot on its rail icon. */
+    /** The chat section with clear and pop-out actions and an unread dot on its rail icon. */
     private void createChatSection() {
         app.chatView = new DmChatView(app.preferences.getBoolean("ui.chat.secretRoll", false),
                 secret -> app.preferences.putBoolean("ui.chat.secretRoll", secret));
         app.chatSection = new ControlSection("Chat", MaterialDesignC.CHAT_OUTLINE, "chat", app.chatView);
+        app.chatSection.addHeaderAction(Icons.button(MaterialDesignD.DELETE_OUTLINE,
+                "Clear the whole chat for everyone", app.onlinePlay::clearChat));
         app.chatSection.addHeaderAction(Icons.button(MaterialDesignO.OPEN_IN_NEW,
                 "Pop the chat out into its own window", app.onlinePlay::popOutChat));
         var chatIcon = Icons.icon(MaterialDesignC.CHAT_OUTLINE);

@@ -41,6 +41,12 @@ export function chatHandlers(app: ChatHandlersHost) {
       if (state?.chatTail) state.chatTail = state.chatTail.filter(entry => entry.id !== msg.id || entry.ts !== msg.ts);
       app.chat.render();
     },
+    chatCleared: _msg => {
+      app.chat.log = [];
+      const state = app.store.state;
+      if (state?.chatTail) state.chatTail = [];
+      app.chat.render();
+    },
     roll: msg => {
       app.chat.add({ kind: 'roll', m: msg });
       if (msg.throwId) app.tray.rollArrived(msg.throwId);

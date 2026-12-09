@@ -112,6 +112,30 @@ final class ChatService extends SessionService {
         }
     }
 
+    /**
+     * Host-only moderation: removes the whole chat history (every message, whispers between players too) and empties the
+     * log of every player and of the DM. Transfer offers in it can no longer be taken.
+     */
+    String dmClearHistory() {
+        synchronized (lock) {
+            Campaign c = campaign();
+            if (c == null) {
+                return "No online session is running.";
+            }
+            try {
+                store.clearHistory(c.getId());
+            } catch (IOException e) {
+                return "Could not clear the chat: " + e.getMessage();
+            }
+            cards().sharedCards.clear();
+            chatActions.clear();
+            ObjectNode cleared = messageTree(new ServerMessage.ChatCleared());
+            channels().broadcast(cleared.toString());
+            toDm(cleared);
+            return null;
+        }
+    }
+
     /** The message as players may see it: without the DM-only real values of a secret roll. */
     static JsonNode playerView(JsonNode message) {
         if (message.has("secretReal") && message instanceof ObjectNode node) {

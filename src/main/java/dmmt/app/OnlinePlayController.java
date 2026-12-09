@@ -35,6 +35,7 @@ import dmmt.online.OnlineSessionServer;
 import dmmt.online.ShippedCatalogs;
 import dmmt.online.text.TextCatalog;
 import dmmt.ui.CompendiumWindow;
+import dmmt.ui.Dialogs;
 import dmmt.ui.OnlineDialogs;
 import dmmt.ui.OnlinePlayPanel;
 import dmmt.ui.TagTeamPanelModel;
@@ -106,6 +107,20 @@ final class OnlinePlayController {
         });
         chatStage.show();
         app.chatView.setShown(true);
+    }
+
+    /** Deletes the whole chat history for everyone, after a confirmation. */
+    void clearChat() {
+        OnlineSessionServer server = app.onlineController == null || !app.onlineController.running() ? null : app.onlineController.server();
+        if (server == null) {
+            app.status("Start hosting a campaign before clearing the chat.");
+            return;
+        }
+        javafx.stage.Window owner = chatStage != null && chatStage.isFocused() ? chatStage : app.primaryStage;
+        if (!Dialogs.confirmDanger(owner, "Clear chat", "Clear the whole chat?",
+                "Every message, roll and whisper is deleted for you and all players. This cannot be undone.", "Clear chat")) return;
+        String error = server.dmClearHistory();
+        app.status(error == null ? "Chat cleared." : error);
     }
 
     /** Loads the chat page for the current hosting session (new token = new URL), or the placeholder when not hosting or hidden. */

@@ -1103,7 +1103,9 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
             if ("chatActions".equals(message.path("type").asText())) {
                 return;
             }
-            if ("chatDeleted".equals(message.path("type").asText())) {
+            if ("chatCleared".equals(message.path("type").asText())) {
+                chatTail.clear();
+            } else if ("chatDeleted".equals(message.path("type").asText())) {
                 chatTail.removeIf(m -> m.path("id").asLong() == message.path("id").asLong()
                         && m.path("ts").asLong() == message.path("ts").asLong());
             } else if ("chatUpdate".equals(message.path("type").asText())) {

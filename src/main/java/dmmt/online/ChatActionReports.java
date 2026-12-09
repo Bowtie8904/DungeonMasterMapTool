@@ -55,6 +55,10 @@ final class ChatActionReports {
         viewers.values().forEach(viewer -> viewer.reports().remove(ref));
     }
 
+    synchronized void clear() {
+        viewers.values().forEach(viewer -> viewer.reports().clear());
+    }
+
     synchronized ArrayNode summary(Ref ref) {
         Map<String, ObjectNode> players = new LinkedHashMap<>();
         for (Viewer viewer : viewers.values()) {

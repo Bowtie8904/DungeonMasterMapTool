@@ -28,6 +28,7 @@ export type DmServerMessage =
   | { type: 'chatUpdate'; message: ChatMessage }
   | ({ type: 'rollUpdate'; id: number; ts: number } & Partial<RollMessage>)
   | { type: 'chatDeleted'; id: number; ts: number }
+  | { type: 'chatCleared' }
   | { type: 'cardStock'; actorId: string }
   | { type: 'dmResult'; reqId?: string | number; command: string; ok: boolean; error?: string }
   | { type: 'ping'; id: number }
@@ -289,6 +290,10 @@ export class DmChatPage {
         break;
       case 'chatDeleted':
         this.chat.remove(message.id, message.ts);
+        break;
+      case 'chatCleared':
+        closeRollBreakdown();
+        this.chat.replace([]);
         break;
       case 'cardStock':
         this.chat.refreshCardStock(message.actorId);

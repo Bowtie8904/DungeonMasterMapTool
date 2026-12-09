@@ -41,6 +41,7 @@ After that, the page gets live events: the events delivered to the DM through `H
 | `chatUpdate` | `{message}`: a replaced message (claimed benefits, rerolled rest dice). The update of a player-to-player whisper is not sent to the page. |
 | `rollUpdate` | `{id, ts, total, expression, rolls, featureUses, outcome?, rewardClaimed?, deathResult?, featureRoll?, breakdown?, helpAlly?}`. |
 | `chatDeleted` | `{id, ts}`: remove the message. |
+| `chatCleared` | The DM cleared the whole chat (the trash button in the chat section's header, see below): empty the log. Players get the same event. |
 | `cardStock` | `{actorId}`: the transfer-offer stock of this actor changed (`""` = DM offers). Re-read the stock of visible cards. |
 | `dmResult` | The answer to one command, see below. |
 | `ping` | `{id: 0}` every 3 s, so the socket does not idle out. No answer is needed. |
@@ -126,6 +127,7 @@ The adversary statblock rolls stay in Java (`OnlineSessionController.rollDice` w
 
 - Loading: `syncDmChat()` (run by `applySectionVisibility`, so on every hosting change and settings change) loads `dmChatUrl()` while a campaign is hosted and `online.chat` is shown, otherwise it unloads to the placeholder. The same URL does not reload. A new hosting session has a new token and so a new URL, which loads the new page. A page that got `kicked` is replaced the same way.
 - Bridge: on `SUCCEEDED` the view sets `window.dmChatHost` (a strong Java reference) and calls `pageReady()` once `window.dmChat` exists. WebKit can report `SUCCEEDED` before the module script ran, so it waits for the window `load` event then. `pageReady` mirrors `ui.chat.secretRoll` (`setSecretRoll`) and the shown state (`setVisible`, `markRead`). `unreadChanged` drives the dot on the rail button, and `secretRollChanged` saves the setting.
+- Clear chat: the chat section's header has a trash button (`DELETE_OUTLINE`) left of the pop-out button. After `Dialogs.confirmDanger` it calls `OnlineSessionServer.dmClearHistory()`, which deletes the campaign's whole chat history (`history.jsonl`, player-to-player whispers too), drops the cached transfer offers and Player-actions reports, and sends `chatCleared` to every player, the native DM stream and the DM chat pages. Not hosting: a status message instead.
 - Rail flyout: the view stays in the chat section's body, so the page stays loaded while the flyout shows another section. Opening the chat flyout calls `setVisible(true)` and `markRead()`, and closing it calls `setVisible(false)`.
 - Pop-out: the same view (and WebView) is re-parented into a 380 x 640 Stage. WebKit keeps the page alive (same JS state, socket and log) and draws it in the new scene, which `DmChatViewTest` checks. "Bring it back" re-parents it again. Focusing the pop-out calls `markRead()`.
 - Focus guard: `embeddedContentHasFocus(scene)` (compendium, character sheets, chat) gates the pause key, the PartyDock number keys and the scene key handler (save, undo/redo, tools). `DmChatView.containsFocus(scene)` is true when the scene's focus owner is inside the chat.

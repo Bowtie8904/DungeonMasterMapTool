@@ -216,6 +216,54 @@ class OnlineServerChatTest extends OnlineServerTestBase {
     }
 
     @Test
+    void hostClearsTheWholeHistoryForEveryone() throws Exception {
+        Campaign.Player bob = Campaign.Player.builder().name("Bob")
+                .passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build();
+        campaign.getPlayers().add(bob);
+        server.publish(state("m1", 0), "m1/l1");
+        String cookie = cookie();
+        Inbox aliceInbox = new Inbox();
+        Inbox bobInbox = new Inbox();
+        WebSocket alice = connect(cookie, aliceInbox);
+        WebSocket bobSocket = connect(playerCookie(bob), bobInbox);
+        aliceInbox.next("snapshot");
+        bobInbox.next("snapshot");
+        try {
+            alice.sendText("{\"type\":\"chat\",\"text\":\"public\"}", true).join();
+            aliceInbox.next("chat");
+            alice.sendText("{\"type\":\"chat\",\"text\":\"psst\",\"toId\":\"" + bob.getId() + "\"}", true).join();
+            bobInbox.next("chat");
+            server.dmChat("from the DM", null);
+            aliceInbox.next("chat");
+            assertEquals(3, store.historyTail(campaign.getId(), 100).size());
+
+            alice.sendText("{\"type\":\"dmClear\"}", true).join();
+            assertEquals("Unknown message", aliceInbox.next("error").path("message").asText());
+            assertEquals(3, store.historyTail(campaign.getId(), 100).size(), "Players cannot clear");
+
+            assertNull(server.dmClearHistory());
+            aliceInbox.next("chatCleared");
+            bobInbox.next("chatCleared");
+            assertEquals("chatCleared", dmMessages.getLast().path("type").asText());
+            assertTrue(server.dmHistory(100).isEmpty());
+            assertTrue(store.historyTail(campaign.getId(), 100).isEmpty(),
+                    "Player-to-player whispers are cleared too");
+            Inbox late = new Inbox();
+            WebSocket later = connect(cookie, late);
+            try {
+                assertTrue(late.next("snapshot").path("state").path("chatTail").isEmpty());
+            } finally { later.abort(); }
+
+            alice.sendText("{\"type\":\"chat\",\"text\":\"after\"}", true).join();
+            aliceInbox.next("chat");
+            assertEquals(List.of("after"), server.dmHistory(100).stream().map(m -> m.path("text").asText()).toList());
+        } finally {
+            alice.abort();
+            bobSocket.abort();
+        }
+    }
+
+    @Test
     void whisperDeletionOnlyReachesItsAudienceAndCannotTargetPlayerPrivateChat() throws Exception {
         Campaign.Player bob = Campaign.Player.builder().name("Bob")
                 .passwordHash(PasswordHasher.hash("secret", 64, 1, 1)).build();

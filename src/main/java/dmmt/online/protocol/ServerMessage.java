@@ -134,6 +134,11 @@ public sealed interface ServerMessage {
         public String type() { return "chatDeleted"; }
     }
 
+    /** The DM cleared the whole chat history: every log empties. */
+    record ChatCleared() implements ServerMessage {
+        public String type() { return "chatCleared"; }
+    }
+
     /** A posted chat message changed; {@code message} is the whole updated entry. */
     record ChatUpdate(JsonNode message) implements ServerMessage {
         public String type() { return "chatUpdate"; }

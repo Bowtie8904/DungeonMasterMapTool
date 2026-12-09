@@ -65,6 +65,7 @@ class ServerMessageContractTest {
                 new ServerMessage.Pause(true),
                 new ServerMessage.Chat(7, 1000, "p1", "Aria", "/a/portrait.img", "dm", "Gamemaster", "Hello table"),
                 new ServerMessage.ChatDeleted(7, 1000),
+                new ServerMessage.ChatCleared(),
                 new ServerMessage.ChatUpdate(chatEntry),
                 new ServerMessage.Handouts(List.of("Maps"), List.of(new ServerMessage.Handouts.File("h1", "Cave", "Maps", "png", 2048))),
                 new ServerMessage.HandoutShow("h1", "Cave"),

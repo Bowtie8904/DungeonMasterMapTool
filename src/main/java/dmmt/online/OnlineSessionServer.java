@@ -594,6 +594,11 @@ public final class OnlineSessionServer {
         return dmAction("Deleted chat message " + id, session.chat.dmDeleteMessage(id, timestamp));
     }
 
+    /** Host-only moderation: clears the whole chat history for everyone. */
+    public String dmClearHistory() {
+        return dmAction("Cleared the chat history", session.chat.dmClearHistory());
+    }
+
     /**
      * DM dice roll, public or whispered. A secret roll is shown to players with the dice but no numbers: the
      * message carries {@code secret:true}, zeroed dice and total, and an expression without modifiers. The real

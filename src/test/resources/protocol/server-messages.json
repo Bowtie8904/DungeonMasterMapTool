@@ -118,6 +118,8 @@
   "id" : 7,
   "ts" : 1000
 }, {
+  "type" : "chatCleared"
+}, {
   "type" : "chatUpdate",
   "message" : {
     "id" : 7,
