@@ -33,6 +33,15 @@ export const DIE_DAMPING = { linear: 0.1, angular: 0.12 } as const;
 export const STILL_LINEAR = 0.15;
 export const STILL_ANGULAR = 0.3;
 export const SETTLE_TICKS = 18;
+/**
+ * A die that jitters in place (a coin rocking on another coin keeps shaking above the still speeds) also counts as
+ * still once it has stayed within `REST_DRIFT` units and `REST_TURN_DOT` (|q.q'| = cos 5 degrees: 10 degrees of
+ * turn) of one pose for `REST_TICKS` (0.6 s), however fast it shakes. Only for dice lying on a face (not cocked): a leaning
+ * die must really stop before it is nudged. Literals, not Math.cos, so every browser compares the same numbers.
+ */
+export const REST_DRIFT = 0.1;
+export const REST_TURN_DOT = 0.996195;
+export const REST_TICKS = Math.round(0.6 * TICK_HZ);
 /** A die whose top face normal points less straight up than this is cocked (leaning) and gets a nudge. */
 export const COCKED_UP = 0.93;
 export const MAX_NUDGES = 4;

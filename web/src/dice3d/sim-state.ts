@@ -10,6 +10,12 @@ export interface DieMeta {
   /** Consecutive ticks the die has been still. */
   still: number;
   nudges: number;
+  /**
+   * The pose the die has stayed near (position, then rotation quaternion) and the tick it was taken at, or -1 when
+   * none is taken yet; see `REST_TICKS`.
+   */
+  rest: number[];
+  restTick: number;
   /** The read value once the throw has stopped, else 0. */
   value: number;
 }
@@ -23,7 +29,7 @@ export interface ThrowMeta {
 
 /** A deep copy of the bookkeeping (throw definitions are immutable and shared). */
 export function cloneMeta(list: readonly ThrowMeta[]): ThrowMeta[] {
-  return list.map(t => ({ def: t.def, settledTick: t.settledTick, dice: t.dice.map(d => ({ ...d })) }));
+  return list.map(t => ({ def: t.def, settledTick: t.settledTick, dice: t.dice.map(d => ({ ...d, rest: [...d.rest] })) }));
 }
 
 /**

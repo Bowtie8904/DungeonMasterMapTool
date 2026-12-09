@@ -10,8 +10,8 @@
  *   a throw starting earlier than that is skipped (warned): this browser never shows it and never reports it.
  */
 import {
-  COCKED_UP, FADE_TICKS, HOLD_TICKS, MAX_NUDGES, REWIND_TICKS, SETTLE_TICKS, SNAPSHOT_EVERY_TICKS, STILL_ANGULAR,
-  STILL_LINEAR, THROW_TIMEOUT_TICKS,
+  COCKED_UP, FADE_TICKS, HOLD_TICKS, MAX_NUDGES, REST_DRIFT, REST_TICKS, REST_TURN_DOT, REWIND_TICKS, SETTLE_TICKS,
+  SNAPSHOT_EVERY_TICKS, STILL_ANGULAR, STILL_LINEAR, THROW_TIMEOUT_TICKS,
 } from './constants';
 import { dieShape, readDie } from './geometry';
 import { ImpactListener, type ImpactDie } from './sim-impacts';
@@ -19,11 +19,13 @@ import { cloneMeta, nudgeRandom, type ThrowMeta } from './sim-state';
 import { configureWorld, createWorld, spawnDie, type PhysicsWorld, type Rapier } from './sim-world';
 import type { DiceImpact, DiceSim, DiceThrow, DieGlow, FrameDie, ThrowResult, TrayFrame } from './types';
 
+type RigidBody = ReturnType<PhysicsWorld['getRigidBody']>;
 interface Snapshot { tick: number; world: Uint8Array; meta: ThrowMeta[] }
 
 const f = Math.fround;
 const STILL_LINEAR_SQ = STILL_LINEAR * STILL_LINEAR;
 const STILL_ANGULAR_SQ = STILL_ANGULAR * STILL_ANGULAR;
+const REST_DRIFT_SQ = REST_DRIFT * REST_DRIFT;
 
 export class TraySim implements DiceSim {
   onSettled: ((result: ThrowResult) => void) | null = null;
@@ -207,7 +209,9 @@ export class TraySim implements DiceSim {
   }
 
   private enter(t: DiceThrow): void {
-    const dice = t.dice.map(d => ({ handle: spawnDie(this.R, this.world, d), still: 0, nudges: 0, value: 0 }));
+    const dice = t.dice.map(d => ({
+      handle: spawnDie(this.R, this.world, d), still: 0, nudges: 0, rest: [0, 0, 0, 0, 0, 0, 1], restTick: -1, value: 0,
+    }));
     this.active.push({ def: t, dice, settledTick: -1 });
   }
 
@@ -236,11 +240,12 @@ export class TraySim implements DiceSim {
   private updateThrow(th: ThrowMeta, t: number): boolean {
     if (th.settledTick >= 0) return t >= th.settledTick + HOLD_TICKS + FADE_TICKS;
     let allStill = true;
-    for (const d of th.dice) {
-      const body = this.world.getRigidBody(d.handle);
+    for (let i = 0; i < th.dice.length; i++) {
+      const d = th.dice[i], body = this.world.getRigidBody(d.handle);
       const lin = body.linvel(this.vel), linSq = lin.x * lin.x + lin.y * lin.y + lin.z * lin.z;
       const ang = body.angvel(this.vel), angSq = ang.x * ang.x + ang.y * ang.y + ang.z * ang.z;
-      d.still = body.isSleeping() || (linSq < STILL_LINEAR_SQ && angSq < STILL_ANGULAR_SQ) ? d.still + 1 : 0;
+      const slow = body.isSleeping() || (linSq < STILL_LINEAR_SQ && angSq < STILL_ANGULAR_SQ);
+      d.still = slow || this.restsInPlace(th, i, body, t) ? d.still + 1 : 0;
       if (d.still < SETTLE_TICKS) allStill = false;
     }
     const timedOut = t - th.def.startTick >= THROW_TIMEOUT_TICKS;
@@ -248,6 +253,22 @@ export class TraySim implements DiceSim {
     if (!timedOut && this.nudgeCocked(th)) return false;
     this.freeze(th, t);
     return false;
+  }
+
+  /**
+   * Whether die `i` lies on a face and has stayed near one pose for `REST_TICKS` (jittering in place counts as
+   * resting). The pose is re-taken whenever the die drifts or turns past the tolerances.
+   */
+  private restsInPlace(th: ThrowMeta, i: number, body: RigidBody, t: number): boolean {
+    const d = th.dice[i], p = body.translation(), q = body.rotation(), r = d.rest;
+    const dx = p.x - r[0], dy = p.y - r[1], dz = p.z - r[2];
+    const dot = Math.abs(q.x * r[3] + q.y * r[4] + q.z * r[5] + q.w * r[6]);
+    if (d.restTick < 0 || dx * dx + dy * dy + dz * dz > REST_DRIFT_SQ || dot < REST_TURN_DOT) {
+      d.rest = [p.x, p.y, p.z, q.x, q.y, q.z, q.w];
+      d.restTick = t;
+      return false;
+    }
+    return t - d.restTick >= REST_TICKS && readDie(dieShape(th.def.dice[i].sides), [q.x, q.y, q.z, q.w]).up >= COCKED_UP;
   }
 
   /** Nudges every leaning die that has nudges left (an upward hop and a spin); false when none was nudged. */
@@ -265,6 +286,7 @@ export class TraySim implements DiceSim {
       body.setAngvel({ x: range(-8, 8), y: range(-8, 8), z: range(-8, 8) }, true);
       d.nudges++;
       d.still = 0;
+      d.restTick = -1;
       nudged = true;
     });
     return nudged;
