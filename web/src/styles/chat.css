@@ -30,7 +30,7 @@
 .rest-moves { margin: 0; padding: 0 12px 12px 30px; display: flex; flex-direction: column; gap: 3px; }
 .entry.damage-report { border-color: var(--chat-damage-border); border-left: 4px solid var(--chat-damage-stripe); background: var(--chat-damage-bg); }
 .damage-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; color: var(--damage-banner-text); }
-.damage-tag { margin-left: auto; font-size: 10px; letter-spacing: .04em; padding: 1px 7px; border: 1px solid var(--chat-damage-border); border-radius: 999px; color: var(--damage-tag-text); }
+.damage-tag { margin-left: auto; flex-shrink: 0; white-space: nowrap; font-size: 10px; letter-spacing: .04em; padding: 1px 7px; border: 1px solid var(--chat-damage-border); border-radius: 999px; color: var(--damage-tag-text); }
 .damage-tag.magic { border-color: var(--damage-tag-magic-border); color: var(--damage-tag-magic-text); }
 .damage-hero { display: flex; align-items: center; gap: 12px; padding: 8px 12px 10px; }
 .damage-hp { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; min-width: 62px; padding: 6px 8px; border: 1px solid var(--damage-hp-border); border-radius: 10px; background: var(--damage-hp-bg); }
