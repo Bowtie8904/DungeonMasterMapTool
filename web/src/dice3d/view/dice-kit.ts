@@ -16,7 +16,10 @@ const KEEP_UNUSED = 12;
 
 interface MaterialSet { materials: MeshStandardMaterial[]; textures: Texture[]; users: number; disposed?: boolean }
 
-/** A die geometry: per face a fan of triangles with the face normal and texture coordinates, in its own group. */
+/**
+ * A die geometry: per face a fan of triangles with the face normal and texture coordinates, in its own group. A coin's rim
+ * faces take the round normal at each corner instead, so the rim shades as one smooth band.
+ */
 export function dieGeometry(sides: TraySides): BufferGeometry {
   const shape = dieShape(sides);
   const pos: number[] = [], nor: number[] = [], uv: number[] = [];
@@ -27,7 +30,10 @@ export function dieGeometry(sides: TraySides): BufferGeometry {
     for (let t = 1; t < pts.length - 1; t++) {
       for (const p of [pts[0], pts[t], pts[t + 1]]) {
         pos.push(p[0], p[1], p[2]);
-        nor.push(face.normal[0], face.normal[1], face.normal[2]);
+        if (sides === 2 && !face.value) {
+          const r = Math.hypot(p[0], p[2]);
+          nor.push(p[0] / r, 0, p[2] / r);
+        } else nor.push(face.normal[0], face.normal[1], face.normal[2]);
         uv.push(...faceUv(face, p));
       }
     }
@@ -51,7 +57,7 @@ function canvasTexture(n: number, paint: (ctx: CanvasRenderingContext2D) => void
   return texture;
 }
 
-function buildMaterials(design: DieDesign, sides: TraySides, hidden: boolean, quality: Quality): MaterialSet {
+function buildMaterials(design: DieDesign, sides: TraySides, hidden: boolean, quality: Quality, faces?: readonly string[]): MaterialSet {
   const shape = dieShape(sides);
   const n = textureSize(quality);
   const finish = FINISH[design.finish];
@@ -59,7 +65,9 @@ function buildMaterials(design: DieDesign, sides: TraySides, hidden: boolean, qu
   const repaints: Array<() => void> = [];
   const materials = shape.faces.map((face, fi) => {
     const outline = faceUvPolygon(shape, fi);
-    const art: FaceArt = { design, outline, labels: faceLabels(shape, fi, hidden), textured: !!design.texture };
+    // A coin's cap gets a raised inner rim; its rim faces are one smooth band (no face edges).
+    const art: FaceArt = { design, outline, labels: faceLabels(shape, fi, hidden, faces), textured: !!design.texture,
+      ...sides === 2 && (face.value ? { innerRim: true } : { smooth: true }) };
     const body = design.texture ? new ImageData(paintTexture(design, face, outline, n, quality === 'low' ? 1 : 2) as Uint8ClampedArray<ArrayBuffer>, n, n) : null;
     const map = canvasTexture(n, ctx => {
       if (body) ctx.putImageData(body, 0, 0);
@@ -101,16 +109,16 @@ export class DiceKit {
     return geometry;
   }
 
-  key(design: DieDesign, sides: TraySides, hidden: boolean): string {
-    return designKey(design, sides, hidden, this.quality);
+  key(design: DieDesign, sides: TraySides, hidden: boolean, faces?: readonly string[]): string {
+    return designKey(design, sides, hidden, this.quality, faces);
   }
 
   /** The face materials for a die (shared; counted until `release`). */
-  acquire(design: DieDesign, sides: TraySides, hidden: boolean): MeshStandardMaterial[] {
-    const key = this.key(design, sides, hidden);
+  acquire(design: DieDesign, sides: TraySides, hidden: boolean, faces?: readonly string[]): MeshStandardMaterial[] {
+    const key = this.key(design, sides, hidden, faces);
     let set = this.sets.get(key);
     if (set) this.sets.delete(key); // re-inserted below: the map stays in order of last use
-    else set = buildMaterials(design, sides, hidden, this.quality);
+    else set = buildMaterials(design, sides, hidden, this.quality, faces);
     this.sets.set(key, set);
     set.users++;
     return set.materials;

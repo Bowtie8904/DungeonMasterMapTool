@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { emoteCommand } from './chat-command';
+import { coinCommand, emoteCommand } from './chat-command';
 import type { Actor } from './protocol';
 import { sharedText } from './daggerheart/text-catalog';
 
@@ -8,6 +8,21 @@ const actors: Actor[] = [
   { id: 'two', name: 'Mara', ownerId: 'player' },
   { id: 'three', name: 'Rook', ownerId: 'player' },
 ];
+
+describe('/coin', () => {
+  it('rolls a d2 without words and prints two single words on the coin with them', () => {
+    expect(coinCommand('/coin')).toEqual({ expression: '1d2' });
+    expect(coinCommand('  /Coin   ')).toEqual({ expression: '1d2' });
+    expect(coinCommand('/coin  left   right ')).toEqual({ expression: '1d2', coin: ['left', 'right'] });
+    expect(coinCommand('/coin Überwältigend Nein')).toEqual({ expression: '1d2', coin: ['Überwältigend', 'Nein'] });
+  });
+  it('refuses one word, three words and words over 24 characters, and ignores other commands', () => {
+    for (const bad of ['/coin left', '/coin a b c', `/coin ${'x'.repeat(25)} no`])
+      expect(coinCommand(bad)).toEqual({ error: sharedText('chat.command.coinUsage') });
+    expect(coinCommand('/coins')).toBeNull();
+    expect(coinCommand('/roll 1d2')).toBeNull();
+  });
+});
 
 describe('/em', () => {
   it('uses the first enabled character and sends readable text to older hosts', () => {

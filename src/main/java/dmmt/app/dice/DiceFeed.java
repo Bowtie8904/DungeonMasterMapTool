@@ -36,10 +36,17 @@ public final class DiceFeed {
     private static final int MAX_THROWS = 200;
 
     /**
-     * How one die of a throw looks: size, role, design (with its number font, null for the default) and whether its
-     * number is hidden from some player.
+     * How one die of a throw looks: size, role, design (with its number font, null for the default), whether its
+     * number is hidden from some player and, on a {@code /coin} flip's d2, the two words it prints instead of 1 and 2
+     * ({@code faces}, null otherwise).
      */
-    public record ThrowDie(int sides, String role, String body, String ink, String finish, String edge, String font, boolean hidden) {
+    public record ThrowDie(int sides, String role, String body, String ink, String finish, String edge, String font, boolean hidden,
+                           List<String> faces) {
+        /** A die printing its numbers. */
+        public ThrowDie(int sides, String role, String body, String ink, String finish, String edge, String font, boolean hidden) {
+            this(sides, role, body, ink, finish, edge, font, hidden, null);
+        }
+
         /** A die in the default number font. */
         public ThrowDie(int sides, String role, String body, String ink, String finish, String edge, boolean hidden) {
             this(sides, role, body, ink, finish, edge, null, hidden);
@@ -101,6 +108,13 @@ public final class DiceFeed {
         lastThrowTick = Long.MIN_VALUE;
     }
 
+    /** A coin's two words ({@code faces} of a thrown d2), or null when it has none or they are malformed. */
+    static List<String> coinFaces(JsonNode faces) {
+        if (!faces.isArray() || faces.size() != 2 || !faces.get(0).isTextual() || !faces.get(1).isTextual()) return null;
+        String first = faces.get(0).asText(), second = faces.get(1).asText();
+        return first.isEmpty() || second.isEmpty() || first.length() > 24 || second.length() > 24 ? null : List.of(first, second);
+    }
+
     private void acceptThrow(JsonNode message) {
         String id = message.path("throwId").asText("");
         JsonNode dice = message.path("dice");
@@ -113,7 +127,7 @@ public final class DiceFeed {
             list.add(new ThrowDie(die.path("sides").asInt(), die.path("role").asText("other"),
                     colour(design.path("body").asText(""), "#cccccc"), colour(design.path("ink").asText(""), "#111111"),
                     design.path("finish").asText("matte"), edge == null ? null : colour(edge, null), font,
-                    die.path("hidden").asBoolean(false)));
+                    die.path("hidden").asBoolean(false), coinFaces(die.path("faces"))));
         }
         long start = message.path("startTick").asLong(0);
         throwsById.remove(id);

@@ -176,20 +176,24 @@ public sealed interface ServerMessage {
     /**
      * A physical throw ({@code DiceThrow} in {@code web/src/dice3d/types.ts}): every browser simulates it from {@code startTick};
      * the roll message follows, with {@code throwId}, once the roller's dice stopped. {@code hidden} dice show no numbers to
-     * this recipient (a DM secret roll, a whisper they are not part of).
+     * this recipient (a DM secret roll, a whisper they are not part of). A d2 with {@code faces} is a {@code /coin} flip's coin:
+     * its caps show those two words (for 1 and 2) instead of the numbers.
      */
     record DiceThrow(String throwId, long seq, long startTick, String rollerId, String rollerName, List<Die> dice)
             implements ServerMessage {
         public String type() { return "diceThrow"; }
 
         public record Die(int sides, String role, DieDesign design, @JsonInclude(JsonInclude.Include.NON_NULL) Boolean hidden,
-                          DiceTable.DieStart start) {
+                          @JsonInclude(JsonInclude.Include.NON_NULL) List<String> faces, DiceTable.DieStart start) {
+            public Die(int sides, String role, DieDesign design, Boolean hidden, DiceTable.DieStart start) {
+                this(sides, role, design, hidden, null, start);
+            }
         }
 
         /** This throw as one recipient gets it: every die hidden or not. */
         public DiceThrow seenBy(boolean hiddenDice) {
             return new DiceThrow(throwId, seq, startTick, rollerId, rollerName, dice.stream()
-                    .map(die -> new Die(die.sides(), die.role(), die.design(), hiddenDice ? Boolean.TRUE : null, die.start())).toList());
+                    .map(die -> new Die(die.sides(), die.role(), die.design(), hiddenDice ? Boolean.TRUE : null, die.faces(), die.start())).toList());
         }
     }
 

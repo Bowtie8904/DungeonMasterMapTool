@@ -66,6 +66,28 @@ class DieGeometryTest {
     }
 
     @Test
+    void theCoinMatchesTheBrowsers() {
+        DieGeometry.Shape coin = DieGeometry.shape(2);
+        assertEquals(26, coin.faces().size());
+        DieGeometry.Face heads = coin.faces().getFirst();
+        assertEquals(1, heads.value());
+        assertArrayEquals(new double[]{0, 1, 0}, heads.normal(), EPS);
+        assertArrayEquals(new double[]{0, 0, 1}, heads.x(), EPS);
+        assertArrayEquals(new double[]{1, 0, 0}, heads.y(), EPS);
+        assertEquals(1.007, heads.halfSize(), EPS);
+        assertEquals(0, heads.idx()[0]);
+        assertEquals(23, heads.idx()[1]);
+        DieGeometry.Face rim = coin.faces().get(1);
+        assertArrayEquals(new int[]{0, 1, 25, 24}, rim.idx());
+        assertEquals(0, rim.value());
+        assertArrayEquals(new double[]{0.99144, 0, 0.13053}, rim.normal(), EPS);
+        DieGeometry.Face tails = coin.faces().get(25);
+        assertEquals(2, tails.value());
+        assertArrayEquals(new double[]{0, -1, 0}, tails.normal(), EPS);
+        assertEquals(24, coin.faces().stream().filter(f -> f.value() == 0).count());
+    }
+
+    @Test
     void rotatesByAQuaternion() {
         double s = Math.sqrt(0.5);
         // A quarter turn about y takes +x to -z.

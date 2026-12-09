@@ -28,7 +28,7 @@ final class DiceSounds {
     private static final List<String> KINDS = List.of("floor", "die", "wall");
     /** Renders per kind of hit and die size, so repeated hits do not sound identical. */
     private static final int VARIANTS = 4;
-    private static final List<Integer> SIDES = List.of(4, 6, 8, 10, 12, 20);
+    private static final List<Integer> SIDES = List.of(2, 4, 6, 8, 10, 12, 20);
 
     private record Clip(AudioClip clip, double seconds) {
     }

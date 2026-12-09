@@ -81,6 +81,30 @@ class DiceTableTest {
     }
 
     @Test
+    void coinsAreFlickedFlatHighAndFlippingEndOverEnd() {
+        Random random = new Random(7);
+        for (DiceTable.Seat seat : DiceTable.Seat.values()) {
+            List<DiceTable.DieStart> starts = DiceTable.spawn(seat, List.of(2, 20, 2), random);
+            assertEquals(3, starts.size());
+            for (int i : new int[]{0, 2}) {
+                DiceTable.DieStart coin = starts.get(i);
+                double[] q = coin.q(), v = coin.v(), w = coin.w();
+                // Flat: the coin's axis (die-space y) points straight up or down.
+                double axisY = 1 - 2 * (q[0] * q[0] + q[2] * q[2]);
+                assertEquals(1, Math.abs(axisY), 1e-6, "a coin starts flat");
+                assertTrue(v[1] >= DiceTable.COIN_MIN_UP && v[1] <= DiceTable.COIN_MAX_UP, "tossed high");
+                double forward = Math.hypot(v[0], v[2]);
+                assertTrue(forward <= Math.hypot(DiceTable.COIN_MAX_SPEED, 2) + 1e-6, "slower than a die");
+                // The flip turns about the horizontal axis across the flight (in the coin's plane), with little wobble.
+                double across = (w[0] * v[2] - w[2] * v[0]) / forward;
+                assertTrue(Math.abs(across) >= DiceTable.COIN_MIN_FLIP - 2 * DiceTable.COIN_WOBBLE, "flips end over end");
+                assertTrue(Math.abs(w[1]) <= DiceTable.COIN_WOBBLE + 1e-6);
+            }
+            assertTrue(starts.get(1).v()[1] <= 5 + 1e-6, "a die keeps its low throw");
+        }
+    }
+
+    @Test
     void designsAreValidatedAndDefaultWhenUnset() throws Exception {
         assertSame(DiceDesigns.DEFAULT, DiceDesigns.orDefault(null));
         assertEquals(new DieDesign("#d9a93a", "#3a2606", "gloss"), DiceDesigns.DEFAULT.hope());

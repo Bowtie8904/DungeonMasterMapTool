@@ -3,7 +3,7 @@ import { pickActor } from '../actor-picker';
 import { LogEntry, renderLogEntry } from '../chat';
 import { ChatActionReports } from '../chat-action-reports';
 import { chatEntryShown, type ChatViewer } from '../chat-filter';
-import { emoteCommand } from '../chat-command';
+import { coinCommand, emoteCommand } from '../chat-command';
 import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from '../chat-panel';
 import { rollButtons } from '../daggerheart/rollbuttons';
 import { sharedText } from '../daggerheart/text-catalog';
@@ -52,7 +52,7 @@ export class PlayerChat {
     this.panel = new ChatPanel({
       renderCard: e => this.renderEntry(e),
       submit: text => this.submit(text),
-      placeholder: 'Message, /em action or /roll 2d6+3',
+      placeholder: 'Message, /em action, /roll 2d6+3 or /coin heads tails',
       fixedRecipients: [{ value: '', label: 'Everyone' }, { value: 'dm', label: 'Gamemaster' }],
       onUnreadChanged: unread => host.setUnread(unread),
     });
@@ -208,7 +208,14 @@ export class PlayerChat {
       }
     }
     const roll = /^\/(?:roll|r)\s+(.+)$/i.exec(text);
-    const sent = roll ? conn.send({ type: 'roll', expression: roll[1], toId, whisper })
+    // `/coin` rolls a d2; `/coin <word> <word>` prints the words on the coin.
+    const coin = coinCommand(text);
+    if (coin && 'error' in coin) {
+      this.host.toast(coin.error);
+      return;
+    }
+    const sent = coin ? conn.send({ type: 'roll', ...coin, toId, whisper })
+      : roll ? conn.send({ type: 'roll', expression: roll[1], toId, whisper })
       : conn.send({ type: 'chat', ...(emote ?? { text }), toId, whisper });
     if (sent && input.value.trim() === text) input.value = '';
     else this.host.toast('Not connected. Your message was not sent.');

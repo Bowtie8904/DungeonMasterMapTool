@@ -19,7 +19,8 @@ public final class DiceTable {
     public static final int TICK_HZ = 120;
     public static final double HALF_WIDTH = 13;
     public static final double HALF_DEPTH = 7.5;
-    public static final Set<Integer> TRAY_SIDES = Set.of(4, 6, 8, 10, 12, 20);
+    /** The d2 is thrown as a coin (flicked, see {@link #spawn(Seat, List, Random)}). */
+    public static final Set<Integer> TRAY_SIDES = Set.of(2, 4, 6, 8, 10, 12, 20);
     public static final int MAX_THROW_DICE = 12;
 
     /** How far inside the roller's edge, how high and how far apart the dice start. */
@@ -81,6 +82,21 @@ public final class DiceTable {
      * in a uniformly random rotation, tumbling forward (see {@link #spin}).
      */
     public static List<DieStart> spawn(Seat seat, int count, Random random) {
+        return spawn(seat, java.util.Collections.nCopies(count, 6), random);
+    }
+
+    /** How a coin is flicked: forward speed, upward speed and the end-over-end spin (radians per second), and its wobble. */
+    static final double COIN_MIN_SPEED = 8, COIN_MAX_SPEED = 13, COIN_MIN_UP = 15, COIN_MAX_UP = 19;
+    static final double COIN_MIN_FLIP = 42, COIN_MAX_FLIP = 58, COIN_WOBBLE = 2.5;
+
+    /**
+     * The start states of dice with these {@code sides}, thrown from {@code seat} ({@link #spawn(Seat, int, Random)}). A coin
+     * (d2) is flicked instead: it starts lying flat (either side up, turned at random), flies slower and much higher and
+     * flips end over end ({@link #COIN_MIN_FLIP}..{@link #COIN_MAX_FLIP} about the axis across its flight) with only a little
+     * wobble, so it turns over many times in the air before it lands.
+     */
+    public static List<DieStart> spawn(Seat seat, List<Integer> sides, Random random) {
+        int count = sides.size();
         boolean horizontal = seat == Seat.TOP || seat == Seat.BOTTOM;
         double along = horizontal ? HALF_WIDTH : HALF_DEPTH;
         double across = horizontal ? HALF_DEPTH : HALF_WIDTH;
@@ -94,12 +110,15 @@ public final class DiceTable {
             double centre = range(random, -jitterLimit, jitterLimit);
             double edge = -inward * (across - EDGE_INSET) + inward * row * SPACING;
             for (int i = 0; i < inRow; i++) {
+                boolean coin = sides.get(starts.size()) == 2;
                 double offset = centre + (i - (inRow - 1) / 2.0) * SPACING;
-                double speed = range(random, 22, 30), side = range(random, -5, 5), up = range(random, 1, 5);
+                double speed = coin ? range(random, COIN_MIN_SPEED, COIN_MAX_SPEED) : range(random, 22, 30);
+                double side = coin ? range(random, -2, 2) : range(random, -5, 5);
+                double up = coin ? range(random, COIN_MIN_UP, COIN_MAX_UP) : range(random, 1, 5);
                 double[] p = horizontal ? new double[]{offset, START_HEIGHT, edge} : new double[]{edge, START_HEIGHT, offset};
                 double[] v = horizontal ? new double[]{side, up, inward * speed} : new double[]{inward * speed, up, side};
-                double[] w = spin(v, random);
-                starts.add(new DieStart(f(p), f(randomRotation(random)), f(v), f(w)));
+                double[] w = coin ? flip(v, random) : spin(v, random);
+                starts.add(new DieStart(f(p), f(coin ? flatRotation(random) : randomRotation(random)), f(v), f(w)));
             }
         }
         return starts;
@@ -118,6 +137,20 @@ public final class DiceTable {
         double ax = v[2] / length, az = -v[0] / length;
         return new double[]{ax * tumble + range(random, -WOBBLE, WOBBLE), range(random, -WOBBLE, WOBBLE),
                 az * tumble + range(random, -WOBBLE, WOBBLE)};
+    }
+
+    /** A coin's flick: a fast end-over-end flip about up × the flight direction (in the coin's plane) and a little wobble. */
+    static double[] flip(double[] v, Random random) {
+        double length = Math.hypot(v[0], v[2]), turn = range(random, COIN_MIN_FLIP, COIN_MAX_FLIP);
+        double ax = v[2] / length, az = -v[0] / length;
+        return new double[]{ax * turn + range(random, -COIN_WOBBLE, COIN_WOBBLE), range(random, -COIN_WOBBLE, COIN_WOBBLE),
+                az * turn + range(random, -COIN_WOBBLE, COIN_WOBBLE)};
+    }
+
+    /** A coin lying flat, turned about the up axis at random, heads or tails up at random. */
+    static double[] flatRotation(Random random) {
+        double half = random.nextDouble() * Math.PI, c = Math.cos(half), s = Math.sin(half);
+        return random.nextBoolean() ? new double[]{0, s, 0, c} : new double[]{c, 0, -s, 0};
     }
 
     /** A uniformly random unit quaternion {@code [x, y, z, w]} (Shoemake). */

@@ -484,6 +484,10 @@ function rollContent(roll: RollMessage): HTMLElement {
   const values = Array.isArray(m.rolls) ? m.rolls.filter((v): v is number => typeof v === 'number') : [];
   const kept = secret ? values.map(() => true) : keptRolls(m.expression, values);
   const duality = !secret && (m.kind === 'duality' || m.deathMove === 'risk') && values.length >= 2;
+  // A coin flip with words (`/coin left right`) shows the word that came up on its die and as its total, without a modifier.
+  const words = Array.isArray(m.coin) && m.coin.length === 2 && m.coin.every(word => typeof word === 'string') ? m.coin : undefined;
+  const coin = !!words && values.length === 1;
+  const coinWord = (value: number) => words?.[value - 1] ?? String(value);
   const dice = el('div', { class: 'roll-dice' });
   let index = 0;
   for (const detail of details) {
@@ -497,11 +501,11 @@ function rollContent(roll: RollMessage): HTMLElement {
       if (duality && n > 1) continue;
       const name = duality ? sharedText(n === 0 ? 'roll.die.hope' : 'roll.die.fear') : `d${sides[i] ?? '?'}`;
       const discarded = kept[n] === false;
-      const shown = secret ? '?' : String(value);
+      const shown = secret ? '?' : coin ? coinWord(value) : String(value);
       const dieSides = duality ? 12 : Number(sides[i]);
       const shaped = hasDieShape(dieSides);
       const tile = el('span', { class: `roll-die${shaped ? ' shaped' : ''}${discarded ? ' discarded' : ''}${duality ? (n === 0 ? ' hope' : ' fear') : ''}${secret ? ' secret' : ''}`, title: secret ? `${name}: secret` : `${detail.label}: ${value}${discarded ? ' (discarded)' : ''}` },
-        ...shaped ? [dieFace(dieSides, el('strong', {}, shown)), el('span', { class: 'roll-die-name' }, name)]
+        ...shaped ? [dieFace(dieSides, el('strong', {}, coin && !secret ? el('span', { class: 'coin-word' }, shown) : shown)), el('span', { class: 'roll-die-name' }, name)]
           : [el('span', { class: 'roll-die-name' }, name), el('strong', {}, shown)]);
       tile.setAttribute('aria-label', `${name}: ${secret ? 'secret' : value}${discarded ? ' (discarded)' : ''}`);
       dice.append(tile);
@@ -509,12 +513,13 @@ function rollContent(roll: RollMessage): HTMLElement {
   }
   const doubled = !secret && m.expression.startsWith('(') && m.expression.endsWith(')*2');
   const modifier = m.total / (doubled ? 2 : 1) - (duality ? values[0] + values[1] : values.reduce((n, v, i) => n + (kept[i] ? v : 0), 0));
+  const total = secret ? '?' : coin ? coinWord(m.total) : String(m.total);
   const equation = el('div', { class: 'roll-equation' }, dice,
-    ...(secret ? [] : [el('span', { class: `roll-modifier${modifier < 0 ? ' negative' : ''}`, title: sharedText(duality ? 'chat.roll.combinedModifiersDice' : 'chat.roll.combinedModifiers') }, signed(modifier))]),
+    ...(secret || coin ? [] : [el('span', { class: `roll-modifier${modifier < 0 ? ' negative' : ''}`, title: sharedText(duality ? 'chat.roll.combinedModifiersDice' : 'chat.roll.combinedModifiers') }, signed(modifier))]),
     ...(doubled ? [el('span', { class: 'roll-modifier', title: sharedText('chat.roll.doubledTitle') }, sharedText('chat.roll.doubledBadge'))] : []),
     el('span', { class: 'roll-equals' }, '='),
-    el('div', { class: 'roll-total' }, el('span', {}, sharedText('chat.roll.total')), el('strong', {}, secret ? '?' : String(m.total))));
-  const title = rollTitle(m, secret || !!revealed, duality);
+    el('div', { class: 'roll-total' }, el('span', {}, sharedText('chat.roll.total')), el('strong', {}, total)));
+  const title = coin && !revealed ? sharedText('roll.title.coin') : rollTitle(m, secret || !!revealed, duality);
   const area = el('div', { class: 'roll-summary' }, rollTitleRow(m, title), equation);
   const body = el('div', { class: 'roll-body' }, area);
   if (revealed) area.append(el('p', { class: 'roll-secret-note' }, sharedText('chat.roll.secretNote')));
@@ -551,8 +556,8 @@ function rollContent(roll: RollMessage): HTMLElement {
       value: signed(d.total), negative: d.total < 0, ...(source ? { source } : {}),
     }, ...(d.notes ?? []).filter(note => !ownNote(note)).map(note => ({ label: note.label, lines: [], value: note.impact, note: true }))];
   });
-  rows.push({ label: sharedText('chat.roll.result'), lines: [], value: String(m.total), total: true });
-  rollArea(area, { title, total: String(m.total), formula: m.expression, rows }, m.rollSource);
+  rows.push({ label: sharedText('chat.roll.result'), lines: [], value: total, total: true });
+  rollArea(area, { title, total, formula: m.expression, rows }, m.rollSource);
   return body;
 }
 

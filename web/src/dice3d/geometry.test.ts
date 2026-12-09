@@ -15,7 +15,7 @@ function upRotation(from: Vec3): [number, number, number, number] {
 }
 
 describe('tray dice', () => {
-  it.each(TRAY_SIDES.filter(s => s !== 4))('d%i has one face per side, numbered 1 to n, opposite faces adding to n + 1', sides => {
+  it.each(TRAY_SIDES.filter(s => s > 4))('d%i has one face per side, numbered 1 to n, opposite faces adding to n + 1', sides => {
     const shape = dieShape(sides);
     expect(shape.faces).toHaveLength(sides);
     expect(shape.faces.map(f => f.value).sort((a, b) => a - b)).toEqual(Array.from({ length: sides }, (_, i) => i + 1));
@@ -25,7 +25,7 @@ describe('tray dice', () => {
     }
   });
 
-  it.each(TRAY_SIDES.filter(s => s !== 4))('d%i reads the face that points up', sides => {
+  it.each(TRAY_SIDES.filter(s => s > 4))('d%i reads the face that points up', sides => {
     const shape = dieShape(sides);
     for (const f of shape.faces) {
       const read = readDie(shape, upRotation(f.normal));
@@ -43,6 +43,28 @@ describe('tray dice', () => {
       expect(read.value).toBe(shape.vertexValues![i]);
       expect(read.up).toBeCloseTo(1, 6);
     });
+  });
+
+  it('d2 is a round coin: caps 1 (up) and 2 (down), a rim of 24 faces without values', () => {
+    const shape = dieShape(2);
+    expect(shape.faces).toHaveLength(26);
+    const caps = shape.faces.filter(f => f.value);
+    expect(caps.map(f => [f.value, f.normal[1]])).toEqual(expect.arrayContaining([[1, 1], [2, -1]]));
+    expect(caps).toHaveLength(2);
+    for (const f of shape.faces.filter(f => !f.value)) expect(Math.abs(f.normal[1])).toBeLessThan(1e-9);
+    for (const v of shape.vertices) expect(Math.hypot(v[0], v[2])).toBeCloseTo(0.95, 6);
+  });
+
+  it('d2 reads the cap that points up; on its edge it leans (cocked) whatever cap it reads', () => {
+    const shape = dieShape(2);
+    for (const value of [1, 2]) {
+      const cap = shape.faces.find(f => f.value === value)!;
+      expect(readDie(shape, upRotation(cap.normal))).toEqual({ value, up: expect.closeTo(1, 6) });
+    }
+    const rim = shape.faces.find(f => !f.value)!;
+    const onEdge = readDie(shape, upRotation(rim.normal));
+    expect([1, 2]).toContain(onEdge.value);
+    expect(onEdge.up).toBeLessThan(0.01);
   });
 
   it('winds every face counter-clockwise seen from outside, with x cross y along the normal', () => {

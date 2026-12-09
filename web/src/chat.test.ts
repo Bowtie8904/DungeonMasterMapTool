@@ -81,6 +81,25 @@ it('renders structured Help an Ally announcements as a themed card', () => {
   } finally { vi.unstubAllGlobals(); }
 });
 
+it('renders a coin flip with the word that came up on a round die, and a plain d2 with its number', () => {
+  installFakeDom();
+  try {
+    for (const [value, word] of [[1, 'left'], [2, 'right']] as const) {
+      const card = renderLogEntry({ kind: 'roll', m: {
+        id: 3, ts: 0, fromId: 'p1', from: 'Mara', expression: '1d2', rolls: [value], total: value, coin: ['left', 'right'],
+      } }, 'p1') as unknown as FakeElement;
+      expect(card.querySelector('.roll-title')!.text()).toBe(sharedText('roll.title.coin'));
+      expect(card.querySelector('.die-face.d2 strong .coin-word')!.text()).toBe(word);
+      expect(card.querySelector('.roll-total strong')!.text()).toBe(word);
+      expect(card.querySelector('.roll-modifier')).toBeNull();
+    }
+    const d2 = renderLogEntry({ kind: 'roll', m: { id: 4, ts: 0, fromId: 'p1', from: 'Mara', expression: '1d2', rolls: [2], total: 2 } },
+      'p1') as unknown as FakeElement;
+    expect(d2.querySelector('.die-face.d2 strong')!.text()).toBe('2');
+    expect(d2.querySelector('.roll-total strong')!.text()).toBe('2');
+  } finally { vi.unstubAllGlobals(); }
+});
+
 it('renders party inventory moves as a party card for players and on the DM chat page', () => {
   installFakeDom();
   try {

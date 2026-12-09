@@ -491,6 +491,21 @@ class DmChatServerTest {
             assertFalse(masked.has("secretReal"));
             JsonNode real = dm.find("roll", m -> m.path("id").equals(masked.path("id")));
             assertEquals("1d20+4", real.path("secretReal").path("expression").asText());
+            // A coin flip with words: one d2, posted with its words; malformed words or another expression are refused.
+            ObjectNode flipCommand = cmd("dmRoll").put("expression", "1d2");
+            flipCommand.putArray("coin").add("left").add("right");
+            assertTrue(command(dmWs, dm, flipCommand).path("ok").asBoolean());
+            JsonNode flip = alice.next("roll");
+            assertEquals("[\"left\",\"right\"]", flip.path("coin").toString());
+            assertTrue(List.of(1, 2).contains(flip.path("total").asInt()));
+            for (String bad : List.of("[\"left\"]", "[\"left\",\"two words\"]", "[\"left\",\"\"]", "[\"" + "x".repeat(25) + "\",\"no\"]", "true")) {
+                ObjectNode badFlip = cmd("dmRoll").put("expression", "1d2");
+                badFlip.set("coin", MAPPER.readTree(bad));
+                assertEquals("Invalid coin flip.", command(dmWs, dm, badFlip).path("error").asText(), bad);
+            }
+            ObjectNode wrongDice = cmd("dmRoll").put("expression", "1d6");
+            wrongDice.putArray("coin").add("a").add("b");
+            assertEquals("Invalid coin flip.", command(dmWs, dm, wrongDice).path("error").asText());
             assertEquals(TextCatalog.sharedText("dmChat.command.diceRequired"), command(dmWs, dm, cmd("dmRoll").put("expression", " ")).path("error").asText());
             assertFalse(command(dmWs, dm, cmd("dmRoll").put("expression", "banana")).path("ok").asBoolean());
             assertFalse(command(dmWs, dm, cmd("dmRoll").put("expression", "1d6").put("secret", "yes")).path("ok").asBoolean());

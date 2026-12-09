@@ -72,7 +72,40 @@ const A = makeThrow('a', 1, 1000, 'bottom', [20, 12, 6]);
 const B = makeThrow('b', 2, 1010, 'left', [12, 12, 8, 4]);
 const C = makeThrow('c', 3, 1030, 'top', [10, 10, 20]);
 
+/** A coin flicked from the bottom edge as the host flicks one (`DiceTable.spawn`): flat, slow and high, flipping end over end. */
+function coinFlick(id: string, seq: number, startTick: number, seed: number): DiceThrow {
+  const rand = random(seed * 104729 + 3);
+  const r = (lo: number, hi: number) => lo + (hi - lo) * rand();
+  const f = Math.fround;
+  const side = r(-2, 2), up = r(15, 19), speed = r(8, 13);
+  const length = Math.hypot(side, speed), flip = r(42, 58), wobble = () => r(-2.5, 2.5);
+  const half = rand() * Math.PI, heads = rand() < 0.5;
+  const q = heads ? [0, Math.sin(half), 0, Math.cos(half)] : [Math.cos(half), 0, -Math.sin(half), 0];
+  const start: DieStart = {
+    p: [f(r(-3, 3)), 4, f(TABLE.halfDepth - 1.6)], q: q.map(f) as DieStart['q'], v: [f(side), f(up), f(-speed)],
+    w: [f(-speed / length * flip + wobble()), f(wobble()), f(-side / length * flip + wobble())],
+  };
+  return { throwId: id, seq, startTick, rollerId: 'p1', rollerName: 'Tester',
+    dice: [{ sides: 2, role: 'other', faces: ['left', 'right'], design: { body: '#d9a93a', ink: '#3a2606', finish: 'metal' }, start }] };
+}
+
 describe('dice sim', () => {
+  it('lands flicked coins on a cap, heads and tails both turning up', async () => {
+    const values: number[] = [];
+    for (let seed = 1; seed <= 12; seed++) {
+      const sim = await newSim();
+      const results = collect(sim);
+      sim.addThrow(coinFlick(`coin${seed}`, seed, 100, seed));
+      run(sim, 0, 100 + 9 * 120, 30);
+      expect(results).toHaveLength(1);
+      values.push(results[0].values[0]);
+      // Coins are drawn with their words.
+      expect(sim.frame().dice.every(d => d.faces?.join() === 'left,right')).toBe(true);
+    }
+    expect(values.every(v => v === 1 || v === 2)).toBe(true);
+    expect(new Set(values).size).toBe(2);
+  });
+
   it('gives two sims fed the same throws identical results and transforms', async () => {
     const one = await newSim(), two = await newSim();
     const r1 = collect(one), r2 = collect(two);

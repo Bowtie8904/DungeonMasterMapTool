@@ -169,6 +169,8 @@ button.share-icon:disabled { opacity: .25; }
 .die-face.d10 strong, .die-face.d100 strong, .roll-strip-die.d10 > span, .roll-strip-die.d100 > span { padding-bottom: 12%; }
 .die-face.d4 strong, .die-face.d8 strong, .die-face.d10 strong { font-size: 14px; }
 .die-face.d100 strong { font-size: 11px; }
+/* A coin's word sits in the centre of the coin; one too long for it ends in an ellipsis (the total shows it whole). */
+.die-face.d2 .coin-word { display: block; max-width: 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; text-align: center; }
 .roll-die.shaped.discarded { text-decoration: none; opacity: .4; border: 0; }
 .roll-die.shaped.discarded .die-edge { stroke-dasharray: 3 2; }
 .roll-die.shaped.discarded strong { text-decoration: line-through; }

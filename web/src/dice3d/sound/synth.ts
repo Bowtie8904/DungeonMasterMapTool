@@ -24,7 +24,7 @@ export interface Tone { at: number; freq: number; gain: number; decay: number; d
 export interface DiceVoice { bursts: NoiseBurst[]; tones: Tone[]; pan: number }
 
 /** Pitch factor per die size: small dice sound higher. */
-export const SIZE_PITCH: Record<TraySides, number> = { 4: 1.35, 6: 1.2, 8: 1.1, 10: 1, 12: 0.92, 20: 0.85 };
+export const SIZE_PITCH: Record<TraySides, number> = { 2: 1.6, 4: 1.35, 6: 1.2, 8: 1.1, 10: 1, 12: 0.92, 20: 0.85 };
 
 /** Every envelope rises in this time (s): fast, so a hit clicks. */
 export const ATTACK_S = 0.0005;

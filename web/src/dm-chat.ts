@@ -1,3 +1,4 @@
+import { coinCommand } from './chat-command';
 import { el } from './core/dom';
 import { closeRollBreakdown, renderLogEntry, setSourcePreviewHost, type LogEntry } from './chat';
 import { ChatPanel } from './chat-panel';
@@ -119,6 +120,9 @@ export function dmCommand(text: string, toId: string | undefined, secretRoll: bo
     if (!/^\d{1,9}$/.test(amount) || Number(amount) <= 0) return { error: sharedText('dmChat.command.goldUsage') };
     return { type: 'dmGold', amount: Number(amount), ...to };
   }
+  // `/coin` rolls a d2; `/coin <word> <word>` prints the words on the coin. The secret-roll toggle applies.
+  const coin = coinCommand(text);
+  if (coin) return 'error' in coin ? coin : { type: 'dmRoll', ...coin, secret: secretRoll, ...to };
   for (const name of ['/secret', '/sr', '/roll', '/r']) {
     if (command(name)) {
       const expression = rest(name);
@@ -176,7 +180,7 @@ export class DmChatPage {
     this.chat = new ChatPanel({
       renderCard: entry => this.renderCard(entry),
       submit: text => this.submit(text),
-      placeholder: 'Message, /em, /r 2d6+3, /sr 1d20, /reaction Agility 12, /group Agility 14 or /gold 500',
+      placeholder: 'Message, /em, /r 2d6+3, /sr 1d20, /coin yes no, /reaction Agility 12, /group Agility 14 or /gold 500',
       fixedRecipients: [{ value: '', label: 'Everyone' }],
       recipientControls: [this.secretToggle],
       statusLine: true,

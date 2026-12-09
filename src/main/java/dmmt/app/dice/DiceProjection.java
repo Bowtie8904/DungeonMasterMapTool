@@ -15,7 +15,7 @@ public final class DiceProjection {
     static final double TABLE_HALF_WIDTH = 13;
     static final double TABLE_HALF_DEPTH = 7.5;
     /** Number size per die size, relative to the face's half size (as the players' dice print them). */
-    static final Map<Integer, Double> FONT = Map.of(4, 0.18, 6, 0.48, 8, 0.34, 10, 0.32, 12, 0.4, 20, 0.3);
+    static final Map<Integer, Double> FONT = Map.of(2, 0.5, 4, 0.18, 6, 0.48, 8, 0.34, 10, 0.32, 12, 0.4, 20, 0.3);
     /** How far from the centre towards its corner a d4 number sits, relative to the corner distance. */
     static final double D4_REACH = 0.5;
     static final double[] LIGHT = DieGeometry.unit(new double[]{-0.45, 1, -0.55});
@@ -40,18 +40,27 @@ public final class DiceProjection {
 
     /**
      * A number on a face: its text, the affine transform {@code [mxx, myx, mxy, myy, tx, ty]} that maps text space (pixels,
-     * centred on the number) onto the face as seen from above, its size in pixels, an underline (6 and 9) and how much it
-     * is dimmed on a tilted face.
+     * centred on the number) onto the face as seen from above, its size in pixels, an underline (6 and 9), how much it
+     * is dimmed on a tilted face and the widest it may be drawn in text-space pixels (0: any width; a coin's word is drawn
+     * smaller when it would be wider).
      */
-    public record Label(String text, double[] transform, double size, boolean underline, double dim) {
+    public record Label(String text, double[] transform, double size, boolean underline, double dim, double maxWidth) {
+        public Label(String text, double[] transform, double size, boolean underline, double dim) {
+            this(text, transform, size, underline, dim, 0);
+        }
     }
+
+    /** How wide a coin's text may be, in table units: inside its inner rim. */
+    static final double COIN_TEXT_WIDTH = 1.25;
 
     /**
      * One face to draw: screen polygon, turned up or not (glass far side), fill colour (0..255) and alpha, the highlight
-     * strength, the soft light gradient (focus, centre, radius) and its numbers.
+     * strength, the soft light gradient (focus, centre, radius) and its numbers. A coin's rim faces are {@code smooth} (no
+     * face edges: one round band) and its caps have an {@code innerRim} (a raised ring inside the edge).
      */
     public record FaceDraw(double[] xs, double[] ys, boolean up, double[] rgb, double alpha, double spec,
-                           double focusX, double focusY, double centerX, double centerY, double radius, List<Label> labels) {
+                           double focusX, double focusY, double centerX, double centerY, double radius, List<Label> labels,
+                           boolean smooth, boolean innerRim) {
     }
 
     /** The shadow blob below a die: centre, radius and darkness. */
@@ -145,9 +154,10 @@ public final class DiceProjection {
             double[] fc = DieGeometry.rotate(f.centroid(), q);
             double cx = fit.x(pos[0] + fc[0]), cy = fit.y(pos[2] + fc[2]);
             double r = f.halfSize() * s * 1.1;
-            List<Label> labels = up ? labels(shape, f, q, pos, fit, info.sides(), showNumbers, n) : List.of();
+            List<Label> labels = up ? labels(shape, f, q, pos, fit, info, showNumbers, n) : List.of();
+            boolean coinShape = info.sides() == 2;
             FaceDraw face = new FaceDraw(xs, ys, up, base, alpha, spec, cx - LIGHT[0] * r * 0.6, cy - LIGHT[2] * r * 0.6,
-                    cx, cy, r * 1.2, labels);
+                    cx, cy, r * 1.2, labels, coinShape && f.value() == 0, coinShape && f.value() != 0);
             (up ? front : back).add(face);
         }
         List<FaceDraw> faces = new ArrayList<>(back);
@@ -165,7 +175,9 @@ public final class DiceProjection {
     }
 
     private static List<Label> labels(DieGeometry.Shape shape, DieGeometry.Face f, double[] q, double[] pos, Fit fit,
-                                      int sides, boolean showNumbers, double[] n) {
+                                      DiceFeed.ThrowDie info, boolean showNumbers, double[] n) {
+        int sides = info.sides();
+        if (sides == 2 && f.value() == 0) return List.of(); // a coin's rim prints nothing
         double s = fit.scale();
         double[] fx = DieGeometry.rotate(f.x(), q), fy = DieGeometry.rotate(f.y(), q), fc = DieGeometry.rotate(f.centroid(), q);
         // The face's own axes seen from above (text y runs down the face): a skewed transform that tilts the number with it.
@@ -184,8 +196,10 @@ public final class DiceProjection {
             }
         } else {
             boolean underline = showNumbers && sides >= 8 && (f.value() == 6 || f.value() == 9);
-            labels.add(new Label(showNumbers ? String.valueOf(f.value()) : "?",
-                    transform(ax0, ax1, ay0, ay1, ox, oy, 0, 0, 0), size, underline, dim));
+            boolean words = sides == 2 && info.faces() != null;
+            String text = !showNumbers ? "?" : words ? info.faces().get(f.value() - 1) : String.valueOf(f.value());
+            labels.add(new Label(text, transform(ax0, ax1, ay0, ay1, ox, oy, 0, 0, 0), size, underline, dim,
+                    sides == 2 ? COIN_TEXT_WIDTH * s : 0));
         }
         return labels;
     }

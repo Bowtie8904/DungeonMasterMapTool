@@ -176,6 +176,11 @@ describe('DM chat page', () => {
     expect(dmCommand('/secret 1d8', undefined, false)).toEqual({ type: 'dmRoll', expression: '1d8', secret: true });
     expect(dmCommand('/r 1d8', undefined, true)).toEqual({ type: 'dmRoll', expression: '1d8', secret: true });
     expect(dmCommand('/r', undefined, false)).toEqual({ error: sharedText('dmChat.command.diceRequired') });
+    expect(dmCommand('/coin', undefined, false)).toEqual({ type: 'dmRoll', expression: '1d2', secret: false });
+    expect(dmCommand('/COIN left right', 'p1', true))
+      .toEqual({ type: 'dmRoll', expression: '1d2', coin: ['left', 'right'], secret: true, toId: 'p1' });
+    expect(dmCommand('/coin left', undefined, false)).toEqual({ error: sharedText('chat.command.coinUsage') });
+    expect(dmCommand('/coins', undefined, false)).toEqual({ type: 'dmChat', text: '/coins' });
     expect(dmCommand('/reaction agility', 'p1', false)).toEqual({ type: 'dmReaction', trait: 'agility' });
     expect(dmCommand('/reaction 12 strength', undefined, false)).toEqual({ type: 'dmReaction', trait: 'strength', difficulty: 12 });
     expect(dmCommand('/reaction END', undefined, false)).toEqual({ type: 'dmReaction', action: 'end' });

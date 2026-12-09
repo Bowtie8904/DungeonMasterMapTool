@@ -40,12 +40,12 @@ const SHAPES: Readonly<Record<number, DieShape>> = {
   100: D10,
 };
 
-/** Whether `sides` is a standard die (d4, d6, d8, d10, d12, d20, d100) that has its own shape. */
+/** Whether `sides` is a standard die (d2 as a coin, d4, d6, d8, d10, d12, d20, d100) that has its own shape. */
 export function hasDieShape(sides: number): boolean {
-  return sides === 6 || Object.prototype.hasOwnProperty.call(SHAPES, sides);
+  return sides === 2 || sides === 6 || Object.prototype.hasOwnProperty.call(SHAPES, sides);
 }
 
-function part(tag: 'polygon' | 'rect', cls: string, attributes: Record<string, string>): SVGElement {
+function part(tag: 'polygon' | 'rect' | 'circle', cls: string, attributes: Record<string, string>): SVGElement {
   const node = document.createElementNS(SVG_NS, tag) as SVGElement;
   node.setAttribute('class', cls);
   for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
@@ -59,6 +59,12 @@ export function dieShape(sides: number): SVGSVGElement | null {
   svg.setAttribute('viewBox', '0 0 46 46');
   svg.setAttribute('aria-hidden', 'true');
   svg.setAttribute('class', 'die-shape');
+  if (sides === 2) {
+    // A coin: a round body with a raised inner rim.
+    svg.append(part('circle', 'die-body', { cx: '23', cy: '23', r: '20.5' }), part('circle', 'die-line', { cx: '23', cy: '23', r: '16.5' }),
+      part('circle', 'die-edge', { cx: '23', cy: '23', r: '20.5' }));
+    return svg;
+  }
   if (sides === 6) {
     const square = { x: '4.5', y: '4.5', width: '37', height: '37', rx: '3.5' };
     svg.append(part('rect', 'die-body', square), part('rect', 'die-edge', square));

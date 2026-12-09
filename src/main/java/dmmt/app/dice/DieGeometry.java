@@ -11,6 +11,7 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The shape and numbering of each tray die: vertices, faces (counter-clockwise from outside), the printed value of each
  * face (opposite faces add up to sides + 1), the axes a number is printed along and, on the d4, the value at each vertex.
+ * The d2 is a coin: a 24-sided prism whose caps are 1 (heads, facing +y) and 2 (tails); its rim faces have value 0.
  *
  * <p>This mirrors {@code web/src/dice3d/geometry.ts} line by line (same vertex literals, same hull walk, same numbering
  * order), so the DM app draws the same faces and numbers as the players' browsers. Change both together;
@@ -32,6 +33,10 @@ public final class DieGeometry {
             C10 = 0.34609901905059814, D10 = 1.0651832818984985, E10 = 0.13597777485847473, H10 = 1.2879999876022339;
     private static final double C12 = 0.7400000095367432, Q12 = 0.4573451578617096, P12 = 1.1973451375961304;
     private static final double A20 = 0.6800000071525574, P20 = 1.1002631187438965;
+    /** The coin: {@code r * cos(k * 15 degrees)} for k = 0..6 (radius 0.95) and the half thickness. */
+    private static final double[] COIN = {0.949999988079071, 0.9176295399665833, 0.8227241039276123, 0.6717514395713806,
+            0.4749999940395355, 0.24587808549404144, 0};
+    private static final double COIN_HALF = 0.10999999940395355;
 
     private static final Map<Integer, Shape> CACHE = new ConcurrentHashMap<>();
 
@@ -40,7 +45,7 @@ public final class DieGeometry {
 
     /** True for the dice sizes the tray throws. */
     public static boolean supported(int sides) {
-        return sides == 4 || sides == 6 || sides == 8 || sides == 10 || sides == 12 || sides == 20;
+        return sides == 2 || sides == 4 || sides == 6 || sides == 8 || sides == 10 || sides == 12 || sides == 20;
     }
 
     /** The shape of a tray die (built once per size). */
@@ -60,6 +65,21 @@ public final class DieGeometry {
         int[] signs = {-1, 1};
         List<double[]> out = new ArrayList<>();
         switch (sides) {
+            case 2 -> {
+                // 24 rim points around the y axis from +x towards +z, the quarter turns built by swapping signs; top ring first.
+                for (double y : new double[]{COIN_HALF, -COIN_HALF}) {
+                    for (int k = 0; k < 24; k++) {
+                        double a = COIN[k % 6], b = COIN[6 - k % 6];
+                        double[] xz = switch (k / 6) {
+                            case 0 -> new double[]{a, b};
+                            case 1 -> new double[]{-b, a};
+                            case 2 -> new double[]{-a, -b};
+                            default -> new double[]{b, -a};
+                        };
+                        out.add(new double[]{xz[0], y, xz[1]});
+                    }
+                }
+            }
             case 4 -> {
                 return new double[][]{{V0, V0, V0}, {V0, -V0, -V0}, {-V0, V0, -V0}, {-V0, -V0, V0}};
             }
@@ -160,7 +180,12 @@ public final class DieGeometry {
         double[][] vertices = rawVertices(sides);
         List<HullFace> hull = hullFaces(vertices);
         Map<Integer, Integer> values = new HashMap<>();
-        if (sides != 4) {
+        if (sides == 2) {
+            for (int fi = 0; fi < hull.size(); fi++) {
+                double ny = hull.get(fi).normal()[1];
+                if (Math.abs(ny) > 0.5) values.put(fi, ny > 0 ? 1 : 2);
+            }
+        } else if (sides != 4) {
             int next = 1;
             for (int fi = 0; fi < hull.size(); fi++) {
                 if (values.containsKey(fi)) continue;

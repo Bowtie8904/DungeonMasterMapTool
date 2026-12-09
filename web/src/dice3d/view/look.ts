@@ -30,7 +30,7 @@ export function seeThrough(finish: DieFinish): boolean {
 export const NUMBER_ROUGHNESS = 235;
 
 /** Number height as a fraction of the face texture, per die (the d4 prints three small numbers per face). */
-export const FONT: Record<TraySides, number> = { 4: 0.18, 6: 0.48, 8: 0.34, 10: 0.32, 12: 0.4, 20: 0.3 };
+export const FONT: Record<TraySides, number> = { 2: 0.5, 4: 0.18, 6: 0.48, 8: 0.34, 10: 0.32, 12: 0.4, 20: 0.3 };
 /** How far from the face centre towards its corner a d4 number sits (fraction of the centre-to-corner distance). */
 export const D4_REACH = 0.5;
 
@@ -103,10 +103,10 @@ export function isPreset(design: DieDesign, preset: DieDesign): boolean {
 }
 
 /** The cache key of a die's face materials: everything that changes a face texture. */
-export function designKey(design: DieDesign, sides: TraySides, hidden: boolean, quality: Quality): string {
+export function designKey(design: DieDesign, sides: TraySides, hidden: boolean, quality: Quality, faces?: readonly string[]): string {
   const texture = design.texture ? [design.texture, patternColour(design).toLowerCase(), design.strength ?? 1, design.seed ?? 0].join(':') : '';
   return [design.body.toLowerCase(), design.ink.toLowerCase(), design.edge?.toLowerCase() ?? '', design.finish, texture,
-    design.font ?? '', sides, hidden ? 'hidden' : 'shown', quality].join('|');
+    design.font ?? '', sides, hidden ? 'hidden' : 'shown', quality, ...faces ? [JSON.stringify(faces)] : []].join('|');
 }
 
 /** Below this contrast between the numbers and the body (or the texture's pattern) the editor warns that they are hard to read. */
@@ -198,15 +198,28 @@ export function faceUvPolygon(shape: DieShape, faceIndex: number): Array<[number
  * One number printed on a face texture: its text, centre in texture coordinates (v up), rotation in radians (clockwise
  * on the canvas; 0 = upright), height as a fraction of the texture, and whether it is underlined (6 and 9).
  */
-export interface FaceLabel { text: string; u: number; v: number; angle: number; size: number; underline: boolean }
+export interface FaceLabel {
+  text: string; u: number; v: number; angle: number; size: number; underline: boolean;
+  /** The widest the text may be, as a fraction of the texture; wider text is drawn smaller (a coin's words). */
+  maxWidth?: number;
+}
+
+/** How wide a coin's text may be, as a fraction of its cap's texture: inside the inner rim. */
+export const COIN_TEXT_WIDTH = 0.62;
 
 /**
  * The numbers of a face. Most dice print the face value upright in the centre; the d4 prints the value of each of the
  * face's corners next to that corner, its top pointing at the corner, so it reads upright while that corner points up.
- * Hidden dice print `?` instead.
+ * Hidden dice print `?` instead. A coin's rim prints nothing; its caps print 1 and 2, or a `/coin` flip's two words
+ * (`faces`), each shrunk to fit inside the inner rim (`maxWidth`).
  */
-export function faceLabels(shape: DieShape, faceIndex: number, hidden: boolean): FaceLabel[] {
+export function faceLabels(shape: DieShape, faceIndex: number, hidden: boolean, faces?: readonly string[]): FaceLabel[] {
   const face = shape.faces[faceIndex];
+  if (shape.sides === 2) {
+    if (!face.value) return [];
+    const text = hidden ? '?' : faces ? faces[face.value - 1] : String(face.value);
+    return [{ text, u: 0.5, v: 0.5, angle: 0, size: FONT[2], underline: false, maxWidth: COIN_TEXT_WIDTH }];
+  }
   const size = FONT[shape.sides];
   if (shape.read === 'vertex') {
     return face.idx.map(m => {

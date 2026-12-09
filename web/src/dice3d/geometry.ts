@@ -4,7 +4,8 @@
  * + - * / and sqrt, so every browser builds the same dice to the last bit.
  *
  * Numbers are printed on the die from the start: a die's result is the value of its face pointing up (or, on a d4,
- * of its vertex pointing up). Opposite faces add up to sides + 1, like real dice.
+ * of its vertex pointing up). Opposite faces add up to sides + 1, like real dice. The d2 is a coin: a 24-sided prism
+ * whose two caps are 1 (heads) and 2 (tails); its rim faces carry no value and are never read.
  */
 import type { TraySides } from './constants';
 
@@ -16,7 +17,7 @@ export interface DieFace {
   /** Outward unit normal in die space. */
   normal: Vec3;
   centroid: Vec3;
-  /** The printed value (d4: unused, see `DieShape.vertexValues`). */
+  /** The printed value (d4: unused, see `DieShape.vertexValues`; 0 on a coin's rim, which is never read). */
   value: number;
   /** Unit vectors in the face plane: `x` to the right and `y` up as the number is printed (x cross y = normal). */
   x: Vec3;
@@ -41,10 +42,28 @@ const V8 = 1.25;
 const V10 = { r: 1.1200000047683716, a: 0.9060990214347839, b: 0.6583194732666016, c: 0.34609901905059814, d: 1.0651832818984985, e: 0.13597777485847473, h: 1.2879999876022339 };
 const V12 = { c: 0.7400000095367432, q: 0.4573451578617096, p: 1.1973451375961304 };
 const V20 = { a: 0.6800000071525574, p: 1.1002631187438965 };
+/** The coin: `r * cos(k * 15 degrees)` for k = 0..6 (radius 0.95) and the half thickness. */
+const COIN = [0.949999988079071, 0.9176295399665833, 0.8227241039276123, 0.6717514395713806, 0.4749999940395355, 0.24587808549404144, 0];
+const COIN_HALF = 0.10999999940395355;
+
+/** The coin's rim points: 24 around the y axis, from +x towards +z, the quarter turns built from `COIN` by swapping signs. */
+function coinRing(): Array<[number, number]> {
+  const ring: Array<[number, number]> = [];
+  for (let k = 0; k < 24; k++) {
+    const j = k % 6, a = COIN[j], b = COIN[6 - j];
+    const quarter = Math.floor(k / 6);
+    ring.push(quarter === 0 ? [a, b] : quarter === 1 ? [-b, a] : quarter === 2 ? [-a, -b] : [b, -a]);
+  }
+  return ring;
+}
 
 function rawVertices(sides: TraySides): Vec3[] {
   const signs = [-1, 1];
   switch (sides) {
+    case 2: {
+      const ring = coinRing();
+      return [...ring.map(([x, z]) => [x, COIN_HALF, z] as Vec3), ...ring.map(([x, z]) => [x, -COIN_HALF, z] as Vec3)];
+    }
     case 4: return [[V0, V0, V0], [V0, -V0, -V0], [-V0, V0, -V0], [-V0, -V0, V0]];
     case 6: return signs.flatMap(x => signs.flatMap(y => signs.map(z => [x * V6, y * V6, z * V6] as Vec3)));
     case 8: return [[V8, 0, 0], [-V8, 0, 0], [0, V8, 0], [0, -V8, 0], [0, 0, V8], [0, 0, -V8]];
@@ -112,7 +131,10 @@ function buildShape(sides: TraySides): DieShape {
   const vertices = rawVertices(sides);
   const hull = hullFaces(vertices);
   const values = new Map<number, number>();
-  if (sides !== 4) {
+  if (sides === 2) {
+    // The coin's caps: 1 (heads) facing +y, 2 (tails) facing -y; the rim faces stay 0.
+    hull.forEach((f, fi) => { if (Math.abs(f.normal[1]) > 0.5) values.set(fi, f.normal[1] > 0 ? 1 : 2); });
+  } else if (sides !== 4) {
     let next = 1;
     hull.forEach((f, fi) => {
       if (values.has(fi)) return;
@@ -165,6 +187,7 @@ export function readDie(shape: DieShape, q: readonly [number, number, number, nu
     return { value: shape.vertexValues![best], up: -rotate(bottom.normal, q)[1] };
   }
   let best = shape.faces[0], by = -Infinity;
-  for (const f of shape.faces) { const y = rotate(f.normal, q)[1]; if (y > by) { by = y; best = f; } }
+  // A coin's rim is never read: a coin on its edge reads the higher cap, leaning (cocked), so it gets a nudge.
+  for (const f of shape.faces) { if (f.value === 0) continue; const y = rotate(f.normal, q)[1]; if (y > by) { by = y; best = f; } }
   return { value: best.value, up: by };
 }

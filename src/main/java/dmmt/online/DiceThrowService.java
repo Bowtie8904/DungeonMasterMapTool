@@ -440,11 +440,14 @@ final class DiceThrowService extends SessionService {
             for (OnlineClient connected : channels().clients.values())
                 if (readySessions.containsKey(connected.ctx.sessionId())) roundTrips.add(connected.rttMs);
             long startMs = now + DiceTable.leadMs(roundTrips);
-            List<DiceTable.DieStart> starts = DiceTable.spawn(seat, plan.sides().size(), spawnRandom);
+            List<DiceTable.DieStart> starts = DiceTable.spawn(seat, plan.sides(), spawnRandom);
             List<ServerMessage.DiceThrow.Die> dice = new ArrayList<>();
-            for (int i = 0; i < plan.sides().size(); i++)
+            for (int i = 0; i < plan.sides().size(); i++) {
+                // A /coin flip's d2 prints the flip's two words instead of 1 and 2.
+                List<String> faces = plan.sides().get(i) == 2 ? plan.coinFaces() : null;
                 dice.add(new ServerMessage.DiceThrow.Die(plan.sides().get(i), plan.roles().get(i),
-                        overrides.getOrDefault(i, designs.forRole(plan.roles().get(i))), null, starts.get(i)));
+                        overrides.getOrDefault(i, designs.forRole(plan.roles().get(i))), null, faces, starts.get(i)));
+            }
             Pending pending = new Pending(new ServerMessage.DiceThrow(throwId, ++seq, DiceTable.tickAt(startMs), rollerId,
                     rollerName, dice), rollerId, toId, secret);
             book.add(throwId, pending, plan.sides(), rollerSession, startMs, faces -> complete(throwId, faces, completion));

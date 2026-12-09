@@ -445,7 +445,13 @@ final class ChatService extends SessionService {
                 String expression = dmChatText(msg, "expression").strip();
                 if (expression.isEmpty()) yield TextCatalog.sharedText("dmChat.command.diceRequired");
                 if (msg.has("secret") && !msg.get("secret").isBoolean()) yield "Invalid secret roll flag.";
-                yield dice().dmRoll(expression, dmChatRecipient(msg), msg.path("secret").asBoolean(false));
+                List<String> coin;
+                try {
+                    coin = DiceService.coinFaces(msg);
+                } catch (IllegalArgumentException e) {
+                    yield e.getMessage();
+                }
+                yield dice().dmRoll(expression, dmChatRecipient(msg), msg.path("secret").asBoolean(false), null, coin);
             }
             case "dmReaction" -> {
                 if ("end".equals(msg.path("action").asText(""))) {

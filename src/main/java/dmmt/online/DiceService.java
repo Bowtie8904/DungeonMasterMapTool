@@ -13,6 +13,7 @@ import dmmt.online.text.TextCatalog;
 import dmmt.online.text.TextTemplates;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -74,6 +75,42 @@ final class DiceService extends SessionService {
      * one stays masked but adds {@code takeDamage} (real total and damage type) for the players' "Take damage" button.
      */
     String dmRoll(String expression, String toPlayerId, boolean secret, AdversaryDamageRoll damage) {
+        return dmRoll(expression, toPlayerId, secret, damage, null);
+    }
+
+    /** The expression of a coin flip with words ({@code /coin left right}): one d2, 1 is the first word and 2 the second. */
+    static final String COIN_EXPRESSION = "1d2";
+    /** The longest word a coin flip prints on a side. */
+    static final int MAX_COIN_WORD = 24;
+
+    /**
+     * The two words of a coin flip ({@code coin} of a {@code roll} or {@code dmRoll} message), or null without one. They must
+     * be two single words of 1 to {@link #MAX_COIN_WORD} characters, and the expression {@link #COIN_EXPRESSION}.
+     *
+     * @throws IllegalArgumentException "Invalid coin flip." otherwise
+     */
+    static List<String> coinFaces(JsonNode msg) {
+        JsonNode coin = msg.get("coin");
+        if (coin == null || coin.isNull()) return null;
+        if (!coin.isArray() || coin.size() != 2 || !COIN_EXPRESSION.equals(msg.path("expression").asText("").strip()))
+            throw new IllegalArgumentException("Invalid coin flip.");
+        List<String> words = new ArrayList<>();
+        for (JsonNode word : coin) {
+            String text = word.isTextual() ? word.asText() : "";
+            if (text.isEmpty() || text.length() > MAX_COIN_WORD || !text.codePoints().allMatch(c -> !Character.isWhitespace(c)
+                    && !Character.isISOControl(c) && Character.getType(c) != Character.FORMAT))
+                throw new IllegalArgumentException("Invalid coin flip.");
+            words.add(text);
+        }
+        return List.copyOf(words);
+    }
+
+    /**
+     * {@link #dmRoll(String, String, boolean, AdversaryDamageRoll)}; {@code coin}: the two words of a coin flip
+     * ({@link #coinFaces}), printed on the thrown coin and posted as {@code coin} (null: an ordinary roll).
+     */
+    String dmRoll(String expression, String toPlayerId, boolean secret, AdversaryDamageRoll damage, List<String> coin) {
+        if (coin != null && !COIN_EXPRESSION.equals(expression)) return "Invalid coin flip.";
         DiceRoller.Result result;
         try {
             result = DiceRoller.roll(expression, config.maxDice(), diceRandom);
@@ -84,20 +121,22 @@ final class DiceService extends SessionService {
         if (to != null && channels().clients.values().stream().noneMatch(client -> to.equals(client.playerId))) {
             return "Whisper recipient is offline. Choose another recipient.";
         }
-        PhysicalDice.Plan plan = diceThrows().dmPlan(expression);
+        PhysicalDice.Plan dmPlan = diceThrows().dmPlan(expression);
+        PhysicalDice.Plan plan = dmPlan == null ? null : dmPlan.withCoinFaces(coin);
         if (plan != null) {
             // Thrown on the tray: posted once a browser reported the faces (the host rolls them after the timeout).
             String throwId = DiceThrowService.newThrowId();
             diceThrows().startDmThrow(throwId, plan, to, secret,
-                    faces -> postDmRoll(thrownDmDice(expression, plan, faces), to, secret, throwId, damage));
+                    faces -> postDmRoll(thrownDmDice(expression, plan, faces), to, secret, throwId, damage, coin));
             return null;
         }
-        postDmRoll(result, to, secret, null, damage);
+        postDmRoll(result, to, secret, null, damage, coin);
         return null;
     }
 
     /** Posts a DM roll; {@code throwId} names the physical throw it came from (null: rolled instantly). */
-    private void postDmRoll(DiceRoller.Result result, String to, boolean secret, String throwId, AdversaryDamageRoll damage) {
+    private void postDmRoll(DiceRoller.Result result, String to, boolean secret, String throwId, AdversaryDamageRoll damage,
+                            List<String> coin) {
         long id;
         synchronized (lock) {
             id = ++chat().chatId;
@@ -111,6 +150,7 @@ final class DiceService extends SessionService {
                         result.expression(), result.rolls(), result.total(), null);
         ObjectNode out = messageTree(roll);
         if (throwId != null) out.put("throwId", throwId);
+        if (coin != null) coin.forEach(out.putArray("coin")::add);
         // A secret roll stays a plain masked roll (its title and statblock text would tell players what it was); it carries
         // only what the players' "Take damage" button needs, which the card never shows.
         if (damage != null) {
@@ -250,6 +290,7 @@ final class DiceService extends SessionService {
                 if (msg.has("advantagePool")) helpPool = HelpAllyRules.pool(msg);
                 rollSource = RollResolver.rollSource(msg);
                 verifyRollerSources(client, msg);
+                coinFaces(msg);
                 if (msg.has("consequence") && (!msg.path("consequence").isTextual() || msg.path("consequence").asText().isBlank()
                         || msg.path("consequence").asText().length() > 1000))
                     throw new IllegalArgumentException("Invalid roll consequence.");
@@ -259,7 +300,9 @@ final class DiceService extends SessionService {
                 channels().sendTo(client.ctx, channels().error(e.getMessage()));
                 return;
             }
-            PhysicalDice.Plan plan = diceThrows().playerPlan(client, msg);
+            PhysicalDice.Plan playerPlan = diceThrows().playerPlan(client, msg);
+            // A coin flip's d2 is thrown printing the flip's two words.
+            PhysicalDice.Plan plan = playerPlan == null ? null : playerPlan.withCoinFaces(coinFaces(msg));
             if (plan == null) {
                 // Dice that depend on earlier faces (Combo Dice, rerolls, exploding dice, bonus dice for ones): thrown in stages.
                 List<Integer> first = PhysicalDice.conditional(msg) && diceThrows().throwsFor(client) ? firstStage(msg) : null;
@@ -410,6 +453,8 @@ final class DiceService extends SessionService {
                     ChatService.recipientId(to), chat().recipientName(to), null, result.expression(), result.rolls(),
                     result.total(), null));
             if (throwId != null) out.put("throwId", throwId);
+            List<String> coin = coinFaces(msg);
+            if (coin != null) coin.forEach(out.putArray("coin")::add);
             if (rollSource != null) out.set("rollSource", rollSource);
             if (resolved.breakdown() != null) putBreakdown(out, msg, resolved);
             if (helpPool != null) {

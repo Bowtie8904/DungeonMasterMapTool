@@ -55,6 +55,30 @@ class DiceProjectionTest {
     }
 
     @Test
+    void aCoinShowsItsCapWithAnInnerRimAndItsWordsWhenItHasThem() {
+        DiceProjection.Fit fit = DiceProjection.Fit.of(260, 150);
+        double[] pos = {0, 0.11, 0};
+        DiceProjection.DieDraw d2 = DiceProjection.projectDie(die(2, "metal", false, pos, FLAT), fit, true);
+        assertEquals(1, d2.faces().size(), "lying flat, only the heads cap faces up");
+        DiceProjection.FaceDraw cap = d2.faces().getFirst();
+        assertTrue(cap.innerRim());
+        assertFalse(cap.smooth());
+        assertEquals("1", cap.labels().getFirst().text());
+        assertEquals(DiceProjection.COIN_TEXT_WIDTH * fit.scale(), cap.labels().getFirst().maxWidth(), EPS);
+        DiceFeed.ShownDie flipped = new DiceFeed.ShownDie("t:0", new DiceFeed.ThrowDie(2, "other", "#808080", "#ffffff", "metal",
+                null, null, false, List.of("left", "right")), pos, new double[]{1, 0, 0, 0}, 1);
+        DiceProjection.FaceDraw second = DiceProjection.projectDie(flipped, fit, true).faces().getFirst();
+        assertEquals("right", second.labels().getFirst().text());
+        DiceFeed.ShownDie hidden = new DiceFeed.ShownDie("t:0", new DiceFeed.ThrowDie(2, "other", "#808080", "#ffffff", "metal",
+                null, null, true, List.of("left", "right")), pos, FLAT, 1);
+        assertEquals("?", DiceProjection.projectDie(hidden, fit, false).faces().getFirst().labels().getFirst().text());
+        // Tilted, the rim shows: smooth faces without numbers.
+        double s = Math.sin(Math.PI / 8), c = Math.cos(Math.PI / 8);
+        List<DiceProjection.FaceDraw> tilted = DiceProjection.projectDie(die(2, "matte", false, pos, new double[]{s, 0, 0, c}), fit, true).faces();
+        assertTrue(tilted.stream().anyMatch(f -> f.smooth() && f.labels().isEmpty()));
+    }
+
+    @Test
     void secretDiceShowNumbersAndARingOnTheDmViewAndAQuestionMarkOnThePlayerScreen() {
         DiceProjection.Fit fit = DiceProjection.Fit.of(260, 150);
         DiceFeed.ShownDie secret = die(6, "matte", true, new double[]{0, 0.72, 0}, FLAT);

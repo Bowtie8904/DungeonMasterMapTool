@@ -109,6 +109,37 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
         } finally { ws.abort(); }
     }
 
+    @Test
+    void aCoinFlipIsThrownAsACoinAndAD2AsANumberedOne() throws Exception {
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        try {
+            inbox.next("hello");
+            ready(ws);
+            ObjectNode flip = roll("1d2");
+            flip.putArray("coin").add("left").add("right");
+            send(ws, flip);
+            JsonNode coin = inbox.next("diceThrow");
+            assertEquals(2, coin.path("dice").get(0).path("sides").asInt());
+            assertEquals("other", coin.path("dice").get(0).path("role").asText());
+            assertEquals("[\"left\",\"right\"]", coin.path("dice").get(0).path("faces").toString());
+            assertTrue(coin.path("dice").get(0).path("start").path("v").get(1).asDouble() >= 15, "flicked high");
+            send(ws, result(coin, 2));
+            JsonNode flipped = inbox.next("roll");
+            assertEquals("[\"left\",\"right\"]", flipped.path("coin").toString());
+            assertEquals(2, flipped.path("total").asInt());
+            send(ws, roll("1d2"));
+            JsonNode d2 = inbox.next("diceThrow");
+            assertFalse(d2.path("dice").get(0).has("faces"));
+            send(ws, result(d2, 1));
+            assertFalse(inbox.next("roll").has("coin"));
+            ObjectNode wrong = roll("1d6");
+            wrong.putArray("coin").add("a").add("b");
+            send(ws, wrong);
+            assertEquals("Invalid coin flip.", inbox.next("error").path("message").asText());
+        } finally { ws.abort(); }
+    }
+
     private static ObjectNode comboRoll() {
         ObjectNode combo = roll("2d6").put("source", "damage");
         combo.putObject("damageRules").put("comboDie", 6);

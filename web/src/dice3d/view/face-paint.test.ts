@@ -9,6 +9,8 @@ function recorder() {
   const ctx = {
     fillStyle: '' as unknown, strokeStyle: '' as unknown, lineWidth: 1, font: '', textAlign: 'start', textBaseline: 'alphabetic', lineJoin: 'miter',
     createRadialGradient: () => ({ addColorStop() {} }),
+    // Every character is as wide as the font is tall.
+    measureText: (text: string) => ({ width: [...text].length * Number(/(\d+(?:\.\d+)?)px/.exec(String(ctx.font))?.[1] ?? 0) }),
   } as Record<string, unknown>;
   for (const op of ['fillRect', 'fillText', 'strokeText', 'beginPath', 'moveTo', 'lineTo', 'closePath', 'stroke', 'save', 'restore', 'translate', 'rotate']) {
     ctx[op] = (...args: unknown[]) => { calls.push({ op, args, fillStyle: ctx.fillStyle }); };
@@ -22,6 +24,27 @@ function art(sides: 4 | 8 | 20, faceIndex: number, hidden = false): FaceArt {
 }
 
 describe('face painting', () => {
+  it("prints a coin's words on its caps, a long word smaller so it fits inside the inner rim", () => {
+    const shape = dieShape(2);
+    const size = (word: string) => {
+      const heads = shape.faces.findIndex(f => f.value === 1);
+      const { ctx, calls } = recorder();
+      const fonts: string[] = [];
+      const fill = ctx.fillText as (...args: unknown[]) => void;
+      ctx.fillText = (...args: unknown[]) => { fonts.push(String(ctx.font)); fill(...args); };
+      paintFace(ctx, 256, { design: { body: '#d9a93a', ink: '#3a2606', finish: 'metal' }, outline: faceUvPolygon(shape, heads),
+        labels: faceLabels(shape, heads, false, [word, 'no']), innerRim: true });
+      expect(calls.find(c => c.op === 'fillText')!.args[0]).toBe(word);
+      return Number(/(\d+(?:\.\d+)?)px/.exec(fonts[0])![1]);
+    };
+    expect(size('L')).toBeCloseTo(256 * 0.5, 3);
+    const long = size('Unbelievable');
+    expect(long * 12).toBeCloseTo(256 * 0.62, 3);
+    expect(faceLabels(shape, shape.faces.findIndex(f => f.value === 2), false, ['yes', 'no'])[0].text).toBe('no');
+    expect(faceLabels(shape, shape.faces.findIndex(f => f.value === 2), false)[0].text).toBe('2');
+    expect(faceLabels(shape, shape.faces.findIndex(f => !f.value), false, ['yes', 'no'])).toEqual([]);
+  });
+
   it('paints the body, the face outline and the number in the ink colour', () => {
     const { ctx, calls } = recorder();
     paintFace(ctx, 256, art(20, 0));

@@ -25,8 +25,19 @@ import java.util.function.Function;
  * dice counted: no face is ever chosen for the roller.
  */
 final class PhysicalDice {
-    /** A thrown roll's dice in the order the resolution rolls them, with each die's role ({@code hope}, {@code fear}, {@code other}). */
-    record Plan(List<Integer> sides, List<String> roles) {
+    /**
+     * A thrown roll's dice in the order the resolution rolls them, with each die's role ({@code hope}, {@code fear},
+     * {@code other}). {@code coinFaces}: the two words a {@code /coin} flip prints on its d2 instead of 1 and 2 (null: none).
+     */
+    record Plan(List<Integer> sides, List<String> roles, List<String> coinFaces) {
+        Plan(List<Integer> sides, List<String> roles) {
+            this(sides, roles, null);
+        }
+
+        /** This plan with its d2 dice printing {@code faces} (the words for 1 and 2) instead of the numbers. */
+        Plan withCoinFaces(List<String> faces) {
+            return new Plan(sides, roles, faces == null ? null : List.copyOf(faces));
+        }
     }
 
     private PhysicalDice() {

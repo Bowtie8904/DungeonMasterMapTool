@@ -114,7 +114,7 @@ dice over the map for every player, and the roll card appears in chat once the d
 while they roll). The numbers are printed on the dice from the start: the result is the face that ends up on top, and
 the dice of different players knock into each other.
 
-- **Which rolls:** every roll with d4, d6, d8, d10, d12 or d20 dice (at most 12 at once): player and DM rolls, rolls from
+- **Which rolls:** every roll with d2, d4, d6, d8, d10, d12 or d20 dice (at most 12 at once): player and DM rolls, rolls from
   the detached character sheet, automation (potions and other consumables, feature actions, rolls to keep or lose an
   effect, after-roll rerolls and added dice), rests and rest Fear, damage reduction, the companion's rescue, death moves,
   Reloading and Experience refunds. The result (card, report, sheet change) appears once the dice stopped. Other dice
@@ -129,6 +129,12 @@ the dice of different players knock into each other.
   (`web/src/dice3d/physical-roll.ts`, `rollFaces`); host code uses `DiceThrowService.throwDice`, and HTTP actions hold their
   answer until the dice stopped (`throwForRequest`). Code that runs more than once for one action (previews, re-staging,
   retries) reuses the faces of its first run instead of throwing again.
+- **Coins:** a d2 is a coin with 1 and 2 on its sides; `/coin` in the player or DM chat rolls one. `/coin <word> <word>`
+  (for example `/coin left right`) prints the two words on the coin instead, the first for 1 and the second for 2: single
+  words of up to 24 characters, drawn smaller when they would not fit (roll message `coin: [word, word]`, also `faces` on
+  the coin's die in `diceThrow`). Its card shows the word that came up. Coins
+  are flicked rather than thrown: they start flat, fly slower and higher and flip end over end (`DiceTable.spawn`). A coin
+  that ends on its edge counts as cocked and gets a nudge; its rim is never read.
 - **Secret and whispered rolls:** players see the DM's secret dice tumble with `?` faces; dice of a whisper show `?` to
   everyone outside it.
 - **Hope and Fear light:** once a duality roll's dice stop, a soft halo glows under the deciding die: gold under the Hope die

@@ -102,11 +102,11 @@ export class TrayView implements DiceView {
   }
 
   private place(die: FrameDie, hidden: boolean): void {
-    const materialKey = this.kit.key(die.design, die.sides, hidden);
+    const materialKey = this.kit.key(die.design, die.sides, hidden, die.faces);
     let entry = this.dice.get(die.key);
     if (entry && entry.materialKey !== materialKey) { this.remove(die.key); entry = undefined; }
     if (!entry) {
-      const mesh = new Mesh(this.kit.geometry(die.sides), this.kit.acquire(die.design, die.sides, hidden));
+      const mesh = new Mesh(this.kit.geometry(die.sides), this.kit.acquire(die.design, die.sides, hidden, die.faces));
       mesh.castShadow = true;
       this.scene.add(mesh);
       entry = { mesh, materialKey, faded: false };

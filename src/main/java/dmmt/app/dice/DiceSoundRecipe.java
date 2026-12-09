@@ -40,7 +40,7 @@ public final class DiceSoundRecipe {
     }
 
     /** Pitch factor per die size: small dice sound higher. */
-    public static final Map<Integer, Double> SIZE_PITCH = Map.of(4, 1.35, 6, 1.2, 8, 1.1, 10, 1.0, 12, 0.92, 20, 0.85);
+    public static final Map<Integer, Double> SIZE_PITCH = Map.of(2, 1.6, 4, 1.35, 6, 1.2, 8, 1.1, 10, 1.0, 12, 0.92, 20, 0.85);
     /** At most this many sounds play at once; quieter extra hits are dropped. */
     public static final int MAX_VOICES = 10;
     /** Floor hits at least this strong rock on an edge afterwards (edge chatter). */

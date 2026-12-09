@@ -359,6 +359,8 @@ export interface RollMessage {
   breakdown?: RollDetail[];
   rollSource?: RollSource;
   secret?: boolean;
+  /** A coin flip with words (`/coin left right`): one d2 whose 1 is the first word and 2 the second; the card shows the word. */
+  coin?: [string, string];
   /** The physical throw this roll came from (`diceThrow`); its dice are on the tray, so no animation is needed here. */
   throwId?: string;
   /** DM chat page only: the real values of a DM secret roll (players get `?`, zeroed dice and a masked expression). */

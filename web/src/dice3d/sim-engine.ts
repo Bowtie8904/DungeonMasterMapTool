@@ -107,6 +107,7 @@ export class TraySim implements DiceSim {
         const die = th.def.dice[i];
         dice.push({
           key: `${th.def.throwId}:${i}`, sides: die.sides, design: die.design, hidden: die.hidden === true,
+          ...die.faces && { faces: die.faces },
           position: [p.x, p.y, p.z], rotation: [q.x, q.y, q.z, q.w], opacity, ...glows?.[i] && { glow: glows[i] },
         });
       });
