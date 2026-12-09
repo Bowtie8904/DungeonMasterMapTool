@@ -148,7 +148,17 @@ export class PlayerChat {
 
   private renderEntry(e: LogEntry): HTMLElement {
     return renderLogEntry(e, this.host.playerId, (card, quantity) => this.grabCard(card, quantity),
-      (message) => this.host.toast(message), (m) => this.rollActions(m), (card, quantity) => this.cardToParty(card, quantity));
+      (message) => this.host.toast(message), (m) => this.rollActions(m), (card, quantity) => this.cardToParty(card, quantity),
+      card => this.cancelOffer(card));
+  }
+
+  /** Cancels the player's own transfer offer: no more grabs or moves to the party; what was taken stays taken. */
+  private async cancelOffer(card: SharedCard): Promise<void> {
+    try {
+      await cardRequest(`/${encodeURIComponent(card.cardId)}/cancel`, {});
+    } finally {
+      this.refreshCardStock(card.actorId);
+    }
   }
 
   /** Moves units of a transfer offer into the party inventory; an offer of one of the player's sheets is saved first and reloaded after. */

@@ -306,9 +306,11 @@ export class DmChatPage {
   }
 
   private renderCard(entry: LogEntry): HTMLElement {
-    // No grab handler and no roll actions: the DM sees stock and "To party", not Grab, and no player buttons.
+    // No grab handler and no roll actions: the DM sees stock and "To party", not Grab, and no player buttons; the DM's own
+    // offers also show "Cancel offer".
     const card = renderLogEntry(entry, 'dm', undefined, text => this.chat.showStatus(text), undefined,
-      (shared, quantity) => this.toParty(shared, quantity));
+      (shared, quantity) => this.toParty(shared, quantity),
+      async shared => { await cardRequest(`/${encodeURIComponent(shared.cardId)}/cancel`, {}); });
     const remove = iconButton('delete', 'Delete for everyone', () => this.send({ type: 'dmDelete', id: Number(entry.m.id), ts: entry.m.ts }));
     remove.classList.add('message-delete');
     card.querySelector('.message-header')?.append(remove);

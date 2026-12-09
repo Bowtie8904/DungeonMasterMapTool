@@ -405,6 +405,42 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
     }
 
     @Test
+    void onlyTheOffererCancelsAnOfferWhichStopsFurtherTransfersButKeepsPastOnes() throws Exception {
+        compendiumDir = catalogs;
+        campaign.getActors().add(Campaign.Actor.builder().id("source").name("Mara").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "source", "{\"name\":\"Mara\",\"inventory\":[{\"name\":\"Party Flask\",\"type\":\"consumable\",\"qty\":3}]}");
+        server.publish(state("m1", 0), "m1/l1");
+        String cookie = cookie();
+        ObjectNode request = MAPPER.createObjectNode().put("actorId", "source").put("category", "item").put("offerQuantity", 3);
+        request.set("item", MAPPER.readTree("{\"name\":\"Party Flask\",\"type\":\"consumable\",\"qty\":3}"));
+        var offer = cardHttp(cookie, "", request);
+        assertEquals(200, offer.statusCode(), offer.body());
+        String id = MAPPER.readTree(offer.body()).path("cardId").asText();
+        assertEquals(200, cardHttp(cookie, "/" + id + "/to-party", MAPPER.createObjectNode().put("quantity", 1)).statusCode());
+
+        var notOwner = dmCardHttp("/" + id + "/cancel", MAPPER.createObjectNode());
+        assertEquals(409, notOwner.statusCode(), "the DM did not make this offer");
+        assertEquals(TextCatalog.sharedText("offer.error.notOwner"), MAPPER.readTree(notOwner.body()).path("error").asText());
+
+        var cancelled = cardHttp(cookie, "/" + id + "/cancel", MAPPER.createObjectNode());
+        assertEquals(200, cancelled.statusCode(), cancelled.body());
+        JsonNode stock = MAPPER.readTree(cardHttp(cookie, "/" + id, null).body());
+        assertEquals(0, stock.path("available").asInt());
+        assertTrue(stock.path("cancelled").asBoolean());
+        var refused = cardHttp(cookie, "/" + id + "/to-party", MAPPER.createObjectNode().put("quantity", 1));
+        assertEquals(409, refused.statusCode());
+        assertEquals(TextCatalog.sharedText("offer.error.cancelled"), MAPPER.readTree(refused.body()).path("error").asText());
+        assertEquals(200, cardHttp(cookie, "/" + id + "/cancel", MAPPER.createObjectNode()).statusCode(), "cancelling twice is a no-op");
+
+        assertEquals(1, party().path("inventory").get(0).path("qty").asInt(), "units already moved stay in the party");
+        JsonNode source = MAPPER.readTree(store.loadSheet(campaign.getId(), "source"));
+        assertEquals(2, source.path("inventory").get(0).path("qty").asInt());
+        assertTrue(store.historyTail(campaign.getId(), 50).stream()
+                .anyMatch(m -> id.equals(m.path("sharedCard").path("cardId").asText()) && m.path("sharedCard").path("cancelled").asBoolean()),
+                "the cancellation is persisted in the chat history");
+    }
+
+    @Test
     void partyEntriesArePostedAndOnlyTheDmOffersThemForPlayersToGrab() throws Exception {
         compendiumDir = catalogs;
         campaign.getActors().add(Campaign.Actor.builder().id("target").name("Rook").ownerId(playerId()).build());

@@ -39,6 +39,7 @@ final class CardSharingService extends SessionService {
         app.get("/api/chat-cards/{id}", ctx -> sheets().withSheetOperation(ctx, this::handleCardStock));
         app.post("/api/chat-cards/{id}/grab", ctx -> sheets().withSheetOperation(ctx, this::handleGrabCard));
         app.post("/api/chat-cards/{id}/to-party", ctx -> sheets().withSheetOperation(ctx, this::handleToParty));
+        app.post("/api/chat-cards/{id}/cancel", ctx -> sheets().withSheetOperation(ctx, this::handleCancelOffer));
     }
 
     /** Links an adversary feature in the public chat as a plain-text card; returns an error message or {@code null}. */
@@ -215,7 +216,7 @@ final class CardSharingService extends SessionService {
                 return;
             try {
                 JsonNode card = visibleCard(playerId, ctx.pathParam("id"));
-                json(ctx, 200, MAPPER.createObjectNode().put("available", offerRemaining(card)));
+                json(ctx, 200, MAPPER.createObjectNode().put("available", offerRemaining(card)).put("cancelled", cancelled(card)));
             } catch (IllegalArgumentException e) {
                 json(ctx, 404, errorBody(e.getMessage()));
             } catch (IOException e) {
@@ -237,7 +238,7 @@ final class CardSharingService extends SessionService {
                 JsonNode requested = request.get("quantity");
                 if (requested != null && (!requested.isIntegralNumber() || !requested.canConvertToInt() || requested.asInt() <= 0))
                     throw new IllegalArgumentException("Grab a whole quantity of at least 1.");
-                JsonNode card = visibleCard(playerId, ctx.pathParam("id"));
+                JsonNode card = requireOpen(visibleCard(playerId, ctx.pathParam("id")));
                 if (card.path("fromDm").asBoolean(false)) {
                     grabDmOffer(playerId, card, request, requested);
                     json(ctx, 200, MAPPER.createObjectNode().put("transferred", true));
@@ -392,6 +393,7 @@ final class CardSharingService extends SessionService {
 
     /** Units of an offer that can still be grabbed: of a DM offer, the party inventory or an enabled actor's sheet. */
     private int offerRemaining(JsonNode card) throws IOException {
+        if (cancelled(card)) return 0;
         if (card.path("fromDm").asBoolean(false)) return dmRemaining(card);
         String actorId = card.path("actorId").asText();
         if (PartyInventory.is(actorId)) return ChatCards.remaining(party().load(), card);
@@ -417,7 +419,7 @@ final class CardSharingService extends SessionService {
                 JsonNode requested = request.get("quantity");
                 if (requested != null && (!requested.isIntegralNumber() || !requested.canConvertToInt() || requested.asInt() <= 0))
                     throw new IllegalArgumentException("Grab a whole quantity of at least 1.");
-                JsonNode card = visibleCard(playerId, ctx.pathParam("id"));
+                JsonNode card = requireOpen(visibleCard(playerId, ctx.pathParam("id")));
                 if (PartyInventory.is(card.path("actorId").asText())) {
                     json(ctx, 409, errorBody(TextCatalog.sharedText("party.error.cardSource")));
                     return;
@@ -448,6 +450,51 @@ final class CardSharingService extends SessionService {
                 json(ctx, 409, errorBody(e.getMessage()));
             } catch (IOException e) {
                 json(ctx, 500, errorBody("Could not complete the inventory transfer. Refresh both inventories before retrying."));
+            }
+        }
+    }
+
+    /** Whether the offerer cancelled a transfer offer (read from its current chat message). */
+    private boolean cancelled(JsonNode card) {
+        JsonNode current = sharedCardMessage(card.path("cardId").asText());
+        return (current == null ? card : current.path("sharedCard")).path("cancelled").asBoolean(false);
+    }
+
+    /** The card when its offer was not cancelled; refuses a cancelled offer. */
+    private JsonNode requireOpen(JsonNode card) {
+        if (cancelled(card)) throw new IllegalArgumentException(TextCatalog.sharedText("offer.error.cancelled"));
+        return card;
+    }
+
+    /**
+     * Cancels a transfer offer: only its offerer (the player who posted it, or the DM page for its own offers) may. Units
+     * already grabbed or moved to the party stay where they are; the offer only stops handing out more. Cancelling twice is
+     * a no-op.
+     */
+    void handleCancelOffer(Context ctx) {
+        synchronized (lock) {
+            String playerId = players().isDmChat(ctx) ? "dm" : players().requirePlayer(ctx);
+            if (playerId == null)
+                return;
+            try {
+                String cardId = ctx.pathParam("id");
+                if (!(sharedCardMessage(cardId) instanceof ObjectNode current) || !playerId.equals(current.path("fromId").asText())
+                        || current.path("sharedCard").path("offerQuantity").asInt(0) <= 0)
+                    throw new IllegalArgumentException(TextCatalog.sharedText("offer.error.notOwner"));
+                if (!current.path("sharedCard").path("cancelled").asBoolean(false)) {
+                    ObjectNode updated = current.deepCopy();
+                    ObjectNode shared = (ObjectNode) updated.get("sharedCard");
+                    shared.put("cancelled", true);
+                    shared.put("available", 0);
+                    store.replaceHistoryEntry(campaign().getId(), updated.path("id").asLong(), updated.path("ts").asLong(), updated);
+                    sharedCards.put(cardId, updated);
+                    commits().stockChanged(shared.path("actorId").asText());
+                }
+                json(ctx, 200, MAPPER.createObjectNode().put("cancelled", true));
+            } catch (IllegalArgumentException e) {
+                json(ctx, 409, errorBody(e.getMessage()));
+            } catch (IOException e) {
+                json(ctx, 500, errorBody("Could not cancel the transfer offer."));
             }
         }
     }

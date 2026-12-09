@@ -271,6 +271,31 @@ describe('To party on transfer cards', () => {
   });
 });
 
+describe('Cancel offer on transfer cards', () => {
+  const card = (extra: Partial<SharedCard> = {}): SharedCard => ({ category: 'item', item: { name: 'Rope', type: 'gear', qty: 3 }, cardId: 'c1',
+    actorId: 'hero', actorName: 'Hero', available: 3, offerQuantity: 3, ...extra } as SharedCard);
+
+  it('replaces Grab and Grab all for the offerer and cancels at once', async () => {
+    const cancel = vi.fn(async () => {});
+    const root = renderSharedCard(card(), async () => {}, undefined, async () => {}, cancel) as unknown as FakeElement;
+    body.append(root);
+    expect(root.querySelector('.shared-stock')!.buttons().map(button => button.text()))
+      .toEqual([sharedText('party.toParty'), sharedText('offer.cancel')]);
+    route = () => ({ body: { available: 0, cancelled: true } });
+    void root.buttons(sharedText('offer.cancel'))[0].click();
+    await settle();
+    expect(cancel).toHaveBeenCalledWith(expect.objectContaining({ cardId: 'c1' }));
+    expect(root.querySelector('.shared-qty-label')!.text()).toBe(` ${sharedText('offer.cancelled')}`);
+    expect(root.querySelector('.shared-stock')!.buttons().every(button => button.disabled)).toBe(true);
+  });
+
+  it('renders a cancelled offer with every button disabled', () => {
+    const root = renderSharedCard(card({ cancelled: true, available: 0 }), async () => {}) as unknown as FakeElement;
+    expect(root.querySelector('.shared-qty-label')!.text()).toBe(` ${sharedText('offer.cancelled')}`);
+    expect(root.querySelector('.shared-stock')!.buttons().every(button => button.disabled)).toBe(true);
+  });
+});
+
 describe('party choice in the DM compendium', () => {
   it('offers the party only for armor, weapons, items and consumables, always asking', async () => {
     const index = [{ category: 'items', label: 'Items', count: 1 }, { category: 'domain-cards', label: 'Domain cards', count: 1 }];

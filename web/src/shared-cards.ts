@@ -17,7 +17,7 @@ export type SharedEntry =
   | { category: 'armor'; item: Armor }
   | { category: 'item'; item: InventoryItem }
   | { category: 'gold'; item: { name: string } };
-export type SharedCard = SharedEntry & { cardId: string; actorId: string; actorName: string; available: number; offerQuantity?: number; fromDm?: boolean; claimed?: number; badges?: string[]; sections?: Array<{ name?: string; text: string }> };
+export type SharedCard = SharedEntry & { cardId: string; actorId: string; actorName: string; available: number; offerQuantity?: number; fromDm?: boolean; claimed?: number; cancelled?: boolean; badges?: string[]; sections?: Array<{ name?: string; text: string }> };
 export const INVENTORY_DRAG = 'application/x-dmmt-inventory';
 
 export function transferable(entry: SharedEntry): boolean {
@@ -130,9 +130,15 @@ export function pickGrabQuantity(card: SharedCard): Promise<number | null> {
 
 /** Moves units of a transfer offer into the party inventory (the "To party" button). */
 export type ToPartyHandler = (card: SharedCard, quantity: number) => Promise<void>;
+/** Cancels the viewer's own transfer offer (the offerer's "Cancel offer" button). */
+export type CancelOfferHandler = (card: SharedCard) => Promise<void>;
 
+/**
+ * A shared card. `onCancel` marks the viewer as the offerer: their offer shows "Cancel offer" in place of Grab and Grab all
+ * (they cannot grab into the character that offers it anyway).
+ */
 export function renderSharedCard(card: SharedCard, onGrab?: (card: SharedCard, quantity: GrabQuantity) => Promise<void>,
-                                 onError?: (message: string) => void, onToParty?: ToPartyHandler): HTMLElement {
+                                 onError?: (message: string) => void, onToParty?: ToPartyHandler, onCancel?: CancelOfferHandler): HTMLElement {
   const body = el('div', { class: 'shared-description' });
   const featureBlock = (name: string, text: string) => el('div', { class: 'shared-feature-block' },
     el('div', { class: 'shared-feature-name' }, name), rich(text));
@@ -174,26 +180,37 @@ export function renderSharedCard(card: SharedCard, onGrab?: (card: SharedCard, q
     el('div', { class: 'shared-source' }, offer ? `Transfer offer from ${card.actorName}` : card.actorName),
     el('h3', {}, itemName(card.item, card.category === 'item' ? INVENTORY_ITEM_ICONS[card.item.type] : undefined)),
     el('div', { class: 'shared-badges' }, ...displayBadges.map(text => el('span', {}, text))), body);
-  if (offer) appendOfferStock(root, card, onGrab, onError, onToParty);
+  if (offer) appendOfferStock(root, card, onCancel ? undefined : onGrab, onError, onToParty, onCancel);
   return root;
 }
 
 /**
  * The stock of a transfer offer with its buttons: Grab and Grab all with a grab handler, then "To party" with a to-party
- * handler for an offer that does not come from the party inventory itself. Without handlers (the DM chat page without a
- * to-party handler) only the stock is shown.
+ * handler for an offer that does not come from the party inventory itself, then "Cancel offer" with a cancel handler.
+ * Without handlers (the DM chat page without a to-party handler) only the stock is shown. A cancelled offer keeps its
+ * buttons disabled and says so.
  */
 function appendOfferStock(root: HTMLElement, card: SharedCard, onGrab: ((card: SharedCard, quantity: GrabQuantity) => Promise<void>) | undefined,
-                          onError: ((message: string) => void) | undefined, onToParty: ToPartyHandler | undefined): void {
+                          onError: ((message: string) => void) | undefined, onToParty: ToPartyHandler | undefined,
+                          onCancel: CancelOfferHandler | undefined): void {
   const amount = el('b', { class: 'shared-qty-n' }, String(card.available));
-  const label = el('span', { class: 'shared-qty-label' }, ' remaining');
+  const remainingText = () => card.cancelled ? ` ${sharedText('offer.cancelled')}` : ' remaining';
+  const label = el('span', { class: 'shared-qty-label' }, remainingText());
   const count = el('div', { class: 'shared-qty', title: `${card.offerQuantity} offered in total` }, amount,
     el('span', { class: 'shared-qty-text' }, label, el('span', { class: 'shared-qty-offered' }, ` of ${card.offerQuantity} offered`)));
-  count.classList.toggle('empty', card.available <= 0);
+  const paintCount = () => {
+    count.classList.toggle('empty', card.available <= 0 || !!card.cancelled);
+    count.classList.toggle('cancelled', !!card.cancelled);
+  };
+  paintCount();
   let busy = false;
   let known = true;
   const buttons: HTMLButtonElement[] = [];
-  const paint = () => { buttons.forEach(b => { b.disabled = busy || !known || card.available <= 0; }); };
+  // The cancel button stays usable while nothing is left (the source may get the item back); every button is off once cancelled.
+  const paint = () => {
+    buttons.forEach(b => { b.disabled = busy || !known || !!card.cancelled || (b !== cancelButton && card.available <= 0); });
+  };
+  let cancelButton: HTMLButtonElement | undefined;
   const action = (text: string, title: string, run: () => Promise<void>) => {
     const button = el('button', { type: 'button', class: 'inventory-action', title }, text);
     button.addEventListener('click', () => {
@@ -207,6 +224,7 @@ function appendOfferStock(root: HTMLElement, card: SharedCard, onGrab: ((card: S
       });
     });
     buttons.push(button);
+    return button;
   };
   if (onGrab) {
     for (const all of [false, true]) {
@@ -223,6 +241,9 @@ function appendOfferStock(root: HTMLElement, card: SharedCard, onGrab: ((card: S
       if (quantity !== null) await onToParty(card, quantity);
     });
   }
+  if (onCancel) {
+    cancelButton = action(sharedText('offer.cancel'), sharedText('offer.cancelHint'), () => onCancel(card));
+  }
   paint();
   root.append(count, ...(buttons.length ? [el('div', { class: 'shared-stock' }, ...buttons)] : []));
   let request = 0;
@@ -231,13 +252,14 @@ function appendOfferStock(root: HTMLElement, card: SharedCard, onGrab: ((card: S
     known = false;
     paint();
     try {
-      const stock = await cardRequest<{ available: number }>(`/${encodeURIComponent(card.cardId)}`);
+      const stock = await cardRequest<{ available: number; cancelled?: boolean }>(`/${encodeURIComponent(card.cardId)}`);
       if (request !== current) return;
       card.available = stock.available;
+      card.cancelled = stock.cancelled === true;
       known = true;
       amount.textContent = String(card.available);
-      label.textContent = ' remaining';
-      count.classList.toggle('empty', card.available <= 0);
+      label.textContent = remainingText();
+      paintCount();
       paint();
     } catch (e) {
       if (request !== current) return;

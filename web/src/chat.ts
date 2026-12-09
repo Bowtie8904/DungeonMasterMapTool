@@ -4,7 +4,7 @@ import { asObject } from './core/util/json';
 import type { ChatMessage, RollDetail, RollMessage, RollSource, SystemAnnouncement } from './protocol';
 import { dualityResult, dualitySucceeds } from './daggerheart/data';
 import { sharedJoin, sharedPlural, sharedText } from './daggerheart/text-catalog';
-import { renderSharedCard, type GrabQuantity, type SharedCard, type ToPartyHandler } from './shared-cards';
+import { renderSharedCard, type CancelOfferHandler, type GrabQuantity, type SharedCard, type ToPartyHandler } from './shared-cards';
 import { parseRestReport } from './daggerheart/rest-summary';
 import { parseDamageReport } from './daggerheart/damage-summary';
 import { isDeathMoveReport, parseActionReport } from './daggerheart/action-summary';
@@ -616,7 +616,8 @@ const SYSTEM_BANNERS: Record<SystemAnnouncement, string> = {
 
 export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: SharedCard, quantity: GrabQuantity) => Promise<void>,
                                onError?: (message: string) => void,
-                               rollActions?: (m: RollMessage | ChatMessage) => HTMLElement | null, onToParty?: ToPartyHandler): HTMLElement {
+                               rollActions?: (m: RollMessage | ChatMessage) => HTMLElement | null, onToParty?: ToPartyHandler,
+                               onCancelOffer?: CancelOfferHandler): HTMLElement {
   const m = e.m;
   const time = new Date(m.ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   const sender = m.fromId === 'dm' ? sharedText('chat.gmName') : m.from;
@@ -724,7 +725,8 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   }
   // Players see an adversary damage card's title only; its statblock text stays the GM's hover preview.
   card.append(e.kind === 'roll' ? rollContent(playerId !== 'dm' && isAdversaryDamage(e.m) ? { ...e.m, rollSource: undefined } : e.m) : e.m.sharedCard
-    ? sourcePreview(renderSharedCard(e.m.sharedCard, onGrab, onError, onToParty), m.rollSource)
+    // The viewer's own offer shows "Cancel offer" in place of Grab.
+    ? sourcePreview(renderSharedCard(e.m.sharedCard, onGrab, onError, onToParty, m.fromId === playerId ? onCancelOffer : undefined), m.rollSource)
     : sourcePreview(el('div', { class: 'message-text' }, e.m.text), m.rollSource));
   if (rollActions && (e.kind === 'roll' || e.m.actionBenefits || e.m.reactionPrompt)) {
     const actions = rollActions(e.m);
