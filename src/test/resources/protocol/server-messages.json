@@ -185,6 +185,29 @@
   "type" : "diceTable",
   "enabled" : true
 }, {
+  "type" : "dicePresets",
+  "revision" : 2,
+  "presets" : [ {
+    "command" : "coin",
+    "name" : "dicePresets.coin.name",
+    "owner" : "dm",
+    "arguments" : [ {
+      "name" : "dicePresets.coin.heads",
+      "default" : "1"
+    }, {
+      "name" : "dicePresets.coin.tails",
+      "default" : "2"
+    } ],
+    "dice" : [ {
+      "name" : "dicePresets.coin.row",
+      "count" : 1,
+      "sides" : 2,
+      "faces" : [ "{1}", "{2}" ]
+    } ],
+    "report" : "dicePresets.coin.report {dicepresets.coin.row}",
+    "ownerName" : "Gamemaster"
+  } ]
+}, {
   "type" : "diceStream",
   "on" : true
 }, {

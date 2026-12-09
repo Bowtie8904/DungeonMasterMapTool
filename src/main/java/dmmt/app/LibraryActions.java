@@ -169,6 +169,7 @@ final class LibraryActions {
         app.dmControlVisibility.register("session.browser", app.sidebarTabs.sessionToggle);
         app.dmControlVisibility.register("online.browser", app.sidebarTabs.onlineToggle);
         app.dmControlVisibility.register("online.chat", app.chatSection.railButton());
+        app.dmControlVisibility.register("online.presets", app.controls.presetsButton);
         app.dmControlVisibility.register("online.measure", app.controls.dmSections.get("measure").railButton());
         app.dmControlVisibility.register("online.compendium", app.controls.compendiumButton);
         app.dmControlVisibility.register("online.files", app.controls.filesSection.railButton());

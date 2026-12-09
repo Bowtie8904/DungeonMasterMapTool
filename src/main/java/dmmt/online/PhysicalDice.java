@@ -27,16 +27,24 @@ import java.util.function.Function;
 final class PhysicalDice {
     /**
      * A thrown roll's dice in the order the resolution rolls them, with each die's role ({@code hope}, {@code fear},
-     * {@code other}). {@code coinFaces}: the two words a {@code /coin} flip prints on its d2 instead of 1 and 2 (null: none).
+     * {@code other}). {@code faces}: per die, the texts a dice preset prints on its sides instead of the numbers (null for
+     * the whole plan, or for a die, when it prints numbers).
      */
-    record Plan(List<Integer> sides, List<String> roles, List<String> coinFaces) {
+    record Plan(List<Integer> sides, List<String> roles, List<List<String>> faces) {
         Plan(List<Integer> sides, List<String> roles) {
             this(sides, roles, null);
         }
 
-        /** This plan with its d2 dice printing {@code faces} (the words for 1 and 2) instead of the numbers. */
-        Plan withCoinFaces(List<String> faces) {
-            return new Plan(sides, roles, faces == null ? null : List.copyOf(faces));
+        /** This plan with each die printing {@code faces} (one list per die, in order; ignored unless one per die). */
+        Plan withFaces(List<List<String>> faces) {
+            if (faces == null || faces.size() != sides.size()) return new Plan(sides, roles, null);
+            return new Plan(sides, roles, java.util.Collections.unmodifiableList(new java.util.ArrayList<>(faces)));
+        }
+
+        /** The texts die {@code index} prints, or null for numbers (or a size that does not match the die). */
+        List<String> facesOf(int index) {
+            List<String> die = faces == null || index >= faces.size() ? null : faces.get(index);
+            return die == null || die.size() != sides.get(index) ? null : die;
         }
     }
 

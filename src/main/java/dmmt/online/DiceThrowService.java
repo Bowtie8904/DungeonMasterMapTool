@@ -462,8 +462,8 @@ final class DiceThrowService extends SessionService {
             List<DiceTable.DieStart> starts = DiceTable.spawn(seat, plan.sides(), spawnRandom);
             List<ServerMessage.DiceThrow.Die> dice = new ArrayList<>();
             for (int i = 0; i < plan.sides().size(); i++) {
-                // A /coin flip's d2 prints the flip's two words instead of 1 and 2.
-                List<String> faces = plan.sides().get(i) == 2 ? plan.coinFaces() : null;
+                // A dice preset's die prints its side texts instead of the numbers.
+                List<String> faces = plan.facesOf(i);
                 dice.add(new ServerMessage.DiceThrow.Die(plan.sides().get(i), plan.roles().get(i),
                         overrides.getOrDefault(i, designs.forRole(plan.roles().get(i))), null, faces, starts.get(i)));
             }

@@ -16,6 +16,8 @@ export interface ChatHandlersHost {
   readonly sheets: { deliverRoll(m: RollMessage): void; deliverRollUpdate(m: RollUpdate): void };
   /** The physical dice tray: a roll of a throw ends the throw (its dice still roll out when the host rolled without them). */
   readonly tray: { rollArrived(throwId: string): void };
+  /** The campaign's dice presets (`dicePresets`). */
+  readonly presets: { accept(list: import('../../dice-presets/model').DicePresetList): void };
 }
 
 /**
@@ -63,5 +65,6 @@ export function chatHandlers(app: ChatHandlersHost) {
       app.sheets.deliverRollUpdate(msg);
     },
     cardStock: msg => app.chat.refreshCardStock(msg.actorId),
+    dicePresets: msg => app.presets.accept(msg),
   } satisfies MessageHandlerGroup;
 }

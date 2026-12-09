@@ -15,6 +15,8 @@ import { ToolWindow } from '../daggerheart/window';
 import { HandoutsPanel } from '../handouts';
 import { backoffDelay, Connection } from '../net';
 import { NotesPanel } from '../notes';
+import { DicePresetStore } from '../dice-presets/store';
+import { PresetPanel } from '../dice-presets/panel';
 import { openPopout } from '../popout';
 import type { Actor, ServerMessage } from '../protocol';
 import { MapView } from '../map/map-view';
@@ -70,6 +72,10 @@ export class App {
     () => this.conn.clock.serverNow(performance.now()),
   );
   readonly notes = new NotesPanel(element => this.stageEl.append(element), text => this.toast(text));
+  /** The campaign's dice presets, typed in chat and listed in the Dice presets section. */
+  readonly presets = new DicePresetStore();
+  private readonly presetPanel = new PresetPanel({ viewer: () => this.playerId, store: this.presets, report: text => this.toast(text),
+    roll: preset => this.chat.rollPreset(preset.command) });
   readonly handouts = new HandoutsPanel(element => this.stageEl.append(element), unread => this.sidebar?.setFilesUnread(unread));
   readonly overlays = new StatusOverlays();
   /** The loading screen while the page joins the session and while a map's images download. */
@@ -189,7 +195,7 @@ export class App {
     const canvas = el('canvas', { class: 'map' });
     this.settingsPanel = new SettingsPanel(this);
     const right = this.sidebar.build({ chat: this.chat.element, actors: this.actors.element, notes: this.notes.element,
-      files: this.handouts.element });
+      files: this.handouts.element, presets: this.presetPanel.element });
     const left = this.tools.build(this.sheets.quickAccessButton, this.effects.element);
     const { overlays } = this;
     this.stageEl.append(canvas, this.diceLayer, this.loading.element, left, this.tools.flyout, overlays.roster, overlays.fear,

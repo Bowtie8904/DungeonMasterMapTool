@@ -16,6 +16,8 @@ import { groupRollMarks } from './daggerheart/group-action';
 import { partyEventCard } from './daggerheart/party-event-card';
 import { dieShape, hasDieShape } from './dice-shapes';
 import { cssRect, cssViewport } from './ui-scale';
+import { presetCardBody, presetNumbersOnly } from './dice-presets/card';
+import { isPresetCard } from './dice-presets/model';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
 let previewId = 0;
@@ -415,7 +417,15 @@ export function rollDetails(m: RollMessage): RollDetail[] {
 /** A DM secret roll with its real values (`secretReal`, DM chat page only) is drawn like an open roll, with a note. */
 function revealedSecret(m: RollMessage): RollMessage | null {
   const real = m.secret === true ? m.secretReal : undefined;
-  return real && typeof real === 'object' ? { ...m, expression: real.expression, rolls: real.rolls, total: real.total, secret: false } : null;
+  return real && typeof real === 'object'
+    ? { ...m, expression: real.expression, rolls: real.rolls, total: real.total, secret: false, ...real.preset && { preset: real.preset } } : null;
+}
+
+/** Claims an item of a dice preset roll's card; set by the player chat (the DM's chat shows items without claiming). */
+let presetItemClaim: ((roll: RollMessage, index: number, name: string) => void) | undefined;
+
+export function setPresetItemClaim(claim: ((roll: RollMessage, index: number, name: string) => void) | undefined): void {
+  presetItemClaim = claim;
 }
 
 /** An open duality roll's outcome (crit, hope or fear) and, when it had a difficulty, whether it succeeded. */
@@ -450,6 +460,8 @@ export function adversaryDamageTaken(m: RollMessage): { damage: number; type: 'p
 
 function rollCardClasses(roll: RollMessage): string {
   if (isAdversaryDamage(roll)) return ' adversary-damage';
+  const shown = revealedSecret(roll) ?? roll;
+  if (shown.secret !== true && isPresetCard(shown.preset)) return ' dice-preset-report';
   const result = dualityOutcome(revealedSecret(roll) ?? roll);
   if (!result) return '';
   if (result.outcome === 'crit') return ' critical-roll';
@@ -476,6 +488,24 @@ function rollTitleRow(m: RollMessage, title: string): HTMLElement {
     ...damageType ? [el('span', { class: `damage-tag ${damageType}` }, sharedText(`chat.adversaryDamage.type.${damageType}`))] : []);
 }
 
+/**
+ * A roll card's body. A dice preset roll is a special message (dice-presets/card.ts): its name as the headline, then its
+ * report or its rows' results; a preset of numbers alone without a report is drawn as an ordinary roll titled with its name.
+ */
+function rollBody(roll: RollMessage): HTMLElement {
+  const revealed = revealedSecret(roll);
+  const m = revealed ?? roll;
+  if (m.secret === true || !isPresetCard(m.preset)) return rollContent(roll);
+  const preset = m.preset;
+  if (presetNumbersOnly(preset)) {
+    return rollContent({ ...roll, label: preset.name });
+  }
+  const claim = presetItemClaim;
+  const body = presetCardBody(preset, claim && !revealed ? (index, name) => claim(roll, index, name) : undefined);
+  if (revealed) body.append(el('p', { class: 'roll-secret-note' }, sharedText('chat.roll.secretNote')));
+  return body;
+}
+
 function rollContent(roll: RollMessage): HTMLElement {
   const revealed = revealedSecret(roll);
   const m = revealed ?? roll;
@@ -484,10 +514,6 @@ function rollContent(roll: RollMessage): HTMLElement {
   const values = Array.isArray(m.rolls) ? m.rolls.filter((v): v is number => typeof v === 'number') : [];
   const kept = secret ? values.map(() => true) : keptRolls(m.expression, values);
   const duality = !secret && (m.kind === 'duality' || m.deathMove === 'risk') && values.length >= 2;
-  // A coin flip with words (`/coin left right`) shows the word that came up on its die and as its total, without a modifier.
-  const words = Array.isArray(m.coin) && m.coin.length === 2 && m.coin.every(word => typeof word === 'string') ? m.coin : undefined;
-  const coin = !!words && values.length === 1;
-  const coinWord = (value: number) => words?.[value - 1] ?? String(value);
   const dice = el('div', { class: 'roll-dice' });
   let index = 0;
   for (const detail of details) {
@@ -501,11 +527,11 @@ function rollContent(roll: RollMessage): HTMLElement {
       if (duality && n > 1) continue;
       const name = duality ? sharedText(n === 0 ? 'roll.die.hope' : 'roll.die.fear') : `d${sides[i] ?? '?'}`;
       const discarded = kept[n] === false;
-      const shown = secret ? '?' : coin ? coinWord(value) : String(value);
+      const shown = secret ? '?' : String(value);
       const dieSides = duality ? 12 : Number(sides[i]);
       const shaped = hasDieShape(dieSides);
       const tile = el('span', { class: `roll-die${shaped ? ' shaped' : ''}${discarded ? ' discarded' : ''}${duality ? (n === 0 ? ' hope' : ' fear') : ''}${secret ? ' secret' : ''}`, title: secret ? `${name}: secret` : `${detail.label}: ${value}${discarded ? ' (discarded)' : ''}` },
-        ...shaped ? [dieFace(dieSides, el('strong', {}, coin && !secret ? el('span', { class: 'coin-word' }, shown) : shown)), el('span', { class: 'roll-die-name' }, name)]
+        ...shaped ? [dieFace(dieSides, el('strong', {}, shown)), el('span', { class: 'roll-die-name' }, name)]
           : [el('span', { class: 'roll-die-name' }, name), el('strong', {}, shown)]);
       tile.setAttribute('aria-label', `${name}: ${secret ? 'secret' : value}${discarded ? ' (discarded)' : ''}`);
       dice.append(tile);
@@ -513,13 +539,13 @@ function rollContent(roll: RollMessage): HTMLElement {
   }
   const doubled = !secret && m.expression.startsWith('(') && m.expression.endsWith(')*2');
   const modifier = m.total / (doubled ? 2 : 1) - (duality ? values[0] + values[1] : values.reduce((n, v, i) => n + (kept[i] ? v : 0), 0));
-  const total = secret ? '?' : coin ? coinWord(m.total) : String(m.total);
+  const total = secret ? '?' : String(m.total);
   const equation = el('div', { class: 'roll-equation' }, dice,
-    ...(secret || coin ? [] : [el('span', { class: `roll-modifier${modifier < 0 ? ' negative' : ''}`, title: sharedText(duality ? 'chat.roll.combinedModifiersDice' : 'chat.roll.combinedModifiers') }, signed(modifier))]),
+    ...(secret ? [] : [el('span', { class: `roll-modifier${modifier < 0 ? ' negative' : ''}`, title: sharedText(duality ? 'chat.roll.combinedModifiersDice' : 'chat.roll.combinedModifiers') }, signed(modifier))]),
     ...(doubled ? [el('span', { class: 'roll-modifier', title: sharedText('chat.roll.doubledTitle') }, sharedText('chat.roll.doubledBadge'))] : []),
     el('span', { class: 'roll-equals' }, '='),
     el('div', { class: 'roll-total' }, el('span', {}, sharedText('chat.roll.total')), el('strong', {}, total)));
-  const title = coin && !revealed ? sharedText('roll.title.coin') : rollTitle(m, secret || !!revealed, duality);
+  const title = rollTitle(m, secret || !!revealed, duality);
   const area = el('div', { class: 'roll-summary' }, rollTitleRow(m, title), equation);
   const body = el('div', { class: 'roll-body' }, area);
   if (revealed) area.append(el('p', { class: 'roll-secret-note' }, sharedText('chat.roll.secretNote')));
@@ -739,7 +765,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     return card;
   }
   // Players see an adversary damage card's title only; its statblock text stays the GM's hover preview.
-  card.append(e.kind === 'roll' ? rollContent(playerId !== 'dm' && isAdversaryDamage(e.m) ? { ...e.m, rollSource: undefined } : e.m) : e.m.sharedCard
+  card.append(e.kind === 'roll' ? rollBody(playerId !== 'dm' && isAdversaryDamage(e.m) ? { ...e.m, rollSource: undefined } : e.m) : e.m.sharedCard
     ? sourcePreview(renderSharedCard(e.m.sharedCard, onGrab, onError, onToParty), m.rollSource)
     : sourcePreview(el('div', { class: 'message-text' }, e.m.text), m.rollSource));
   if (rollActions && (e.kind === 'roll' || e.m.actionBenefits || e.m.reactionPrompt)) {

@@ -52,6 +52,11 @@ public final class DiceProjection {
 
     /** How wide a coin's text may be, in table units: inside its inner rim. */
     static final double COIN_TEXT_WIDTH = 1.25;
+    /**
+     * How wide a dice preset's side text may be, relative to the face's size (twice its half size); a d4's three corner
+     * texts share its face. Wider text is drawn smaller. Mirrors {@code WORD_WIDTH} in web/src/dice3d/view/look.ts.
+     */
+    static final Map<Integer, Double> WORD_WIDTH = Map.of(4, 0.3, 6, 0.8, 8, 0.55, 10, 0.5, 12, 0.6, 20, 0.5);
 
     /**
      * One face to draw: screen polygon, turned up or not (glass far side), fill colour (0..255) and alpha, the highlight
@@ -190,16 +195,17 @@ public final class DiceProjection {
             for (int vi : f.idx()) {
                 double[] d = DieGeometry.sub(shape.vertices()[vi], f.centroid());
                 double du = DieGeometry.dot(d, f.x()), dv = DieGeometry.dot(d, f.y());
-                String text = showNumbers ? String.valueOf(shape.vertexValues()[vi]) : "?";
+                int value = shape.vertexValues()[vi];
+                String text = !showNumbers ? "?" : info.faces() != null ? info.faces().get(value - 1) : String.valueOf(value);
                 labels.add(new Label(text, transform(ax0, ax1, ay0, ay1, ox, oy, du * D4_REACH * s, -dv * D4_REACH * s,
-                        Math.atan2(du, dv)), size, false, dim));
+                        Math.atan2(du, dv)), size, false, dim, info.faces() != null ? WORD_WIDTH.get(4) * 2 * f.halfSize() * s : 0));
             }
         } else {
-            boolean underline = showNumbers && sides >= 8 && (f.value() == 6 || f.value() == 9);
-            boolean words = sides == 2 && info.faces() != null;
+            boolean words = info.faces() != null;
+            boolean underline = showNumbers && !words && sides >= 8 && (f.value() == 6 || f.value() == 9);
             String text = !showNumbers ? "?" : words ? info.faces().get(f.value() - 1) : String.valueOf(f.value());
-            labels.add(new Label(text, transform(ax0, ax1, ay0, ay1, ox, oy, 0, 0, 0), size, underline, dim,
-                    sides == 2 ? COIN_TEXT_WIDTH * s : 0));
+            double maxWidth = sides == 2 ? COIN_TEXT_WIDTH * s : words ? WORD_WIDTH.get(sides) * 2 * f.halfSize() * s : 0;
+            labels.add(new Label(text, transform(ax0, ax1, ay0, ay1, ox, oy, 0, 0, 0), size, underline, dim, maxWidth));
         }
         return labels;
     }

@@ -66,6 +66,8 @@ final class OnlinePlayController {
     final Map<String, CompendiumWindow> characterSheets = new LinkedHashMap<>();
     /** The party inventory window while it is open; null otherwise. */
     CompendiumWindow partyInventory;
+    /** The dice presets window while it is open; null otherwise. */
+    CompendiumWindow presetsWindow;
 
     OnlinePlayController(DungeonMasterMapToolApplication app) {
         this.app = app;
@@ -137,6 +139,50 @@ final class OnlinePlayController {
         }
         app.chatView.syncUrl(url);
         if (url == null && chatStage != null && app.preferences.hiddenControls().contains("online.chat")) chatStage.close();
+    }
+
+    /**
+     * Opens the dice presets page in a map window like the compendium (one at a time); {@code closed} runs when it closes. Its
+     * Roll rolls the preset as the DM with the chat's secret-roll toggle ({@code window.dmPresetsHost.roll}).
+     */
+    void openDicePresets(Runnable closed) {
+        if (presetsWindow != null && presetsWindow.isShowing()) {
+            presetsWindow.toFront();
+            return;
+        }
+        var server = app.onlineController.server();
+        try {
+            String url = server.dmPresetsUrl();
+            var window = new CompendiumWindow();
+            presetsWindow = window;
+            window.setPageBridge("dmPresetsHost", new PresetsBridge());
+            window.showSheet(app.mapCenter, server, "Dice presets", url, () -> {
+                if (presetsWindow == window) presetsWindow = null;
+                closed.run();
+            });
+        } catch (IllegalStateException e) {
+            presetsWindow = null;
+            closed.run();
+            app.status(e.getMessage());
+        }
+    }
+
+    void closeDicePresets() {
+        if (presetsWindow != null) presetsWindow.requestClose();
+    }
+
+    /** Closes the dice presets window when hosting stopped or moved to another session (or its button was hidden). */
+    void syncDicePresets(OnlineSessionServer server) {
+        if (presetsWindow != null) presetsWindow.syncSession(server);
+    }
+
+    /** JS to Java for the dice presets window ({@code window.dmPresetsHost}); WebKit calls it on the FX thread. */
+    public final class PresetsBridge {
+        /** Rolls the preset {@code command} with its defaults as the DM; returns an error message for the page, or null. */
+        public String roll(Object command) {
+            if (app.onlineController == null || !app.onlineController.running()) return "Start hosting a campaign before rolling.";
+            return app.onlineController.server().dmRollPreset(String.valueOf(command), adversaryRollsSecret());
+        }
     }
 
     /** The chat's secret-roll toggle, shared with adversary statblock rolls. */

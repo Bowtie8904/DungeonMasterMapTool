@@ -168,6 +168,11 @@ public final class OnlineSessionServer {
         return session.players.dmChatUrl();
     }
 
+    /** The DM's dice presets page ({@code /?dm-presets=1#<DM chat token>}) for the presets flyout; local-only like the chat. */
+    public String dmPresetsUrl() {
+        return session.players.dmPresetsUrl();
+    }
+
     /** The DM's party inventory page ({@code /?dm-party=1#<DM chat token>}); local-only, never in invite links or snapshots. */
     public String dmPartyInventoryUrl() {
         return session.players.dmPartyInventoryUrl();
@@ -261,6 +266,8 @@ public final class OnlineSessionServer {
                 TimeUnit.SECONDS);
         // Physical throws without a usable dice result are rolled by the host after their timeout.
         pinger.scheduleWithFixedDelay(session.diceThrows::expire, 1, 1, TimeUnit.SECONDS);
+        // Hand edits of the dice presets file reach everyone while hosting (DicePresetService.checkFile).
+        pinger.scheduleWithFixedDelay(session.presets::checkFile, 2, 2, TimeUnit.SECONDS);
         session.diceThrows.trayRelay = Executors.newSingleThreadExecutor(r -> {
             Thread thread = new Thread(r, "online-dice-tray");
             thread.setDaemon(true);
@@ -624,6 +631,21 @@ public final class OnlineSessionServer {
                 toPlayerId == null ? "" : " to " + session.players.playerName(toPlayerId));
         else LOG.info("DM roll {} refused: {}", expression, error);
         return error;
+    }
+
+    /**
+     * The DM rolls a dice preset with its default arguments (the presets flyout's Roll button), public or secret.
+     *
+     * @return an error message, or {@code null} when the roll was made
+     */
+    public String dmRollPreset(String command, boolean secret) {
+        DicePresets.Resolved preset;
+        try {
+            preset = session.presets.resolveRoll(com.fasterxml.jackson.databind.node.JsonNodeFactory.instance.objectNode().put("preset", command));
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
+        return session.dice.dmRoll(preset.expression(), null, secret, null, preset);
     }
 
     /** Rename from the desktop actor tree under the same lock as sheet saves. */

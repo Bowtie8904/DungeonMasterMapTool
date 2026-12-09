@@ -105,6 +105,10 @@ abstract class SessionService {
         return session.party;
     }
 
+    final DicePresetService dicePresets() {
+        return session.presets;
+    }
+
     final FeatureSteps steps() {
         return session.steps;
     }

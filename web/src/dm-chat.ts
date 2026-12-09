@@ -1,4 +1,6 @@
-import { coinCommand } from './chat-command';
+import { presetCommand, presetUsage, type DicePreset, type DicePresetList } from './dice-presets/model';
+import { DicePresetStore } from './dice-presets/store';
+import type { CommandSuggestion } from './dice-presets/suggestions';
 import { el } from './core/dom';
 import { closeRollBreakdown, renderLogEntry, setSourcePreviewHost, type LogEntry } from './chat';
 import { ChatPanel } from './chat-panel';
@@ -31,6 +33,7 @@ export type DmServerMessage =
   | { type: 'chatDeleted'; id: number; ts: number }
   | { type: 'chatCleared' }
   | { type: 'cardStock'; actorId: string }
+  | ({ type: 'dicePresets' } & DicePresetList)
   | { type: 'dmResult'; reqId?: string | number; command: string; ok: boolean; error?: string }
   | { type: 'ping'; id: number }
   | { type: 'kicked'; reason?: string }
@@ -109,7 +112,8 @@ function groupCommand(args: string): DmCommand | { error: string } {
 }
 
 /** Parses the composer text into one DM command (protocol "Page to server"), or a local error. */
-export function dmCommand(text: string, toId: string | undefined, secretRoll: boolean): DmCommand | { error: string } {
+export function dmCommand(text: string, toId: string | undefined, secretRoll: boolean,
+                          presets: readonly DicePreset[] = []): DmCommand | { error: string } {
   const command = (name: string) => new RegExp(`^${name}(?:\\s|$)`, 'i').test(text);
   const rest = (name: string) => text.slice(name.length).trim();
   const to = toId ? { toId } : {};
@@ -120,9 +124,9 @@ export function dmCommand(text: string, toId: string | undefined, secretRoll: bo
     if (!/^\d{1,9}$/.test(amount) || Number(amount) <= 0) return { error: sharedText('dmChat.command.goldUsage') };
     return { type: 'dmGold', amount: Number(amount), ...to };
   }
-  // `/coin` rolls a d2; `/coin <word> <word>` prints the words on the coin. The secret-roll toggle applies.
-  const coin = coinCommand(text);
-  if (coin) return 'error' in coin ? coin : { type: 'dmRoll', ...coin, secret: secretRoll, ...to };
+  // A dice preset (`/forage "dark swamp" 2`): the host resolves and throws it. The secret-roll toggle applies.
+  const preset = presetCommand(text, presets);
+  if (preset) return 'error' in preset ? preset : { type: 'dmRoll', ...preset, secret: secretRoll, ...to };
   for (const name of ['/secret', '/sr', '/roll', '/r']) {
     if (command(name)) {
       const expression = rest(name);
@@ -171,6 +175,8 @@ export class DmChatPage {
   private attempts = 0;
   private reconnectTimer: number | null = null;
   private stopped = false;
+  /** The campaign's dice presets, typed as commands. */
+  readonly presets = new DicePresetStore();
 
   constructor(private token: string, private createSocket: (url: string) => SocketLike,
               private host: () => DmChatHostBridge | undefined = () => undefined) {
@@ -180,7 +186,8 @@ export class DmChatPage {
     this.chat = new ChatPanel({
       renderCard: entry => this.renderCard(entry),
       submit: text => this.submit(text),
-      placeholder: 'Message, /em, /r 2d6+3, /sr 1d20, /coin yes no, /reaction Agility 12, /group Agility 14 or /gold 500',
+      placeholder: 'Message, /em, /r 2d6+3, /sr 1d20, /coin, /reaction Agility 12, /group Agility 14 or /gold 500',
+      commands: () => this.commands(),
       fixedRecipients: [{ value: '', label: 'Everyone' }],
       recipientControls: [this.secretToggle],
       statusLine: true,
@@ -305,6 +312,9 @@ export class DmChatPage {
       case 'dmResult':
         this.result(message);
         break;
+      case 'dicePresets':
+        this.presets.accept(message);
+        break;
       case 'kicked':
         this.endSession(message.reason ? `${message.reason}. The chat returns when you host again.` : 'Not hosting. The chat returns when you host again.');
         break;
@@ -340,7 +350,7 @@ export class DmChatPage {
       this.chat.showStatus('That player is offline. Choose a recipient before sending.');
       return;
     }
-    const command = dmCommand(text, recipient.toId, this.secret);
+    const command = dmCommand(text, recipient.toId, this.secret, this.presets.list);
     if ('error' in command) {
       this.chat.showStatus(command.error as string);
       return;
@@ -348,6 +358,19 @@ export class DmChatPage {
     const reqId = randomId();
     if (!this.send({ ...command, reqId })) return;
     this.pending.set(reqId, text);
+  }
+
+  /** The composer's suggestions: the DM's built-in commands and every dice preset. */
+  private commands(): CommandSuggestion[] {
+    const builtIn = (command: string, note: string, usage: string) => ({ command, note: `${note} · built-in`, usage });
+    return [
+      builtIn('em', 'Emote', '/em action'), builtIn('r', 'Roll dice', '/r 2d6+3'), builtIn('roll', 'Roll dice', '/roll 2d6+3'),
+      builtIn('sr', 'Secret roll', '/sr 1d20'), builtIn('secret', 'Secret roll', '/secret 1d20'),
+      builtIn('reaction', 'Reaction roll', '/reaction Agility 12'), builtIn('group', 'Group action', '/group Agility 14'),
+      builtIn('gold', 'Offer gold', '/gold 500'),
+      ...this.presets.list.map(preset => ({ command: preset.command, note: `${preset.name} · ${preset.ownerName ?? preset.owner}`,
+        usage: presetUsage(preset) })),
+    ];
   }
 
   private send(command: Record<string, unknown>): boolean {

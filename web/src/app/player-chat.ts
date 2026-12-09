@@ -1,9 +1,12 @@
 import { cardRequest } from '../api';
 import { pickActor } from '../actor-picker';
-import { LogEntry, renderLogEntry } from '../chat';
+import { LogEntry, renderLogEntry, setPresetItemClaim } from '../chat';
 import { ChatActionReports } from '../chat-action-reports';
 import { chatEntryShown, type ChatViewer } from '../chat-filter';
-import { coinCommand, emoteCommand } from '../chat-command';
+import { emoteCommand } from '../chat-command';
+import { presetCommand, presetUsage } from '../dice-presets/model';
+import { presetsApi, type DicePresetStore } from '../dice-presets/store';
+import type { CommandSuggestion } from '../dice-presets/suggestions';
 import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from '../chat-panel';
 import { rollButtons } from '../daggerheart/rollbuttons';
 import { sharedText } from '../daggerheart/text-catalog';
@@ -27,6 +30,8 @@ export interface PlayerChatHost {
     ensureSheet(actor: Actor): Promise<SheetHandle>;
   };
   readonly actors: { readonly mine: readonly Actor[]; active(): Actor | undefined; enabled(): Actor[] };
+  /** The campaign's dice presets: typed as commands in the composer. */
+  readonly presets: DicePresetStore;
   toast(text: string): void;
   /** Whether the Chat section is the open sidebar section. */
   chatVisible(): boolean;
@@ -52,11 +57,51 @@ export class PlayerChat {
     this.panel = new ChatPanel({
       renderCard: e => this.renderEntry(e),
       submit: text => this.submit(text),
-      placeholder: 'Message, /em action, /roll 2d6+3 or /coin heads tails',
+      placeholder: 'Message, /em action, /roll 2d6+3 or a dice preset like /coin',
       fixedRecipients: [{ value: '', label: 'Everyone' }, { value: 'dm', label: 'Gamemaster' }],
       onUnreadChanged: unread => host.setUnread(unread),
+      commands: () => this.commands(),
     });
+    setPresetItemClaim((roll, index, name) => { void this.claimItem(roll, index, name).catch((error: Error) => host.toast(error.message)); });
     this.listenForDrops();
+  }
+
+  /** Rolls a dice preset with its default arguments (the Dice presets section's Roll), to the chosen recipient. */
+  rollPreset(command: string): void {
+    const recipient = this.panel.recipient;
+    if (recipient.selectedOptions[0]?.disabled) {
+      this.host.toast('That player is offline. Choose a recipient before sending.');
+      return;
+    }
+    const toId = recipient.value || undefined;
+    if (!this.host.conn.send({ type: 'roll', preset: command, args: [], toId, whisper: toId === 'dm' }))
+      this.host.toast('Not connected. Your roll was not sent.');
+  }
+
+  /** The composer's suggestions: the player's built-in commands and every dice preset. */
+  private commands(): CommandSuggestion[] {
+    return [
+      { command: 'em', note: 'Emote · built-in', usage: '/em action' },
+      { command: 'roll', note: 'Roll dice · built-in', usage: '/roll 2d6+3' },
+      { command: 'r', note: 'Roll dice · built-in', usage: '/r 2d6+3' },
+      ...this.host.presets.list.map(preset => ({ command: preset.command,
+        note: `${preset.name} · ${preset.owner === this.host.playerId ? 'you' : preset.ownerName ?? ''}`, usage: presetUsage(preset) })),
+    ];
+  }
+
+  /** Claims an item of a preset roll's card into one of the player's characters (asked when they have several). */
+  private async claimItem(roll: RollMessage, index: number, name: string): Promise<void> {
+    const actors = this.host.actors.mine.filter(a => !a.disabled);
+    if (!actors.length) throw new Error(`You need a character to receive ${name}.`);
+    const picked = await pickActor(actors, `Claim ${name}`, 'Claim');
+    const actor = picked ? actors.find(a => a.id === picked.id) : null;
+    if (!actor) return;
+    const handle = await this.host.sheets.ensureSheet(actor);
+    await handle.save.flush();
+    await presetsApi.claim(roll, index, actor.id);
+    await handle.save.refresh();
+    handle.bus.notify();
+    this.host.toast(`${name} added to ${actor.name}.`);
   }
 
   get element(): HTMLElement { return this.panel.element; }
@@ -208,13 +253,13 @@ export class PlayerChat {
       }
     }
     const roll = /^\/(?:roll|r)\s+(.+)$/i.exec(text);
-    // `/coin` rolls a d2; `/coin <word> <word>` prints the words on the coin.
-    const coin = coinCommand(text);
-    if (coin && 'error' in coin) {
-      this.host.toast(coin.error);
+    // A dice preset (`/forage "dark swamp" 2`): the host resolves it and throws its dice.
+    const preset = presetCommand(text, this.host.presets.list);
+    if (preset && 'error' in preset) {
+      this.host.toast(preset.error);
       return;
     }
-    const sent = coin ? conn.send({ type: 'roll', ...coin, toId, whisper })
+    const sent = preset ? conn.send({ type: 'roll', ...preset, toId, whisper })
       : roll ? conn.send({ type: 'roll', expression: roll[1], toId, whisper })
       : conn.send({ type: 'chat', ...(emote ?? { text }), toId, whisper });
     if (sent && input.value.trim() === text) input.value = '';

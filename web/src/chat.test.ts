@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { automationRollsView, keptRolls, renderLogEntry, rollDetails } from './chat';
+import { automationRollsView, keptRolls, renderLogEntry, rollDetails, setPresetItemClaim } from './chat';
 import { installFakeDom, type FakeElement } from './test-support/fake-dom';
 import type { ChatMessage, RollMessage } from './protocol';
 import { sharedText } from './daggerheart/text-catalog';
@@ -81,18 +81,65 @@ it('renders structured Help an Ally announcements as a themed card', () => {
   } finally { vi.unstubAllGlobals(); }
 });
 
-it('renders a coin flip with the word that came up on a round die, and a plain d2 with its number', () => {
+it('renders a dice preset roll with only its report sentence, whose items are claimed once', async () => {
   installFakeDom();
   try {
-    for (const [value, word] of [[1, 'left'], [2, 'right']] as const) {
-      const card = renderLogEntry({ kind: 'roll', m: {
-        id: 3, ts: 0, fromId: 'p1', from: 'Mara', expression: '1d2', rolls: [value], total: value, coin: ['left', 'right'],
-      } }, 'p1') as unknown as FakeElement;
-      expect(card.querySelector('.roll-title')!.text()).toBe(sharedText('roll.title.coin'));
-      expect(card.querySelector('.die-face.d2 strong .coin-word')!.text()).toBe(word);
-      expect(card.querySelector('.roll-total strong')!.text()).toBe(word);
-      expect(card.querySelector('.roll-modifier')).toBeNull();
-    }
+    const claim = vi.fn();
+    setPresetItemClaim(claim);
+    const preset = { command: 'forage', name: 'Forage', args: ['dark swamp', '1'],
+      rows: [{ name: 'Find', sides: 6, values: [6], labels: ['Rope'], items: [0] }, { name: 'Portions', sides: 4, values: [3], total: 3 }],
+      items: [{ name: 'Rope' }], report: 'In the dark swamp you find 3 portions of Rope.',
+      reportParts: ['In the dark swamp you find 3 portions of ', { item: 0 }, '.'] };
+    const roll: RollMessage = { id: 3, ts: 0, fromId: 'p1', from: 'Mara', expression: '1d6+1d4', rolls: [6, 3], total: 9, preset };
+    const card = renderLogEntry({ kind: 'roll', m: roll }, 'p1') as unknown as FakeElement;
+    expect(card.classList.contains('dice-preset-report')).toBe(true);
+    expect(card.querySelector('.preset-banner')!.text()).toBe('Forage');
+    expect(card.querySelector('.preset-tag')).toBeNull();
+    expect(card.querySelector('.preset-subtitle')!.text()).toBe('/forage "dark swamp" 1 · 1d6 + 1d4');
+    expect(card.querySelector('.preset-sentence')!.text()).toBe('In the dark swamp you find 3 portions of Rope.');
+    expect(card.querySelector('.preset-results')).toBeNull();
+    await card.querySelector('.preset-item.claimable')!.click();
+    expect(claim).toHaveBeenCalledWith(roll, 0, 'Rope');
+    const claimed = renderLogEntry({ kind: 'roll', m: { ...roll, preset: { ...preset, items: [{ name: 'Rope', claimedBy: { actorId: 'hero', name: 'Hero' } }] } } },
+      'p1') as unknown as FakeElement;
+    expect(claimed.querySelector('.preset-item.claimable')).toBeNull();
+    expect(claimed.querySelector('.preset-item.claimed')!.text()).toBe('Rope');
+  } finally { setPresetItemClaim(undefined); vi.unstubAllGlobals(); }
+});
+
+it('renders a dice preset roll without a report as its rows: labels, and one total per row of numbers', () => {
+  installFakeDom();
+  try {
+    const card = renderLogEntry({ kind: 'roll', m: { id: 4, ts: 0, fromId: 'p1', from: 'Mara', expression: '1d12+2d6', rolls: [5, 4, 5], total: 14,
+      preset: { command: 'loot', name: 'Pocket loot', args: [],
+        rows: [{ name: 'Item', sides: 12, values: [5], labels: ['Silver ring'] }, { name: 'Coins', sides: 6, values: [4, 5], total: 9 }] } } },
+    'p1') as unknown as FakeElement;
+    const results = card.querySelectorAll('.preset-result');
+    expect(results.map(result => result.querySelector('.preset-face')!.text())).toEqual(['Silver ring', '9']);
+    expect(results[1].querySelector('.preset-dice')!.text()).toBe('4 + 5');
+    expect(card.querySelector('.preset-sentence')).toBeNull();
+    expect(card.querySelector('.roll-total')).toBeNull();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('renders a dice preset of numbers alone without a report as an ordinary roll titled with the preset name', () => {
+  installFakeDom();
+  try {
+    const card = renderLogEntry({ kind: 'roll', m: { id: 5, ts: 0, fromId: 'p1', from: 'Mara', expression: '2d6+1d4', rolls: [4, 5, 2], total: 11,
+      preset: { command: 'brawl', name: 'Brawl', args: [], rows: [{ name: 'Fists', sides: 6, values: [4, 5], total: 9 }, { name: 'Kick', sides: 4, values: [2], total: 2 }] } } },
+    'p1') as unknown as FakeElement;
+    expect(card.classList.contains('dice-preset-report')).toBe(true);
+    expect(card.querySelector('.preset-banner')).toBeNull();
+    expect(card.querySelector('.roll-title')!.text()).toBe('Brawl');
+    expect(card.querySelectorAll('.roll-die').length).toBe(3);
+    expect(card.querySelector('.roll-total strong')!.text()).toBe('11');
+    expect(card.querySelector('.preset-results')).toBeNull();
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('renders a plain d2 as a coin with its number', () => {
+  installFakeDom();
+  try {
     const d2 = renderLogEntry({ kind: 'roll', m: { id: 4, ts: 0, fromId: 'p1', from: 'Mara', expression: '1d2', rolls: [2], total: 2 } },
       'p1') as unknown as FakeElement;
     expect(d2.querySelector('.die-face.d2 strong')!.text()).toBe('2');

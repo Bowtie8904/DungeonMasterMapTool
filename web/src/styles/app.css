@@ -114,3 +114,85 @@ dialog.modal.settings-window[open] { width: min(760px, calc(var(--app-vw) - 32px
 .demiplane-dialog input { width: 100%; box-sizing: border-box; }
 .app-message-dialog p { line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-message-dialog .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+
+/* Dice presets: the sidebar section and the DM's flyout page (dice-presets/panel.ts), and the editor dialog (editor.ts). */
+.dice-presets { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.preset-tools { display: flex; gap: 6px; padding: 10px 12px; }
+.preset-tools input { flex: 1; min-width: 0; }
+.preset-new, .preset-roll-button { display: inline-flex; align-items: center; gap: 4px; }
+.preset-new svg, .preset-roll-button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.preset-problem { margin: 0 12px 8px; color: var(--error); font-size: 12px; }
+.preset-list { flex: 1; overflow: auto; padding: 0 12px 12px; }
+.preset-group { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 12px 2px 6px; }
+.preset-card { border: 1px solid var(--border); background: var(--bg); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.preset-top { display: flex; align-items: center; gap: 6px; }
+.preset-command { font-family: Consolas, "Cascadia Mono", monospace; color: var(--accent); }
+.preset-name { flex: 1; min-width: 0; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preset-roll-button { padding: 3px 9px; font-size: 12px; }
+.preset-usage { font-family: Consolas, "Cascadia Mono", monospace; font-size: 11.5px; color: var(--muted); margin: 4px 0 6px; overflow-wrap: anywhere; }
+.preset-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.preset-chip { font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; background: var(--control-bg); }
+.preset-chip.labelled { border-color: var(--preset-label-border); color: var(--preset-label-text); background: var(--preset-label-bg); }
+.preset-owner { font-size: 11px; color: var(--muted); margin-top: 6px; }
+.dm-presets-page { height: var(--app-dvh); display: flex; flex-direction: column; background: var(--panel); }
+
+dialog.modal.preset-editor[open] { width: min(780px, calc(var(--app-vw) - 32px)); max-width: min(780px, calc(var(--app-vw) - 32px)); height: min(760px, calc(var(--app-dvh) - 32px)); padding: 0; display: flex; overflow: hidden; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--panel); box-shadow: 0 16px 48px var(--black-88); }
+.preset-editor::backdrop { background: var(--black-55pct); }
+.preset-editor-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.preset-editor-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.preset-editor-head h3 { flex: 1; margin: 0; font-size: 15px; }
+.preset-editor-head kbd { font: 11px/1 ui-monospace, monospace; padding: 2px 5px; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; color: var(--muted); background: var(--control-bg); }
+.preset-editor-head .tool-hint { margin-right: 6px; }
+.preset-editor-main { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 18px 18px; }
+.preset-editor-foot { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-top: 1px solid var(--border); background: var(--panel); }
+.preset-editor .field { display: grid; gap: 4px; margin-top: 12px; }
+.preset-editor .field > span:first-child, .preset-editor .muted { color: var(--muted); font-size: 12px; }
+.preset-editor-two { display: grid; grid-template-columns: 200px 1fr; gap: 12px; }
+.preset-command-box { display: flex; align-items: center; background: var(--control-bg); border: 1px solid var(--border); border-radius: 6px; padding-left: 8px; }
+.preset-command-box > span { color: var(--accent); font-family: Consolas, "Cascadia Mono", monospace; }
+.preset-command-box input { border: 0; background: transparent; flex: 1; min-width: 0; font-family: Consolas, "Cascadia Mono", monospace; }
+.preset-sub { display: flex; align-items: center; justify-content: space-between; }
+.preset-sub h4 { margin: 0; font-size: 13px; }
+.preset-sub .ghost { display: inline-flex; align-items: center; gap: 4px; background: transparent; border-color: transparent; color: var(--muted); }
+.preset-sub .ghost svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.preset-arguments { display: grid; gap: 4px; }
+.preset-argument { display: grid; grid-template-columns: 40px 1fr 1fr auto; gap: 6px; align-items: center; }
+.preset-ref { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; color: var(--preset-label-text); background: var(--preset-label-bg); border: 1px solid var(--preset-label-border); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+button.preset-ref { cursor: pointer; }
+.preset-ref.count { display: inline-flex; align-items: center; gap: 4px; }
+.preset-rows { display: grid; gap: 8px; }
+.preset-row { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--bg); display: grid; gap: 10px; }
+.preset-row-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.preset-row-name { width: 110px; }
+.preset-row-head > .icon-button:last-child { margin-left: auto; }
+.preset-count { display: inline-flex; align-items: center; gap: 4px; }
+.preset-from-argument { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12px; padding: 2px 6px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: transparent; padding: 3px 9px; color: var(--muted); }
+.seg button.on { background: var(--pressed-bg); color: var(--pressed-text); }
+.preset-faces { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.preset-face-edit { display: flex; align-items: center; gap: 4px; }
+.preset-face-edit input { flex: 1; min-width: 0; }
+.preset-face-edit input.item { border-color: var(--preset-item-text); color: var(--preset-item-text); }
+.preset-face-edit .icon-button.active { color: var(--preset-item-text); background: var(--preset-item-bg); }
+.preset-side { width: 22px; height: 22px; flex: none; border-radius: 5px; background: var(--control-bg); border: 1px solid var(--border); display: grid; place-items: center; font-size: 11px; color: var(--muted); }
+.preset-insert { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.preset-add-die { border-style: dashed; color: var(--muted); }
+.preset-editor textarea { width: 100%; box-sizing: border-box; resize: vertical; color: var(--text); background: var(--control-bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; font: inherit; }
+.preset-editor-problem { flex: 1; min-width: 0; color: var(--error); font-size: 12px; margin: 0; }
+@media (max-width: 700px) {
+  .preset-editor-two { grid-template-columns: 1fr; }
+  .preset-faces { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.preset-face-edit .icon-button, .preset-ref.count .icon-button { width: 26px; height: 26px; min-width: 0; min-height: 0; padding: 0; flex: none; display: grid; place-items: center; }
+.preset-ref.count .icon-button { width: 18px; height: 18px; }
+.preset-face-edit .icon-button svg { width: 15px; height: 15px; }
+.preset-ref.count .icon-button svg { width: 11px; height: 11px; }
+/* The preset editor's item search (dice-presets/item-picker.ts): a search field over a scrolling list of matches. */
+.modal.preset-item-picker { width: min(460px, calc(var(--app-vw) - 32px)); }
+.preset-item-results { display: flex; flex-direction: column; gap: 2px; margin-top: 8px; height: min(320px, calc(var(--app-dvh) - 260px)); overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; padding: 4px; background: var(--bg); }
+.preset-item-result[type="button"] { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; text-align: left; border: 1px solid transparent; background: transparent; padding: 6px 9px; border-radius: 6px; }
+.preset-item-result[type="button"]:hover { background: var(--control-bg); }
+.preset-item-result.selected[type="button"] { background: var(--accent-soft); border-color: var(--accent-border); }
+.preset-item-result small { color: var(--muted); flex: none; }
+.preset-face-edit input.item[readonly] { cursor: pointer; background: var(--preset-item-bg); }

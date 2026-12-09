@@ -64,10 +64,10 @@ Data locations:
 ## Build performance
 
 - **Browser build:** Maven runs `web/scripts/build-if-stale.mjs`, which runs `npm run build` only when a content hash of
-  `web/src`, `web/public`, the web config files, `package-lock.json` and the automation schema differs from the last
-  successful build (stored in `web/node_modules/.cache/dmmt-web-build.sha256`). Unchanged sources cost well under a
-  second instead of about 30 s. Delete `web/dist` to force a rebuild; `-Dskip.web` skips the step entirely. Before that, it
-  runs `npm install` when `package.json` or `package-lock.json` changed since the last install (stored in
+  `web/src`, `web/public`, the web config files, `package-lock.json`, the automation schema and shared text-key list differs
+  from the last successful build (stored in `web/node_modules/.cache/dmmt-web-build.sha256`). Unchanged sources cost well
+  under a second instead of about 30 s. Delete `web/dist` to force a rebuild; `-Dskip.web` skips the step entirely.
+  Before that, it runs `npm install` when `package.json` or `package-lock.json` changed since the last install (stored in
   `web/node_modules/.cache/dmmt-web-deps.sha256`), so a branch that adds a library builds without a manual install.
 - **Test JVMs:** `mvn test` spreads test classes over 4 JVMs (`test.forks` in `pom.xml`; `-Dtest.forks=1` for one).
   Each JVM runs one test at a time, so tests must not share files, ports or system properties across JVMs: use

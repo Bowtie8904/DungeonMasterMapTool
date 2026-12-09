@@ -88,6 +88,7 @@ public final class AppSettings {
                 "fearDown|Fear counter minus", "fearUp|Fear counter plus", "endScene|End scene (shown while hosting)",
                 "newSession|New session (shown while hosting)",
                 "shortRest|Short rest Fear roll (shown while hosting)", "longRest|Long rest Fear roll (shown while hosting)", "chat|Chat tab (shown while hosting)",
+                "presets|Dice presets tab (shown while hosting)",
                 "countdowns|Countdown overlay (shown while hosting)", "countdowns.add|Create countdown",
                 "pullPlayers|Pull online players to DM map", "returnToPlayers|Return to online players' map",
                 "measure|Measure tab (shown while hosting)", "measure.distance|Measure distance",

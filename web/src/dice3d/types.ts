@@ -41,8 +41,8 @@ export interface ThrowDie {
   design: DieDesign;
   /** Players see `?` instead of numbers (DM secret rolls, whispers they are not part of). */
   hidden?: true;
-  /** A d2 flipped with `/coin <word> <word>`: its caps print these words (for 1 and 2) instead of the numbers. */
-  faces?: [string, string];
+  /** A dice preset's die: one text per side (for 1, 2, ...) printed instead of the numbers. */
+  faces?: string[];
   start: DieStart;
 }
 
@@ -68,8 +68,8 @@ export interface FrameDie {
   sides: TraySides;
   design: DieDesign;
   hidden: boolean;
-  /** A coin's words instead of 1 and 2 (`ThrowDie.faces`). */
-  faces?: [string, string];
+  /** A dice preset's side texts instead of the numbers (`ThrowDie.faces`). */
+  faces?: string[];
   position: [number, number, number];
   rotation: [number, number, number, number];
   /** 1 while rolling and resting, falling to 0 while fading out. */

@@ -78,39 +78,12 @@ final class DiceService extends SessionService {
         return dmRoll(expression, toPlayerId, secret, damage, null);
     }
 
-    /** The expression of a coin flip with words ({@code /coin left right}): one d2, 1 is the first word and 2 the second. */
-    static final String COIN_EXPRESSION = "1d2";
-    /** The longest word a coin flip prints on a side. */
-    static final int MAX_COIN_WORD = 24;
-
     /**
-     * The two words of a coin flip ({@code coin} of a {@code roll} or {@code dmRoll} message), or null without one. They must
-     * be two single words of 1 to {@link #MAX_COIN_WORD} characters, and the expression {@link #COIN_EXPRESSION}.
-     *
-     * @throws IllegalArgumentException "Invalid coin flip." otherwise
+     * {@link #dmRoll(String, String, boolean, AdversaryDamageRoll)}; {@code preset}: a dice preset roll (null: an ordinary
+     * roll), whose dice print the preset's side texts and whose card is posted as {@code preset} (in {@code secretReal} for a
+     * secret roll, so players never see it).
      */
-    static List<String> coinFaces(JsonNode msg) {
-        JsonNode coin = msg.get("coin");
-        if (coin == null || coin.isNull()) return null;
-        if (!coin.isArray() || coin.size() != 2 || !COIN_EXPRESSION.equals(msg.path("expression").asText("").strip()))
-            throw new IllegalArgumentException("Invalid coin flip.");
-        List<String> words = new ArrayList<>();
-        for (JsonNode word : coin) {
-            String text = word.isTextual() ? word.asText() : "";
-            if (text.isEmpty() || text.length() > MAX_COIN_WORD || !text.codePoints().allMatch(c -> !Character.isWhitespace(c)
-                    && !Character.isISOControl(c) && Character.getType(c) != Character.FORMAT))
-                throw new IllegalArgumentException("Invalid coin flip.");
-            words.add(text);
-        }
-        return List.copyOf(words);
-    }
-
-    /**
-     * {@link #dmRoll(String, String, boolean, AdversaryDamageRoll)}; {@code coin}: the two words of a coin flip
-     * ({@link #coinFaces}), printed on the thrown coin and posted as {@code coin} (null: an ordinary roll).
-     */
-    String dmRoll(String expression, String toPlayerId, boolean secret, AdversaryDamageRoll damage, List<String> coin) {
-        if (coin != null && !COIN_EXPRESSION.equals(expression)) return "Invalid coin flip.";
+    String dmRoll(String expression, String toPlayerId, boolean secret, AdversaryDamageRoll damage, DicePresets.Resolved preset) {
         DiceRoller.Result result;
         try {
             result = DiceRoller.roll(expression, config.maxDice(), diceRandom);
@@ -122,35 +95,36 @@ final class DiceService extends SessionService {
             return "Whisper recipient is offline. Choose another recipient.";
         }
         PhysicalDice.Plan dmPlan = diceThrows().dmPlan(expression);
-        PhysicalDice.Plan plan = dmPlan == null ? null : dmPlan.withCoinFaces(coin);
+        PhysicalDice.Plan plan = dmPlan == null ? null : dmPlan.withFaces(preset == null ? null : preset.dieFaces());
         if (plan != null) {
             // Thrown on the tray: posted once a browser reported the faces (the host rolls them after the timeout).
             String throwId = DiceThrowService.newThrowId();
             diceThrows().startDmThrow(throwId, plan, to, secret,
-                    faces -> postDmRoll(thrownDmDice(expression, plan, faces), to, secret, throwId, damage, coin));
+                    faces -> postDmRoll(thrownDmDice(expression, plan, faces), to, secret, throwId, damage, preset));
             return null;
         }
-        postDmRoll(result, to, secret, null, damage, coin);
+        postDmRoll(result, to, secret, null, damage, preset);
         return null;
     }
 
     /** Posts a DM roll; {@code throwId} names the physical throw it came from (null: rolled instantly). */
     private void postDmRoll(DiceRoller.Result result, String to, boolean secret, String throwId, AdversaryDamageRoll damage,
-                            List<String> coin) {
+                            DicePresets.Resolved preset) {
         long id;
         synchronized (lock) {
             id = ++chat().chatId;
         }
         long ts = System.currentTimeMillis();
+        ObjectNode card = preset == null ? null : preset.card(result.rolls());
         ServerMessage.Roll roll = secret
                 ? new ServerMessage.Roll(id, ts, "dm", "DM", null, to, chat().recipientName(to), true,
                         maskExpression(result.expression()), Collections.nCopies(result.rolls().size(), 0), 0,
-                        new ServerMessage.Roll.SecretReal(result.expression(), result.rolls(), result.total()))
+                        new ServerMessage.Roll.SecretReal(result.expression(), result.rolls(), result.total(), card))
                 : new ServerMessage.Roll(id, ts, "dm", "DM", null, to, chat().recipientName(to), null,
                         result.expression(), result.rolls(), result.total(), null);
         ObjectNode out = messageTree(roll);
         if (throwId != null) out.put("throwId", throwId);
-        if (coin != null) coin.forEach(out.putArray("coin")::add);
+        if (card != null && !secret) out.set("preset", card);
         // A secret roll stays a plain masked roll (its title and statblock text would tell players what it was); it carries
         // only what the players' "Take damage" button needs, which the card never shows.
         if (damage != null) {
@@ -248,7 +222,7 @@ final class DiceService extends SessionService {
         ObjectNode update = messageTree(new ServerMessage.RollUpdate(roll.path("id").asLong(), roll.path("ts").asLong(),
                 roll.get("outcome"), roll.withArray("featureUses"), roll.get("rewardClaimed"), roll.get("deathResult"),
                 roll.has("deathMove") ? roll.get("featureRoll") : null, roll.path("total"), roll.path("expression"),
-                roll.path("rolls"), roll.get("breakdown"), roll.get("helpAlly")));
+                roll.path("rolls"), roll.get("breakdown"), roll.get("helpAlly"), roll.get("preset")));
         String toId = roll.path("toId").asText("");
         String fromId = roll.path("fromId").asText("");
         if (toId.isEmpty()) {
@@ -273,7 +247,27 @@ final class DiceService extends SessionService {
         return id + ":" + ts;
     }
 
-    void onRoll(OnlineClient client, JsonNode msg) {
+    void onRoll(OnlineClient client, JsonNode received) {
+        synchronized (lock) {
+            JsonNode message = received;
+            DicePresets.Resolved preset = null;
+            if (received.has("preset")) {
+                // A dice preset: rolled as its own plain message (its dice expression, recipient and whisper flag only).
+                try {
+                    preset = dicePresets().resolveRoll(received);
+                } catch (IllegalArgumentException e) {
+                    channels().sendTo(client.ctx, channels().error(e.getMessage()));
+                    return;
+                }
+                message = presetMessage(received, preset);
+            } else if (received.has(PRESET_ROLL)) {
+                message = ((ObjectNode) received.deepCopy()).without(PRESET_ROLL);
+            }
+            roll(client, message, preset);
+        }
+    }
+
+    private void roll(OnlineClient client, JsonNode msg, DicePresets.Resolved preset) {
         synchronized (lock) {
             String invisibilityRef = invisibilityRollRef(client, msg);
             if (invisibilityRef != null && invisibilityRolls.containsKey(invisibilityRef)) {
@@ -290,7 +284,6 @@ final class DiceService extends SessionService {
                 if (msg.has("advantagePool")) helpPool = HelpAllyRules.pool(msg);
                 rollSource = RollResolver.rollSource(msg);
                 verifyRollerSources(client, msg);
-                coinFaces(msg);
                 if (msg.has("consequence") && (!msg.path("consequence").isTextual() || msg.path("consequence").asText().isBlank()
                         || msg.path("consequence").asText().length() > 1000))
                     throw new IllegalArgumentException("Invalid roll consequence.");
@@ -301,8 +294,8 @@ final class DiceService extends SessionService {
                 return;
             }
             PhysicalDice.Plan playerPlan = diceThrows().playerPlan(client, msg);
-            // A coin flip's d2 is thrown printing the flip's two words.
-            PhysicalDice.Plan plan = playerPlan == null ? null : playerPlan.withCoinFaces(coinFaces(msg));
+            // A dice preset's dice are thrown printing its side texts.
+            PhysicalDice.Plan plan = playerPlan == null ? null : playerPlan.withFaces(preset == null ? null : preset.dieFaces());
             if (plan == null) {
                 // Dice that depend on earlier faces (Combo Dice, rerolls, exploding dice, bonus dice for ones): thrown in stages.
                 List<Integer> first = PhysicalDice.conditional(msg) && diceThrows().throwsFor(client) ? firstStage(msg) : null;
@@ -439,6 +432,32 @@ final class DiceService extends SessionService {
         return new RollResolver(config.maxDice(), diceRandom).resolve(msg);
     }
 
+    /** The field of a preset roll's message that carries its resolution (set by the host, never read from a player). */
+    static final String PRESET_ROLL = "presetRoll";
+
+    /**
+     * The message a player's preset roll is rolled as: its dice expression, recipient and whisper flag, and the resolved
+     * preset ({@link #PRESET_ROLL}: the preset as it is now and the arguments) for posting its card with the faces.
+     */
+    static ObjectNode presetMessage(JsonNode received, DicePresets.Resolved preset) {
+        ObjectNode msg = MAPPER.createObjectNode().put("type", "roll").put("expression", preset.expression());
+        for (String field : List.of("toId", "whisper")) if (received.has(field)) msg.set(field, received.get(field));
+        ObjectNode resolved = msg.putObject(PRESET_ROLL);
+        resolved.set("preset", preset.preset().toJson());
+        preset.args().forEach(resolved.putArray("args")::add);
+        return msg;
+    }
+
+    /** The resolution a preset roll's message carries ({@link #presetMessage}), or null when it no longer reads. */
+    static DicePresets.Resolved presetOf(JsonNode msg) {
+        try {
+            JsonNode resolved = msg.path(PRESET_ROLL);
+            return DicePresets.resolve(DicePresets.parse(resolved.get("preset"), null), DicePresets.typedArguments(resolved.get("args")));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
     /** Posts a resolved player roll; {@code throwId} names the physical throw it came from (null: rolled instantly). */
     private void postRoll(OnlineClient client, JsonNode msg, String to, ObjectNode rollSource, ObjectNode helpPool,
                           RollResolver.ResolvedDice resolved, String throwId, Random reloadDice) {
@@ -453,8 +472,10 @@ final class DiceService extends SessionService {
                     ChatService.recipientId(to), chat().recipientName(to), null, result.expression(), result.rolls(),
                     result.total(), null));
             if (throwId != null) out.put("throwId", throwId);
-            List<String> coin = coinFaces(msg);
-            if (coin != null) coin.forEach(out.putArray("coin")::add);
+            if (msg.has(PRESET_ROLL)) {
+                DicePresets.Resolved preset = presetOf(msg);
+                if (preset != null) out.set("preset", preset.card(result.rolls()));
+            }
             if (rollSource != null) out.set("rollSource", rollSource);
             if (resolved.breakdown() != null) putBreakdown(out, msg, resolved);
             if (helpPool != null) {

@@ -1,3 +1,4 @@
+import { DicePresetStore } from '../dice-presets/store';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { FakeElement, installFakeDom, openDialog, settle } from '../test-support/fake-dom';
 import { sharedText } from '../daggerheart/text-catalog';
@@ -33,6 +34,7 @@ function dropHost(handle: SheetHandle): PlayerChatHost {
     conn: { isOpen: true, sessionId: 's', chatActionReports: false, send: () => true },
     sheets: { handles: new Map([['hero', handle]]), ensureSheet: async () => handle },
     actors: { mine: [{ id: 'hero', name: 'Hero' } as never], active: () => undefined, enabled: () => [] },
+    presets: new DicePresetStore(),
     toast: vi.fn(), chatVisible: () => true, showChat: () => {}, setUnread: () => {},
   };
 }
@@ -83,6 +85,7 @@ it('moves units of an own offer into the party, saving the source sheet before a
     conn: { isOpen: true, sessionId: 's', chatActionReports: false, send: () => true },
     sheets: { handles: new Map([['hero', handle]]), ensureSheet: async () => handle },
     actors: { mine: [{ id: 'hero', name: 'Hero' } as never], active: () => undefined, enabled: () => [] },
+    presets: new DicePresetStore(),
     toast, chatVisible: () => true, showChat: () => {}, setUnread: () => {},
   };
   const chat = new PlayerChat(host);

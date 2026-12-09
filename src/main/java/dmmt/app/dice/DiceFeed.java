@@ -37,7 +37,7 @@ public final class DiceFeed {
 
     /**
      * How one die of a throw looks: size, role, design (with its number font, null for the default), whether its
-     * number is hidden from some player and, on a {@code /coin} flip's d2, the two words it prints instead of 1 and 2
+     * number is hidden from some player and, on a dice preset's die, the texts it prints on its sides instead of the numbers
      * ({@code faces}, null otherwise).
      */
     public record ThrowDie(int sides, String role, String body, String ink, String finish, String edge, String font, boolean hidden,
@@ -108,11 +108,19 @@ public final class DiceFeed {
         lastThrowTick = Long.MIN_VALUE;
     }
 
-    /** A coin's two words ({@code faces} of a thrown d2), or null when it has none or they are malformed. */
-    static List<String> coinFaces(JsonNode faces) {
-        if (!faces.isArray() || faces.size() != 2 || !faces.get(0).isTextual() || !faces.get(1).isTextual()) return null;
-        String first = faces.get(0).asText(), second = faces.get(1).asText();
-        return first.isEmpty() || second.isEmpty() || first.length() > 24 || second.length() > 24 ? null : List.of(first, second);
+    /**
+     * A dice preset die's side texts ({@code faces} of a thrown die: one non-empty text of up to 64 characters per side), or
+     * null when it has none or they are malformed.
+     */
+    static List<String> sideTexts(JsonNode faces, int sides) {
+        if (!faces.isArray() || faces.size() != sides) return null;
+        List<String> out = new ArrayList<>();
+        for (JsonNode face : faces) {
+            String text = face.isTextual() ? face.asText() : "";
+            if (text.isEmpty() || text.length() > 64) return null;
+            out.add(text);
+        }
+        return List.copyOf(out);
     }
 
     private void acceptThrow(JsonNode message) {
@@ -127,7 +135,7 @@ public final class DiceFeed {
             list.add(new ThrowDie(die.path("sides").asInt(), die.path("role").asText("other"),
                     colour(design.path("body").asText(""), "#cccccc"), colour(design.path("ink").asText(""), "#111111"),
                     design.path("finish").asText("matte"), edge == null ? null : colour(edge, null), font,
-                    die.path("hidden").asBoolean(false), coinFaces(die.path("faces"))));
+                    die.path("hidden").asBoolean(false), sideTexts(die.path("faces"), die.path("sides").asInt())));
         }
         long start = message.path("startTick").asLong(0);
         throwsById.remove(id);

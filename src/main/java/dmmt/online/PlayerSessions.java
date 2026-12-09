@@ -250,6 +250,12 @@ final class PlayerSessions extends SessionService {
         return "http://127.0.0.1:" + server().port() + "/?dm-party=1#" + token;
     }
 
+    String dmPresetsUrl() {
+        String token = dmChatToken;
+        if (!server().isRunning() || token == null) throw new IllegalStateException("Start hosting a campaign before opening the dice presets.");
+        return "http://127.0.0.1:" + server().port() + "/?dm-presets=1#" + token;
+    }
+
     /** Whether a connection from {@code address} presenting {@code token} is the hosting DM's chat page. */
     boolean dmChatAuthorized(String address, String token) {
         String expected = dmChatToken;

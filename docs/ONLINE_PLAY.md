@@ -22,7 +22,7 @@ Players open the session address, pick their player and enter its password:
 
 ![Player login](images/player-login.png)
 
-The map fills the page, with drawing, measuring and ping tools on the left and the sidebar (chat, my actors, notes, compendium, files and settings) on the right:
+The map fills the page, with drawing, measuring and ping tools on the left and the sidebar (chat, my actors, notes, compendium, files, dice presets and settings) on the right:
 
 ![Player browser view](images/player-browser-view.png)
 
@@ -129,12 +129,12 @@ the dice of different players knock into each other.
   (`web/src/dice3d/physical-roll.ts`, `rollFaces`); host code uses `DiceThrowService.throwDice`, and HTTP actions hold their
   answer until the dice stopped (`throwForRequest`). Code that runs more than once for one action (previews, re-staging,
   retries) reuses the faces of its first run instead of throwing again.
-- **Coins:** a d2 is a coin with 1 and 2 on its sides; `/coin` in the player or DM chat rolls one. `/coin <word> <word>`
-  (for example `/coin left right`) prints the two words on the coin instead, the first for 1 and the second for 2: single
-  words of up to 24 characters, drawn smaller when they would not fit (roll message `coin: [word, word]`, also `faces` on
-  the coin's die in `diceThrow`). Its card shows the word that came up. Coins
-  are flicked rather than thrown: they start flat, fly slower and higher and flip end over end (`DiceTable.spawn`). A coin
+- **Coins:** a d2 is a coin with 1 and 2 on its sides (`/coin` is a [dice preset](#dice-presets) printing its two
+  arguments). Coins are flicked rather than thrown: they start flat, fly slower and higher and flip end over end (`DiceTable.spawn`). A coin
   that ends on its edge counts as cocked and gets a nudge; its rim is never read.
+- **Side texts:** a die of a [dice preset](#dice-presets) prints its side texts instead of the numbers (`faces` on the
+  die in `diceThrow`, one per side), drawn smaller when they would not fit (`WORD_WIDTH` in `look.ts` and
+  `DiceProjection`). Hidden dice never carry them.
 - **Secret and whispered rolls:** players see the DM's secret dice tumble with `?` faces; dice of a whisper show `?` to
   everyone outside it.
 - **Hope and Fear light:** once a duality roll's dice stop, a soft halo glows under the deciding die: gold under the Hope die
@@ -182,6 +182,50 @@ the dice of different players knock into each other.
 - **Code:** host `DiceThrowService`, `PhysicalDice` and `dmmt.online.dice` (`ThrowBook`, `DiceTable`); browser
   `web/src/dice3d/` (`sim*.ts` physics, `view/` three.js drawing and the design editor, `tray.ts` wiring, `frame-stream.ts`
   the stream to the DM app, `geometry.ts` dice shapes and numbering, `constants.ts` shared with `DiceTable`).
+
+## Dice presets
+
+Dice presets are chat commands the DM and the players define, such as `/forage`: a set of dice, optionally with texts or
+items on their sides, and an optional report sentence. Players open the **Dice presets** section with the dice button on
+the right sidebar (below Files); the DM has a dice button below the Chat tab on the DM controls rail while hosting
+(`online.presets`), which opens the same page (`/?dm-presets=1#<DM chat token>`) in a map window like the compendium. The
+editor is a dialog laid out like Settings: title and close button on top, Cancel and Save in a footer that stays in view.
+
+- **Who may change what:** everyone sees every preset and creates new ones. A player edits and deletes their own; the DM
+  edits and deletes all of them (a player's preset stays theirs). Others' presets can be duplicated as one's own.
+- **A preset:** a command (letters, digits, `-` and `_`, up to 24, not a built-in command: `r`, `roll`, `sr`, `secret`,
+  `em`, `gold`, `group`, `reaction`, nor another preset's), a name (the card's title), up to 9 numbered arguments with
+  defaults, up to 12 die rows and an optional report text. A die row is a group of identical dice: a name, a count (1 to 12,
+  or an argument such as `{2}`), a size (d2, d4, d6, d8, d10, d12, d20) and either numbers or one text per side. A side text
+  may use the arguments (`{1} herbs`); a blank side prints its number. A side can instead be an **item**: the name of a
+  weapon, armor, item or consumable of the compendium (the editor suggests them, and the host checks and spells them as the
+  compendium does). At most 12 dice in total.
+- **Typing one:** `/forage` rolls with the defaults; `/forage "dark swamp" 2` passes arguments (separated by spaces, a phrase
+  in quotes). The composer suggests commands while a `/` and part of a command are typed. The list is pushed to every page
+  (`dicePresets`), so the browser recognizes a preset without asking the host; it sends `{type: "roll", preset, args}`
+  (the DM chat: `dmRoll` with `preset` and `args`, where the secret-roll toggle applies), and the host resolves it
+  (`DicePresets.resolve`) and throws its dice like any roll. The section's **Roll** rolls with the defaults.
+- **The card:** a special message (like the party inventory cards): a "Dice preset" banner with the command, the preset's
+  name, how it was typed and its dice. A preset of numbers alone without a report text is shown as an ordinary roll (dice,
+  total and breakdown) titled with its name, under the same banner. With a report text the card shows only that
+  sentence: arguments as `{1}`, die rows by name (`{find}`, any case); a row of numbers gives its total, a row of texts the
+  side that came up ("A", "A and B", "A, B and C" for several dice). Without one it lists each row: its texts, or the total
+  of its numbers with the single dice. Dice in one row add up; separate rows never do. Roll message: `preset`
+  (`PresetCard` in `web/src/dice-presets/model.ts`); a DM secret roll keeps it in `secretReal`.
+- **Items:** an item a die came up with is a link on the card (in the sentence or the row). Any player who sees the roll
+  clicks it once to claim it into one of their characters (`POST /api/dice-presets/claim`), as the DM's compendium "add"
+  would; the card then shows who claimed it (`claimedBy`, sent as `rollUpdate`).
+- **The file:** `dice-presets.json` in the campaign's folder (`dmmap-campaigns/<id>/`), one per campaign; a new
+  campaign's file starts with `/coin` (owned by the DM; its name, row, arguments and report "The coin landed on '{coin}'."
+  come from the `dicePresets.coin.*` texts when the file is written). It is read once and kept in memory, so typing a preset never reads
+  the disk. Hand edits are picked up within a few seconds and reach everyone; a file with an error keeps the last good
+  presets active and blocks saves until it is fixed (the DM's page names the problem). Format: `{"presets": [{command,
+  name, owner, arguments: [{name, default}], dice: [{name, count, sides, faces?: ["text" | {"item": "name"}]}], report?}]}`
+  (`owner`: a player id or `dm`).
+- **Host API:** `GET /api/dice-presets` (the list), `POST /api/dice-presets` (`{preset, previous?}`: create, or replace the
+  preset with the command `previous`), `DELETE /api/dice-presets/{command}`, `GET /api/dice-presets/items` (the names an
+  item side may use), `POST /api/dice-presets/claim` (`{id, ts, item, actorId}`). Players use their cookie, the DM page the
+  DM chat token. Texts: `dicePresets.*` in `texts.json`.
 
 ## Character automation and older data
 

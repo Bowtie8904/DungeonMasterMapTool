@@ -206,7 +206,8 @@ helpers, and registers its own routes in `registerRoutes`.
 - game actions: `FeatureService` (feature actions, Bone and Valor damage), `FeatureSteps` (costs, limits and steps),
   `FeatureClaims`, `RestService`, `DeathMoveService`, `CardSharingService`, `PartyInventoryService` (the shared party
   inventory, stored as a sheet-shaped document under the reserved id `party-inventory` and committed with
-  `SheetCommits.commitWithParty`), `SceneService` (scene end, new session, DM
+  `SheetCommits.commitWithParty`), `DicePresetService` (the campaign's dice presets file, their HTTP endpoints and item
+  claims; `DicePresets` is the model: checks, resolving a typed preset, its card), `SceneService` (scene end, new session, DM
   effects) and `AutomationBatchEndpoint` (applies one browser-built automation batch per transaction, checked by
   `AutomationBatch` and the `Batch*Ops` operation handlers);
 - files and catalogs: `CatalogEndpoints`, `HandoutAssetEndpoints`.
@@ -278,6 +279,9 @@ chat and compendium pages, or a tool pop-out.
   - party inventory: `daggerheart/party/` (`api`, `model` with the debounced revisioned save, `view`, `transfers` for take,
     put and drops, `window`); the DM's page is `dm-party.ts`. Its rows reuse the sheet's `sheet/inventory-rows.ts`
     (`InventoryCtx`, which `SheetCtx` satisfies) and `sharing.ts` `entryTools`;
+  - dice presets: `dice-presets/` (`model` with the editor's checks and typing a preset, `store`, `panel` (the sidebar
+    section and the DM's page `dm-presets.ts`), `editor`, `card` (the roll card), `suggestions` (the composer's command
+    list));
   - `player-shortcuts` (keyboard shortcuts).
 - `web/src/map`: the player's map canvas. `map-view.ts` (`MapView`) owns the state and the settings, schedules frames and
   draws the layers in order; it is the only module the App uses. `input.ts` (`MapInput`) handles pointer and keyboard input

@@ -1,10 +1,10 @@
 import { el } from '../core/dom';
 import { closeButton, iconButton } from '../icons';
 
-export type SidebarSection = 'chat' | 'actors' | 'notes' | 'files';
+export type SidebarSection = 'chat' | 'actors' | 'notes' | 'files' | 'presets';
 
 const RAIL = [['chat', 'Chat'], ['actors', 'My actors'], ['notes', 'Notes'], ['compendium', 'Compendium'], ['files', 'Files'],
-  ['settings', 'Settings']] as const;
+  ['presets', 'Dice presets'], ['settings', 'Settings']] as const;
 
 /** What the sidebar needs from the App shell. */
 export interface SidebarHost {

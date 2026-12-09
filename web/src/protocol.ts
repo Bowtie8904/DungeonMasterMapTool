@@ -359,12 +359,12 @@ export interface RollMessage {
   breakdown?: RollDetail[];
   rollSource?: RollSource;
   secret?: boolean;
-  /** A coin flip with words (`/coin left right`): one d2 whose 1 is the first word and 2 the second; the card shows the word. */
-  coin?: [string, string];
+  /** A dice preset roll's card (host `DicePresets.Resolved#card`): report or row results, and items to claim. */
+  preset?: import('./dice-presets/model').PresetCard;
   /** The physical throw this roll came from (`diceThrow`); its dice are on the tray, so no animation is needed here. */
   throwId?: string;
   /** DM chat page only: the real values of a DM secret roll (players get `?`, zeroed dice and a masked expression). */
-  secretReal?: { expression: string; rolls: number[]; total: number };
+  secretReal?: { expression: string; rolls: number[]; total: number; preset?: import('./dice-presets/model').PresetCard };
   dmActions?: DmPlayerActions[];
   /** Hints echoed from the roller's sheet; only the roller's client acts on them. */
   ref?: string;
@@ -601,6 +601,8 @@ export type ServerMessage =
   | { type: 'cardStock'; actorId: string }
   /** The campaign's party inventory changed; `revision` is its new revision (`GET /api/party-inventory`). */
   | { type: 'partyInventory'; revision: number }
+  /** The campaign's dice presets: on joining and after every change (docs/ONLINE_PLAY.md, "Dice presets"). */
+  | ({ type: 'dicePresets' } & import('./dice-presets/model').DicePresetList)
   | LinkedActorsMessage
   | { type: 'roster'; dmColor?: string; players: Array<{ playerId: string; playerName: string; color?: string; chatIdentity?: string; pronouns?: string; connections: number; pingMs: number }> }
   | { type: 'measurements'; mapKey: string; items: Measurement[] }
@@ -629,7 +631,7 @@ export type ServerMessage =
   | { type: 'diceStream'; on: boolean }
   /** The faces of the dice this page asked for (`throwRequest`, see `dice3d/physical-roll.ts`). */
   | { type: 'throwResult'; requestId: string; values: number[] }
-  | ({ type: 'rollUpdate'; id: number; ts: number } & Partial<Pick<RollMessage, 'outcome' | 'featureUses' | 'rewardClaimed' | 'deathResult' | 'featureRoll' | 'total' | 'expression' | 'rolls' | 'breakdown' | 'helpAlly'>>)
+  | ({ type: 'rollUpdate'; id: number; ts: number } & Partial<Pick<RollMessage, 'outcome' | 'featureUses' | 'rewardClaimed' | 'deathResult' | 'featureRoll' | 'total' | 'expression' | 'rolls' | 'breakdown' | 'helpAlly' | 'preset'>>)
   | AudioMessage
   | { type: 'kicked'; reason?: string }
   | { type: 'error'; message: string };

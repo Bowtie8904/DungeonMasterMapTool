@@ -387,6 +387,7 @@ final class ChatService extends SessionService {
                 channels().sessionId, config.sessionName(), c.getId(), c.getName(), c.getDmColor(), DM_CHAT_HISTORY)));
         channels().sendTo(ctx, messageJson(new ServerMessage.Roster(c.getDmColor(), players().roster())));
         channels().sendTo(ctx, dmChatHistoryJson());
+        dicePresets().sendTo(ctx);
     }
 
     /** The DM's history (as {@link #dmHistory}: {@code dmActions}, {@code secretReal}) with each portrait registered under /a/. */
@@ -442,16 +443,12 @@ final class ChatService extends SessionService {
             }
             case "dmEmote" -> dmEmote(dmChatText(msg, "text"), dmChatRecipient(msg));
             case "dmRoll" -> {
-                String expression = dmChatText(msg, "expression").strip();
-                if (expression.isEmpty()) yield TextCatalog.sharedText("dmChat.command.diceRequired");
                 if (msg.has("secret") && !msg.get("secret").isBoolean()) yield "Invalid secret roll flag.";
-                List<String> coin;
-                try {
-                    coin = DiceService.coinFaces(msg);
-                } catch (IllegalArgumentException e) {
-                    yield e.getMessage();
-                }
-                yield dice().dmRoll(expression, dmChatRecipient(msg), msg.path("secret").asBoolean(false), null, coin);
+                // A dice preset ({@code preset} and {@code args}) rolls the preset's dice; the secret toggle applies.
+                DicePresets.Resolved preset = msg.has("preset") ? dicePresets().resolveRoll(msg) : null;
+                String expression = preset != null ? preset.expression() : dmChatText(msg, "expression").strip();
+                if (expression.isEmpty()) yield TextCatalog.sharedText("dmChat.command.diceRequired");
+                yield dice().dmRoll(expression, dmChatRecipient(msg), msg.path("secret").asBoolean(false), null, preset);
             }
             case "dmReaction" -> {
                 if ("end".equals(msg.path("action").asText(""))) {

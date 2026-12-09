@@ -81,6 +81,8 @@ final class ControlsPanel {
     final Map<EditorTool, ToggleButton> toolButtons = new EnumMap<>(EditorTool.class);
     final Map<String, ControlSection> dmSections = new LinkedHashMap<>();
     ToggleButton compendiumButton;
+    /** Opens and closes the dice presets window (shown while hosting). */
+    ToggleButton presetsButton;
     ToggleButton customEffectsButton;
     ControlSection filesSection;
     final OverlayControls overlayControls;
@@ -149,8 +151,20 @@ final class ControlsPanel {
         app.chatSection.railButton().setGraphic(chatGraphic);
     }
 
-    /** Rail buttons without a section: the compendium window and the custom effects dialog. */
+    /** Rail buttons without a section: the compendium and dice presets windows and the custom effects dialog. */
     private void createRailToggles() {
+        presetsButton = Icons.toggle(MaterialDesignD.DICE_5_OUTLINE, "Dice presets: custom roll commands for you and the players");
+        presetsButton.getStyleClass().add("rail-toggle");
+        presetsButton.setOnAction(event -> {
+            if (!presetsButton.isSelected()) {
+                app.onlinePlay.closeDicePresets();
+            } else if (app.onlineController != null && app.onlineController.running()) {
+                app.onlinePlay.openDicePresets(() -> presetsButton.setSelected(false));
+            } else {
+                presetsButton.setSelected(false);
+                app.status("Start hosting a campaign before opening the dice presets.");
+            }
+        });
         compendiumButton = Icons.toggle(MaterialDesignB.BOOK_OPEN_VARIANT, "Compendium");
         compendiumButton.getStyleClass().add("rail-toggle");
         compendiumButton.setOnAction(event -> {
@@ -230,6 +244,7 @@ final class ControlsPanel {
             dmSections.put(section.id(), section);
             section.railButton().setToggleGroup(railGroup);
             rail.getChildren().add(section.railButton());
+            if (section.id().equals("chat")) rail.getChildren().add(presetsButton);
             if (section.id().equals("measure")) rail.getChildren().add(compendiumButton);
             if (section.id().equals("files")) rail.getChildren().add(customEffectsButton);
         }
@@ -471,6 +486,14 @@ final class ControlsPanel {
                 sheet.syncSession(hosting ? app.onlineController.server() : null);
             if (app.onlinePlay.partyInventory != null)
                 app.onlinePlay.partyInventory.syncSession(hosting ? app.onlineController.server() : null);
+        }
+        if (presetsButton != null) {
+            boolean hosting = app.onlineController != null && app.onlineController.running() && app.onlineController.campaign() != null;
+            boolean visible = hosting && !app.preferences.hiddenControls().contains("online.presets");
+            presetsButton.setVisible(visible);
+            presetsButton.setManaged(visible);
+            if (!visible) presetsButton.setSelected(false);
+            app.onlinePlay.syncDicePresets(visible ? app.onlineController.server() : null);
         }
         if (customEffectsButton != null) {
             boolean visible = app.onlineController != null && app.onlineController.running() && app.onlineController.campaign() != null

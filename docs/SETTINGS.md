@@ -431,6 +431,7 @@ Controls outside the DM controls tabs:
 | `online.party` | The Online Play party dock above the library tabs (shown while a campaign is selected). Its actor list can also be collapsed without hiding the **On this map** adversary list. |
 | `online.party.showDisabled` | Only the party list's eye toggle; disabled actors stay excluded by default. |
 | `online.chat` | The DM **Chat** tab at the top of the DM controls rail (shown only while a campaign is hosted). |
+| `online.presets` | The DM **Dice presets** button below the Chat tab on the DM controls rail, which opens the dice presets window (shown only while a campaign is hosted). |
 | `online.measure` | The hosting-only **Measure** icon below Chat. |
 | `online.compendium` | The hosting-only compendium (book) icon below Measure, together with Compendium **Customize copy**. |
 | `online.files` | The hosting-only **Handouts** icon below the compendium (the image share browser). |

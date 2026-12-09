@@ -40,8 +40,12 @@ class PhysicalDiceTest {
             assertNull(PhysicalDice.dmPlan(expression, MAX_DICE), expression);
         assertNull(PhysicalDice.playerPlan(roll("6d6+7d6"), MAX_DICE));
         assertNull(PhysicalDice.playerPlan(roll("1d100"), MAX_DICE));
-        // A coin flip's plan carries its words.
-        assertEquals(List.of("yes", "no"), PhysicalDice.dmPlan("1d2", MAX_DICE).withCoinFaces(List.of("yes", "no")).coinFaces());
+        // A dice preset's plan carries each die's side texts; a list per die that does not match the dice is ignored.
+        PhysicalDice.Plan labelled = PhysicalDice.dmPlan("1d2+1d4", MAX_DICE).withFaces(java.util.Arrays.asList(List.of("yes", "no"), null));
+        assertEquals(List.of("yes", "no"), labelled.facesOf(0));
+        assertNull(labelled.facesOf(1));
+        assertNull(PhysicalDice.dmPlan("1d2", MAX_DICE).withFaces(List.of(List.of("a", "b", "c"))).facesOf(0));
+        assertNull(PhysicalDice.dmPlan("1d2", MAX_DICE).withFaces(List.of(List.of("a", "b"), List.of("c", "d"))).faces());
     }
 
     @Test

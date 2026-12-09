@@ -50,6 +50,7 @@ const inputs = [
   'package-lock.json',
   'tsconfig.json',
   'vite.config.ts',
+  '../src/main/resources/daggerheart/texts-keys.json',
   '../src/main/resources/daggerheart/automation-v2.schema.json',
 ];
 

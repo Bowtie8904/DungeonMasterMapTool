@@ -2,6 +2,7 @@ package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.online.text.TextCatalog;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
@@ -110,14 +111,14 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
     }
 
     @Test
-    void aCoinFlipIsThrownAsACoinAndAD2AsANumberedOne() throws Exception {
+    void aPresetIsThrownPrintingItsSideTextsAndAD2AsANumberedCoin() throws Exception {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);
         try {
             inbox.next("hello");
             ready(ws);
-            ObjectNode flip = roll("1d2");
-            flip.putArray("coin").add("left").add("right");
+            ObjectNode flip = MAPPER.createObjectNode().put("type", "roll").put("preset", "coin");
+            flip.putArray("args").add("left").add("right");
             send(ws, flip);
             JsonNode coin = inbox.next("diceThrow");
             assertEquals(2, coin.path("dice").get(0).path("sides").asInt());
@@ -126,17 +127,24 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
             assertTrue(coin.path("dice").get(0).path("start").path("v").get(1).asDouble() >= 15, "flicked high");
             send(ws, result(coin, 2));
             JsonNode flipped = inbox.next("roll");
-            assertEquals("[\"left\",\"right\"]", flipped.path("coin").toString());
+            assertEquals("[\"right\"]", flipped.path("preset").path("rows").get(0).path("labels").toString());
             assertEquals(2, flipped.path("total").asInt());
             send(ws, roll("1d2"));
             JsonNode d2 = inbox.next("diceThrow");
             assertFalse(d2.path("dice").get(0).has("faces"));
             send(ws, result(d2, 1));
-            assertFalse(inbox.next("roll").has("coin"));
-            ObjectNode wrong = roll("1d6");
-            wrong.putArray("coin").add("a").add("b");
-            send(ws, wrong);
-            assertEquals("Invalid coin flip.", inbox.next("error").path("message").asText());
+            assertFalse(inbox.next("roll").has("preset"));
+            // A preset card cannot be sent by the player: only the host's resolution makes one.
+            ObjectNode forged = roll("1d6");
+            forged.putObject(DiceService.PRESET_ROLL).set("preset", dmmt.online.DicePresets.coin().toJson());
+            send(ws, forged);
+            JsonNode plain = inbox.next("diceThrow");
+            send(ws, result(plain, 3));
+            assertFalse(inbox.next("roll").has("preset"));
+            ObjectNode unknown = MAPPER.createObjectNode().put("type", "roll").put("preset", "nope");
+            send(ws, unknown);
+            assertEquals(TextCatalog.sharedText("dicePresets.roll.unknown", java.util.Map.of("command", "nope")),
+                    inbox.next("error").path("message").asText());
         } finally { ws.abort(); }
     }
 

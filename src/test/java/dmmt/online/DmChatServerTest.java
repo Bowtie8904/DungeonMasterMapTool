@@ -21,6 +21,7 @@ import java.net.http.WebSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
@@ -93,7 +94,7 @@ class DmChatServerTest {
     private static final class Inbox extends WsInbox {
         /** The chat events of the stream: everything but pings, roster updates, command results and connection setup. */
         List<JsonNode> events() {
-            return all.stream().filter(m -> !List.of("ping", "roster", "dmResult", "dmChatHello", "dmHistory", "clockSync")
+            return all.stream().filter(m -> !List.of("ping", "roster", "dmResult", "dmChatHello", "dmHistory", "clockSync", "dicePresets")
                     .contains(m.path("type").asText())).toList();
         }
     }
@@ -491,21 +492,27 @@ class DmChatServerTest {
             assertFalse(masked.has("secretReal"));
             JsonNode real = dm.find("roll", m -> m.path("id").equals(masked.path("id")));
             assertEquals("1d20+4", real.path("secretReal").path("expression").asText());
-            // A coin flip with words: one d2, posted with its words; malformed words or another expression are refused.
-            ObjectNode flipCommand = cmd("dmRoll").put("expression", "1d2");
-            flipCommand.putArray("coin").add("left").add("right");
+            // A dice preset (the campaign's file starts with /coin): its card names the side that came up; a secret one
+            // keeps the card in secretReal; an unknown preset or too many arguments are refused.
+            ObjectNode flipCommand = cmd("dmRoll").put("preset", "coin");
+            flipCommand.putArray("args").add("left").add("dark side");
             assertTrue(command(dmWs, dm, flipCommand).path("ok").asBoolean());
             JsonNode flip = alice.next("roll");
-            assertEquals("[\"left\",\"right\"]", flip.path("coin").toString());
-            assertTrue(List.of(1, 2).contains(flip.path("total").asInt()));
-            for (String bad : List.of("[\"left\"]", "[\"left\",\"two words\"]", "[\"left\",\"\"]", "[\"" + "x".repeat(25) + "\",\"no\"]", "true")) {
-                ObjectNode badFlip = cmd("dmRoll").put("expression", "1d2");
-                badFlip.set("coin", MAPPER.readTree(bad));
-                assertEquals("Invalid coin flip.", command(dmWs, dm, badFlip).path("error").asText(), bad);
-            }
-            ObjectNode wrongDice = cmd("dmRoll").put("expression", "1d6");
-            wrongDice.putArray("coin").add("a").add("b");
-            assertEquals("Invalid coin flip.", command(dmWs, dm, wrongDice).path("error").asText());
+            assertEquals("1d2", flip.path("expression").asText());
+            assertEquals("coin", flip.path("preset").path("command").asText());
+            assertEquals(flip.path("total").asInt() == 1 ? "left" : "dark side", flip.path("preset").path("rows").get(0).path("labels").get(0).asText());
+            ObjectNode secretFlip = cmd("dmRoll").put("preset", "coin").put("secret", true);
+            assertTrue(command(dmWs, dm, secretFlip).path("ok").asBoolean());
+            JsonNode maskedFlip = alice.next("roll");
+            assertFalse(maskedFlip.has("preset"));
+            JsonNode realFlip = dm.find("roll", m -> m.path("id").equals(maskedFlip.path("id")));
+            assertEquals("coin", realFlip.path("secretReal").path("preset").path("command").asText());
+            assertEquals(TextCatalog.sharedText("dicePresets.roll.unknown", Map.of("command", "nope")),
+                    command(dmWs, dm, cmd("dmRoll").put("preset", "nope")).path("error").asText());
+            ObjectNode tooMany = cmd("dmRoll").put("preset", "coin");
+            tooMany.putArray("args").add("a").add("b").add("c");
+            assertEquals(TextCatalog.sharedText("dicePresets.roll.tooManyArguments", Map.of("command", "coin", "count", 2)),
+                    command(dmWs, dm, tooMany).path("error").asText());
             assertEquals(TextCatalog.sharedText("dmChat.command.diceRequired"), command(dmWs, dm, cmd("dmRoll").put("expression", " ")).path("error").asText());
             assertFalse(command(dmWs, dm, cmd("dmRoll").put("expression", "banana")).path("ok").asBoolean());
             assertFalse(command(dmWs, dm, cmd("dmRoll").put("expression", "1d6").put("secret", "yes")).path("ok").asBoolean());

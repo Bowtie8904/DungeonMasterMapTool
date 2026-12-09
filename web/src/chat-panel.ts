@@ -3,6 +3,7 @@ import { isKey, openRollBreakdown, type LogEntry } from './chat';
 import { STOCK_CARD_SELECTOR } from './shared-cards';
 import type { ChatMessage, RollMessage } from './protocol';
 import { toCssPx } from './ui-scale';
+import { attachCommandSuggestions, type CommandSuggestion } from './dice-presets/suggestions';
 
 /**
  * The chat log, composer, recipient picker, scroll ("Jump to latest", follow only at the bottom) and unread logic shared by the
@@ -88,6 +89,8 @@ export interface ChatPanelOptions {
   /** An inline status line under the composer (the DM page); players use toasts. */
   statusLine?: boolean;
   onUnreadChanged?(unread: boolean): void;
+  /** The commands the composer suggests while a `/command` is typed (built-ins and dice presets). */
+  commands?(): CommandSuggestion[];
 }
 
 export class ChatPanel implements ChatLogState {
@@ -140,14 +143,15 @@ export class ChatPanel implements ChatLogState {
     // Enter sends (Shift+Enter too: the input is one line). `isKey` also matches JavaFX's WebView, which leaves `key` empty.
     this.input.addEventListener('keydown', (e) => isKey(e as KeyboardEvent, 'Enter') && submit());
     const recipientLabel = el('label', { class: 'recipient' }, 'To', this.recipient);
+    const composer = el('div', { class: 'composer' },
+      options.recipientControls?.length
+        ? el('div', { class: 'recipient-row' }, recipientLabel, ...options.recipientControls)
+        : recipientLabel,
+      el('div', { class: 'row' }, this.input, this.sendButton),
+      ...(options.statusLine ? [this.status] : []));
+    if (options.commands) attachCommandSuggestions(this.input, composer, options.commands);
     this.element = el('div', { class: 'chat-section' },
-      el('div', { class: 'chat-history' }, this.logEl, this.latestButton),
-      el('div', { class: 'composer' },
-        options.recipientControls?.length
-          ? el('div', { class: 'recipient-row' }, recipientLabel, ...options.recipientControls)
-          : recipientLabel,
-        el('div', { class: 'row' }, this.input, this.sendButton),
-        ...(options.statusLine ? [this.status] : [])));
+      el('div', { class: 'chat-history' }, this.logEl, this.latestButton), composer);
   }
 
   dispose(): void { this.resize?.disconnect(); }

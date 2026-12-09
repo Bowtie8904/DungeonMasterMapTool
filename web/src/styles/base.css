@@ -28,6 +28,18 @@
   --primary-bg: #1f6f93;
   --primary-border: #2c8fba;
   --pressed-bg: #d3d9df;
+
+  /* Dice presets: side texts (labels) and items on preset cards, the list and the editor */
+  --preset-report-border: #c9a24e88;
+  --preset-report-stripe: #c9a24e;
+  --preset-banner-text: #e0c27a;
+  --preset-report-bg: #c9a24e1f;
+  --preset-label-bg: #2a2312;
+  --preset-label-border: #6b5a2e;
+  --preset-label-text: #f0d79a;
+  --preset-item-text: #8fd3a8;
+  --preset-item-bg: #8fd3a81a;
+  --preset-item-hover-bg: #8fd3a833;
   --pressed-text: #14181e;
   --danger-bg: #8e2a30;
   --danger-border: #c0434b;

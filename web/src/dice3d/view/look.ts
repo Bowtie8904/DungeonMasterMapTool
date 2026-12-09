@@ -206,12 +206,17 @@ export interface FaceLabel {
 
 /** How wide a coin's text may be, as a fraction of its cap's texture: inside the inner rim. */
 export const COIN_TEXT_WIDTH = 0.62;
+/**
+ * How wide a dice preset's side text may be, as a fraction of the face texture (a d4's three corner texts share its face);
+ * wider text is drawn smaller. Mirrors `WORD_WIDTH` in the DM app's DiceProjection.java.
+ */
+export const WORD_WIDTH: Readonly<Record<number, number>> = { 4: 0.3, 6: 0.8, 8: 0.55, 10: 0.5, 12: 0.6, 20: 0.5 };
 
 /**
  * The numbers of a face. Most dice print the face value upright in the centre; the d4 prints the value of each of the
  * face's corners next to that corner, its top pointing at the corner, so it reads upright while that corner points up.
- * Hidden dice print `?` instead. A coin's rim prints nothing; its caps print 1 and 2, or a `/coin` flip's two words
- * (`faces`), each shrunk to fit inside the inner rim (`maxWidth`).
+ * Hidden dice print `?` instead. A coin's rim prints nothing; its caps print 1 and 2. A dice preset's die prints its side
+ * texts (`faces`, one per value) instead of the numbers, each shrunk to fit (`maxWidth`, inside a coin's inner rim).
  */
 export function faceLabels(shape: DieShape, faceIndex: number, hidden: boolean, faces?: readonly string[]): FaceLabel[] {
   const face = shape.faces[faceIndex];
@@ -225,12 +230,15 @@ export function faceLabels(shape: DieShape, faceIndex: number, hidden: boolean, 
     return face.idx.map(m => {
       const [u, v] = faceUv(face, shape.vertices[m]);
       const du = u - 0.5, dv = v - 0.5;
-      const text = hidden ? '?' : String(shape.vertexValues![m]);
-      return { text, u: 0.5 + du * D4_REACH, v: 0.5 + dv * D4_REACH, angle: Math.atan2(du, dv), size, underline: false };
+      const value = shape.vertexValues![m];
+      const text = hidden ? '?' : faces ? faces[value - 1] : String(value);
+      return { text, u: 0.5 + du * D4_REACH, v: 0.5 + dv * D4_REACH, angle: Math.atan2(du, dv), size, underline: false,
+        ...faces && { maxWidth: WORD_WIDTH[4] } };
     });
   }
-  const underline = !hidden && shape.sides >= 8 && (face.value === 6 || face.value === 9);
-  return [{ text: hidden ? '?' : String(face.value), u: 0.5, v: 0.5, angle: 0, size, underline }];
+  const underline = !hidden && !faces && shape.sides >= 8 && (face.value === 6 || face.value === 9);
+  return [{ text: hidden ? '?' : faces ? faces[face.value - 1] : String(face.value), u: 0.5, v: 0.5, angle: 0, size, underline,
+    ...faces && { maxWidth: WORD_WIDTH[shape.sides] } }];
 }
 
 /** The glow colours (sRGB): gold for Hope and criticals, purple for Fear. */

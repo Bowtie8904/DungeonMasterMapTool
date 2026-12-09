@@ -98,6 +98,7 @@ final class GameSocket extends SessionService {
                         config.sessionName(), c.getName(), maps().paused, channels().sessionId, c.getId(),
                         client.dmActorId == null, c.isPhysicalDice())));
                 diceThrows().sendRecent(client);
+                dicePresets().sendTo(ctx);
                 channels().sendLatestTo(ctx, LinkedActorCopies.LINKED_ACTORS_KEY, linked().linkedActorsMessage(client.playerId));
                 files().sendHandouts(files().handouts(), client);
                 if (maps().audioJson != null) {

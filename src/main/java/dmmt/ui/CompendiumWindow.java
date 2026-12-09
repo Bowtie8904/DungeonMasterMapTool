@@ -27,12 +27,21 @@ public final class CompendiumWindow {
     private Runnable closed;
     private Label status;
     private boolean sheetWindow;
+    /** A JS object injected as {@code window.<bridgeName>} once the page loaded (null: none). */
+    private String bridgeName;
+    private Object bridge;
     private boolean closing;
     private final SheetCloseBridge closeBridge = new SheetCloseBridge();
     private final ChangeListener<Number> resized = (o, before, after) -> fit();
 
     public void show(StackPane desktop, OnlineSessionServer server, Runnable closed) {
         show(desktop, server, "Compendium", server.dmCompendiumUrl(), closed);
+    }
+
+    /** Injects {@code bridge} as {@code window.<name>} into the page each time it loaded (before {@link #showSheet}). */
+    public void setPageBridge(String name, Object bridge) {
+        this.bridgeName = name;
+        this.bridge = bridge;
     }
 
     public void showSheet(StackPane desktop, OnlineSessionServer server, String title, String url, Runnable closed) {
@@ -138,6 +147,13 @@ public final class CompendiumWindow {
             event.consume();
         });
         view.getEngine().getLoadWorker().stateProperty().addListener((o, before, state) -> {
+            if (state == Worker.State.SUCCEEDED && bridge != null) {
+                try {
+                    ((JSObject) view.getEngine().executeScript("window")).setMember(bridgeName, bridge);
+                } catch (RuntimeException e) {
+                    // The page went away; the next load connects again.
+                }
+            }
             if (state == Worker.State.FAILED) {
                 status.setText("Could not load " + windowTitle + ". Close it and reopen it while hosting.");
                 status.setVisible(true);

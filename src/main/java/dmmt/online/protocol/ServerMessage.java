@@ -169,15 +169,20 @@ public sealed interface ServerMessage {
                 @JsonInclude(JsonInclude.Include.NON_NULL) SecretReal secretReal) implements ServerMessage {
         public String type() { return "roll"; }
 
-        public record SecretReal(String expression, List<Integer> rolls, int total) {
+        /** {@code preset}: a dice preset roll's card ({@code DicePresets.Resolved#card}), which players never see. */
+        public record SecretReal(String expression, List<Integer> rolls, int total,
+                                 @JsonInclude(JsonInclude.Include.NON_NULL) JsonNode preset) {
+            public SecretReal(String expression, List<Integer> rolls, int total) {
+                this(expression, rolls, total, null);
+            }
         }
     }
 
     /**
      * A physical throw ({@code DiceThrow} in {@code web/src/dice3d/types.ts}): every browser simulates it from {@code startTick};
      * the roll message follows, with {@code throwId}, once the roller's dice stopped. {@code hidden} dice show no numbers to
-     * this recipient (a DM secret roll, a whisper they are not part of). A d2 with {@code faces} is a {@code /coin} flip's coin:
-     * its caps show those two words (for 1 and 2) instead of the numbers.
+     * this recipient (a DM secret roll, a whisper they are not part of). A die with {@code faces} (one text per side, for
+     * 1, 2, ...) is a dice preset's die printing those texts instead of the numbers; hidden dice never carry them.
      */
     record DiceThrow(String throwId, long seq, long startTick, String rollerId, String rollerName, List<Die> dice)
             implements ServerMessage {
@@ -193,7 +198,8 @@ public sealed interface ServerMessage {
         /** This throw as one recipient gets it: every die hidden or not. */
         public DiceThrow seenBy(boolean hiddenDice) {
             return new DiceThrow(throwId, seq, startTick, rollerId, rollerName, dice.stream()
-                    .map(die -> new Die(die.sides(), die.role(), die.design(), hiddenDice ? Boolean.TRUE : null, die.faces(), die.start())).toList());
+                    .map(die -> new Die(die.sides(), die.role(), die.design(), hiddenDice ? Boolean.TRUE : null, hiddenDice ? null : die.faces(),
+                            die.start())).toList());
         }
     }
 
@@ -220,7 +226,8 @@ public sealed interface ServerMessage {
     record RollUpdate(long id, long ts, JsonNode outcome, JsonNode featureUses, JsonNode rewardClaimed, JsonNode deathResult,
                       JsonNode featureRoll, @JsonInclude(JsonInclude.Include.ALWAYS) JsonNode total,
                       @JsonInclude(JsonInclude.Include.ALWAYS) JsonNode expression,
-                      @JsonInclude(JsonInclude.Include.ALWAYS) JsonNode rolls, JsonNode breakdown, JsonNode helpAlly)
+                      @JsonInclude(JsonInclude.Include.ALWAYS) JsonNode rolls, JsonNode breakdown, JsonNode helpAlly,
+                      JsonNode preset)
             implements ServerMessage {
         public String type() { return "rollUpdate"; }
     }
@@ -259,6 +266,16 @@ public sealed interface ServerMessage {
     /** The DM's chat history (unmasked, with the players' action summaries) for the DM chat page. */
     record DmHistory(List<JsonNode> messages) implements ServerMessage {
         public String type() { return "dmHistory"; }
+    }
+
+    /**
+     * The campaign's dice presets ({@code DicePresetList} in web/src/dice-presets/model.ts), sent to players and the DM chat
+     * pages on joining and after every change: {@code revision} counts changes, {@code presets} are the stored presets with
+     * their owner's name ({@code ownerName}), {@code problem} names an error of the hand-edited file (saves are refused).
+     */
+    record DicePresets(long revision, JsonNode presets, @JsonInclude(JsonInclude.Include.NON_NULL) String problem)
+            implements ServerMessage {
+        public String type() { return "dicePresets"; }
     }
 
     /** The result of a DM chat page command; {@code reqId} echoes the page's request ID when it sent a valid one. */
