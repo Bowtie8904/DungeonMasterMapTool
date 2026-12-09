@@ -21,7 +21,7 @@ public final class DiceTable {
     public static final double HALF_DEPTH = 7.5;
     /** The d2 is thrown as a coin (flicked, see {@link #spawn(Seat, List, Random)}). */
     public static final Set<Integer> TRAY_SIDES = Set.of(2, 4, 6, 8, 10, 12, 20);
-    public static final int MAX_THROW_DICE = 12;
+    public static final int MAX_THROW_DICE = 20;
 
     /** How far inside the roller's edge, how high and how far apart the dice start. */
     static final double EDGE_INSET = 1.6;

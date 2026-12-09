@@ -60,4 +60,4 @@ export const SNAPSHOT_EVERY_TICKS = 12;
 /** The d2 is thrown as a coin (`geometry.ts`). */
 export const TRAY_SIDES = [2, 4, 6, 8, 10, 12, 20] as const;
 export type TraySides = typeof TRAY_SIDES[number];
-export const MAX_THROW_DICE = 12;
+export const MAX_THROW_DICE = 20;

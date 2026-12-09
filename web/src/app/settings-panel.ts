@@ -23,6 +23,8 @@ export interface SettingsPanelHost extends DiceSettingsHost {
   refreshTokenResources(): void;
   /** Shows or hides chat messages after the chat filter changed. */
   chatFilterChanged(): void;
+  /** The campaign's dice presets list (dice-presets/panel.ts), shown in the Dice roll presets section. */
+  readonly presetPanel: { readonly element: HTMLElement };
   /** The Settings window opened or closed (the gear shows it pressed while it is open). */
   settingsOpenChanged(open: boolean): void;
 }
@@ -56,12 +58,12 @@ export function applyEffectSettings(view: MapView): void {
 const CHAT_FILTER_OPTIONS: ReadonlyArray<{ mode: ChatFilterMode; label: string }> = [
   { mode: 'all', label: 'See all' }, { mode: 'mine', label: 'See mine' }, { mode: 'none', label: 'See none' }];
 
-type SectionId = 'audio' | 'display' | 'performance' | 'dice' | 'chat' | 'shortcuts';
+type SectionId = 'audio' | 'display' | 'performance' | 'dice' | 'presets' | 'chat' | 'shortcuts';
 
 /** The window's sections in navigation order: id, title and nav icon. */
 const SECTIONS: ReadonlyArray<readonly [SectionId, string, string]> = [
   ['audio', 'Audio', 'audio'], ['display', 'Display', 'display'], ['performance', 'Performance', 'performance'],
-  ['dice', 'Dice', 'dice'], ['chat', 'Chat', 'chat'], ['shortcuts', 'Shortcuts', 'keyboard']];
+  ['dice', 'Dice designs', 'dice'], ['presets', 'Dice roll presets', 'dicePresets'], ['chat', 'Chat', 'chat'], ['shortcuts', 'Shortcuts', 'keyboard']];
 
 /** The last shown section (kept on the player account like the settings). */
 const SECTION_KEY = 'dmmt.settingsSection';
@@ -75,7 +77,8 @@ function storedSection(): SectionId {
 /**
  * The Settings window (gear at the bottom of the section rail, or Escape): a modal dialog with a navigation of sections on
  * the left and one section shown at a time (the last one is remembered): audio (dice volume always, the music and
- * ambience volumes while the host plays audio), display and performance settings of this device, dice, the chat filter and the shortcut list. Every control
+ * ambience volumes while the host plays audio), display and performance settings of this device, dice designs, the
+ * campaign's dice roll presets, the chat filter and the shortcut list. Every control
  * applies at once. The footer with Log out stays put while a section scrolls. Browsers allow sound only after a gesture,
  * so the first click or key press anywhere starts it.
  */
@@ -156,7 +159,7 @@ export class SettingsPanel {
     this.dice = new DiceSettings(this.host);
     const bodies: Record<SectionId, HTMLElement> = {
       audio: this.audioSection, display: this.displaySettings(), performance: this.performanceSettings(),
-      dice: this.dice.element, chat: this.chatSettings(),
+      dice: this.dice.element, presets: el('div', { class: 'settings-pane-body' }, this.host.presetPanel.element), chat: this.chatSettings(),
       shortcuts: el('div', { class: 'settings-pane-body' },
         el('ul', { class: 'shortcut-list' }, ...SHORTCUTS.map(line => el('li', {}, line)))),
     };
@@ -171,8 +174,10 @@ export class SettingsPanel {
       button.setAttribute('role', 'tab');
       button.setAttribute('aria-controls', `settings-pane-${id}`);
       button.addEventListener('click', () => this.select(id));
-      // The Dice section fills the window instead of scrolling: its dice editor scrolls its controls beside a fixed preview.
-      const pane = el('div', { class: `settings-pane hidden${id === 'dice' ? ' settings-pane-fill' : ''}`, id: `settings-pane-${id}` },
+      // The Dice designs section fills the window instead of scrolling: its dice editor scrolls its controls beside a fixed
+      // preview. Dice roll presets too: its list scrolls below the search.
+      const fill = id === 'dice' || id === 'presets';
+      const pane = el('div', { class: `settings-pane hidden${fill ? ' settings-pane-fill' : ''}`, id: `settings-pane-${id}` },
         el('h4', { class: 'settings-pane-title' }, title), bodies[id]);
       pane.setAttribute('role', 'tabpanel');
       pane.setAttribute('aria-labelledby', button.id);

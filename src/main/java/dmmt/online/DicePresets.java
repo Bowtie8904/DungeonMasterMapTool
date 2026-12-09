@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
  * report text that may use the arguments and the rows by name ({@code {find}}).
  */
 final class DicePresets {
-    static final int MAX_PRESETS = 200, MAX_ARGUMENTS = 9, MAX_ROWS = 12, MAX_DICE = 12;
+    static final int MAX_PRESETS = 200, MAX_ARGUMENTS = 9, MAX_ROWS = 12, MAX_DICE = 20;
     static final int MAX_COMMAND = 24, MAX_NAME = 40, MAX_ARGUMENT_NAME = 24, MAX_VALUE = 48, MAX_FACE = 48, MAX_ROW_NAME = 24;
     static final int MAX_REPORT = 300, MAX_PRINTED = 64;
     /** The die sizes a preset may roll: the tray's dice. */

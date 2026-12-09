@@ -56,6 +56,7 @@ class OnlineServerDicePresetsTest extends OnlineServerTestBase {
         try {
             JsonNode first = inbox.next("dicePresets");
             assertEquals("coin", first.path("presets").get(0).path("command").asText());
+            assertEquals("coins", first.path("presets").get(1).path("command").asText());
             assertEquals(TextCatalog.sharedText("chat.gmName"), first.path("presets").get(0).path("ownerName").asText());
             assertTrue(Files.readString(file()).contains("\"coin\""), "a new campaign's file is written with /coin");
             assertEquals(401, presetsHttp("GET", "", null, null, null).statusCode());
@@ -63,8 +64,8 @@ class OnlineServerDicePresetsTest extends OnlineServerTestBase {
             var created = presetsHttp("POST", "", cookie, null, save("Loot", null, "[\"Nothing\", \"{1} coins\"]"));
             assertEquals(200, created.statusCode(), created.body());
             JsonNode announced = inbox.next("dicePresets");
-            assertEquals(2, announced.path("presets").size());
-            JsonNode loot = announced.path("presets").get(1);
+            assertEquals(3, announced.path("presets").size());
+            JsonNode loot = announced.path("presets").get(2);
             assertEquals(playerId(), loot.path("owner").asText());
             assertTrue(Files.readString(file()).contains("\"loot\""));
 
@@ -80,11 +81,11 @@ class OnlineServerDicePresetsTest extends OnlineServerTestBase {
             // The DM edits a player's preset (it stays theirs) and deletes it.
             var dmEdit = presetsHttp("POST", "", null, dmToken(), save("loot2", "loot", "[\"a\", \"b\"]"));
             assertEquals(200, dmEdit.statusCode(), dmEdit.body());
-            JsonNode edited = inbox.next("dicePresets").path("presets").get(1);
+            JsonNode edited = inbox.next("dicePresets").path("presets").get(2);
             assertEquals("loot2", edited.path("command").asText());
             assertEquals(playerId(), edited.path("owner").asText());
             assertEquals(200, presetsHttp("DELETE", "/loot2", null, dmToken(), null).statusCode());
-            assertEquals(1, inbox.next("dicePresets").path("presets").size());
+            assertEquals(2, inbox.next("dicePresets").path("presets").size());
             assertEquals(403, presetsHttp("GET", "", null, "forged", null).statusCode());
         } finally { ws.abort(); }
     }

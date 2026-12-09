@@ -115,7 +115,7 @@ dialog.modal.settings-window[open] { width: min(760px, calc(var(--app-vw) - 32px
 .app-message-dialog p { line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .app-message-dialog .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 
-/* Dice presets: the sidebar section and the DM's flyout page (dice-presets/panel.ts), and the editor dialog (editor.ts). */
+/* Dice presets: the Settings window's Dice roll presets section and the DM's flyout page (dice-presets/panel.ts), and the editor dialog (editor.ts). */
 .dice-presets { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .preset-tools { display: flex; gap: 6px; padding: 10px 12px; }
 .preset-tools input { flex: 1; min-width: 0; }
@@ -123,6 +123,9 @@ dialog.modal.settings-window[open] { width: min(760px, calc(var(--app-vw) - 32px
 .preset-new svg, .preset-roll-button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .preset-problem { margin: 0 12px 8px; color: var(--error); font-size: 12px; }
 .preset-list { flex: 1; overflow: auto; padding: 0 12px 12px; }
+.settings-pane .preset-tools { padding: 0 0 4px; }
+.settings-pane .preset-problem { margin: 0 0 8px; }
+.settings-pane .preset-list { padding: 0 6px 0 0; }
 .preset-group { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 12px 2px 6px; }
 .preset-card { border: 1px solid var(--border); background: var(--bg); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
 .preset-top { display: flex; align-items: center; gap: 6px; }

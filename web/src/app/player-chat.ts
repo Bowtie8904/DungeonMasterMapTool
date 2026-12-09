@@ -66,7 +66,7 @@ export class PlayerChat {
     this.listenForDrops();
   }
 
-  /** Rolls a dice preset with its default arguments (the Dice presets section's Roll), to the chosen recipient. */
+  /** Rolls a dice preset with its default arguments (the Settings window's Dice roll presets Roll), to the chosen recipient. */
   rollPreset(command: string): void {
     const recipient = this.panel.recipient;
     if (recipient.selectedOptions[0]?.disabled) {

@@ -6,7 +6,7 @@ import { openMenu } from '../core/menu';
 import { stepper } from '../core/stepper';
 import { closeButton, icon, iconButton } from '../icons';
 import {
-  PRESET_SIDES, argumentNumber, faceText, isItemFace, normalizedPreset, presetProblem, presetUsage,
+  MAX_DICE, PRESET_SIDES, argumentNumber, faceText, isItemFace, normalizedPreset, presetProblem, presetUsage,
   type DicePreset, type PresetFace, type PresetRow,
 } from './model';
 import { pickItem, type PresetItemChoice } from './item-picker';
@@ -89,7 +89,7 @@ class PresetEditor {
         el('label', { class: 'field' }, el('span', {}, 'Command'), el('span', { class: 'preset-command-box' }, el('span', {}, '/'), command)),
         el('label', { class: 'field' }, el('span', {}, 'Name (shown on the roll card)'), name)),
       el('div', { class: 'field' }, el('div', { class: 'preset-sub' }, el('h4', {}, 'Arguments'), addArgument), this.argumentsBox, this.usageLine),
-      el('div', { class: 'field' }, el('div', { class: 'preset-sub' }, el('h4', {}, 'Dice'), el('span', { class: 'muted' }, 'at most 12 dice')),
+      el('div', { class: 'field' }, el('div', { class: 'preset-sub' }, el('h4', {}, 'Dice'), el('span', { class: 'muted' }, 'at most 20 dice')),
         this.diceBox, addDie),
       el('div', { class: 'field' }, el('div', { class: 'preset-sub' }, el('h4', {}, 'Report text'), el('span', { class: 'muted' }, 'optional')),
         this.reportInput, this.reportInsert,
@@ -185,7 +185,7 @@ class PresetEditor {
       const clear = iconButton('close', 'Use a fixed count', () => { row.count = 1; this.renderAll(); });
       return el('span', { class: 'preset-ref count' }, `${row.count.trim()} ${n ? this.draft.arguments[n - 1]?.name ?? '' : ''}`, clear);
     }
-    const count = stepper({ value: row.count, min: 1, max: 12, label: 'Dice in this row', onChange: value => { row.count = value; this.check(); } });
+    const count = stepper({ value: row.count, min: 1, max: MAX_DICE, label: 'Dice in this row', onChange: value => { row.count = value; this.check(); } });
     const fromArgument = el('button', { type: 'button', class: 'preset-from-argument', title: 'Use an argument as the count' }, '{n}');
     fromArgument.disabled = !this.draft.arguments.length;
     fromArgument.addEventListener('click', () => openMenu(fromArgument, this.draft.arguments.map((argument, i) => ({

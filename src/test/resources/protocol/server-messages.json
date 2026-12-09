@@ -193,10 +193,10 @@
     "owner" : "dm",
     "arguments" : [ {
       "name" : "dicePresets.coin.heads",
-      "default" : "1"
+      "default" : "Heads"
     }, {
       "name" : "dicePresets.coin.tails",
-      "default" : "2"
+      "default" : "Tails"
     } ],
     "dice" : [ {
       "name" : "dicePresets.coin.row",

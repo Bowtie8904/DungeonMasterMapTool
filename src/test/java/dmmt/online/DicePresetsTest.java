@@ -87,7 +87,7 @@ class DicePresetsTest {
         ((ObjectNode) json.withArray("dice").get(1)).put("sides", 3);
         assertEquals(problem("dicePresets.error.sides", Map.of()), parseError(json));
         json = forage();
-        ((ObjectNode) json.withArray("dice").get(1)).put("count", 12);
+        ((ObjectNode) json.withArray("dice").get(1)).put("count", 19);
         assertEquals(problem("dicePresets.error.tooManyDice", Map.of()), parseError(json));
         json = forage();
         ((ObjectNode) json.withArray("dice").get(0)).withArray("faces").set(5, MAPPER.readTree("{\"item\": \" \"}"));
@@ -148,7 +148,7 @@ class DicePresetsTest {
         assertEquals(problem("dicePresets.roll.count", Map.of("argument", "portion dice")),
                 assertThrows(IllegalArgumentException.class, () -> DicePresets.resolve(preset, List.of("a", "lots"))).getMessage());
         assertEquals(problem("dicePresets.roll.tooManyDice", Map.of("command", "forage")),
-                assertThrows(IllegalArgumentException.class, () -> DicePresets.resolve(preset, List.of("a", "11"))).getMessage());
+                assertThrows(IllegalArgumentException.class, () -> DicePresets.resolve(preset, List.of("a", "19"))).getMessage());
         assertThrows(IllegalArgumentException.class, () -> DicePresets.typedArguments(MAPPER.readTree("[\"" + "x".repeat(49) + "\"]")));
         assertEquals(List.of("a b", ""), DicePresets.typedArguments(MAPPER.readTree("[\"a b\", \"\"]")));
     }
@@ -167,7 +167,7 @@ class DicePresetsTest {
     void theCoinPresetFlipsItsTwoArgumentsAndReportsTheSide() {
         DicePresets.Resolved flip = DicePresets.resolve(DicePresets.coin(), List.of("left"));
         assertEquals("1d2", flip.expression());
-        assertEquals(List.of("left", "2"), flip.dieFaces().getFirst());
+        assertEquals(List.of("left", "Tails"), flip.dieFaces().getFirst());
         String row = TextCatalog.sharedText("dicePresets.coin.row");
         assertEquals(TextCatalog.sharedText("dicePresets.coin.report", Map.of("row", "left")), flip.card(List.of(1)).path("report").asText());
         assertEquals(DicePresets.coin(), DicePresets.parse(DicePresets.coin().toJson(), null), "the seeded coin is a valid preset: " + row);

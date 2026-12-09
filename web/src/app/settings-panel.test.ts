@@ -10,7 +10,8 @@ function fixture(stored: Record<string, string> = {}) {
   const { body } = installFakeDom();
   const storage = { getItem: vi.fn((key: string) => stored[key] ?? null), setItem: vi.fn() };
   vi.stubGlobal('localStorage', storage);
-  const host = { audio: { running: true }, chatFilterChanged: vi.fn(), settingsOpenChanged: vi.fn(), tray: {} };
+  const host = { audio: { running: true }, chatFilterChanged: vi.fn(), settingsOpenChanged: vi.fn(), tray: {},
+    presetPanel: { element: document.createElement('div') } };
   const panel = new SettingsPanel(host as never);
   const section = panel.element as unknown as FakeElement;
   const tabs = () => section.all().filter(node => node.getAttribute('role') === 'tab');
@@ -24,7 +25,7 @@ const listed = (node: FakeElement) => !node.classList.contains('hidden');
 
 it('lists every section in a navigation and shows Display first', () => {
   const f = fixture();
-  expect(f.tabs().filter(listed).map(node => node.text())).toEqual(['Audio', 'Display', 'Performance', 'Dice', 'Chat', 'Shortcuts']);
+  expect(f.tabs().filter(listed).map(node => node.text())).toEqual(['Audio', 'Display', 'Performance', 'Dice designs', 'Dice roll presets', 'Chat', 'Shortcuts']);
   expect(f.shownPane().map(pane => pane.text())).toEqual([expect.stringMatching(/^Display/)]);
   expect(f.tab('Display').getAttribute('aria-selected')).toBe('true');
   expect(f.storage.setItem).not.toHaveBeenCalled();

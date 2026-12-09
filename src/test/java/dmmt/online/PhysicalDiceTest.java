@@ -33,12 +33,12 @@ class PhysicalDiceTest {
     }
 
     @Test
-    void onlyTrayDiceUpToTwelveAreThrown() {
-        for (String expression : List.of("1d2", "1d4", "1d6", "1d8", "1d10", "1d12", "1d20", "12d6", "2d20kh1+3", "1d8-1d4"))
+    void onlyTrayDiceUpToTwentyAreThrown() {
+        for (String expression : List.of("1d2", "1d4", "1d6", "1d8", "1d10", "1d12", "1d20", "20d6", "2d20kh1+3", "1d8-1d4"))
             assertNotNull(PhysicalDice.dmPlan(expression, MAX_DICE), expression);
-        for (String expression : List.of("1d100", "1d3", "1d6+1d3", "13d6", "7", "nonsense"))
+        for (String expression : List.of("1d100", "1d3", "1d6+1d3", "21d6", "7", "nonsense"))
             assertNull(PhysicalDice.dmPlan(expression, MAX_DICE), expression);
-        assertNull(PhysicalDice.playerPlan(roll("6d6+7d6"), MAX_DICE));
+        assertNull(PhysicalDice.playerPlan(roll("10d6+11d6"), MAX_DICE));
         assertNull(PhysicalDice.playerPlan(roll("1d100"), MAX_DICE));
         // A dice preset's plan carries each die's side texts; a list per die that does not match the dice is ignored.
         PhysicalDice.Plan labelled = PhysicalDice.dmPlan("1d2+1d4", MAX_DICE).withFaces(java.util.Arrays.asList(List.of("yes", "no"), null));

@@ -4,7 +4,7 @@
 import { sharedText } from '../daggerheart/text-catalog';
 
 export const MAX_ARGUMENTS = 9;
-export const MAX_DICE = 12;
+export const MAX_DICE = 20;
 export const MAX_COMMAND = 24;
 export const MAX_NAME = 40;
 export const MAX_ARGUMENT_NAME = 24;
@@ -105,7 +105,7 @@ export function argumentNumber(text: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
-/** A die count of 1 to 12 written as digits, or null. */
+/** A die count of 1 to 20 written as digits, or null. */
 function countOf(value: string): number | null {
   if (!/^\d{1,2}$/.test(value.trim())) return null;
   const count = Number(value.trim());

@@ -114,7 +114,7 @@ dice over the map for every player, and the roll card appears in chat once the d
 while they roll). The numbers are printed on the dice from the start: the result is the face that ends up on top, and
 the dice of different players knock into each other.
 
-- **Which rolls:** every roll with d2, d4, d6, d8, d10, d12 or d20 dice (at most 12 at once): player and DM rolls, rolls from
+- **Which rolls:** every roll with d2, d4, d6, d8, d10, d12 or d20 dice (at most 20 at once): player and DM rolls, rolls from
   the detached character sheet, automation (potions and other consumables, feature actions, rolls to keep or lose an
   effect, after-roll rerolls and added dice), rests and rest Fear, damage reduction, the companion's rescue, death moves,
   Reloading and Experience refunds. The result (card, report, sheet change) appears once the dice stopped. Other dice
@@ -129,8 +129,8 @@ the dice of different players knock into each other.
   (`web/src/dice3d/physical-roll.ts`, `rollFaces`); host code uses `DiceThrowService.throwDice`, and HTTP actions hold their
   answer until the dice stopped (`throwForRequest`). Code that runs more than once for one action (previews, re-staging,
   retries) reuses the faces of its first run instead of throwing again.
-- **Coins:** a d2 is a coin with 1 and 2 on its sides (`/coin` is a [dice preset](#dice-presets) printing its two
-  arguments). Coins are flicked rather than thrown: they start flat, fly slower and higher and flip end over end (`DiceTable.spawn`). A coin
+- **Coins:** a d2 is a coin with 1 and 2 on its sides (`/coin` and `/coins` are [dice presets](#dice-presets) printing
+  their side arguments, Heads and Tails by default; `/coins` takes the number of coins first, 2 by default). Coins are flicked rather than thrown: they start flat, fly slower and higher and flip end over end (`DiceTable.spawn`). A coin
   that ends on its edge counts as cocked and gets a nudge; its rim is never read.
 - **Side texts:** a die of a [dice preset](#dice-presets) prints its side texts instead of the numbers (`faces` on the
   die in `diceThrow`, one per side), drawn smaller when they would not fit (`WORD_WIDTH` in `look.ts` and
@@ -141,7 +141,7 @@ the dice of different players knock into each other.
   for a roll with Hope, purple under the Fear die for a roll with Fear, gold under both on a critical (with a short burst of
   rays). Dice whose numbers a viewer does not see never glow. The DM view and the player screen show it too (`glowLook`,
   mirrored by `DiceProjection.glow`).
-- **Each player's settings** (Settings > Dice): **Show 3D dice** (off: nothing is drawn and no 3D graphics are loaded; the
+- **Each player's settings** (Settings > Dice designs): **Show 3D dice** (off: nothing is drawn and no 3D graphics are loaded; the
   dice still roll in the background, so results stay the same for everyone), **Quality** (Low: no shadows, plainer
   edges), **Roll dice over windows** (off by default: the dice roll below character sheets, notes and handouts; on: over
   them, still below menus and dialogs), and **My dice**: a design for the Hope die, the Fear die and all other dice, edited
@@ -186,8 +186,8 @@ the dice of different players knock into each other.
 ## Dice presets
 
 Dice presets are chat commands the DM and the players define, such as `/forage`: a set of dice, optionally with texts or
-items on their sides, and an optional report sentence. Players open the **Dice presets** section with the dice button on
-the right sidebar (below Files); the DM has a dice button below the Chat tab on the DM controls rail while hosting
+items on their sides, and an optional report sentence. Players open them in Settings > **Dice roll presets** (below
+Dice designs); the DM has a dice button below the Chat tab on the DM controls rail while hosting
 (`online.presets`), which opens the same page (`/?dm-presets=1#<DM chat token>`) in a map window like the compendium. The
 editor is a dialog laid out like Settings: title and close button on top, Cancel and Save in a footer that stays in view.
 
@@ -195,11 +195,11 @@ editor is a dialog laid out like Settings: title and close button on top, Cancel
   edits and deletes all of them (a player's preset stays theirs). Others' presets can be duplicated as one's own.
 - **A preset:** a command (letters, digits, `-` and `_`, up to 24, not a built-in command: `r`, `roll`, `sr`, `secret`,
   `em`, `gold`, `group`, `reaction`, nor another preset's), a name (the card's title), up to 9 numbered arguments with
-  defaults, up to 12 die rows and an optional report text. A die row is a group of identical dice: a name, a count (1 to 12,
+  defaults, up to 12 die rows and an optional report text. A die row is a group of identical dice: a name, a count (1 to 20,
   or an argument such as `{2}`), a size (d2, d4, d6, d8, d10, d12, d20) and either numbers or one text per side. A side text
   may use the arguments (`{1} herbs`); a blank side prints its number. A side can instead be an **item**: the name of a
   weapon, armor, item or consumable of the compendium (the editor suggests them, and the host checks and spells them as the
-  compendium does). At most 12 dice in total.
+  compendium does). At most 20 dice in total.
 - **Typing one:** `/forage` rolls with the defaults; `/forage "dark swamp" 2` passes arguments (separated by spaces, a phrase
   in quotes). The composer suggests commands while a `/` and part of a command are typed. The list is pushed to every page
   (`dicePresets`), so the browser recognizes a preset without asking the host; it sends `{type: "roll", preset, args}`
@@ -216,8 +216,8 @@ editor is a dialog laid out like Settings: title and close button on top, Cancel
   clicks it once to claim it into one of their characters (`POST /api/dice-presets/claim`), as the DM's compendium "add"
   would; the card then shows who claimed it (`claimedBy`, sent as `rollUpdate`).
 - **The file:** `dice-presets.json` in the campaign's folder (`dmmap-campaigns/<id>/`), one per campaign; a new
-  campaign's file starts with `/coin` (owned by the DM; its name, row, arguments and report "The coin landed on '{coin}'."
-  come from the `dicePresets.coin.*` texts when the file is written). It is read once and kept in memory, so typing a preset never reads
+  campaign's file starts with `/coin` and `/coins` (owned by the DM; their name, row, arguments and report come from the
+  `dicePresets.coin.*` and `dicePresets.coins.*` texts when the file is written). It is read once and kept in memory, so typing a preset never reads
   the disk. Hand edits are picked up within a few seconds and reach everyone; a file with an error keeps the last good
   presets active and blocks saves until it is fixed (the DM's page names the problem). Format: `{"presets": [{command,
   name, owner, arguments: [{name, default}], dice: [{name, count, sides, faces?: ["text" | {"item": "name"}]}], report?}]}`
