@@ -1,7 +1,10 @@
 /* Map view: the tool rail and its flyout, the overlays on the map (roster, effects, countdowns, Fear, pause
    banner, toast) and the token condition menu. */
 
-canvas.map { width: 100%; height: 100%; display: block; min-width: 0; }
+/* The map and the dice tray cancel the UI zoom (ui-scale.ts): they draw in device pixels and read pointer positions in
+   viewport pixels themselves. */
+canvas.map { width: 100%; height: 100%; display: block; min-width: 0; zoom: calc(1 / var(--ui-zoom)); }
+.dice-tray-canvas { zoom: calc(1 / var(--ui-zoom)); }
 /* The map fills the screen and takes focus on every click, so the base focus ring would frame the whole window. */
 canvas.map:focus-visible { outline: none; }
 /* The physical dice tray (dice3d/tray.ts): the view's transparent canvas over the map, below every panel; it ignores the pointer. */
@@ -9,7 +12,7 @@ canvas.map:focus-visible { outline: none; }
 .dice-tray-layer > * { pointer-events: none; }
 /* "Roll dice over windows" (Settings > Dice): above the floating windows (z-index 4 and up), still below menus and dialogs. */
 .dice-above-windows .dice-tray-layer { z-index: 30; }
-.stage.sidebar-open .dice-tray-layer { right: calc(70px + min(320px, calc(100vw - 150px))); }
+.stage.sidebar-open .dice-tray-layer { right: calc(70px + min(320px, calc(var(--app-vw) - 150px))); }
 .left-tools { position: absolute; top: 20px; left: 20px; width: 58px; }
 .tool-rail, .section-rail { display: flex; flex-direction: column; gap: 7px; padding: 8px; background: var(--tool-rail-bg); border: 1px solid var(--border); }
 .tool-rail { border-radius: 9px; }
@@ -19,7 +22,7 @@ canvas.map:focus-visible { outline: none; }
 .tool-rail .rail-quick-access[aria-expanded='true'] { background: var(--pressed-bg); color: var(--pressed-text); border-color: var(--text); }
 .selection-controls { margin-top: 12px; width: 210px; padding: 10px; background: var(--selection-controls-bg); border: 1px solid var(--border); border-radius: 8px; }
 .selection-controls:has(button:disabled) { display: none; }
-.tool-flyout { position: absolute; left: 90px; top: 20px; width: 255px; max-height: calc(100dvh - 210px); overflow-y: auto; background: var(--floating-panel-bg); border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 12px 35px var(--black-44); z-index: 3; }
+.tool-flyout { position: absolute; left: 90px; top: 20px; width: 255px; max-height: calc(var(--app-dvh) - 210px); overflow-y: auto; background: var(--floating-panel-bg); border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 12px 35px var(--black-44); z-index: 3; }
 .tool-options { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
 .drawing-group { display: flex; flex-direction: column; gap: 14px; }
 .drawing-size { display: flex; flex-direction: column; gap: 7px; }
@@ -30,19 +33,19 @@ canvas.map:focus-visible { outline: none; }
 .mode-buttons .icon-button { width: 32px; height: 32px; padding: 5px; }
 .mode-buttons .icon-button svg { width: 19px; height: 19px; }
 .tool-hint { color: var(--muted); font-size: 11px; line-height: 1.6; margin: 0; }
-.players-overlay { position: absolute; left: 25px; bottom: 24px; width: max-content; min-width: min(195px, calc(100vw - 50px)); max-width: calc(100vw - 50px); padding: 9px 10px; background: var(--players-overlay-bg); border-radius: 6px; text-shadow: 0 1px 4px var(--black), 0 0 8px var(--black); pointer-events: none; }
+.players-overlay { position: absolute; left: 25px; bottom: 24px; width: max-content; min-width: min(195px, calc(var(--app-vw) - 50px)); max-width: calc(var(--app-vw) - 50px); padding: 9px 10px; background: var(--players-overlay-bg); border-radius: 6px; text-shadow: 0 1px 4px var(--black), 0 0 8px var(--black); pointer-events: none; }
 .players-overlay:empty { display: none; }
-.effects-overlay { margin: 14px 0 0 5px; width: 195px; max-height: calc(100dvh - 470px); min-height: 0; overflow-y: auto; scrollbar-width: none; pointer-events: none; text-shadow: 0 1px 4px var(--black), 0 0 8px var(--black); }
+.effects-overlay { margin: 14px 0 0 5px; width: 195px; max-height: calc(var(--app-dvh) - 470px); min-height: 0; overflow-y: auto; scrollbar-width: none; pointer-events: none; text-shadow: 0 1px 4px var(--black), 0 0 8px var(--black); }
 .effects-overlay:empty { display: none; }
 /* The top-right column: the countdowns, then the Reaction Roll, Group Action Roll and Tag Team Roll panels below them. */
-.map-right-column { position: absolute; top: 20px; right: 70px; max-height: calc(100dvh - 140px); z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
-.stage.sidebar-open .map-right-column { right: calc(70px + min(320px, calc(100vw - 150px))); }
+.map-right-column { position: absolute; top: 20px; right: 70px; max-height: calc(var(--app-dvh) - 140px); z-index: 1; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.stage.sidebar-open .map-right-column { right: calc(70px + min(320px, calc(var(--app-vw) - 150px))); }
 .countdowns-overlay { flex-shrink: 0; width: 215px; pointer-events: none; text-shadow: 0 1px 4px var(--black), 0 0 8px var(--black); }
 .countdowns-heading { margin: 0 8px 6px; font-size: 9px; letter-spacing: 1.3px; color: var(--overlay-heading-text); }
 .countdown-row { display: flex; align-items: baseline; gap: 10px; padding: 5px 8px; margin-bottom: 4px; background: var(--countdown-row-bg); border-radius: 4px; color: var(--pressed-bg); font-size: 12px; }
 .countdown-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .countdown-value { flex-shrink: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
-.map-roll-panels { width: min(340px, calc(100vw - 180px)); min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.map-roll-panels { width: min(340px, calc(var(--app-vw) - 180px)); min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .map-roll-panels:not(:has(> :not(.hidden))) { display: none; }
 .tag-team-overlay, .group-action-overlay, .reaction-roll-overlay { display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
 .tag-team-overlay.hidden, .group-action-overlay.hidden, .reaction-roll-overlay.hidden { display: none; }
@@ -88,7 +91,7 @@ canvas.map:focus-visible { outline: none; }
 .effect-source-title { font-weight: 600; color: var(--text); margin-bottom: 3px; }
 .effect-source .rich p { margin: 0 0 4px; }
 .fear-overlay { position: absolute; right: 70px; bottom: 24px; z-index: 1; padding: 8px 10px; background: var(--fear-overlay-bg); border: 1px solid var(--fear-border); border-radius: 8px; text-shadow: 0 1px 4px var(--black); pointer-events: none; }
-.stage.sidebar-open .fear-overlay { right: calc(70px + min(320px, calc(100vw - 150px))); }
+.stage.sidebar-open .fear-overlay { right: calc(70px + min(320px, calc(var(--app-vw) - 150px))); }
 .fear-overlay.hidden { display: none; }
 .fear-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 7px; font-size: 9px; letter-spacing: 1.3px; color: var(--fear-text); }
 .fear-heading strong { font-size: 13px; letter-spacing: 0; color: var(--fear-count-text); }

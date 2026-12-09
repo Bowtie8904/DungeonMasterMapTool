@@ -341,6 +341,13 @@ chat and compendium pages, or a tool pop-out.
   At equal specificity a later file wins, so a rule that must beat a rule of another area goes into the later file or
   gets a more specific selector. Colours are variables on `:root` in `base.css` (the sheet adds `--hope`, `--fear`,
   `--hp` and similar on `.dh`); rules use `var(--name)`, not literals.
+- UI scale (`web/src/ui-scale.ts`): every page is laid out for a 1920x1080 viewport and zoomed to the screen with CSS
+  `zoom: var(--ui-zoom)` on `:root`, times the player's "UI size" setting; a pop-out follows the scale of the map
+  window that opened it. Sizes stay in `px`. Viewport units are zoomed too, so rules use `--app-vw`, `--app-vh` and
+  `--app-dvh` instead of `100vw`, `100vh` and `100dvh`. Pointer coordinates, `getBoundingClientRect` and `innerWidth`
+  are viewport pixels: code that writes them into an element's style converts them with `toCssPx`, `cssRect` or
+  `cssViewport` first. The map canvas and the 3D dice tray cancel the zoom and draw in device pixels; their
+  screen-fixed overlays (labels, handles) grow with `uiScale()`.
 
 ## Contracts to preserve
 

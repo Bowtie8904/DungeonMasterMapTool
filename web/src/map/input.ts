@@ -129,7 +129,8 @@ export class MapInput {
     private readonly isDestroyed: () => boolean, private readonly markDirty: () => void) {}
 
   private get canvas(): HTMLCanvasElement { return this.viewport.canvas; }
-  private get scale(): number { return this.viewport.cam.scale; }
+  /** The divisor for hit areas around screen-sized handles and badges: they grow with the UI zoom like the drawing. */
+  private get scale(): number { return this.viewport.screenScale; }
 
   attach(): void {
     const canvas = this.canvas;
@@ -606,7 +607,7 @@ export class MapInput {
       else if (g.shape.type === 'line') g.shape.points = [g.start.x, g.start.y, w.x, w.y];
       else {
         const p = g.shape.points;
-        if (Math.hypot(w.x - p[p.length - 2], w.y - p[p.length - 1]) * this.scale > 2) {
+        if (Math.hypot(w.x - p[p.length - 2], w.y - p[p.length - 1]) * this.viewport.cam.scale > 2) {
           if (p.length >= 2048) g.shape.points = p.filter((_, i) => Math.floor(i / 2) % 2 === 0);
           g.shape.points.push(Math.round(w.x * 100) / 100, Math.round(w.y * 100) / 100);
         }
@@ -690,7 +691,7 @@ export class MapInput {
     const left = Math.min(start.x, end.x), right = Math.max(start.x, end.x);
     const top = Math.min(start.y, end.y), bottom = Math.max(start.y, end.y);
     const inside = (x1: number, y1: number, x2: number, y2: number) => x1 >= left && y1 >= top && x2 <= right && y2 <= bottom;
-    if (!host.paused && Math.hypot(end.x - start.x, end.y - start.y) * this.scale > 3) {
+    if (!host.paused && Math.hypot(end.x - start.x, end.y - start.y) * this.viewport.cam.scale > 3) {
       for (const o of host.state?.overlays ?? []) {
         if (this.ownsShape(o) && inside(...drawingBounds(o))) this.selectedDrawings.add(o.id);
       }

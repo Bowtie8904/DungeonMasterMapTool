@@ -2,6 +2,7 @@ import { el } from '../core/dom';
 import { closeButton } from '../icons';
 import { quickAccessPlacement, quickAccessSidePlacement } from './quick-access';
 import { isKey } from '../keys';
+import { cssRect, toCssPx } from '../ui-scale';
 
 let nextTrayId = 0;
 
@@ -123,19 +124,21 @@ export class QuickAccessTray {
 
   private readonly position = () => {
     if (!this.open) return;
+    // Everything in CSS pixels of the zoomed page (ui-scale.ts); the viewport and the rect are in viewport pixels.
     const viewport = window.visualViewport;
-    const offsetX = viewport?.offsetLeft ?? 0;
-    const offsetY = viewport?.offsetTop ?? 0;
-    const rect = this.anchor.getBoundingClientRect();
-    const width = viewport?.width ?? window.innerWidth;
-    const height = viewport?.height ?? window.innerHeight;
+    const offsetX = toCssPx(viewport?.offsetLeft ?? 0);
+    const offsetY = toCssPx(viewport?.offsetTop ?? 0);
+    const rect = cssRect(this.anchor);
+    const width = toCssPx(viewport?.width ?? window.innerWidth);
+    const height = toCssPx(viewport?.height ?? window.innerHeight);
+    const innerHeight = toCssPx(window.innerHeight);
     const placement = this.external
       ? quickAccessSidePlacement({ right: rect.right - offsetX, bottom: rect.bottom - offsetY }, width, height)
       : quickAccessPlacement({ left: rect.left - offsetX, top: rect.top - offsetY, bottom: rect.bottom - offsetY }, width, height);
     Object.assign(this.element.style, {
       left: `${placement.left + offsetX}px`, width: `${placement.width}px`,
       top: placement.top === undefined ? 'auto' : `${placement.top + offsetY}px`,
-      bottom: placement.bottom === undefined ? 'auto' : `${window.innerHeight - offsetY - height + placement.bottom}px`,
+      bottom: placement.bottom === undefined ? 'auto' : `${innerHeight - offsetY - height + placement.bottom}px`,
       maxHeight: `${placement.maxHeight}px`,
     });
   };

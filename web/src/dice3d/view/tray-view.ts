@@ -7,10 +7,11 @@ import {
   ACESFilmicToneMapping, Mesh, type MeshStandardMaterial, OrthographicCamera, PCFShadowMap, PlaneGeometry, SRGBColorSpace, Scene,
   ShadowMaterial, WebGLRenderer,
 } from 'three';
+import { UI_SCALE_EVENT, uiScale } from '../../ui-scale';
 import type { DiceView, FrameDie, TrayFrame } from '../types';
 import { DiceKit } from './dice-kit';
 import { OutcomeGlow } from './outcome-glow';
-import { FINISH, fitTable, type Quality } from './look';
+import { FINISH, fitTable, type Quality, viewPixelRatio } from './look';
 import { fillLight, studioEnvironment, traySun } from './studio';
 
 interface DieMesh { mesh: Mesh; materialKey: string; faded: boolean }
@@ -30,6 +31,7 @@ export class TrayView implements DiceView {
   private observer: ResizeObserver | null = null;
   private last: { frame: TrayFrame; showHidden: boolean } | null = null;
   private drewDice = false;
+  private readonly uiScaleChanged = (): void => this.layout();
 
   constructor(private quality: Quality) {
     this.kit = new DiceKit(quality);
@@ -49,6 +51,8 @@ export class TrayView implements DiceView {
     host.append(this.renderer!.domElement);
     this.observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.layout());
     this.observer?.observe(host);
+    window.removeEventListener(UI_SCALE_EVENT, this.uiScaleChanged);
+    window.addEventListener(UI_SCALE_EVENT, this.uiScaleChanged);
     this.layout();
   }
 
@@ -85,6 +89,7 @@ export class TrayView implements DiceView {
   dispose(): void {
     this.observer?.disconnect();
     this.observer = null;
+    window.removeEventListener(UI_SCALE_EVENT, this.uiScaleChanged);
     this.clearDice();
     this.glow.dispose();
     this.kit.dispose();
@@ -140,7 +145,6 @@ export class TrayView implements DiceView {
   private createRenderer(): void {
     const high = this.quality === 'high';
     const renderer = new WebGLRenderer({ antialias: high, alpha: true });
-    renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio || 1, 2) : 1);
     renderer.setClearColor(0x000000, 0);
     renderer.shadowMap.enabled = high;
     renderer.shadowMap.type = PCFShadowMap;
@@ -166,12 +170,17 @@ export class TrayView implements DiceView {
     this.drewDice = false;
   }
 
-  /** Fits the table into the host and redraws what was drawn last (a resize clears the canvas). */
+  /**
+   * Fits the table into the host and redraws what was drawn last (a resize clears the canvas). The host is measured in
+   * the zoomed UI's CSS pixels while the canvas cancels the zoom and fills the same area, so the pixel ratio carries the UI
+   * zoom for the drawing buffer to cover the viewport pixels; the table's fit depends only on the area's shape.
+   */
   private layout(): void {
     if (!this.host || !this.renderer) return;
     const width = this.host.clientWidth, height = this.host.clientHeight;
     Object.assign(this.camera, fitTable(width, height));
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(viewPixelRatio(window.devicePixelRatio || 1, uiScale(), this.quality === 'high'));
     this.renderer.setSize(Math.max(width, 1), Math.max(height, 1), false);
     if (this.last) {
       this.drewDice = true; // force one draw even when the last frame was empty

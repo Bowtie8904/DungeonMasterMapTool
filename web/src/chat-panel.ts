@@ -2,6 +2,7 @@ import { el } from './core/dom';
 import { isKey, openRollBreakdown, type LogEntry } from './chat';
 import { STOCK_CARD_SELECTOR } from './shared-cards';
 import type { ChatMessage, RollMessage } from './protocol';
+import { toCssPx } from './ui-scale';
 
 /**
  * The chat log, composer, recipient picker, scroll ("Jump to latest", follow only at the bottom) and unread logic shared by the
@@ -66,7 +67,8 @@ export function renderChatLog(state: ChatLogState, visible: boolean, updatedEntr
   });
   for (const area of reopen) openRollBreakdown(area);
   if (!state.followChat && anchor?.isConnected && anchorTop !== undefined && visible) {
-    state.chatScrollTop = state.logEl.scrollTop + anchor.getBoundingClientRect().top - anchorTop;
+    // The rects are in viewport pixels, scrollTop in CSS pixels of the zoomed page (ui-scale.ts).
+    state.chatScrollTop = state.logEl.scrollTop + toCssPx(anchor.getBoundingClientRect().top - anchorTop);
   }
   state.restoreChatScroll();
 }

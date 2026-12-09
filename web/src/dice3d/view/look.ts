@@ -162,6 +162,16 @@ export function randomDesign(current: DieDesign, random: () => number = Math.ran
   return best;
 }
 
+/**
+ * Drawing-buffer pixels per CSS pixel of a 3D view measured inside the zoomed UI: the device's ratio (capped at 2 for
+ * speed; 1 when `sharp` is off, the tray's low quality) times the UI zoom, because a zoomed element's CSS pixel covers
+ * `uiScale` viewport pixels. The tray canvas cancels the zoom but is sized from its zoomed host, so the same holds there.
+ */
+export function viewPixelRatio(devicePixelRatio: number, uiScale: number, sharp = true): number {
+  const device = sharp ? Math.min(Number.isFinite(devicePixelRatio) && devicePixelRatio > 0 ? devicePixelRatio : 1, 2) : 1;
+  return device * (Number.isFinite(uiScale) && uiScale > 0 ? uiScale : 1);
+}
+
 /** The orthographic frustum that shows the whole table in a `width` × `height` area (contain; empty margin outside it). */
 export function fitTable(width: number, height: number): { left: number; right: number; top: number; bottom: number } {
   const aspect = Math.max(width, 1) / Math.max(height, 1);

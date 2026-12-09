@@ -2,6 +2,7 @@ import { el } from '../core/dom';
 import { closeButton, minimiseButton, popOutButton } from '../icons';
 import { renderSheetView, SheetBus, SheetViewOptions } from './view';
 import { QuickAccessTray } from './quick-access-tray';
+import { toCssPx } from '../ui-scale';
 
 const HIDDEN = 'hidden';
 
@@ -133,14 +134,15 @@ export function makeDraggable(win: HTMLElement, title: HTMLElement): void {
   let drag: { x: number; y: number } | null = null;
   title.addEventListener('pointerdown', (e) => {
     if ((e.target as HTMLElement).closest('button')) return;
-    drag = { x: e.clientX - win.offsetLeft, y: e.clientY - win.offsetTop };
+    // The pointer is in viewport pixels, offsetLeft/Top and the style in CSS pixels of the zoomed page (ui-scale.ts).
+    drag = { x: toCssPx(e.clientX) - win.offsetLeft, y: toCssPx(e.clientY) - win.offsetTop };
     title.setPointerCapture(e.pointerId);
   });
   title.addEventListener('pointermove', (e) => {
     if (!drag || !win.parentElement) return;
     const max = win.parentElement;
-    win.style.left = `${Math.max(0, Math.min(max.clientWidth - 120, e.clientX - drag.x))}px`;
-    win.style.top = `${Math.max(0, Math.min(max.clientHeight - 40, e.clientY - drag.y))}px`;
+    win.style.left = `${Math.max(0, Math.min(max.clientWidth - 120, toCssPx(e.clientX) - drag.x))}px`;
+    win.style.top = `${Math.max(0, Math.min(max.clientHeight - 40, toCssPx(e.clientY) - drag.y))}px`;
   });
   title.addEventListener('pointerup', () => { drag = null; });
 }

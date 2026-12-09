@@ -8,6 +8,7 @@ import { isKey } from './keys';
 import { confirmDialog } from './dialogs';
 import { closeButton, icon, iconButton, minimiseButton, popOutButton } from './icons';
 import { openMenu, type MenuEntry } from './core/menu';
+import { cssViewport, toCssPx } from './ui-scale';
 
 const noteIcon = 'M6 3h8l5 5v13H6Z M14 3v5h5 M9 13h7 M9 17h7';
 
@@ -120,8 +121,9 @@ class NoteEditor {
     try {
       const size: unknown = JSON.parse(localStorage.getItem(sizeKey) ?? 'null');
       if (Array.isArray(size) && size.length === 2 && size.every(n => typeof n === 'number' && Number.isFinite(n))) {
-        this.element.style.width = `${Math.max(280, Math.min(window.innerWidth, size[0]))}px`;
-        this.element.style.height = `${Math.max(200, Math.min(window.innerHeight, size[1]))}px`;
+        const view = cssViewport();
+        this.element.style.width = `${Math.max(280, Math.min(view.width, size[0]))}px`;
+        this.element.style.height = `${Math.max(200, Math.min(view.height, size[1]))}px`;
       }
     } catch (error) {
       report(`Could not restore note window size: ${(error as Error).message}`);
@@ -410,8 +412,8 @@ export class NotesPanel {
   /** {@link menu} at the pointer of a right-click: an invisible point there anchors it. */
   private menuAt(event: MouseEvent, entry: NoteEntry | undefined): void {
     const point = el('span', { class: 'popup-menu-point' });
-    point.style.left = `${event.clientX}px`;
-    point.style.top = `${event.clientY}px`;
+    point.style.left = `${toCssPx(event.clientX)}px`;
+    point.style.top = `${toCssPx(event.clientY)}px`;
     document.body.append(point);
     this.menu(point, entry, false, () => point.remove());
   }

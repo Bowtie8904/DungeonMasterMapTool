@@ -6,6 +6,7 @@ import { isKey } from '../keys';
 import type { Actor, Token } from '../protocol';
 import type { Store } from '../store';
 import type { SheetHandle } from './sheet-host';
+import { cssViewport, toCssPx } from '../ui-scale';
 
 /** A condition as the `setTokenCondition` command carries it; `id` is unset for a new custom condition. */
 type TokenCondition = { id?: string; type: string; name: string; iconId?: string };
@@ -76,8 +77,10 @@ export class TokenConditions {
     items.push(add);
     this.menu.replaceChildren(...items);
     this.menu.classList.remove('hidden');
-    const left = Math.max(8, Math.min(x, window.innerWidth - 220));
-    const top = Math.max(8, Math.min(y, window.innerHeight - Math.min(300, items.length * 38 + 16)));
+    // The pointer is in viewport pixels, the menu's left and top in CSS pixels of the zoomed page (ui-scale.ts).
+    const view = cssViewport();
+    const left = Math.max(8, Math.min(toCssPx(x), view.width - 220));
+    const top = Math.max(8, Math.min(toCssPx(y), view.height - Math.min(300, items.length * 38 + 16)));
     this.menu.style.left = `${left}px`;
     this.menu.style.top = `${top}px`;
     window.setTimeout(() => document.addEventListener('pointerdown', this.menuDismiss), 0);

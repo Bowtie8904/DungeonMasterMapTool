@@ -19,6 +19,7 @@ export interface TokenLayerInput {
   /** Interpolated draw positions by token id. */
   shown: Map<string, { x: number; y: number }>;
   rotation: RotationPreview | null;
+  /** The viewport's screen scale (camera scale over UI zoom), for the badges and the HUD drawn at screen size. */
   scale: number;
   isMine(t: Token): boolean;
 }

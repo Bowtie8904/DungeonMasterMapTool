@@ -1,6 +1,7 @@
 // Layout work of a rendered sheet that depends on measured sizes: the two-column masonry of card grids, the height of
 // the background text areas, and the stat source tooltip, which is positioned inside the sheet's root.
 import { isKey } from '../../keys';
+import { cssRect } from '../../ui-scale';
 
 /** Grows a background text area to its content. */
 export function sizeBackgroundArea(t: HTMLTextAreaElement): void {
@@ -45,7 +46,7 @@ export class SheetLayout {
       const cardWidth = (width - gap * (columns - 1)) / columns;
       const cards = [...grid.children].filter((node): node is HTMLElement => node instanceof HTMLElement && !node.hidden);
       for (const node of cards) node.style.width = `${cardWidth}px`;
-      const heights = cards.map(node => node.getBoundingClientRect().height);
+      const heights = cards.map(node => cssRect(node).height);
       const bottoms = Array<number>(columns).fill(0);
       cards.forEach((node, i) => {
         const column = columns === 2 && bottoms[1] < bottoms[0] ? 1 : 0;
@@ -69,8 +70,8 @@ export class SheetLayout {
     this.hideTooltip();
     root.append(tooltip);
     this.tooltip = tooltip;
-    const bounds = root.getBoundingClientRect();
-    const box = anchor.getBoundingClientRect();
+    const bounds = cssRect(root);
+    const box = cssRect(anchor);
     const left = box.left - bounds.left;
     const below = box.bottom - bounds.top + 4;
     const above = box.top - bounds.top - tooltip.offsetHeight - 4;

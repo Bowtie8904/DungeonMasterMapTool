@@ -1,6 +1,7 @@
 // A small popup menu anchored to a button: a list of choices, some of them unavailable with a reason.
 import { isAnyKey, isKey } from '../keys';
 import { el } from './dom';
+import { cssRect, cssViewport } from '../ui-scale';
 
 /** An entry of a {@link openMenu} menu. */
 export interface MenuEntry {
@@ -92,11 +93,13 @@ export function openMenu(anchor: HTMLElement, entries: readonly MenuEntry[], opt
     items[next].focus();
   });
   (anchor.closest('dialog') ?? owner.body).append(menu);
-  const place = anchor.getBoundingClientRect();
-  const { height, width } = menu.getBoundingClientRect();
-  const below = !view || place.bottom + 2 + height <= view.innerHeight || place.top - 2 - height < 0;
+  // In CSS pixels of the zoomed page (ui-scale.ts), the unit of the menu's left and top.
+  const place = cssRect(anchor);
+  const { height, width } = cssRect(menu);
+  const viewport = view ? cssViewport(view) : null;
+  const below = !viewport || place.bottom + 2 + height <= viewport.height || place.top - 2 - height < 0;
   // Kept inside the viewport: an anchor near the right edge (the sidebar) opens the menu leftwards.
-  const left = view ? Math.max(4, Math.min(place.left, view.innerWidth - width - 4)) : place.left;
+  const left = viewport ? Math.max(4, Math.min(place.left, viewport.width - width - 4)) : place.left;
   menu.style.left = `${Math.round(left)}px`;
   menu.style.top = `${Math.round(below ? place.bottom + 2 : place.top - 2 - height)}px`;
   owner.addEventListener('pointerdown', outside, true);

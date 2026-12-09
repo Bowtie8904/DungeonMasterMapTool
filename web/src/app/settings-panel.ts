@@ -8,6 +8,7 @@ import { keyOf } from '../keys';
 import type { MapView } from '../map/map-view';
 import { markAudioGesture, settings } from '../settings';
 import { DiceSettings, type DiceSettingsHost } from './dice-settings';
+import { applyUiScale, setUiSizeFactor, UI_SIZE_CHOICES, uiSizeFactor } from '../ui-scale';
 
 /** What the Settings window needs from the App shell. */
 export interface SettingsPanelHost extends DiceSettingsHost {
@@ -301,7 +302,17 @@ export class SettingsPanel {
       settings.tokenResources = resources.checked;
       this.host.refreshTokenResources();
     });
+    const uiSize = el('select', {}, ...UI_SIZE_CHOICES.map(factor =>
+      el('option', { value: String(factor) }, factor === 1 ? '100% (fit to screen)' : `${Math.round(factor * 100)}%`)));
+    uiSize.value = String(uiSizeFactor());
+    uiSize.setAttribute('aria-label', 'UI size');
+    uiSize.addEventListener('change', () => {
+      setUiSizeFactor(Number(uiSize.value));
+      applyUiScale();
+    });
     return el('div', { class: 'settings-pane-body' },
+      el('label', { class: 'setting-select', title: 'Panels, chat and text grow with your screen so every player sees the same layout. Change this to make them larger or smaller than that on this and your other devices.' },
+        el('span', {}, 'UI size'), uiSize),
       el('label', { class: 'setting-check', title: 'Glide moving tokens between updates. Turn off on slow devices to redraw less.' },
         smooth, ' Smooth token movement'),
       el('label', { class: 'setting-check', title: 'While dragging your token, show a dashed line from its start with the distance in tiles and Daggerheart range.' },

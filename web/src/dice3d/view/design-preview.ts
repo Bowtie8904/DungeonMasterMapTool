@@ -6,9 +6,11 @@
  * dice stand still and it draws only after a change.
  */
 import { ACESFilmicToneMapping, DirectionalLight, Mesh, PerspectiveCamera, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from 'three';
+import { UI_SCALE_EVENT, uiScale } from '../../ui-scale';
 import type { TraySides } from '../constants';
 import type { DiceDesigns, DieRole } from '../types';
 import { DiceKit } from './dice-kit';
+import { viewPixelRatio } from './look';
 import { fillLight, studioEnvironment } from './studio';
 
 const LINEUP: ReadonlyArray<{ slot: DieRole; sides: TraySides; third: number }> = [
@@ -35,6 +37,7 @@ export class DesignPreview {
   private visible = false;
   private raf = 0;
   private disposed = false;
+  private readonly uiScaleChanged = (): void => this.wake();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.camera.position.set(0, 1, 7.6);
@@ -47,6 +50,8 @@ export class DesignPreview {
     });
     this.observer?.observe(canvas);
     if (!this.observer) this.visible = true;
+    // A new UI zoom changes the pixel ratio; with reduced motion nothing else would draw again.
+    window.addEventListener(UI_SCALE_EVENT, this.uiScaleChanged);
   }
 
   /**
@@ -76,6 +81,7 @@ export class DesignPreview {
   dispose(): void {
     this.disposed = true;
     this.observer?.disconnect();
+    window.removeEventListener(UI_SCALE_EVENT, this.uiScaleChanged);
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.meshes.length = 0;
@@ -122,6 +128,9 @@ export class DesignPreview {
     const renderer = this.renderer ?? this.createRenderer();
     const width = this.canvas.clientWidth, height = this.canvas.clientHeight;
     if (!width || !height) { this.wake(); return; } // not laid out yet
+    // The canvas sits in the zoomed UI, so each of its CSS pixels covers `uiScale` viewport pixels.
+    const ratio = viewPixelRatio(window.devicePixelRatio || 1, uiScale());
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     if (this.canvas.width !== Math.round(width * renderer.getPixelRatio()) || this.canvas.height !== Math.round(height * renderer.getPixelRatio())) {
       renderer.setSize(width, height, false);
       this.camera.aspect = width / height;
@@ -140,7 +149,6 @@ export class DesignPreview {
 
   private createRenderer(): WebGLRenderer {
     const renderer = new WebGLRenderer({ canvas: this.canvas, antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
     this.scene.environment = studioEnvironment(renderer);

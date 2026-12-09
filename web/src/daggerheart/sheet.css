@@ -451,9 +451,9 @@ dialog.modal.dh-restdlg, dialog.modal.dh-sorcerer-dialog { width: 560px; }
 
 /* character mancer / level-up wizard */
 /* The wizard is a larger modal: up to this size, as tall as its step and scrolling inside the step body beyond that. */
-dialog.modal.dh-wiz { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 12px; padding: 0; width: min(1060px, calc(100vw - 24px)); max-width: none; max-height: min(780px, calc(100dvh - 24px)); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 16px 50px var(--black-65pct); }
+dialog.modal.dh-wiz { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-top: 3px solid var(--accent); border-radius: 12px; padding: 0; width: min(1060px, calc(var(--app-vw) - 24px)); max-width: none; max-height: min(780px, calc(var(--app-dvh) - 24px)); display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 16px 50px var(--black-65pct); }
 dialog.modal.dh-wiz::backdrop { background: var(--black-55pct); }
-dialog.modal.dh-wiz.small { width: fit-content; max-width: min(520px, calc(100vw - 24px)); padding: 0 18px; }
+dialog.modal.dh-wiz.small { width: fit-content; max-width: min(520px, calc(var(--app-vw) - 24px)); padding: 0 18px; }
 .dh-wiz-x { position: absolute; top: 8px; right: 10px; }
 .dh-wiz-head { padding: 14px 18px 8px; border-bottom: 1px solid var(--border); border-radius: 9px 9px 0 0; background: linear-gradient(90deg, var(--accent-soft), transparent 75%); }
 .dh-wiz-head h2, .dh-wiz-head h3 { margin: 2px 0 4px; font-size: 19px; color: var(--accent); }
@@ -615,7 +615,7 @@ dialog.modal.dh-wiz.small { width: fit-content; max-width: min(520px, calc(100vw
 .dh .domain-list-summary:not(.feature-list-summary) { grid-template-columns: 24px minmax(0, 1fr) 80px 38px 28px auto; }
 .dh.edit-mode .domain-list-summary:not(.feature-list-summary) { grid-template-columns: 24px minmax(0, 1fr) 80px 38px 28px auto; }
 @media (max-width: 680px) {
-  .dh-win.minimised { min-width: 0; max-width: calc(100vw - 16px); }
+  .dh-win.minimised { min-width: 0; max-width: calc(var(--app-vw) - 16px); }
   .dh-win-mini .mini-strip { flex-basis: 100%; }
   .dh-win.minimised .mini-traits { flex-wrap: wrap; }
   .dh-win.minimised .mini-trait { flex-basis: 25%; }

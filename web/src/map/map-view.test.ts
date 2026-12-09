@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameState, Measurement, Overlay } from '../protocol';
 import { MapView } from './map-view';
 import { Store } from '../store';
+import { applyUiScale, UI_REFERENCE_HEIGHT, UI_REFERENCE_WIDTH } from '../ui-scale';
 
 class CanvasStub {
   style = { cursor: '', touchAction: '' };
@@ -48,6 +49,20 @@ const shape: Overlay = { id: 'shape', ownerId: 'player', ownerCampaignId: 'campa
 const measure: Measurement = { id: 'measure', ownerId: 'player', kind: 'distance',
   x1: 400, y1: 400, x2: 500, y2: 400 };
 
+/** A window stub that takes UI_SCALE_EVENT listeners and holds the root's `--ui-zoom`, so a test can change the UI zoom. */
+function windowStub(): Window {
+  const props = new Map<string, string>();
+  const style = { setProperty: (k: string, v: string) => props.set(k, v), getPropertyValue: (k: string) => props.get(k) ?? '' };
+  return Object.assign(new EventTarget(), { devicePixelRatio: 1, innerWidth: UI_REFERENCE_WIDTH,
+    innerHeight: UI_REFERENCE_HEIGHT, document: { documentElement: { style } } }) as unknown as Window;
+}
+
+/** Sets this page's UI zoom by viewport size (2 for a 4K viewport, 1 for the reference one). */
+function setViewport(width: number, height: number): void {
+  Object.assign(window, { innerWidth: width, innerHeight: height });
+  applyUiScale(window);
+}
+
 function state(): GameState {
   return { mapId: 'map', levelId: 'level', grid: { pixelsPerCell: 50 }, images: [], walls: [], doors: [],
     lights: [], lighting: { ambient: 1 }, weather: { type: 'NONE', intensity: 0, lightningIntervalSeconds: 0, seed: 0 },
@@ -62,7 +77,7 @@ describe('map interaction cursors', () => {
   let current: GameState;
   beforeEach(() => {
     vi.stubGlobal('document', { createElement: () => new CanvasStub() });
-    vi.stubGlobal('window', { devicePixelRatio: 1 });
+    vi.stubGlobal('window', windowStub());
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
     vi.stubGlobal('requestAnimationFrame', vi.fn());
     const element = document.createElement('canvas');
@@ -856,6 +871,32 @@ describe('map interaction cursors', () => {
       expect(ctx.arc.mock.calls[0][1]).toBeCloseTo(-49);
       expect(ctx.arc.mock.calls[0][2]).toBeCloseTo(5);
     }
+  });
+
+  it('grows screen-sized annotations and their hit areas with the UI zoom, and redraws when it changes', () => {
+    const ctx = Object.assign(document.createElement('canvas').getContext('2d')!, {
+      save: vi.fn(), restore: vi.fn(), setTransform: vi.fn(), translate: vi.fn(), rotate: vi.fn(),
+      setLineDash: vi.fn(), strokeRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(), lineTo: vi.fn(),
+      stroke: vi.fn(), fill: vi.fn(), arc: vi.fn(),
+    });
+    view.setMeasurements([]);
+    canvas.pointer('pointerdown', 100, 100); canvas.pointer('pointerup', 100, 100);
+    const invalidate = vi.spyOn(view, 'invalidate');
+    try {
+      setViewport(UI_REFERENCE_WIDTH * 2, UI_REFERENCE_HEIGHT * 2);
+      expect(invalidate).toHaveBeenCalled();
+      vi.clearAllMocks();
+      view['drawToolAnnotations'](ctx, current);
+      // The camera is unchanged (world = screen pixels); the dashes, handle offset and handle radius double.
+      expect(ctx.setLineDash.mock.calls[0][0][0]).toBeCloseTo(10);
+      expect(ctx.strokeRect).toHaveBeenCalledWith(-25, -25, 50, 50);
+      expect(ctx.arc.mock.calls[0][1]).toBeCloseTo(-73);
+      expect(ctx.arc.mock.calls[0][2]).toBeCloseTo(10);
+      expect(view['input']['selectionAt'](100, 100 - 25 - 48 - 17)?.kind).toBe('rotation');
+    } finally {
+      setViewport(UI_REFERENCE_WIDTH, UI_REFERENCE_HEIGHT);
+    }
+    expect(view['input']['selectionAt'](100, 100 - 25 - 48 - 17)?.kind).not.toBe('rotation');
   });
 
   it('renders only light-gray door/window badges with distinct open and closed glyphs', () => {

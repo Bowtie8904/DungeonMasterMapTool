@@ -9,6 +9,7 @@ import { startDmParty } from './dm-party';
 import { startSession } from './core/session';
 import { installActionLog, installClientLog } from './client-log';
 import { loadAccountSettings } from './account-settings';
+import { applyUiScale, installUiScale } from './ui-scale';
 
 const root = document.getElementById('app')!;
 const sheetMatch = /^\/sheet\/([^/]+)\/?$/.exec(location.pathname);
@@ -19,11 +20,14 @@ const pageName = params.get('dm-compendium') === '1' ? 'DM compendium' : params.
   : params.get('dm-party') === '1' ? 'DM party inventory'
   : popout ? `${popout} pop-out` : sheetMatch ? (params.get('dm-sheet') === '1' ? 'DM sheet' : 'sheet') : 'map';
 installClientLog(pageName);
+// Before the first layout; applied again once the account's settings (the player's UI size) are in local storage.
+installUiScale();
 installActionLog(pageName);
 
 /** Starts the map page once the player's account settings are in local storage (a new session URL starts empty). */
 function startMain(): void {
   void loadAccountSettings().then(() => {
+    applyUiScale();
     const app = new App(root, () => void showLogin(root, startMain));
     app.start();
   });
@@ -43,7 +47,10 @@ if (params.get('dm-compendium') === '1') {
     history.replaceState(null, '', location.pathname + location.search);
   }
   const accountSettings = params.get('dm-sheet') === '1' ? Promise.resolve() : loadAccountSettings();
-  void accountSettings.then(() => startSheet(root, decodeURIComponent(sheetMatch[1])));
+  void accountSettings.then(() => {
+    applyUiScale();
+    startSheet(root, decodeURIComponent(sheetMatch[1]));
+  });
 } else {
   // The session cookie is HttpOnly: try the socket first, the login screen appears when it is refused.
   startMain();

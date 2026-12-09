@@ -15,6 +15,7 @@ import { tagTeamEventCard, tagTeamRollMarks } from './daggerheart/tag-team-card'
 import { groupRollMarks } from './daggerheart/group-action';
 import { partyEventCard } from './daggerheart/party-event-card';
 import { dieShape, hasDieShape } from './dice-shapes';
+import { cssRect, cssViewport } from './ui-scale';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
 let previewId = 0;
@@ -110,27 +111,29 @@ function hideLayer(panel: HTMLElement): void {
  * its rows) when there is room, otherwise below or above the anchor, whichever has more room.
  */
 function placePanel(panel: HTMLElement, anchor: HTMLElement, beside?: HTMLElement | null): void {
-  const bounds = anchor.getBoundingClientRect();
+  const bounds = cssRect(anchor);
+  const view = cssViewport();
   const margin = 12;
   const gap = 8;
-  const sidebarLeft = (beside ?? anchor.closest('.sidebar'))?.getBoundingClientRect().left ?? bounds.left;
+  const besideEl = beside ?? anchor.closest('.sidebar');
+  const sidebarLeft = besideEl ? cssRect(besideEl).left : bounds.left;
   const availableLeft = sidebarLeft - gap - margin;
   if (availableLeft >= 160) {
     const width = Math.min(400, availableLeft);
     panel.style.width = `${width}px`;
-    panel.style.maxHeight = `${Math.max(0, Math.min(380, window.innerHeight - 2 * margin))}px`;
+    panel.style.maxHeight = `${Math.max(0, Math.min(380, view.height - 2 * margin))}px`;
     panel.style.left = `${sidebarLeft - gap - width}px`;
-    const height = panel.getBoundingClientRect().height;
-    panel.style.top = `${Math.max(margin, Math.min(bounds.top, window.innerHeight - margin - height))}px`;
+    const height = cssRect(panel).height;
+    panel.style.top = `${Math.max(margin, Math.min(bounds.top, view.height - margin - height))}px`;
   } else {
-    const width = Math.max(0, Math.min(400, window.innerWidth - 2 * margin));
+    const width = Math.max(0, Math.min(400, view.width - 2 * margin));
     const above = Math.max(0, bounds.top - gap - margin);
-    const below = Math.max(0, window.innerHeight - margin - bounds.bottom - gap);
+    const below = Math.max(0, view.height - margin - bounds.bottom - gap);
     const placeBelow = below >= above;
     panel.style.width = `${width}px`;
     panel.style.maxHeight = `${Math.min(380, placeBelow ? below : above)}px`;
-    panel.style.left = `${Math.max(margin, Math.min(bounds.left, window.innerWidth - width - margin))}px`;
-    const height = panel.getBoundingClientRect().height;
+    panel.style.left = `${Math.max(margin, Math.min(bounds.left, view.width - width - margin))}px`;
+    const height = cssRect(panel).height;
     panel.style.top = `${placeBelow ? bounds.bottom + gap : bounds.top - gap - height}px`;
   }
 }

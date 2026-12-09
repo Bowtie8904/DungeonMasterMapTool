@@ -3,6 +3,7 @@ import { TokenMotion } from '../motion';
 import type { Door, GameState, Measurement, Overlay, Token } from '../protocol';
 import type { TokenResources } from '../token-resources';
 import type { DrawingStyle, DrawMode, MapTool } from '../tools';
+import { UI_SCALE_EVENT } from '../ui-scale';
 import type { Polygon } from '../vision';
 import { applyWeatherConfig, flashStyle, lightningFlash, weatherKind } from '../weather';
 import { Camera, Viewport } from './camera';
@@ -111,6 +112,8 @@ export class MapView {
     this.input.attach();
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
+    // Labels, handles and badges are drawn at the UI's size, so a new UI zoom redraws them.
+    this.win.addEventListener(UI_SCALE_EVENT, this.uiScaleChanged);
     this.resize();
     requestAnimationFrame((t) => this.frame(t));
   }
@@ -141,6 +144,10 @@ export class MapView {
     this.invalidate();
   }
 
+  /** The window whose UI zoom the map follows (kept, so `destroy` removes the listener from the same one). */
+  private readonly win = window;
+  private readonly uiScaleChanged = (): void => this.invalidate();
+
   invalidate(): void {
     if (this.paused) this.input.cancelPingHold();
     this.dirty = true;
@@ -158,6 +165,7 @@ export class MapView {
     this.input.cancelPingHold();
     this.destroyed = true;
     this.resizeObserver.disconnect();
+    this.win.removeEventListener(UI_SCALE_EVENT, this.uiScaleChanged);
     this.images.clear(); this.overlays.clear(); this.glowCache.clear();
     if (this.sceneCache) this.sceneCache.width = this.sceneCache.height = 1;
     this.sceneCache = null;
@@ -448,25 +456,25 @@ export class MapView {
     drawToolAnnotations(ctx, s, this, { viewport: this.viewport, input: this.input, overlays: this.overlays,
       drawResources: (c) => {
         if (!this.showResources || this.resources.size === 0) return;
-        drawOwnTokenResources(c, s, this.resources, { shown: this.shown, scale: this.cam.scale, isMine: (t) => this.isMine(t) });
+        drawOwnTokenResources(c, s, this.resources, { shown: this.shown, scale: this.viewport.screenScale, isMine: (t) => this.isMine(t) });
       } });
   }
 
   private drawDoors(ctx: CanvasRenderingContext2D, s: GameState): void {
     for (const d of s.doors) {
-      if (!doorVisible(d, s, this.fog, this.cam.scale)) continue;
+      if (!doorVisible(d, s, this.fog, this.viewport.screenScale)) continue;
       const window = (d.kind ?? '').toLowerCase() === 'window';
       this.drawBadge(ctx, (d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2, '#dddddd', window, d.open);
     }
   }
 
   private drawBadge(ctx: CanvasRenderingContext2D, cx: number, cy: number, color: string, window: boolean, open: boolean): void {
-    drawDoorBadge(ctx, this.cam.scale, cx, cy, color, window, open);
+    drawDoorBadge(ctx, this.viewport.screenScale, cx, cy, color, window, open);
   }
 
   private drawTokens(ctx: CanvasRenderingContext2D, s: GameState, ppc: number): void {
     drawTokens(ctx, s, ppc, { images: this.images, fog: this.fog, shown: this.shown, rotation: this.rotation,
-      fogOn: this.fog.grid !== null && this.state?.view?.fogEnabled !== false, scale: this.cam.scale,
+      fogOn: this.fog.grid !== null && this.state?.view?.fogEnabled !== false, scale: this.viewport.screenScale,
       isMine: (t) => this.isMine(t) });
   }
 

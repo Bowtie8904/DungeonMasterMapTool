@@ -4,7 +4,7 @@ import { dieShape } from '../geometry';
 import type { DiceDesigns } from '../types';
 import {
   MIN_NUMBER_CONTRAST, PRESETS, applyPreset, defaultEdge, designKey, faceLabels, faceUv, faceUvPolygon, fitTable, isPreset, numberContrast,
-  patchDesign, randomDesign, textureSize, withDesign,
+  patchDesign, randomDesign, textureSize, viewPixelRatio, withDesign,
 } from './look';
 import { DIE_TEXTURES } from '../types';
 
@@ -34,6 +34,25 @@ describe('fitTable', () => {
     const f = fitTable(0, 0);
     expect(Number.isFinite(f.top)).toBe(true);
     expect(f.right).toBeGreaterThanOrEqual(TABLE.halfWidth);
+  });
+});
+
+describe('viewPixelRatio', () => {
+  it('keeps the device ratio (capped at 2) on the reference screen', () => {
+    expect(viewPixelRatio(1, 1)).toBe(1);
+    expect(viewPixelRatio(1.5, 1)).toBe(1.5);
+    expect(viewPixelRatio(3, 1)).toBe(2);
+    expect(viewPixelRatio(2, 1, false)).toBe(1);
+  });
+
+  it('covers the viewport pixels of a zoomed UI', () => {
+    expect(viewPixelRatio(1, 2)).toBe(2);
+    expect(viewPixelRatio(2, 1.5)).toBe(3);
+    expect(viewPixelRatio(2, 2, false)).toBe(2);
+  });
+
+  it('falls back to 1 for missing values', () => {
+    expect(viewPixelRatio(Number.NaN, 0)).toBe(1);
   });
 });
 

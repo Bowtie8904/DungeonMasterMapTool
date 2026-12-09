@@ -1,4 +1,5 @@
 import type { GameState } from '../protocol';
+import { uiScale } from '../ui-scale';
 
 /** Screen offset (CSS pixels) and zoom of the map: screen = world * scale + offset. */
 export interface Camera {
@@ -21,6 +22,20 @@ export class Viewport {
   height = 0;
 
   constructor(readonly canvas: HTMLCanvasElement) {}
+
+  /** The page's UI zoom; the map canvas cancels it, so the camera and pointer math stay in the canvas' own pixels. */
+  get uiScale(): number {
+    return uiScale();
+  }
+
+  /**
+   * World units per UI pixel, inverted: the divisor for overlays drawn at a constant screen size (labels, handles,
+   * selection outlines, badges). It is the camera scale divided by the UI zoom, so those overlays grow with the zoomed
+   * UI around the map on a large screen; at a UI zoom of 1 it equals the camera scale.
+   */
+  get screenScale(): number {
+    return this.cam.scale / this.uiScale;
+  }
 
   /** Reads the canvas' CSS size and sizes its backing store to match. */
   resize(lowResource: boolean): void {

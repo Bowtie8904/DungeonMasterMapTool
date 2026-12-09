@@ -219,7 +219,7 @@ button.share-icon:disabled { opacity: .25; }
 .tag-team-event-consequence { margin-top: 8px; padding: 6px 9px; border-radius: 7px; background: var(--white-12); font-size: 12px; }
 .tag-team-type { font-size: 10px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-soft); }
 /* Source previews and roll breakdowns: manual popovers in the top layer (above every window); placed by chat.ts. */
-.roll-source-preview, .roll-breakdown { display: none; position: fixed; inset: auto; margin: 0; z-index: 10000; box-sizing: border-box; max-height: min(380px, calc(100vh - 24px)); overflow: auto; padding: 14px; border: 1px solid var(--accent-border); border-left: 3px solid var(--accent); border-radius: 8px; background: linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--panel); color: var(--text); box-shadow: 0 8px 28px var(--black-88); font-size: 12px; line-height: 1.6; cursor: auto; }
+.roll-source-preview, .roll-breakdown { display: none; position: fixed; inset: auto; margin: 0; z-index: 10000; box-sizing: border-box; max-height: min(380px, calc(var(--app-vh) - 24px)); overflow: auto; padding: 14px; border: 1px solid var(--accent-border); border-left: 3px solid var(--accent); border-radius: 8px; background: linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--panel); color: var(--text); box-shadow: 0 8px 28px var(--black-88); font-size: 12px; line-height: 1.6; cursor: auto; }
 .roll-source-preview.open, .roll-breakdown.open { display: block; }
 .source-preview-hint { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--white-12); color: var(--muted); font-size: 11px; }
 .roll-breakdown-head { display: flex; align-items: baseline; gap: 10px; }

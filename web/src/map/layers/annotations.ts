@@ -33,7 +33,8 @@ export interface AnnotationParts {
  */
 export function drawToolAnnotations(ctx: CanvasRenderingContext2D, s: GameState, view: AnnotationView, parts: AnnotationParts): void {
   const { input, overlays } = parts;
-  const scale = parts.viewport.cam.scale;
+  // The annotations keep a constant size on screen, growing with the UI zoom like the panels around the map.
+  const scale = parts.viewport.screenScale;
   const ppc = s.grid.pixelsPerCell;
   ctx.save();
   parts.viewport.world(ctx);
