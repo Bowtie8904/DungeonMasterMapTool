@@ -13,7 +13,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Base64;
-import java.util.Iterator;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -67,8 +68,9 @@ public class Dd2vttImportService
 
         parseWalls(root, project, pixelsPerGrid);
         parseLights(root, project, pixelsPerGrid);
-        parsePortals(root, project, pixelsPerGrid);
+        List<PortalClassifier.Imported> portals = parsePortals(root, project, pixelsPerGrid);
         new FogService().ensureMask(project);
+        PortalClassifier.classify(project, portals);
         if (Tuning.IMPORT_AUTO_LABEL_ROOMS.get())
         {
             RoomLabelService.addImportedRoomLabels(project);
@@ -311,48 +313,59 @@ public class Dd2vttImportService
         return "#" + hex.toUpperCase(Locale.ROOT);
     }
 
-    private void parsePortals(JsonNode root, DmProject project, double pixelsPerGrid)
+    private List<PortalClassifier.Imported> parsePortals(JsonNode root, DmProject project, double pixelsPerGrid)
     {
+        List<PortalClassifier.Imported> imported = new ArrayList<>();
         JsonNode portals = root.path("portals");
         if (!portals.isArray())
         {
-            return;
+            return imported;
         }
-        Iterator<JsonNode> iterator = portals.iterator();
-        while (iterator.hasNext())
+        for (JsonNode node : portals)
         {
-            JsonNode node = iterator.next();
-            String type = node.path("type").asText("door");
-            JsonNode bounds = node.path("bounds");
-            if (bounds.isArray() && bounds.size() == 2 && bounds.get(0).isObject())
+            double[] line = portalLine(node.path("bounds"));
+            if (line == null)
             {
-                JsonNode a = bounds.get(0);
-                JsonNode b = bounds.get(1);
-                project.getInteractables().add(DmProject.Interactable.builder()
-                                                                     .id(node.path("id").asText("portal-" + UUID.randomUUID()))
-                                                                     .type(type)
-                                                                     .x1(toPixels(a.path("x").asDouble(), pixelsPerGrid))
-                                                                     .y1(toPixels(a.path("y").asDouble(), pixelsPerGrid))
-                                                                     .x2(toPixels(b.path("x").asDouble(), pixelsPerGrid))
-                                                                     .y2(toPixels(b.path("y").asDouble(), pixelsPerGrid))
-                                                                     .state(node.path("closed").asBoolean(true) ? "closed" : "open")
-                                                                     .blocksSightWhenClosed(true)
-                                                                     .build());
+                continue;
             }
-            else if (bounds.isArray() && bounds.size() == 4)
-            {
-                project.getInteractables().add(DmProject.Interactable.builder()
-                                                                     .id(node.path("id").asText("portal-" + UUID.randomUUID()))
-                                                                     .type(type)
-                                                                     .x1(toPixels(bounds.get(0).asDouble(), pixelsPerGrid))
-                                                                     .y1(toPixels(bounds.get(1).asDouble(), pixelsPerGrid))
-                                                                     .x2(toPixels(bounds.get(2).asDouble(), pixelsPerGrid))
-                                                                     .y2(toPixels(bounds.get(3).asDouble(), pixelsPerGrid))
-                                                                     .state(node.path("closed").asBoolean(true) ? "closed" : "open")
-                                                                     .blocksSightWhenClosed(true)
-                                                                     .build());
-            }
+            Boolean closed = node.path("closed").isBoolean() ? node.path("closed").asBoolean() : null;
+            DmProject.Interactable portal = DmProject.Interactable.builder()
+                                                                  .id(node.path("id").asText("portal-" + UUID.randomUUID()))
+                                                                  .type(explicitPortalType(node))
+                                                                  .x1(toPixels(line[0], pixelsPerGrid))
+                                                                  .y1(toPixels(line[1], pixelsPerGrid))
+                                                                  .x2(toPixels(line[2], pixelsPerGrid))
+                                                                  .y2(toPixels(line[3], pixelsPerGrid))
+                                                                  .state(closed == null || closed ? "closed" : "open")
+                                                                  .blocksSightWhenClosed(true)
+                                                                  .build();
+            project.getInteractables().add(portal);
+            imported.add(new PortalClassifier.Imported(portal, closed));
         }
+        return imported;
+    }
+
+    /** Grid-unit line {x1, y1, x2, y2} from either bounds shape, or {@code null} when unreadable. */
+    private static double[] portalLine(JsonNode bounds)
+    {
+        if (bounds.isArray() && bounds.size() == 2 && bounds.get(0).isObject())
+        {
+            return new double[]{bounds.get(0).path("x").asDouble(), bounds.get(0).path("y").asDouble(),
+                    bounds.get(1).path("x").asDouble(), bounds.get(1).path("y").asDouble()};
+        }
+        if (bounds.isArray() && bounds.size() == 4)
+        {
+            return new double[]{bounds.get(0).asDouble(), bounds.get(1).asDouble(),
+                    bounds.get(2).asDouble(), bounds.get(3).asDouble()};
+        }
+        return null;
+    }
+
+    /** "door" or "window" when the file names one (not part of the Universal VTT format), otherwise {@code null}. */
+    private static String explicitPortalType(JsonNode node)
+    {
+        String type = node.path("type").asText("").trim().toLowerCase(Locale.ROOT);
+        return "door".equals(type) || "window".equals(type) ? type : null;
     }
 
     private double resolvePixelsPerGrid(JsonNode root)

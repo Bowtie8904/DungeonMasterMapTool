@@ -89,6 +89,77 @@ class Dd2vttImportServiceTest {
         }
     }
 
+    // Rooms A (1..5 x 1..5), B (5..9 x 1..5), closet C (9..11 x 1..3) and shed D (11..13 x 1..3), in grid units;
+    // the yard portal stands alone outside. Each closet/shed has exactly one portal.
+    private static final String ROOM_WALLS = "[[1,1,5,1],[5,1,9,1],[9,1,11,1],[11,1,13,1],[1,5,5,5],[5,5,9,5],"
+            + "[1,1,1,5],[5,1,5,5],[9,1,9,5],[11,1,11,3],[13,1,13,3],[9,3,13,3]]";
+
+    private static String roomPortals(boolean ab, boolean aOut, boolean aOut2, boolean bOut, boolean bc, boolean dOut,
+                                      boolean yard) {
+        return "[" + portal("ab", 5, 2.5, 5, 3.5, ab) + "," + portal("aOut", 2.5, 5, 3.5, 5, aOut) + ","
+                + portal("aOut2", 1, 2.5, 1, 3.5, aOut2) + "," + portal("bOut", 6.5, 1, 7.5, 1, bOut) + ","
+                + portal("bc", 9, 1.5, 9, 2.5, bc) + "," + portal("dOut", 11.5, 1, 12.5, 1, dOut) + ","
+                + portal("yard", 12, 7, 12, 8, yard) + "]";
+    }
+
+    private static String portal(String id, double x1, double y1, double x2, double y2, boolean closed) {
+        return "{\"id\":\"" + id + "\",\"bounds\":[{\"x\":" + x1 + ",\"y\":" + y1 + "},{\"x\":" + x2 + ",\"y\":" + y2
+                + "}],\"closed\":" + closed + ",\"freestanding\":false}";
+    }
+
+    private DmProject importRooms(String portals) throws Exception {
+        Path sourceDir = tempDir.resolve("rooms");
+        Files.createDirectories(sourceDir);
+        ImageIO.write(new BufferedImage(1400, 1000, BufferedImage.TYPE_INT_ARGB), "png", sourceDir.resolve("map.png").toFile());
+        Path dd2vtt = sourceDir.resolve("rooms.dd2vtt");
+        Files.writeString(dd2vtt, "{\"image\":\"map.png\",\"resolution\":{\"pixels_per_grid\":100},\"line_of_sight\":"
+                + ROOM_WALLS + ",\"portals\":" + portals + "}");
+        Path projectDir = tempDir.resolve("rooms-project");
+        Files.createDirectories(projectDir);
+        return new Dd2vttImportService().importToProject(dd2vtt, projectDir);
+    }
+
+    private static String typeAndState(DmProject project, String id) {
+        DmProject.Interactable portal = project.getInteractables().stream().filter(p -> id.equals(p.getId())).findFirst()
+                .orElseThrow();
+        return portal.getType() + " " + portal.getState();
+    }
+
+    @Test
+    void closedFlagDecidesDoorsAndWindowsWhenItVaries() throws Exception {
+        DmProject project = importRooms(roomPortals(true, false, false, true, false, true, false));
+
+        assertEquals("door closed", typeAndState(project, "ab"));
+        assertEquals("window open", typeAndState(project, "aOut"));
+        assertEquals("window open", typeAndState(project, "aOut2"));
+        assertEquals("door closed", typeAndState(project, "bOut"));
+        assertEquals("door open", typeAndState(project, "bc"), "open portal that is the closet's only way in");
+        assertEquals("door closed", typeAndState(project, "dOut"));
+        assertEquals("window open", typeAndState(project, "yard"));
+    }
+
+    @Test
+    void roomLayoutDecidesWhenClosedFlagIsTheSameEverywhere() throws Exception {
+        DmProject project = importRooms(roomPortals(true, true, true, true, true, true, true));
+
+        assertEquals("door closed", typeAndState(project, "ab"), "between two rooms");
+        assertEquals("window open", typeAndState(project, "aOut"), "room to outside");
+        assertEquals("window open", typeAndState(project, "aOut2"), "room to outside");
+        assertEquals("window open", typeAndState(project, "bOut"), "room with several portals to outside");
+        assertEquals("door closed", typeAndState(project, "bc"), "between two rooms");
+        assertEquals("door closed", typeAndState(project, "dOut"), "only portal of the shed");
+        assertEquals("door closed", typeAndState(project, "yard"), "no room on either side");
+    }
+
+    @Test
+    void explicitPortalTypeIsKept() throws Exception {
+        String portals = roomPortals(true, false, false, true, false, true, false)
+                .replace("\"id\":\"ab\",", "\"id\":\"ab\",\"type\":\"window\",");
+        DmProject project = importRooms(portals);
+
+        assertEquals("window closed", typeAndState(project, "ab"));
+    }
+
     private Path writeSampleDd2vtt() throws Exception {
         Path sourceDir = tempDir.resolve("usb");
         Files.createDirectories(sourceDir);

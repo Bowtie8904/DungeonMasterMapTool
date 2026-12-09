@@ -265,6 +265,8 @@ The *Weather* section sets the ambient weather of the current map, shown to the 
 
 Imported doors and windows, and those drawn with the Map building tools, are interactive objects.
 
+- **On import**, `.dd2vtt` files don't say which portals are doors. When the file marks some portals closed and others open (Dungeon Alchemist does this), closed ones become doors and open ones become windows. Windows here include see-through barriers such as fences and low walls. An open portal that is the only way into an enclosed room becomes an open door. When the file marks every portal the same way, the room layout decides instead: a portal between two rooms, the only portal of a room, or one with no room on either side is a door, and a portal from a room to the outside is a window. Imported windows start open; doors keep the state from the file. Use right-click > Door / Window to correct any portal.
+
 - Each has a round **icon badge** in the DM view (open/closed glyph, green when open and red when closed by default for both doors and windows) above the fog. Door and window colours are configured separately.
 - With the Select tool, **click the badge or the door line** to open or close it. Hovering highlights it.
 - State affects line of sight and lighting immediately, is undoable and is saved with the map.

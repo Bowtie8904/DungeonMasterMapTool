@@ -149,6 +149,35 @@ public final class RoomFillService {
         return inside;
     }
 
+    /**
+     * @param ids   component id per grid cell, {@code -1} on barrier cells
+     * @param rooms per component id: enclosed and holding a clear square of the minimum dimension
+     */
+    public record Components(int[] ids, boolean[] rooms) {
+    }
+
+    /** Every 4-connected area between barriers, numbered in row-major seed order. */
+    public static Components components(FogMask mask, BitSet barrier, double minimumDimension) {
+        int total = mask.getCols() * mask.getRows();
+        int[] ids = new int[total];
+        Arrays.fill(ids, -1);
+        List<Boolean> rooms = new ArrayList<>();
+        BitSet visited = (BitSet) barrier.clone();
+        BitSet squareEnds = minimumDimension > 0 ? fullSquareEnds(mask, barrier, minimumDimension) : null;
+        for (int seed = visited.nextClearBit(0); seed < total; seed = visited.nextClearBit(seed + 1)) {
+            Component area = flood(mask, barrier, visited, seed);
+            for (int cell : area.cells()) {
+                ids[cell] = rooms.size();
+            }
+            rooms.add(!area.leaked() && containsFullSquare(area.cells(), squareEnds));
+        }
+        boolean[] flags = new boolean[rooms.size()];
+        for (int i = 0; i < flags.length; i++) {
+            flags[i] = rooms.get(i);
+        }
+        return new Components(ids, flags);
+    }
+
     public static List<double[]> enclosedRoomCenters(FogMask mask, BitSet barrier, double minimumDimension) {
         List<double[]> centers = new ArrayList<>();
         BitSet visited = (BitSet) barrier.clone();
