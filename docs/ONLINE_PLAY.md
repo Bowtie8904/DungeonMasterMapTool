@@ -206,7 +206,7 @@ editor is a dialog laid out like Settings: title and close button on top, Cancel
   (the DM chat: `dmRoll` with `preset` and `args`, where the secret-roll toggle applies), and the host resolves it
   (`DicePresets.resolve`) and throws its dice like any roll. The section's **Roll** rolls with the defaults.
 - **The card:** a special message (like the party inventory cards): a "Dice preset" banner with the command, the preset's
-  name, how it was typed and its dice. A preset of numbers alone without a report text is shown as an ordinary roll (dice,
+  name. A preset of numbers alone without a report text is shown as an ordinary roll (dice,
   total and breakdown) titled with its name, under the same banner. With a report text the card shows only that
   sentence: arguments as `{1}`, die rows by name (`{find}`, any case); a row of numbers gives its total, a row of texts the
   side that came up ("A", "A and B", "A, B and C" for several dice). Without one it lists each row: its texts, or the total

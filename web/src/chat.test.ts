@@ -95,7 +95,7 @@ it('renders a dice preset roll with only its report sentence, whose items are cl
     expect(card.classList.contains('dice-preset-report')).toBe(true);
     expect(card.querySelector('.preset-banner')!.text()).toBe('Forage');
     expect(card.querySelector('.preset-tag')).toBeNull();
-    expect(card.querySelector('.preset-subtitle')!.text()).toBe('/forage "dark swamp" 1 · 1d6 + 1d4');
+    expect(card.querySelector('.preset-subtitle')).toBeNull();
     expect(card.querySelector('.preset-sentence')!.text()).toBe('In the dark swamp you find 3 portions of Rope.');
     expect(card.querySelector('.preset-results')).toBeNull();
     await card.querySelector('.preset-item.claimable')!.click();

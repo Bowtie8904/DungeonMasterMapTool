@@ -211,13 +211,6 @@ export function mayChange(preset: DicePreset, viewer: string): boolean {
   return viewer === 'dm' || preset.owner === viewer;
 }
 
-/** A card's arguments as typed (a phrase with spaces in quotes) and dice (`1d6 + 2d4`), for its subtitle. */
-export function cardSubtitle(card: PresetCard): string {
-  const args = card.args.map(arg => /\s/.test(arg) || !arg ? `"${arg}"` : arg);
-  const dice = card.rows.map(row => `${row.values.length}d${row.sides}`).join(' + ');
-  return `${[`/${card.command}`, ...args].join(' ')} · ${dice}`;
-}
-
 /** Whether a roll's `preset` field is a card this client can draw. */
 export function isPresetCard(value: unknown): value is PresetCard {
   const card = value as PresetCard | undefined;

@@ -1,10 +1,10 @@
 // A dice preset roll's chat card, a special message like the party and transfer cards: the preset's name as its headline,
-// how it was typed, then either its report sentence or each die row's result. Items the dice came up with are links a player
+// then either its report sentence or each die row's result. Items the dice came up with are links a player
 // clicks once to claim the item into a character. A preset of numbers alone without a report is drawn as an ordinary roll
 // titled with the preset's name (chat.ts `rollBody`).
 import { el } from '../core/dom';
 import { sharedText } from '../daggerheart/text-catalog';
-import { cardSubtitle, type PresetCard } from './model';
+import type { PresetCard } from './model';
 
 /** Claims item `index` of a preset roll's card (the player chat sets it; the DM chat shows items without it). */
 export type PresetItemClaim = (index: number, name: string) => void;
@@ -52,9 +52,8 @@ function rows(card: PresetCard, claim?: PresetItemClaim): HTMLElement {
   }));
 }
 
-/** The body of a preset roll's special message: its name as the headline, how it was typed, and the report or the rows. */
+/** The body of a preset roll's special message: its name as the headline, then the report or the rows. */
 export function presetCardBody(card: PresetCard, claim?: PresetItemClaim): HTMLElement {
   return el('div', { class: 'roll-body preset-body' }, el('div', { class: 'preset-banner' }, el('strong', {}, card.name)),
-    el('div', { class: 'preset-subtitle' }, cardSubtitle(card)),
     card.report !== undefined || card.reportParts ? report(card, claim) : rows(card, claim));
 }

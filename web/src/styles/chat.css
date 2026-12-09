@@ -296,7 +296,6 @@ button.share-icon:disabled { opacity: .25; }
 .entry.dice-preset-report { border-color: var(--preset-report-border); border-left: 4px solid var(--preset-report-stripe); background: var(--chat-report-bg); }
 .preset-banner { padding: 10px 14px 0; color: var(--preset-banner-text); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
 .preset-body { padding: 0 0 12px; }
-.preset-subtitle { padding: 2px 14px 0; color: var(--muted); font-size: 11.5px; font-family: Consolas, "Cascadia Mono", monospace; overflow-wrap: anywhere; }
 .preset-sentence { margin: 6px 12px 0; color: var(--text); padding: 9px 12px; border-radius: 7px; background: var(--preset-report-bg); font-size: 14px; line-height: 1.5; text-align: center; }
 .preset-results { color: var(--text); display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 6px 12px 0; padding: 9px 12px; border-radius: 7px; background: var(--preset-report-bg); }
 .preset-result { display: grid; justify-items: center; gap: 3px; }

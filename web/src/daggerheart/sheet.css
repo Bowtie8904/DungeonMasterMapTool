@@ -56,7 +56,8 @@
 .dh .vitals { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow-x: auto; padding: 0; background: transparent; }
 .dh .vitals[hidden] { display: none; }
 .dh .v-left { display: grid; grid-template-columns: 60px 114px minmax(120px, 1fr) 114px 114px; gap: 6px; min-width: 546px; }
-.dh .v-left .v-e .big { text-align: center; }
+/* The Evasion label is wider than the 60px column leaves inside the default padding: narrower sides keep it centred. */
+.dh .v-left .v-e { padding-left: 4px; padding-right: 4px; text-align: center; }
 .dh .v-left .v-a, .dh .v-left .v-hp, .dh .v-left .v-st { width: 114px; padding: 6px 6px 4px; }
 .dh .v-left .big { font-size: 20px; }
 .dh .v-left .pips { flex-wrap: wrap; }
@@ -553,6 +554,7 @@ dialog.modal.dh-wiz.small { width: fit-content; max-width: min(520px, calc(var(-
 .mini-strip button.mini-damage svg { width: 16px; height: 16px; }
 .mini-strip button.mini-damage:hover:not(:disabled), .mini-strip button.mini-damage:focus-visible { color: var(--text); border-color: var(--hp, var(--debuff)); }
 .mini-strip button.mini-damage:disabled { opacity: .4; cursor: not-allowed; }
+.mini-strip button.mini-help:hover:not(:disabled), .mini-strip button.mini-help:focus-visible { border-color: var(--accent); }
 .mini-strip .nm { font-size: 10px; line-height: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .mini-strip .md { font-size: 14px; line-height: 15px; font-weight: 700; }
 .dh-win.minimised .dh-win-mini:not(:empty) { display: flex; align-items: stretch; gap: 6px; flex-wrap: wrap; }

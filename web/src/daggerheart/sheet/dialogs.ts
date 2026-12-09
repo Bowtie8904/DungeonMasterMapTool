@@ -26,9 +26,9 @@ export class SheetDialogs {
    * The core Help an Ally dialog. It also lists the sheet's help rules and reads its helper dice, loaded before it opens
    * (the sheet's own state, no host request); a help commits through the commit path with the chosen ally.
    */
-  help(choice?: Pick<HelpChoice, 'source' | 'rule'>): Promise<void> {
-    const { c, opts, root, v2 } = this.sheet;
-    const open = (choices: HelpChoice[], die: number) => openHelpAlly(root, c, () => opts.restActors?.() ?? [], async (target, help) => {
+  help(choice?: Pick<HelpChoice, 'source' | 'rule'>, host: HTMLElement = this.sheet.root): Promise<void> {
+    const { c, opts, v2 } = this.sheet;
+    const open = (choices: HelpChoice[], die: number) => openHelpAlly(host, c, () => opts.restActors?.() ?? [], async (target, help) => {
       if (!opts.onHelpAlly) throw new Error(sharedText('sheet.notConnected.helpAlly'));
       await opts.onHelpAlly(target, help);
     }, choice, { choices, die, send: async (target, selected) => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sharedText } from '../daggerheart/text-catalog';
-import { cardSubtitle, normalizedPreset, presetCommand, presetProblem, presetUsage, splitArguments, type DicePreset } from './model';
+import { normalizedPreset, presetCommand, presetProblem, presetUsage, splitArguments, type DicePreset } from './model';
 
 const forage: DicePreset = {
   command: 'forage', name: 'Forage', owner: 'p1', ownerName: 'Bram',
@@ -50,13 +50,5 @@ describe('the editor checks', () => {
     const saved = normalizedPreset({ ...forage, command: ' Forage ', dice: [{ name: ' Sky ', count: 1, sides: 2, faces: [' ', ''] }] });
     expect(saved.command).toBe('forage');
     expect(saved.dice[0]).toEqual({ name: 'Sky', count: 1, sides: 2 });
-  });
-});
-
-describe('the card', () => {
-  it('shows how the preset was typed and its dice', () => {
-    expect(cardSubtitle({ command: 'forage', name: 'Forage', args: ['dark swamp', '2'],
-      rows: [{ name: 'Find', sides: 6, values: [2] }, { name: 'Portions', sides: 4, values: [3, 2] }] }))
-      .toBe('/forage "dark swamp" 2 · 1d6 + 2d4');
   });
 });

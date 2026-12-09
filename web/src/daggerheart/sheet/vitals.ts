@@ -2,7 +2,7 @@
 // trait sidebar; and the minimised window's strip.
 import { signed } from '../../core/util/format';
 import { sharedText } from '../text-catalog';
-import { el } from '../../core/dom';
+import { el, setDisabledReason } from '../../core/dom';
 import { TRAIT_ACTIONS, TRAIT_ORDER } from '../data';
 import { StatSource, derivedStats, statBreakdown, withDerivedValues, traitTotal } from '../engine';
 import { setManualStat } from '../engine';
@@ -96,7 +96,14 @@ export function buildMiniStrip(ctx: SheetCtx): HTMLElement {
   const damage = iconButton('shield', sharedText('sheet.vitals.takeDamage'), () => ctx.dialogs.damage(document.body));
   damage.classList.add('mini-damage');
   damage.disabled = opts.readOnly?.() === true;
-  strip.append(evasion, damage, el('span', { class: 'mini-sep', ariaHidden: 'true' }), group);
+  // Help an Ally: the sheet header's dialog, opened on the page body because the minimised window hides the sheet.
+  const help = iconButton('handshake', sharedText('sheet.header.helpAlly'), () => {
+    void ctx.dialogs.help(undefined, document.body).catch((e: Error) => opts.onLog?.(sharedText('sheet.error.helpAlly', { problem: e.message })));
+  });
+  help.classList.add('mini-damage', 'mini-help');
+  setDisabledReason(help, opts.onHelpAlly ? undefined : sharedText('sheet.header.helpAllyUnavailable'), sharedText('sheet.header.helpAllyTitle'));
+  if (opts.readOnly?.() === true) help.disabled = true;
+  strip.append(evasion, damage, help, el('span', { class: 'mini-sep', ariaHidden: 'true' }), group);
   return el('div', { class: 'mini-summary dh' }, resources, strip);
 }
 
