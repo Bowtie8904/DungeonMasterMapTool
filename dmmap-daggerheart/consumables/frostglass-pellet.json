@@ -1,0 +1,46 @@
+{
+ "id": "frostglass-pellet",
+ "image": "/item-icons/lorc/crystal-cluster.svg",
+ "name": "Frostglass Pellet",
+ "rarity": "Uncommon",
+ "text": "When you make an attack with this ammunition and succeed, the target is temporarily chilled: the GM must spend an additional Fear to make it act.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-frostglass-pellet",
+    "label": "Frostglass Pellet",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "ammunition"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "On a hit: the GM must spend an additional Fear to make the target act.",
+    "texts": {
+     "option": "Use a Frostglass Pellet",
+     "name": "Frostglass Pellet",
+     "applied": "Frostglass Pellet: on a hit, the target is temporarily chilled; the GM must spend an additional Fear to make it act"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "frostglass-pellet"
+    }
+   }
+  ]
+ }
+}

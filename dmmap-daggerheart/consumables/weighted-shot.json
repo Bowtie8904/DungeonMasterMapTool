@@ -1,0 +1,113 @@
+{
+ "id": "weighted-shot",
+ "image": "/item-icons/delapouite/powder-bag.svg",
+ "name": "Weighted Shot",
+ "rarity": "Common",
+ "text": "When you make an attack with this ammunition and succeed, reroll each damage die that rolls a 1 once.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-weighted-shot",
+    "label": "Weighted Shot",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "ammunition"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Weighted Shot loaded",
+       "name": "Weighted Shot loaded",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "The next damage roll of this attack gets the Weighted Shot bonus.",
+       "bindings": {
+        "loadTag": {
+         "expr": "optionTag(\"weighted-shot\")"
+        }
+       },
+       "ends": [
+        {
+         "event": "attack.made",
+         "when": {
+          "expr": "!contains(event.roll.tags, params.loadTag)"
+         }
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "prepared-0",
+          "label": "prepared",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "defaultOn": true,
+           "scope": "any",
+           "weaponClassifiers": [
+            "ammunition"
+           ]
+          },
+          "texts": {
+           "optionNote": "ready - already used up",
+           "name": "Weighted Shot loaded",
+           "option": "prepared",
+           "applied": "Weighted Shot: damage dice of 1 rerolled"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "prepared-0"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "outgoingDamage",
+            "rerollBelow": 2
+           },
+           {
+            "type": "removeEffect",
+            "key": "Weighted Shot loaded"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "On a hit: damage dice that roll a 1 are rerolled once.",
+    "texts": {
+     "option": "Use Weighted Shot",
+     "name": "Weighted Shot",
+     "applied": "Weighted Shot: on a hit, damage dice of 1 are rerolled once"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "weighted-shot"
+    }
+   }
+  ]
+ }
+}

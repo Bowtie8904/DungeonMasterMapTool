@@ -1,0 +1,46 @@
+{
+ "id": "marking-shot",
+ "image": "/item-icons/lorc/crystal-eye.svg",
+ "name": "Marking Shot",
+ "rarity": "Rare",
+ "text": "When you make an attack with this ammunition and succeed, it leaves a glowing mark on the target: its Difficulty is temporarily reduced by 2.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-marking-shot",
+    "label": "Marking Shot",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "ammunition"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "On a hit: the target’s Difficulty is temporarily reduced by 2.",
+    "texts": {
+     "option": "Use a Marking Shot",
+     "name": "Marking Shot",
+     "applied": "Marking Shot: on a hit, the target’s Difficulty is temporarily reduced by 2"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "marking-shot"
+    }
+   }
+  ]
+ }
+}

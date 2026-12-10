@@ -1,0 +1,112 @@
+{
+ "id": "barbed-broadhead",
+ "image": "/item-icons/lorc/barbed-arrow.svg",
+ "name": "Barbed Broadhead",
+ "rarity": "Common",
+ "text": "When you make an attack with this arrow and succeed, add a d6 to the damage roll.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-barbed-broadhead",
+    "label": "Barbed Broadhead",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "arrows"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Barbed Broadhead loaded",
+       "name": "Barbed Broadhead loaded",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "The next damage roll of this attack gets the Barbed Broadhead bonus.",
+       "bindings": {
+        "loadTag": {
+         "expr": "optionTag(\"barbed-broadhead\")"
+        }
+       },
+       "ends": [
+        {
+         "event": "attack.made",
+         "when": {
+          "expr": "!contains(event.roll.tags, params.loadTag)"
+         }
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "prepared-0",
+          "label": "prepared",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "defaultOn": true,
+           "scope": "any",
+           "weaponClassifiers": [
+            "arrows"
+           ]
+          },
+          "texts": {
+           "optionNote": "ready - already used up",
+           "name": "Barbed Broadhead loaded",
+           "option": "prepared",
+           "applied": "Barbed Broadhead"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "prepared-0"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "dice": {
+             "count": 1,
+             "sides": 6
+            }
+           },
+           {
+            "type": "removeEffect",
+            "key": "Barbed Broadhead loaded"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "On a hit: +d6 to the damage roll.",
+    "texts": {
+     "option": "Fire a Barbed Broadhead: +d6 damage on a hit",
+     "name": "Barbed Broadhead",
+     "applied": "Barbed Broadhead: +d6 to the damage roll on a hit"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "barbed-broadhead"
+    }
+   }
+  ]
+ }
+}

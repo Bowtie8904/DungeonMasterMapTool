@@ -1,0 +1,46 @@
+{
+ "id": "runebound-bullet",
+ "image": "/item-icons/lorc/rune-stone.svg",
+ "name": "Runebound Bullet",
+ "rarity": "Rare",
+ "text": "When you make an attack with this bullet and succeed, the damage ignores the target’s resistance to physical damage and the target marks a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-runebound-bullet",
+    "label": "Runebound Bullet",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "firearm"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "On a hit: ignores physical resistance; the target marks a Stress.",
+    "texts": {
+     "option": "Fire a Runebound Bullet",
+     "name": "Runebound Bullet",
+     "applied": "Runebound Bullet: on a hit, ignores the target’s physical resistance and the target marks a Stress"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "runebound-bullet"
+    }
+   }
+  ]
+ }
+}

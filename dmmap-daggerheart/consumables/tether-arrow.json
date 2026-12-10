@@ -1,0 +1,46 @@
+{
+ "id": "tether-arrow",
+ "image": "/item-icons/lorc/harpoon-chain.svg",
+ "name": "Tether Arrow",
+ "rarity": "Uncommon",
+ "text": "When you make an attack with this arrow and succeed, its trailing cords wrap the target, making it temporarily Restrained.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-tether-arrow",
+    "label": "Tether Arrow",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "arrows"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "On a hit: the target is temporarily Restrained.",
+    "texts": {
+     "option": "Fire a Tether Arrow",
+     "name": "Tether Arrow",
+     "applied": "Tether Arrow: on a hit, the target is temporarily Restrained"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "tether-arrow"
+    }
+   }
+  ]
+ }
+}

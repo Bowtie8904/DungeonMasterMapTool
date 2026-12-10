@@ -1,0 +1,113 @@
+{
+ "id": "dragonbreath-charge",
+ "image": "/item-icons/lorc/fire-bottle.svg",
+ "name": "Dragonbreath Charge",
+ "rarity": "Uncommon",
+ "text": "When you make an attack with this charge and succeed, the damage is magic and a gout of flame bursts from the target: all creatures within Very Close range of it mark a Hit Point.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-dragonbreath-charge",
+    "label": "Dragonbreath Charge",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "firearm"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Dragonbreath Charge loaded",
+       "name": "Dragonbreath Charge loaded",
+       "kind": "buff",
+       "duration": "scene",
+       "stacking": "replaceKey",
+       "text": "The next damage roll of this attack gets the Dragonbreath Charge bonus.",
+       "bindings": {
+        "loadTag": {
+         "expr": "optionTag(\"dragonbreath-charge\")"
+        }
+       },
+       "ends": [
+        {
+         "event": "attack.made",
+         "when": {
+          "expr": "!contains(event.roll.tags, params.loadTag)"
+         }
+        }
+       ],
+       "automation": {
+        "rules": [
+         {
+          "id": "prepared-0",
+          "label": "prepared",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "damage",
+           "activation": "optional",
+           "defaultOn": true,
+           "scope": "any",
+           "weaponClassifiers": [
+            "firearm"
+           ]
+          },
+          "texts": {
+           "optionNote": "ready - already used up",
+           "name": "Dragonbreath Charge loaded",
+           "option": "prepared",
+           "applied": "Dragonbreath Charge: magic damage"
+          },
+          "presentation": {
+           "mergeRollModifier": true,
+           "optionId": "prepared-0"
+          },
+          "steps": [
+           {
+            "type": "rollModifier",
+            "value": 0
+           },
+           {
+            "type": "outgoingDamage",
+            "magic": true
+           },
+           {
+            "type": "removeEffect",
+            "key": "Dragonbreath Charge loaded"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "On a hit: magic damage; creatures within Very Close range of the target mark a Hit Point.",
+    "texts": {
+     "option": "Fire a Dragonbreath Charge",
+     "name": "Dragonbreath Charge",
+     "applied": "Dragonbreath Charge: on a hit, magic damage and all creatures within Very Close range of the target mark a Hit Point."
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "dragonbreath-charge"
+    }
+   }
+  ]
+ }
+}

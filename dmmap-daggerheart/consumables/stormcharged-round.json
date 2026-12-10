@@ -1,0 +1,46 @@
+{
+ "id": "stormcharged-round",
+ "image": "/item-icons/lorc/bottled-bolt.svg",
+ "name": "Stormcharged Round",
+ "rarity": "Rare",
+ "text": "When you make an attack with this ammunition and succeed, lightning arcs from the target: all adversaries within Very Close range of it mark a Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-stormcharged-round",
+    "label": "Stormcharged Round",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "ammunition"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "On a hit: adversaries within Very Close range of the target mark a Stress.",
+    "texts": {
+     "option": "Use a Stormcharged Round",
+     "name": "Stormcharged Round",
+     "applied": "Stormcharged Round: on a hit, all adversaries within Very Close range of the target mark a Stress"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "stormcharged-round"
+    }
+   }
+  ]
+ }
+}

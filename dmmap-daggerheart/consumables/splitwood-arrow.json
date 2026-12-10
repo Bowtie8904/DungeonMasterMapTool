@@ -1,0 +1,46 @@
+{
+ "id": "splitwood-arrow",
+ "image": "/item-icons/delapouite/bow-arrow.svg",
+ "name": "Splitwood Arrow",
+ "rarity": "Uncommon",
+ "text": "When you make an attack with this arrow, it splits in flight: the attack also targets a second creature within Very Close range of the first.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-splitwood-arrow",
+    "label": "Splitwood Arrow",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "arrows"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "Also targets a second creature within Very Close range of the first.",
+    "texts": {
+     "option": "Fire a Splitwood Arrow",
+     "name": "Splitwood Arrow",
+     "applied": "Splitwood Arrow: also targets a second creature within Very Close range of the first"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "splitwood-arrow"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "id": "whistling-arrow",
+ "image": "/item-icons/delapouite/whistle.svg",
+ "name": "Whistling Arrow",
+ "rarity": "Common",
+ "text": "When you make an attack with this arrow and succeed, its shriek distracts the target: the next action roll made against it has advantage.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-whistling-arrow",
+    "label": "Whistling Arrow",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "arrows"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "On a hit: the next action roll against the target has advantage.",
+    "texts": {
+     "option": "Fire a Whistling Arrow",
+     "name": "Whistling Arrow",
+     "applied": "Whistling Arrow: on a hit, the next action roll against the target has advantage"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "whistling-arrow"
+    }
+   }
+  ]
+ }
+}

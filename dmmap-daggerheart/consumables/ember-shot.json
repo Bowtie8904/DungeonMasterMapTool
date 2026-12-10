@@ -1,0 +1,46 @@
+{
+ "id": "ember-shot",
+ "image": "/item-icons/lorc/fireball.svg",
+ "name": "Ember Shot",
+ "rarity": "Uncommon",
+ "text": "When you make an attack with this ammunition and succeed, it ignites the target, making it temporarily Vulnerable.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-ember-shot",
+    "label": "Ember Shot",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "ammunition"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "On a hit: the target is temporarily Vulnerable.",
+    "texts": {
+     "option": "Use an Ember Shot",
+     "name": "Ember Shot",
+     "applied": "Ember Shot: on a hit, the target is ignited and temporarily Vulnerable"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "ember-shot"
+    }
+   }
+  ]
+ }
+}

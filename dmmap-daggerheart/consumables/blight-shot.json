@@ -1,0 +1,46 @@
+{
+ "id": "blight-shot",
+ "image": "/item-icons/lorc/poison-bottle.svg",
+ "name": "Blight Shot",
+ "rarity": "Uncommon",
+ "text": "When you make an attack with this ammunition and succeed, the target is temporarily poisoned: it takes 1d6 damage whenever it acts.",
+ "automation": {
+  "rules": [
+   {
+    "id": "option-blight-shot",
+    "label": "Blight Shot",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "attack",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any",
+     "weaponClassifiers": [
+      "ammunition"
+     ]
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "value": 0
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "description": "On a hit: the target is temporarily poisoned and takes 1d6 damage whenever it acts.",
+    "texts": {
+     "option": "Use a Blight Shot",
+     "name": "Blight Shot",
+     "applied": "Blight Shot: on a hit, the target is temporarily poisoned and takes 1d6 damage whenever it acts"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "blight-shot"
+    }
+   }
+  ]
+ }
+}
