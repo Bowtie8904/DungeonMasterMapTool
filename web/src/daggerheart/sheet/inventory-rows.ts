@@ -71,26 +71,30 @@ export interface LootRowOptions {
 }
 
 /**
- * A Loot table row: the graded name (a toggle that shows the description, collapsed by default, when there is one), the
- * quantity, the optional Usage cell and the tools. A click anywhere on an expandable row outside its controls toggles it.
+ * A Loot table item, as its own `tbody`: the row with the graded name (a toggle that shows the description, collapsed by
+ * default, when there is one), the quantity, the optional Usage cell and the tools, and below it the description row
+ * spanning every column. A click anywhere on an expandable item outside its controls toggles it.
  */
 export function lootItemRow(ctx: InventoryCtx, i: InventoryItem, options: LootRowOptions): HTMLElement {
   const grade = rarityGrade(cachedInventoryRarity(i));
   const name = el('div', { class: 'loot-name' }, el('b', {}, gradedItemName(i, grade, INVENTORY_ITEM_ICONS[i.type])));
-  const description = i.note ? el('div', { class: 'loot-description muted' }, i.note) : null;
   const box = el('div', { class: 'inventory-controls inventory-row-tools', role: 'group', ariaLabel: `${i.name} tools` });
   const row = el('tr', {},
-    el('td', {}, name, ...(description ? [description] : [])),
+    el('td', {}, name),
     el('td', {}, qty(ctx, i, options.max)),
     ...(options.usage ? [el('td', { class: 'usage-cell' }, options.usage)] : []),
     el('td', { class: 'tools-cell' }, box),
   );
+  const item = el('tbody', { class: 'loot-item' }, row);
   options.tools(row, box);
-  if (description) {
+  if (i.note) {
+    const description = el('tr', { class: 'loot-description-row' },
+      el('td', { colSpan: row.children.length }, el('div', { class: 'loot-description muted' }, i.note)));
+    item.append(description);
     const key = `${i.name}\n${i.note}`;
     const toggle = el('button', { type: 'button', class: 'loot-description-toggle' }, gradedItemName(i, grade, INVENTORY_ITEM_ICONS[i.type]));
     name.replaceChildren(toggle);
-    row.classList.add('loot-expandable');
+    item.classList.add('loot-expandable');
     const paint = () => {
       const expanded = ctx.state.expandedDescriptions.has(key);
       description.hidden = !expanded;
@@ -103,22 +107,22 @@ export function lootItemRow(ctx: InventoryCtx, i: InventoryItem, options: LootRo
       paint();
     };
     toggle.addEventListener('click', expand);
-    row.addEventListener('click', event => {
+    item.addEventListener('click', event => {
       if ((event.target as Element).closest('button, input, select, textarea, a, [role="button"]')) return;
       expand();
     });
     paint();
   }
-  return row;
+  return item;
 }
 
-/** The Loot table around its rows: Item, Quantity, the optional Usage column and Tools. */
-export function lootTable(rows: HTMLElement[], usage: boolean): HTMLElement {
+/** The Loot table around its items (`lootItemRow`): Item, Quantity, the optional Usage column and Tools. */
+export function lootTable(items: HTMLElement[], usage: boolean): HTMLElement {
   return el('table', { class: 't inventory-table loot-table' },
     el('thead', {}, el('tr', {}, el('th', {}, sharedText('sheet.loot.column.item')), el('th', {}, sharedText('sheet.loot.column.quantity')),
       ...(usage ? [el('th', { class: 'usage-cell' }, sharedText('sheet.loot.column.usage'))] : []),
       el('th', { class: 'tools-cell' }, sharedText('sheet.loot.column.tools')))),
-    el('tbody', {}, ...rows));
+    ...items);
 }
 
 /** A carried weapon or armor piece. */

@@ -67,11 +67,13 @@ describe('party view', () => {
     expect(items.querySelectorAll('thead th').map(th => th.text()))
       .toEqual([sharedText('sheet.loot.column.item'), sharedText('sheet.loot.column.quantity'), sharedText('sheet.loot.column.tools')]);
     expect(items.querySelectorAll('.usage-cell')).toEqual([]);
-    const [potion, rope] = items.querySelectorAll('tbody tr');
+    const [potion, rope] = items.querySelectorAll('.loot-item');
     expect(rope.querySelector('.loot-description-toggle')).not.toBeNull();
-    expect(rope.querySelector('.loot-description')!.hidden).toBe(true);
+    const description = rope.querySelector('.loot-description-row')!;
+    expect(description.hidden).toBe(true);
+    expect((description.querySelector('td') as unknown as { colSpan: number }).colSpan).toBe(3);
     await rope.querySelector('.loot-description-toggle')!.click();
-    expect(rope.querySelector('.loot-description')!.hidden).toBe(false);
+    expect(description.hidden).toBe(false);
     expect(potion.querySelector('input.stepper-value')!.max).toBe('99');
     expect(labels(rope.querySelector('.inventory-row-tools')!))
       .toEqual(['Post Rope to chat', sharedText('party.take', { item: 'Rope' }), 'Delete Rope']);
@@ -98,7 +100,7 @@ describe('party view', () => {
 
   it('offers entries for transfer in the DM view instead of taking them', () => {
     const { root } = view(true);
-    const rope = root.querySelectorAll('table')[0].querySelectorAll('tbody tr')[1];
+    const rope = root.querySelectorAll('table')[0].querySelectorAll('.loot-item')[1];
     expect(labels(rope.querySelector('.inventory-row-tools')!)).toEqual(['Post Rope to chat', 'Offer Rope for transfer', 'Delete Rope']);
     expect(root.querySelectorAll('.take-item')).toEqual([]);
     expect(root.querySelector('.goldbar .gold-transfer')!.ariaLabel).toBe('Offer gold for transfer');
@@ -113,7 +115,7 @@ describe('party view', () => {
 
   it('deletes an entry after the party confirmation', async () => {
     const { root, model } = view(false);
-    const rope = root.querySelectorAll('table')[0].querySelectorAll('tbody tr')[1];
+    const rope = root.querySelectorAll('table')[0].querySelectorAll('.loot-item')[1];
     void rope.querySelector('.delete-item')!.click();
     await settle();
     const dialog = openDialog(body, sharedText('party.deleteTitle'))!;

@@ -208,7 +208,15 @@ export function sourceLabels(c: CharacterSheet, source: Pick<RuntimeSource, 'key
 
 /** The chat roll source of a source: its card, feature or effect as the sheet's roll sources describe it. */
 export function automationRollSource(c: CharacterSheet, source: Pick<RuntimeSource, 'key'>): RollSource | undefined {
-  const instance = sourceInstances(c).find(item => item.key === source.key);
+  const instances = sourceInstances(c);
+  const instance = instances.find(item => item.key === source.key);
+  // An effect without text of its own is described by the source that applied it (its sheet instance key, `sourceKey`).
+  const effect = instance?.kind === 'effect' ? c.effects.find(item => `effect:${item.id}` === instance.key) : undefined;
+  const origin = effect && !effect.text?.trim() ? instances.find(item => item.key === effect.sourceKey && item.kind !== 'effect') : undefined;
+  if (origin) {
+    const described = rollSourceFor(c, origin.legacyKey);
+    if (described?.text.trim()) return described;
+  }
   const resolved = instance ? rollSourceFor(c, instance.legacyKey) : undefined;
   // A nested source (an effect's feature, a trained option) that the sheet's key lookup cannot reach describes itself.
   return resolved ?? (instance?.text?.trim() ? { name: instance.name, text: instance.text, source: instance.kind === 'training' ? 'Companion training' : 'Effect feature' } : undefined);

@@ -185,7 +185,7 @@ button.share-icon:disabled { opacity: .25; }
 .roll-total strong { font-size: 32px; line-height: 1.2; letter-spacing: -1px; }
 .roll-outcomes { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
 /* The roll options used on a roll (chat.ts usedOptionsView): one per row, the name left and its cost pills at the right; hover shows the source. */
-.roll-used { display: flex; flex-direction: column; gap: 3px; margin: -2px 12px 10px; padding: 0 6px; }
+.roll-used { display: flex; flex-direction: column; gap: 3px; margin: 0 12px 10px; padding: 9px 6px 0; border-top: 1px solid var(--roll-action-group-border); }
 .roll-used-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; border-radius: 4px; color: var(--text-soft); font-size: 11.5px; font-weight: 600; line-height: 18px; }
 .roll-used-option.has-source-preview { cursor: help; }
 .roll-used-option.has-source-preview:hover .roll-used-name, .roll-used-option.has-source-preview:focus-visible .roll-used-name { color: var(--text); text-decoration: underline dotted var(--accent-border); text-underline-offset: 3px; }

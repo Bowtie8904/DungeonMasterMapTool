@@ -178,7 +178,7 @@
 .dh .equipment-table th:first-child { width: 30%; }
 .dh .equipment-table .controls-cell { width: 136px; }
 .dh .loot-table th:first-child { width: auto; }
-.dh .loot-table tbody tr:hover, .dh .loot-table tbody tr:focus-within { background: var(--loot-row-hover-bg); }
+.dh .loot-table tbody.loot-item:hover, .dh .loot-table tbody.loot-item:focus-within { background: var(--loot-row-hover-bg); }
 .dh .loot-table th:nth-child(2) { width: 112px; }
 .dh .loot-table .usage-cell { width: 180px; }
 .dh .loot-table .tools-cell { width: 128px; text-align: right; }
@@ -193,6 +193,7 @@
 .dh .loot-table .tag { white-space: nowrap; }
 .dh .inventory-search { width: 190px; max-width: 60%; text-transform: none; letter-spacing: normal; font-size: 12px; }
 .dh .loot-description { margin-top: 6px; font-size: 12px; line-height: 1.4; white-space: pre-line; }
+.dh table.t .loot-description-row td { padding-top: 0; border-top: 0; }
 .dh .loot-expandable { cursor: pointer; }
 .dh button.loot-description-toggle { display: inline-flex; align-items: center; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 700; text-align: left; }
 .dh button.loot-description-toggle:hover, .dh button.loot-description-toggle:focus-visible { color: var(--accent); }

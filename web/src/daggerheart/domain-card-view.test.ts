@@ -221,7 +221,7 @@ it('marks loot rarity and carried tiers but keeps active equipment names plain',
     expect(equipped.querySelectorAll('img')).toHaveLength(0);
   }
   await root.querySelectorAll('button').find(button => button.text() === sharedText('sheet.tab.loot'))!.click();
-  const rows = () => root.querySelectorAll('tr').filter(node => node.querySelectorAll('td').length);
+  const rows = () => root.querySelectorAll('tbody').filter(node => node.className.split(' ').includes('loot-item'));
   const sorted = ['Duplicate', 'Herb', 'Plain', 'Potion', 'Relic', 'Treasure', 'Treasure', 'Unknown', 'Without rarity'];
   sorted.forEach((name, i) => expect(rows()[i].text()).toContain(name));
   const classified = new Map([[2, 'inventory-grade-1'], [3, 'inventory-grade-3'], [4, 'inventory-grade-2'], [5, 'inventory-grade-4']]);
