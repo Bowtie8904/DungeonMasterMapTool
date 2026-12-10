@@ -147,6 +147,33 @@ describe('DM chat page', () => {
     expect(hidden).toBe(before + 1);
   });
 
+  it('offers Apply damage on player damage rolls in its own window and shows what was applied with Undo', async () => {
+    const opened: string[] = [];
+    const { socket } = page({ openApplyDamage: request => opened.push(request) });
+    const damage = roll(1, { fromId: 'p1', from: 'Kael', label: 'Longsword damage', source: 'damage,magicdamage', total: 14, actorId: 'hero' });
+    socket.receive({ type: 'dmHistory', messages: [damage, roll(2), roll(3, { fromId: 'p1', source: 'damage,takedamage' })] });
+    const button = () => cardOf(1)!.querySelector('button.apply-damage');
+    expect(button()!.text()).toBe('Apply damage');
+    expect(button()!.classList.contains('primary')).toBe(true);
+    expect(cardOf(2)!.querySelector('button.apply-damage'), 'the DM own roll').toBeNull();
+    expect(cardOf(3)!.querySelector('button.apply-damage'), 'damage players take').toBeNull();
+
+    // The picker opens in the DM app's own window, not in the chat.
+    await button()!.click();
+    expect(opened.map(request => JSON.parse(request))).toEqual([
+      { id: 1, ts: 1000, actorId: 'hero', roller: 'Kael', title: 'Longsword damage', damage: 14, type: 'magic' }]);
+    expect(body.querySelector('dialog')).toBeNull();
+    expect(socket.sent).toEqual([]);
+
+    socket.receive({ type: 'dmDamage', id: 1, ts: 1000, applied: [
+      { entry: 'e1', tokenId: 't1', name: 'Skeleton Warrior', color: { key: 'red', name: 'Red', hex: '#e6194b' }, hp: 3, defeated: false, label: 'Severe · 3 HP' }] });
+    expect(cardOf(1)!.querySelector('.dm-damage-text')!.text()).toBe('Red Skeleton Warrior: 3 HP');
+    expect(button()!.text()).toBe('Apply again');
+    expect(button()!.classList.contains('primary')).toBe(false);
+    await cardOf(1)!.querySelector('button.dm-damage-undo')!.click();
+    expect(socket.sent.at(-1)).toMatchObject({ type: 'dmUndoDamage', id: 1, ts: 1000, entry: 'e1' });
+  });
+
   it('deletes any message for everyone and removes it on chatDeleted', async () => {
     const { socket } = page();
     socket.receive({ type: 'dmHistory', messages: [chat(1), roll(2)] });

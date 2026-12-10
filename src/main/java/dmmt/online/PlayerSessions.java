@@ -250,6 +250,17 @@ final class PlayerSessions extends SessionService {
         return "http://127.0.0.1:" + server().port() + "/?dm-party=1#" + token;
     }
 
+    /**
+     * The DM's Apply damage page for one player damage roll ({@code roll}: the page's JSON request), authorized by the DM
+     * chat token; local-only like {@link #dmChatUrl()}.
+     */
+    String dmApplyDamageUrl(String roll) {
+        String token = dmChatToken;
+        if (!server().isRunning() || token == null) throw new IllegalStateException("Start hosting a campaign before applying damage.");
+        return "http://127.0.0.1:" + server().port() + "/?dm-damage=1&roll="
+                + java.net.URLEncoder.encode(roll, java.nio.charset.StandardCharsets.UTF_8) + "#" + token;
+    }
+
     String dmPresetsUrl() {
         String token = dmChatToken;
         if (!server().isRunning() || token == null) throw new IllegalStateException("Start hosting a campaign before opening the dice presets.");

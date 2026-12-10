@@ -30,7 +30,7 @@ The page receives, in order:
 
 1. `dmChatHello`: `{type, protocol, serverTime, sessionId, sessionName, campaignId, campaignName, dmColor, historyLimit: 200}`.
 2. `roster`: the same message players get (`dmColor`, `players[]` with `playerId`, `playerName`, `connections`, `pingMs`, `chatIdentity`, `color`, `pronouns`). It is re-sent on every roster change. The recipient list is Everyone plus `players` with `connections > 0` (no "Gamemaster" entry).
-3. `dmHistory`: `{type, messages: [...]}`, exactly `dmHistory(200)`. That is the last 200 history entries, filtered to public messages plus whispers to or from the DM (never player-to-player), oldest first. Secret rolls keep `secretReal`. Each entry has `dmActions` (the "Player actions (n)" summary, `[{playerId, name, actions:[{label, disabled, detail}]}]`, empty when none). Every `fromArtwork` (`/a/<hash>.img`) in it is registered, so portraits load. `dmHistory` is sent again when the hosted campaign changes; it replaces the log.
+3. `dmHistory`: `{type, messages: [...]}`, exactly `dmHistory(200)`. That is the last 200 history entries, filtered to public messages plus whispers to or from the DM (never player-to-player), oldest first. Secret rolls keep `secretReal`. Each entry has `dmActions` (the "Player actions (n)" summary, `[{playerId, name, actions:[{label, disabled, detail}]}]`, empty when none), and a damage roll the DM applied has `dmDamage` (see `dmDamage` below). Every `fromArtwork` (`/a/<hash>.img`) in it is registered, so portraits load. `dmHistory` is sent again when the hosted campaign changes; it replaces the log.
 4. `dicePresets`: the campaign's [dice presets](ONLINE_PLAY.md#dice-presets) (`{revision, presets, problem?}`), sent again after every change, so the page recognizes typed presets and suggests them.
 
 After that, the page gets live events: the events delivered to the DM through `Host.dmMessage`, with the same filter and order and with `secretReal` unmasked:
@@ -46,6 +46,8 @@ After that, the page gets live events: the events delivered to the DM through `H
 | `cardStock` | `{actorId}`: the transfer-offer stock of this actor changed (`""` = DM offers). Re-read the stock of visible cards. |
 | `dicePresets` | The dice presets changed (same shape as on connecting). |
 | `dmResult` | The answer to one command, see below. |
+| `dmDamageTargets` | `{reqId?, targets, fromToken}`: the answer data of a `dmDamageTargets` command, sent just before its `dmResult` ([Apply damage](#apply-damage)). |
+| `dmDamage` | `{id, ts, applied}`: the adversaries a player's damage roll was applied to. It replaces that message's `dmDamage`. |
 | `ping` | `{id: 0}` every 3 s, so the socket does not idle out. No answer is needed. |
 | `kicked` | Hosting stopped. |
 | `error` | `{message}`: a message type the page may not send, or a malformed request. |
@@ -63,6 +65,9 @@ Each command may carry `reqId` (a string of up to 64 characters, or an integer).
 | `dmGroup` | `trait`, `difficulty?` (integer), or `action: "end"` | `/group <trait> [difficulty]`: `GroupActionService.start`, a public Group Action Roll prompt with a hidden Difficulty ([Online Play](ONLINE_PLAY.md#group-action-rolls)); `/group end`: ends the running one | the texts `dmChat.command.groupUsage`, `.groupNone` and `groupAction.error.trait`, `.difficulty`, `.running` |
 | `dmGold` | `amount` (integer 1 to 999,999,999), `toId?` | `dmOfferGold` | the text `dmChat.command.goldUsage` |
 | `dmDelete` | `id`, `ts` (integers) | `dmDeleteMessage` (delete for everyone) | "Invalid chat message reference."; "Chat message no longer exists or is not visible to the DM." |
+| `dmDamageTargets` | `actorId?` (the roll's character) | `Host.dmDamageTargets`: sends `dmDamageTargets` with the adversaries on the DM's open map (`AdversaryDamage.targets`) | "Invalid actorId."; "The DM app did not answer. Try again." |
+| `dmApplyDamage` | `id`, `ts` (the roll), `hits: [{tokenId, hp, label}]` (1 to 50; `hp` 0 to 99, `label` up to 80 characters) | `Host.dmMarkAdversaryHp`, then records the hits on the card and sends `dmDamage` to every DM chat page | "Invalid chat message reference."; "Choose at least one adversary."; "Invalid damage target."; "That adversary is no longer on the open map." |
+| `dmUndoDamage` | `id`, `ts`, `entry` (from `dmDamage`) | `Host.dmRestoreAdversaryHp` with the HP and defeat from before, then sends `dmDamage` without the entry | "That damage was already undone."; "That adversary is no longer on the open map." |
 
 - `toId`: absent, `null` or `""` means Everyone. Otherwise it must be a campaign player with an open player connection (DM sheet windows do not count). Errors: "Whisper recipient not found. Choose another recipient." and "Whisper recipient is offline. Choose another recipient.". This covers chat, emotes, rolls and gold.
 - Player fields (`fromId`, `actorId`, `from`, ...) are ignored. Every message comes from `fromId:"dm"`.
@@ -77,6 +82,43 @@ Each command may carry `reqId` (a string of up to 64 characters, or an integer).
 - The page itself is `GET /?dm-chat=1` (the normal `index.html`). The `dm-chat.ts` entry selects the DM mode.
 - `POST /api/chat-cards/{cardId}/to-party` with the DM bearer: moves units of a transfer offer into the party inventory (`{quantity}` or `{all: true}`) and posts the party inventory message (a chat message with `partyEvent`, shown as a party card) as the Gamemaster. Party-sourced offers are refused.
 - The same bearer reads and edits the party inventory (`GET`/`PUT /api/party-inventory`), posts party entries as cards (`POST /api/chat-cards` with `party: true`; the DM may add `offerQuantity`) and reads the compendium. `OnlineSessionServer.dmPartyInventoryUrl()` returns `http://127.0.0.1:<port>/?dm-party=1#<token>`, the DM's party inventory page (`web/src/dm-party.ts`), which the desktop app opens like a DM character sheet and which polls the party every 2 s.
+
+## Apply damage
+
+Every open player damage roll (`source` tag `damage`, not from the DM, not secret, not a duality roll, not damage players take
+themselves, `isPlayerDamageRoll` in `web/src/dm-apply-damage.ts`) gets **Apply damage** on the DM chat page only. Players see
+nothing of it.
+
+- The picker never opens inside the chat's narrow WebView. The button calls `dmChatHost.openApplyDamage` with the roll, and
+  the DM app (`OnlinePlayController.openApplyDamage`) opens a dialog-sized map window (600 x 680, `CompendiumWindow`) on
+  `OnlineSessionServer.dmApplyDamageUrl(request)`: `/?dm-damage=1&roll=<request>#<DM chat token>`, local-only like the
+  chat. The DM app adds `selected` to the request: the tokens selected on the DM map when the button was clicked (the
+  single selection and the group's tokens). The window preselects those that are adversaries able to take damage. One
+  window at a time; a new roll replaces it. The page (`web/src/dm-damage.ts`) strips the token, opens its own
+  DM chat socket and closes the window through `window.dmDamageHost.done()` after Apply, on Cancel or Escape, and when
+  hosting stops (`kicked`).
+- The window sends `dmDamageTargets` with the roll's `actorId`. `AdversaryDamage.targets` lists every adversary token of the
+  DM's open map: `tokenId`, `name`, `color` (`{key, name, hex}`, the token's [marker color](USER_GUIDE.md)), `markedHp`,
+  `maxHp`, `dead`, `hidden` (not visible to players), `thresholds` (the statblock text, "None" for Minions) and `features`
+  (`{name, classification, description}`). When the roller's token is on that map they are sorted nearest first and carry
+  `distance` (tiles between the token edges, the larger axis, at least 1) and `range` (`OnlineMeasurement.daggerheartRange`).
+- The form (`applyDamageForm`) has the damage (stepper) and Physical | Magic filled in from the roll (`magicdamage`
+  or `spelldamage` tags are magic). Each adversary that is not defeated is a row: its color dot, name, then a muted line
+  with the color's name, range, HP and thresholds. A click selects a row; several can be selected. A selected row offers
+  **Normal | Resistant | Immune | Double**: resistance halves the damage rounded up (as the players' Take damage dialog),
+  immunity ignores it, Double doubles it, all before the thresholds.
+- The statblock preselects the choice (`statblockDefense`): the first Passive feature with a sentence containing "resistant
+  to", "resistance to", "immune to", "immunity to" or "takes double" followed by physical, magic or all and "damage".
+  Sentences that start with While, When, Whenever, Until, If, After or Once are skipped, and so are Action and Reaction
+  features. Immunity beats resistance and Double. The row names the feature ("from Only Bones", its text on hover).
+- HP from the thresholds (`damageResult`): Minor 1, Major 2, Severe 3, Massive Damage 4 at twice Severe (always on),
+  capped at the HP left. A Minion (no thresholds) is defeated by any damage; for a "Minion (X)" feature the dialog says how
+  many more minions the damage defeats.
+- Apply (or Enter) sends `dmApplyDamage`; a refusal stays in the window with its error. The host marks the HP through the DM editor as one undo step ("Apply damage", `TokenEditing.setAdversaryHp`)
+  and marks an adversary defeated once its last HP is marked; the statblock window and the map update and players see the
+  defeated cross. The card then shows one chip per target ("Red Skeleton Warrior: 3 HP") with **Undo**, and the button becomes
+  a plain **Apply again**. The chips arrive on every DM chat page as `dmDamage`. The applied list lives in the session (`ChatService.adversaryDamage`), is sent in `dmHistory` as
+  `dmDamage`, never reaches players or the stored history, and is dropped with the message or a cleared chat.
 
 ## Unread state and reconnects
 
@@ -106,6 +148,7 @@ Page to host: the page looks up `window.dmChatHost` on every call, so the host c
 | `hidePreview(boolean immediate)` | The row lost the pointer (`mouseleave`) or focus (`immediate` false: the host hides after its short delay, so the pointer can move onto the preview), or Escape or a click on the row (`immediate` true). |
 | `showBreakdown(string request)` | A roll was clicked (or the open one changed or scrolled). `request` is JSON: `{title, total, formula?, rows, left, top, right, bottom}`; each row is `{label, lines, value, negative?, note?, total?, source?}` (`source` as in `showPreview`, shown when the row is hovered). The host shows it at once and keeps it open until `hideBreakdown`. |
 | `hideBreakdown()` | The breakdown closed: a second click on the roll, Escape, a click elsewhere in the page, or another roll's breakdown opened. |
+| `openApplyDamage(string request)` | **Apply damage** was clicked on a player damage roll. `request` is JSON `{id, ts, actorId?, roller, title, damage, type}` (`ApplyDamageRequest`). The host opens the Apply damage window ([below](#apply-damage)). Without the bridge (a browser) the page opens the same page with `window.open`. |
 
 Host to page: `window.dmChat` (exists once the page script ran):
 

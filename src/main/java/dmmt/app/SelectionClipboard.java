@@ -113,6 +113,7 @@ final class SelectionClipboard {
                     copy.setPlayerVisible(false);
                     copy.setConditions(new ArrayList<>());
                     copy.setAdversaryState(new DaggerheartAdversary.CombatState(0, 0, 0, false));
+                    copy.setMarkerColor(null);
                 }
                 content.tokens.add(copy);
                 content.definitions.put(token.getDefinitionId(),
@@ -242,6 +243,7 @@ final class SelectionClipboard {
                 copy.setPlayerVisible(false);
                 copy.setConditions(new ArrayList<>());
                 copy.setAdversaryState(new DaggerheartAdversary.CombatState(0, 0, 0, false));
+                copy.setMarkerColor(null);
             }
             if (copy.getLight() != null) {
                 copy.getLight().setId(DmProject.tokenLightId(copy.getId()));

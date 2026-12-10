@@ -148,6 +148,20 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         default void reactionRollsChanged(JsonNode reactions) { }
         default void actorLightSettingsChanged(String campaignId, String actorId, Campaign.ActorLightSettings settings) { }
         default void equipmentLightRevealChanged(DmProject project, String lightId) { }
+
+        /**
+         * Sets an adversary token's marked HP and defeat on the open map (Apply damage and its Undo on the DM chat page), as
+         * one undo step of the DM editor; runs on the JavaFX thread.
+         */
+        default void setAdversaryHp(String tokenId, int markedHp, boolean dead) {
+            project().getTokens().stream().filter(t -> tokenId.equals(t.getId())).findFirst().ifPresent(token -> {
+                var state = token.getAdversaryState() == null
+                        ? new dmmt.model.DaggerheartAdversary.CombatState(0, 0, 0, false) : token.getAdversaryState();
+                state.setMarkedHp(markedHp);
+                state.setDead(dead);
+                token.setAdversaryState(state);
+            });
+        }
     }
 
     private final Path root;
@@ -1035,6 +1049,63 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         app.changed();
         publishNow();
         return OnlineSessionServer.MoveResult.accepted();
+    }
+
+    @Override
+    public CompletableFuture<JsonNode> dmDamageTargets(String actorId) {
+        return onFxThread(() -> AdversaryDamage.targets(app.project(), campaign == null ? null : campaign.getId(), actorId));
+    }
+
+    @Override
+    public CompletableFuture<List<AdversaryDamage.HpResult>> dmMarkAdversaryHp(List<AdversaryDamage.HpChange> changes) {
+        return onFxThread(() -> {
+            DmProject project = app.project();
+            List<AdversaryDamage.HpResult> results = new ArrayList<>();
+            for (AdversaryDamage.HpChange change : changes) {
+                DmProject.TokenInstance token = project == null ? null : project.getTokens().stream()
+                        .filter(t -> change.tokenId().equals(t.getId())).findFirst().orElse(null);
+                DmProject.TokenDefinition definition = token == null ? null : project.getTokenDefinitions().get(token.getDefinitionId());
+                if (definition == null || definition.getAdversary() == null)
+                    throw new IllegalArgumentException("That adversary is no longer on the open map.");
+                var state = token.getAdversaryState();
+                var result = AdversaryDamage.mark(token.getId(),
+                        Objects.requireNonNullElse(definition.getName(), definition.getAdversary().getName()),
+                        token.getMarkerColor(), state == null ? 0 : state.getMarkedHp(), definition.getAdversary().getMaxHp(),
+                        state != null && state.isDead(), change.hp());
+                results.add(result);
+            }
+            for (var result : results) {
+                if (result.afterHp() != result.beforeHp() || result.afterDead() != result.beforeDead())
+                    app.setAdversaryHp(result.tokenId(), result.afterHp(), result.afterDead());
+            }
+            publishNow();
+            return results;
+        });
+    }
+
+    @Override
+    public CompletableFuture<Void> dmRestoreAdversaryHp(String tokenId, int markedHp, boolean dead) {
+        return onFxThread(() -> {
+            DmProject project = app.project();
+            if (project == null || project.getTokens().stream().noneMatch(t -> tokenId.equals(t.getId())))
+                throw new IllegalArgumentException("That adversary is no longer on the open map.");
+            app.setAdversaryHp(tokenId, markedHp, dead);
+            publishNow();
+            return null;
+        });
+    }
+
+    /** Runs {@code work} on the JavaFX thread; its exception fails the future. */
+    private static <T> CompletableFuture<T> onFxThread(java.util.concurrent.Callable<T> work) {
+        CompletableFuture<T> result = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                result.complete(work.call());
+            } catch (Exception ex) {
+                result.completeExceptionally(ex);
+            }
+        });
+        return result;
     }
 
     public CompletableFuture<OnlineSessionServer.MoveResult> setTokenCondition(

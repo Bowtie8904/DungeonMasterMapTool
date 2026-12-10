@@ -70,6 +70,13 @@ public final class DmChatView extends StackPane {
      * @param secretRoll      the stored {@code ui.chat.secretRoll} setting
      * @param secretRollSaver stores a toggle change made in the page
      */
+    /** Opens the Apply damage window for a request from the page (outside the chat's narrow WebView). */
+    private Consumer<String> applyDamageOpener = request -> { };
+
+    public void setOnApplyDamage(Consumer<String> opener) {
+        applyDamageOpener = Objects.requireNonNull(opener);
+    }
+
     public DmChatView(boolean secretRoll, Consumer<Boolean> secretRollSaver) {
         this.secretRoll = secretRoll;
         this.secretRollSaver = Objects.requireNonNull(secretRollSaver);
@@ -136,6 +143,13 @@ public final class DmChatView extends StackPane {
         public void hideBreakdown() {
             if (Platform.isFxApplicationThread()) breakdown.hideNow();
             else Platform.runLater(breakdown::hideNow);
+        }
+
+        /** Apply damage on a player damage roll: a JSON {@code ApplyDamageRequest} (web/src/dm-apply-damage.ts). */
+        public void openApplyDamage(Object request) {
+            String json = String.valueOf(request);
+            if (Platform.isFxApplicationThread()) applyDamageOpener.accept(json);
+            else Platform.runLater(() -> applyDamageOpener.accept(json));
         }
 
         public void secretRollChanged(Object value) {

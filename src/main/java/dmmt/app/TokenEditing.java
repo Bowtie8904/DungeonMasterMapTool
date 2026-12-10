@@ -20,7 +20,9 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.ToggleGroup;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
 import javafx.scene.layout.HBox;
 import javafx.scene.paint.Color;
@@ -31,6 +33,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
+import dmmt.model.AdversaryMarkerColors;
 import dmmt.model.DaggerheartAdversary;
 import dmmt.online.AdversaryDamageRoll;
 import dmmt.online.Campaign;
@@ -246,6 +249,7 @@ final class TokenEditing {
                         : new DaggerheartAdversary.CombatState(token.getAdversaryState().getMarkedHp(),
                         token.getAdversaryState().getMarkedStress(), token.getAdversaryState().getTokens(),
                         token.getAdversaryState().isDead()))
+                .markerColor(token.getMarkerColor())
                 .light(token.getLight() == null ? null : LightEditing.cloneLight(token.getLight()))
                 .equipmentLight(token.getEquipmentLight() == null ? null : LightEditing.cloneLight(token.getEquipmentLight())).build();
     }
@@ -267,6 +271,8 @@ final class TokenEditing {
         } else {
             DmProject.TokenDefinition parked = parkedAdversaryDefinitions.remove(snapshot.getDefinitionId());
             if (parked != null) state.getProject().getTokenDefinitions().putIfAbsent(parked.getId(), parked);
+            // A new adversary gets its marker color here, on the snapshot, so redo brings back the same color.
+            if (index < 0) AdversaryMarkerColors.assign(state.getProject(), snapshot);
             if (index >= 0) state.getProject().getTokens().set(index, cloneToken(snapshot));
             else state.getProject().getTokens().add(cloneToken(snapshot));
         }
@@ -429,6 +435,7 @@ final class TokenEditing {
         if (isAdversary(token)) {
             items.add(adversaryTrackMenu(token, true));
             items.add(adversaryTrackMenu(token, false));
+            items.add(markerColorMenu(token));
             MenuItem edit = new MenuItem("Edit token appearance...");
             edit.setOnAction(e -> editAdversaryToken(token));
             items.add(edit);
@@ -477,6 +484,34 @@ final class TokenEditing {
         return items;
     }
 
+    /** The adversary's DM-only marker color, picked from the palette by hand (when two colors look alike on a map). */
+    Menu markerColorMenu(DmProject.TokenInstance token) {
+        String id = token.getId();
+        Menu menu = new Menu("Marker color");
+        var current = AdversaryMarkerColors.of(token.getMarkerColor());
+        if (current != null) menu.setGraphic(markerSwatch(current.hex()));
+        ToggleGroup group = new ToggleGroup();
+        for (var color : AdversaryMarkerColors.PALETTE) {
+            RadioMenuItem item = new RadioMenuItem(color.name(), markerSwatch(color.hex()));
+            item.setToggleGroup(group);
+            item.setSelected(color.key().equals(token.getMarkerColor()));
+            item.setOnAction(e -> {
+                changeToken(id, "Change marker color", t -> t.setMarkerColor(color.key()));
+                var window = adversaryWindows.get(id);
+                if (window != null && window.isShowing()) window.refresh();
+            });
+            menu.getItems().add(item);
+        }
+        return menu;
+    }
+
+    static javafx.scene.shape.Circle markerSwatch(String hex) {
+        var swatch = new javafx.scene.shape.Circle(6, javafx.scene.paint.Color.web(hex));
+        swatch.setStroke(javafx.scene.paint.Color.web("#0b0d10"));
+        swatch.setStrokeWidth(1.5);
+        return swatch;
+    }
+
     /** Quick HP / Stress marking for an adversary token, so the statblock does not need to be open. */
     MenuItem adversaryTrackMenu(DmProject.TokenInstance token, boolean hp) {
         String id = token.getId();
@@ -519,6 +554,19 @@ final class TokenEditing {
                     ? new DaggerheartAdversary.CombatState(0, 0, 0, false) : t.getAdversaryState();
             if (hp) combat.setMarkedHp(value);
             else combat.setMarkedStress(value);
+            t.setAdversaryState(combat);
+        });
+        var window = adversaryWindows.get(id);
+        if (window != null && window.isShowing()) window.refresh();
+    }
+
+    /** Sets an adversary's marked HP and defeat as one undo step (Apply damage from the DM chat, and its Undo). */
+    void setAdversaryHp(String id, int markedHp, boolean dead) {
+        changeToken(id, "Apply damage", t -> {
+            var combat = t.getAdversaryState() == null
+                    ? new DaggerheartAdversary.CombatState(0, 0, 0, false) : t.getAdversaryState();
+            combat.setMarkedHp(markedHp);
+            combat.setDead(dead);
             t.setAdversaryState(combat);
         });
         var window = adversaryWindows.get(id);

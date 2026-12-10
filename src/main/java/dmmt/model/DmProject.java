@@ -128,6 +128,12 @@ public class DmProject {
         @Builder.Default
         private List<TokenCondition> conditions = new ArrayList<>();
         private DaggerheartAdversary.CombatState adversaryState;
+        /**
+         * DM-only marker color of an adversary token ({@link AdversaryMarkerColors} key), unique on its map where the palette
+         * allows; {@code null} for other tokens.
+         */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private String markerColor;
 
         /** The attached light always sits at the token center, so it follows every move, rotation and undo. */
         public LightSource getLight() {

@@ -10,7 +10,8 @@ import { startSession } from './core/session';
 import { installHostTexts, retryTexts, sharedText } from './daggerheart/text-catalog';
 import { backoffDelay } from './net';
 import { randomId } from './random-id';
-import type { ChatMessage, DmPlayerActions, RollMessage } from './protocol';
+import type { ChatMessage, DmAppliedDamage, DmPlayerActions, RollMessage } from './protocol';
+import { appliedDamageChips, applyDamageButton, applyDamageRequest, isPlayerDamageRoll, type DamageTargets } from './dm-apply-damage';
 import type { SharedCard } from './shared-cards';
 
 /**
@@ -35,6 +36,8 @@ export type DmServerMessage =
   | { type: 'cardStock'; actorId: string }
   | ({ type: 'dicePresets' } & DicePresetList)
   | { type: 'dmResult'; reqId?: string | number; command: string; ok: boolean; error?: string }
+  | ({ type: 'dmDamageTargets'; reqId?: string | number } & DamageTargets)
+  | { type: 'dmDamage'; id: number; ts: number; applied: DmAppliedDamage[] }
   | { type: 'ping'; id: number }
   | { type: 'kicked'; reason?: string }
   | { type: 'error'; message: string };
@@ -50,6 +53,8 @@ export interface DmChatHostBridge {
   /** Shows a roll breakdown beside the chat until `hideBreakdown`: a JSON `RollBreakdownRequest` (chat.ts). */
   showBreakdown?(request: string): void;
   hideBreakdown?(): void;
+  /** Opens the Apply damage window for a player damage roll: a JSON `ApplyDamageRequest` (dm-apply-damage.ts). */
+  openApplyDamage?(request: string): void;
 }
 
 /** `window.dmChat`: what the host calls (docs/DM_CHAT.md, "Bridge for the DM app"). */
@@ -172,6 +177,8 @@ export class DmChatPage {
   private secretListeners: Array<(secret: boolean) => void> = [];
   private unreadListeners: Array<(unread: boolean) => void> = [];
   private pending = new Map<string, string>();
+  /** Requests that wait for their `dmResult` (Apply damage): the error, or undefined when it worked. */
+  private requests = new Map<string, (error: string | undefined) => void>();
   private attempts = 0;
   private reconnectTimer: number | null = null;
   private stopped = false;
@@ -312,6 +319,16 @@ export class DmChatPage {
       case 'dmResult':
         this.result(message);
         break;
+      case 'dmDamageTargets':
+        // The Apply damage window's own socket asks for these; the chat never does.
+        break;
+      case 'dmDamage': {
+        const entry = this.chat.find(message.id, message.ts);
+        if (!entry) break;
+        entry.m = { ...entry.m, dmDamage: message.applied } as typeof entry.m;
+        this.chat.render(entry);
+        break;
+      }
       case 'dicePresets':
         this.presets.accept(message);
         break;
@@ -333,9 +350,33 @@ export class DmChatPage {
     const remove = iconButton('delete', 'Delete for everyone', () => this.send({ type: 'dmDelete', id: Number(entry.m.id), ts: entry.m.ts }));
     remove.classList.add('message-delete');
     card.querySelector('.message-header')?.append(remove);
+    if (entry.kind === 'roll' && isPlayerDamageRoll(entry.m)) {
+      const roll = entry.m;
+      const chips = appliedDamageChips(roll.dmDamage, item => void this.request({ type: 'dmUndoDamage', id: Number(roll.id), ts: roll.ts, entry: item })
+        .then(error => { if (error) this.chat.showStatus(error); }));
+      if (chips) card.append(chips);
+      card.append(applyDamageButton(!!roll.dmDamage?.length, () => this.openApplyDamage(roll)));
+    }
     const footer = playerActionsFooter(entry.m.dmActions);
     if (footer) card.append(footer);
     return card;
+  }
+
+  /**
+   * Apply damage: the DM app opens the picker in its own window (`dmChatHost.openApplyDamage`), never inside the chat's narrow
+   * WebView. A page without the host (opened in a browser for debugging) opens the same page in a browser window.
+   */
+  private openApplyDamage(roll: RollMessage): void {
+    const request = JSON.stringify(applyDamageRequest(roll));
+    const host = this.host();
+    if (host?.openApplyDamage) host.openApplyDamage(request);
+    else window.open(`/?dm-damage=1&roll=${encodeURIComponent(request)}#${this.token}`, '_blank', 'width=600,height=680');
+  }
+
+  /** Sends a command and resolves with its `dmResult` error, or undefined when it worked. */
+  private request(command: Record<string, unknown>, reqId = randomId()): Promise<string | undefined> {
+    if (!this.send({ ...command, reqId })) return Promise.resolve('Not connected.');
+    return new Promise(resolve => this.requests.set(reqId, resolve));
   }
 
   /** Moves units of a transfer offer into the party inventory (silent for the DM: no chat line). */
@@ -383,6 +424,12 @@ export class DmChatPage {
   }
 
   private result(message: Extract<DmServerMessage, { type: 'dmResult' }>): void {
+    const waiting = message.reqId === undefined ? undefined : this.requests.get(String(message.reqId));
+    if (waiting) {
+      this.requests.delete(String(message.reqId));
+      waiting(message.ok ? undefined : message.error ?? 'The command failed.');
+      return;
+    }
     const text = message.reqId === undefined ? undefined : this.pending.get(String(message.reqId));
     if (message.reqId !== undefined) this.pending.delete(String(message.reqId));
     if (!message.ok) {
@@ -395,6 +442,8 @@ export class DmChatPage {
 
   private failPending(): void {
     this.pending.clear();
+    for (const waiting of this.requests.values()) waiting('Connection lost.');
+    this.requests.clear();
   }
 
   private changeSecretRoll(secret: boolean, fromPage: boolean): void {

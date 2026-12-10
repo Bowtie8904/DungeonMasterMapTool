@@ -25,7 +25,7 @@ const PLAYER_TYPES = {
 const DM_CHAT_TYPES = {
   dmChatHello: true, roster: true, dmHistory: true, chat: true, roll: true, chatActions: true, chatUpdate: true,
   rollUpdate: true, chatDeleted: true, chatCleared: true, cardStock: true, dmResult: true, ping: true, kicked: true, error: true,
-  dicePresets: true,
+  dicePresets: true, dmDamageTargets: true, dmDamage: true,
 } as const satisfies Record<DmServerMessage['type'], true>;
 
 const browserTypes = new Set([...Object.keys(PLAYER_TYPES), ...Object.keys(DM_CHAT_TYPES)]);

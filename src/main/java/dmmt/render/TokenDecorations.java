@@ -1,5 +1,6 @@
 package dmmt.render;
 
+import dmmt.model.AdversaryMarkerColors;
 import dmmt.model.DmProject;
 import dmmt.model.TokenConditionIcons;
 import javafx.geometry.VPos;
@@ -145,6 +146,9 @@ final class TokenDecorations {
                         drawThresholdBadge(gc, x + counterOffset, barY, scale,
                                 resources.majorThreshold(), resources.severeThreshold());
                 }
+                var marker = AdversaryMarkerColors.isAdversary(project, token)
+                        ? AdversaryMarkerColors.of(token.getMarkerColor()) : null;
+                if (marker != null) drawMarkerArc(gc, x, y, diameter, Color.web(marker.hex()));
                 if (!token.isPlayerVisible()) {
                     renderer.overlayPass.drawHiddenBadge(gc, x, y);
                 }
@@ -162,6 +166,28 @@ final class TokenDecorations {
             }
         }
     }
+
+    /**
+     * The DM-only marker color of an adversary: a short arc on the top-left of the token's rim (the top right holds the
+     * condition badges, the bottom the HUD), outlined in near-black so it reads on any artwork and beside the token's border.
+     */
+    static void drawMarkerArc(GraphicsContext gc, double x, double y, double diameter, Color color) {
+        double scale = Math.min(1, diameter / 64);
+        double r = diameter / 2 + 1;
+        gc.save();
+        gc.setLineCap(StrokeLineCap.ROUND);
+        gc.setLineWidth(Math.max(6, 8 * scale));
+        gc.setStroke(Color.web("#0b0d10"));
+        gc.strokeArc(x - r, y - r, 2 * r, 2 * r, MARKER_ARC_START, MARKER_ARC_EXTENT, javafx.scene.shape.ArcType.OPEN);
+        gc.setLineWidth(Math.max(3.5, 5 * scale));
+        gc.setStroke(color);
+        gc.strokeArc(x - r, y - r, 2 * r, 2 * r, MARKER_ARC_START, MARKER_ARC_EXTENT, javafx.scene.shape.ArcType.OPEN);
+        gc.restore();
+    }
+
+    /** The marker arc in JavaFX degrees (counter-clockwise from 3 o'clock): from about 11 to 9:30 on the clock face. */
+    static final double MARKER_ARC_START = 104.4;
+    static final double MARKER_ARC_EXTENT = 61.2;
 
     /**
      * DM-only HUD data for adversary tokens: marked HP/Stress slots, Difficulty in the target and the damage thresholds

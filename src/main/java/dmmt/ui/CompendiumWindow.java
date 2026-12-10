@@ -33,6 +33,14 @@ public final class CompendiumWindow {
     private boolean closing;
     private final SheetCloseBridge closeBridge = new SheetCloseBridge();
     private final ChangeListener<Number> resized = (o, before, after) -> fit();
+    /** The size a window opens at (before {@link #showSheet}); 0 for the default. */
+    private double preferredWidth, preferredHeight;
+
+    /** Opens the next window at this size (a dialog-sized page such as Apply damage), within the desktop. */
+    public void setPreferredSize(double width, double height) {
+        preferredWidth = width;
+        preferredHeight = height;
+    }
 
     public void show(StackPane desktop, OnlineSessionServer server, Runnable closed) {
         show(desktop, server, "Compendium", server.dmCompendiumUrl(), closed);
@@ -116,8 +124,8 @@ public final class CompendiumWindow {
         frame.getStyleClass().add("compendium-window");
         frame.setManaged(false);
         frame.setPickOnBounds(true);
-        double width = Math.min("Compendium".equals(windowTitle) ? 1180 : 900, desktop.getWidth() - 30);
-        double height = Math.min(800, desktop.getHeight() - 30);
+        double width = Math.min(preferredWidth > 0 ? preferredWidth : "Compendium".equals(windowTitle) ? 1180 : 900, desktop.getWidth() - 30);
+        double height = Math.min(preferredHeight > 0 ? preferredHeight : 800, desktop.getHeight() - 30);
         frame.resizeRelocate((desktop.getWidth() - width) / 2, (desktop.getHeight() - height) / 2, width, height);
         double[] drag = new double[4];
         header.setOnMousePressed(event -> {

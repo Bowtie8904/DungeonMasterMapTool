@@ -20,6 +20,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -68,6 +69,8 @@ final class OnlinePlayController {
     CompendiumWindow partyInventory;
     /** The dice presets window while it is open; null otherwise. */
     CompendiumWindow presetsWindow;
+    /** The Apply damage window (one at a time; a new roll replaces it). */
+    CompendiumWindow applyDamageWindow;
 
     OnlinePlayController(DungeonMasterMapToolApplication app) {
         this.app = app;
@@ -164,6 +167,70 @@ final class OnlinePlayController {
             presetsWindow = null;
             closed.run();
             app.status(e.getMessage());
+        }
+    }
+
+    /**
+     * Opens the Apply damage page for one player damage roll ({@code request} from the DM chat page) in a dialog-sized map
+     * window; the page closes it through {@code window.dmDamageHost.done()} after applying or cancelling.
+     */
+    void openApplyDamage(String request) {
+        if (app.onlineController == null || !app.onlineController.running()) {
+            app.status("Start hosting a campaign before applying damage.");
+            return;
+        }
+        if (applyDamageWindow != null) applyDamageWindow.close();
+        var server = app.onlineController.server();
+        try {
+            String url = server.dmApplyDamageUrl(withSelectedTokens(request));
+            var window = new CompendiumWindow();
+            applyDamageWindow = window;
+            window.setPreferredSize(600, 680);
+            window.setPageBridge("dmDamageHost", new ApplyDamageBridge(window));
+            window.showSheet(app.mapCenter, server, "Apply damage", url, () -> {
+                if (applyDamageWindow == window) applyDamageWindow = null;
+            });
+        } catch (IllegalStateException e) {
+            applyDamageWindow = null;
+            app.status(e.getMessage());
+        }
+    }
+
+    /**
+     * The Apply damage request with the tokens selected on the DM map right now ({@code selected}: the single selection and
+     * the group's tokens), which the window preselects when they are adversaries that can take damage.
+     */
+    String withSelectedTokens(String request) {
+        Set<String> selected = new LinkedHashSet<>();
+        if (app.state.getSelectedTokenId() != null) selected.add(app.state.getSelectedTokenId());
+        for (String key : app.state.getGroupKeys()) {
+            if (key.startsWith("token:")) selected.add(GroupSelection.keyId(key));
+        }
+        return withSelectedTokens(request, selected);
+    }
+
+    static String withSelectedTokens(String request, java.util.Collection<String> selected) {
+        try {
+            var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+            JsonNode parsed = mapper.readTree(request);
+            if (!(parsed instanceof com.fasterxml.jackson.databind.node.ObjectNode object)) return request;
+            var array = object.putArray("selected");
+            selected.forEach(array::add);
+            return mapper.writeValueAsString(object);
+        } catch (java.io.IOException e) {
+            return request;
+        }
+    }
+
+    /** JS to Java for the Apply damage window ({@code window.dmDamageHost}). */
+    public static final class ApplyDamageBridge {
+        private final CompendiumWindow window;
+
+        ApplyDamageBridge(CompendiumWindow window) { this.window = window; }
+
+        /** Applied or cancelled: closes the window. */
+        public void done() {
+            javafx.application.Platform.runLater(window::close);
         }
     }
 
@@ -474,6 +541,11 @@ final class OnlinePlayController {
             app.renderDm();
             app.playerWindow.renderPlayer();
         }
+        @Override public void setAdversaryHp(String tokenId, int markedHp, boolean dead) {
+            app.tokenEditing.setAdversaryHp(tokenId, markedHp, dead);
+            app.renderDm();
+            app.playerWindow.renderPlayer();
+        }
         @Override public void applyRotation(String tokenId, double rotationDeg) {
             app.tokenEditing.changeToken(tokenId, "Rotate player token", token -> token.setRotationDeg(rotationDeg));
             app.renderDm();
@@ -653,7 +725,7 @@ final class OnlinePlayController {
                                         Objects.requireNonNullElse(adversary.getName(),
                                                 token.getDefinitionId())),
                                 state == null ? 0 : state.getMarkedHp(), adversary.getMaxHp(),
-                                state != null && state.isDead());
+                                state != null && state.isDead(), token.getMarkerColor());
                     }).toList();
         }
         @Override public void locateToken(String tokenId) {

@@ -40,7 +40,12 @@ import java.util.function.Function;
 public final class OnlinePlayPanel extends VBox {
     private static final Log LOG = Log.of(OnlinePlayPanel.class);
 
-    public record MapAdversary(String tokenId, String name, int markedHp, int maxHp, boolean dead) { }
+    /** An adversary on the open map; {@code markerColor} is its DM-only marker color ({@code AdversaryMarkerColors} key) or null. */
+    public record MapAdversary(String tokenId, String name, int markedHp, int maxHp, boolean dead, String markerColor) {
+        public MapAdversary(String tokenId, String name, int markedHp, int maxHp, boolean dead) {
+            this(tokenId, name, markedHp, maxHp, dead, null);
+        }
+    }
 
     /** Map-level actions the panel cannot do on its own. */
     public interface Actions {

@@ -1,5 +1,6 @@
 package dmmt.app;
 
+import dmmt.model.AdversaryMarkerColors;
 import dmmt.app.editor.EditorTool;
 import dmmt.log.Log;
 import dmmt.model.DmProject;
@@ -86,6 +87,8 @@ final class MapActivation {
     private void install(DmProject next, Path file, MapSessionController.LevelContext level) {
         var state = app.state;
         state.setProject(next);
+        // Maps saved before marker colors give their adversaries one now (saved with the map's next save).
+        AdversaryMarkerColors.assignMissing(next);
         if (app.onlinePanel != null && app.onlinePanel.selectedCampaign() != null) {
             ActorTokenArtwork.synchronize(state.getProject(), app.onlinePanel.selectedCampaign(), app.onlineController.store());
         }

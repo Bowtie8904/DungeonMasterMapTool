@@ -288,4 +288,18 @@ public sealed interface ServerMessage {
     record ChatActions(long id, long ts, JsonNode players) implements ServerMessage {
         public String type() { return "chatActions"; }
     }
+
+    /**
+     * DM chat page only: the adversaries on the DM's open map Apply damage offers ({@code targets}, nearest to the roller's
+     * token first when {@code fromToken}), sent before the {@code dmDamageTargets} command's {@link DmResult}.
+     */
+    record DmDamageTargets(@JsonInclude(JsonInclude.Include.NON_NULL) JsonNode reqId, JsonNode targets, boolean fromToken)
+            implements ServerMessage {
+        public String type() { return "dmDamageTargets"; }
+    }
+
+    /** DM chat page only: the adversaries a player's damage roll was applied to ({@code applied}, each with its Undo entry). */
+    record DmDamage(long id, long ts, JsonNode applied) implements ServerMessage {
+        public String type() { return "dmDamage"; }
+    }
 }

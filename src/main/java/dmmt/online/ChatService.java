@@ -28,6 +28,8 @@ final class ChatService extends SessionService {
 
     // Guarded by the shared lock.
     final ChatActionReports chatActions = new ChatActionReports();
+    /** What the DM applied with Apply damage on player damage rolls (DM chat page only). Guarded by the shared lock. */
+    final AdversaryDamage adversaryDamage = new AdversaryDamage();
 
     // Guarded by the shared lock (nextChatId is called from synchronized handlers).
     long chatId;
@@ -52,6 +54,8 @@ final class ChatService extends SessionService {
             if (to.isEmpty() || "dm".equals(to) || "dm".equals(entry.path("fromId").asText())) {
                 ObjectNode copy = ((ObjectNode) entry).deepCopy();
                 copy.set("dmActions", chatActions.summary(new ChatActionReports.Ref(entry.path("id").asLong(), entry.path("ts").asLong())));
+                JsonNode applied = adversaryDamage.summary(new AdversaryDamage.Ref(entry.path("id").asLong(), entry.path("ts").asLong()));
+                if (applied != null) copy.set("dmDamage", applied);
                 result.add(copy);
             }
         }
@@ -108,6 +112,7 @@ final class ChatService extends SessionService {
             }
             toDm(deleted);
             chatActions.delete(new ChatActionReports.Ref(id, timestamp));
+            adversaryDamage.delete(new AdversaryDamage.Ref(id, timestamp));
             return null;
         }
     }
@@ -129,6 +134,7 @@ final class ChatService extends SessionService {
             }
             cards().sharedCards.clear();
             chatActions.clear();
+            adversaryDamage.clear();
             ObjectNode cleared = messageTree(new ServerMessage.ChatCleared());
             channels().broadcast(cleared.toString());
             toDm(cleared);
@@ -425,15 +431,17 @@ final class ChatService extends SessionService {
             case "clockSync" -> channels().sendTo(chat.ctx(), messageJson(
                     new ServerMessage.ClockSync(msg.path("id"), msg.path("clientSent"), System.currentTimeMillis())));
             case "pong" -> { }
-            case "dmChat", "dmEmote", "dmRoll", "dmReaction", "dmGroup", "dmGold", "dmDelete" -> {
+            case "dmChat", "dmEmote", "dmRoll", "dmReaction", "dmGroup", "dmGold", "dmDelete", "dmDamageTargets",
+                 "dmApplyDamage", "dmUndoDamage" -> {
                 String failure;
+                JsonNode reqId = msg.get("reqId");
+                boolean validReqId = reqId != null && (reqId.isTextual() && reqId.asText().length() <= 64 || reqId.isIntegralNumber());
                 try {
-                    failure = dmChatCommand(type, msg);
+                    failure = "dmDamageTargets".equals(type) ? dmDamageTargets(chat, msg, validReqId ? reqId : null)
+                            : dmChatCommand(type, msg);
                 } catch (IllegalArgumentException e) {
                     failure = e.getMessage();
                 }
-                JsonNode reqId = msg.get("reqId");
-                boolean validReqId = reqId != null && (reqId.isTextual() && reqId.asText().length() <= 64 || reqId.isIntegralNumber());
                 channels().sendTo(chat.ctx(), messageJson(
                         new ServerMessage.DmResult(validReqId ? reqId : null, type, failure == null, failure)));
             }
@@ -501,8 +509,92 @@ final class ChatService extends SessionService {
                     yield "Invalid chat message reference.";
                 yield dmDeleteMessage(msg.path("id").asLong(), msg.path("ts").asLong());
             }
+            case "dmApplyDamage" -> dmApplyDamage(msg);
+            case "dmUndoDamage" -> dmUndoDamage(msg);
             default -> "Unknown DM chat command.";
         };
+    }
+
+    private static final long DAMAGE_WAIT_SECONDS = 10;
+
+    /** Waits for a host step that runs on the DM app's thread; its failure becomes the command's error. */
+    private static <T> T await(java.util.concurrent.CompletableFuture<T> future) {
+        try {
+            return future.get(DAMAGE_WAIT_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (java.util.concurrent.ExecutionException e) {
+            throw new IllegalArgumentException(e.getCause() == null || e.getCause().getMessage() == null
+                    ? "Applying damage failed." : e.getCause().getMessage());
+        } catch (java.util.concurrent.TimeoutException e) {
+            throw new IllegalArgumentException("The DM app did not answer. Try again.");
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalArgumentException("Applying damage was interrupted.");
+        }
+    }
+
+    private static AdversaryDamage.Ref damageRef(JsonNode msg) {
+        if (!msg.path("id").isIntegralNumber() || !msg.path("id").canConvertToLong()
+                || !msg.path("ts").isIntegralNumber() || !msg.path("ts").canConvertToLong())
+            throw new IllegalArgumentException("Invalid chat message reference.");
+        return new AdversaryDamage.Ref(msg.path("id").asLong(), msg.path("ts").asLong());
+    }
+
+    /** {@code dmDamageTargets}: sends the page the adversaries it can apply damage to, then the command's result. */
+    private String dmDamageTargets(ClientChannels.DmChatClient chat, JsonNode msg, JsonNode reqId) {
+        if (campaign() == null) return "No online session is running.";
+        JsonNode actor = msg.get("actorId");
+        if (actor != null && !actor.isNull() && !actor.isTextual()) return "Invalid actorId.";
+        JsonNode targets = await(host.dmDamageTargets(actor == null || actor.isNull() ? null : actor.asText()));
+        channels().sendTo(chat.ctx(), messageJson(new ServerMessage.DmDamageTargets(reqId, targets.path("targets"),
+                targets.path("fromToken").asBoolean(false))));
+        return null;
+    }
+
+    /**
+     * {@code dmApplyDamage}: marks the HP the page worked out ({@code hits: [{tokenId, hp, label}]}) on adversaries of the
+     * DM's open map and records them on the roll's card, which every DM chat page then shows ({@code dmDamage}).
+     */
+    private String dmApplyDamage(JsonNode msg) {
+        AdversaryDamage.Ref ref = damageRef(msg);
+        JsonNode hits = msg.get("hits");
+        if (hits == null || !hits.isArray() || hits.isEmpty() || hits.size() > 50) return "Choose at least one adversary.";
+        List<AdversaryDamage.HpChange> changes = new ArrayList<>();
+        java.util.Map<String, String> labels = new java.util.HashMap<>();
+        for (JsonNode hit : hits) {
+            JsonNode hp = hit.get("hp");
+            if (!hit.path("tokenId").isTextual() || hp == null || !hp.isIntegralNumber() || hp.asInt() < 0 || hp.asInt() > 99
+                    || hit.has("label") && !hit.get("label").isTextual() || hit.path("label").asText("").length() > 80)
+                return "Invalid damage target.";
+            String tokenId = hit.path("tokenId").asText();
+            if (labels.containsKey(tokenId)) return "Invalid damage target.";
+            labels.put(tokenId, hit.path("label").asText(""));
+            changes.add(new AdversaryDamage.HpChange(tokenId, hp.asInt()));
+        }
+        List<AdversaryDamage.HpResult> results = await(host.dmMarkAdversaryHp(changes));
+        synchronized (lock) {
+            sendDamage(ref, adversaryDamage.record(ref, results, labels));
+        }
+        return null;
+    }
+
+    /** {@code dmUndoDamage}: puts one applied target's HP and defeat back ({@code entry}) and drops it from the card. */
+    private String dmUndoDamage(JsonNode msg) {
+        AdversaryDamage.Ref ref = damageRef(msg);
+        String entry = msg.path("entry").asText("");
+        AdversaryDamage.Applied applied;
+        synchronized (lock) {
+            applied = adversaryDamage.find(ref, entry);
+        }
+        if (applied == null) return "That damage was already undone.";
+        await(host.dmRestoreAdversaryHp(applied.tokenId(), applied.beforeHp(), applied.beforeDead()));
+        synchronized (lock) {
+            sendDamage(ref, adversaryDamage.remove(ref, entry));
+        }
+        return null;
+    }
+
+    private void sendDamage(AdversaryDamage.Ref ref, List<AdversaryDamage.Applied> applied) {
+        channels().sendToDmChat(messageJson(new ServerMessage.DmDamage(ref.id(), ref.ts(), AdversaryDamage.toJson(applied))));
     }
 
     private static String dmChatText(JsonNode msg, String field) {

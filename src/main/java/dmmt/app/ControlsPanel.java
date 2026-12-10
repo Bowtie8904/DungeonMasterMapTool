@@ -136,6 +136,7 @@ final class ControlsPanel {
     private void createChatSection() {
         app.chatView = new DmChatView(app.preferences.getBoolean("ui.chat.secretRoll", false),
                 secret -> app.preferences.putBoolean("ui.chat.secretRoll", secret));
+        app.chatView.setOnApplyDamage(request -> app.onlinePlay.openApplyDamage(request));
         app.chatSection = new ControlSection("Chat", MaterialDesignC.CHAT_OUTLINE, "chat", app.chatView);
         app.chatSection.addHeaderAction(Icons.button(MaterialDesignD.DELETE_OUTLINE,
                 "Clear the whole chat for everyone", app.onlinePlay::clearChat));

@@ -280,6 +280,52 @@ button.share-icon:disabled { opacity: .25; }
 .dm-chat .message-header .message-delete svg { width: 14px; height: 14px; }
 .dm-chat .message-header .message-delete:hover:not(:disabled), .dm-chat .message-header .message-delete:focus-visible { opacity: 1; background: var(--white-10); color: var(--message-delete-text); }
 .roll-secret-note { margin: 8px 0 0; color: var(--roll-secret-note-text); font-size: 11.5px; font-style: italic; }
+.dm-damage-applied { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 12px 10px; }
+.dm-damage-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font-size: 10.5px; font-weight: 650; padding: 2px 3px 2px 7px; border-radius: 5px; background: var(--white-08); border: 1px solid var(--white-14); }
+.dm-damage-text { min-width: 0; overflow-wrap: anywhere; }
+.entry button.dm-damage-undo:not(.share-icon) { min-height: 0; padding: 0 6px; line-height: 16px; font-size: 10.5px; }
+.marker-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--black); box-shadow: 0 0 0 1px var(--white-14); }
+.marker-dot.large { width: 16px; height: 16px; border-width: 2px; }
+.marker-dot.none { background: transparent; border-style: dashed; border-color: var(--muted); }
+/* Pinned to the window, so the list gets every pixel the window has and scrolls only when its rows do not fit. */
+.apply-damage-page { position: fixed; inset: 0; box-sizing: border-box; padding: 14px 16px; background: var(--panel); color: var(--text); overflow: hidden; }
+.apply-damage-form { height: 100%; display: flex; flex-direction: column; min-height: 0; outline: none; }
+.apply-damage-form > h3 { margin: 0 0 10px; font-size: 16px; }
+.apply-damage-state { margin: 0; }
+.apply-damage-form > p { margin: 0 0 6px; flex: none; }
+.apply-damage-form > p.apply-damage-status:empty, .apply-damage-form > p[hidden] { display: none; }
+.apply-damage-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); }
+.apply-damage-incoming { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; margin-bottom: 10px; }
+.apply-damage-who { display: flex; flex-direction: column; min-width: 0; flex: 1 1 120px; font-size: 12px; }
+.apply-damage-who span { color: var(--muted); }
+.apply-damage-caption { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+.apply-damage-targets { flex: 0 1 auto; display: flex; flex-direction: column; gap: 5px; min-height: 0; overflow-y: auto; padding: 3px; margin: -3px -3px 3px; }
+.apply-damage-targets > * { flex: none; }
+.apply-damage-targets > p { margin: 4px 0 0; }
+.apply-damage-target { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 4px 9px; align-items: start; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--control-bg); cursor: pointer; }
+.apply-damage-target:hover { border-color: var(--accent-border); }
+.apply-damage-target:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.apply-damage-target.on { border-color: var(--accent); background: var(--accent-soft); }
+.apply-damage-target > .marker-dot { margin-top: 2px; }
+.apply-damage-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.apply-damage-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 13px; }
+.apply-damage-hidden { font-size: 10px; padding: 0 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--muted); }
+.apply-damage-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.apply-damage-modifiers { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+.apply-damage-modifiers button { font-size: 11px; padding: 2px 7px; }
+.apply-damage-modifiers button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.apply-damage-source { font-size: 10.5px; color: var(--ee-warning); cursor: help; }
+.apply-damage-result { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.apply-damage-result strong { font-size: 12.5px; color: var(--damage-severity-text); white-space: nowrap; }
+.apply-damage-result strong.none { color: var(--damage-severity-negated-text); }
+.apply-damage-result strong.defeated { color: var(--error); }
+.apply-damage-target:not(.on) .apply-damage-result { opacity: .6; }
+@media (max-width: 480px) {
+  .apply-damage-target { grid-template-columns: 16px minmax(0, 1fr); }
+  .apply-damage-result { grid-column: 2; align-items: flex-start; text-align: left; }
+}
+.apply-damage-minions.warn { color: var(--ee-warning); }
+.apply-damage-summary { margin-right: auto; display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; font-size: 11.5px; color: var(--muted); min-width: 0; }
 .dm-actions { margin: 0 12px 10px; padding-top: 6px; border-top: 1px solid var(--white-12); font-size: 12px; }
 .dm-actions > summary { cursor: pointer; color: var(--muted); display: flex; flex-direction: column; gap: 2px; list-style: none; }
 .dm-actions > summary::-webkit-details-marker { display: none; }

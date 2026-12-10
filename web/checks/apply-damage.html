@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Apply damage window browser regression</title></head>
+<body><div id="app"></div><pre id="result" style="position:fixed;bottom:0;left:0;z-index:100;background:#111;color:#fff;margin:0"></pre>
+<script type="module">
+import '../src/styles/index.css';
+import { useTextCatalog } from '../src/daggerheart/text-catalog.ts';
+import { DmDamagePage } from '../src/dm-damage.ts';
+
+// The check needs no real wording: texts read as their keys. Open it at the window's size (600 x 680) and wider/narrower.
+useTextCatalog({ text: key => key, plural: key => key, join: () => ', ' });
+const checks = [];
+const assert = (condition, name) => { if (!condition) throw Error(name); checks.push(name); };
+const frame = () => new Promise(resolve => setTimeout(resolve, 80));
+const count = Number(new URLSearchParams(location.search).get('targets') ?? 3);
+const target = i => ({ tokenId: `t${i}`, name: ['Skeleton Warrior', 'Bone Golem', 'Rotted Zombie'][i % 3], markedHp: i % 4, maxHp: 6,
+  color: { key: 'c', name: ['Red', 'Blue', 'Yellow', 'Green'][i % 4], hex: ['#e6194b', '#4f7bff', '#ffe119', '#3cb44b'][i % 4] },
+  dead: false, hidden: i === 1, thresholds: '7/13', features: [], distance: i + 1, range: 'Close' });
+let socket;
+const fake = url => (socket = { url, readyState: 0, sent: [], send(data) { this.sent.push(JSON.parse(data)); }, close() {},
+  onopen: null, onmessage: null, onclose: null });
+try {
+  const page = new DmDamagePage('grant', { id: 1, ts: 1, actorId: 'hero', roller: 'Kael', title: 'Longsword damage', damage: 14, type: 'physical' },
+    fake, () => ({ done() {} }));
+  document.getElementById('app').replaceChildren(page.element);
+  page.start();
+  socket.readyState = 1;
+  socket.onopen({});
+  const ask = socket.sent.at(-1);
+  const receive = message => socket.onmessage({ data: JSON.stringify(message) });
+  receive({ type: 'dmDamageTargets', reqId: ask.reqId, fromToken: true, targets: Array.from({ length: count }, (_, i) => target(i)) });
+  receive({ type: 'dmResult', reqId: ask.reqId, command: 'dmDamageTargets', ok: true });
+  await frame();
+  const list = document.querySelector('.apply-damage-targets');
+  const actions = document.querySelector('.apply-damage-actions');
+  assert(!document.activeElement?.closest('.apply-damage-target'), 'no row is focused or highlighted on opening');
+  assert(document.activeElement === document.querySelector('.apply-damage-form'), 'the form has focus, for Escape and Enter');
+  assert(actions.getBoundingClientRect().bottom <= innerHeight + 1, 'the actions row stays inside the window');
+  const fits = list.scrollHeight <= list.clientHeight + 1;
+  const room = actions.getBoundingClientRect().top - list.getBoundingClientRect().bottom > 40;
+  assert(fits || !room, `the list scrolls only when the window has no room left (scrollHeight ${list.scrollHeight}, clientHeight ${list.clientHeight})`);
+  document.getElementById('result').textContent = `OK ${checks.length}: ${checks.join('; ')}`;
+} catch (error) {
+  document.getElementById('result').textContent = `FAIL ${error.message}\nafter: ${checks.join('; ')}`;
+}
+</script>
+</body>
+</html>

@@ -51,12 +51,21 @@ final class MapAdversaryPage {
             hp.getStyleClass().add("party-map-adversary-hp");
             if (adversary.dead()) hp.getStyleClass().add("defeated");
             HBox row = new HBox(6, name, hp);
+            var marker = dmmt.model.AdversaryMarkerColors.of(adversary.markerColor());
+            if (marker != null) {
+                // The token's DM-only marker color, as on the map.
+                var swatch = new javafx.scene.shape.Circle(5, javafx.scene.paint.Color.web(marker.hex()));
+                swatch.setStroke(javafx.scene.paint.Color.web("#0b0d10"));
+                swatch.setStrokeWidth(1.5);
+                row.getChildren().addFirst(swatch);
+            }
             row.setAlignment(Pos.CENTER_LEFT);
             Button locate = new Button();
             locate.setGraphic(row);
             locate.setMaxWidth(Double.MAX_VALUE);
             locate.getStyleClass().add("party-map-adversary-row");
-            locate.setAccessibleText("Locate " + name.getText());
+            locate.setAccessibleText("Locate " + name.getText()
+                    + (marker == null ? "" : " (" + marker.name() + ")"));
             locate.setTooltip(new Tooltip("Select and center " + name.getText() + " on the map"));
             locate.setOnAction(e -> actions.locateToken(adversary.tokenId()));
             rows.getChildren().add(locate);

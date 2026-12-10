@@ -7,6 +7,7 @@ import { startDmCompendium } from './dm-compendium';
 import { startDmChat } from './dm-chat';
 import { startDmParty } from './dm-party';
 import { startDmPresets } from './dm-presets';
+import { startDmDamage } from './dm-damage';
 import { startSession } from './core/session';
 import { installActionLog, installClientLog } from './client-log';
 import { loadAccountSettings } from './account-settings';
@@ -19,6 +20,7 @@ const popout = params.get('popout');
 
 const pageName = params.get('dm-compendium') === '1' ? 'DM compendium' : params.get('dm-chat') === '1' ? 'DM chat'
   : params.get('dm-party') === '1' ? 'DM party inventory' : params.get('dm-presets') === '1' ? 'DM dice presets'
+  : params.get('dm-damage') === '1' ? 'DM apply damage'
   : popout ? `${popout} pop-out` : sheetMatch ? (params.get('dm-sheet') === '1' ? 'DM sheet' : 'sheet') : 'map';
 installClientLog(pageName);
 // Before the first layout; applied again once the account's settings (the player's UI size) are in local storage.
@@ -42,6 +44,8 @@ if (params.get('dm-compendium') === '1') {
   startDmParty(root);
 } else if (params.get('dm-presets') === '1') {
   startDmPresets(root);
+} else if (params.get('dm-damage') === '1') {
+  startDmDamage(root);
 } else if (popout === 'note' || popout === 'compendium') {
   startToolPopout(root, popout, params.get('path') ?? '');
 } else if (sheetMatch) {

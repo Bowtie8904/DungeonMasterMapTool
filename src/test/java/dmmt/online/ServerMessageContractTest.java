@@ -46,6 +46,17 @@ class ServerMessageContractTest {
         audio.putNull("music");
         audio.putArray("effects");
         audio.put("enabled", true);
+        ArrayNode damageTargets = NODES.arrayNode();
+        ObjectNode target = damageTargets.addObject().put("tokenId", "t2").put("name", "Skeleton Warrior");
+        target.putObject("color").put("key", "red").put("name", "Red").put("hex", "#e6194b");
+        target.put("markedHp", 2).put("maxHp", 6).put("dead", false).put("hidden", false).put("thresholds", "7/13");
+        target.putArray("features").addObject().put("name", "Only Bones").put("classification", "Passive")
+                .put("description", "The Warrior is resistant to physical damage.");
+        target.put("distance", 1.0).put("range", "Melee");
+        ArrayNode applied = NODES.arrayNode();
+        ObjectNode hit = applied.addObject().put("entry", "e1").put("tokenId", "t2").put("name", "Skeleton Warrior");
+        hit.putObject("color").put("key", "red").put("name", "Red").put("hex", "#e6194b");
+        hit.put("hp", 2).put("defeated", false).put("label", "Major · 2 HP");
         return List.of(
                 new ServerMessage.CatalogChanged(),
                 new ServerMessage.SheetChanged("hero", "\"version\""),
@@ -88,7 +99,9 @@ class ServerMessageContractTest {
                 new ServerMessage.DmChatHello(1, 1000, "s1", "Friday game", "c1", "Campaign", "#ffcc00", 200),
                 new ServerMessage.DmHistory(List.of(chatEntry)),
                 new ServerMessage.DmResult(NODES.textNode("r1"), "dmChat", false, "Enter a message first."),
-                new ServerMessage.ChatActions(7, 1000, actionSummary));
+                new ServerMessage.ChatActions(7, 1000, actionSummary),
+                new ServerMessage.DmDamageTargets(NODES.textNode("r2"), damageTargets, true),
+                new ServerMessage.DmDamage(7, 1000, applied));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dmmt.ui;
 
+import dmmt.model.AdversaryMarkerColors;
 import dmmt.model.DaggerheartAdversary;
 import dmmt.model.DmProject;
 import dmmt.service.TokenLibraryService;
@@ -137,10 +138,21 @@ public final class AdversaryStatblockWindow {
         adversaryName = TokenLibraryService.adversaryName(definition);
         double scrollPosition = scroll.getVvalue();
         content.getChildren().clear();
-        stage.setTitle(adversaryName);
+        var marker = AdversaryMarkerColors.of(token.getMarkerColor());
+        stage.setTitle(marker == null ? adversaryName : adversaryName + " · " + marker.name());
         DaggerheartAdversary.CombatState state = token.getAdversaryState();
 
-        VBox header = new VBox(4, heading(adversaryName));
+        Label nameHeading = heading(adversaryName);
+        if (marker != null) {
+            // The token's DM-only marker color, so an open statblock can be matched to its token.
+            var swatch = new javafx.scene.shape.Circle(7, javafx.scene.paint.Color.web(marker.hex()));
+            swatch.setStroke(javafx.scene.paint.Color.web("#0b0d10"));
+            swatch.setStrokeWidth(1.5);
+            nameHeading.setGraphic(swatch);
+            nameHeading.setGraphicTextGap(8);
+            Tooltip.install(swatch, new Tooltip("Marker color: " + marker.name()));
+        }
+        VBox header = new VBox(4, nameHeading);
         Label tier = new Label("Tier " + adversary.getTier() + optional(" · ", adversary.getCategoryDisplayText()));
         tier.getStyleClass().add("adversary-subtitle");
         header.getChildren().add(tier);

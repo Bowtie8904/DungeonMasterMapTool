@@ -386,6 +386,8 @@ export interface RollMessage {
   /** DM chat page only: the real values of a DM secret roll (players get `?`, zeroed dice and a masked expression). */
   secretReal?: { expression: string; rolls: number[]; total: number; preset?: import('./dice-presets/model').PresetCard };
   dmActions?: DmPlayerActions[];
+  /** DM chat page only: the adversaries the DM applied this damage roll to (Apply damage), each with its Undo `entry`. */
+  dmDamage?: DmAppliedDamage[];
   /** Hints echoed from the roller's sheet; only the roller's client acts on them. */
   ref?: string;
   actorId?: string;
@@ -714,3 +716,9 @@ export function normalizeState(raw: Partial<GameState>): GameState {
   s.visionTiles = typeof s.visionTiles === 'number' ? s.visionTiles : 8;
   return s;
 }
+
+/** A DM-only marker color of an adversary token (host `AdversaryMarkerColors`). */
+export interface MarkerColor { key: string; name: string; hex: string }
+
+/** One adversary the DM applied a player's damage roll to (DM chat page only, host `AdversaryDamage.Applied`). */
+export interface DmAppliedDamage { entry: string; tokenId: string; name: string; color?: MarkerColor; hp: number; defeated: boolean; label: string }

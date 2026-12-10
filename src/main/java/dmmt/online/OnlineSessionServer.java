@@ -93,6 +93,24 @@ public final class OnlineSessionServer {
 
         default void measurementsChanged() { }
 
+        /**
+         * The DM chat page's Apply damage targets: the adversaries on the DM's open map, nearest to the token of
+         * {@code actorId} first ({@link AdversaryDamage#targets}).
+         */
+        default CompletableFuture<JsonNode> dmDamageTargets(String actorId) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Applying damage is unavailable on this host."));
+        }
+
+        /** Marks HP on adversaries of the DM's open map (Apply damage); an adversary whose last HP is marked is defeated. */
+        default CompletableFuture<List<AdversaryDamage.HpResult>> dmMarkAdversaryHp(List<AdversaryDamage.HpChange> changes) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Applying damage is unavailable on this host."));
+        }
+
+        /** Puts an adversary's marked HP and defeat back (Undo of Apply damage). */
+        default CompletableFuture<Void> dmRestoreAdversaryHp(String tokenId, int markedHp, boolean dead) {
+            return CompletableFuture.failedFuture(new IllegalStateException("Applying damage is unavailable on this host."));
+        }
+
         /** Folder with the Daggerheart compendium JSON files (docs/DAGGERHEART_DATA.md); null disables it. */
         default Path compendiumDirectory() { return null; }
 
@@ -171,6 +189,11 @@ public final class OnlineSessionServer {
     /** The DM's dice presets page ({@code /?dm-presets=1#<DM chat token>}) for the presets flyout; local-only like the chat. */
     public String dmPresetsUrl() {
         return session.players.dmPresetsUrl();
+    }
+
+    /** The DM's Apply damage page ({@code /?dm-damage=1&roll=<request>#<DM chat token>}); local-only like the chat. */
+    public String dmApplyDamageUrl(String roll) {
+        return session.players.dmApplyDamageUrl(roll);
     }
 
     /** The DM's party inventory page ({@code /?dm-party=1#<DM chat token>}); local-only, never in invite links or snapshots. */

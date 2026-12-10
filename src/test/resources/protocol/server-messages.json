@@ -283,4 +283,46 @@
       "detail" : ""
     } ]
   } ]
+}, {
+  "type" : "dmDamageTargets",
+  "reqId" : "r2",
+  "targets" : [ {
+    "tokenId" : "t2",
+    "name" : "Skeleton Warrior",
+    "color" : {
+      "key" : "red",
+      "name" : "Red",
+      "hex" : "#e6194b"
+    },
+    "markedHp" : 2,
+    "maxHp" : 6,
+    "dead" : false,
+    "hidden" : false,
+    "thresholds" : "7/13",
+    "features" : [ {
+      "name" : "Only Bones",
+      "classification" : "Passive",
+      "description" : "The Warrior is resistant to physical damage."
+    } ],
+    "distance" : 1.0,
+    "range" : "Melee"
+  } ],
+  "fromToken" : true
+}, {
+  "type" : "dmDamage",
+  "id" : 7,
+  "ts" : 1000,
+  "applied" : [ {
+    "entry" : "e1",
+    "tokenId" : "t2",
+    "name" : "Skeleton Warrior",
+    "color" : {
+      "key" : "red",
+      "name" : "Red",
+      "hex" : "#e6194b"
+    },
+    "hp" : 2,
+    "defeated" : false,
+    "label" : "Major · 2 HP"
+  } ]
 } ]

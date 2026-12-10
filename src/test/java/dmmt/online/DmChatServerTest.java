@@ -47,6 +47,10 @@ class DmChatServerTest {
     private final HttpClient http = HttpClient.newHttpClient();
     private final List<JsonNode> dmMessages = new CopyOnWriteArrayList<>();
     private final List<String> stockChanges = new CopyOnWriteArrayList<>();
+    /** The fake open map of the Apply damage tests: one Skeleton (token t1, 3 HP) and the targets requests it got. */
+    private final int[] skeletonHp = {0};
+    private final boolean[] skeletonDead = {false};
+    private final List<String> damageTargetRequests = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     void setUp() throws Exception {
@@ -78,6 +82,32 @@ class DmChatServerTest {
                     @Override
                     public void cardStockChanged(String actorId) {
                         stockChanges.add(actorId);
+                    }
+
+                    @Override
+                    public CompletableFuture<JsonNode> dmDamageTargets(String actorId) {
+                        damageTargetRequests.add(String.valueOf(actorId));
+                        ObjectNode targets = MAPPER.createObjectNode().put("fromToken", true);
+                        targets.putArray("targets").addObject().put("tokenId", "t1").put("name", "Skeleton")
+                                .put("markedHp", skeletonHp[0]).put("maxHp", 3);
+                        return CompletableFuture.completedFuture(targets);
+                    }
+
+                    @Override
+                    public CompletableFuture<List<AdversaryDamage.HpResult>> dmMarkAdversaryHp(List<AdversaryDamage.HpChange> changes) {
+                        if (changes.stream().anyMatch(change -> !"t1".equals(change.tokenId())))
+                            return CompletableFuture.failedFuture(new IllegalArgumentException("That adversary is no longer on the open map."));
+                        var result = AdversaryDamage.mark("t1", "Skeleton", "red", skeletonHp[0], 3, skeletonDead[0], changes.getFirst().hp());
+                        skeletonHp[0] = result.afterHp();
+                        skeletonDead[0] = result.afterDead();
+                        return CompletableFuture.completedFuture(List.of(result));
+                    }
+
+                    @Override
+                    public CompletableFuture<Void> dmRestoreAdversaryHp(String tokenId, int markedHp, boolean dead) {
+                        skeletonHp[0] = markedHp;
+                        skeletonDead[0] = dead;
+                        return CompletableFuture.completedFuture(null);
                     }
                 });
         server = harness.server();
@@ -294,7 +324,9 @@ class DmChatServerTest {
             JsonNode kept = alice.next("chat");
             for (ObjectNode forged : List.of(cmd("dmChat").put("text", "as DM"), cmd("dmEmote").put("text", "waves"),
                     cmd("dmRoll").put("expression", "1d6").put("secret", true), cmd("dmReaction").put("trait", "Agility"),
-                    cmd("dmGold").put("amount", 5), cmd("dmDelete").put("id", kept.path("id").asLong()).put("ts", kept.path("ts").asLong()))) {
+                    cmd("dmGold").put("amount", 5), cmd("dmDelete").put("id", kept.path("id").asLong()).put("ts", kept.path("ts").asLong()),
+                    cmd("dmDamageTargets"), cmd("dmApplyDamage").put("id", kept.path("id").asLong()).put("ts", kept.path("ts").asLong()),
+                    cmd("dmUndoDamage").put("id", kept.path("id").asLong()).put("ts", kept.path("ts").asLong()))) {
                 aliceWs.sendText(forged.toString(), true).join();
                 assertEquals("Unknown message", alice.next("error").path("message").asText(), forged.toString());
             }
@@ -580,6 +612,77 @@ class DmChatServerTest {
         } finally {
             dmWs.abort();
             aliceWs.abort();
+        }
+    }
+
+    @Test
+    void applyDamageMarksHpOnTheOpenMapRecordsItOnTheCardAndUndoPutsItBack() throws Exception {
+        Inbox dm = new Inbox();
+        WebSocket dmWs = connectDmChat(token(), dm);
+        try {
+            dm.next("dmHistory");
+            server.dmChat("Longsword damage", null);
+            JsonNode roll = dm.next("chat");
+            long id = roll.path("id").asLong(), ts = roll.path("ts").asLong();
+
+            // The targets come before the command's result, with the request's ID.
+            dmWs.sendText(cmd("dmDamageTargets").put("actorId", "hero").put("reqId", "t-1").toString(), true).join();
+            JsonNode targets = dm.next("dmDamageTargets");
+            assertEquals("t-1", targets.path("reqId").asText());
+            assertTrue(targets.path("fromToken").asBoolean());
+            assertEquals("t1", targets.path("targets").get(0).path("tokenId").asText());
+            assertTrue(dm.next("dmResult").path("ok").asBoolean());
+            assertEquals(List.of("hero"), damageTargetRequests);
+            assertEquals("Invalid actorId.", command(dmWs, dm, cmd("dmDamageTargets").put("actorId", 5)).path("error").asText());
+
+            // Marking the last HP defeats the Skeleton; every DM chat page gets the card's applied list.
+            ObjectNode apply = cmd("dmApplyDamage").put("id", id).put("ts", ts);
+            apply.putArray("hits").addObject().put("tokenId", "t1").put("hp", 3).put("label", "Severe · 3 HP, defeated");
+            assertTrue(command(dmWs, dm, apply).path("ok").asBoolean());
+            JsonNode applied = dm.find("dmDamage", m -> true);
+            assertEquals(id, applied.path("id").asLong());
+            JsonNode hit = applied.path("applied").get(0);
+            assertEquals(3, hit.path("hp").asInt());
+            assertTrue(hit.path("defeated").asBoolean());
+            assertEquals("Red", hit.path("color").path("name").asText());
+            assertEquals("Severe · 3 HP, defeated", hit.path("label").asText());
+            assertEquals(3, skeletonHp[0]);
+            assertTrue(skeletonDead[0]);
+
+            // A reconnecting page sees it in the history, players never do.
+            Inbox again = new Inbox();
+            WebSocket againWs = connectDmChat(token(), again);
+            try {
+                JsonNode history = again.next("dmHistory").path("messages");
+                JsonNode card = null;
+                for (JsonNode entry : history) if (entry.path("id").asLong() == id) card = entry;
+                assertEquals(hit, card.path("dmDamage").get(0));
+            } finally {
+                againWs.abort();
+            }
+            assertTrue(store.historyTail(campaign.getId(), 10).stream().noneMatch(entry -> entry.has("dmDamage")));
+
+            // Refusals: no hits, a bad HP, a stale target, a bad message reference.
+            assertEquals("Choose at least one adversary.", command(dmWs, dm, cmd("dmApplyDamage").put("id", id).put("ts", ts)).path("error").asText());
+            ObjectNode bad = cmd("dmApplyDamage").put("id", id).put("ts", ts);
+            bad.putArray("hits").addObject().put("tokenId", "t1").put("hp", -1);
+            assertEquals("Invalid damage target.", command(dmWs, dm, bad).path("error").asText());
+            ObjectNode gone = cmd("dmApplyDamage").put("id", id).put("ts", ts);
+            gone.putArray("hits").addObject().put("tokenId", "t9").put("hp", 1);
+            assertEquals("That adversary is no longer on the open map.", command(dmWs, dm, gone).path("error").asText());
+            assertEquals("Invalid chat message reference.", command(dmWs, dm, cmd("dmApplyDamage").put("id", "x")).path("error").asText());
+
+            // Undo restores HP and defeat and empties the card.
+            dm.all.clear();
+            assertTrue(command(dmWs, dm, cmd("dmUndoDamage").put("id", id).put("ts", ts).put("entry", hit.path("entry").asText()))
+                    .path("ok").asBoolean());
+            assertEquals(0, skeletonHp[0]);
+            assertFalse(skeletonDead[0]);
+            assertEquals(0, dm.find("dmDamage", m -> true).path("applied").size());
+            assertEquals("That damage was already undone.", command(dmWs, dm,
+                    cmd("dmUndoDamage").put("id", id).put("ts", ts).put("entry", hit.path("entry").asText())).path("error").asText());
+        } finally {
+            dmWs.abort();
         }
     }
 
