@@ -12,7 +12,11 @@
    "bonus": 9,
    "type": "magic"
   },
-  "burden": "Two-Handed"
+  "burden": "Two-Handed",
+  "classifiers": [
+   "ammunition",
+   "firearm"
+  ]
  },
  "feature": {
   "name": "Aimed",

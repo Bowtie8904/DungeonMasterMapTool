@@ -12,7 +12,11 @@
    "bonus": 11,
    "type": "physical"
   },
-  "burden": "One-Handed"
+  "burden": "One-Handed",
+  "classifiers": [
+   "arrows",
+   "ammunition"
+  ]
  },
  "feature": {
   "name": "Quick",

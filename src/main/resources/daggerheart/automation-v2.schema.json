@@ -16,6 +16,7 @@
   "additionalProperties": true,
   "$defs": {
     "id": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,128}$", "not": { "enum": ["__proto__", "prototype", "constructor"] } },
+    "weaponClassifiers": { "type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } },
     "effectTag": { "type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}(:[A-Za-z0-9_-]{1,64})?$" },
     "binding": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$", "not": { "enum": ["__proto__", "prototype", "constructor"] } },
     "label": { "type": "string", "minLength": 1, "maxLength": 240, "pattern": "\\S" },
@@ -240,6 +241,7 @@
               "activation": { "enum": ["automatic", "optional", "required"] },
               "audience": { "enum": ["self", "ally", "any", "otherPlayer"] },
               "scope": { "enum": ["any", "sourceWeapon", "primaryWeapon", "secondaryWeapon", "anyWeapon"] },
+              "weaponClassifiers": { "$ref": "#/$defs/weaponClassifiers" },
               "defaultOn": { "type": "boolean" },
               "repeatable": { "const": true }, "group": { "$ref": "#/$defs/label" }, "groupScope": { "enum": ["source", "actor"] }
             }
@@ -674,7 +676,8 @@
       "type": "object", "required": ["type", "label", "trait", "range", "damage"], "additionalProperties": false,
       "properties": {
         "type": { "const": "weaponProfile" }, "label": { "$ref": "#/$defs/label" }, "trait": { "$ref": "#/$defs/trait" },
-        "range": { "$ref": "#/$defs/label" }, "damage": { "$ref": "#/$defs/dice" }, "damageType": { "enum": ["phys", "magic"] }
+        "range": { "$ref": "#/$defs/label" }, "damage": { "$ref": "#/$defs/dice" }, "damageType": { "enum": ["phys", "magic"] },
+        "classifiers": { "type": "array", "maxItems": 16, "uniqueItems": true, "items": { "$ref": "#/$defs/id" } }
       }
     },
     "generatedWeaponStep": {

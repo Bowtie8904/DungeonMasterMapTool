@@ -505,7 +505,9 @@ function triggerParts(trigger: unknown, options: SummaryOptions): [string, strin
     }
     case 'roll': {
       const subject = AUDIENCE_SUBJECT[typeof trigger.audience === 'string' ? trigger.audience : 'self'] ?? AUDIENCE_SUBJECT.self;
-      const scope = typeof trigger.scope === 'string' ? WHEN_PHRASES.scope[trigger.scope] ?? '' : '';
+      const kinds = Array.isArray(trigger.weaponClassifiers) ? trigger.weaponClassifiers.filter(id => typeof id === 'string') : [];
+      const scope = (typeof trigger.scope === 'string' ? WHEN_PHRASES.scope[trigger.scope] ?? '' : '')
+        + (kinds.length ? WHEN_PHRASES.classifiers.replace('{classifiers}', kinds.join(' or ')) : '');
       const activation = typeof trigger.activation === 'string' ? WHEN_PHRASES.activation[trigger.activation] ?? '' : '';
       return [`${trigger.phase === 'after' ? WHEN_PHRASES.after : WHEN_PHRASES.before} ${subject} ${rollTarget(trigger.on)}${scope}`, activation];
     }

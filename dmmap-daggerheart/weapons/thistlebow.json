@@ -12,7 +12,11 @@
    "bonus": 13,
    "type": "magic"
   },
-  "burden": "Two-Handed"
+  "burden": "Two-Handed",
+  "classifiers": [
+   "arrows",
+   "ammunition"
+  ]
  },
  "feature": {
   "name": "Reliable",

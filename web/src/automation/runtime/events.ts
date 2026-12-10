@@ -51,7 +51,7 @@ export interface RollMeta {
   /** Actor who makes the roll. */
   actor: string;
   /** Weapon used, when the roll is a weapon attack or weapon damage roll. */
-  weapon?: { slot: 'primary' | 'secondary'; source?: string };
+  weapon?: { slot: 'primary' | 'secondary'; source?: string; classifiers?: readonly string[] };
   /**
    * The roll was posted by another player than the one the holder belongs to (audience `otherPlayer`). The sheet sets it
    * from the message's `fromId` and the viewing player; absent, no `otherPlayer` rule matches.
@@ -75,6 +75,9 @@ export function rollMatches(trigger: Trigger, roll: Pick<RollContextData, 'kind'
   const audience = trigger.audience ?? 'self';
   if (audience === 'self' && meta.actor !== holder || audience === 'ally' && meta.actor === holder) return false;
   if (audience === 'otherPlayer' && (meta.actor === holder || meta.otherPlayer !== true)) return false;
+  // Any one of the trigger's classifiers on the roll's own weapon (`RollIdentity.classifiersMatch` on the host).
+  const classifiers = trigger.weaponClassifiers;
+  if (classifiers && !classifiers.some(id => meta.weapon?.classifiers?.includes(id))) return false;
   switch (trigger.scope ?? 'any') {
     case 'any': return true;
     case 'anyWeapon': return meta.weapon !== undefined;

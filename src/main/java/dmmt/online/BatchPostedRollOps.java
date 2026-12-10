@@ -271,11 +271,12 @@ final class BatchPostedRollOps {
         return false;
     }
 
-    /** Checks the weapon scope of a run's rule for its source. */
+    /** Checks the weapon scope and weapon classifiers of a run's rule for its source. */
     private static void checkScope(PostedRoll posted, SourceAutomation.V2 rules, String sourceKey, String ruleId,
                                    String actorId) {
         JsonNode trigger = afterRollRule(rules, posted, ruleId, actorId).node().path("trigger");
-        if (!RollIdentity.scopeMatches(trigger.path("scope").asText("any"), posted.identity(), actorId, posted.rollerId(), sourceKey))
+        if (!RollIdentity.scopeMatches(trigger.path("scope").asText("any"), posted.identity(), actorId, posted.rollerId(), sourceKey)
+                || !RollIdentity.classifiersMatch(trigger.path("weaponClassifiers"), posted.identity()))
             reject(403, "This feature does not apply to the weapon of that roll.", actorId);
     }
 

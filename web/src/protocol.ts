@@ -408,7 +408,9 @@ export interface RollMessage {
    * characters' sheets read it to evaluate ally and any after-roll triggers.
    */
   rollIdentity?: {
-    weapon?: { name: string; range: string; damageType: string; own: boolean; slot?: 'primary' | 'secondary'; source?: string };
+    weapon?: { name: string; range: string; damageType: string; own: boolean; slot?: 'primary' | 'secondary'; source?: string;
+      /** The weapon's (or its profile's) classifiers, with `slot`. */
+      classifiers?: string[] };
     spellCard?: { id: string; domain: string };
   };
   /** Present only on host-supported rolls; persisted and updated after the roller claims the reward. */

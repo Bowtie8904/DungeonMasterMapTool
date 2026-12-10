@@ -102,7 +102,7 @@ visible diagnostic (see [old version-1 automation](#old-version-1-automation)).
 | File | Notable entry fields |
 |---|---|
 | armor | `tier`, `armor {score, major, severe}`, `feature`, `automation`, `starter` |
-| weapons | `weapon {slot, trait, range, damage {dice, bonus, type}, burden, throwable?}`, `feature`, `automation`, `starter` |
+| weapons | `weapon {slot, trait, range, damage {dice, bonus, type}, burden, throwable?, classifiers?}`, `feature`, `automation`, `starter` |
 | domain-cards | `cardType`, `domain`, `level`, `recall`, `text`, `automation`; grimoires also `spells[] {name, text, automation}` |
 | classes | `kind` class/subclass, `domains`, `features[]`; classes: `startingHp`, `startingEvasion`, `backgroundFields`, `guide` ([class guide](#class-guide-guide)); subclasses: `parent`, `stage`, `spellcastTrait` |
 | ancestries, communities, transformations | `features[]` |
@@ -116,6 +116,14 @@ usual; sending the attack unequips the weapon (it moves to carried equipment), a
 finds it there. Only Melee weapons may set it (the host rejects it on any other range): at Very Close or farther the throw
 reaches no farther than the weapon's own attack, so it would never be better. Weapons whose own feature already throws them
 (Stockpiled, Returning, Ricochet) do not need the flag.
+
+`weapon.classifiers` (optional, up to 16 distinct IDs of letters, digits, `-` and `_`) says what kind of weapon it is, for
+automation only: players never see it. The shipped catalog uses `arrows` (bows and crossbows), `ammunition` (every weapon that
+fires something: bows, crossbows, slings, guns) and `firearm` (guns, including the arcane rifles and runelock pistols).
+Classifiers never imply each other, so a bow lists both `arrows` and `ammunition`. A roll trigger's `weaponClassifiers` selects
+weapons by them (Charging Quiver and Piercing Arrows: `["arrows"]`); a `weaponProfile` step's own `classifiers` replaces the
+list while that profile is used (the Gunblade's and Spiked Bow's Melee profiles: `[]`). The sheet copies the list onto the
+weapon row, so existing characters get changes with the next catalog refresh.
 
 Items can declare `pairedWeapon: "<weapon entry id>"`; the weapon declares the reciprocal
 `pairedItem: "<item entry id>"`. Each owned item quantity unit has one weapon in active/carried

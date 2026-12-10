@@ -12,6 +12,10 @@
    "bonus": 12,
    "type": "physical"
   },
-  "burden": "Two-Handed"
+  "burden": "Two-Handed",
+  "classifiers": [
+   "arrows",
+   "ammunition"
+  ]
  }
 }

@@ -29,13 +29,14 @@ final class RollIdentity {
     private RollIdentity() { }
 
     /**
-     * {@code {weapon?: {name, range, damageType, own, slot?, source?}, spellCard?: {id, domain}}} for a roll message of the
+     * {@code {weapon?: {name, range, damageType, own, slot?, source?, classifiers?}, spellCard?: {id, domain}}} for a roll message of the
      * sheet's character. The weapon is the effect replacement weapon or an active weapon named by the roll's {@code weapon}
      * (after a {@code weaponProfile:} alternate; a generated companion or feature weapon there is not own; a {@code thrown}
      * roll also finds its throwable weapon among carried weapons and reports Very Close range), else the
      * companion's attack; any other named weapon (a feature or spell weapon the browser generates) has no range and the
-     * damage type of its tags, and is not own. {@code slot} and {@code source} (the weapon row's instance ID) are set only for
-     * an own weapon on a roll without {@code spelldamage}, as `RollMeta.weapon` is. A Copycat borrowed card counts only while
+     * damage type of its tags, and is not own. {@code slot}, {@code source} (the weapon row's instance ID) and {@code classifiers}
+     * (the weapon's or its profile's non-empty classifier list) are set only for an own weapon on a roll without
+     * {@code spelldamage}, as `RollMeta.weapon` is. A Copycat borrowed card counts only while
      * its source actor is not in {@code disabledActors} (the session's, `CharacterSheetRules.disabledActors`).
      */
     static ObjectNode derive(JsonNode sheet, JsonNode roll, Set<String> disabledActors) {
@@ -91,6 +92,7 @@ final class RollIdentity {
                                        Set<String> disabledActors, int fear) {
         String range = found.path("range").asText("");
         String damageType = found.path("damageType").asText("");
+        JsonNode classifiers = found.path("classifiers");
         SourceAutomation automation = SourceAutomation.of(found.path("automation"));
         // A v2 weapon's alternate profiles are its passive weaponProfile steps (read on the stored copy, which hydration
         // keeps equal to a v2 catalog copy). A profile whose source cannot run (no instance ID yet, invalid) leaves the base
@@ -104,6 +106,8 @@ final class RollIdentity {
                 if (!profile.equals(alternate.path("label").asText())) continue;
                 range = alternate.path("range").asText(range);
                 if (alternate.hasNonNull("damageType")) damageType = alternate.path("damageType").asText();
+                // A profile's own classifier list replaces the weapon's (the Gunblade's Melee profile fires no ammunition).
+                if (alternate.path("classifiers").isArray()) classifiers = alternate.path("classifiers");
                 break;
             }
         }
@@ -112,6 +116,8 @@ final class RollIdentity {
         identity.put("range", range).put("damageType", damageType).put("own", ownWeapon);
         if (ownWeapon && !tags.contains("spelldamage")) {
             identity.put("slot", "Secondary".equals(found.path("slot").asText()) ? "secondary" : "primary");
+            // The weapon's classifiers (`weapon.classifiers`, after the profile), read by a trigger's `weaponClassifiers`.
+            if (classifiers.isArray() && !classifiers.isEmpty()) identity.set("classifiers", classifiers.deepCopy());
             if (found.path("instanceId").isTextual() && !found.path("instanceId").asText().isEmpty())
                 identity.put("source", found.path("instanceId").asText());
         }
@@ -166,5 +172,16 @@ final class RollIdentity {
                     && sourceKey.equals(weapon.path("source").asText(null));
             default -> false;
         };
+    }
+
+    /**
+     * Whether a roll trigger's {@code weaponClassifiers} (absent: every roll) selects the roll: its identity's weapon carries at
+     * least one of them, as `rollMatches` does in runtime.ts.
+     */
+    static boolean classifiersMatch(JsonNode wanted, JsonNode identity) {
+        if (!wanted.isArray()) return true;
+        JsonNode have = identity.path("weapon").path("classifiers");
+        for (JsonNode id : wanted) for (JsonNode own : have) if (id.asText().equals(own.asText())) return true;
+        return false;
     }
 }

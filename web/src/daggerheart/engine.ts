@@ -36,6 +36,8 @@ export interface WeaponProfile {
   range: string;
   damage: string;
   damageType?: 'phys' | 'magic';
+  /** Replaces the weapon's classifiers while used. */
+  classifiers?: string[];
 }
 
 /** The parts of an action, option or button that its texts' placeholders read (`actionTextVars`). */
@@ -589,7 +591,8 @@ export function sameWeapon(a: Weapon | undefined, b: Weapon | undefined): boolea
 /** A weapon's alternate statistics: the `weaponProfile` declarations of its automation (Versatile). */
 export function weaponProfiles(w: Weapon): WeaponProfile[] {
   return passiveDeclarations(w.automation, 'weaponProfile').map(step => ({ label: step.label, trait: step.trait as TraitName,
-    range: step.range, damage: diceText(step.damage), ...step.damageType && { damageType: step.damageType } }));
+    range: step.range, damage: diceText(step.damage), ...step.damageType && { damageType: step.damageType },
+    ...step.classifiers && { classifiers: [...step.classifiers] } }));
 }
 
 /** Weapon damage text of a literal automation dice value (`{count: 1, sides: 8, bonus: 3}` is `d8+3`). */
@@ -602,7 +605,8 @@ function diceText(dice: { count: unknown; sides: unknown; bonus?: unknown }): st
 export function weaponWithProfile(w: Weapon, label?: string): Weapon {
   const profile = label ? weaponProfiles(w).find(p => p.label === label) : undefined;
   return profile ? { ...w, trait: profile.trait, range: profile.range, damage: profile.damage,
-    damageType: profile.damageType ?? w.damageType, profile: profile.label } : w;
+    damageType: profile.damageType ?? w.damageType, profile: profile.label,
+    ...profile.classifiers && { classifiers: profile.classifiers } } : w;
 }
 
 /** The SRD throwing rule's attack: a throw rolls Finesse at a target within Very Close range. */

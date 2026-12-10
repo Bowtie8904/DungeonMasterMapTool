@@ -148,6 +148,33 @@ class AutomationBatchClaimsTest {
     }
 
     @Test
+    void checksTheTriggerWeaponClassifiersAgainstTheRollIdentity() {
+        ObjectNode posted = roll("hero");
+        SourceAutomation.V2 arrows = rules(rule("r", ",\"weaponClassifiers\":[\"arrows\",\"bolts\"]", SPEND));
+        ObjectNode bow = identity("primary", null);
+        bow.with("weapon").putArray("classifiers").add("ammunition").add("arrows");
+        apply(request("hero", "f1", "r", posted), "hero", posted, arrows, bow);
+        // Classifiers never imply each other: ammunition alone is no arrow; a weapon without classifiers matches nothing.
+        ObjectNode sling = identity("primary", null);
+        sling.with("weapon").putArray("classifiers").add("ammunition");
+        assertEquals(403, status(() -> apply(request("hero", "f1", "r", posted), "hero", posted, arrows, sling)));
+        assertEquals(403, status(() -> apply(request("hero", "f1", "r", posted), "hero", posted, arrows, identity("primary", null))));
+    }
+
+    @Test
+    void derivesTheWeaponClassifiersOfTheRollIdentity() {
+        ObjectNode sheet = MAPPER.createObjectNode();
+        ObjectNode bow = sheet.putArray("activeWeapons").addObject().put("name", "Bow").put("slot", "Primary").put("range", "Far")
+                .put("damageType", "phys").put("instanceId", "w1");
+        bow.putArray("classifiers").add("arrows").add("ammunition");
+        assertEquals("[\"arrows\",\"ammunition\"]",
+                RollIdentity.derive(sheet, obj("{\"weapon\":\"Bow\",\"source\":\"damage\"}"), Set.of()).path("weapon").path("classifiers").toString());
+        // Spell damage names no own weapon slot, and so carries no classifiers.
+        assertFalse(RollIdentity.derive(sheet, obj("{\"weapon\":\"Bow\",\"source\":\"damage,spelldamage\"}"), Set.of())
+                .path("weapon").has("classifiers"));
+    }
+
+    @Test
     void checksTheTriggerScopeAgainstTheRollIdentity() {
         ObjectNode posted = roll("hero");
         for (String[] scope : new String[][] {{"anyWeapon", "primary"}, {"primaryWeapon", "primary"}, {"secondaryWeapon", "secondary"}}) {

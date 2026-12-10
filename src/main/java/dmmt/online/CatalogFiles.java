@@ -647,6 +647,7 @@ final class CatalogFiles {
                 // A throw (Finesse, Very Close) is only better than a Melee attack: any other range gains nothing from it.
                 if (weapon.path("throwable").asBoolean(false) && !"Melee".equals(weapon.path("range").asText()))
                     throw new Rejected(400, "weapon.throwable fits only Melee weapons: a throw attacks within Very Close range, no farther than this weapon already reaches.");
+                classifiers(weapon.path("classifiers"), "weapon.classifiers");
             }
             case "domain-cards" -> {
                 text(entry, "", "domain"); oneOf(entry, "", "cardType", "Ability", "Spell", "Grimoire");
@@ -707,6 +708,23 @@ final class CatalogFiles {
         }
     }
 
+
+    /** Pattern of one weapon classifier ID (as the automation schema's `id`). */
+    static final Pattern CLASSIFIER = Pattern.compile("^[A-Za-z0-9_-]{1,128}$");
+
+    /**
+     * An optional weapon classifier list ({@code weapon.classifiers}): distinct IDs such as {@code arrows}, {@code ammunition} or
+     * {@code firearm} that roll triggers select by ({@code weaponClassifiers}). A missing node is valid.
+     */
+    static void classifiers(JsonNode list, String field) {
+        if (list.isMissingNode()) return;
+        if (!list.isArray() || list.size() > 16)
+            throw new Rejected(400, field + " must be a list of at most 16 classifier IDs.");
+        Set<String> seen = new HashSet<>();
+        for (JsonNode id : list)
+            if (!id.isTextual() || !CLASSIFIER.matcher(id.asText()).matches() || !seen.add(id.asText()))
+                throw new Rejected(400, field + " must hold distinct IDs of letters, digits, '-' and '_'.");
+    }
     private static void text(JsonNode node, String where, String key) {
         if (!node.path(key).isTextual() || node.path(key).asText().isBlank())
             throw new Rejected(400, where + key + " must be nonblank text.");

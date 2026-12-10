@@ -54,6 +54,7 @@ export function sheetRollEvent(c: CharacterSheet, input: SheetRollInput, actor =
     ...input.attackOutcome && { attackOutcome: input.attackOutcome } });
   const weapon = input.weapon && selected?.own && !tags.includes('spelldamage')
     ? { slot: input.weapon.slot === 'Secondary' ? 'secondary' as const : 'primary' as const,
-      ...input.weapon.instanceId && { source: input.weapon.instanceId } } : undefined;
+      ...input.weapon.instanceId && { source: input.weapon.instanceId },
+      ...input.weapon.classifiers?.length && { classifiers: input.weapon.classifiers } } : undefined;
   return { roll, meta: { actor, ...weapon && { weapon } } };
 }

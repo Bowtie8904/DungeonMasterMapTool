@@ -614,6 +614,17 @@ describe('v2 runtime: triggers and events', () => {
     expect(rollMatches(trigger({ audience: 'ally' }), roll, self, 'hero', 'w1')).toBe(false);
   });
 
+  it('matches roll triggers by any one of their weapon classifiers, which never imply each other', () => {
+    const trigger: Trigger = { type: 'roll', phase: 'before', on: 'damage', activation: 'optional', weaponClassifiers: ['arrows'] };
+    const roll = { kind: 'damage', tags: ['damage'], weapon: true, magic: false };
+    const meta = (classifiers?: string[]) => ({ actor: 'hero', weapon: { slot: 'primary' as const, ...classifiers && { classifiers } } });
+    expect(rollMatches(trigger, roll, meta(['arrows', 'ammunition']), 'hero', 'q')).toBe(true);
+    expect(rollMatches(trigger, roll, meta(['ammunition', 'firearm']), 'hero', 'q')).toBe(false);
+    expect(rollMatches(trigger, roll, meta(), 'hero', 'q')).toBe(false);
+    expect(rollMatches(trigger, roll, { actor: 'hero' }, 'hero', 'q')).toBe(false);
+    expect(rollMatches({ ...trigger, weaponClassifiers: ['arrows', 'firearm'] }, roll, meta(['firearm']), 'hero', 'q')).toBe(true);
+  });
+
   it('lists available actions, collects passive operations and detects watch edges', async () => {
     const src = source({ rules: [
       passive([{ type: 'modify', stat: 'evasion', value: expr('actor.tier') }]),

@@ -49,6 +49,13 @@ class CompendiumEntriesTest {
                 """);
         CompendiumEntries.add(sheet, "weapons", knife);
         assertTrue(sheet.path("carriedWeapons").get(1).path("throwable").asBoolean());
+        assertFalse(sheet.path("carriedWeapons").get(1).has("classifiers"));
+        JsonNode bow = MAPPER.readTree("""
+                {"id":"b","name":"Bow","weapon":{"slot":"primary","trait":"Finesse","range":"Far",
+                "damage":{"dice":"d6","bonus":0,"type":"physical"},"burden":"Two-Handed","classifiers":["arrows","ammunition"]}}
+                """);
+        CompendiumEntries.add(sheet, "weapons", bow);
+        assertEquals(MAPPER.readTree("[\"arrows\",\"ammunition\"]"), sheet.path("carriedWeapons").get(2).path("classifiers"));
     }
 
     @Test

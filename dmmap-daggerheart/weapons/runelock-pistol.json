@@ -12,7 +12,11 @@
    "bonus": 3,
    "type": "magic"
   },
-  "burden": "One-Handed"
+  "burden": "One-Handed",
+  "classifiers": [
+   "ammunition",
+   "firearm"
+  ]
  },
  "feature": {
   "name": "Reloading",

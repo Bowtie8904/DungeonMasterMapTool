@@ -89,6 +89,11 @@ export type Trigger =
        */
       activation: Activation; audience?: 'self' | 'ally' | 'any' | 'otherPlayer';
       scope?: 'any' | 'sourceWeapon' | 'primaryWeapon' | 'secondaryWeapon' | 'anyWeapon';
+      /**
+       * Only rolls with an own weapon that carries at least one of these classifiers (`weapon.classifiers`, such as `arrows`,
+       * `ammunition` or `firearm`); classifiers never imply each other.
+       */
+      weaponClassifiers?: string[];
       defaultOn?: boolean;
       /**
        * After-roll claims. A rule is applied at most once per roll by each character unless `repeatable`; a rule in a
@@ -720,7 +725,9 @@ export type Step =
       hidden?: boolean;
       /** After the damage is applied the dialog posts the counted dice's total to the chat. */
       post?: boolean }
-  | { type: 'weaponProfile'; label: string; trait: Trait; range: string; damage: Dice; damageType?: 'phys' | 'magic' }
+  | { type: 'weaponProfile'; label: string; trait: Trait; range: string; damage: Dice; damageType?: 'phys' | 'magic';
+      /** Replaces the weapon's `classifiers` while this profile is used (the Gunblade's Melee profile: none). */
+      classifiers?: string[] }
   /**
    * The source grants this active weapon while the character has no other active weapon (the first such source in sheet
    * order). `damage` is weapon damage text (`d8+d6`: every die scales with Proficiency). `trait` is a fixed trait or a declared

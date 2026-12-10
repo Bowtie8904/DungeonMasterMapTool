@@ -12,7 +12,11 @@
    "bonus": 7,
    "type": "magic"
   },
-  "burden": "Two-Handed"
+  "burden": "Two-Handed",
+  "classifiers": [
+   "arrows",
+   "ammunition"
+  ]
  },
  "feature": {
   "name": "Self-Correcting",

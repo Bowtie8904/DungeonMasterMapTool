@@ -108,6 +108,7 @@ final class CompendiumEntries {
                 + (bonus == 0 ? "" : bonus > 0 ? "+" + bonus : String.valueOf(bonus)));
         item.put("hands", weapon.path("burden").asText().toLowerCase(Locale.ROOT).contains("two") ? 2 : 1);
         if (weapon.path("throwable").asBoolean(false)) item.put("throwable", true);
+        if (!weapon.path("classifiers").isEmpty()) item.set("classifiers", weapon.get("classifiers").deepCopy());
         item.put("tier", entry.path("tier").asInt(1));
         copy(entry, item, "feature");
         sheet.withArray("carriedWeapons").add(item);

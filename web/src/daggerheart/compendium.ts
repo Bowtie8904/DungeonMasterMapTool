@@ -32,6 +32,7 @@ export interface CompendiumEntry {
     damage: { dice: string; bonus: number; type: 'physical' | 'magic' };
     burden: string;
     throwable?: boolean;
+    classifiers?: string[];
   };
   cardType?: string;
   /** Grimoires: the individual spells */
@@ -264,6 +265,7 @@ export function weaponFrom(e: CompendiumEntry): Weapon {
     name: e.name, image: e.image, slot: w.slot === 'secondary' ? 'Secondary' : 'Primary', damageType: w.damage.type === 'magic' ? 'magic' : 'phys',
     trait: w.trait as Weapon['trait'], range: w.range, damage: damageText(w), hands: /two/i.test(w.burden) ? 2 : 1, tier: e.tier ?? 1,
     feature: e.feature, automation: e.automation, ...(w.throwable ? { throwable: true } : {}),
+    ...(w.classifiers?.length ? { classifiers: [...w.classifiers] } : {}),
   };
   if (e.pairedItem) weapon.catalog = { category: 'weapons', id: e.id, values: { ...structuredClone(weapon) } };
   return weapon;

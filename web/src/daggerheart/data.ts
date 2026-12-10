@@ -49,6 +49,8 @@ export interface Weapon {
   fixedDice?: boolean;
   /** The catalog's `weapon.throwable`: the sheet offers a Throw attack (Finesse, Very Close) that unequips the weapon. */
   throwable?: boolean;
+  /** The catalog's `weapon.classifiers` (`arrows`, `ammunition`, `firearm`...): hidden, read by roll triggers' `weaponClassifiers`. */
+  classifiers?: string[];
   /** Attached items (Bloodstone, Gems...) and the pre-attachment values restored when the last one is detached. */
   attachments?: GearAttachment[];
   attachmentBase?: { feature?: Weapon['feature']; automation?: Automation; trait?: TraitName };

@@ -12,7 +12,11 @@
    "bonus": 6,
    "type": "magic"
   },
-  "burden": "One-Handed"
+  "burden": "One-Handed",
+  "classifiers": [
+   "ammunition",
+   "firearm"
+  ]
  },
  "feature": {
   "name": "Versatile",
@@ -36,7 +40,8 @@
        "sides": 8,
        "bonus": 6
       },
-      "damageType": "phys"
+      "damageType": "phys",
+      "classifiers": []
      }
     ]
    }

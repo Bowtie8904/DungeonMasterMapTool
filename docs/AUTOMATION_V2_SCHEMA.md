@@ -106,7 +106,10 @@ Roll `on` accepts `any`, `duality`, `trait`, `action`, `reaction`, `attack`, `da
 `duality` includes action/reaction Duality rolls, not plain/damage rolls. `trait` requires a trait.
 Roll `scope` is `any` (default), `sourceWeapon`, `primaryWeapon`, `secondaryWeapon` or `anyWeapon`;
 weapon scopes exclude unrelated spell-damage rolls. `sourceWeapon` means the originating weapon,
-not whichever weapon is equipped first. An after-roll rule has one claim per character/source/rule/roll, which the
+not whichever weapon is equipped first. Roll `weaponClassifiers` (optional, 1-16 distinct IDs) further requires the roll's own
+weapon (the one `RollMeta.weapon` names, so never spell damage, a companion or a feature weapon) to carry at least one of them in
+its `weapon.classifiers`, after a `weaponProfile` whose own `classifiers` replace the weapon's
+([weapon classifiers](DAGGERHEART_DATA.md)); classifiers never imply each other. Charging Quiver uses `["arrows"]`. An after-roll rule has one claim per character/source/rule/roll, which the
 host records and checks ([Per-roll claims](#per-roll-claims-and-audiences)); this does not bypass its configured
 counters.
 
@@ -400,14 +403,15 @@ that is not an after-roll rule (or a source the host does not resolve as v2) can
 
 **Scope.** The host derives the roll's identity from the roller's stored sheet when the roll is posted (`RollIdentity.derive`,
 mirroring `sheetRollEvent` and `postedRoll`) and stores it on the message as `rollIdentity: {weapon?: {name, range, damageType,
-own, slot?, source?}, spellCard?: {id, domain}}`: the effect replacement weapon or the active weapon of that name (after a
+own, slot?, source?, classifiers?}, spellCard?: {id, domain}}`: the effect replacement weapon or the active weapon of that name (after a
 `weaponProfile:` alternate of its stored `alternateProfiles`), else the companion attack (not own), else a generated weapon of the
 sheet with its own range and damage type (not own), else the
 name with no range and the damage type of its tags (a
 feature or spell weapon the browser generates, not own); a Copycat borrowed card counts only while its source actor is enabled; `slot` and `source` (the weapon row's instance ID) only for an own weapon
-on a roll without `spelldamage`, as `RollMeta.weapon`. A batch checks the trigger `scope` against it: `anyWeapon` needs a slot,
-`primaryWeapon`/`secondaryWeapon` that slot, and `sourceWeapon` the workflow source's own weapon on the holder's own roll (403
-otherwise). A roll message without a stored identity has its identity derived when a batch names it.
+on a roll without `spelldamage`, as `RollMeta.weapon`, and with them `classifiers` (the weapon's or its profile's non-empty
+list). A batch checks the trigger `scope` against it: `anyWeapon` needs a slot,
+`primaryWeapon`/`secondaryWeapon` that slot, and `sourceWeapon` the workflow source's own weapon on the holder's own roll, and
+`weaponClassifiers` one of its classifiers (`RollIdentity.classifiersMatch`; 403 otherwise). A roll message without a stored identity has its identity derived when a batch names it.
 
 **Audiences.** A batch's rule may react to another character's roll that is visible to the acting player: `self` requires the
 acting character to be the roller, `ally` requires another roller, `any` accepts both (403 otherwise). Posted-roll

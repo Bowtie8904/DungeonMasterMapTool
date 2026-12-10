@@ -125,7 +125,8 @@ function foreignRoll(m: RollMessage, viewerPlayer?: string): PostedRoll | undefi
     ...weapon && { weapon: { name: weapon.name, range: weapon.range, damageType: weapon.damageType, own: weapon.own } },
     ...m.rollSource && { damageSource: m.rollSource.name }, ...identity?.spellCard && { spellCard: identity.spellCard } });
   // The roller's weapon is never one of this sheet's sources, so `sourceWeapon` does not match (as on the host).
-  const meta: RollMeta = { actor: `roller:${m.actorId}`, ...weapon?.slot && { weapon: { slot: weapon.slot } },
+  const meta: RollMeta = { actor: `roller:${m.actorId}`,
+    ...weapon?.slot && { weapon: { slot: weapon.slot, ...weapon.classifiers?.length && { classifiers: weapon.classifiers } } },
     // Audience `otherPlayer`: the message was posted by another player than the viewing one.
     ...viewerPlayer && m.fromId && m.fromId !== viewerPlayer && { otherPlayer: true } };
   return finishedRoll(m, { roll, meta });

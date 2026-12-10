@@ -15,7 +15,10 @@
      "on": "damage",
      "activation": "optional",
      "audience": "self",
-     "scope": "any"
+     "scope": "any",
+     "weaponClassifiers": [
+      "arrows"
+     ]
     },
     "steps": [
      {

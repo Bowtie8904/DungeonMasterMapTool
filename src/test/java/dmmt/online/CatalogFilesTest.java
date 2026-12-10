@@ -274,6 +274,22 @@ class CatalogFilesTest {
     }
 
     @Test
+    void acceptsDistinctWeaponClassifierIds() throws Exception {
+        ObjectNode file = (ObjectNode) MAPPER.readTree("""
+                {"format":"dmmap-daggerheart","version":2,"category":"weapons","entries":[{"id":"bow","name":"Bow","tier":1,
+                 "weapon":{"slot":"primary","trait":"Finesse","range":"Far","damage":{"dice":"d6","bonus":0,"type":"physical"},
+                 "burden":"Two-Handed","classifiers":["arrows","ammunition"]}}]}
+                """);
+        assertDoesNotThrow(() -> CatalogFiles.validate(file.deepCopy(), "weapons"));
+        for (String bad : new String[] {"[\"arrows\",\"arrows\"]", "[\"two words\"]", "\"arrows\"", "[1]"}) {
+            ObjectNode copy = file.deepCopy();
+            ((ObjectNode) copy.path("entries").get(0).path("weapon")).set("classifiers", MAPPER.readTree(bad));
+            var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(copy, "weapons"), bad);
+            assertTrue(rejected.getMessage().contains("weapon.classifiers"), rejected.getMessage());
+        }
+    }
+
+    @Test
     void acceptsThrowableOnlyOnMeleeWeapons() throws Exception {
         ObjectNode file = (ObjectNode) MAPPER.readTree("""
                 {"format":"dmmap-daggerheart","version":2,"category":"weapons","entries":[{"id":"knife","name":"Knife","tier":1,

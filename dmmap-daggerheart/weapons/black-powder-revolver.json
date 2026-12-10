@@ -12,7 +12,11 @@
    "bonus": 8,
    "type": "physical"
   },
-  "burden": "One-Handed"
+  "burden": "One-Handed",
+  "classifiers": [
+   "ammunition",
+   "firearm"
+  ]
  },
  "feature": {
   "name": "Reloading",
