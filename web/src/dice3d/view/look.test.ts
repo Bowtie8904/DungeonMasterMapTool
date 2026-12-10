@@ -98,6 +98,16 @@ describe('faceLabels', () => {
     expect(faceLabels(d6, d6.faces.findIndex(f => f.value === 6), false)[0].underline).toBe(false);
   });
 
+  it('underlines a printed 6 or 9 on a d100 units die, not 60 or 90 on its tens die', () => {
+    const d10 = dieShape(10);
+    const units = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
+    const tens = ['10', '20', '30', '40', '50', '60', '70', '80', '90', '00'];
+    const face = (value: number) => d10.faces.findIndex(f => f.value === value);
+    expect(faceLabels(d10, face(9), false, units)[0]).toEqual(expect.objectContaining({ text: '9', underline: true }));
+    expect(faceLabels(d10, face(10), false, units)[0]).toEqual(expect.objectContaining({ text: '0', underline: false }));
+    expect(faceLabels(d10, face(6), false, tens)[0]).toEqual(expect.objectContaining({ text: '60', underline: false }));
+  });
+
   it('prints ? on hidden dice', () => {
     const d20 = dieShape(20);
     const nine = d20.faces.findIndex(f => f.value === 9);

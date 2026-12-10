@@ -236,8 +236,10 @@ export function faceLabels(shape: DieShape, faceIndex: number, hidden: boolean, 
         ...faces && { maxWidth: WORD_WIDTH[4] } };
     });
   }
-  const underline = !hidden && !faces && shape.sides >= 8 && (face.value === 6 || face.value === 9);
-  return [{ text: hidden ? '?' : faces ? faces[face.value - 1] : String(face.value), u: 0.5, v: 0.5, angle: 0, size, underline,
+  const text = hidden ? '?' : faces ? faces[face.value - 1] : String(face.value);
+  // A lone 6 or 9 (also a d100's units die, which prints 0 to 9 as side texts) gets a bar so they can be told apart.
+  const underline = shape.sides >= 8 && (text === '6' || text === '9');
+  return [{ text, u: 0.5, v: 0.5, angle: 0, size, underline,
     ...faces && { maxWidth: WORD_WIDTH[shape.sides] } }];
 }
 

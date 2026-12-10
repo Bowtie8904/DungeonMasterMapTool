@@ -36,16 +36,39 @@ class PhysicalDiceTest {
     void onlyTrayDiceUpToTwentyAreThrown() {
         for (String expression : List.of("1d2", "1d4", "1d6", "1d8", "1d10", "1d12", "1d20", "20d6", "2d20kh1+3", "1d8-1d4"))
             assertNotNull(PhysicalDice.dmPlan(expression, MAX_DICE), expression);
-        for (String expression : List.of("1d100", "1d3", "1d6+1d3", "21d6", "7", "nonsense"))
+        for (String expression : List.of("1d3", "1d6+1d3", "21d6", "7", "nonsense", "11d100", "1d100+19d6"))
             assertNull(PhysicalDice.dmPlan(expression, MAX_DICE), expression);
         assertNull(PhysicalDice.playerPlan(roll("10d6+11d6"), MAX_DICE));
-        assertNull(PhysicalDice.playerPlan(roll("1d100"), MAX_DICE));
+        assertEquals(List.of(100), PhysicalDice.playerPlan(roll("1d100"), MAX_DICE).sides());
+        assertNotNull(PhysicalDice.dmPlan("1d100+18d6", MAX_DICE), "a d100 takes two of the tray's dice");
         // A dice preset's plan carries each die's side texts; a list per die that does not match the dice is ignored.
         PhysicalDice.Plan labelled = PhysicalDice.dmPlan("1d2+1d4", MAX_DICE).withFaces(java.util.Arrays.asList(List.of("yes", "no"), null));
         assertEquals(List.of("yes", "no"), labelled.facesOf(0));
         assertNull(labelled.facesOf(1));
         assertNull(PhysicalDice.dmPlan("1d2", MAX_DICE).withFaces(List.of(List.of("a", "b", "c"))).facesOf(0));
         assertNull(PhysicalDice.dmPlan("1d2", MAX_DICE).withFaces(List.of(List.of("a", "b"), List.of("c", "d"))).faces());
+    }
+
+    @Test
+    void aD100IsThrownAsATensAndAUnitsD10ReadTogether() {
+        PhysicalDice.Plan plan = PhysicalDice.dmPlan("1d6+1d100", MAX_DICE).withFaces(java.util.Arrays.asList(List.of("a", "b", "c", "d", "e", "f"), null));
+        PhysicalDice.Tray tray = PhysicalDice.onTray(plan);
+        assertEquals(List.of(6, 10, 10), tray.plan().sides());
+        assertEquals(List.of(0, 1, 1), tray.origin());
+        assertEquals(List.of("a", "b", "c", "d", "e", "f"), tray.plan().facesOf(0));
+        assertEquals(PhysicalDice.TENS_FACES, tray.plan().facesOf(1));
+        assertEquals(PhysicalDice.UNITS_FACES, tray.plan().facesOf(2));
+        // Tens face 4 prints 40, units face 7 prints 7; tens 00 with units 0 is 100; 00 and 5 is 5; 90 and 0 is 90.
+        assertEquals(List.of(3, 47), tray.faces(List.of(3, 4, 7), plan.sides()));
+        assertEquals(List.of(3, 100), tray.faces(List.of(3, 10, 10), plan.sides()));
+        assertEquals(List.of(3, 5), tray.faces(List.of(3, 10, 5), plan.sides()));
+        assertEquals(List.of(3, 90), tray.faces(List.of(3, 9, 10), plan.sides()));
+        assertNull(tray.faces(null, plan.sides()));
+        // Every pair of faces gives each result 1..100 exactly once.
+        java.util.Set<Integer> results = new java.util.HashSet<>();
+        for (int t = 1; t <= 10; t++) for (int u = 1; u <= 10; u++) results.add(tray.faces(List.of(1, t, u), plan.sides()).get(1));
+        assertEquals(100, results.size());
+        assertTrue(results.stream().allMatch(r -> r >= 1 && r <= 100));
     }
 
     @Test

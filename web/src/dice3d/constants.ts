@@ -57,7 +57,10 @@ export const REWIND_TICKS = 2 * TICK_HZ;
 export const SNAPSHOT_EVERY_TICKS = 12;
 
 /** The dice the tray can throw; a roll with any other die (or more than `MAX_THROW_DICE`) is rolled instantly. */
-/** The d2 is thrown as a coin (`geometry.ts`). */
+/**
+ * The d2 is thrown as a coin (`geometry.ts`). A d100 is thrown as two d10s printing 00..90 and 0..9 as side texts; the host
+ * reads them together (`PhysicalDice.onTray`), so the tray itself never sees a d100.
+ */
 export const TRAY_SIDES = [2, 4, 6, 8, 10, 12, 20] as const;
 export type TraySides = typeof TRAY_SIDES[number];
 export const MAX_THROW_DICE = 20;

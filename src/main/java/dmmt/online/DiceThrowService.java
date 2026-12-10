@@ -429,9 +429,9 @@ final class DiceThrowService extends SessionService {
                 channels().sendTo(client.ctx, messageJson(new ServerMessage.ThrowResult(requestId, faces))));
     }
 
-    /** True when every die can be thrown on the tray and there are not too many of them. */
+    /** True when every die can be thrown on the tray (a d100 as two d10s) and there are not too many of them. */
     static boolean trayDice(List<Integer> sides) {
-        return !sides.isEmpty() && sides.size() <= DiceTable.MAX_THROW_DICE && DiceTable.TRAY_SIDES.containsAll(sides);
+        return PhysicalDice.throwable(sides);
     }
 
     private List<Integer> hostFaces(List<Integer> sides) {
@@ -459,17 +459,22 @@ final class DiceThrowService extends SessionService {
             for (OnlineClient connected : channels().clients.values())
                 if (readySessions.containsKey(connected.ctx.sessionId())) roundTrips.add(connected.rttMs);
             long startMs = now + DiceTable.leadMs(roundTrips);
-            List<DiceTable.DieStart> starts = DiceTable.spawn(seat, plan.sides(), spawnRandom);
+            // A d100 lies on the tray as its tens and units d10; their faces are read together before the roll resolves.
+            PhysicalDice.Tray tray = PhysicalDice.onTray(plan);
+            PhysicalDice.Plan thrown = tray.plan();
+            List<DiceTable.DieStart> starts = DiceTable.spawn(seat, thrown.sides(), spawnRandom);
             List<ServerMessage.DiceThrow.Die> dice = new ArrayList<>();
-            for (int i = 0; i < plan.sides().size(); i++) {
+            for (int i = 0; i < thrown.sides().size(); i++) {
                 // A dice preset's die prints its side texts instead of the numbers.
-                List<String> faces = plan.facesOf(i);
-                dice.add(new ServerMessage.DiceThrow.Die(plan.sides().get(i), plan.roles().get(i),
-                        overrides.getOrDefault(i, designs.forRole(plan.roles().get(i))), null, faces, starts.get(i)));
+                List<String> faces = thrown.facesOf(i);
+                dice.add(new ServerMessage.DiceThrow.Die(thrown.sides().get(i), thrown.roles().get(i),
+                        overrides.getOrDefault(tray.origin().get(i), designs.forRole(thrown.roles().get(i))), null, faces,
+                        starts.get(i)));
             }
             Pending pending = new Pending(new ServerMessage.DiceThrow(throwId, ++seq, DiceTable.tickAt(startMs), rollerId,
                     rollerName, dice), rollerId, toId, secret);
-            book.add(throwId, pending, plan.sides(), rollerSession, startMs, faces -> complete(throwId, faces, completion));
+            book.add(throwId, pending, thrown.sides(), rollerSession, startMs,
+                    faces -> complete(throwId, tray.faces(faces, plan.sides()), completion));
             for (OnlineClient client : channels().clients.values())
                 channels().sendTo(client.ctx, messageJson(pending.message().seenBy(pending.hiddenFor(client))));
             relay(messageTree(pending.message().seenBy(pending.hiddenForSomePlayer())));

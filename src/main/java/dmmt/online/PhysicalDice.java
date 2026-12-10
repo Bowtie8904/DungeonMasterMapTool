@@ -51,6 +51,77 @@ final class PhysicalDice {
     private PhysicalDice() {
     }
 
+    /**
+     * A d100 is thrown as at the table: two d10s, a tens die printed 00, 10 .. 90 and a units die printed 0 .. 9, read
+     * together (00 and 0 make 100). Every other die is thrown as it is.
+     */
+    static final int PERCENTILE = 100;
+    static final List<String> TENS_FACES = List.of("10", "20", "30", "40", "50", "60", "70", "80", "90", "00");
+    static final List<String> UNITS_FACES = List.of("1", "2", "3", "4", "5", "6", "7", "8", "9", "0");
+
+    /** True when every die can be thrown on the tray (a d100 as its two d10s) and the tray dice are not too many. */
+    static boolean throwable(List<Integer> sides) {
+        if (sides.isEmpty() || trayCount(sides) > DiceTable.MAX_THROW_DICE) return false;
+        for (int side : sides) if (side != PERCENTILE && !DiceTable.TRAY_SIDES.contains(side)) return false;
+        return true;
+    }
+
+    /** How many dice lie on the tray for these dice (a d100 is two). */
+    static int trayCount(List<Integer> sides) {
+        int count = 0;
+        for (int side : sides) count += side == PERCENTILE ? 2 : 1;
+        return count;
+    }
+
+    /**
+     * A plan's dice as they lie on the tray: each d100 becomes its tens and units d10 (in that order, with the d100's role).
+     * {@code origin} holds, per tray die, the index of the plan die it belongs to.
+     */
+    record Tray(Plan plan, List<Integer> origin) {
+        /** The plan's faces from the faces the tray dice showed (null stays null: the host rolls). */
+        List<Integer> faces(List<Integer> trayFaces, List<Integer> planSides) {
+            if (trayFaces == null) return null;
+            List<Integer> faces = new ArrayList<>(planSides.size());
+            for (int i = 0; i < trayFaces.size(); i++) {
+                if (planSides.get(origin.get(i)) != PERCENTILE) {
+                    faces.add(trayFaces.get(i));
+                    continue;
+                }
+                int tens = trayFaces.get(i) % 10, units = trayFaces.get(++i) % 10;
+                int value = tens * 10 + units;
+                faces.add(value == 0 ? PERCENTILE : value);
+            }
+            return faces;
+        }
+    }
+
+    /** The dice of {@code plan} as thrown on the tray ({@link Tray}). */
+    static Tray onTray(Plan plan) {
+        List<Integer> sides = new ArrayList<>();
+        List<String> roles = new ArrayList<>();
+        List<List<String>> faces = new ArrayList<>();
+        List<Integer> origin = new ArrayList<>();
+        for (int i = 0; i < plan.sides().size(); i++) {
+            String role = plan.roles().get(i);
+            if (plan.sides().get(i) == PERCENTILE) {
+                sides.add(10);
+                sides.add(10);
+                roles.add(role);
+                roles.add(role);
+                faces.add(TENS_FACES);
+                faces.add(UNITS_FACES);
+                origin.add(i);
+                origin.add(i);
+            } else {
+                sides.add(plan.sides().get(i));
+                roles.add(role);
+                faces.add(plan.facesOf(i));
+                origin.add(i);
+            }
+        }
+        return new Tray(new Plan(List.copyOf(sides), List.copyOf(roles)).withFaces(faces), List.copyOf(origin));
+    }
+
     /** The plan of a player's roll request (already validated by resolving it), or null when it is rolled instantly. */
     static Plan playerPlan(JsonNode msg, int maxDice) {
         if (conditional(msg)) return null;
@@ -155,8 +226,7 @@ final class PhysicalDice {
         } catch (RuntimeException e) {
             return null;
         }
-        if (low.bounds.isEmpty() || low.bounds.size() > DiceTable.MAX_THROW_DICE || !low.bounds.equals(high.bounds)
-                || !DiceTable.TRAY_SIDES.containsAll(low.bounds)) return null;
+        if (!low.bounds.equals(high.bounds) || !throwable(low.bounds)) return null;
         return new Dry(List.copyOf(low.bounds), expression);
     }
 

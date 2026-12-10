@@ -202,8 +202,9 @@ public final class DiceProjection {
             }
         } else {
             boolean words = info.faces() != null;
-            boolean underline = showNumbers && !words && sides >= 8 && (f.value() == 6 || f.value() == 9);
             String text = !showNumbers ? "?" : words ? info.faces().get(f.value() - 1) : String.valueOf(f.value());
+            // A lone 6 or 9 (also a d100's units die, which prints 0 to 9 as side texts) gets a bar (look.ts faceLabels).
+            boolean underline = sides >= 8 && (text.equals("6") || text.equals("9"));
             double maxWidth = sides == 2 ? COIN_TEXT_WIDTH * s : words ? WORD_WIDTH.get(sides) * 2 * f.halfSize() * s : 0;
             labels.add(new Label(text, transform(ax0, ax1, ay0, ay1, ox, oy, 0, 0, 0), size, underline, dim, maxWidth));
         }
