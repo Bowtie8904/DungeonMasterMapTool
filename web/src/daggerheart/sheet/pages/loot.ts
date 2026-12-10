@@ -150,9 +150,9 @@ export function lootPage(ctx: SheetCtx): HTMLElement {
     : null;
   party?.addEventListener('click', () => opts.onOpenPartyInventory!());
   return el(
-    'div', {}, party ? el('div', { class: 'gold-row' }, gold, party) : gold,
+    'div', {}, el('div', { class: 'loot-sticky' }, party ? el('div', { class: 'gold-row' }, gold, party) : gold),
     el(
-      'div', { class: 'card', style: 'margin-top:14px' },
+      'div', { class: 'card' },
       el('h3', {}, sharedText('sheet.loot.inventory'), el('span', { class: 'right inventory-tools' }, search.input, addItem)),
       lootTable(rows, true),
       search.none,

@@ -262,6 +262,8 @@
 .dh .goldbar .coin { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, var(--coin-from), var(--gold) 55%, var(--coin-to)); box-shadow: 0 0 8px var(--coin-glow); flex-shrink: 0; }
 .dh .goldbar button.gold-transfer { margin-left: auto; opacity: .8; color: var(--hope); }
 /* The Loot page's party inventory button: on the gold card's row, outside the card, styled like Grab on chat cards. */
+/* Gold and the party inventory button stay at the top of the scrolling Loot page; the band covers the page padding above it. */
+.dh .loot-sticky { position: sticky; top: -14px; z-index: 2; margin: -14px -14px 0; padding: 14px; background: var(--panel); }
 .dh .gold-row { display: flex; align-items: center; gap: 10px; }
 .dh .gold-row > .goldbar { flex: 1; min-width: 0; }
 .dh .gold-row button.open-party-inventory { display: inline-flex; align-items: center; gap: 6px; flex: none; background: var(--accent-soft); border: 1px solid var(--inventory-action-border); color: var(--text); border-radius: 5px; padding: 4px 11px; font-size: 12px; line-height: 18px; min-height: 30px; }
