@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Used roll options check</title></head>
+<body>
+<main style="display:flex;flex-wrap:wrap;gap:24px;padding:24px;align-items:flex-start" id="cards"></main>
+<pre id="result">RUNNING</pre>
+<script type="module">
+// Roll cards that list their used roll options (chat-used-options.ts): one row per option, its cost pills at the right,
+// between the roll and its buttons; hovering a row shows its source.
+import '../src/styles/index.css';
+import { renderLogEntry } from '../src/chat.ts';
+import { TextCatalog, useTextCatalog } from '../src/daggerheart/text-catalog.ts';
+import texts from '../../dmmap-daggerheart/texts.json';
+useTextCatalog(TextCatalog.from(texts));
+const common = { ts: Date.now(), fromId: 'lyra', from: 'Lyra' };
+const arrow = { name: 'Heartseeker Arrow', source: 'Consumable - Legendary',
+  text: 'When you make an attack with this arrow and succeed, your Proficiency is doubled for the damage roll.' };
+const duality = (id, label, rolls, total, extra = {}) => ({ ...common, id, kind: 'duality', label, expression: `1d12+1d12+${total - rolls[0] - rolls[1]}`, rolls, total, ...extra });
+const buttons = labels => () => {
+  const actions = document.createElement('div');
+  actions.className = 'roll-actions';
+  for (const [text, primary] of labels) {
+    const button = document.createElement('button');
+    button.textContent = text;
+    if (primary) button.className = 'primary';
+    actions.append(button);
+  }
+  return actions;
+};
+const cards = [
+  [duality(1, 'Longbow - Attack', [9, 4], 18, { usedOptions: [
+    { name: 'Heartseeker Arrow', costs: [{ kind: 'item', amount: 1, left: 2 }], rollSource: arrow },
+    { name: 'Sharpshooter', costs: [{ kind: 'hope', amount: 1 }], rollSource: { name: 'Sharpshooter', text: '+2', source: 'Experience' } }] }),
+   buttons([['Gain 1 Hope'], ['Damage', true]])],
+  [{ ...common, id: 2, label: 'Longbow damage', expression: '4d8+1d6+3', rolls: [5, 3, 7, 2, 4], total: 24, usedOptions: [
+    { name: 'Heartseeker Arrow loaded', rollSource: arrow },
+    { name: 'Tusks', costs: [{ kind: 'hope', amount: 1 }] }] }, null],
+  [duality(3, 'Finesse roll', [5, 8], 16, { difficulty: 13, usedOptions: [
+    { name: 'Light-fingered', costs: [{ kind: 'hope', amount: 1 }] },
+    { name: 'Luckbender', costs: [{ kind: 'hope', amount: 3 }] }] }), null],
+  [duality(4, 'Presence roll', [8, 5], 19, { difficulty: 15, usedOptions: [
+    { name: 'Patron’s Pact', costs: [{ kind: 'resource', amount: 1, label: 'Favor' }] }] }),
+   buttons([['Gain 1 Hope'], ['Gain 1 Favor instead of Hope', true]])],
+  [duality(5, 'Instinct - Spellcast', [6, 7], 17, { usedOptions: [
+    { name: 'Fane of the Wilds', costs: [{ kind: 'resource', amount: 2, label: 'tokens' }] }] }), buttons([['Spell damage', true]])],
+  [duality(6, 'Hand Crossbow - Attack', [10, 10], 27, { usedOptions: [
+    { name: 'Weighted Shot', costs: [{ kind: 'item', amount: 1, left: 0 }] },
+    { name: 'Bounty Hunter', costs: [{ kind: 'hope', amount: 1 }] },
+    { name: 'Patient Hunter', costs: [{ kind: 'stress', amount: 1 }] },
+    { name: 'Marked For Death', costs: [{ kind: 'stress', amount: 1 }, { kind: 'armor', amount: 1 }] }] }),
+   buttons([['Gain 1 Hope / Clear 1 Stress'], ['Damage', true]])],
+  [duality(7, 'Presence roll', [6, 2], 9, { difficulty: 12 }), buttons([['Gain 1 Hope']])],
+];
+const column = () => { const node = document.createElement('section'); node.style.width = '296px'; document.getElementById('cards').append(node); return node; };
+let current = column();
+cards.forEach(([m, actions], i) => {
+  if (i && i % 2 === 0) current = column();
+  current.append(renderLogEntry({ kind: 'roll', m }, 'lyra', undefined, undefined, actions ?? undefined));
+});
+try {
+  const assert = (ok, message) => { if (!ok) throw new Error(message); };
+  const first = document.querySelector('.entry');
+  const rows = [...first.querySelectorAll('.roll-used-option')];
+  assert(rows.length === 2, 'One row per used option');
+  assert(rows[0].querySelector('.roll-used-cost.item').textContent === '1 used · 2 left', 'Item pill names what is left');
+  const nameBox = rows[0].querySelector('.roll-used-name').getBoundingClientRect();
+  const pillBox = rows[0].querySelector('.roll-used-costs').getBoundingClientRect();
+  assert(Math.abs(pillBox.right - rows[0].getBoundingClientRect().right) < 1 && pillBox.left > nameBox.right, 'Pills sit at the right edge');
+  assert(first.querySelector('.roll-used').nextElementSibling.classList.contains('roll-actions'), 'The list sits above the buttons');
+  assert(rows[0].querySelector('.roll-source-preview'), 'A row with a source has its preview');
+  assert(!document.querySelectorAll('.entry')[6].querySelector('.roll-used'), 'No list without used options');
+  document.getElementById('result').textContent = 'PASS';
+} catch (error) {
+  document.getElementById('result').textContent = `FAIL ${error.message}`;
+}
+</script>
+</body>
+</html>

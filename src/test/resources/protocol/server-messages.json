@@ -222,7 +222,14 @@
   "featureUses" : [ "p1:v2:source:rule" ],
   "total" : 16,
   "expression" : "1d20+2",
-  "rolls" : [ 14 ]
+  "rolls" : [ 14 ],
+  "usedOptions" : [ {
+    "name" : "Luckbender",
+    "costs" : [ {
+      "kind" : "hope",
+      "amount" : 3
+    } ]
+  } ]
 }, {
   "serverTime" : 1000,
   "panic" : false,

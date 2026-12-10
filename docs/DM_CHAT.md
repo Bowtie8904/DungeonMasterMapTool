@@ -40,7 +40,7 @@ After that, the page gets live events: the events delivered to the DM through `H
 | `chat`, `roll` | A new message (public, or whispered to or from the DM). Same fields as players get, plus `secretReal` on DM secret rolls. |
 | `chatActions` | `{id, ts, players}`: the current Player-actions summary for one message. It replaces that message's `dmActions`. |
 | `chatUpdate` | `{message}`: a replaced message (claimed benefits, rerolled rest dice). The update of a player-to-player whisper is not sent to the page. |
-| `rollUpdate` | `{id, ts, total, expression, rolls, featureUses, outcome?, rewardClaimed?, deathResult?, featureRoll?, breakdown?, helpAlly?}`. |
+| `rollUpdate` | `{id, ts, total, expression, rolls, featureUses, outcome?, rewardClaimed?, deathResult?, featureRoll?, breakdown?, helpAlly?, preset?, usedOptions?}`. |
 | `chatDeleted` | `{id, ts}`: remove the message. |
 | `chatCleared` | The DM cleared the whole chat (the trash button in the chat section's header, see below): empty the log. Players get the same event. |
 | `cardStock` | `{actorId}`: the transfer-offer stock of this actor changed (`""` = DM offers). Re-read the stock of visible cards. |

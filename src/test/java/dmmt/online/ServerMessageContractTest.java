@@ -79,7 +79,9 @@ class ServerMessageContractTest {
                 new ServerMessage.DiceStream(true),
                 new ServerMessage.ThrowResult("r1", List.of(4, 11)),
                 new ServerMessage.RollUpdate(8, 1000, NODES.textNode("hope"), NODES.arrayNode().add("p1:v2:source:rule"), null,
-                        null, null, NODES.numberNode(16), NODES.textNode("1d20+2"), NODES.arrayNode().add(14), null, null, null),
+                        null, null, NODES.numberNode(16), NODES.textNode("1d20+2"), NODES.arrayNode().add(14), null, null, null,
+                        NODES.arrayNode().add(NODES.objectNode().put("name", "Luckbender")
+                                .set("costs", NODES.arrayNode().add(NODES.objectNode().put("kind", "hope").put("amount", 3))))),
                 new ServerMessage.Audio(audio),
                 new ServerMessage.Kicked("Session ended"),
                 new ServerMessage.Error("Message too large"),

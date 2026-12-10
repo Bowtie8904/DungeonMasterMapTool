@@ -4,7 +4,7 @@
 // importing the sheet view.
 import type { AdvantageDie, TraitName } from '../data';
 import type { DamageType } from '../damage';
-import type { ChatMessage, RollContribution, RollMessage, RollSource, ServerMessage, SpellDamageSpec } from '../../protocol';
+import type { ChatMessage, RollContribution, RollMessage, RollSource, ServerMessage, SpellDamageSpec, UsedRollOption } from '../../protocol';
 import type { RollRewardBonus, RollRuleView } from '../automation/surfaces';
 import type { SheetRollInput } from '../sheet-roll-event';
 import type { ChatButtonStyle } from '../../automation/schema';
@@ -34,6 +34,8 @@ export interface RollRequest {
   difficulty?: number;
   contributions?: RollContribution[];
   rollSource?: RollSource;
+  /** The roll options used on this roll, which its chat card lists (`RollMessage.usedOptions`). */
+  usedOptions?: UsedRollOption[];
   /** A line the host shows on the roll's card under the source's name; `{result}` becomes the total (automation). */
   consequence?: string;
   /** Chat recipient (a player ID or `dm`); absent posts to everyone. */

@@ -3,7 +3,7 @@ import { sharedText } from '../text-catalog';
 import { randomId } from '../../random-id';
 import { acceptSheetVersion, ApiError, hostFetch } from '../../api';
 import type { SourceKind, SourceState } from '../../automation/state';
-import type { RollSource } from '../../protocol';
+import type { RollSource, UsedRollOption } from '../../protocol';
 import type { JsonValue } from '../../automation/evaluate';
 import type { Operation, RuntimeResult, RuntimeSource, WorkflowState } from '../../automation/runtime';
 import { isPostedRollChange, type PostedRollRef, type SheetCommit, type CommitRequest } from './surfaces';
@@ -21,6 +21,8 @@ export interface AutomationBatch {
    * claims on it and applies the posted-roll operations to it.
    */
   roll?: { id: string | number; ts: number; rolls: number[]; total: number };
+  /** After-roll options used on `roll`, appended to its card's used options (`RollMessage.usedOptions`). */
+  usedOptions?: UsedRollOption[];
   /**
    * The action messages that record the batch: one "ACTION USED" message per report, the first carrying the batch's roll
    * operations. An empty list posts no message (unless the host adds death-move results). Absent: one message titled by
@@ -251,6 +253,7 @@ export function buildRequestBatch(request: CommitRequest, actors: Readonly<Recor
       ...run.label.trim() && { label: clip(run.label.trim(), 240) } }));
   }
   if (request.reports) batch.reports = batchReports(request.reports);
+  if (request.usedOptions?.length && rolls.length) batch.usedOptions = request.usedOptions.map(option => structuredClone(option));
   if (request.claim) batch.claim = { message: { id: request.claim.message.id, ts: request.claim.message.ts }, benefit: request.claim.benefit };
   batch.requestId = requestId();
   return batch;

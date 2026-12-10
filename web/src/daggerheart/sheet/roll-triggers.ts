@@ -3,10 +3,10 @@
 import { actionPreview } from '../../chat';
 import { confirmDialog, noticeDialog } from '../../dialogs';
 import { el } from '../../core/dom';
-import type { RollMessage } from '../../protocol';
+import type { RollMessage, RollSource, UsedRollOption } from '../../protocol';
 import { sheetSources } from '../automation/dispatch';
 import { unavailableCommit, type DamagePending } from '../automation/interactions';
-import { CANCELLED, cryptoDice, replayDice, runRule, type ChatRollRequest, type RolledDice, type Interactions, type Operation, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
+import { CANCELLED, cryptoDice, replayDice, runRule, type ChatRollRequest, type RolledDice, type Interactions, type Operation, type RuntimeContext, type RuntimeSource, type WorkflowState } from '../../automation/runtime';
 import { commitRun, isPostedRollChange, needsCommit, postedRollChange, rollTriggerViews, rollVotes, ruleBlocker, ruleCost, ruleRollTitle, runAndCommit, rollRewardBonus, type RollRewardBonus, type RollRuleView, type SurfaceLabels, type SheetCommit, type CommitRequest, type CommitRun } from '../automation/surfaces';
 import { type Rule, type Step } from '../../automation/schema';
 import { isInsteadRewardRule } from '../../automation/validate';
@@ -18,6 +18,7 @@ import { sourceInstances } from '../automation-state';
 import type { CharacterSheet } from '../data';
 import type { RerollSpec } from '../rollbuttons';
 import type { ChatRollAction } from './sheet-bus';
+import { usedOption, usedOptionCosts } from '../automation/used-options';
 import { chatReport, interactionsFor, logReport, runtimeContext, sourceLabels, automationRollSource, type AutomationSheetOptions } from './automation-context';
 import { postedRoll, type PostedRoll } from './posted-roll';
 import { claimKey, claimTracker } from './claim-tracker';
@@ -196,6 +197,11 @@ export function sourceRollRewardBonus(c: CharacterSheet, opts: AutomationSheetOp
  * rule's claims on that roll on this sheet at once (released when nothing was posted or applied) and is removed once used, unless
  * its trigger is repeatable; a claim the host recorded (also before a reconnect) hides the button.
  */
+/** The card's record of an after-roll option used on it: named by its source, except a roll reward taken instead of Hope. */
+function afterRollUsed(ctx: RuntimeContext, source: RuntimeSource, rule: Rule, run: CommitRun, rollSource?: RollSource): UsedRollOption[] {
+  return isInsteadRewardRule(rule) ? [] : [usedOption(rollSource?.name ?? source.name, usedOptionCosts(ctx, source, run.result.operations), rollSource)];
+}
+
 export async function rollTriggerActions(c: CharacterSheet, opts: AutomationSheetOptions, posted: PostedRoll): Promise<ChatRollAction[]> {
   // An alternative roll reward (`rollReward {instead}`) is offered while the roll's one reward claim is open: a Hope (or
   // non-critical) result of a duality roll that is not a reaction, whose reward nobody claimed yet. A critical is excluded because
@@ -239,12 +245,15 @@ export async function rollTriggerActions(c: CharacterSheet, opts: AutomationShee
         rolls = afterRollRolls(c, opts, posted, source, rule, view.text, posts);
         // A rule whose own roll is its record (presentation.noReport, such as follow-up damage) reports nothing.
         const silent = rule.presentation?.noReport === true;
-        const outcome = await runAndCommit(runtimeContext(c, opts, current, rolls.interactions),
+        const ctx = runtimeContext(c, opts, current, rolls.interactions);
+        const rollSource = automationRollSource(c, source);
+        const outcome = await runAndCommit(ctx,
           current, source, rule, labels, rolls.commit(commitAfterRepeats(c, opts, posted, () => repeatTitle(source, rule, labels), posts)),
           { event: { roll: posted.roll }, phase: 'after',
             roll: posted.ref, confirm: text => confirmDialog(text, view.text),
             check: result => postedRollChange(result.operations, view.text) ?? repeatBlocker(opts, result.operations, view.text, posted),
-            reports: run => silent || run.report.silent ? [] : [chatReport(c, run.report, automationRollSource(c, source), { source, rule, maxClaims: run.result.inviteMaxClaims })] });
+            reports: run => silent || run.report.silent ? [] : [chatReport(c, run.report, rollSource, { source, rule, maxClaims: run.result.inviteMaxClaims })],
+            used: run => afterRollUsed(ctx, source, rule, run, rollSource) });
         applied = outcome.status === 'applied';
         if (outcome.status === 'applied') {
           if (tracker.ruleClaims(view).length) wrapper.remove();

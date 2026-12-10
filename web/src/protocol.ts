@@ -305,6 +305,22 @@ export interface RollSource {
   source: string;
 }
 
+/** What a used roll option cost: a track (Hope, Stress, Armor Slots), uses of a consumable (`left` after it), or a named resource. */
+export type UsedRollOptionCost =
+  | { kind: 'hope' | 'stress' | 'armor'; amount: number }
+  | { kind: 'item'; amount: number; left: number }
+  | { kind: 'resource'; amount: number; label: string };
+
+/**
+ * A roll option used on a roll (a roll dialog option, consumable, Experience, or an after-roll option used on the card):
+ * the name the card lists, what it cost, and its source for the hover preview.
+ */
+export interface UsedRollOption {
+  name: string;
+  costs?: UsedRollOptionCost[];
+  rollSource?: RollSource;
+}
+
 export interface RollContribution {
   label: string;
   expression: string;
@@ -402,6 +418,8 @@ export interface RollMessage {
    * per-roll claims here as `<actor>:v2:<source>:<rule>` and `<actor>:v2:[<source>:]group:<group>`.
    */
   featureUses?: string[];
+  /** The roll options used on this roll, in the order they were used; the card lists them above its buttons. */
+  usedOptions?: UsedRollOption[];
   /**
    * The roller's sheet-derived identity of the roll, derived by the host when the roll is posted: the
    * weapon (`slot` and `source` only for an own weapon on a roll without spell damage) and the active domain card. Other
@@ -641,7 +659,7 @@ export type ServerMessage =
   | { type: 'diceStream'; on: boolean }
   /** The faces of the dice this page asked for (`throwRequest`, see `dice3d/physical-roll.ts`). */
   | { type: 'throwResult'; requestId: string; values: number[] }
-  | ({ type: 'rollUpdate'; id: number; ts: number } & Partial<Pick<RollMessage, 'outcome' | 'featureUses' | 'rewardClaimed' | 'deathResult' | 'featureRoll' | 'total' | 'expression' | 'rolls' | 'breakdown' | 'helpAlly' | 'preset'>>)
+  | ({ type: 'rollUpdate'; id: number; ts: number } & Partial<Pick<RollMessage, 'outcome' | 'featureUses' | 'rewardClaimed' | 'deathResult' | 'featureRoll' | 'total' | 'expression' | 'rolls' | 'breakdown' | 'helpAlly' | 'preset' | 'usedOptions'>>)
   | AudioMessage
   | { type: 'kicked'; reason?: string }
   | { type: 'error'; message: string };

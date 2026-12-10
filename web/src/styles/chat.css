@@ -184,6 +184,18 @@ button.share-icon:disabled { opacity: .25; }
 .roll-total > span { display: block; font-size: 8px; font-weight: 700; letter-spacing: 1.6px; color: var(--roll-total-label-text); }
 .roll-total strong { font-size: 32px; line-height: 1.2; letter-spacing: -1px; }
 .roll-outcomes { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
+/* The roll options used on a roll (chat.ts usedOptionsView): one per row, the name left and its cost pills at the right; hover shows the source. */
+.roll-used { display: flex; flex-direction: column; gap: 3px; margin: -2px 12px 10px; padding: 0 6px; }
+.roll-used-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; border-radius: 4px; color: var(--text-soft); font-size: 11.5px; font-weight: 600; line-height: 18px; }
+.roll-used-option.has-source-preview { cursor: help; }
+.roll-used-option.has-source-preview:hover .roll-used-name, .roll-used-option.has-source-preview:focus-visible .roll-used-name { color: var(--text); text-decoration: underline dotted var(--accent-border); text-underline-offset: 3px; }
+.roll-used-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roll-used-costs { flex: none; display: flex; gap: 4px; }
+.roll-used-cost { font-size: 10px; font-weight: 650; line-height: 14px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--white-14); color: var(--text-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.roll-used-cost.hope { color: var(--hope-light); border-color: var(--roll-outcome-hope-border); background: var(--roll-outcome-hope-bg); }
+.roll-used-cost.stress { color: var(--fear-text); border-color: color-mix(in srgb, var(--fear-border) 80%, transparent); background: color-mix(in srgb, var(--fear-border) 18%, transparent); }
+.roll-used-cost.item { color: var(--preset-item-text); border-color: color-mix(in srgb, var(--preset-item-text) 40%, transparent); background: var(--preset-item-bg); }
+.roll-used-cost.resource, .roll-used-cost.armor { color: var(--accent); border-color: var(--accent-border); background: var(--accent-soft); }
 .roll-actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 8px; }
 .entry > .roll-actions { margin: 0; padding: 0 12px 12px; }
 .roll-actions button { width: 100%; text-align: center; white-space: normal; }

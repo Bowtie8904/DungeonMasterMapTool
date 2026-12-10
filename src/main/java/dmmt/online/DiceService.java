@@ -222,7 +222,7 @@ final class DiceService extends SessionService {
         ObjectNode update = messageTree(new ServerMessage.RollUpdate(roll.path("id").asLong(), roll.path("ts").asLong(),
                 roll.get("outcome"), roll.withArray("featureUses"), roll.get("rewardClaimed"), roll.get("deathResult"),
                 roll.has("deathMove") ? roll.get("featureRoll") : null, roll.path("total"), roll.path("expression"),
-                roll.path("rolls"), roll.get("breakdown"), roll.get("helpAlly"), roll.get("preset")));
+                roll.path("rolls"), roll.get("breakdown"), roll.get("helpAlly"), roll.get("preset"), roll.get("usedOptions")));
         String toId = roll.path("toId").asText("");
         String fromId = roll.path("fromId").asText("");
         if (toId.isEmpty()) {
@@ -283,6 +283,7 @@ final class DiceService extends SessionService {
                 // A roll with v2 help names its helper dice, which the host pools with the roll's own advantage die.
                 if (msg.has("advantagePool")) helpPool = HelpAllyRules.pool(msg);
                 rollSource = RollResolver.rollSource(msg);
+                UsedRollOptions.parse(msg); // checked here; postRoll copies them onto the card
                 verifyRollerSources(client, msg);
                 if (msg.has("consequence") && (!msg.path("consequence").isTextual() || msg.path("consequence").asText().isBlank()
                         || msg.path("consequence").asText().length() > 1000))
@@ -477,6 +478,8 @@ final class DiceService extends SessionService {
                 if (preset != null) out.set("preset", preset.card(result.rolls()));
             }
             if (rollSource != null) out.set("rollSource", rollSource);
+            ArrayNode usedOptions = UsedRollOptions.parse(msg);
+            if (usedOptions != null) out.set("usedOptions", usedOptions);
             if (resolved.breakdown() != null) putBreakdown(out, msg, resolved);
             if (helpPool != null) {
                 out.set("helpAlly", helpPool);

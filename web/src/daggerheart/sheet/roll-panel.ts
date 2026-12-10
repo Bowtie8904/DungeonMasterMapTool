@@ -3,7 +3,8 @@
 import { walkSteps } from '../../automation/step-tree';
 import { confirmDialog, noticeDialog } from '../../dialogs';
 import { el } from '../../core/dom';
-import type { RollContribution } from '../../protocol';
+import type { RollContribution, UsedRollOption } from '../../protocol';
+import { usedOption, usedOptionCosts } from '../automation/used-options';
 import { sheetSources } from '../automation/dispatch';
 import type { JsonValue } from '../../automation/evaluate';
 import { unavailableCommit } from '../automation/interactions';
@@ -100,6 +101,8 @@ export interface RollStage {
   modifier: { value: number; merged: ModifierPart[]; separate: RollContribution[] };
   experiences: ExperienceReplacement[];
   options: SelectedOption[];
+  /** The options to list on the roll's card (shown rows, in selection order): name, what they cost, and their source. */
+  used: UsedRollOption[];
   /** Linked damage of the staged options (`outgoingDamage.linkedDamage`), carried by a duality roll as its `linkedDamage:N` tag. */
   linkedDamage?: number;
   /**
@@ -457,6 +460,7 @@ export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, 
       const modifier = { value: 0, merged: [] as ModifierPart[], separate: [] as RollContribution[] };
       const experiences: ExperienceReplacement[] = [];
       const options: SelectedOption[] = [];
+      const used: UsedRollOption[] = [];
       let linkedDamage: number | undefined;
       let linkedDamageSource: string | undefined;
       let rerollBelow: number | undefined;
@@ -516,6 +520,7 @@ export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, 
         if (!afterSend || split)
           runs.push(commitRun(ctx, source, rule, staged, labels, { label: view.text, event: { roll: event.roll }, phase: 'before' }));
         const rollSource = automationRollSource(c, source);
+        if (!view.hidden) used.push(usedOption(view.name || view.text, usedOptionCosts(ctx, source, result.operations), rollSource));
         // The option's own roll tag on its contribution, which the host keeps on the breakdown entry (RollDie.option).
         const optionTag = contributionOptionTag(c, source, rule.presentation?.optionId);
         // A combo or matching-dice option always sends exactly one marked contribution of its own, where the host puts its
@@ -546,7 +551,7 @@ export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, 
         ? [{ source: view.source.key, rule: view.rule.id, resource: step.resource, multiplier: step.multiplier }] : []));
       if (JSON.stringify(experiences) !== JSON.stringify(expected)) return OPTION_CHANGED;
       // Options post no report of their own: the roll's breakdown is their record.
-      return { fold, parts, modifier, experiences, options, ...linkedDamage !== undefined && { linkedDamage }, ...linkedDamageSource !== undefined && { linkedDamageSource },
+      return { fold, parts, modifier, experiences, options, used, ...linkedDamage !== undefined && { linkedDamage }, ...linkedDamageSource !== undefined && { linkedDamageSource },
         ...rerollBelow !== undefined && { rerollBelow, ...rerollBelowLabel !== undefined && { rerollBelowLabel } }, postSend, rollSnapshot,
         request: { actor: context(c, opts, sources).actor, sources, label: runs.map(run => run.label).join(', '), runs, reports: [] } };
     },

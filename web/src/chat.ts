@@ -2,6 +2,7 @@ import { signed } from './core/util/format';
 import { el } from './core/dom';
 import { asObject } from './core/util/json';
 import type { ChatMessage, RollDetail, RollMessage, RollSource, SystemAnnouncement } from './protocol';
+import { usedOptionsView } from './chat-used-options';
 import { dualityResult, dualitySucceeds } from './daggerheart/data';
 import { sharedJoin, sharedPlural, sharedText } from './daggerheart/text-catalog';
 import { isTransferOffer, renderSharedCard, type CancelOfferHandler, type GrabQuantity, type SharedCard, type ToPartyHandler } from './shared-cards';
@@ -786,6 +787,8 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   card.append(e.kind === 'roll' ? rollBody(playerId !== 'dm' && isAdversaryDamage(e.m) ? { ...e.m, rollSource: undefined } : e.m, playerId) : e.m.sharedCard
     ? sourcePreview(renderSharedCard(e.m.sharedCard, onGrab, onError, onToParty), m.rollSource)
     : sourcePreview(el('div', { class: 'message-text' }, e.m.text), m.rollSource));
+  const used = e.kind === 'roll' && !isPresetCard((revealedSecret(e.m) ?? e.m).preset) ? usedOptionsView(e.m, sourcePreview) : null;
+  if (used) card.append(used);
   if (rollActions && (e.kind === 'roll' || e.m.actionBenefits || e.m.reactionPrompt)) {
     const actions = rollActions(e.m);
     if (actions) card.append(actions);

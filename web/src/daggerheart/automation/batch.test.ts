@@ -148,6 +148,14 @@ describe('one atomic batch per commit request', () => {
     expect(() => buildRequestBatch(request, { self: 'hero' })).toThrow('only one roll in chat');
   });
 
+  it('sends the options used on the roll in chat with it, and none without a roll', () => {
+    const used = [{ name: 'Rally', costs: [{ kind: 'hope' as const, amount: 1 }] }];
+    const request = { ...chained(), usedOptions: used };
+    expect(buildRequestBatch(request, { self: 'hero' }).usedOptions).toBeUndefined();
+    request.runs[0].roll = { id: 7, ts: 70, rolls: [8, 4], total: 14, dice: [0, 1] };
+    expect(buildRequestBatch(request, { self: 'hero' }).usedOptions).toEqual(used);
+  });
+
   it('refuses runs that do not chain, instead of sending a batch the host would apply against the wrong state', () => {
     const request = chained();
     request.runs[1].before = state(5);

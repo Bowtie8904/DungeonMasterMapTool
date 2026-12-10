@@ -227,7 +227,7 @@ public sealed interface ServerMessage {
                       JsonNode featureRoll, @JsonInclude(JsonInclude.Include.ALWAYS) JsonNode total,
                       @JsonInclude(JsonInclude.Include.ALWAYS) JsonNode expression,
                       @JsonInclude(JsonInclude.Include.ALWAYS) JsonNode rolls, JsonNode breakdown, JsonNode helpAlly,
-                      JsonNode preset)
+                      JsonNode preset, JsonNode usedOptions)
             implements ServerMessage {
         public String type() { return "rollUpdate"; }
     }

@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roll card - used options mock-up</title>
+<!--
+  Mock-up: roll cards that list the roll options used on the roll, between the dice and the action buttons.
+  Uses the app's real base.css and chat.css; only the .roll-used block below is new. Open this file directly in a browser.
+-->
+<style>
+/* copied from src/styles/base.css + chat.css */
+/* Base: the colour variables, resets and shared primitives (buttons, inputs, icon buttons, helper classes).
+   Every page loads it first (styles/index.css). The colours used by more than one rule or area are named after what
+   they show; the others after the rule that uses them, grouped by the stylesheet that uses them first.
+   Translucent black and white: --black-88 has the hex alpha 88, --black-45pct an alpha of 45 %. */
+
+:root {
+  /* The UI scale (ui-scale.ts): every page is laid out for 1920x1080 and zoomed to the screen, so panels and text take
+     the same share of it everywhere. Viewport units are zoomed too, so rules use --app-vw/--app-vh/--app-dvh (the
+     viewport in the page's own pixels) instead of 100vw/100vh/100dvh. */
+  --ui-zoom: 1;
+  zoom: var(--ui-zoom);
+  --app-vw: calc(100vw / var(--ui-zoom));
+  --app-vh: calc(100vh / var(--ui-zoom));
+  --app-dvh: calc(100dvh / var(--ui-zoom));
+  color-scheme: dark;
+  --bg: #0f1216;
+  --panel: #171b21;
+  --border: #2a313b;
+  --text: #e3e8ef;
+  --muted: #8b95a3;
+  --accent: #4fc3f7;
+  --accent-soft: #4fc3f71a;
+  --accent-border: #4fc3f780;
+
+  /* Shared controls */
+  --error: #ff8a80;
+  --control-bg: #1f252d;
+  --primary-bg: #1f6f93;
+  --primary-border: #2c8fba;
+  --pressed-bg: #d3d9df;
+
+  /* Dice presets: side texts (labels) and items on preset cards, the list and the editor */
+  --preset-report-border: #c9a24e88;
+  --preset-report-stripe: #c9a24e;
+  --preset-banner-text: #e0c27a;
+  --preset-report-bg: #c9a24e1f;
+  --preset-label-bg: #2a2312;
+  --preset-label-border: #6b5a2e;
+  --preset-label-text: #f0d79a;
+  --preset-item-text: #8fd3a8;
+  --preset-item-bg: #8fd3a81a;
+  --preset-item-hover-bg: #8fd3a833;
+  --pressed-text: #14181e;
+  --danger-bg: #8e2a30;
+  --danger-border: #c0434b;
+  --danger-hover-bg: #a8333a;
+  --danger-text: #fff;
+
+  /* Map tools, overlays and the token condition menu */
+  --tool-rail-bg: #171b21f2;
+  --selection-controls-bg: #171b21e8;
+  --floating-panel-bg: #171b21f7;
+  --black-44: #0004;
+  --players-overlay-bg: #0b0d101c;
+  --black: #000;
+  --overlay-heading-text: #a4acb5;
+  --countdown-row-bg: #0b0d1066;
+  --effect-row-border: #6fae6f;
+  --debuff: #c55;
+  --effect-row-open-bg: #0b0d10a8;
+  --overlay-muted-text: #9da6b2;
+  --error-soft: #ff8a8a;
+  --overlay-text: #bac2cb;
+  --fear-overlay-bg: #0b0d10b8;
+  --fear-border: #6b4fa3;
+  --fear-text: #b79cf0;
+  --fear-count-text: #e4d9ff;
+  --fear-token-bg: #8e5cf0;
+  --fear-light: #d3bfff;
+  --fear-token-glow: #8e5cf0aa;
+  --black-88: #0008;
+  --banner-bg: rgba(23, 27, 33, 0.92);
+  --banner-accent: #e8a33d;
+  --black-45pct: rgba(0, 0, 0, 0.45);
+  --toast-bg: #263238;
+  --black-cc: rgba(0, 0, 0, 0.8);
+  --condition-menu-border: #48505b;
+  --condition-menu-bg: #20242b;
+  --condition-menu-text: #f2f3f5;
+  --black-99: #0009;
+  --condition-menu-hover-bg: #343b46;
+  --condition-menu-accent: #a9d2ff;
+  --condition-menu-divider-bg: #454c56;
+  --black-bb: #000b;
+  --condition-dialog-backdrop: #080a0dcc;
+  --condition-icon-border: #555e6a;
+  --condition-icon-bg: #15181e;
+  --condition-icon-selected-border: #72b7ff;
+  --condition-icon-selected-bg: #263d55;
+  --condition-icon-selected-ring: #72b7ff99;
+  --condition-icon-selected-glow: #72b7ff66;
+  --condition-icon-check-text: #101923;
+  --condition-dialog-error-text: #ff9a9a;
+
+  /* Player page shell and app dialogs */
+  --status-bg: #333;
+  --status-open-bg: #1b5e20;
+  --status-closed-bg: #6d4c00;
+  --status-kicked-bg: #7f1d1d;
+  --unread-dot: #efad52;
+  --black-aa: #000a;
+  --actor-bg: #12161b;
+  --actor-hover-bg: #1c222b;
+  --actor-hover-border: #596579;
+  --actor-art-bg: #2a2f38;
+  --actor-status-text: #c4cddd;
+  --text-soft: #a6b2c3;
+  --dialog-error: #ff9b9b;
+
+  /* Chat log, message cards and rolls */
+  --log-bg: #10141b80;
+  --chat-entry-border: #2e3642;
+  --chat-entry-bg: #1c222b;
+  --chat-entry-shadow: #0006;
+  --chat-report-bg: #1e2129;
+  --chat-success-border: #3f7a4e;
+  --chat-success-bg: #18271d;
+  --chat-failure-border: #8a3f43;
+  --chat-failure-bg: #2a1a1c;
+  --chat-critical-bg: #2a2416;
+  --chat-rest-bg: #1b2622;
+  --chat-damage-bg: #261d21;
+  --chat-action-bg: #1c2230;
+  --chat-system-bg: #221d2c;
+  --damage-hp-bg: #0000002e;
+  --help-ally-stripe: #c6a2f5;
+  --die-fill: #2b3747;
+  --die-edge: #5d7290;
+  --die-text: #e2edfa;
+  --die-name-text: #9aa6b6;
+  --die-hope-fill: #6b4f1f;
+  --die-hope-edge: #e0b04a;
+  --die-hope-text: #ffe2a0;
+  --die-fear-fill: #4b3279;
+  --die-fear-edge: #a07ee0;
+  --die-fear-text: #eadcff;
+  --die-fear-name: #b99cf0;
+  --die-crit-edge: #f0c35a;
+  --die-crit-text: #ffe6a1;
+  --black-33: #0003;
+  --chat-critical-border: #d7a93e;
+  --chat-critical-ring: #e6b94f55;
+  --chat-whisper-text: #edccf4;
+  --emote-text: #a9e3dd;
+  --chat-rest-border: #3f6b57;
+  --chat-rest-stripe: #4fb58a;
+  --rest-banner-text: #7fd8b0;
+  --rest-tag-text: #9fb8ab;
+  --chat-damage-border: #6e3b3f;
+  --chat-damage-stripe: #d9545c;
+  --damage-banner-text: #f29a9f;
+  --damage-tag-text: #d9b2b4;
+  --damage-tag-magic-border: #5b4a86;
+  --damage-tag-magic-text: #c7b6f2;
+  --damage-hp-border: #8a3c43;
+  --white-10: #ffffff10;
+  --damage-hp-text: #ffd6d8;
+  --damage-hp-label-text: #e3a3a7;
+  --damage-hp-none-text: #c9f2de;
+  --damage-hp-none-label-text: #8fcfb1;
+  --report-title-text: #e8ecf2;
+  --damage-severity-bg: #d9545c26;
+  --damage-severity-text: #f2b6b9;
+  --damage-severity-negated-bg: #4fb58a22;
+  --damage-severity-negated-text: #9fdcbf;
+  --white-0a: #ffffff0a;
+  --report-lines-text: #cfd5de;
+  --chat-action-border: #4a5f86;
+  --chat-action-stripe: #6c9cf0;
+  --action-banner-text: #9fc0f7;
+  --help-ally-border: #55416d;
+  --help-ally-banner-text: #d7bcff;
+  --help-ally-tag-border: #76549b;
+  --help-ally-tag-text: #eadbff;
+  --help-ally-arrow-text: #c6a2f5;
+  --help-ally-details-text: #c7bdcf;
+  --help-ally-details-border: #4d435b;
+  --help-ally-bonus-bg: #65bb8f18;
+  --help-ally-bonus-text: #9fe0bb;
+  --party-report-border: #5da89b88;
+  --party-report-stripe: #5da89b;
+  --party-banner-text: #8bc7ba;
+  --party-tag-border: #5da89b88;
+  --party-tag-text: #d9f3ec;
+  --party-arrow-text: #8bc7ba;
+  --party-item-bg: #5da89b26;
+  --chat-reaction-border: #7a6a3a;
+  --chat-reaction-stripe: #e0b64a;
+  --group-action-stripe: #5fc7d6;
+  --group-action-border: #3d6a73;
+  --group-action-text: #8fdde8;
+  --group-action-badge-bg: #5fc7d614;
+  --white-08: #ffffff08;
+  --message-avatar-bg: #354456;
+  --message-avatar-text: #c8dff5;
+  --whisper-avatar-bg: #563760;
+  --whisper-avatar-text: #f0c5fb;
+  --message-time-text: #9da9b9;
+  --shared-card-border: #53677c66;
+  --shared-card-bg: #10172188;
+  --transfer-offer-border: #5da89b88;
+  --transfer-offer-stripe: #5da89b;
+  --transfer-banner-text: #8bc7ba;
+  --transfer-tag-text: #d9f3ec;
+  --transfer-takes-bg: #5da89b1a;
+  --shared-qty-n-border: #5da89b99;
+  --shared-qty-n-bg: #5da89b26;
+  --shared-qty-n-text: #d9f3ec;
+  --shared-qty-label-text: #cfe7e1;
+  --inventory-action-border: #4fc3f799;
+  --inventory-action-hover-bg: #4fc3f733;
+  --white: #fff;
+  --primary-hover-bg: #2680a8;
+  --related-bg: #7d8fff17;
+  --related-border: #8c9dff70;
+  --related-text: #d3dbff;
+  --related-hover-bg: #7d8fff30;
+  --related-hover-border: #a9b6ff;
+  --related-hover-text: #eef1ff;
+  --inventory-action-disabled-border: #53677c55;
+  --shared-badges-bg: #53677c33;
+  --shared-badges-text: #b7c8db;
+  --white-0c: #ffffff0c;
+  --shared-domain-border: #9c7bc077;
+  --inventory-drop-target-bg: #4fc3f70a;
+  --roll-title-text: #d2dbe8;
+  --hope-light: #ffda84;
+  --roll-die-secret-text: #d8c6f5;
+  --roll-die-secret-border: #6b5a8a;
+  --roll-modifier-text: #b7d1bb;
+  --roll-equals-text: #8793a3;
+  --roll-total-text: #ffe2a0;
+  --white-14: #ffffff14;
+  --roll-total-label-text: #bca97f;
+  --roll-action-group-border: #8c9dff1f;
+  --roll-outcome-hope-bg: #a379181a;
+  --roll-outcome-hope-border: #a3791844;
+  --roll-outcome-fear-text: #d9c2ff;
+  --roll-outcome-fear-bg: #8964c61a;
+  --roll-outcome-fear-border: #8964c644;
+  --roll-outcome-crit-bg: #d7a93e24;
+  --roll-outcome-crit-border: #e6b94f88;
+  --roll-outcome-crit-shadow: #e6b94f33;
+  --roll-outcome-success-text: #a6ddb2;
+  --roll-outcome-success-bg: #5da56a1a;
+  --roll-outcome-success-border: #5da56a44;
+  --roll-outcome-failure-text: #f2a4a4;
+  --white-12: #ffffff12;
+  --roll-formula-text: #b8c5d6;
+  --roll-detail-text: #c5cfdd;
+  --roll-detail-source-text: #929fb1;
+  --roll-detail-value-text: #d8e6d9;
+  --whisper-label-border: #9255a0;
+  --whisper-label-bg: #482852;
+  --whisper-label-text: #edbdf5;
+  --dm-chat-state-bg: #10141b;
+  --message-delete-text: #ff7b6b;
+  --roll-secret-note-text: #c9b3f0;
+  --dm-action-label-border: #4fc3f766;
+  --dm-action-label-bg: #4fc3f712;
+  --die-hope-bg: #5a4310;
+  --gold: #f5b942;
+  --magic-bg: #3b2d6b;
+  --fear-pale: #d8c8ff;
+  --die-fear-border: #b388ff;
+  --chip-bg: #2b3440;
+  --outcome-crit-text: #66bb6a;
+
+  /* Compendium, notes and handouts */
+  --note-saved: #4fb58a;
+  --white-0d: #ffffff0d;
+  --cmp-cat-active-text: #0b0e12;
+  --white-06: #ffffff06;
+
+  /* Entry editor */
+  --ee-mark-text: #ffcf70;
+  --ee-problem: #e57373;
+  --ee-warning: #ffb74d;
+  --ee-ok-text: #81c784;
+
+  /* Character sheet and its dialogs */
+  --dh-die-hope-bg: #ffda841a;
+  --dh-die-hope-hover-text: #ffe8ad;
+  --dh-die-hope-hover-bg: #ffda8433;
+  --portrait-from: #3d6b4f;
+  --portrait-to: #1f3a2c;
+  --trait-border: #428b9c;
+  --trait-inset-shadow: rgba(66,139,156,.14);
+  --trait-hover-border: #76c9dc;
+  --trait-hover-inset-shadow: rgba(66,139,156,.24);
+  --trait-hover-glow: rgba(118,201,220,.2);
+  --sheet-body-text: #c3cbd6;
+  --feat-hope-border: #6b5320;
+  --share-icon-hover-bg: #53677c22;
+  --delete-item-hover-border: #ff8a8088;
+  --inventory-grade-1-border: #d7dce5;
+  --inventory-grade-2-border: #75b7e5;
+  --inventory-grade-3-border: #82c89c;
+  --inventory-grade-4-border: #eaa567;
+  --loot-row-hover-bg: #4fc3f70d;
+  --tag-text: #c9d3df;
+  --tag-phys-bg: #4a3a24;
+  --goldbar-from: #3a2c0c;
+  --goldbar-mid: #1f1a10;
+  --goldbar-border: #8a6a1e;
+  --goldbar-inset-shadow: rgba(245,185,66,.12);
+  --goldbar-glow: rgba(245,185,66,.08);
+  --coin-from: #ffe9a6;
+  --coin-to: #a8741a;
+  --coin-glow: rgba(245,185,66,.6);
+  --goldbar-input-bg: #17130a;
+  --advantage: #2e9e5b;
+  --disadvantage: #c0443d;
+  --black-55pct: rgba(0,0,0,.55);
+  --black-65pct: rgba(0,0,0,.65);
+  --dh-win-title-bg: #1b2027;
+  --switch-track-bg: #58606d;
+  --portrait-edit-indicator-bg: #10151de6;
+  --dh-win-mini-bg: #161b21;
+  --gear-pick-hover-bg: #202833;
+  --black-50pct: rgba(0,0,0,.5);
+  --choice-portrait-bg: #3a4250;
+  --choice-portrait-text: #ffffff;
+  --choice-portrait-text-on-light: #14181e;
+  --stepper-hover-bg: #2c3440;
+}
+* { box-sizing: border-box; }
+.item-name { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; vertical-align: middle; }
+.item-name-text { min-width: 0; overflow-wrap: anywhere; }
+.item-artwork { display: block; width: 28px; height: 28px; flex: 0 0 28px; object-fit: contain; }
+.item-artwork-error { color: var(--error); }
+html, body, #app { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+button, select, input[type='text'], input[type='password'] {
+  background: var(--control-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; font: inherit;
+}
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--primary-bg); border-color: var(--primary-border); }
+/* A destructive action (confirmDialog's danger option): red, so it does not read as the safe default. */
+button.danger { background: var(--danger-bg); border-color: var(--danger-border); color: var(--danger-text); }
+button.danger:hover:not(:disabled), button.danger:focus-visible { background: var(--danger-hover-bg); border-color: var(--danger-border); }
+button:disabled { opacity: 0.5; cursor: default; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+.error { color: var(--error); min-height: 1.2em; }
+.error.small { font-size: 12px; }
+.center { height: 100%; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.icon-button { width: 40px; height: 40px; padding: 9px; display: grid; place-items: center; flex-shrink: 0; }
+.icon-button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; }
+/* The close (X) button of windows, the sidebar, Quick Access and the Character Mancer (icons.ts closeButton). */
+button.icon-button.close-button { width: 28px; height: 28px; padding: 5px; border: 0; border-radius: 6px; background: transparent; color: var(--text); }
+button.icon-button.close-button:hover { background: var(--control-bg); }
+button.icon-button.close-button svg { width: 18px; height: 18px; }
+/* Modal dialogs (core/dom.ts openDialog): as wide as their content within these bounds; Cancel and the main action in one row. */
+dialog.modal { width: fit-content; min-width: min(320px, calc(var(--app-vw) - 32px)); max-width: min(560px, calc(var(--app-vw) - 32px)); max-height: calc(var(--app-dvh) - 32px); }
+/* A dialog whose main content is a card picker (`openDialog` `wide`): wider, with two card columns until the dialog itself is
+   narrow. `[open]` lets it outrank the preferred widths of the area stylesheets' dialogs. */
+dialog.modal.wide[open] { width: min(760px, calc(var(--app-vw) - 32px)); max-width: min(760px, calc(var(--app-vw) - 32px)); container-type: inline-size; }
+@container (max-width: 520px) { dialog.modal.wide .choice-cards { grid-template-columns: minmax(0, 1fr); } }
+dialog.modal .acts { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; }
+dialog.modal .error:empty { display: none; }
+/* Popup menus (core/menu.ts openMenu): a list of choices below their anchor button, fixed to the viewport. */
+.popup-menu { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 160px; max-width: min(320px, calc(var(--app-vw) - 16px)); max-height: calc(var(--app-vh) * 0.5); overflow-y: auto; padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px var(--black-45pct); }
+.popup-menu > button { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; text-align: left; background: transparent; border: 0; border-radius: 4px; padding: 5px 8px; font-size: 12.5px; color: var(--text); }
+.popup-menu > button:hover:not([aria-disabled="true"]), .popup-menu > button:focus-visible { background: var(--chip-bg); }
+.popup-menu > button[aria-disabled="true"] { color: var(--muted); cursor: default; }
+.popup-menu-reason { flex-shrink: 0; font-size: 11px; font-style: italic; }
+.popup-menu-marker { flex-shrink: 0; font-size: 11px; color: var(--muted); }
+/* Choice pickers (core/choice.ts choice): segmented buttons, a card grid (two columns, one on a narrow screen) or a native select. */
+.choice { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.choice-field { display: flex; flex-direction: column; gap: 4px; }
+.choice-seg { display: flex; flex-wrap: wrap; gap: 4px; }
+.choice .choice-seg > button { padding: 4px 10px; }
+.choice .choice-seg > button[aria-pressed="true"] { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 700; }
+.choice .choice-seg > button[aria-disabled="true"], .choice .choice-card[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+.choice .choice-seg > button[aria-disabled="true"]:hover, .choice .choice-card[aria-disabled="true"]:hover { border-color: var(--border); }
+.choice-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.choice .choice-card { display: flex; flex-direction: column; gap: 3px; width: 100%; height: 100%; padding: 9px 11px; text-align: left; }
+.choice .choice-card[hidden], .choice .choice-seg > button[hidden] { display: none; }
+.choice .choice-card .choice-meta { font-size: 11px; color: var(--muted); }
+.choice .choice-card .choice-desc { font-size: 12px; color: var(--muted); }
+.choice .choice-card .choice-desc p { margin: 2px 0; }
+.choice .choice-card[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.choice .choice-card[aria-checked="true"] > b { color: var(--accent); }
+.choice-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.choice-tools input[type="search"] { flex: 1 1 160px; min-width: 0; }
+.choice-counter { margin: 0; font-size: 12px; }
+.choice-people { display: flex; flex-direction: column; gap: 6px; }
+.choice .choice-person { flex-direction: row; align-items: center; gap: 10px; padding: 6px 10px; }
+.choice .choice-person > b { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.choice .choice-person .choice-marker { font-size: 12px; }
+.choice-portrait { flex: 0 0 32px; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: var(--choice-portrait-color, var(--choice-portrait-bg)); color: var(--choice-portrait-text); font-weight: 700; }
+.choice-portrait.light { color: var(--choice-portrait-text-on-light); }
+.choice-portrait img { width: 100%; height: 100%; object-fit: cover; }
+.choice-check { flex: 0 0 auto; width: 6px; height: 11px; margin: 0 4px 3px auto; border: solid var(--accent); border-width: 0 2px 2px 0;
+  transform: rotate(45deg); visibility: hidden; }
+.choice .choice-person[aria-checked="true"] .choice-check { visibility: visible; }
+@media (max-width: 520px) { .choice-cards { grid-template-columns: minmax(0, 1fr); } }
+/* Number steppers (core/stepper.ts stepper): a pill with round decrease and increase buttons around the typed value. */
+.stepper { display: inline-flex; align-items: center; gap: 2px; padding: 2px; flex: none; width: max-content; background: var(--control-bg); border: 1px solid var(--border); border-radius: 999px; }
+.stepper .stepper-button[type="button"] { width: 26px; height: 26px; padding: 0; display: grid; place-items: center; flex: none; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
+.stepper .stepper-button[type="button"]:hover:not(:disabled), .stepper .stepper-button[type="button"]:focus-visible { background: var(--stepper-hover-bg); color: var(--text); }
+.stepper .stepper-button[type="button"]:disabled { opacity: .35; }
+.stepper .stepper-button[type="button"] svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.stepper input.stepper-value[type="number"] { width: 5ch; min-width: 34px; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 700; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.stepper input.stepper-value[type="number"]::-webkit-outer-spin-button, .stepper input.stepper-value[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper input.stepper-value[type="number"]:focus-visible { outline-offset: 0; border-radius: 4px; }
+.stepper input.stepper-value[type="number"]:disabled { opacity: .6; }
+/* A labelled stepper inside a dialog: the caption beside the stepper. */
+.stepper-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* In a dialog a stepper and a choice share one row layout: the caption column on the left, the control on the right.
+   A card or portrait picker needs the full width, so its caption stays above it. */
+dialog.modal .stepper-field, dialog.modal .choice-field { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 6px 10px; }
+dialog.modal .stepper-field > .stepper { justify-self: start; }
+/* A quantity stepper with its slider below (quantityField): the slider spans the dialog, its ends show the limits. */
+.quantity-field { display: flex; flex-direction: column; gap: 10px; }
+.quantity-slider { display: flex; flex-direction: column; gap: 2px; }
+.quantity-slider input.quantity-slider-input[type="range"] { width: 100%; margin: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+.quantity-slider-ends { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+dialog.modal .choice-field:has(.choice-cards, .choice-people) { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+button[aria-pressed='true'] { background: var(--pressed-bg); color: var(--pressed-text); border-color: var(--text); }
+button:focus-visible, input:focus-visible, select:focus-visible, canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.row { display: flex; gap: 6px; }
+.row input[type='text'] { flex: 1; min-width: 0; }
+.check { color: var(--muted); }
+
+/* Spinner (core/dom.ts `spinner`, `loadingNote`): a rotating ring for loads; `small` sits inline in text and buttons. */
+.spinner { display: inline-block; flex: none; width: 24px; height: 24px; box-sizing: border-box; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spinner-spin 0.9s linear infinite; }
+.spinner.small { width: 14px; height: 14px; border-width: 2px; vertical-align: -2px; }
+/* A spinner with its text, in place of content that is still loading. `delayed` appears only after a short wait,
+   so a load that ends at once never flashes it. */
+.loading-note { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.loading-note.centered { justify-content: center; padding: 24px 12px; }
+.delayed { opacity: 0; animation: spinner-appear 0s linear 250ms forwards; }
+/* A control waiting for its action (core/dom.ts `whileBusy`): a spinner in place of its icon, beside its text. */
+button.busy { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+button.busy > :not(.spinner) { display: none; }
+@keyframes spinner-spin { to { transform: rotate(360deg); } }
+@keyframes spinner-appear { to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .spinner { animation-duration: 3s; }
+}
+
+/* Chat: the log and composer, message cards (rolls, reports, shared cards), roll breakdown and source preview
+   popovers, dragging items to chat, and the DM chat page. */
+
+.chat-section { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.chat-history { position: relative; display: flex; flex: 1; min-height: 0; }
+.chat-latest { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); white-space: nowrap; box-shadow: 0 2px 8px var(--black-99); }
+.composer { padding: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+.recipient { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.recipient select { flex: 1; min-width: 0; }
+.recipient-row { display: flex; align-items: center; gap: 6px; }
+.recipient-row .recipient { flex: 1; min-width: 0; }
+.log { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; scrollbar-gutter: stable; background: var(--log-bg); overflow-anchor: none; }
+.entry { margin-bottom: 12px; overflow: hidden; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; border: 1px solid var(--chat-entry-border); border-radius: 12px; background: var(--chat-entry-bg); box-shadow: 0 1px 3px var(--chat-entry-shadow); }
+/* Hidden by the player's chat filter; the card keeps its buttons for when the filter shows it again. */
+.log-content > .chat-filtered { display: none; }
+.entry.roll.roll-success { border-color: var(--chat-success-border); background: var(--chat-success-bg); }
+.entry.roll.roll-failure { border-color: var(--chat-failure-border); background: var(--chat-failure-bg); }
+/* A GM's adversary damage roll: the "Damage taken" report's red stripe, and its damage type tag beside the title. */
+.entry.roll.adversary-damage { border-left: 4px solid var(--chat-damage-stripe); }
+.roll-title.with-tag { display: flex; align-items: center; gap: 8px; }
+.entry.roll.critical-roll { border-color: var(--chat-critical-border); background: var(--chat-critical-bg); box-shadow: 0 0 0 1px var(--chat-critical-ring), 0 1px 3px var(--chat-entry-shadow); }
+/* Whispers and emotes have no border. */
+.entry.whisper { color: var(--chat-whisper-text); border-color: transparent; }
+.entry.emote { border-color: transparent; }
+.entry.emote .message-text { color: var(--emote-text); font-style: italic; }
+.entry.rest-report { border-color: var(--chat-rest-border); border-left: 4px solid var(--chat-rest-stripe); background: var(--chat-rest-bg); }
+.rest-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; color: var(--rest-banner-text); }
+.rest-banner .rest-tag { margin-left: auto; font-size: 10px; letter-spacing: .04em; padding: 1px 7px; border: 1px solid var(--chat-rest-border); border-radius: 999px; color: var(--rest-tag-text); }
+.rest-subtitle { padding: 2px 12px 6px; color: var(--muted); font-style: italic; }
+.rest-moves { margin: 0; padding: 0 12px 12px 30px; display: flex; flex-direction: column; gap: 3px; }
+.entry.damage-report { border-color: var(--chat-damage-border); border-left: 4px solid var(--chat-damage-stripe); background: var(--chat-damage-bg); }
+.damage-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; color: var(--damage-banner-text); }
+.damage-tag { margin-left: auto; flex-shrink: 0; white-space: nowrap; font-size: 10px; letter-spacing: .04em; padding: 1px 7px; border: 1px solid var(--chat-damage-border); border-radius: 999px; color: var(--damage-tag-text); }
+.damage-tag.magic { border-color: var(--damage-tag-magic-border); color: var(--damage-tag-magic-text); }
+.damage-hero { display: flex; align-items: center; gap: 12px; padding: 8px 12px 10px; }
+.damage-hp { display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; min-width: 62px; padding: 6px 8px; border: 1px solid var(--damage-hp-border); border-radius: 10px; background: var(--damage-hp-bg); }
+.damage-hp strong { font-size: 24px; line-height: 1.05; color: var(--damage-hp-text); font-variant-numeric: tabular-nums; }
+.damage-hp span { font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: var(--damage-hp-label-text); }
+.damage-hp.none { border-color: var(--chat-rest-border); }
+.damage-hp.none strong { color: var(--damage-hp-none-text); }
+.damage-hp.none span { color: var(--damage-hp-none-label-text); }
+.damage-facts { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.damage-name { font-weight: 600; color: var(--report-title-text); }
+.damage-amount { color: var(--muted); font-variant-numeric: tabular-nums; }
+.damage-amount strong { color: var(--report-title-text); }
+.damage-arrow { color: var(--chat-damage-stripe); }
+.damage-severity { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; padding: 1px 8px; border-radius: 999px; background: var(--damage-severity-bg); border: 1px solid var(--damage-hp-border); color: var(--damage-severity-text); }
+.damage-severity.negated { background: var(--damage-severity-negated-bg); border-color: var(--chat-rest-border); color: var(--damage-severity-negated-text); }
+.damage-lines { margin: 0; padding: 8px 12px 12px 30px; display: flex; flex-direction: column; gap: 3px; border-top: 1px solid var(--white-0a); color: var(--report-lines-text); }
+.entry.action-report { border-color: var(--chat-action-border); border-left: 4px solid var(--chat-action-stripe); background: var(--chat-action-bg); }
+.action-banner { padding: 8px 12px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; color: var(--action-banner-text); }
+.entry.help-ally-report { border-color: var(--help-ally-border); border-left: 4px solid var(--help-ally-stripe); background: var(--chat-report-bg); }
+.help-ally-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px 0; color: var(--help-ally-banner-text); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
+.help-ally-banner > span { border: 1px solid var(--help-ally-tag-border); border-radius: 999px; padding: 3px 9px; color: var(--help-ally-tag-text); font-size: 12px; letter-spacing: 0; text-transform: none; }
+.help-ally-pair { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 14px 12px 10px; font-size: 16px; }
+.help-ally-arrow { color: var(--help-ally-arrow-text); font-size: 20px; }
+.help-ally-details { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0 12px 12px; color: var(--help-ally-details-text); font-size: 11px; }
+.help-ally-details > span { border: 1px solid var(--help-ally-details-border); border-radius: 999px; padding: 2px 8px; }
+.help-ally-bonus { margin: 0 12px 12px; padding: 7px 10px; border-radius: 7px; background: var(--help-ally-bonus-bg); color: var(--help-ally-bonus-text); text-align: center; font-size: 12px; }
+.entry.party-report { border-color: var(--party-report-border); border-left: 4px solid var(--party-report-stripe); background: var(--chat-report-bg); }
+.party-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px 0; color: var(--party-banner-text); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
+.party-banner > span { border: 1px solid var(--party-tag-border); border-radius: 999px; padding: 3px 9px; color: var(--party-tag-text); font-size: 12px; letter-spacing: 0; text-transform: none; }
+.party-pair { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; padding: 12px 12px 6px; font-size: 15px; }
+.party-chest { display: inline-flex; align-items: center; gap: 6px; }
+.party-chest svg { width: 16px; height: 16px; fill: none; stroke: var(--party-arrow-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.party-arrow { color: var(--party-arrow-text); font-size: 20px; }
+.party-item { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin: 4px 12px 12px; padding: 7px 10px; border-radius: 7px; background: var(--party-item-bg); text-align: center; font-size: 13px; }
+.action-title { padding: 2px 12px 0; font-weight: 600; color: var(--report-title-text); }
+.entry.reaction-report { border-color: var(--chat-reaction-border); border-left: 4px solid var(--chat-reaction-stripe); }
+.reaction-banner { padding: 8px 12px 10px; font-weight: 600; font-size: 12px; color: #e6c46a; }
+.entry.group-action-report { border-color: var(--group-action-border); border-left: 4px solid var(--group-action-stripe); }
+.reaction-banner.group-action-banner { color: var(--group-action-text); }
+.action-lines { margin: 0; padding: 6px 12px 12px 30px; display: flex; flex-direction: column; gap: 3px; color: var(--report-lines-text); }
+.entry.system-report { border-color: var(--fear-border); border-left: 4px solid var(--fear-text); background: var(--chat-system-bg); }
+.system-banner { padding: 8px 12px 0; text-transform: uppercase; letter-spacing: .06em; font-size: 12px; color: var(--fear-light); }
+.message-header { display: flex; align-items: center; gap: 8px; padding: 11px 12px; border-bottom: 1px solid var(--white-08); }
+.message-avatar { display: grid; place-items: center; flex-shrink: 0; width: 25px; height: 25px; border-radius: 8px; background: var(--message-avatar-bg); color: var(--message-avatar-text); font-size: 12px; font-weight: 700; }
+.message-avatar img { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.whisper .message-avatar { background: var(--whisper-avatar-bg); color: var(--whisper-avatar-text); }
+.message-sender { flex: 1; min-width: 0; font-size: 12px; }
+.message-header time { flex-shrink: 0; color: var(--message-time-text); font-size: 10px; font-variant-numeric: tabular-nums; }
+.message-text { padding: 12px; white-space: pre-wrap; }
+.shared-card { margin: 10px; padding: 12px; border: 1px solid var(--shared-card-border); border-radius: 8px; background: var(--shared-card-bg); color: var(--text); }
+.shared-card h3 { margin: 4px 0 8px; font-size: 15px; line-height: 1.3; }
+/* A transfer offer is a message of its own (like .party-report): banner, entry, stock with its buttons, who took how many. */
+.entry.transfer-report { border-color: var(--transfer-offer-border); border-left: 4px solid var(--transfer-offer-stripe); background: var(--chat-report-bg); }
+.transfer-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px 0; color: var(--transfer-banner-text); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
+.transfer-item { padding: 8px 14px 0; color: var(--text); }
+.transfer-item h3 { margin: 2px 0 8px; font-size: 15px; line-height: 1.3; }
+.transfer-stock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 14px 12px; padding-top: 10px; border-top: 1px solid var(--white-0a); }
+.transfer-stock .shared-qty { margin-top: 0; }
+.transfer-stock .shared-stock { flex-wrap: wrap; margin: 0 0 0 auto; padding: 0; border-top: 0; }
+.transfer-takes { margin: 0 12px 12px; padding: 7px 10px; border-radius: 7px; background: var(--transfer-takes-bg); font-size: 12px; }
+.transfer-takes-title { margin-bottom: 3px; color: var(--transfer-banner-text); text-transform: uppercase; letter-spacing: .07em; font-size: 10px; }
+.transfer-take { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 2px 0; }
+.transfer-take-name { min-width: 0; overflow-wrap: anywhere; }
+.transfer-take-name.party-chest { font-weight: 400; }
+.transfer-take b { flex-shrink: 0; color: var(--transfer-tag-text); font-variant-numeric: tabular-nums; }
+.shared-qty { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-width: 0; }
+.shared-qty-n { min-width: 40px; max-width: 100%; overflow-wrap: anywhere; padding: 2px 9px; border: 1px solid var(--shared-qty-n-border); border-radius: 7px; background: var(--shared-qty-n-bg); color: var(--shared-qty-n-text); font-size: 22px; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+.shared-qty-text { display: flex; flex-direction: column; line-height: 1.25; }
+.shared-qty-label { color: var(--shared-qty-label-text); font-size: 12px; font-weight: 600; }
+.shared-qty-offered { color: var(--muted); font-size: 10.5px; }
+.shared-qty.empty .shared-qty-n { border-color: var(--shared-card-border); background: transparent; color: var(--muted); }
+button.inventory-action, .entry button:not(.share-icon) { background: var(--accent-soft); border: 1px solid var(--inventory-action-border); color: var(--text); border-radius: 5px; padding: 3px 9px; font-size: 11.5px; line-height: 18px; min-height: 26px; }
+button.inventory-action:hover:not(:disabled), button.inventory-action:focus-visible,
+.entry button:not(.share-icon):hover:not(:disabled), .entry button:not(.share-icon):focus-visible { background: var(--inventory-action-hover-bg); border-color: var(--accent); color: var(--text); }
+.entry button.primary:not(.share-icon) { background: var(--primary-bg); border-color: var(--primary-border); color: var(--white); font-weight: 600; }
+.entry button.primary:not(.share-icon):hover:not(:disabled), .entry button.primary:not(.share-icon):focus-visible { background: var(--primary-hover-bg); border-color: var(--accent); color: var(--white); }
+.entry button.related:not(.share-icon) { background: var(--related-bg); border-color: var(--related-border); color: var(--related-text); }
+.entry button.related:not(.share-icon):hover:not(:disabled), .entry button.related:not(.share-icon):focus-visible { background: var(--related-hover-bg); border-color: var(--related-hover-border); color: var(--related-hover-text); }
+button.inventory-action:disabled, .entry button:not(.share-icon):disabled { background: transparent; border-color: var(--inventory-action-disabled-border); color: var(--muted); opacity: .5; cursor: not-allowed; }
+.shared-source { color: var(--muted); font-size: 10px; letter-spacing: .4px; }
+.shared-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.shared-badges span { padding: 2px 6px; border-radius: 4px; background: var(--shared-badges-bg); color: var(--shared-badges-text); font-size: 10px; }
+.shared-description { font-size: 12px; line-height: 1.65; }
+.shared-description p { margin: 6px 0; }
+.shared-stock { display: flex; align-items: center; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--white-0c); margin-top: 10px; padding-top: 8px; font-size: 11px; }
+.shared-domain { border-color: var(--shared-domain-border); }
+button.share-icon, .dh button.share-icon { display: inline-grid; vertical-align: middle; width: 25px; height: 25px; min-width: 25px; padding: 4px; margin-left: 6px; background: transparent; border: 1px solid transparent; color: var(--muted); opacity: .6; }
+button.share-icon svg { width: 15px; height: 15px; }
+button.share-icon:hover:not(:disabled), button.share-icon:focus-visible { opacity: 1; color: var(--accent); border-color: var(--border); }
+button.share-icon:disabled { opacity: .25; }
+.inventory-draggable { cursor: grab; }
+.inventory-drop-target { outline: 1px dashed var(--accent); outline-offset: -5px; background: var(--inventory-drop-target-bg); }
+.message-recipient { padding: 8px 12px 0; }
+.roll-body { padding: 6px; color: var(--text); }
+/* The roll area: hover shows the source, a click opens the breakdown (both top-layer popovers beside the chat). */
+.roll-summary, .roll-strip { padding: 6px; border: 1px solid transparent; border-radius: 9px; }
+.roll-area { cursor: pointer; transition: background-color .12s, border-color .12s; }
+.roll-area:hover, .roll-area:focus-visible { background: var(--white-0a); border-color: var(--white-12); }
+.roll-area:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.roll-area.breakdown-open { background: var(--accent-soft); border-color: var(--accent-border); }
+.roll-strip { display: flex; flex-direction: column; gap: 6px; margin: 2px 6px 8px; }
+.roll-strip-row { display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.roll-strip-label { flex: 1; min-width: 0; color: var(--roll-detail-text); font-size: 11.5px; }
+.roll-strip-die { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 4px; border-radius: 7px; border: 1px solid var(--die-edge); background: var(--die-fill); color: var(--die-text); font-weight: 700; font-size: 13px; }
+.roll-strip-die.shaped { position: relative; width: 28px; min-width: 28px; height: 28px; padding: 0; border: 0; border-radius: 0; background: none; }
+.roll-strip-die.shaped > span { font-size: 11px; }
+.roll-strip-die.discarded { opacity: .45; text-decoration: line-through; border-style: dashed; }
+.roll-strip-total { min-width: 22px; text-align: right; color: var(--roll-total-text); font-size: 16px; }
+@media (prefers-reduced-motion: reduce) { .roll-area { transition: none; } }
+.roll-title { color: var(--roll-title-text); font-size: 11px; font-weight: 650; letter-spacing: .3px; margin-bottom: 12px; }
+.roll-equation { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.roll-dice { display: flex; align-items: flex-start; gap: 4px; flex-wrap: wrap; min-width: 0; }
+.roll-die { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 45px; min-height: 56px; padding: 4px; border-radius: 10px; border: 1px solid var(--die-edge); background: var(--die-fill); color: var(--die-text); }
+.roll-die-name { font-size: 9px; font-weight: 650; letter-spacing: .5px; }
+.roll-die strong { font-size: 23px; line-height: 1.15; }
+.roll-die.discarded { opacity: .45; text-decoration: line-through; border-style: dashed; }
+.roll-die.secret { color: var(--roll-die-secret-text); border-color: var(--roll-die-secret-border); }
+/* Standard dice (d4-d20, d100) are drawn as their shape (dice-shapes.ts) with the value on it and the die name underneath. */
+.roll-die.shaped { width: 46px; min-height: 0; padding: 0; gap: 2px; border: 0; border-radius: 0; background: none; }
+.roll-die.shaped .roll-die-name { color: var(--die-name-text); }
+.die-face { position: relative; display: block; width: 46px; height: 46px; }
+.die-shape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.die-shape .die-body, .die-shape .die-front { fill: var(--die-fill); }
+.die-shape .die-shade { fill: var(--black); fill-opacity: .16; }
+/* Face lines are exactly 1px and the outline 1.5px (also on the small strip dice), in solid colours. */
+.die-shape .die-line, .die-shape .die-front, .die-shape .die-edge { stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.die-shape .die-line, .die-shape .die-front { stroke: color-mix(in srgb, var(--die-edge) 55%, var(--die-fill)); }
+.die-shape .die-line { fill: none; }
+.die-shape .die-edge { fill: none; stroke: var(--die-edge); stroke-width: 1.5; }
+/* The value is centred by layout (no half-pixel transform, which can render it a pixel off); the padding moves it onto
+   the numbered face of dice whose face is not in the middle. Percent padding is of the width, which equals the height. */
+.die-face strong, .roll-strip-die.shaped > span { position: absolute; inset: 0; box-sizing: border-box; display: grid; place-items: center; line-height: 1; font-variant-numeric: tabular-nums; }
+.die-face strong { font-size: 17px; }
+.die-face.d4 strong, .roll-strip-die.d4 > span { padding-top: 24%; }
+.die-face.d8 strong, .roll-strip-die.d8 > span { padding-bottom: 8%; }
+.die-face.d10 strong, .die-face.d100 strong, .roll-strip-die.d10 > span, .roll-strip-die.d100 > span { padding-bottom: 12%; }
+.die-face.d4 strong, .die-face.d8 strong, .die-face.d10 strong { font-size: 14px; }
+.die-face.d100 strong { font-size: 11px; }
+/* A coin's word sits in the centre of the coin; one too long for it ends in an ellipsis (the total shows it whole). */
+.die-face.d2 .coin-word { display: block; max-width: 34px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; text-align: center; }
+.roll-die.shaped.discarded { text-decoration: none; opacity: .4; border: 0; }
+.roll-die.shaped.discarded .die-edge { stroke-dasharray: 3 2; }
+.roll-die.shaped.discarded strong { text-decoration: line-through; }
+/* Hope and Fear dice: the die that decided the roll is gold (Hope) or purple (Fear); the other one looks like any die. */
+.with-hope .roll-die.hope { --die-fill: var(--die-hope-fill); --die-edge: var(--die-hope-edge); --die-text: var(--die-hope-text); --die-name-text: var(--die-hope-edge); }
+.with-fear .roll-die.fear { --die-fill: var(--die-fear-fill); --die-edge: var(--die-fear-edge); --die-text: var(--die-fear-text); --die-name-text: var(--die-fear-name); }
+.critical-roll .roll-die.hope, .critical-roll .roll-die.fear { --die-fill: var(--die-hope-fill); --die-edge: var(--die-crit-edge); --die-text: var(--die-crit-text); --die-name-text: var(--die-crit-edge); }
+.roll-modifier { font-size: 17px; font-weight: 650; color: var(--roll-modifier-text); }
+.roll-equals { color: var(--roll-equals-text); }
+.roll-total { margin-left: auto; min-width: 51px; text-align: center; color: var(--roll-total-text); border-left: 1px solid var(--white-14); padding-left: 10px; }
+.roll-total > span { display: block; font-size: 8px; font-weight: 700; letter-spacing: 1.6px; color: var(--roll-total-label-text); }
+.roll-total strong { font-size: 32px; line-height: 1.2; letter-spacing: -1px; }
+.roll-outcomes { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 12px; }
+.roll-actions { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin-top: 8px; }
+.entry > .roll-actions { margin: 0; padding: 0 12px 12px; }
+.roll-actions button { width: 100%; text-align: center; white-space: normal; }
+.roll-actions[hidden] { display: none; }
+.roll-actions button.take-damage { display: inline-flex; align-items: center; justify-content: center; gap: 5px; }
+.roll-actions button.take-damage svg { width: 13px; height: 13px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.roll-action-group { display: flex; flex-direction: column; gap: 6px; }
+.roll-action-group + .roll-action-group { margin-top: 3px; padding-top: 9px; border-top: 1px solid var(--roll-action-group-border); }
+.roll-outcome { font-size: 10px; font-weight: 650; padding: 3px 7px; border-radius: 5px; background: var(--white-08); border: 1px solid var(--white-14); }
+.roll-outcome.hope { color: #ffda84; background: var(--roll-outcome-hope-bg); border-color: var(--roll-outcome-hope-border); }
+.roll-outcome.fear { color: var(--roll-outcome-fear-text); background: var(--roll-outcome-fear-bg); border-color: var(--roll-outcome-fear-border); }
+.roll-outcome.crit { color: #ffe3a0; background: var(--roll-outcome-crit-bg); border-color: var(--roll-outcome-crit-border); }
+.roll-outcome.success { color: var(--roll-outcome-success-text); background: var(--roll-outcome-success-bg); border-color: var(--roll-outcome-success-border); }
+.roll-outcome.failure, .roll-body .negative { color: var(--roll-outcome-failure-text); }
+.roll-outcome.tag-team { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+.roll-outcome.group-action { color: var(--group-action-text); background: var(--group-action-badge-bg); border-color: var(--group-action-border); }
+.roll-tag-team-note { margin: 8px 0 0; color: var(--muted); font-size: 11.5px; }
+.tag-team-report { border-color: var(--accent-border); }
+.tag-team-report > :not(header) { margin-left: 12px; margin-right: 12px; }
+.tag-team-report > :last-child { margin-bottom: 12px; }
+.tag-team-banner { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 10px; color: var(--accent); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
+.tag-team-banner > span { color: var(--text); text-transform: none; letter-spacing: 0; font-size: 12px; }
+.tag-team-event-line { margin-top: 8px; font-size: 13px; }
+.tag-team-event-facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; color: var(--text-soft); font-size: 11px; }
+.tag-team-event-facts > span { border: 1px solid var(--border); border-radius: 999px; padding: 2px 8px; }
+.tag-team-event-pick, .tag-team-event-damage { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.tag-team-event-main, .tag-team-event-rows { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.tag-team-event-main .roll-outcomes { margin-top: 0; }
+.tag-team-event-main .muted { font-size: 11px; }
+.tag-team-event-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+.tag-team-event-row > span { flex: 1; min-width: 0; }
+.tag-team-event-row > strong { font-variant-numeric: tabular-nums; }
+.tag-team-event-type { display: block; font-size: 10px; color: var(--text-soft); text-transform: lowercase; }
+.tag-team-event-unused { margin-top: 6px; color: var(--muted); font-size: 11px; }
+.tag-team-event-consequence { margin-top: 8px; padding: 6px 9px; border-radius: 7px; background: var(--white-12); font-size: 12px; }
+.tag-team-type { font-size: 10px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; color: var(--text-soft); }
+/* Source previews and roll breakdowns: manual popovers in the top layer (above every window); placed by chat.ts. */
+.roll-source-preview, .roll-breakdown { display: none; position: fixed; inset: auto; margin: 0; z-index: 10000; box-sizing: border-box; max-height: min(380px, calc(var(--app-vh) - 24px)); overflow: auto; padding: 14px; border: 1px solid var(--accent-border); border-left: 3px solid var(--accent); border-radius: 8px; background: linear-gradient(135deg, var(--accent-soft), transparent 60%), var(--panel); color: var(--text); box-shadow: 0 8px 28px var(--black-88); font-size: 12px; line-height: 1.6; cursor: auto; }
+.roll-source-preview.open, .roll-breakdown.open { display: block; }
+.source-preview-hint { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--white-12); color: var(--muted); font-size: 11px; }
+.roll-breakdown-head { display: flex; align-items: baseline; gap: 10px; }
+.roll-breakdown-title { flex: 1; min-width: 0; font-weight: 650; color: var(--roll-title-text); }
+.roll-breakdown-sum { color: var(--roll-total-text); font-size: 20px; font-variant-numeric: tabular-nums; }
+.entry .roll-breakdown button.roll-breakdown-close { align-self: flex-start; min-height: 0; padding: 0 6px; border: 0; background: transparent; color: var(--muted); font-size: 16px; line-height: 22px; }
+.entry .roll-breakdown button.roll-breakdown-close:hover, .entry .roll-breakdown button.roll-breakdown-close:focus-visible { background: var(--white-0a); color: var(--text); }
+.roll-detail.has-row-source { cursor: help; border-radius: 4px; }
+.roll-detail.has-row-source .roll-detail-source > span { text-decoration: underline dotted var(--accent-border); text-underline-offset: 3px; }
+.roll-detail.has-row-source:hover, .roll-detail.has-row-source:focus-visible { background: var(--white-0a); }
+.roll-formula { margin: 10px 0 6px; padding: 6px 8px; border-radius: 5px; background: var(--black-33); color: var(--roll-formula-text); font: 11px/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+.roll-detail { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--white-08); color: var(--roll-detail-text); font-size: 11px; }
+.roll-detail-source { min-width: 0; }
+.has-source-preview:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.roll-source-preview > strong { display: block; color: var(--accent); margin: 4px 0 8px; }
+.source-preview-detail { color: var(--muted); margin: 0 0 8px; }
+.action-source-anchor { display: block; }
+/* In a roll card the anchor stands where its button stood: it fills the row (an automation trigger's flex row too), so every button is full-width and centred. */
+.roll-actions .action-source-anchor { flex: 1 1 100%; min-width: 0; width: 100%; }
+.action-source-anchor > button:disabled { pointer-events: none; }
+.action-source-anchor:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.roll-detail-source small { display: block; color: var(--roll-detail-source-text); font-size: 10px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.roll-detail > strong { flex-shrink: 0; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--roll-detail-value-text); }
+.roll-detail-total { margin-top: 3px; border-bottom: 0; color: var(--accent); font-weight: 650; }
+.roll-detail-total > strong { color: inherit; }
+.roll-note { display: block; padding-left: 9px; color: var(--text-soft); font-size: 10px; line-height: 1.5; border-left: 2px solid var(--white-12); overflow-wrap: anywhere; }
+.roll-note > span:first-child { font-weight: 600; }
+.roll-note > span + span::before { content: ": "; }
+.whisper-label { display: inline-block; padding: 1px 6px; border: 1px solid var(--whisper-label-border); border-radius: 4px; background: var(--whisper-label-bg); color: var(--whisper-label-text); font-size: 11px; font-weight: 600; }
+/* DM chat page: the DM window's rail flyout (320 px) and pop-out (380 x 640). */
+.dm-chat { height: 100%; display: flex; flex-direction: column; min-width: 0; background: var(--panel); }
+.dm-chat .log { padding: 8px; }
+.dm-chat .composer { padding: 8px; gap: 6px; }
+.dm-chat .composer .row { align-items: center; }
+.dm-chat .composer .row .primary { flex-shrink: 0; }
+.dm-chat .chat-secret-toggle { width: 34px; height: 34px; padding: 6px; }
+.dm-chat .chat-secret-toggle svg { width: 19px; height: 19px; }
+.dm-chat-state { flex-shrink: 0; padding: 8px 12px; color: var(--muted); border-bottom: 1px solid var(--border); background: var(--dm-chat-state-bg); }
+.chat-status { margin: 0; font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.chat-status.error { color: var(--error); }
+/* Delete for everyone, as the native chat's: a faint trash icon that turns red on a light hover tint. Scoped under .dm-chat so it
+   outranks the generic `.entry button` chip style (blue tint and border) that card buttons get. */
+.dm-chat .message-header .message-delete { width: 22px; height: 22px; min-width: 22px; min-height: 0; padding: 4px; border: 0; border-radius: 4px; background: transparent; color: var(--message-time-text); opacity: .4; }
+.dm-chat .message-header .message-delete svg { width: 14px; height: 14px; }
+.dm-chat .message-header .message-delete:hover:not(:disabled), .dm-chat .message-header .message-delete:focus-visible { opacity: 1; background: var(--white-10); color: var(--message-delete-text); }
+.roll-secret-note { margin: 8px 0 0; color: var(--roll-secret-note-text); font-size: 11.5px; font-style: italic; }
+.dm-actions { margin: 0 12px 10px; padding-top: 6px; border-top: 1px solid var(--white-12); font-size: 12px; }
+.dm-actions > summary { cursor: pointer; color: var(--muted); display: flex; flex-direction: column; gap: 2px; list-style: none; }
+.dm-actions > summary::-webkit-details-marker { display: none; }
+.dm-actions-title::before { content: '\25B8  '; }
+.dm-actions[open] .dm-actions-title::before { content: '\25BE  '; }
+.dm-actions-preview { color: var(--message-time-text); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-actions[open] .dm-actions-preview { display: none; }
+.dm-actions-player { margin-top: 6px; }
+.dm-actions-owner { color: var(--text); font-weight: 600; margin-bottom: 2px; }
+.dm-actions-labels { display: flex; flex-wrap: wrap; gap: 4px 5px; }
+.dm-action-label { padding: 1px 7px; border: 1px solid var(--dm-action-label-border); border-radius: 5px; background: var(--dm-action-label-bg); overflow-wrap: anywhere; }
+.dm-action-label.unavailable { opacity: .5; text-decoration: line-through; }
+
+/* chat dice */
+.die { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 6px; font-weight: 700; margin: 0 2px; padding: 0 4px; font-style: normal; }
+.die.hope { background: var(--die-hope-bg); color: var(--gold); border: 1px solid var(--gold); }
+.die.fear { background: var(--magic-bg); color: var(--fear-pale); border: 1px solid var(--die-fear-border); }
+.die.misc { background: var(--chip-bg); border: 1px solid var(--border); }
+.outcome.hope { color: var(--gold); }
+.outcome.fear { color: var(--fear-pale); }
+.outcome.crit { color: var(--outcome-crit-text); }
+
+/* Dice presets (dice-presets/): a preset roll is a special message like .party-report (the card is .dice-preset-report, its sentence .preset-sentence): its name as the banner headline, then the report
+   sentence or the rows' results; one of numbers alone is an ordinary roll titled with the preset's name. Also the composer's
+   command suggestions. */
+.entry.dice-preset-report { border-color: var(--preset-report-border); border-left: 4px solid var(--preset-report-stripe); background: var(--chat-report-bg); }
+.preset-banner { padding: 10px 14px 0; color: var(--preset-banner-text); text-transform: uppercase; letter-spacing: .07em; font-size: 11px; }
+.preset-body { padding: 0 0 12px; }
+.preset-sentence { margin: 6px 12px 0; color: var(--text); padding: 9px 12px; border-radius: 7px; background: var(--preset-report-bg); font-size: 14px; line-height: 1.5; text-align: center; }
+.preset-results { color: var(--text); display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 6px 12px 0; padding: 9px 12px; border-radius: 7px; background: var(--preset-report-bg); }
+.preset-result { display: grid; justify-items: center; gap: 3px; }
+.preset-result small { color: var(--muted); font-size: 10.5px; }
+.preset-result-faces { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
+.preset-face, .preset-results .item-link { display: inline-block; padding: 5px 9px; border-radius: 7px; border: 1px solid var(--preset-label-border); background: var(--preset-label-bg); color: var(--preset-label-text); font-weight: 600; }
+.preset-face.number { min-width: 34px; text-align: center; background: var(--control-bg); border-color: var(--border); color: var(--text); }
+.item-link { font-weight: 600; color: var(--preset-item-text); }
+.item-link.claimable { font: inherit; font-weight: 600; padding: 0 3px; border: 0; border-bottom: 1px dashed var(--preset-item-text); border-radius: 3px; background: var(--preset-item-bg); color: var(--preset-item-text); cursor: pointer; }
+.item-link.claimable:hover, .item-link.claimable:focus-visible { background: var(--preset-item-hover-bg); }
+.preset-results .item-link.claimable { padding: 5px 9px; border: 1px dashed var(--preset-item-text); border-radius: 7px; }
+.item-link.claimed { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--muted); }
+.composer { position: relative; }
+.command-suggestions { position: absolute; left: 8px; right: 8px; bottom: calc(100% - 6px); z-index: 5; padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px var(--black-44); }
+.command-suggestion { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
+.command-suggestion.selected { background: var(--accent-soft); outline: 1px solid var(--accent-border); }
+.command-name { font-family: Consolas, "Cascadia Mono", monospace; color: var(--accent); }
+.command-note { color: var(--muted); font-size: 12px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.command-usage { grid-column: 1 / 3; color: var(--muted); font-size: 11px; font-family: Consolas, "Cascadia Mono", monospace; }
+
+</style>
+<style>
+body { overflow: auto; padding: 18px; }
+.mock-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 6px; }
+.mock-bar h1 { font-size: 16px; margin: 0 12px 0 0; }
+.mock-bar button { background: var(--control-bg); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 11px; font: inherit; font-size: 13px; cursor: pointer; }
+.mock-bar button.on { background: var(--primary-bg); border-color: var(--primary-border); }
+.mock-note { color: var(--muted); font-size: 12px; max-width: 1100px; margin: 0 0 16px; }
+.mock-grid { display: grid; grid-template-columns: repeat(auto-fill, 340px); gap: 18px; align-items: start; }
+.mock-col > h2 { font-size: 11px; font-weight: 650; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; margin: 0 0 6px; }
+.mock-col .log { padding: 8px; border-radius: 10px; }
+
+.mock-note { color: var(--muted); font-size: 12px; max-width: 1100px; margin: 0 0 16px; }
+.mock-title { font-size: 16px; margin: 0 0 6px; }
+
+/* ===== NEW: the used roll options of a roll card (.roll-used): name + cost pill, hover = source preview ===== */
+.roll-used { display: flex; flex-direction: column; gap: 3px; margin: -2px 12px 10px; padding: 0 6px; }
+.roll-used-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; border-radius: 4px; color: var(--text-soft); font-size: 11.5px; font-weight: 600; line-height: 18px; cursor: help; }
+.roll-used-option:hover .roll-used-name, .roll-used-option:focus-visible .roll-used-name { color: var(--text); text-decoration: underline dotted var(--accent-border); text-underline-offset: 3px; }
+.roll-used-option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.roll-used-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.roll-used-cost { flex: none; font-size: 10px; font-weight: 650; line-height: 14px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--white-14); color: var(--text-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.roll-used-cost.hope { color: #ffda84; border-color: var(--roll-outcome-hope-border); background: var(--roll-outcome-hope-bg); }
+.roll-used-cost.stress { color: var(--fear-text); border-color: color-mix(in srgb, var(--fear-border) 80%, transparent); background: color-mix(in srgb, var(--fear-border) 18%, transparent); }
+.roll-used-cost.item { color: var(--preset-item-text); border-color: color-mix(in srgb, var(--preset-item-text) 40%, transparent); background: var(--preset-item-bg); }
+.roll-used-cost.resource { color: var(--accent); border-color: var(--accent-border); background: var(--accent-soft); }
+.roll-source-preview.mock-open { display: block; width: 280px; }
+</style>
+</head>
+<body>
+<h1 class="mock-title">Roll card · used roll options</h1>
+<p class="mock-note">Between the roll result and the action buttons: each roll option used on the roll (dialog options, consumables, Experiences,
+  after-roll options) one per row: its name, its cost pill at the right edge. No icon, no effect text, no bonus. Hover or focus a name: the usual source card opens
+  (try it). Options without a cost show only the name. No options: no block. Secret rolls never list options.</p>
+<div class="mock-grid" id="grid"></div>
+
+<script>
+const SHAPES = {
+  6: null,
+  8: { outline: '23,1.5 43.5,23.5 23,44.5 2.5,23.5', front: '23,1.5 37.5,31.5 8.5,31.5', sides: ['23,1.5 2.5,23.5 8.5,31.5', '23,1.5 43.5,23.5 37.5,31.5', '2.5,23.5 8.5,31.5 23,44.5', '8.5,31.5 37.5,31.5 23,44.5', '37.5,31.5 43.5,23.5 23,44.5'] },
+  12: { outline: '23,0.5 36.5,4.5 44.5,16.5 44.5,29.5 36.5,41.5 23,45.5 9.5,41.5 1.5,29.5 1.5,16.5 9.5,4.5', front: '23,10.5 34.5,19.5 30.5,32.5 15.5,32.5 11.5,19.5', sides: ['23,10.5 23,0.5 36.5,4.5 44.5,16.5 34.5,19.5', '34.5,19.5 44.5,16.5 44.5,29.5 36.5,41.5 30.5,32.5', '30.5,32.5 36.5,41.5 23,45.5 9.5,41.5 15.5,32.5', '15.5,32.5 9.5,41.5 1.5,29.5 1.5,16.5 11.5,19.5', '11.5,19.5 1.5,16.5 9.5,4.5 23,0.5 23,10.5'] },
+};
+function shape(sides) {
+  if (sides === 6) return '<svg class="die-shape" viewBox="0 0 46 46"><rect class="die-body" x="4.5" y="4.5" width="37" height="37" rx="3.5"/><rect class="die-edge" x="4.5" y="4.5" width="37" height="37" rx="3.5"/></svg>';
+  const s = SHAPES[sides];
+  return `<svg class="die-shape" viewBox="0 0 46 46"><polygon class="die-body" points="${s.outline}"/><polygon class="die-shade" points="${s.outline}"/>${s.sides.map(p => `<polygon class="die-line" points="${p}"/>`).join('')}<polygon class="die-front" points="${s.front}"/><polygon class="die-edge" points="${s.outline}"/></svg>`;
+}
+const die = (sides, value, name, cls = '') => `<span class="roll-die shaped ${cls}"><span class="die-face d${sides}">${shape(sides)}<strong>${value}</strong></span><span class="roll-die-name">${name}</span></span>`;
+
+
+function used(options) {
+  if (!options?.length) return '';
+  return `<div class="roll-used" aria-label="Used roll options">${options.map((o, i) => `
+    <span class="roll-used-option" tabindex="0" data-source="${encodeURIComponent(JSON.stringify(o.source))}"><span class="roll-used-name">${o.name}</span>${o.cost ? `<span class="roll-used-cost ${o.costKind ?? ''}">${o.cost}</span>` : ''}</span>`).join('')}</div>`;
+}
+
+function actions(groups) {
+  if (!groups?.length) return '';
+  return `<div class="roll-actions">${groups.map(g => `<div class="roll-action-group">${g.map(b => `<button type="button" class="${b.primary ? 'primary' : ''}">${b.label}</button>`).join('')}</div>`).join('')}</div>`;
+}
+
+function card(c) {
+  const badges = c.badges.map(([cls, text]) => `<span class="roll-outcome ${cls}">${text}</span>`).join('');
+  return `<article class="entry roll ${c.cls ?? ''}">
+    <header class="message-header"><span class="message-avatar">${c.who[0]}</span><strong class="message-sender">${c.who}</strong><time>${c.time}</time></header>
+    <div class="roll-body"><div class="roll-summary roll-area">
+      <div class="roll-title">${c.title}</div>
+      <div class="roll-equation"><div class="roll-dice">${c.dice.join('')}</div>
+        <span class="roll-modifier${c.mod < 0 ? ' negative' : ''}">${c.mod < 0 ? '−' + -c.mod : '+' + c.mod}</span><span class="roll-equals">=</span>
+        <div class="roll-total"><span>TOTAL</span><strong>${c.total}</strong></div></div>
+      ${badges ? `<div class="roll-outcomes">${badges}</div>` : ''}
+    </div></div>
+    ${used(c.used)}
+    ${actions(c.actions)}
+  </article>`;
+}
+
+const SRC = {
+  heartseeker: { name: 'Heartseeker Arrow', detail: 'Legendary consumable', text: 'When you make an attack with this arrow and succeed, your Proficiency is doubled for the damage roll.' },
+  tusks: { name: 'Tusks', detail: 'Orc ancestry feature', text: 'When you succeed on an attack against a target within Melee range, you can <b>spend a Hope</b> to gore the target with your tusks, dealing an extra <b>1d6</b> damage.' },
+  luckbender: { name: 'Luckbender', detail: 'Faerie ancestry feature', text: 'Once per session, after you or a willing ally within Close range makes an action roll, you can <b>spend 3 Hope</b> to reroll the Duality Dice.' },
+  quick: { name: 'Quick Reactions', detail: 'Elf ancestry feature', text: '<b>Mark a Stress</b> to gain advantage on a reaction roll.' },
+  stellar: { name: 'Astral Raiment', detail: 'Armor feature: Stellar', text: 'Mark a Stress to gain advantage on a Spellcast roll.' },
+  weighted: { name: 'Weighted Shot', detail: 'Consumable ammunition', text: 'When you make an attack with this ammunition and succeed, reroll each damage die that rolls a 1 once.' },
+  marked: { name: 'Marked For Death', detail: 'Assassin class feature', text: 'On a successful weapon attack, you can <b>mark a Stress</b> to make the target <i>Marked for Death</i>. When you deal damage to a target you’ve <i>Marked for Death</i>, add a number of <b>d4s</b> equal to your tier to the damage roll.' },
+  patron: { name: 'Patron’s Pact', detail: 'Warlock class feature', text: 'Before making an action roll that relates to your patron’s sphere of influence, you can <b>spend a Favor</b> to call upon their aid, rolling your Patron Die and adding its result to the total.' },
+  fane: { name: 'Fane of the Wilds', detail: 'Sage domain card', text: 'After a Spellcast roll, spend any number of Fane of the Wilds tokens to add that many to the result.' },
+  exp: name =>({ name, detail: 'Experience', text: `${name} +2` }),
+};
+
+const CARDS = [
+  { label: 'Attack roll · consumable arrow', who: 'Lyra', time: '20:41', cls: 'with-hope', title: 'Longbow - Attack',
+    dice: [die(12, 9, 'HOPE', 'hope'), die(12, 4, 'FEAR', 'fear')], mod: 5, total: 18, badges: [['hope', 'With Hope']],
+    used: [{ name: 'Heartseeker Arrow', cost: '1 used · 2 left', costKind: 'item', source: SRC.heartseeker },
+      { name: 'Sharpshooter', cost: '1 Hope', costKind: 'hope', source: SRC.exp('Sharpshooter') }],
+    actions: [[{ label: 'Gain 1 Hope' }], [{ label: 'Damage', primary: true }]] },
+  { label: 'Damage roll · carried-over + damage option', who: 'Lyra', time: '20:41', title: 'Longbow damage',
+    dice: [die(8, 5, 'D8'), die(8, 3, 'D8'), die(8, 7, 'D8'), die(8, 2, 'D8'), die(6, 4, 'D6')], mod: 3, total: 24, badges: [],
+    used: [{ name: 'Heartseeker Arrow', source: SRC.heartseeker }, { name: 'Tusks', cost: '1 Hope', costKind: 'hope', source: SRC.tusks }],
+    actions: [] },
+  { label: 'Action roll · Experience + after-roll reroll', who: 'Pip', time: '20:44', cls: 'roll-success with-fear', title: 'Finesse roll',
+    dice: [die(12, 5, 'HOPE', 'hope'), die(12, 8, 'FEAR', 'fear')], mod: 3, total: 16, badges: [['fear', 'With Fear'], ['success', 'Success vs 13']],
+    used: [{ name: 'Light-fingered', cost: '1 Hope', costKind: 'hope', source: SRC.exp('Light-fingered') },
+      { name: 'Luckbender', cost: '3 Hope', costKind: 'hope', source: SRC.luckbender }],
+    actions: [] },
+  { label: 'Spellcast roll · armor option', who: 'Mirelle', time: '20:47', cls: 'with-hope', title: 'Instinct - Spellcast',
+    dice: [die(12, 11, 'HOPE', 'hope'), die(12, 3, 'FEAR', 'fear'), die(6, 4, 'D6')], mod: 2, total: 20, badges: [['hope', 'With Hope']],
+    used: [{ name: 'Stellar', cost: '1 Stress', costKind: 'stress', source: SRC.stellar }],
+    actions: [[{ label: 'Gain 1 Hope' }], [{ label: 'Spell damage', primary: true }]] },
+  { label: 'Reaction roll · Stress cost', who: 'Thalen', time: '20:50', cls: 'roll-success', title: 'Agility - Reaction roll',
+    dice: [die(12, 7, 'HOPE', 'hope'), die(12, 9, 'FEAR', 'fear'), die(6, 5, 'D6')], mod: 1, total: 22, badges: [['success', 'Success vs 14']],
+    used: [{ name: 'Quick Reactions', cost: '1 Stress', costKind: 'stress', source: SRC.quick }],
+    actions: [] },
+  { label: 'Action roll · Warlock Favor cost', who: 'Corvin', time: '20:51', cls: 'roll-success with-hope', title: 'Presence roll',
+    dice: [die(12, 8, 'HOPE', 'hope'), die(12, 5, 'FEAR', 'fear'), die(6, 4, 'D6')], mod: 2, total: 19, badges: [['hope', 'With Hope'], ['success', 'Success vs 15']],
+    used: [{ name: 'Patron’s Pact', cost: '1 Favor', costKind: 'resource', source: SRC.patron }],
+    actions: [[{ label: 'Gain 1 Hope' }, { label: 'Gain 1 Favor instead of Hope', primary: true }]] },
+  { label: 'Spellcast roll · domain card tokens', who: 'Mirelle', time: '20:52', cls: 'with-fear', title: 'Instinct - Spellcast',
+    dice: [die(12, 6, 'HOPE', 'hope'), die(12, 7, 'FEAR', 'fear')], mod: 4, total: 17, badges: [['fear', 'With Fear']],
+    used: [{ name: 'Fane of the Wilds', cost: '2 tokens', costKind: 'resource', source: SRC.fane }],
+    actions: [[{ label: 'Spell damage', primary: true }]] },
+  { label: 'Busy attack · many options', who: 'Vex', time: '20:53', cls: 'critical-roll', title: 'Hand Crossbow - Attack',
+    dice: [die(12, 10, 'HOPE', 'hope'), die(12, 10, 'FEAR', 'fear')], mod: 7, total: 27, badges: [['crit', 'Critical Success']],
+    used: [{ name: 'Weighted Shot', cost: '1 used · last one', costKind: 'item', source: SRC.weighted },
+      { name: 'Bounty Hunter', cost: '1 Hope', costKind: 'hope', source: SRC.exp('Bounty Hunter') },
+      { name: 'Patient Hunter', cost: '1 Stress', costKind: 'stress', source: SRC.exp('Patient Hunter') },
+      { name: 'Marked For Death', cost: '1 Stress', costKind: 'stress', source: SRC.marked }],
+    actions: [[{ label: 'Gain 1 Hope / Clear 1 Stress' }], [{ label: 'Damage', primary: true }]] },
+  { label: 'No options used · unchanged', who: 'Lyra', time: '20:55', cls: 'roll-failure with-hope', title: 'Presence roll',
+    dice: [die(12, 6, 'HOPE', 'hope'), die(12, 2, 'FEAR', 'fear')], mod: 1, total: 9, badges: [['hope', 'With Hope'], ['failure', 'Failure vs 12']], used: [],
+    actions: [[{ label: 'Gain 1 Hope' }]] },
+];
+
+document.getElementById('grid').innerHTML = CARDS.map(c => `<div class="mock-col"><h2>${c.label}</h2><div class="log">${card(c)}</div></div>`).join('');
+
+// Hover/focus preview in the shape of the app's source preview (.roll-source-preview), placed beside the option.
+const preview = document.createElement('div');
+preview.className = 'roll-source-preview';
+preview.setAttribute('role', 'tooltip');
+document.body.append(preview);
+function showPreview(option) {
+  const s = JSON.parse(decodeURIComponent(option.dataset.source));
+  preview.innerHTML = `<strong>${s.name}</strong><p class="source-preview-detail">${s.detail}</p><div>${s.text}</div>`;
+  preview.classList.add('mock-open');
+  const r = option.getBoundingClientRect();
+  const left = r.right + 300 < innerWidth ? r.right + 10 : Math.max(8, r.left - 290);
+  preview.style.left = `${left}px`;
+  preview.style.top = `${Math.min(r.top - 10, innerHeight - preview.offsetHeight - 8)}px`;
+}
+const hidePreview = () => preview.classList.remove('mock-open');
+for (const option of document.querySelectorAll('.roll-used-option')) {
+  option.addEventListener('mouseenter', () => showPreview(option));
+  option.addEventListener('focus', () => showPreview(option));
+  option.addEventListener('mouseleave', hidePreview);
+  option.addEventListener('blur', hidePreview);
+}
+addEventListener('scroll', hidePreview);
+</script>
+</body>
+</html>

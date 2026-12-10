@@ -327,4 +327,24 @@ class AutomationBatchClaimsTest {
         action.remove("roll");
         AutomationBatch.apply(action, "hero", sheets, 0, null, Set.of(), (card, spell) -> false, key -> rules);
     }
+
+    @Test
+    void appendsTheUsedOptionsOfAnAfterRollBatchToTheRollInChat() {
+        SourceAutomation.V2 repeatable = rules(rule("r", ",\"repeatable\":true", SPEND));
+        ObjectNode posted = roll("hero");
+        posted.putArray("usedOptions").addObject().put("name", "Heartseeker Arrow");
+        ObjectNode request = request("hero", "f1", "r", posted);
+        request.putArray("usedOptions").add(obj("""
+                {"name":"Trick","costs":[{"kind":"hope","amount":1}],"rollSource":{"name":"Trick","text":"Rules","source":"Class"}}"""));
+        ObjectNode used = apply(request, "hero", posted, repeatable, identity(null, null));
+        assertEquals("[{\"name\":\"Heartseeker Arrow\"},{\"name\":\"Trick\",\"costs\":[{\"kind\":\"hope\",\"amount\":1}],"
+                + "\"rollSource\":{\"name\":\"Trick\",\"text\":\"Rules\",\"source\":\"Class\"}}]", used.path("usedOptions").toString());
+        // An unknown cost kind, or used options without the roll they were used on, reject the batch.
+        ObjectNode unknown = request("hero", "f1", "r", posted);
+        unknown.putArray("usedOptions").add(obj("{\"name\":\"Trick\",\"costs\":[{\"kind\":\"gold\",\"amount\":1}]}"));
+        assertEquals(400, status(() -> apply(unknown, "hero", posted, repeatable, identity(null, null))));
+        ObjectNode unnamed = request("hero", "f1", "r", posted);
+        unnamed.putArray("usedOptions").add(obj("{\"name\":\" \"}"));
+        assertEquals(400, status(() -> apply(unnamed, "hero", posted, repeatable, identity(null, null))));
+    }
 }

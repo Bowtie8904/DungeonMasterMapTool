@@ -11,7 +11,7 @@ import { replayDice, type NestedRuns, type RolledDice } from '../../automation/r
 import { rollFaces } from '../../dice3d/physical-roll';
 import { type Advantage, type CharacterSheet, type Experience, type TraitName, type Weapon, TRAIT_ORDER, dualityExpression } from '../data';
 import { type ExperienceCost, type RollBonus, activeFeatures, criticalBonus, damageContributions, damagePool, damageRollFormula, derivedStats,
-  EXPERIENCE_ROLL_TAG, experienceModifier, experienceRefundResult, experienceRefundSides, maximizableDamageDice, maximizeDamageDie, payExperience, replacedExperience,
+  EXPERIENCE_ROLL_TAG, experienceModifier, experienceResource, experienceRefundResult, experienceRefundSides, maximizableDamageDice, maximizeDamageDie, payExperience, replacedExperience,
   rollBonus, rollCostBlocker, rollOptionSourceIndex, rollTargets, signedDice, thrownRefundRoll, traitContributions, unflooredProficiency, weaponDamageRules } from '../engine';
 import { comboDie } from '../brawler';
 import { rollSourceFor } from '../roll-source';
@@ -19,6 +19,7 @@ import { sourceInstances } from '../automation-state';
 import { addHelperDice } from '../help-ally';
 import { sharedJoin, sharedText } from '../text-catalog';
 import { addRollParts, type ModifierPart, type RollPanel, type RollStage } from './roll-panel';
+import { usedOption } from '../automation/used-options';
 import { experiencePicker } from './experience-picker';
 import { rollOptionTag } from './automation-context';
 import type { SheetRollInput } from '../sheet-roll-event';
@@ -448,6 +449,11 @@ export function openRollDialog(options: RollDialogOptions): void {
         ],
       };
       if (staged) addRollParts(request, staged.modifier.separate);
+      // The card lists the selected options, then the Experiences (each 1 Hope, or 1 Stress with a replacement, unless refunded).
+      const usedOptions = [...staged?.used ?? [], ...uses.map(use => usedOption(use.experience.name,
+        use.refund?.refunded ? [] : [{ kind: experienceResource(use.replacement), amount: 1 }],
+        { name: use.experience.name, text: signed(use.experience.mod), source: sharedText('chat.roll.used.experienceSource') }))];
+      if (usedOptions.length) request.usedOptions = usedOptions;
       if (!weapon && v2Helpers.length) addHelperDice(c, request, v2Helpers, actualAdvantage === 1, staged?.modifier.merged ?? []);
       // Nothing host-bound comes before the dice: the roll is sent first, and the options (and the action
       // this dialog belongs to) commit afterwards. Their roll changes are already folded in from the staged state. The roll's

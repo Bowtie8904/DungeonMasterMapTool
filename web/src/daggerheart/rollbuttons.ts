@@ -144,8 +144,9 @@ export function rerollRequestFor(m: RollMessage, spec: RerollSpec, original?: Ro
   const tags = (m.source ?? '').split(',').filter(tag => tag && !m.helpAlly?.sourceKeys.some(key => tag.startsWith(`option:${key}:`)));
   const advantageDie = spec.advantageDie ?? 6;
   const disadvantageDie = spec.disadvantageDie ?? 6;
+  // The repeat pays nothing again, so its card lists no used options.
   return {
-    ...original, ...base, label, source: (tags.includes('reroll') || !tags.length ? tags : [...tags, 'reroll']).join(','),
+    ...original, ...base, label, usedOptions: undefined, source: (tags.includes('reroll') || !tags.length ? tags : [...tags, 'reroll']).join(','),
     expression: original.expression + (advantage ? `+1d${advantageDie}` : disadvantage ? `-1d${disadvantageDie}` : ''),
     contributions: [...(original.contributions ?? []), ...(advantage ? [{ label: `Advantage - ${spec.source}`.slice(0, 120), expression: `1d${advantageDie}` }]
       : disadvantage ? [{ label: `Disadvantage - ${spec.source}`.slice(0, 120), expression: `-1d${disadvantageDie}` }] : [])],

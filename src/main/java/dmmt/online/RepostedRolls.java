@@ -101,7 +101,7 @@ final class RepostedRolls {
         delta = PostedRollEdits.doubleIntoDoublingEntry(copy, delta);
         int total = Math.addExact(roll.path("total").asInt(), delta);
         copy.put("total", total).put("expression", expression);
-        for (String field : List.of("id", "ts", "featureUses", "rewardClaimed", "outcome", "ref", "featureRoll", "deathrun"))
+        for (String field : List.of("id", "ts", "featureUses", "rewardClaimed", "outcome", "ref", "featureRoll", "deathrun", "usedOptions"))
             copy.remove(field);
         if (label != null) copy.put("label", label);
         if (consequence != null)

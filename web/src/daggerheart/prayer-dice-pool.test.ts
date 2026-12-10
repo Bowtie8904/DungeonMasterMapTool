@@ -187,6 +187,8 @@ describe('a dice pool: spending a die on a roll', () => {
     expect(operations[0]).toMatchObject({ holder: 'self', id: first, key: PRAYER, reason: 'removed' });
     expect(operations[1]).toMatchObject({ value: 3 });
     expect(commit.mock.calls[0][0].runs[0].source.key).toBe(`effect:${first}`);
+    // The card of the roll lists the used die by its source, with no cost (the die is not a spent resource).
+    expect(commit.mock.calls[0][0].usedOptions).toEqual([{ name: expect.any(String), rollSource: expect.objectContaining({ name: expect.any(String) }) }]);
     // The other die of the same face stays.
     expect(held(c)).toEqual([die(2, 3), die(3, 1)]);
   });

@@ -286,7 +286,8 @@ final class AutomationBatch {
                         Set<String> disabledActors, CatalogSpells catalogSpells,
                         Function<String, SourceAutomation.V2> rulesOfSource, Claim claim) {
         // The label (the rule's, shown as the report title when the client sends no reports) is required, never defaulted.
-        closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label", "roll", "reports", "requestId", "runs", "claim"),
+        closed(request, Set.of("version", "actorId", "source", "rule", "sources", "operations", "label", "roll", "reports", "requestId", "runs", "claim",
+                        "usedOptions"),
                 Set.of("version", "actorId", "source", "rule", "sources", "operations", "label"));
         if (request.has("claim") != (claim != null))
             reject(400, request.has("claim") ? "This host cannot resolve that claim." : "A claim needs its claimed benefit.", actorId);
@@ -333,6 +334,8 @@ final class AutomationBatch {
                 reject(400, "An after-roll rule must name the roll in chat it reacts to.", actorId);
             claimRoll(posted, runRules, run.source(), run.rule(), actorId);
         }
+        // After-roll options used on the roll in chat join its card's list of used options.
+        if (request.has("usedOptions")) appendUsedOptions(request, posted, actorId);
 
         BatchOpContext c = new BatchOpContext(request, actorId, sheets, fear, posted, disabledActors, rulesOfSource, claim,
                 sourceKey, sourceName, sourceMetadata, operations);
@@ -351,6 +354,21 @@ final class AutomationBatch {
                 postedReports.stream().map(List::copyOf).toList(), c.inviterGains, List.copyOf(c.reposted), List.copyOf(c.countdowns),
                 List.copyOf(c.hostRolls), List.copyOf(c.borrowings), List.copyOf(c.helps), List.copyOf(c.ancestries),
                 List.copyOf(c.restRerolls), List.copyOf(c.lineCorrections));
+    }
+
+    /** Appends a batch's checked {@code usedOptions} to its roll in chat ({@link UsedRollOptions}). */
+    private static void appendUsedOptions(JsonNode request, PostedRoll posted, String actorId) {
+        if (posted == null || !request.has("roll")) reject(400, "Used roll options need the roll in chat they were used on.", actorId);
+        ArrayNode added = null;
+        try {
+            added = UsedRollOptions.parse(request);
+        } catch (IllegalArgumentException e) {
+            reject(400, e.getMessage(), actorId);
+        }
+        if (added == null) return;
+        ArrayNode list = posted.roll().withArray("usedOptions");
+        if (list.size() + added.size() > UsedRollOptions.MAX_OPTIONS) reject(400, "That roll lists too many used options.", actorId);
+        list.addAll(added);
     }
 
     /**

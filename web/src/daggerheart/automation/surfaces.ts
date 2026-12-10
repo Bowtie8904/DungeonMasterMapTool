@@ -10,7 +10,7 @@ import { TRAIT_ORDER, type AdvantageDie } from '../data';
 import { noUsesLeftText, signedDice, type ExtraDamagePool } from '../engine';
 import { applyReportLines, notEnoughTrackText, periodText, trackCountText } from '../texts';
 import { sharedJoin, sharedPlural, sharedText } from '../text-catalog';
-import type { RollSource } from '../../protocol';
+import type { RollSource, UsedRollOption } from '../../protocol';
 import type { JsonValue, RollContextData, RollData } from '../../automation/evaluate';
 import { CANCELLED, collectPassive, counterOverride, dieByDie, evaluateExpression, isPassiveRollModifier, isSourcePoolKey, poolDeclarations, poolDefinitionByKey, resourceCapacity, ruleCondition, rollMatches, runRule, sourcePoolLabel,
   summonUnavailable, type Interactions, type Operation, type RollMeta,
@@ -232,7 +232,7 @@ export function ruleChatButtonText(source: RuntimeSource, rule: Rule, labels: Su
 }
 
 /** A pool's name; a core track's noun for `n`. */
-function poolLabel(ctx: RuntimeContext, pool: PoolId, n = 2): string {
+export function poolLabel(ctx: RuntimeContext, pool: PoolId, n = 2): string {
   if ('track' in pool) return trackNoun(pool.track, n);
   if ('pool' in pool) {
     if (isSourcePoolKey(pool.pool)) return sourcePoolLabel(Object.values(ctx.sources ?? {}), pool.pool);
@@ -244,7 +244,7 @@ function poolLabel(ctx: RuntimeContext, pool: PoolId, n = 2): string {
   return owner ? declarations(owner.automation).resources.find(r => r.id === pool.resource)?.label ?? pool.resource : pool.resource;
 }
 
-function poolOf(json: JsonValue | undefined): PoolId | undefined {
+export function poolOf(json: JsonValue | undefined): PoolId | undefined {
   const target = json && typeof json === 'object' && !Array.isArray(json) ? json.resource : undefined;
   if (!target || typeof target !== 'object' || Array.isArray(target) || typeof target.actor !== 'string') return undefined;
   if (typeof target.track === 'string') return { actor: target.actor, track: target.track as Track };
@@ -253,7 +253,7 @@ function poolOf(json: JsonValue | undefined): PoolId | undefined {
     ? { actor: target.actor, source: target.source, resource: target.resource } : undefined;
 }
 
-const samePool = (a: PoolId, b: PoolId) => a.actor === b.actor && ('track' in a ? 'track' in b && a.track === b.track
+export const samePool = (a: PoolId, b: PoolId) => a.actor === b.actor && ('track' in a ? 'track' in b && a.track === b.track
   : 'pool' in a ? 'pool' in b && a.pool === b.pool
   : 'source' in b && a.source === b.source && a.resource === b.resource);
 
@@ -1151,6 +1151,8 @@ export interface CommitRequest {
    * Undefined leaves the record to the adapter's default.
    */
   reports?: ActionReport[];
+  /** After-roll options this request used on its roll in chat, which the host appends to that roll's `usedOptions`. */
+  usedOptions?: UsedRollOption[];
   /**
    * What an earlier commit of the same interaction already applied (a requested roll's paid prefix and posted roll), so a
    * failure of this one reports that rather than "Nothing was applied".
@@ -1246,7 +1248,9 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   labels: SurfaceLabels, commit: SheetCommit, options: { event?: RuntimeEvent; phase?: 'before' | 'after'; roll?: PostedRollRef;
     confirm?: (text: string) => Promise<boolean>; check?: (result: Completed) => string | undefined;
     /** The request's chat reports (`CommitRequest.reports`), derived from its run. */
-    reports?: (run: CommitRun) => ActionReport[] } = {}): Promise<RunOutcome> {
+    reports?: (run: CommitRun) => ActionReport[];
+    /** The options the run used on its roll in chat (`CommitRequest.usedOptions`), derived from its run. */
+    used?: (run: CommitRun) => UsedRollOption[] } = {}): Promise<RunOutcome> {
   const label = ruleText(rule, 'label');
   const blockerBefore = await ruleBlocker(ctx, source, rule, options.event);
   if (blockerBefore) return { status: 'blocked', message: blockerBefore };
@@ -1270,8 +1274,9 @@ export async function runAndCommit(ctx: RuntimeContext, sources: readonly Runtim
   const blocker = options.check?.(result);
   if (blocker) return { status: 'blocked', message: blocker };
   const runs = commitRuns(ctx, sources, source, rule, result, labels, { event: options.event, phase: options.phase, roll: options.roll });
+  const used = options.used?.(runs[0]) ?? [];
   const request: CommitRequest = { actor: ctx.actor, sources, label, runs,
-    ...options.reports && { reports: options.reports(runs[0]) } };
+    ...options.reports && { reports: options.reports(runs[0]) }, ...used.length && { usedOptions: used } };
   if (!needsCommit(request)) return { status: 'applied', request };
   return await commit(request) ? { status: 'applied', request } : { status: 'notApplied', request };
 }

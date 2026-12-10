@@ -98,6 +98,10 @@ describe('Experience cost replacement and refund', () => {
         impact: sharedText(refunded ? 'roll.note.experienceRefunded' : 'roll.note.experienceSpent', { resource: sharedPlural('track.stress', 1) }) }]);
       // The Experience counts twice.
       expect(ui.rolls[0].contributions!.some(part => part.label.includes('Trail') && part.expression === String(2 * cost.multiplier!))).toBe(true);
+      // The card lists the replacement option, then the Experience with the Stress it cost (nothing once refunded).
+      expect(ui.rolls[0].usedOptions!.at(-1)).toEqual({ name: 'Trail', ...!refunded && { costs: [{ kind: 'stress', amount: 1 }] },
+        rollSource: { name: 'Trail', text: '+2', source: sharedText('chat.roll.used.experienceSource') } });
+      expect(ui.rolls[0].usedOptions).toHaveLength(2);
     }
   });
 });
@@ -121,6 +125,8 @@ describe('options that use up an item', () => {
     expect(ui.rolls).toHaveLength(1);
     expect(ui.commit).toHaveBeenCalledOnce();
     expect(ui.commit.mock.calls[0][0].runs.flatMap(run => run.result.operations).map(op => op.type)).toContain('consumeItem');
+    // The card lists the item with how many are left.
+    expect(ui.rolls[0].usedOptions).toEqual([expect.objectContaining({ costs: [{ kind: 'item', amount: 1, left: 0 }] })]);
   });
 });
 
@@ -154,6 +160,7 @@ describe('inline amounts', () => {
     expect(ui.rolls).toHaveLength(1);
     expect(ui.rolls[0].contributions!.some(part => part.expression === '2')).toBe(true);
     expect(ui.commit.mock.calls[0][0].runs[0].result.operations).toContainEqual(expect.objectContaining({ type: 'spend', amount: 2 }));
+    expect(ui.rolls[0].usedOptions).toEqual([expect.objectContaining({ costs: [{ kind: 'resource', amount: 2, label: 'Test tokens' }] })]);
   });
 });
 
