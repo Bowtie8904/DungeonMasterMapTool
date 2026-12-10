@@ -1,5 +1,8 @@
 package dmmt.ui;
 
+import dmmt.testkit.SystemClipboardLock;
+import org.junit.jupiter.api.extension.ExtendWith;
+
 import dmmt.testkit.Fx;
 import dmmt.api.DmControlApi;
 import dmmt.api.LocalApiServer;
@@ -31,6 +34,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(SystemClipboardLock.class)
 class MapBrowserApiTest {
     @TempDir
     Path dir;

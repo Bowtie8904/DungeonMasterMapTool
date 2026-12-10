@@ -1,5 +1,8 @@
 package dmmt.app;
 
+import dmmt.testkit.SystemClipboardLock;
+import org.junit.jupiter.api.extension.ExtendWith;
+
 import dmmt.api.DmControlApi;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
@@ -36,6 +39,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(SystemClipboardLock.class)
 class MapBuildingToolsTest {
     @TempDir Path directory;
 

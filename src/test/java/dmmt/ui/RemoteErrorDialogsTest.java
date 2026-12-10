@@ -1,5 +1,8 @@
 package dmmt.ui;
 
+import dmmt.testkit.SystemClipboardLock;
+import org.junit.jupiter.api.extension.ExtendWith;
+
 import dmmt.testkit.Fx;
 import dmmt.remote.RemoteFailure;
 import javafx.application.Platform;
@@ -17,6 +20,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(SystemClipboardLock.class)
 class RemoteErrorDialogsTest {
     @BeforeAll
     static void startFx() throws Exception {

@@ -89,7 +89,7 @@ final class DicePresets {
     }
 
     /**
-     * The preset a new campaign's file starts with: {@code /coin}, a d2 printing its two arguments (1 and 2 by default) and
+     * The preset a new campaign's file starts with: {@code /coin}, a d2 printing its two arguments (Heads and Tails by default) and
      * reporting the side that came up. Its texts are {@code dicePresets.coin.*}; the file keeps them as they were written.
      */
     static Preset coin() {

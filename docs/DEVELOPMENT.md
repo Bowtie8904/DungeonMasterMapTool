@@ -72,7 +72,9 @@ Data locations:
 - **Test JVMs:** `mvn test` spreads test classes over 4 JVMs (`test.forks` in `pom.xml`; `-Dtest.forks=1` for one).
   Each JVM runs one test at a time, so tests must not share files, ports or system properties across JVMs: use
   `@TempDir`, port 0 and the settings isolation described above. The longest class (`OnlineSessionServerTest`) bounds
-  the wall time.
+  the wall time. The operating system clipboard is shared by all JVMs: a test class that reads or writes it, directly
+  or through copy and paste, takes `@ExtendWith(SystemClipboardLock.class)`. A test that creates the application
+  must put a `Tuning` value such as `online.port` in its settings file, because the application reloads `Tuning` from it.
 - **javac generic inference:** a generic varargs call with hundreds of generic arguments, such as
   `Map.ofEntries(Map.entry(...), ...)` with hundreds of entries, makes javac's inference superlinear (minutes for one
   file). Keep long lists as data (a JSON resource read at startup) rather than code literals.

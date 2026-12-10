@@ -1,5 +1,8 @@
 package dmmt.api;
 
+import dmmt.testkit.SystemClipboardLock;
+import org.junit.jupiter.api.extension.ExtendWith;
+
 import dmmt.testkit.Fx;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dmmt.app.DungeonMasterMapToolApplication;
@@ -27,6 +30,7 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(SystemClipboardLock.class)
 class DmControlApiTest {
     @TempDir Path dir;
 

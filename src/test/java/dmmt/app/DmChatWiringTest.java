@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.net.ServerSocket;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.Set;
@@ -47,7 +48,8 @@ class DmChatWiringTest {
         try (ServerSocket socket = new ServerSocket(0)) {
             port = socket.getLocalPort();
         }
-        Tuning.apply(key -> "online.port".equals(key) ? Integer.toString(port) : null);
+        // The application reloads Tuning from this file when it starts, so the free port must be in the file.
+        Files.writeString(ini, "online.port = " + port + "\n");
         Stage[] stage = new Stage[1];
         OnlineSessionController[] controller = new OnlineSessionController[1];
         try {

@@ -1,5 +1,8 @@
 package dmmt.app;
 
+import dmmt.testkit.SystemClipboardLock;
+import org.junit.jupiter.api.extension.ExtendWith;
+
 import dmmt.api.FxApiDispatcher;
 import dmmt.api.LocalApiServer;
 import dmmt.model.DmProject;
@@ -18,6 +21,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(SystemClipboardLock.class)
 class LocalApiRoutingTest {
     @TempDir
     Path temp;

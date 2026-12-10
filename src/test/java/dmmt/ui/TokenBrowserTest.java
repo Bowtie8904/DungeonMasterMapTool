@@ -1,5 +1,8 @@
 package dmmt.ui;
 
+import dmmt.testkit.SystemClipboardLock;
+import org.junit.jupiter.api.extension.ExtendWith;
+
 import java.time.Duration;
 import dmmt.fx.Icons;
 import dmmt.testkit.Fx;
@@ -33,6 +36,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(SystemClipboardLock.class)
 class TokenBrowserTest
 {
     @TempDir Path temp;
@@ -141,7 +145,10 @@ class TokenBrowserTest
             var clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
             var previous = new javafx.scene.input.ClipboardContent();
             for (var format : clipboard.getContentTypes())
-                previous.put(format, clipboard.getContent(format));
+            {
+                var data = clipboard.getContent(format);
+                if (data != null) previous.put(format, data);
+            }
             try
             {
                 var service = new TokenLibraryService(temp);
@@ -261,7 +268,10 @@ class TokenBrowserTest
             Fx.run(() -> {
                 var clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
                 for (var format : clipboard.getContentTypes())
-                    previous.put(format, clipboard.getContent(format));
+                {
+                    var data = clipboard.getContent(format);
+                    if (data != null) previous.put(format, data);
+                }
                 var content = new javafx.scene.input.ClipboardContent();
                 content.putString("""
                         {"format":"daggerheart-companion/adversary","version":1,"system":"daggerheart",
@@ -507,7 +517,10 @@ class TokenBrowserTest
             var clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
             var previous = new javafx.scene.input.ClipboardContent();
             for (var format : clipboard.getContentTypes())
-                previous.put(format, clipboard.getContent(format));
+            {
+                var data = clipboard.getContent(format);
+                if (data != null) previous.put(format, data);
+            }
             try
             {
                 var content = new javafx.scene.input.ClipboardContent();
