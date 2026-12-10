@@ -113,6 +113,10 @@ abstract class SessionService {
         return session.itemLinks;
     }
 
+    final PotionService potions() {
+        return session.potions;
+    }
+
     final FeatureSteps steps() {
         return session.steps;
     }

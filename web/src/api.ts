@@ -398,6 +398,18 @@ export async function tagTeamOptions(actorId: string): Promise<TagTeamOptions> {
   return await res.json() as TagTeamOptions;
 }
 
+/** The host's check of a potion to brew: a problem that refuses its name, or the existing potion of that name with the same effects. */
+export async function checkPotion(brew: import('./daggerheart/potion-recipe').PotionBrew): Promise<import('./daggerheart/potion-recipe').PotionCheck> {
+  const res = await hostFetch('/api/potions/check', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(brew),
+  });
+  if (!res.ok) throw await readError(res);
+  return res.json() as Promise<import('./daggerheart/potion-recipe').PotionCheck>;
+}
+
 export async function tagTeamAction(body: TagTeamRequest): Promise<void> {
   const res = await hostFetch('/api/tag-team', {
     method: 'POST',

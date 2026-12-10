@@ -27,6 +27,7 @@ import type { SheetRollInput } from '../sheet-roll-event';
 import { openRollDialog, type DamageDialogHooks, type RollPanelSetup } from './roll-dialog';
 import type { RollRequest, SheetBus, WeaponDamageAction } from './sheet-bus';
 import type { SheetCore } from './options';
+import { DIRECT_DAMAGE_TAG, TAKE_DAMAGE_TAG } from '../damage-tags';
 
 type Submit = (request: RollRequest) => boolean | Promise<boolean>;
 
@@ -94,7 +95,7 @@ export class SheetRolls {
 
   /** Opens the roll dialog of a duality action roll (a trait, an attack, a spellcast). */
   duality(label: string, trait: TraitName | null, targets: string[], weapon?: Weapon, rollSource?: RollSource, difficulty?: number,
-    fixed?: { contributions: readonly RollContribution[]; lockAction: boolean }): void {
+    fixed?: { contributions: readonly RollContribution[]; lockAction: boolean; traitChoice?: true }): void {
     const { c, root } = this.sheet;
     const allTargets = [...targets, 'action', ...(weapon?.profile ? [`weaponProfile:${weapon.profile}`] : [])];
     const source = rollSource ?? (targets.includes('companion') ? rollSourceFor(c, 'companion') : weapon ? rollSourceFor(c, `weapon:${weapon.name}`) : undefined);
@@ -104,7 +105,7 @@ export class SheetRolls {
     openRollDialog({ host: root, character: c, label, trait: trait ? traitContributions(c, trait) : [], bonus,
       onRoll: request => send(request.difficulty !== undefined || difficulty === undefined ? request : { ...request, difficulty }),
       onSent: () => { this.renderAfterRoll(); }, targets: allTargets, actionWeapon: weapon, v2,
-      ...fixed && { fixedContributions: fixed.contributions, lockRequestedReaction: fixed.lockAction } });
+      ...fixed && { fixedContributions: fixed.contributions, lockRequestedReaction: fixed.lockAction, ...fixed.traitChoice && { traitChoice: true } } });
   }
 
   /** Sends a plain damage roll (an item's use). */
@@ -260,7 +261,9 @@ export class SheetRolls {
       // A damage roll of the feature (fixed damage, a resource roll of a chat trigger): its dice as written, tagged like a feature
       // damage roll, with the line shown under the source's name.
       const expression = `${request.count === 0 ? '0' : `${request.count}d${request.sides}`}${request.bonus ? `+${request.bonus}` : ''}`;
-      const tags = ['damage', ...request.damage === 'magic' ? ['magicdamage'] : [], ...actionTag];
+      // A damage roll every player can take carries TAKE_DAMAGE_TAG (and DIRECT_DAMAGE_TAG for direct damage).
+      const tags = ['damage', ...request.damage === 'magic' ? ['magicdamage'] : [], ...actionTag,
+        ...request.takeDamage ? [TAKE_DAMAGE_TAG] : [], ...request.takeDamage && request.direct ? [DIRECT_DAMAGE_TAG] : []];
       const sent = await this.send(tags.join(','), undefined, rollSource, undefined,
         { tags, ...(rollSource && { rollSource }) })({ label: request.label.slice(0, 80), expression, ...consequence,
         contributions: [{ label: `${sourceLabel ?? rollSource?.name ?? request.label} ${expression}`.slice(0, 120), expression }] });

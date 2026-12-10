@@ -59,6 +59,7 @@ export async function requestChatRollStep(ex: Execution, frame: Frame, step: Ext
     ...step.keep !== undefined && { keep: step.keep }, ...base && { base },
     ...step.damage !== undefined && { damage: step.damage }, ...bonus !== undefined && { bonus },
     ...step.spent !== undefined && { spent: step.spent }, ...step.spentOne !== undefined && { spentOne: step.spentOne },
+    ...step.takeDamage && { takeDamage: true }, ...step.direct && { direct: true },
     ...consequence !== undefined && { consequence }, ...step.action !== undefined && { action: step.action },
     origin: { source: frame.source.key, ...frame.rule && { rule: frame.rule } } };
   const answer = await ex.answer(path, ex.provider(frame, 'requestChatRoll', path)(request));

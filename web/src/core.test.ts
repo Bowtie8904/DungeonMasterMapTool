@@ -87,6 +87,18 @@ describe('Store', () => {
     expect(s.state!.countdowns).toBeUndefined();
   });
 
+  it('replicates the potions being brewed', () => {
+    const s = new Store();
+    s.applySnapshot(1, snapshot());
+    const project = { countdownId: 'cd', actorId: 'mira', name: 'Dragonfire Tonic', difficulty: 13, kit: 'Potioncraft Kit',
+      recipe: { counts: { heal: 2, bolster: 1 }, delivery: 'ingest' as const } };
+    expect(s.applyDelta(2, [{ op: 'set', path: 'potionProjects', value: [project] }])).toBe('ok');
+    expect(s.state!.potionProjects).toEqual([project]);
+    expect(s.changed.has('potionProjects')).toBe(true);
+    s.applyDelta(3, [{ op: 'set', path: 'potionProjects', value: [] }]);
+    expect(s.state!.potionProjects).toEqual([]);
+  });
+
   it('applies snapshot then sequential deltas', () => {
     const s = new Store();
     s.applySnapshot(5, snapshot());

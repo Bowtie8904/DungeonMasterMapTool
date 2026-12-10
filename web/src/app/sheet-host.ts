@@ -5,7 +5,7 @@ import { cardPreferences } from '../daggerheart/card-preferences';
 import { needsInventoryRarityCatalogs, refreshInventoryRarities } from '../daggerheart/compendium';
 import type { CharacterSheet } from '../daggerheart/data';
 import { autosave, loadCharacter, saveImportedCharacter, useSheetAction, type SheetSave } from '../daggerheart/persist';
-import { hostSheetOptions, tagTeamSheetOption, type LinkedActors } from '../daggerheart/online-sheet-options';
+import { hostSheetOptions, potionSheetOptions, tagTeamSheetOption, type LinkedActors } from '../daggerheart/online-sheet-options';
 import { SheetBus, type RollUpdate } from '../daggerheart/sheet/sheet-bus';
 import type { SheetConditions, SheetViewOptions } from '../daggerheart/sheet/options';
 import { bringToFront, SheetWindow, trackStacking } from '../daggerheart/window';
@@ -227,6 +227,7 @@ export class SheetHost {
         await useSheetAction(changed, { actorId: a.id, key: '', actionId: 'help', targetActorId, helpAlly });
       },
       restActors: () => (app.store.state?.actors ?? []).filter(actor => !actor.disabled && actor.id !== a.id && !!actor.ownerId),
+      ...potionSheetOptions(a.id, () => app.store.state),
       tagTeam: tagTeamSheetOption(a.id, () => changed, () => app.conn.isOpen, () => app.store.state?.tagTeams),
       onRest: async (rest, rebase) => {
         await changed.flush();

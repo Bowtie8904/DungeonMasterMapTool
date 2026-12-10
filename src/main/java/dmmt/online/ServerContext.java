@@ -48,6 +48,8 @@ final class ServerContext {
     final PartyInventoryService party;
     final DicePresetService presets;
     final ItemLinkService itemLinks;
+    final PotionService potions;
+    final CountdownService countdowns;
     final FeatureSteps steps;
     final RestService rest;
     final FeatureClaims claims;
@@ -86,6 +88,8 @@ final class ServerContext {
         this.party = new PartyInventoryService(this);
         this.presets = new DicePresetService(this);
         this.itemLinks = new ItemLinkService(this);
+        this.potions = new PotionService(this);
+        this.countdowns = new CountdownService(this);
         this.steps = new FeatureSteps(this);
         this.rest = new RestService(this);
         this.claims = new FeatureClaims(this);
@@ -102,7 +106,7 @@ final class ServerContext {
 
     /** Every service, in construction order (each registers its own routes). */
     List<SessionService> services() {
-        return List.of(channels, players, maps, chat, dice, diceThrows, sheets, commits, linked, sheetApi, deaths, cards, party, presets, itemLinks, steps, rest, claims,
+        return List.of(channels, players, maps, chat, dice, diceThrows, sheets, commits, linked, sheetApi, deaths, cards, party, presets, itemLinks, potions, countdowns, steps, rest, claims,
                 scenes, features, tagTeams, groupActions, reactionRolls, batches, catalog, files, socket);
     }
 

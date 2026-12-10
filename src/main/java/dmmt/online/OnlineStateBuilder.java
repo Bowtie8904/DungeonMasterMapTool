@@ -104,6 +104,8 @@ public final class OnlineStateBuilder {
             for (ObjectNode team : campaign.getTagTeams()) tagTeams.add(team.deepCopy());
             state.set("groupActions", GroupActionRules.publicCopies(campaign.getGroupActions()));
             state.set("reactionRolls", GroupActionRules.publicCopies(campaign.getReactionRolls()));
+            ArrayNode potionProjects = state.putArray("potionProjects");
+            for (ObjectNode potion : campaign.getPotionProjects()) potionProjects.add(potion.deepCopy());
         }
         ArrayNode overlays = state.putArray("overlays");
         for (DmProject.OverlayShape shape : project.getOverlays()) {

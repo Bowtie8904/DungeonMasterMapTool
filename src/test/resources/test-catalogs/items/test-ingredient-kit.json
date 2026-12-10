@@ -46,6 +46,36 @@
      "roll": "Test Ingredients",
      "reportTitle": "{source} - Test Ingredients"
     }
+   },
+   {
+    "id": "action-brew",
+    "label": "Test Brew",
+    "trigger": {
+     "type": "action",
+     "timing": "downtime"
+    },
+    "steps": [
+     {
+      "type": "restConfig",
+      "rest": "long",
+      "brew": {
+       "ingredients": {
+        "heal": "Test Heal Ingredient",
+        "soothe": "Test Soothe Ingredient",
+        "empower": "Test Empower Ingredient",
+        "enhance": "Test Enhance Ingredient",
+        "bolster": "Test Bolster Ingredient",
+        "invert": "Test Invert Ingredient"
+       }
+      }
+     }
+    ],
+    "texts": {
+     "button": "Test Brew",
+     "chatButton": "Test Brew",
+     "roll": "Test Brew",
+     "reportTitle": "{source} - Test Brew"
+    }
    }
   ]
  }

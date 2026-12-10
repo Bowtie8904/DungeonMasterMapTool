@@ -817,6 +817,8 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       unavailable: field('Why it is unavailable', 'text', 'Shown when there are too few dice.'),
       damage: choice('Damage', 'Makes it a damage roll.', opts(['physical', 'physical damage'], ['magic', 'magic damage'])),
       bonus: field('Plus', 'number', 'A flat number added (resource or damage rolls).'),
+      takeDamage: field('Anyone can take it', 'toggle', 'A damage roll every player can answer with Take damage, like an adversary\'s.'),
+      direct: field('Direct damage', 'toggle', 'Armor Slots cannot reduce the damage taken from it (needs "Anyone can take it").'),
       spent: advanced(field('Spent unit', 'name', 'Makes it a resource roll: "<count> <unit>".')),
       spentOne: advanced(field('Spent unit (one)', 'name', 'The unit for a count of 1.')),
       consequence: field('Result line', 'text', 'A line shown on the roll; {result} is its total.'),
@@ -1468,6 +1470,21 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
       craft: field('Craft', 'id', 'A downtime move that crafts.', { ref: 'craft', placement: place(['downtime'], 'Only in a downtime move.') }),
       cast: field('Cast', 'id', 'An action of this entry cast as the rest starts.', { ref: 'rule', placement: place(['event:rest.started'], 'Only as a rest starts.') }),
       forage: field('Forage', 'toggle', 'A downtime move that forages.', { placement: place(['downtime'], 'Only in a downtime move.') }),
+      brew: field('Brew a potion', 'group', 'A long rest move that brews a named potion from ingredient items (one item per kind).', {
+        placement: place(['downtime'], 'Only in a downtime move.'),
+        fields: {
+          ingredients: field('Ingredient items', 'group', 'The item that is each kind of ingredient.', {
+            fields: {
+              heal: field('Heal', 'name', 'Clears 2 Hit Points (2d8 direct damage when inverted).'),
+              soothe: field('Soothe', 'name', 'Clears 2 Stress.'),
+              empower: field('Empower', 'name', '+2 to the next damage roll.'),
+              enhance: field('Enhance', 'name', '+1 to the next action or reaction roll.'),
+              bolster: field('Bolster', 'name', 'Doubles all ingredients.'),
+              invert: field('Invert', 'name', 'Makes all effects harmful.'),
+            },
+          }),
+        },
+      }),
     },
     defaults: { extraMoves: 1 },
     summary: 'Rest: {settings}.',
@@ -1822,7 +1839,7 @@ export const SETTING_PHRASES: Readonly<Record<string, Readonly<Record<string, st
   restConfig: {
     extraMoves: '{value*extraMove}', longMovesInShort: 'long rest moves in a short rest', rest: 'on a {value}', move: 'changes {value}',
     bonus: 'a bonus of {value}', reroll: 'a rest die can be rerolled', additional: 'does not take a move', afterRefresh: 'after uses are refreshed',
-    table: 'rolls on a table', craft: 'crafts', cast: 'uses {value}', forage: 'forages',
+    table: 'rolls on a table', craft: 'crafts', cast: 'uses {value}', forage: 'forages', brew: 'brews a potion',
   },
 };
 

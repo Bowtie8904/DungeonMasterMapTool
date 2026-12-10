@@ -242,6 +242,48 @@ clicks a link to claim the item into one of their characters (asked when they ha
 - **Host API:** `POST /api/item-links/claim` (`{id, ts, item, actorId}`: the message, the item's index in its links, the
   receiving character), with the player's cookie. Texts: `itemLinks.*` in `texts.json`.
 
+## Brewing potions
+
+A source whose downtime move declares `restConfig.brew` (the Potioncraft Kit) brews named potions from ingredient items during
+long rests (it is a Work on a Project move; the short rest never offers it). The rules are the kit's: each Heal clears 2 Hit
+Points, each Soothe 2 Stress, each Empower gives +2 to the next damage roll and each Enhance +1 to the next action or reaction
+roll; every Bolster doubles them all again, and any number of Inverts makes them harmful (2d8 direct physical damage per Heal,
+marked Stress, penalties). A potion holds at most the character's Proficiency in ingredients and needs at least one Heal,
+Soothe, Empower or Enhance. Its countdown is half the ingredients, rounded up; contact or gas doubles the half before rounding.
+Its Difficulty is 10 plus the ingredients.
+
+- **Starting:** the move shows **Choose ingredients…** under it, which opens the Brew a potion dialog (`potion-dialog.ts`): the
+  name, a stepper per ingredient (only what the character carries, up to the Proficiency), the delivery (ingested, contact or
+  gas) and a live summary of the countdown, Difficulty and description. The host checks the name as it is typed
+  (`POST /api/potions/check` `{name, recipe}` → `{problem?, match?}`). The rest then goes through the host with the pick's
+  `brew` (`{name, recipe: {counts, delivery}}`): the browser leaves the ingredients on the sheet and the host takes them, checks
+  the kit, the Proficiency and the name again, starts a campaign countdown "<potion> (<character>)" and records the project in
+  `Campaign.potionProjects` (`{countdownId, actorId, name, recipe, difficulty, kit}`, map state `potionProjects`), in the rest's
+  transaction (`PotionService.startBrew`). One potion is in progress per character: while it is, the move reads **Work on
+  <potion> (<left> of <total> left)** and only rolls.
+- **Names:** a name stands for one set of effects (what the potion does, not its recipe: Heal ×2 and Heal + Bolster are the same
+  potion). A name used by any potion that exists (a character's or the party's inventory, or one being brewed) cannot be brewed
+  with other effects, and no compendium entry's name is a potion name. Once no potion of a name exists, the name is free.
+- **Working on it:** after a long rest that brewed or worked on the potion, the action roll dialog opens with "Work on <potion>",
+  the Difficulty and a trait select (the player's choice), tagged `potionProject`. When the roll lands
+  (`DiceService.completeRoll` → `PotionService.afterRoll`) the host advances the countdown like an SRD progress countdown:
+  critical success 3, success with Hope 2, success with Fear 1, failure 0, read against the project's own Difficulty. The roll
+  carries `projectProgress: {name, before, after}`, shown as a chip on its card. A later change to the roll does not move the
+  countdown again.
+- **The countdown:** an ordinary campaign countdown everyone sees. The GM's steps and deletes go through `CountdownService` and
+  `PotionService.changeCountdowns`, saved with the sheets and chat in one transaction (`CampaignStore.saveSheetsResultsAndProjects`,
+  journal keys `$countdowns` and `$potionProjects`). Reaching 0, by a roll or the GM, removes the countdown and hands out the
+  potion; deleting it ends the project and its ingredients are lost.
+- **The potion:** a generated consumable (`generated: "potion"`, `potion`: its effects key) carrying its own description and
+  automation (`PotionRecipe.inventoryRow`), never refreshed from the compendium. It goes into the brewer's inventory, stacking
+  by name, or the party inventory when the brewer already carries 5; a "Potion brewed" action report (`potionBrewed`) says
+  where. Its one action follows the delivery: **Drink** applies it to the drinker, **Apply** asks for one character, **Throw**
+  makes a Finesse action roll without a Difficulty and then asks who is within Close range (characters with a sheet; the GM
+  handles adversaries). Empower and Enhance give one-use effects that the next damage roll, or the next action or reaction roll,
+  uses up (penalties cannot be left out). An inverted Heal posts its direct damage as a damage roll every player can take
+  (`requestChatRoll.takeDamage`/`direct`: the adversary damage card with **Take damage**, where Armor Slots cannot reduce it).
+  Transfers, grabs and the party inventory keep its automation. Texts: `potion.*` in `texts.json`.
+
 ## Character automation and older data
 
 Character sheets, the Compendium and the DM tools run all class, feature, card, item and effect automation from the catalog files in `dmmap-daggerheart` (automation v2: rules with triggers and steps). The format is described in [Daggerheart data](DAGGERHEART_DATA.md#automation-rules); the full reference is the [automation v2 schema](AUTOMATION_V2_SCHEMA.md).

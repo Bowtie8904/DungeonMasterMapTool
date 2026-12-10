@@ -51,7 +51,7 @@ export class SheetDialogs {
   }
 
   /** The incoming-damage dialog, attached to `host` (the sheet, or the page body for a minimised sheet). */
-  damage(host: HTMLElement = this.sheet.root, initial?: { damage: number; type: DamageType }): void {
+  damage(host: HTMLElement = this.sheet.root, initial?: { damage: number; type: DamageType; direct?: true }): void {
     const { c, opts } = this.sheet;
     openDamageDialog(host, c, (summary, severity, incomingDamage) => {
       opts.onLog?.(summary, undefined, undefined, incomingDamage);

@@ -54,6 +54,10 @@ final class RequestSteps {
             throw reject(at + "/bonus", "value", "bonus requires spent or damage");
         if (present(step, "bonus") && step.get("bonus").isNumber() && step.get("bonus").doubleValue() < 0)
             throw reject(at + "/bonus", "bounds", "bonus cannot be negative");
+        // Damage every player can take: a feature's own damage roll, not a paid or host-posted one.
+        for (String field : List.of("takeDamage", "direct"))
+            if (present(step, field) && (!present(step, "damage") || present(step, "spent") || Js.truthy(step.get("host"))))
+                throw reject(at + "/" + field, "value", field + " requires damage and neither spent nor host");
         // A host-posted roll is rolled and posted by the host with an action's commit.
         boolean host = Js.truthy(step.get("host"));
         if (host) {

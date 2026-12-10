@@ -359,10 +359,28 @@ final class SheetCommits extends SessionService {
     }
 
     void commitFeatureSheets(Map<String, ObjectNode> changedSheets, ObjectNode message, boolean newMessage) throws IOException {
+        commitFeatureSheets(changedSheets, message, newMessage, null);
+    }
+
+    /**
+     * {@link #commitFeatureSheets(Map, ObjectNode, boolean)} with the session's countdowns and potion projects saved in the same
+     * transaction ({@code campaign}: a potion a rest starts; null: unchanged). The caller publishes them after the save.
+     */
+    void commitFeatureSheets(Map<String, ObjectNode> changedSheets, ObjectNode message, boolean newMessage,
+                             PotionService.CampaignChange campaign) throws IOException {
         Map<String, ObjectNode> changes = new LinkedHashMap<>(changedSheets);
         List<String> reports = normalizeDeathChanges(changes);
         ObjectNode report = reports.isEmpty() ? null : deathStateMessage("dm", "DM", "Party", reports);
-        persistFeatureSheets(changes, message, newMessage, report);
+        if (campaign == null) persistFeatureSheets(changes, message, newMessage, report);
+        else {
+            List<String> stockChanges = prepareSheets(changes);
+            List<ObjectNode> newMessages = new ArrayList<>();
+            if (newMessage && message != null) newMessages.add(message);
+            if (report != null) newMessages.add(report);
+            store.saveSheetsResultsAndProjects(campaign().getId(), changes, newMessage ? null : message, newMessages,
+                    campaign.countdowns(), campaign.projectsJson());
+            stockChanges.forEach(this::stockChanged);
+        }
         for (var entry : changes.entrySet())
             if (!changedSheets.containsKey(entry.getKey())) sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
         if (report != null) chat().deliver(report, null, false);

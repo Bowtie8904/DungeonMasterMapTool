@@ -248,19 +248,21 @@ export function checkRollModifier(v: Checker, step: Extract<Step, { type: 'rollM
 /**
  * Which `restConfig` fields each rule kind may declare (the rest resolution reads them without running the rule): a passive
  * rule `extraMoves` and `longMovesInShort`; a rule on a rest event `rest`, on `rest.started` also `extraMoves` and `reroll` (the
- * rest reads them before the moves) and on `rest.move` also `move` with an optional `bonus`; a downtime action rule `rest`, `additional`, `afterRefresh` and at most one of `table`, `craft` and `forage`.
+ * rest reads them before the moves) and on `rest.move` also `move` with an optional `bonus`; a downtime action rule `rest`, `additional`, `afterRefresh` and at most one of `table`, `craft`, `forage` and `brew` (a long rest move).
  */
 export function checkRestConfig(v: Checker, step: Extract<Step, { type: 'restConfig' }>, path: string, context: Context, place: StepPlace): void {
   const trigger = context.trigger;
   if (!place.topLevel || !trigger || trigger.type !== 'passive' && !restRule(trigger)) reject(path, 'context', REST_CONFIG_CONTEXT);
   const allowed = trigger!.type === 'passive' ? ['extraMoves', 'longMovesInShort']
     : trigger!.type === 'event' ? ['rest', ...trigger!.event === 'rest.started' ? ['extraMoves', 'reroll', 'cast'] : trigger!.event === 'rest.move' ? ['move', 'bonus'] : []]
-      : ['rest', 'additional', 'afterRefresh', 'table', 'craft', 'forage'];
+      : ['rest', 'additional', 'afterRefresh', 'table', 'craft', 'forage', 'brew'];
   for (const field of Object.keys(step)) if (field !== 'type' && !allowed.includes(field))
     reject(`${path}/${field}`, 'context', `A ${trigger!.type === 'passive' ? 'passive rule' : trigger!.type === 'event' ? `${trigger!.event} rule` : 'downtime action'} cannot declare restConfig ${field}`);
   if (step.bonus !== undefined && step.move === undefined) reject(`${path}/bonus`, 'value', 'A rest move bonus requires the move it applies to');
-  if ([step.table, step.craft, step.forage].filter(value => value !== undefined).length > 1)
-    reject(path, 'value', 'A downtime move has at most one of table, craft and forage');
+  if ([step.table, step.craft, step.forage, step.brew].filter(value => value !== undefined).length > 1)
+    reject(path, 'value', 'A downtime move has at most one of table, craft, forage and brew');
+  // Brewing is a Work on a Project move: only in a long rest.
+  if (step.brew !== undefined && step.rest !== undefined && step.rest !== 'long') reject(`${path}/rest`, 'value', 'A brewing move is a long rest move');
   // The action rule of the same source the rest dialog runs (and commits) before the rest, while the choice is on.
   if (step.cast !== undefined && context.rules) {
     const target = context.rules.find(item => item.id === step.cast);

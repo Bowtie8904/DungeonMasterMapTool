@@ -20,6 +20,8 @@ export interface RestPick {
   ally?: string;
   /** The answers to a downtime move's choices (`choose` steps), by the step's `as`. */
   choices?: Record<string, string[]>;
+  /** The potion a brewing move (`restConfig.brew`) starts; the host takes its ingredients. */
+  brew?: import('./potion-recipe').PotionBrew;
 }
 
 /** The core downtime moves that can be aimed at another character. */

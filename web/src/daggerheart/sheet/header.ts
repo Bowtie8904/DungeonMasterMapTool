@@ -11,6 +11,7 @@ import { MAX_LEVEL, shortSubclass } from '../rules';
 import { openTestingEditor } from '../testing-view';
 import { openRestDialog } from '../rest-view';
 import { reportedRestDice } from '../rest';
+import { POTION_ROLL_TAG } from '../potion-recipe';
 import { canMakeDeathMove, deathActionBlocker } from '../death';
 import { openScarsDialog } from '../death-view';
 import { sheetContext, sheetSources } from '../automation/dispatch';
@@ -172,6 +173,13 @@ function headerActions(ctx: SheetCtx): HTMLElement[] {
             // The other characters' host-linked copies, the actors' portraits, and the action a rest choice casts before the rest (restConfig cast).
             ...opts.partyActors && { actors: opts.partyActors },
             ...opts.actorId && { self: opts.actorId }, ...opts.identities && { identities: opts.identities },
+            // Brewing potions: the potion in progress, the host's name check, and the roll that works on it after the rest.
+            ...opts.potionProject && { potionProject: opts.potionProject },
+            ...opts.potionCountdownValue && { potionCountdownValue: opts.potionCountdownValue },
+            ...opts.checkPotion && { checkPotion: opts.checkPotion },
+            potionRoll: (work: { name: string; difficulty: number }) => ctx.rolls.duality(sharedText('potion.roll.label', { potion: work.name }),
+              'Knowledge', ['trait:Knowledge', POTION_ROLL_TAG], undefined, undefined, work.difficulty,
+              { contributions: [], lockAction: true, traitChoice: true }),
             ...opts.onCommit && { cast: async (sourceKey: string, ruleId: string) => {
               const source = sheetSources(c).sources.find(item => item.key === sourceKey);
               const name = source?.name ?? sharedText('sheet.header.castFallback');

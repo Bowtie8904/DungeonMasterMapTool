@@ -287,6 +287,8 @@ export interface ChatMessage {
   dmActions?: DmPlayerActions[];
   /** A step of a Tag Team Roll the host documents in chat (start, cancel, pick, damage, end). */
   tagTeamEvent?: TagTeamEvent;
+  /** The action report of a brewed potion handed out (the chat shows the "Potion brewed" banner). */
+  potionBrewed?: true;
 }
 
 /** One player's chat action buttons on one message, as reported by `chatActions` (DM chat page only). */
@@ -386,6 +388,8 @@ export interface RollMessage {
   /** Additional result rendered on a feature-check roll card. */
   featureRoll?: { name: string; result: number; consequence: string };
   deathMove?: 'avoid' | 'risk';
+  /** How far a roll working on a potion advanced its countdown (host `PotionService.afterRoll`); `after` 0 brewed it. */
+  projectProgress?: { name: string; before: number; after: number };
   deathResult?: { outcome: 'hope' | 'fear' | 'crit'; hope: number; fear: number; adjustedHope: number; bonus: number; budget: number; claimed: boolean; undying: boolean; converted?: boolean;
     /**
      * The texts of the character's alternative recovery (Won't Stay Dead), from its death-move declaration: the chat
@@ -516,6 +520,8 @@ export interface GameState {
   fear?: number;
   /** Read-only campaign countdowns; omitted by older hosts. */
   countdowns?: Countdown[];
+  /** The potions being brewed, each tracked by a countdown (`PotionService`); omitted by older hosts. */
+  potionProjects?: import('./daggerheart/potion-recipe').PotionProject[];
   mapId: string;
   levelId: string;
   mapName?: string;

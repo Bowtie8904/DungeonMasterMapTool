@@ -18,6 +18,7 @@ import { dieShape, hasDieShape } from './dice-shapes';
 import { cssRect, cssViewport } from './ui-scale';
 import { presetCardBody, presetNumbersOnly } from './dice-presets/card';
 import { itemLinkClaim, linkedLine } from './item-links';
+import { DIRECT_DAMAGE_TAG, TAKE_DAMAGE_TAG } from './daggerheart/damage-tags';
 import { isPresetCard } from './dice-presets/model';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
@@ -436,16 +437,30 @@ function dualityOutcome(m: RollMessage): { outcome: string; success?: boolean } 
  * A roll card's state classes: gold `critical-roll`, else green `roll-success` / red `roll-failure` against a difficulty,
  * plus `with-hope` / `with-fear`, which colours the die that decided the roll.
  */
-/** A damage roll the GM made from an adversary statblock (host `AdversaryDamageRoll`): players can take its damage. */
-export function isAdversaryDamage(m: RollMessage): boolean {
-  return m.fromId === 'dm' && m.secret !== true && m.kind !== 'duality' && !!m.source?.split(',').includes('damage');
+const rollTags = (m: RollMessage): string[] => m.source?.split(',') ?? [];
+
+/** A player's open damage roll every player can take (a thrown potion's damage). */
+function isTakeableDamage(m: RollMessage): boolean {
+  const tags = rollTags(m);
+  return m.fromId !== 'dm' && m.secret !== true && m.kind !== 'duality' && tags.includes('damage') && tags.includes(TAKE_DAMAGE_TAG);
 }
 
 /**
- * The damage a player can take from a GM's adversary damage roll: an open card's total and type, or a secret roll's hidden
- * `takeDamage` values (never shown on its masked card). `secret` marks the latter, whose button must not name the amount.
+ * A damage roll players can take: the GM made it from an adversary statblock (host `AdversaryDamageRoll`), or a player's
+ * damage roll tagged TAKE_DAMAGE_TAG. Both are drawn as adversary damage cards.
  */
-export function adversaryDamageTaken(m: RollMessage): { damage: number; type: 'physical' | 'magic'; secret: boolean } | null {
+export function isAdversaryDamage(m: RollMessage): boolean {
+  return m.fromId === 'dm' && m.secret !== true && m.kind !== 'duality' && rollTags(m).includes('damage') || isTakeableDamage(m);
+}
+
+/**
+ * The damage a player can take from a GM's adversary damage roll or a takeable player damage roll: an open card's total and
+ * type (`direct` when it is direct damage), or a GM secret roll's hidden `takeDamage` values (never shown on its masked card).
+ * `secret` marks the latter, whose button must not name the amount.
+ */
+export function adversaryDamageTaken(m: RollMessage): { damage: number; type: 'physical' | 'magic'; secret: boolean; direct?: true } | null {
+  if (isTakeableDamage(m)) return { damage: m.total, type: rollTags(m).includes('magicdamage') ? 'magic' : 'physical', secret: false,
+    ...rollTags(m).includes(DIRECT_DAMAGE_TAG) && { direct: true } };
   if (isAdversaryDamage(m)) return { damage: m.total, type: m.damageType === 'magic' ? 'magic' : 'physical', secret: false };
   const take = m.fromId === 'dm' && m.secret === true ? m.takeDamage : undefined;
   if (!take || typeof take.damage !== 'number' || !Number.isFinite(take.damage)) return null;
@@ -477,7 +492,8 @@ function rollTitle(m: RollMessage, secret: boolean, duality: boolean): string {
 
 /** A roll card's title; an adversary damage roll's damage type is tagged beside it. */
 function rollTitleRow(m: RollMessage, title: string): HTMLElement {
-  const damageType = isAdversaryDamage(m) && (m.damageType === 'physical' || m.damageType === 'magic') ? m.damageType : undefined;
+  const damageType = isTakeableDamage(m) ? adversaryDamageTaken(m)?.type
+    : isAdversaryDamage(m) && (m.damageType === 'physical' || m.damageType === 'magic') ? m.damageType : undefined;
   return el('div', { class: `roll-title${damageType ? ' with-tag' : ''}` }, title,
     ...damageType ? [el('span', { class: `damage-tag ${damageType}` }, sharedText(`chat.adversaryDamage.type.${damageType}`))] : []);
 }
@@ -554,6 +570,11 @@ function rollContent(roll: RollMessage): HTMLElement {
         sharedText(success ? 'roll.difficulty.success' : 'roll.difficulty.failure', { difficulty: m.difficulty })));
     }
     groupRollMarks(m, badges);
+    // A roll that worked on a potion: how far its countdown moved ("countdown 2 → 0, brewed").
+    const progress = m.projectProgress;
+    if (progress && typeof progress.before === 'number' && typeof progress.after === 'number')
+      badges.append(el('span', { class: 'roll-outcome' }, sharedText(progress.after === 0 ? 'potion.progress.brewed' : 'potion.progress',
+        { potion: progress.name, before: progress.before, after: progress.after })));
     area.append(badges, ...tagTeamRollMarks(m, badges));
     // A converted roll names the conversion by its source's title (`undyingTexts`; stored rolls keep their old wording).
     if (m.deathResult) area.append(el('p', { class: 'muted' }, [
@@ -733,7 +754,8 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     return card;
   }
   if (action) {
-    card.append(el('div', { class: 'action-banner' }, el('strong', {}, e.kind === 'chat' && isDeathMoveReport(e.m, action.title) ? sharedText('chat.banner.deathMove') : sharedText('chat.banner.actionUsed'))),
+    card.append(el('div', { class: 'action-banner' }, el('strong', {}, e.kind === 'chat' && isDeathMoveReport(e.m, action.title) ? sharedText('chat.banner.deathMove')
+      : sharedText(e.kind === 'chat' && e.m.potionBrewed ? 'chat.banner.potionBrewed' : 'chat.banner.actionUsed'))),
       sourcePreview(el('div', { class: 'action-title' }, action.title), m.rollSource),
       el('ul', { class: 'action-lines' }, ...action.lines.map((l, i) => el('li', {}, ...reportLine(l, i + 3)))));
     const rolls = e.kind === 'chat' ? automationRollsView(e.m.automationRolls, m.rollSource, action.title) : null;

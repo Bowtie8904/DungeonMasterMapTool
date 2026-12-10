@@ -19,7 +19,7 @@ const v1Recovery = () => ({ prompt: sharedText('damageDialog.v1Recovery.prompt')
   options: [{ id: 'hope', label: sharedText('damageDialog.v1Recovery.hope') }, { id: 'stress', label: sharedText('damageDialog.v1Recovery.stress') }] });
 
 /** Incoming-damage dialog: enter damage, pick mitigation, preview the HP to mark, then apply. */
-export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (summary: string, severity: number, incomingDamage: boolean) => void, initial?: { damage: number; type: DamageType; excludeCompanionIntercept?: boolean; guard?: () => string | null },
+export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (summary: string, severity: number, incomingDamage: boolean) => void, initial?: { damage: number; type: DamageType; excludeCompanionIntercept?: boolean; guard?: () => string | null; direct?: true },
   commit?: (damage: NonNullable<FeatureRequest['incomingDamage']>, rebase?: (sheet: CharacterSheet) => NonNullable<FeatureRequest['incomingDamage']>) => Promise<void>,
   reportRoll?: (label: string, value: number) => void): void {
   const options = availableMitigations(c).filter(m => !initial?.excludeCompanionIntercept || !m.option.companionIntercept);
@@ -100,7 +100,9 @@ export function openDamageDialog(host: HTMLElement, c: CharacterSheet, onDone: (
     // Base Armor Slot.
     const armorBox = el('input', { type: 'checkbox' }) as HTMLInputElement;
     armorBox.checked = input.armor;
-    const armorWhy = r.armorBlocked ?? (free <= 0 ? sharedText('damageDialog.noFreeArmor') : null);
+    // Direct damage (a thrown potion's) cannot be reduced by marking Armor Slots.
+    const armorWhy = initial?.direct ? sharedText('damageDialog.directDamage')
+      : r.armorBlocked ?? (free <= 0 ? sharedText('damageDialog.noFreeArmor') : null);
     armorBox.disabled = !!armorWhy && !input.armor;
     armorBox.addEventListener('change', () => { input.armor = armorBox.checked; draw(); });
     const armorText = el('span', {}, sharedText(r.anyArmor ? 'damageDialog.markArmorSlots' : 'damageDialog.markArmorSlot'),

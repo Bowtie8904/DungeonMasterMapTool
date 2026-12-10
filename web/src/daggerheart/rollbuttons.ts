@@ -43,7 +43,7 @@ export interface RollButtonHost {
    * Opens the incoming-damage dialog of the player's active character with `damage` of `type` filled in (a GM's adversary
    * damage roll); returns a message to show when it could not be opened.
    */
-  takeDamage?(damage: number, type: DamageType): Promise<string | undefined>;
+  takeDamage?(damage: number, type: DamageType, direct?: boolean): Promise<string | undefined>;
 }
 
 /**
@@ -230,7 +230,7 @@ function hostOption(sheet: RollButtonSheet, actorId: string, m: ChatMessage | Ro
  * with the total and damage type filled in. Armor, mitigation and Apply stay the player's choice. A secret roll's button
  * fills in its hidden values but never names the amount (`rollButtons.takeDamage.secretTitle`).
  */
-function takeDamageButtons(incoming: { damage: number; type: DamageType; secret: boolean }, host: RollButtonHost): HTMLElement | null {
+function takeDamageButtons(incoming: { damage: number; type: DamageType; secret: boolean; direct?: true }, host: RollButtonHost): HTMLElement | null {
   const takeDamage = host.takeDamage;
   if (!takeDamage || !host.playerId) return null;
   const box = el('div', { class: 'roll-actions' });
@@ -238,7 +238,7 @@ function takeDamageButtons(incoming: { damage: number; type: DamageType; secret:
   const button = el('button', { class: 'small primary take-damage', type: 'button', title },
     icon('shield'), sharedText('rollButtons.takeDamage.button'));
   button.addEventListener('click', () => {
-    void takeDamage(incoming.damage, incoming.type)
+    void (incoming.direct ? takeDamage(incoming.damage, incoming.type, true) : takeDamage(incoming.damage, incoming.type))
       .then(problem => { if (problem) host.toast(problem); }, (e: Error) => host.toast(e.message));
   });
   box.append(button);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { automationRollsView, keptRolls, renderLogEntry, rollDetails } from './chat';
+import { adversaryDamageTaken, automationRollsView, keptRolls, renderLogEntry, rollDetails } from './chat';
 import { setItemLinkClaimer } from './item-links';
 import { installFakeDom, type FakeElement } from './test-support/fake-dom';
 import type { ChatMessage, RollMessage } from './protocol';
@@ -668,6 +668,21 @@ it('marks a GM adversary damage roll and tags its damage type, but not a secret 
     expect(secret.querySelector('.damage-tag')).toBeNull();
     const player = renderLogEntry({ kind: 'roll', m: { ...damage, fromId: 'player' } }, 'player') as unknown as FakeElement;
     expect(player.className.split(' ')).not.toContain('adversary-damage');
+  } finally { vi.unstubAllGlobals(); }
+});
+
+it('draws a player damage roll tagged takedamage as an adversary damage card every player can take, as direct damage', () => {
+  installFakeDom();
+  try {
+    const potion: RollMessage = { id: 10, ts: 0, fromId: 'p1', from: 'Mira', label: 'Nightshade Mist · damage',
+      source: 'damage,takedamage,directdamage', expression: '2d8', rolls: [5, 6], total: 11 };
+    const card = renderLogEntry({ kind: 'roll', m: potion }, 'p2') as unknown as FakeElement;
+    expect(card.className.split(' ')).toContain('adversary-damage');
+    expect(card.querySelector('.damage-tag.physical')).not.toBeNull();
+    expect(adversaryDamageTaken(potion)).toEqual({ damage: 11, type: 'physical', secret: false, direct: true });
+    expect(adversaryDamageTaken({ ...potion, source: 'damage,magicdamage,takedamage' })).toEqual({ damage: 11, type: 'magic', secret: false });
+    // A plain player damage roll stays a normal roll card.
+    expect(adversaryDamageTaken({ ...potion, source: 'damage' })).toBeNull();
   } finally { vi.unstubAllGlobals(); }
 });
 

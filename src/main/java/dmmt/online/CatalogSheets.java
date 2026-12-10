@@ -43,7 +43,8 @@ final class CatalogSheets {
                 }
                 case "items", "consumables" -> {
                     for (JsonNode item : sheet.path("inventory"))
-                        if (item instanceof ObjectNode row && !row.path("custom").asBoolean()
+                        // A generated row (a brewed potion) carries its own text and automation, never a catalog copy.
+                        if (item instanceof ObjectNode row && !row.path("custom").asBoolean() && !row.has("generated")
                                 && "consumables".equals(category) == "consumable".equals(row.path("type").asText()))
                             refreshItem(sheet, row, file);
                 }

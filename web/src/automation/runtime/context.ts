@@ -101,6 +101,8 @@ export interface ChatRollRequest { label: string; count: number; sides?: number;
   damage?: 'magic' | 'physical'; bonus?: number; spent?: string;
   /** The singular of `spent`, named when exactly one die was paid for. */
   spentOne?: string;
+  /** A damage roll every player can take (`takeDamage`), as direct damage (`direct`). */
+  takeDamage?: true; direct?: true;
   /** Shown on the posted roll's card; `{result}` becomes its total. */
   consequence?: string;
   /** The source action ID the roll is also tagged with (`featureAction:<source key>:<action>`). */

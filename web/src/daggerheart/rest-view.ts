@@ -13,6 +13,9 @@ import {
 import { runRestRule, restChoices, restRuleId, restQuestions, findRestRule, restTargetQuestion, type RestQuestion } from './rest-rules';
 import type { ActorSnapshot } from '../automation/evaluate';
 import { loadAncestryCatalog, readsAncestryCatalog } from './ancestry-catalog';
+import { potionCountdown, potionDifficulty, potionRecipeText, type PotionBrew, type PotionCheck, type PotionProject } from './potion-recipe';
+import { openBrewDialog } from './potion-dialog';
+import { derivedStat } from './engine';
 import { replayRolls, rollPhysically, type RecordedRoll } from './physical-dice';
 
 /**
@@ -26,6 +29,14 @@ export interface RestDialogAutomation {
   cast?: (sourceKey: string, ruleId: string) => Promise<void>;
   self?: string;
   identities?: CharacterIdentities;
+  /** The character's potion in progress (map state `potionProjects`): its brewing move then works on it. */
+  potionProject?: () => PotionProject | undefined;
+  /** The host's check of a potion's name and effects while it is chosen. */
+  checkPotion?: (brew: PotionBrew) => Promise<PotionCheck>;
+  /** The current value of a countdown (map state `countdowns`), or undefined when it is gone. */
+  potionCountdownValue?: (countdownId: string) => number | undefined;
+  /** Opens the roll that works on the potion, after a long rest that brewed or worked on one. */
+  potionRoll?: (work: { name: string; difficulty: number }) => void;
 }
 
 /** Downtime choices do not change the sheet until confirmation, including any host-backed casting. */
@@ -72,11 +83,52 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
     return sheet;
   };
 
+  /** The brewing config of the automation downtime move `id` (`restConfig.brew`), if it brews a potion. */
+  const brewOf = (sheet: CharacterSheet, id: string) => id.startsWith('act:') ? findRestRule(sheet, id.slice(4))?.config.brew : undefined;
+  /** The potion in progress a brewing move works on. */
+  const project = () => v2?.potionProject?.();
+
   /** The target question of the rest choice `id`, if it asks one. */
   const targetQuestion = (sheet: CharacterSheet, id: string) => {
     const rule = findRestRule(sheet, id);
     return rule && rule.rule.trigger.type === 'event' ? restTargetQuestion(sheet, rule, others()) : undefined;
   };
+
+  /** How many ticks the potion in progress has left (its countdown's value, else its full countdown). */
+  function countdownLeft(working: PotionProject): number {
+    return v2?.potionCountdownValue?.(working.countdownId) ?? potionCountdown(working.recipe);
+  }
+
+  /**
+   * The panel under a brewing move: the potion in progress it works on, or the Choose ingredients button (Change once chosen)
+   * with the chosen potion's name, ingredients, countdown and Difficulty.
+   */
+  function brewPanel(sheet: CharacterSheet, pick: RestPick, moveId: string): HTMLElement | null {
+    const config = brewOf(sheet, moveId);
+    if (!config) return null;
+    const working = project();
+    if (working) {
+      delete pick.brew;
+      return el('div', { class: 'dh-brew-pick' },
+        el('div', { class: 'dh-brew-line' }, el('strong', {}, working.name),
+          el('span', {}, sharedText('potion.kit.left', { left: countdownLeft(working), difficulty: working.difficulty }))),
+        el('small', { class: 'muted' }, `${potionRecipeText(working.recipe)} · ${sharedText(`potion.delivery.${working.recipe.delivery}`)}`));
+    }
+    const choose = el('button', { type: 'button', class: pick.brew ? 'small' : 'small primary' },
+      sharedText(pick.brew ? 'potion.rest.change' : 'potion.rest.choose'));
+    choose.addEventListener('click', () => {
+      void openBrewDialog(host, c, config, Math.max(1, derivedStat(c, 'proficiency')), pick.brew, v2?.checkPotion)
+        .then(brew => { if (brew) pick.brew = brew; draw(); });
+    });
+    if (!pick.brew) return el('div', { class: 'dh-brew-pick' }, el('div', { class: 'dh-brew-line' }, choose,
+      el('small', { class: 'muted' }, sharedText('potion.rest.pickHint'))));
+    const recipe = pick.brew.recipe;
+    return el('div', { class: 'dh-brew-pick' },
+      el('div', { class: 'dh-brew-line' }, el('strong', {}, pick.brew.name),
+        el('span', {}, `${sharedText('potion.dialog.countdown')} ${potionCountdown(recipe)}`),
+        el('span', {}, `${sharedText('potion.dialog.difficulty')} ${potionDifficulty(recipe)}`), choose),
+      el('small', { class: 'muted' }, `${potionRecipeText(recipe)} · ${sharedText(`potion.delivery.${recipe.delivery}`)}`));
+  }
 
   function draw(): void {
     const preview = structuredClone(c);
@@ -88,14 +140,18 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       if (pick.move && !slot.moves.some((m) => m.id === pick.move)) pick.move = '';
       const options = slot.moves.map((m) => {
         const why = moveBlocker(kind, picks, i, m.id);
-        const opt = el('option', { value: m.id }, why ? sharedText('restDialog.blockedMove', { move: m.label, reason: why }) : m.label);
+        // A brewing move works on the potion in progress instead of starting one.
+        const working = brewOf(preview, m.id) ? project() : undefined;
+        const label = working ? sharedText('potion.move.work', { source: m.label.split(': ')[0], potion: working.name,
+          left: countdownLeft(working), total: potionCountdown(working.recipe) }) : m.label;
+        const opt = el('option', { value: m.id }, why ? sharedText('restDialog.blockedMove', { move: label, reason: why }) : label);
         opt.disabled = !!why && m.id !== pick.move;
         return opt;
       });
       const select = el('select', {}, el('option', { value: '' }, sharedText('restDialog.none')), ...options);
       select.value = pick.move;
       select.addEventListener('change', () => {
-        pick.move = select.value; delete pick.ally; delete pick.choices;
+        pick.move = select.value; delete pick.ally; delete pick.choices; delete pick.brew;
         const move = slot.moves.find((m) => m.id === pick.move);
         if (move && !o.ancestries && readsCatalog(move.id)) {
           // A move that reads the ancestry catalog (`ancestries()`, `replaceAncestry`) asks its questions once it is loaded.
@@ -126,13 +182,17 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       if (pick.ally && !allies.some(ally => ally.id === pick.ally)) delete pick.ally;
       const self: RestTarget = { id: '', name: c.name || sharedText('actor.unnamed'), identity: v2?.self ? v2.identities?.(v2.self) : undefined };
       const target = move?.ally ? targetRow(self, allies, pick.ally, ally => { if (ally) pick.ally = ally; else delete pick.ally; draw(); }) : null;
+      const brewing = move ? brewPanel(asked, pick, move.id) : null;
       return el('div', { class: 'dh-rest-slot' }, el('span', { class: 'muted' }, slot.label), select, ...(target ? [target] : []),
-        ...(mutagens.length ? [el('div', { class: 'dh-mutagen-choices' }, ...mutagens)] : []));
+        ...(mutagens.length ? [el('div', { class: 'dh-mutagen-choices' }, ...mutagens)] : []), ...(brewing ? [brewing] : []));
     });
     const longInShort = kind === 'short' && canTakeLongMovesInShortRest(preview);
     const passives = restPassives(preview, kind);
+    // A brewing move starts one potion, and only once it is chosen (while none is in progress).
+    const brews = picks.filter(p => p.move && brewOf(preview, p.move) && !project());
     const invalid = picks.some((p, i) => p.move && (moveBlocker(kind, picks, i, p.move)
       || unanswered(questionSheet(i), p, o.ancestries)))
+      || brews.some(p => !p.brew) || brews.length > 1
       // A switched-on choice whose targets are not chosen within its bounds.
       || restPassives(preview, kind).some(p => {
         const question = passiveOn(preview, kind, o, p.id) ? targetQuestion(preview, p.id) : undefined;
@@ -209,6 +269,8 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       const { request: rest, result } = thrown.value;
       const summary = rest.report;
       const hostRest = c.effects.some(e => e.dmManaged)
+        // A brewing move that starts a potion: the host takes its ingredients and starts its countdown.
+        || chosen.some(p => !!p.brew)
         // A downtime move whose consumable the host crafts or forages (restConfig craft, forage).
         || chosen.some(p => { const move = p.move.startsWith('act:') ? findRestRule(c, p.move.slice(4)) : undefined;
           return !!move && (!!move.config.forage || !!move.config.craft && !p.ally); })
@@ -221,6 +283,10 @@ export function openRestDialog(host: HTMLElement, c: CharacterSheet, kind: RestK
       else Object.assign(c, rest.sheet);
       close();
       if (!commit || !hostRest && !restChangesAncestry(c, rest.sheet)) onDone(summary, result);
+      // A long rest that brewed or worked on a potion rolls to work on it.
+      const brewed = kind === 'long' ? chosen.find(p => p.move && brewOf(c, p.move)) : undefined;
+      const working = brewed && (brewed.brew ? { name: brewed.brew.name, difficulty: potionDifficulty(brewed.brew.recipe) } : project());
+      if (working) v2?.potionRoll?.({ name: working.name, difficulty: working.difficulty });
     } catch (e) {
       showDialog(dialog);
       error.textContent = e instanceof Error ? e.message : sharedText('restDialog.error.failed');

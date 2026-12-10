@@ -91,6 +91,14 @@ public class Campaign {
     @Builder.Default
     private List<ObjectNode> reactionRolls = new ArrayList<>();
 
+    /**
+     * The potions being brewed ({@code PotionService}): each linked to the countdown that tracks it
+     * ({@code {countdownId, actorId, name, recipe, difficulty, kit}}), published as the map state key {@code potionProjects}.
+     * The project ends when its countdown reaches 0 (the potion is handed out) or is deleted.
+     */
+    @Builder.Default
+    private List<ObjectNode> potionProjects = new ArrayList<>();
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Countdown(String id, String name, int initialValue, int value) {
         public Countdown {

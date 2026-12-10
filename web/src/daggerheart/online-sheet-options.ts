@@ -2,13 +2,13 @@
 // batch that also posts the request's chat reports, and the party is offered to target selection.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md, "Host batch transactions" and "Sheet UI surfaces".
 
-import { tagTeamAction, tagTeamOptions, type CommittedSheetState } from '../api';
+import { checkPotion, tagTeamAction, tagTeamOptions, type CommittedSheetState } from '../api';
 import { confirmDialog, noticeDialog } from '../dialogs';
 import { hostCommit } from './automation/batch';
 import type { PartyMember } from '../automation/runtime';
 import { linkedActorSnapshot } from './automation/dispatch';
 import { sheetlessActor } from '../automation/evaluate';
-import type { Actor, LinkedActor, LinkedActorsMessage, TagTeam } from '../protocol';
+import type { Actor, GameState, LinkedActor, LinkedActorsMessage, TagTeam } from '../protocol';
 import type { SheetSave } from './persist';
 import type { SheetTagTeam, SheetViewOptions } from './sheet/options';
 import { inTagTeam } from './tag-team-state';
@@ -29,6 +29,19 @@ export function actorIdentities(actors: () => readonly Actor[], players?: Picker
     const color = actor.ownerId ? players?.color(actor.ownerId) ?? actor.ownerColor : undefined;
     return { ...actor.artwork && { image: actor.artwork }, ...color && { color },
       ...!!actor.ownerId && actor.ownerId === players?.playerId() && { mine: true } };
+  };
+}
+
+/**
+ * Brewing potions for character `actorId` (Online Play): its potion in progress and that countdown's value from the map state,
+ * and the host's name check of a potion to brew.
+ */
+export function potionSheetOptions(actorId: string, state: () => GameState | null | undefined):
+  Pick<SheetViewOptions, 'potionProject' | 'potionCountdownValue' | 'checkPotion'> {
+  return {
+    potionProject: () => state()?.potionProjects?.find(project => project.actorId === actorId),
+    potionCountdownValue: countdownId => state()?.countdowns?.find(countdown => countdown.id === countdownId)?.value,
+    checkPotion,
   };
 }
 

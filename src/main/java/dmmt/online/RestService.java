@@ -118,6 +118,11 @@ final class RestService extends SessionService {
                 }
             }
             craftRecipeConsumables(before, next, request.path("picks"), report);
+            // A v2 downtime action's restConfig brew: the host takes the ingredients and starts the potion's countdown.
+            JsonNode picks = request.path("picks");
+            PotionService.Started brewed = potions().startBrew(actor, before, next, kind, picks, report, changed,
+                    row -> hostDowntimeMoves("item:" + row.path("name").asText(), row,
+                            "consumable".equals(row.path("type").asText()) ? "consumables" : "items", "brew", picks));
             message.put("text", String.join("\n", report));
             // The items the report's lines name (a downtime table's item outcomes), as links the resting player claims. The
             // report's first two lines are its title and subtitle (formatRestReport).
@@ -130,7 +135,9 @@ final class RestService extends SessionService {
                     if (!allyDice.contains(i)) dice.add(request.path("result").path("dice").get(i));
                 message.set("restDice", dice);
             }
-            commits().commitFeatureSheets(changed, message, true);
+            PotionService.CampaignChange started = brewed == null ? null : potions().withStarted(brewed);
+            commits().commitFeatureSheets(changed, message, true, started);
+            if (started != null) potions().published(started);
             dice().sessionRolls.add(DiceService.rollKey(message.path("id").asLong(), message.path("ts").asLong()));
             for (var entry : changed.entrySet()) commits().sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
             chat().deliver(message, null, false);

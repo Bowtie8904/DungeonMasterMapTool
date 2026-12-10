@@ -537,7 +537,8 @@
           "properties": { "label": { "$ref": "#/$defs/label" }, "value": { "$ref": "#/$defs/count" } } },
         "minimumCount": { "type": "integer", "minimum": 0, "maximum": 1000 }, "unavailable": { "$ref": "#/$defs/text" },
         "damage": { "enum": ["magic", "physical"] }, "bonus": { "$ref": "#/$defs/count" }, "spent": { "$ref": "#/$defs/label" }, "spentOne": { "$ref": "#/$defs/label" },
-        "consequence": { "type": "string", "minLength": 1, "maxLength": 1000, "pattern": "\\S" }, "values": { "$ref": "#/$defs/arguments" }, "host": { "const": true }, "action": { "$ref": "#/$defs/id" } }
+        "consequence": { "type": "string", "minLength": 1, "maxLength": 1000, "pattern": "\\S" }, "values": { "$ref": "#/$defs/arguments" }, "host": { "const": true }, "action": { "$ref": "#/$defs/id" },
+        "takeDamage": { "const": true }, "direct": { "const": true } }
     },
     "requireStep": {
       "type": "object", "required": ["type", "when", "unavailable"], "additionalProperties": false,
@@ -744,7 +745,7 @@
       "type": "object", "required": ["type"], "additionalProperties": false,
       "anyOf": [{ "required": ["extraMoves"] }, { "required": ["longMovesInShort"] }, { "required": ["rest"] }, { "required": ["move"] }, { "required": ["reroll"] },
         { "required": ["additional"] }, { "required": ["afterRefresh"] }, { "required": ["table"] }, { "required": ["craft"] }, { "required": ["cast"] },
-        { "required": ["forage"] }],
+        { "required": ["forage"] }, { "required": ["brew"] }],
       "properties": {
         "type": { "const": "restConfig" }, "extraMoves": { "type": "integer", "minimum": 0, "maximum": 16 }, "longMovesInShort": { "type": "boolean" },
         "rest": { "enum": ["short", "long"] }, "move": { "type": "string", "minLength": 1, "maxLength": 300 },
@@ -761,7 +762,17 @@
             }
           }
         },
-        "craft": { "$ref": "#/$defs/id" }, "forage": { "const": true }, "cast": { "$ref": "#/$defs/id" }
+        "craft": { "$ref": "#/$defs/id" }, "forage": { "const": true }, "cast": { "$ref": "#/$defs/id" },
+        "brew": {
+          "type": "object", "required": ["ingredients"], "additionalProperties": false,
+          "properties": {
+            "ingredients": {
+              "type": "object", "required": ["heal", "soothe", "empower", "enhance", "bolster", "invert"], "additionalProperties": false,
+              "properties": { "heal": { "$ref": "#/$defs/label" }, "soothe": { "$ref": "#/$defs/label" }, "empower": { "$ref": "#/$defs/label" },
+                "enhance": { "$ref": "#/$defs/label" }, "bolster": { "$ref": "#/$defs/label" }, "invert": { "$ref": "#/$defs/label" } }
+            }
+          }
+        }
       }
     },
     "deathMoveStep": {

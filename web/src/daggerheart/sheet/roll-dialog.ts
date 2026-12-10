@@ -9,7 +9,7 @@ import { noticeDialog } from '../../dialogs';
 import type { RollContribution } from '../../protocol';
 import { replayDice, type NestedRuns, type RolledDice } from '../../automation/runtime';
 import { rollFaces } from '../../dice3d/physical-roll';
-import { type Advantage, type CharacterSheet, type Experience, type TraitName, type Weapon, dualityExpression } from '../data';
+import { type Advantage, type CharacterSheet, type Experience, type TraitName, type Weapon, TRAIT_ORDER, dualityExpression } from '../data';
 import { type ExperienceCost, type RollBonus, activeFeatures, criticalBonus, damageContributions, damagePool, damageRollFormula, derivedStats,
   EXPERIENCE_ROLL_TAG, experienceModifier, experienceRefundResult, experienceRefundSides, maximizableDamageDice, maximizeDamageDie, payExperience, replacedExperience,
   rollBonus, rollCostBlocker, rollOptionSourceIndex, rollTargets, signedDice, thrownRefundRoll, traitContributions, unflooredProficiency, weaponDamageRules } from '../engine';
@@ -95,12 +95,15 @@ export interface RollDialogOptions {
   v2Pending?: PendingAction;
   /** Entries the roll always adds after its own bonus, whatever options are chosen (a Group Action Roll's supporters). */
   fixedContributions?: readonly RollContribution[];
+  /** The player picks the roll's trait in the dialog (a potion brewing roll); it starts on `trait`'s. */
+  traitChoice?: true;
 }
 
 /** Small modal: advantage and Experience spend; posts the duality roll to the chat. */
 export function openRollDialog(options: RollDialogOptions): void {
   const { host, character: c, label, trait, onRoll, onSent, targets, weapon, actionWeapon, critical = false,
-    proficiencyBonus = 0, halfProficiency = false, v2, onClose, lockRequestedReaction = false, v2Pending, fixedContributions = [] } = options;
+    proficiencyBonus = 0, halfProficiency = false, v2, onClose, lockRequestedReaction = false, v2Pending, fixedContributions = [],
+    traitChoice } = options;
   /** The roll bonus with the fixed entries added (every recomputed bonus gets them again). */
   const withFixed = (b: RollBonus): RollBonus => fixedContributions.length ? { ...b,
     value: b.value + fixedContributions.reduce((n, part) => n + Number(part.expression), 0),
@@ -143,8 +146,10 @@ export function openRollDialog(options: RollDialogOptions): void {
   const go = el('button', { class: 'primary', type: 'button' }, sharedText('rollDialog.go'));
   const cancel = el('button', { type: 'button' }, sharedText('dialog.cancel'));
   const error = el('div', { class: 'error', role: 'alert' });
-  /** The trait that replaces the roll's own: the first selected option's `rollTrait`. */
-  const chosenRollTrait = (): TraitName | undefined => v2Panel?.rollTrait()?.trait as TraitName | undefined;
+  /** The trait the player picked in the dialog (`traitChoice`), which replaces the roll's own. */
+  let pickedTrait: TraitName | undefined;
+  /** The trait that replaces the roll's own: the first selected option's `rollTrait`, else the picked one. */
+  const chosenRollTrait = (): TraitName | undefined => v2Panel?.rollTrait()?.trait as TraitName | undefined ?? pickedTrait;
   const currentTrait = () => {
     const chosen = chosenRollTrait();
     return chosen ? traitContributions(c, chosen) : trait;
@@ -529,22 +534,42 @@ export function openRollDialog(options: RollDialogOptions): void {
         b.classList.toggle('on', i === (reaction ? 1 : 0));
         b.setAttribute('aria-pressed', String(i === (reaction ? 1 : 0)));
       });
-      bonus = withFixed(rollBonus(c, currentTargets(), actionWeapon, false, v2?.rollInput?.(currentTargets())));
-      optionFieldset.replaceChildren(el('legend', {}, sharedText('rollDialog.optionsLegend')));
-      optionFieldset.hidden = true;
-      optionContainer.hidden = optionFieldset.hidden;
-      optionContainer.scrollTop = 0;
-      mountV2();
-      applied.textContent = appliedText();
-      applied.hidden = bonus.names.length === 0;
-      showBonusProblems();
-      heading.textContent = sharedText('rollDialog.heading', { label, modifier: signed(mod + bonus.value) });
-      dialog?.setAttribute('aria-label', heading.textContent);
-      suggest();
-      update();
+      retarget();
     });
     return button;
   });
+  /** The roll's targets changed (roll type, picked trait): its bonus and roll options are read again. */
+  const retarget = () => {
+    bonus = withFixed(rollBonus(c, effectiveTargets(), actionWeapon, false, v2?.rollInput?.(effectiveTargets())));
+    optionFieldset.replaceChildren(el('legend', {}, sharedText('rollDialog.optionsLegend')));
+    optionFieldset.hidden = true;
+    optionContainer.hidden = optionFieldset.hidden;
+    optionContainer.scrollTop = 0;
+    mountV2();
+    applied.textContent = appliedText();
+    applied.hidden = bonus.names.length === 0;
+    showBonusProblems();
+    heading.textContent = sharedText('rollDialog.heading', { label, modifier: signed((pickedTrait ? currentMod() : mod) + bonus.value) });
+    dialog?.setAttribute('aria-label', heading.textContent);
+    suggest();
+    update();
+  };
+  /** The trait select of a `traitChoice` roll: the six traits with their modifiers, starting on the roll's own trait. */
+  const traitSelect = traitChoice ? (() => {
+    const start = targets.find(target => target.startsWith('trait:'))?.slice(6);
+    const select = el('select', { ariaLabel: sharedText('rollDialog.trait') });
+    for (const name of TRAIT_ORDER) {
+      const modifier = traitContributions(c, name).reduce((n, part) => n + Number(part.expression), 0);
+      select.append(el('option', { value: name }, `${name} ${signed(modifier)}`));
+    }
+    if (start) select.value = start;
+    select.addEventListener('change', () => {
+      if (sending || v2Panel?.committed()) return;
+      pickedTrait = select.value as TraitName;
+      retarget();
+    });
+    return el('div', { class: 'dh-adv-row' }, el('span', {}, sharedText('rollDialog.trait')), select);
+  })() : null;
   dialog = openDialog({ class: 'dh dh-rolldlg dh-option-rolldlg dh-roll-dialog', ariaLabel: heading.textContent,
     owner: host.ownerDocument, cancel, primary: go, onClose, actions: [cancel, go], body: [
       heading,
@@ -552,6 +577,7 @@ export function openRollDialog(options: RollDialogOptions): void {
       bonusProblems,
       ...(weapon ? [el('label', { class: 'dh-roll-option' }, crit, el('span', {}, sharedText('rollDialog.critical')))] : [
         el('div', { class: 'muted' }, sharedText('rollDialog.dualityHint')),
+        ...traitSelect ? [traitSelect] : [],
         ownAdvantageRow,
         el('div', { class: 'dh-adv-row' }, el('span', {}, sharedText('rollDialog.rollWith')), adv),
         ...(canChooseReaction ? [el('div', { class: 'dh-adv-row' }, el('span', {}, sharedText('rollDialog.rollType')),

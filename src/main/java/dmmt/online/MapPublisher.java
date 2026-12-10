@@ -42,7 +42,7 @@ import java.util.zip.Inflater;
 final class MapPublisher extends SessionService {
     private static final List<String> DIFF_CATEGORIES = List.of("images", "walls", "doors", "lights", "lighting",
             "weather", "dmFog", "fogGrid", "actors", "grid", "overlays", "texts", "view", "pings", "indoor",
-            "effectTextures", "penWidthCells", "fear", "countdowns", "tagTeams", "groupActions", "reactionRolls");
+            "effectTextures", "penWidthCells", "fear", "countdowns", "tagTeams", "groupActions", "reactionRolls", "potionProjects");
     private static final int MAX_FOG_BYTES = 4 * 1024 * 1024;
 
     // Volatile: written under the shared lock, read anywhere.

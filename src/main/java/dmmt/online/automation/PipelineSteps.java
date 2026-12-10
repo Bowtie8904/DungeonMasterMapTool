@@ -386,7 +386,7 @@ final class PipelineSteps {
         List<String> allowed = "passive".equals(triggerType) ? List.of("extraMoves", "longMovesInShort")
                 : "event".equals(triggerType) ? ("rest.started".equals(text(trigger, "event")) ? List.of("rest", "extraMoves", "reroll", "cast")
                         : "rest.move".equals(text(trigger, "event")) ? List.of("rest", "move", "bonus") : List.of("rest"))
-                : List.of("rest", "additional", "afterRefresh", "table", "craft", "forage");
+                : List.of("rest", "additional", "afterRefresh", "table", "craft", "forage", "brew");
         Iterator<String> fields = step.fieldNames();
         while (fields.hasNext()) {
             String field = fields.next();
@@ -395,8 +395,12 @@ final class PipelineSteps {
                         : "event".equals(triggerType) ? text(trigger, "event") + " rule" : "downtime action") + " cannot declare restConfig " + field);
         }
         if (present(step, "bonus") && !present(step, "move")) throw reject(path + "/bonus", "value", "A rest move bonus requires the move it applies to");
-        int kinds = (present(step, "table") ? 1 : 0) + (present(step, "craft") ? 1 : 0) + (present(step, "forage") ? 1 : 0);
-        if (kinds > 1) throw reject(path, "value", "A downtime move has at most one of table, craft and forage");
+        int kinds = (present(step, "table") ? 1 : 0) + (present(step, "craft") ? 1 : 0) + (present(step, "forage") ? 1 : 0)
+                + (present(step, "brew") ? 1 : 0);
+        if (kinds > 1) throw reject(path, "value", "A downtime move has at most one of table, craft, forage and brew");
+        // Brewing is a Work on a Project move: only in a long rest.
+        if (present(step, "brew") && present(step, "rest") && !"long".equals(text(step, "rest")))
+            throw reject(path + "/rest", "value", "A brewing move is a long rest move");
         // The action rule of the same source the rest dialog runs (and commits) before the rest, while the choice is on.
         if (present(step, "cast") && context.rules() != null) {
             String id = text(step, "cast");

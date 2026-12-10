@@ -615,10 +615,15 @@ final class DiceService extends SessionService {
             return;
         }
         sessionRolls.add(rollKey(out.path("id").asLong(), out.path("ts").asLong()));
+        // A roll working on a potion advances its countdown; the roll card shows how far (`projectProgress`), and the report of a
+        // potion it finishes follows the roll.
+        List<ObjectNode> potionReports = new ArrayList<>();
+        potions().afterRoll(client.playerId, out, potionReports);
         try {
             boolean persisted = applyAutomaticFeatureTriggers(client, out, reloadDice);
             if (persisted && invisibilityRef != null) invisibilityRolls.put(invisibilityRef, out.deepCopy());
             chat().deliver(out, to, !persisted);
+            for (ObjectNode report : potionReports) chat().deliver(report, null, false);
             tagTeams().afterRoll(client.playerId, out);
             groupActions().afterRoll(client.playerId, out);
             reactionRolls().afterRoll(client.playerId, out);

@@ -421,6 +421,19 @@ dialog.modal.dh-restdlg, dialog.modal.dh-sorcerer-dialog { width: 560px; }
 .dh-rest-target-menu > button { justify-content: flex-start; align-items: center; gap: 8px; }
 .dh-rest-target-menu > button[aria-checked="true"] { color: var(--accent); }
 .dh-mutagen-choices { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+/* Brewing potions (potions.ts): the panel under a brewing move, the Brew a potion dialog and the kit's status line. */
+.dh-brew-pick { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+.dh-brew-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.dh-brewdlg { width: min(460px, calc(var(--app-vw) - 32px)); }
+.dh-brew-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 10px; }
+.dh-brew-field input[type="text"] { width: 100%; }
+.dh-brew-label { display: flex; justify-content: space-between; gap: 8px; }
+.dh-brew-ingredient { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.dh-brew-summary { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; }
+.dh-brew-facts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-variant-numeric: tabular-nums; }
+.dh-brew-description { margin: 0; }
+.dh-brew-description.harmful { color: var(--error-soft); }
+.dh-brewing-status { display: flex; flex-direction: column; gap: 1px; width: 100%; }
 .dh-adv-row { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
 .dh-adv { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .dh-roll-type { grid-template-columns: repeat(2, 1fr); }

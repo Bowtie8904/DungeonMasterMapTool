@@ -438,6 +438,8 @@ export type TableOutcome = { min: number; max?: number; text: string; steps?: St
  */
 export type RestTable = { dice: Dice; outcomes: RestTableOutcome[]; repeat?: Dice };
 export type RestTableOutcome = string | { item: string };
+/** A brewing downtime move: the item name of each ingredient kind (`web/src/daggerheart/potions.ts`). */
+export type RestBrew = { ingredients: Record<'heal' | 'soothe' | 'empower' | 'enhance' | 'bolster' | 'invert', string> };
 /**
  * A companion training option. `choose` asks for a companion Experience (+1) or an attack step (damage die or range);
  * `stat` with `value` raises companion Stress slots or Evasion when trained, or (`hope`) gives the owner `value` extra Hope
@@ -583,6 +585,11 @@ export type Step =
       damage?: 'magic' | 'physical'; bonus?: NumberValue; spent?: string;
       /** The singular of `spent` ("handful of gold"), named when exactly one die was paid for; requires `spent`. */
       spentOne?: string;
+      /**
+       * A damage roll every player can answer with Take damage (like a GM's adversary damage roll); `direct` makes it direct
+       * damage, which Armor Slots cannot reduce. Both require `damage`, neither `spent` nor `host`.
+       */
+      takeDamage?: true; direct?: true;
       /** Shown on the posted roll's card under the source's name; `{result}` becomes the roll's total. */
       consequence?: string;
       /** Substitutions for the consequence's other placeholders, formatted like `report.values` when the step runs. */
@@ -741,11 +748,12 @@ export type Step =
    * `bonus` (a `rest.move` choice: runs only after that move, which recovers `bonus` more) and `reroll` (every rest die is rolled
    * twice, the higher kept). In a downtime action rule: `rest`, `additional` (its own slot that uses none of the two moves),
    * `afterRefresh`,
-   * `table` (rolled by the rest after the rule's steps), `craft` (the host adds that catalog consumable) and `forage` (the host
-   * rolls the foraged consumable).
+   * `table` (rolled by the rest after the rule's steps), `craft` (the host adds that catalog consumable), `forage` (the host
+   * rolls the foraged consumable) and `brew` (a long rest move that brews a named potion from the ingredient items named per
+   * kind; the host takes them and starts the potion's countdown, docs/ONLINE_PLAY.md "Brewing potions").
    */
   | { type: 'restConfig'; extraMoves?: number; longMovesInShort?: boolean; rest?: 'short' | 'long'; move?: string; bonus?: number;
-      reroll?: true; additional?: true; afterRefresh?: true; table?: RestTable; craft?: string; forage?: true;
+      reroll?: true; additional?: true; afterRefresh?: true; table?: RestTable; craft?: string; forage?: true; brew?: RestBrew;
       /**
        * The ID of an action rule (action timing) of the same source that
        * the rest dialog runs and commits, as the sheet runs that action, before it resolves the rest while the choice is on. The

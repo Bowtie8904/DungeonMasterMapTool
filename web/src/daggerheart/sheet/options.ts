@@ -25,6 +25,12 @@ export interface SheetViewOptions {
   onRest?: (rest: NonNullable<import('../../api').FeatureRequest['rest']>,
     rebase?: (sheet: CharacterSheet) => NonNullable<import('../../api').FeatureRequest['rest']>) => Promise<void>;
   restActors?: () => import('../../protocol').Actor[];
+  /** The character's potion in progress (Online Play map state `potionProjects`). */
+  potionProject?: () => import('../potion-recipe').PotionProject | undefined;
+  /** The current value of a countdown, or undefined when it is gone. */
+  potionCountdownValue?: (countdownId: string) => number | undefined;
+  /** The host's check of a potion's name and effects. */
+  checkPotion?: (brew: import('../potion-recipe').PotionBrew) => Promise<import('../potion-recipe').PotionCheck>;
   /** The host's Tag Team Rolls of this character (Online Play); without it the header's Tag Team button is unavailable. */
   tagTeam?: SheetTagTeam;
   /**

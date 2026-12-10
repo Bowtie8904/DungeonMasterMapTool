@@ -680,6 +680,16 @@ public final class OnlineSessionServer {
      * DM button: rolls the GM's Fear for a rest (short: 1d4, long: 1d4 plus the connected players without an active testing
      * character), adds it and announces it in chat.
      */
+    /** The GM steps a countdown by one (its potion project is handed out when it reaches 0). */
+    public void stepCountdown(String id, int delta) throws IOException {
+        session.countdowns.step(id, delta);
+    }
+
+    /** The GM deletes a countdown (its potion project ends). */
+    public void deleteCountdown(String id) throws IOException {
+        session.countdowns.delete(id);
+    }
+
     public String restFear(boolean longRest) {
         return dmAction(longRest ? "Long rest Fear rolled" : "Short rest Fear rolled", session.scenes.restFear(longRest));
     }

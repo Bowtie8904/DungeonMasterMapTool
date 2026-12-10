@@ -114,7 +114,8 @@ export class SheetBus {
    */
   actionRoll?: (label: string, trait: TraitName, tags: string[], contributions: RollContribution[]) => boolean;
   /** Opens incoming-damage mitigation without requiring a visible sheet, with `initial` damage filled in when given. */
-  takeDamage?: (initial?: { damage: number; type: DamageType }) => boolean;
+  /** Opens the incoming-damage dialog, filled in with `initial` (`direct`: direct damage, which Armor Slots cannot reduce). */
+  takeDamage?: (initial?: { damage: number; type: DamageType; direct?: true }) => boolean;
   private listeners: Array<(save?: boolean) => void> = [];
   /** Recently sent rolls by ref with their original identity details. */
   readonly sent = new Map<string, SentSheetRoll>();

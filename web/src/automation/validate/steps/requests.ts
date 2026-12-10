@@ -34,6 +34,10 @@ export function checkRequestChatRoll(v: Checker, step: Extract<Step, { type: 're
     reject(`${at}/bonus`, 'value', 'bonus requires spent or damage');
   if (typeof step.bonus === 'number' && step.bonus < 0)
     reject(`${at}/bonus`, 'bounds', 'bonus cannot be negative');
+  // Damage every player can take: a feature's own damage roll, not a paid or host-posted one.
+  for (const field of ['takeDamage', 'direct'] as const)
+    if (step[field] !== undefined && (step.damage === undefined || step.spent !== undefined || step.host))
+      reject(`${at}/${field}`, 'value', `${field} requires damage and neither spent nor host`);
   // A host-posted roll is rolled and posted by the host with an action's commit.
   if (step.host) {
     if (context.trigger?.type !== 'action') reject(`${at}/host`, 'context', 'A host-posted chat roll runs only in an action rule');

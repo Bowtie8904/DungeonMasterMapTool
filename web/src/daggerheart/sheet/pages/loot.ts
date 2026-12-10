@@ -14,6 +14,7 @@ import { actionRow, refreshActions } from '../automation-rows';
 import { inventorySearch } from '../search';
 import { goldBar, type InventoryCtx, lootItemRow, lootTable } from '../inventory-rows';
 import { equipWeapon } from './equipment';
+import { potionCountdown } from '../../potion-recipe';
 
 /** The custom item dialog; a consumable holds at most `consumableMax` units (the sheet's 5, the party inventory's 99). */
 export function addCustomItem(ctx: InventoryCtx, consumableMax = 5): void {
@@ -112,7 +113,18 @@ export function itemActions(ctx: SheetCtx, i: InventoryItem, quick = false): HTM
       sharedText(toWeapon ? 'sheet.loot.attachToWeapon' : 'sheet.loot.attachToArmor', { item: i.name }));
       attach.addEventListener('click', () => openAttachDialog(ctx, i));
     }
-    return el('div', { class: 'inventory-controls loot-actions' }, ...(equip ? [equip] : []), ...(use ? [use] : []), ...(attach ? [attach] : []), ...(actions ? [actions] : []));
+    const brewing = brewingStatus(ctx, i);
+    return el('div', { class: 'inventory-controls loot-actions' }, ...(brewing ? [brewing] : []), ...(equip ? [equip] : []), ...(use ? [use] : []), ...(attach ? [attach] : []), ...(actions ? [actions] : []));
+}
+
+/** The potion a brewing item (a downtime move with `restConfig.brew`, the Potioncraft Kit) has in progress, as a status line. */
+function brewingStatus(ctx: SheetCtx, item: InventoryItem): HTMLElement | null {
+  const project = ctx.opts.potionProject?.();
+  const rules = (item.automation as { rules?: Array<{ steps?: Array<{ type?: string; brew?: unknown }> }> } | undefined)?.rules ?? [];
+  if (!project || item.custom || !rules.some(rule => rule.steps?.some(step => step.type === 'restConfig' && step.brew))) return null;
+  const left = ctx.opts.potionCountdownValue?.(project.countdownId) ?? potionCountdown(project.recipe);
+  return el('div', { class: 'dh-brewing-status' }, el('span', {}, sharedText('potion.kit.brewing', { potion: project.name })),
+    el('small', { class: 'muted' }, sharedText('potion.kit.left', { left, difficulty: project.difficulty })));
 }
 
 export function lootPage(ctx: SheetCtx): HTMLElement {

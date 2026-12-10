@@ -97,6 +97,12 @@ export interface InventoryItem {
   capped?: boolean;
   /** Player-authored item: never linked to or refreshed from the compendium, and has no actions. */
   custom?: boolean;
+  /**
+   * A host-generated item (`potion`: a brewed potion) that carries its own text and automation, never refreshed from the
+   * compendium; `potion` is a brewed potion's effects key, which ties its name to its effects.
+   */
+  generated?: string;
+  potion?: string;
   /** Compendium automation: its actions replace the plain dice Use button */
   automation?: Automation;
 }

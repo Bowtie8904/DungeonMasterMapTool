@@ -480,36 +480,20 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         }
     }
 
+    /** Steps a countdown through the session, which hands out a potion project's potion at 0 (PotionService). */
     public void stepCountdown(String id, int delta) throws IOException {
         requireCountdownHost();
-        synchronized (server) {
-            var next = new ArrayList<>(campaign.getCountdowns());
-            int index = countdownIndex(id);
-            var stepped = next.get(index).step(delta);
-            if (stepped.equals(next.get(index))) return;
-            next.set(index, stepped);
-            saveCountdowns(next);
-        }
+        server.stepCountdown(id, delta);
     }
 
+    /** Deletes a countdown through the session, which ends a potion project it tracks (PotionService). */
     public void deleteCountdown(String id) throws IOException {
         requireCountdownHost();
-        synchronized (server) {
-            var next = new ArrayList<>(campaign.getCountdowns());
-            next.remove(countdownIndex(id));
-            saveCountdowns(next);
-        }
+        server.deleteCountdown(id);
     }
 
     private void requireCountdownHost() {
         if (!running() || campaign == null) throw new IllegalStateException("No online campaign is being hosted.");
-    }
-
-    private int countdownIndex(String id) {
-        for (int i = 0; i < campaign.getCountdowns().size(); i++) {
-            if (campaign.getCountdowns().get(i).id().equals(id)) return i;
-        }
-        throw new IllegalArgumentException("Countdown no longer exists.");
     }
 
     private void saveCountdowns(List<Campaign.Countdown> next) throws IOException {
