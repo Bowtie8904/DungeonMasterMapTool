@@ -17,6 +17,7 @@ import { partyEventCard } from './daggerheart/party-event-card';
 import { dieShape, hasDieShape } from './dice-shapes';
 import { cssRect, cssViewport } from './ui-scale';
 import { presetCardBody, presetNumbersOnly } from './dice-presets/card';
+import { itemLinkClaim, linkedLine } from './item-links';
 import { isPresetCard } from './dice-presets/model';
 
 export type LogEntry = { kind: 'chat'; m: ChatMessage } | { kind: 'roll'; m: RollMessage };
@@ -421,13 +422,6 @@ function revealedSecret(m: RollMessage): RollMessage | null {
     ? { ...m, expression: real.expression, rolls: real.rolls, total: real.total, secret: false, ...real.preset && { preset: real.preset } } : null;
 }
 
-/** Claims an item of a dice preset roll's card; set by the player chat (the DM's chat shows items without claiming). */
-let presetItemClaim: ((roll: RollMessage, index: number, name: string) => void) | undefined;
-
-export function setPresetItemClaim(claim: ((roll: RollMessage, index: number, name: string) => void) | undefined): void {
-  presetItemClaim = claim;
-}
-
 /** An open duality roll's outcome (crit, hope or fear) and, when it had a difficulty, whether it succeeded. */
 function dualityOutcome(m: RollMessage): { outcome: string; success?: boolean } | null {
   if (m.secret === true || (m.kind !== 'duality' && m.deathMove !== 'risk')) return null;
@@ -492,7 +486,7 @@ function rollTitleRow(m: RollMessage, title: string): HTMLElement {
  * A roll card's body. A dice preset roll is a special message (dice-presets/card.ts): its name as the headline, then its
  * report or its rows' results; a preset of numbers alone without a report is drawn as an ordinary roll titled with its name.
  */
-function rollBody(roll: RollMessage): HTMLElement {
+function rollBody(roll: RollMessage, viewer: string): HTMLElement {
   const revealed = revealedSecret(roll);
   const m = revealed ?? roll;
   if (m.secret === true || !isPresetCard(m.preset)) return rollContent(roll);
@@ -500,8 +494,7 @@ function rollBody(roll: RollMessage): HTMLElement {
   if (presetNumbersOnly(preset)) {
     return rollContent({ ...roll, label: preset.name });
   }
-  const claim = presetItemClaim;
-  const body = presetCardBody(preset, claim && !revealed ? (index, name) => claim(roll, index, name) : undefined);
+  const body = presetCardBody(preset, revealed ? undefined : itemLinkClaim(roll, viewer));
   if (revealed) body.append(el('p', { class: 'roll-secret-note' }, sharedText('chat.roll.secretNote')));
   return body;
 }
@@ -679,6 +672,9 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   const reaction = e.kind === 'chat' && plainChat && !report && !damage && !action && e.m.reactionPrompt ? e.m.reactionPrompt : null;
   const groupPrompt = e.kind === 'chat' && plainChat && m.fromId === 'dm' && !report && !damage && !action && e.m.groupActionPrompt ? e.m.groupActionPrompt : null;
   const transferOffer = e.kind === 'chat' && e.m.sharedCard && isTransferOffer(e.m.sharedCard) ? e.m.sharedCard : null;
+  // A report line (`line`: its index in the message text) with the message's item links, claimable by the reporting player.
+  const reportLine = (text: string, line: number): Array<string | HTMLElement> => e.kind === 'chat'
+    ? linkedLine(text, line, e.m.itemLinks, itemLinkClaim(e.m, playerId)) : [text];
   const card = el('article', { class: `entry${e.kind === 'roll' ? ' roll' : ''}${e.kind === 'roll' ? rollCardClasses(e.m) : ''}${report ? ' rest-report' : ''}${damage ? ' damage-report' : ''}${action ? ' action-report' : ''}${reaction ? ' reaction-report' : ''}${groupPrompt ? ' group-action-report' : ''}${system ? ' system-report' : ''}${helpAlly ? ' help-ally-report' : ''}${partyEvent ? ' party-report' : ''}${transferOffer ? ' transfer-report' : ''}${m.toId ? ' whisper' : ''}${emote ? ' emote' : ''}` }, header);
   if (e.kind === 'chat' && e.m.tagTeamEvent && !m.toId) return tagTeamEventCard(card, e.m.tagTeamEvent, e.m.actorId);
   if (partyEvent) return partyEventCard(card, partyEvent, sender);
@@ -714,7 +710,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     card.append(el('div', { class: 'rest-banner' },
       el('strong', {}, sharedText(report.kind === 'long' ? 'chat.banner.longRest' : 'chat.banner.shortRest'))),
     el('div', { class: 'rest-subtitle' }, report.subtitle),
-    el('ul', { class: 'rest-moves' }, ...report.lines.map((l) => el('li', {}, l))));
+    el('ul', { class: 'rest-moves' }, ...report.lines.map((l, i) => el('li', {}, ...reportLine(l, i + 2)))));
     if (e.kind === 'chat' && rollActions && (e.m.restDice?.length || e.m.actionBenefits)) {
       const actions = rollActions(e.m);
       if (actions) card.append(actions);
@@ -739,7 +735,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
   if (action) {
     card.append(el('div', { class: 'action-banner' }, el('strong', {}, e.kind === 'chat' && isDeathMoveReport(e.m, action.title) ? sharedText('chat.banner.deathMove') : sharedText('chat.banner.actionUsed'))),
       sourcePreview(el('div', { class: 'action-title' }, action.title), m.rollSource),
-      el('ul', { class: 'action-lines' }, ...action.lines.map((l) => el('li', {}, l))));
+      el('ul', { class: 'action-lines' }, ...action.lines.map((l, i) => el('li', {}, ...reportLine(l, i + 3)))));
     const rolls = e.kind === 'chat' ? automationRollsView(e.m.automationRolls, m.rollSource, action.title) : null;
     if (rolls) card.append(rolls);
     if (e.kind === 'chat' && e.m.actionBenefits && rollActions) {
@@ -765,7 +761,7 @@ export function renderLogEntry(e: LogEntry, playerId: string, onGrab?: (card: Sh
     return card;
   }
   // Players see an adversary damage card's title only; its statblock text stays the GM's hover preview.
-  card.append(e.kind === 'roll' ? rollBody(playerId !== 'dm' && isAdversaryDamage(e.m) ? { ...e.m, rollSource: undefined } : e.m) : e.m.sharedCard
+  card.append(e.kind === 'roll' ? rollBody(playerId !== 'dm' && isAdversaryDamage(e.m) ? { ...e.m, rollSource: undefined } : e.m, playerId) : e.m.sharedCard
     ? sourcePreview(renderSharedCard(e.m.sharedCard, onGrab, onError, onToParty), m.rollSource)
     : sourcePreview(el('div', { class: 'message-text' }, e.m.text), m.rollSource));
   if (rollActions && (e.kind === 'roll' || e.m.actionBenefits || e.m.reactionPrompt)) {

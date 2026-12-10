@@ -167,7 +167,7 @@ function headerActions(ctx: SheetCtx): HTMLElement[] {
     ...([[sharedText('sheet.header.shortRest'), 'short', sharedText('sheet.header.shortRestTitle')], [sharedText('sheet.header.longRest'), 'long', sharedText('sheet.header.longRestTitle')]] as const)
       .map(([label, kind, title]) => {
         const b = el('button', { class: 'small', type: 'button', title }, label);
-        b.addEventListener('click', () => openRestDialog(ctx.root, c, kind, (summary, result) => { opts.onLog?.(summary, undefined, kind === 'short' ? reportedRestDice(result) : undefined); opts.onChange?.(); ctx.render(); },
+        b.addEventListener('click', () => openRestDialog(ctx.root, c, kind, (summary, result) => { opts.onLog?.(summary, undefined, kind === 'short' ? reportedRestDice(result) : undefined, undefined, result.items); opts.onChange?.(); ctx.render(); },
           opts.onRest, {
             // The other characters' host-linked copies, the actors' portraits, and the action a rest choice casts before the rest (restConfig cast).
             ...opts.partyActors && { actors: opts.partyActors },

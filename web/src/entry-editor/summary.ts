@@ -11,6 +11,12 @@ import { ownReportLines, reportedDice, reportMode } from './chat-report';
 import { describeFormula, parseCharacter, parseCharacterList } from './expressions';
 import { CHARACTER_WORDS } from './expression-words';
 import type { FieldDescriptor, IdRef, StepDescriptor, SummaryVariant } from './types';
+
+/** The one field of a mixed list's object rows (a `list` with an `item` kind and one field), or undefined for another field. */
+export function mixedKey(field: FieldDescriptor): string | undefined {
+  const keys = field.kind === 'list' && field.item && field.fields ? Object.keys(field.fields) : [];
+  return keys.length === 1 ? keys[0] : undefined;
+}
 import { capitalize } from '../core/util/format';
 
 export interface SummaryLine {
@@ -250,6 +256,12 @@ class Words {
         if (!Array.isArray(value)) return VALUE_WORDS.custom;
         // A list of fixed choices means "any of these" ("Severe or Massive").
         if (descriptor.options) return this.join(value.map(item => label(item) ?? (isScalar(item) ? String(item) : undefined)), VALUE_WORDS.orJoin);
+        if (mixedKey(descriptor)) {
+          // A mixed list's object rows by their one field ("Rope, Heal ingredient").
+          const key = mixedKey(descriptor)!;
+          return this.join(value.map(item => isScalar(item) ? String(item) : isObject(item) && isScalar(item[key]) ? String(item[key]) : undefined),
+            VALUE_WORDS.listJoin);
+        }
         return value.every(isScalar) ? this.join(value.map(String), VALUE_WORDS.listJoin) : fill(VALUE_WORDS.list, { count: String(value.length) });
       case 'numbers':
         return isObject(value) ? this.join(Object.entries(value).map(([key, item]) => {

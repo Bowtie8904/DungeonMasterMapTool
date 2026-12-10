@@ -49,6 +49,4 @@ export const presetsApi = {
   remove: (command: string) => presetRequest<DicePresetList>('DELETE', `/${encodeURIComponent(command)}`),
   /** The names an item side may use. */
   items: () => presetRequest<{ items: Array<{ name: string; category: string }> }>('GET', '/items'),
-  claim: (roll: { id: number | string; ts: number }, item: number, actorId: string) =>
-    presetRequest<{ target: string }>('POST', '/claim', { id: Number(roll.id), ts: roll.ts, item, actorId }),
 };

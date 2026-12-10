@@ -284,6 +284,16 @@ final class ChatService extends SessionService {
                 out.put("actorId", actor.getId());
                 dice().sessionRolls.add(DiceService.rollKey(out.path("id").asLong(), out.path("ts").asLong()));
             }
+            // The items a public rest report's lines name (a downtime table's item outcomes: reportItems, lines counted from
+            // the first move line), as links its player claims (ItemLinkService). Without a readable compendium the names stay text.
+            if (msg.has("reportItems") && to == null && ChatReportMarkers.isRestReport(text)) {
+                try {
+                    ArrayNode links = itemLinks().reportLinks(msg.path("reportItems"), text, 2);
+                    if (links != null) out.set("itemLinks", links);
+                } catch (IOException e) {
+                    LOG.warn("Could not link the items of a rest report: {}", e.toString());
+                }
+            }
             deliver(out, to);
         } catch (IllegalArgumentException e) {
             channels().sendTo(client.ctx, channels().error(e.getMessage()));

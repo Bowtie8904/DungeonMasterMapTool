@@ -1,0 +1,7 @@
+{
+ "id": "enhance-ingredient",
+ "image": "/item-icons/lorc/elderberry.svg",
+ "name": "Enhance ingredient",
+ "rarity": "Common",
+ "text": "A potioncraft ingredient (Potioncraft Kit). In a potion: You gain a +1 bonus to your next action or reaction roll."
+}

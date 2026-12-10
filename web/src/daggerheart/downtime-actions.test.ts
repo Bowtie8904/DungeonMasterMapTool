@@ -57,18 +57,21 @@ describe('downtime actions in the rest dialog', () => {
     expect(c.effects.map(effect => [effect.name, effect.kind])).toEqual([['Groggy', 'debuff']]);
   });
 
-  it('rolls a downtime table: the repeat roll with its evaluated dice, then one result per count', () => {
+  it('rolls a downtime table: the repeat roll with its evaluated dice, then one result per count, items named for the report', () => {
     const c = sheet([KIT]);
     const move = moveOf(c, KIT, 'action-ingredients')!;
     const r = resolveRest(c, 'short', [{ move: move.id }], {}, dice(3, 1, 6, 4, 2, 5));
-    const table = (lookup(catalogFiles, KIT).automation as unknown as { rules: Array<{ steps: Array<{ table: { outcomes: string[] } }> }> })
+    const table = (lookup(catalogFiles, KIT).automation as unknown as { rules: Array<{ steps: Array<{ table: { outcomes: Array<string | { item: string }> } }> }> })
       .rules[0].steps[0].table;
+    const outcome = (face: number) => { const entry = table.outcomes[face - 1]; return typeof entry === 'string' ? entry : entry.item; };
     const name = nameOf(KIT);
     // The repeat dice add the Instinct of the sheet (2).
     expect(r.lines).toEqual([ruleLine(name, ruleLabel(KIT, 'action-ingredients')),
       sharedPlural('rest.table.repeat', 3, { source: name, dice: '1d4+2', result: '3', count: 3 }),
-      ...[1, 6, 4].map(face => sharedText('rest.table.result', { source: name, dice: '1d6', result: String(face), text: table.outcomes[face - 1] }))]);
+      ...[1, 6, 4].map(face => sharedText('rest.table.result', { source: name, dice: '1d6', result: String(face), text: outcome(face) }))]);
     expect(r.dice!.map(die => [die.line, die.expression, die.value])).toEqual([[1, '1d4+2', 3], [2, '1d6', 1], [3, '1d6', 6], [4, '1d6', 4]]);
+    // The fourth outcome is an item: its line is reported for the host to link.
+    expect(r.items).toEqual([{ line: 4, name: 'Test Plain Item' }]);
   });
 
   it('offers a move only while its requirement is met and refuses it once it is not', () => {

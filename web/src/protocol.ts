@@ -263,6 +263,8 @@ export interface ChatMessage {
   partyEvent?: PartyEvent;
   actorId?: string;
   restDice?: import('./daggerheart/rest').RestDie[];
+  /** Items the report's lines name, as links the reporting player claims (item-links.ts). */
+  itemLinks?: import('./item-links').ReportItemLink[];
   actionBenefits?: { options: ActionBenefitOption[]; actorIds: string[]; claimedBy: string[]; sessionId: string; allowSourceOwner?: boolean; stressCapacity?: number; maxClaims?: number; excludeSourceActor?: boolean;
     /** The claim rules the options name, by source instance key (the inviting character's source). */
     sources?: Record<string, ActionBenefitSource>;

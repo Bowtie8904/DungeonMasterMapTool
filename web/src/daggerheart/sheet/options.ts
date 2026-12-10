@@ -27,8 +27,12 @@ export interface SheetViewOptions {
   restActors?: () => import('../../protocol').Actor[];
   /** The host's Tag Team Rolls of this character (Online Play); without it the header's Tag Team button is unavailable. */
   tagTeam?: SheetTagTeam;
-  /** Posts a short message (action results) to the shared chat. */
-  onLog?: (text: string, rollSource?: RollSource, restDice?: import('../rest').RestDie[], incomingDamage?: boolean) => void;
+  /**
+   * Posts a short message (action results) to the shared chat. A rest report carries its short-rest dice (`restDice`) and the
+   * items its lines name (`reportItems`, which the host turns into the message's item links).
+   */
+  onLog?: (text: string, rollSource?: RollSource, restDice?: import('../rest').RestDie[], incomingDamage?: boolean,
+    reportItems?: import('../rest').RestReportItem[]) => void;
   onDamageTaken?: (severity: number) => Promise<void>;
   onIncomingDamage?: (damage: NonNullable<import('../../api').FeatureRequest['incomingDamage']>,
     rebase?: (sheet: CharacterSheet) => NonNullable<import('../../api').FeatureRequest['incomingDamage']>) => Promise<void>;

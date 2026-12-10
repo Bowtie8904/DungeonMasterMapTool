@@ -212,9 +212,8 @@ editor is a dialog laid out like Settings: title and close button on top, Cancel
   side that came up ("A", "A and B", "A, B and C" for several dice). Without one it lists each row: its texts, or the total
   of its numbers with the single dice. Dice in one row add up; separate rows never do. Roll message: `preset`
   (`PresetCard` in `web/src/dice-presets/model.ts`); a DM secret roll keeps it in `secretReal`.
-- **Items:** an item a die came up with is a link on the card (in the sentence or the row). Any player who sees the roll
-  clicks it once to claim it into one of their characters (`POST /api/dice-presets/claim`), as the DM's compendium "add"
-  would; the card then shows who claimed it (`claimedBy`, sent as `rollUpdate`).
+- **Items:** an item a die came up with is an [item link](#item-links) on the card (in the sentence or the row), which
+  only the player who rolled claims.
 - **The file:** `dice-presets.json` in the campaign's folder (`dmmap-campaigns/<id>/`), one per campaign; a new
   campaign's file starts with `/coin` and `/coins` (owned by the DM; their name, row, arguments and report come from the
   `dicePresets.coin.*` and `dicePresets.coins.*` texts when the file is written). It is read once and kept in memory, so typing a preset never reads
@@ -224,8 +223,24 @@ editor is a dialog laid out like Settings: title and close button on top, Cancel
   (`owner`: a player id or `dm`).
 - **Host API:** `GET /api/dice-presets` (the list), `POST /api/dice-presets` (`{preset, previous?}`: create, or replace the
   preset with the command `previous`), `DELETE /api/dice-presets/{command}`, `GET /api/dice-presets/items` (the names an
-  item side may use), `POST /api/dice-presets/claim` (`{id, ts, item, actorId}`). Players use their cookie, the DM page the
-  DM chat token. Texts: `dicePresets.*` in `texts.json`.
+  item side may use). Players use their cookie, the DM page the DM chat token. Texts: `dicePresets.*` in `texts.json`.
+
+## Item links
+
+An item a chat message came up with is a link in it: an item side of a [dice preset](#dice-presets) roll, or an item outcome
+(`{"item": "<name>"}`) of a downtime move's table (`restConfig.table`, docs/AUTOMATION_V2_SCHEMA.md), such as the Potioncraft
+Kit's ingredients, on the rest report's line. Only the player who sent the message (its `fromId`: who rolled, who rested)
+clicks a link to claim the item into one of their characters (asked when they have several), once, as the DM's compendium
+"add" would; everyone else, the DM included, sees the name, struck through with who claimed it once it is claimed.
+
+- **Messages:** a preset roll keeps its items in `preset.items` (`claimedBy` sent as `rollUpdate`). A report keeps them in
+  `itemLinks: [{line, name, claimedBy?}]`, `line` indexing the message text's lines (sent as `chatUpdate`); the chat links
+  the last occurrence of the name on that line (`web/src/item-links.ts`). The rest dialog names the report lines' items
+  (`[{line, name}]` from `rollRestTable`, `line` counted from the first move line): on the report's chat message
+  (`reportItems`, a public short- or long-rest report) or, for a rest the host commits, its request (`result.items`). The
+  host keeps only compendium items the line shows, spelled as the compendium does (`ItemLinkService.reportLinks`).
+- **Host API:** `POST /api/item-links/claim` (`{id, ts, item, actorId}`: the message, the item's index in its links, the
+  receiving character), with the player's cookie. Texts: `itemLinks.*` in `texts.json`.
 
 ## Character automation and older data
 

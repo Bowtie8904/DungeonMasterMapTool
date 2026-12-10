@@ -61,7 +61,10 @@ export interface FieldDescriptor {
   options?: readonly ChoiceOption[];
   /** Sub-fields of a `group` field, or of each item of a `list`/`options` field. */
   fields?: Readonly<Record<string, FieldDescriptor>>;
-  /** Kind of each item of a `list` field whose items are plain values (no `fields`). */
+  /**
+   * Kind of each item of a `list` field whose items are plain values (no `fields`). With `fields` of exactly one field, the list
+   * is mixed (`mixedKey`): each item is a plain value or an object of that one field (a downtime table's text or `{item}` row).
+   */
   item?: FieldKind;
   /** The shape (`SHAPES`) a field of this kind edits, when it is a shared one: `effect`, `dice` and similar. */
   shape?: ShapeName;

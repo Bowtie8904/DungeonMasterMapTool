@@ -33,6 +33,12 @@ class OnlineServerDicePresetsTest extends OnlineServerTestBase {
         return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    private HttpResponse<String> claimHttp(String cookie, JsonNode body) throws Exception {
+        return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/item-links/claim"))
+                .header("Content-Type", "application/json").header("Cookie", cookie)
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private static ObjectNode save(String command, String previous, String faces) throws Exception {
         ObjectNode body = MAPPER.createObjectNode();
         if (previous != null) body.put("previous", previous);
@@ -119,7 +125,7 @@ class OnlineServerDicePresetsTest extends OnlineServerTestBase {
     }
 
     @Test
-    void aRolledItemIsClaimedOnceIntoACharacterAndTheCardShowsWho() throws Exception {
+    void aRolledItemIsClaimedOnceByItsRollerIntoACharacterAndTheCardShowsWho() throws Exception {
         compendiumDir = catalogs;
         String potion = "Test Starting Health Potion";
         campaign.getActors().add(Campaign.Actor.builder().id("hero").name("Hero").ownerId(playerId()).build());
@@ -151,16 +157,21 @@ class OnlineServerDicePresetsTest extends OnlineServerTestBase {
 
             ObjectNode claim = MAPPER.createObjectNode().put("id", roll.path("id").asLong()).put("ts", roll.path("ts").asLong())
                     .put("item", 0).put("actorId", "hero");
-            var claimed = presetsHttp("POST", "/claim", cookie, null, claim);
+            // Only the player who rolled claims its items.
+            var foreign = claimHttp(allyCookie("ally"), claim);
+            assertEquals(409, foreign.statusCode());
+            assertEquals(TextCatalog.sharedText("itemLinks.notYours", Map.of("name", roll.path("from").asText())),
+                    MAPPER.readTree(foreign.body()).path("error").asText());
+            var claimed = claimHttp(cookie, claim);
             assertEquals(200, claimed.statusCode(), claimed.body());
             JsonNode update = inbox.next("rollUpdate");
             assertEquals("Hero", update.path("preset").path("items").get(0).path("claimedBy").path("name").asText());
             assertTrue(savedSheet("hero").toString().contains(potion), "the potion is on the sheet");
-            var again = presetsHttp("POST", "/claim", cookie, null, claim);
+            var again = claimHttp(cookie, claim);
             assertEquals(409, again.statusCode());
-            assertEquals(TextCatalog.sharedText("dicePresets.item.claimed", Map.of("item", potion, "name", "Hero")),
+            assertEquals(TextCatalog.sharedText("itemLinks.claimed", Map.of("item", potion, "name", "Hero")),
                     MAPPER.readTree(again.body()).path("error").asText());
-            assertEquals(409, presetsHttp("POST", "/claim", cookie, null, claim.put("item", 3)).statusCode());
+            assertEquals(409, claimHttp(cookie, claim.put("item", 3)).statusCode());
         } finally { ws.abort(); }
     }
 }

@@ -41,6 +41,11 @@ public final class ChatReportMarkers {
         return text.startsWith(SHORT_REST + "\n");
     }
 
+    /** Whether a chat message's text is a short- or long-rest report (its marker line). */
+    public static boolean isRestReport(String text) {
+        return isShortRestReport(text) || text.startsWith(LONG_REST + "\n");
+    }
+
     /** Whether a chat message is an action report that records a death move: the flag, or the title form of older hosts. */
     public static boolean isDeathMoveReport(JsonNode message) {
         if (message.path(DEATH_MOVE_REPORT).asBoolean(false)) return true;

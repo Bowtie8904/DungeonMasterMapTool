@@ -191,9 +191,9 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
         };
         void share().catch((e: Error) => report(e.message));
       },
-      onLog: (text, rollSource, restDice, incomingDamage) => {
-        const send = () => { if (!conn.send({ type: 'chat', text, rollSource, restDice, incomingDamage, actorId, whisper: false })) report(sharedText('sheet.notConnected.report')); };
-        if (restDice) { changed!(); void changed!.flush().then(send).catch((e: Error) => report(e.message)); }
+      onLog: (text, rollSource, restDice, incomingDamage, reportItems) => {
+        const send = () => { if (!conn.send({ type: 'chat', text, rollSource, restDice, incomingDamage, reportItems, actorId, whisper: false })) report(sharedText('sheet.notConnected.report')); };
+        if (restDice || reportItems) { changed!(); void changed!.flush().then(send).catch((e: Error) => report(e.message)); }
         else send();
       },
       onRoll: (r) => {

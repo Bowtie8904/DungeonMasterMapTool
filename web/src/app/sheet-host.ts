@@ -257,9 +257,9 @@ export class SheetHost {
       conditions: app.conditionsFor(a.id),
       onShare: (entry, quantity) => { void app.shareEntry(a.id, entry, quantity).catch((e: Error) => app.toast(e.message)); },
       onPrepareShare: () => changed.flush(), onOpenPartyInventory: () => app.openPartyInventory(),
-      onLog: (text, rollSource, restDice, incomingDamage) => {
-        const send = () => { if (!app.conn.send({ type: 'chat', text, rollSource, restDice, incomingDamage, actorId: a.id, whisper: false })) app.toast(sharedText('sheet.notConnected.report')); };
-        if (restDice) { changed(); void changed.flush().then(send).catch((e: Error) => app.toast(e.message)); }
+      onLog: (text, rollSource, restDice, incomingDamage, reportItems) => {
+        const send = () => { if (!app.conn.send({ type: 'chat', text, rollSource, restDice, incomingDamage, reportItems, actorId: a.id, whisper: false })) app.toast(sharedText('sheet.notConnected.report')); };
+        if (restDice || reportItems) { changed(); void changed.flush().then(send).catch((e: Error) => app.toast(e.message)); }
         else send();
       },
       artwork: a.artwork,

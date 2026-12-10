@@ -1459,7 +1459,10 @@ export const STEPS: Readonly<Record<string, StepDescriptor>> = {
         placement: place(['downtime'], 'Only in a downtime move.'),
         fields: {
           dice: dice(), repeat: dice('Repeat', 'Dice deciding how often to roll.'),
-          outcomes: field('Rows', 'list', 'The table\'s rows.', { item: 'name' }),
+          outcomes: field('Rows', 'list', 'The table\'s rows. A row marked Item names a compendium item the player can claim from the rest report.', {
+            item: 'name',
+            fields: { item: field('Item', 'name', 'The row names a weapon, armor, item or consumable of the compendium: the rest report links it for the resting player to claim.') },
+          }),
         },
       }),
       craft: field('Craft', 'id', 'A downtime move that crafts.', { ref: 'craft', placement: place(['downtime'], 'Only in a downtime move.') }),

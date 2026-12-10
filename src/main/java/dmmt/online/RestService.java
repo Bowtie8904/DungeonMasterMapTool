@@ -119,6 +119,10 @@ final class RestService extends SessionService {
             }
             craftRecipeConsumables(before, next, request.path("picks"), report);
             message.put("text", String.join("\n", report));
+            // The items the report's lines name (a downtime table's item outcomes), as links the resting player claims. The
+            // report's first two lines are its title and subtitle (formatRestReport).
+            ArrayNode itemLinks = itemLinks().reportLinks(request.path("result").path("items"), message.path("text").asText(), 2);
+            if (itemLinks != null) message.set("itemLinks", itemLinks);
             if ("short".equals(kind) && request.path("result").path("dice").isArray()) {
                 // The dice of moves aimed at other characters were applied here and are not offered for a reroll.
                 ArrayNode dice = MAPPER.createArrayNode();

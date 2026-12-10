@@ -1,0 +1,7 @@
+{
+ "id": "heal-ingredient",
+ "image": "/item-icons/delapouite/herbs-bundle.svg",
+ "name": "Heal ingredient",
+ "rarity": "Common",
+ "text": "A potioncraft ingredient (Potioncraft Kit). In a potion: Clear 2 Hit Points (2d8 direct physical damage if inverted)."
+}

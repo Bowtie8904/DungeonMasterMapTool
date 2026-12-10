@@ -1,0 +1,7 @@
+{
+ "id": "bolster-ingredient",
+ "image": "/item-icons/lorc/crystal-cluster.svg",
+ "name": "Bolster ingredient",
+ "rarity": "Common",
+ "text": "A potioncraft ingredient (Potioncraft Kit). In a potion: Double the effectiveness of all ingredients in the potion."
+}

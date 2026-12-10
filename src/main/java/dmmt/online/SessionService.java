@@ -109,6 +109,10 @@ abstract class SessionService {
         return session.presets;
     }
 
+    final ItemLinkService itemLinks() {
+        return session.itemLinks;
+    }
+
     final FeatureSteps steps() {
         return session.steps;
     }

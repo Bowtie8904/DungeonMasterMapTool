@@ -1,12 +1,12 @@
 // A dice preset roll's chat card, a special message like the party and transfer cards: the preset's name as its headline,
-// then either its report sentence or each die row's result. Items the dice came up with are links a player
-// clicks once to claim the item into a character. A preset of numbers alone without a report is drawn as an ordinary roll
+// then either its report sentence or each die row's result. Items the dice came up with are links the player who rolled
+// clicks once to claim the item into a character (item-links.ts). A preset of numbers alone without a report is drawn as an ordinary roll
 // titled with the preset's name (chat.ts `rollBody`).
 import { el } from '../core/dom';
-import { sharedText } from '../daggerheart/text-catalog';
+import { itemLinkElement } from '../item-links';
 import type { PresetCard } from './model';
 
-/** Claims item `index` of a preset roll's card (the player chat sets it; the DM chat shows items without it). */
+/** Claims item `index` of a preset roll's card (only for the player who rolled it). */
 export type PresetItemClaim = (index: number, name: string) => void;
 
 /** Whether a card has only rows of numbers and no report: it is drawn as an ordinary roll. */
@@ -14,17 +14,11 @@ export function presetNumbersOnly(card: PresetCard): boolean {
   return card.report === undefined && !card.reportParts && card.rows.every(row => !Array.isArray(row.labels));
 }
 
-/** An item link: a button while it can be claimed, else its name marked with who claimed it. */
+/** An item the dice came up with, as a link (item-links.ts). */
 function itemLink(card: PresetCard, index: number, claim?: PresetItemClaim): HTMLElement {
   const item = card.items?.[index];
   const name = item?.name ?? '';
-  if (item?.claimedBy) {
-    return el('span', { class: 'preset-item claimed', title: sharedText('dicePresets.item.claimedBy', { name: item.claimedBy.name }) }, name);
-  }
-  if (!claim || !item) return el('span', { class: 'preset-item' }, name);
-  const link = el('button', { type: 'button', class: 'preset-item claimable', title: sharedText('dicePresets.item.claim', { item: name }) }, name);
-  link.addEventListener('click', () => claim(index, name));
-  return link;
+  return itemLinkElement(name, item?.claimedBy, claim && item ? () => claim(index, name) : undefined);
 }
 
 /** The report sentence with its item links. */

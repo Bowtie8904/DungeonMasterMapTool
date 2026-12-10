@@ -294,6 +294,84 @@ class OnlineServerRestAndDowntimeTest extends OnlineServerTestBase {
         assertTrue(response.body().contains("already carry 5 " + crafted.path("name").asText()), response.body());
     }
 
+    /**
+     * The items a rest report's lines name (a downtime table's item outcomes) become the message's item links: only compendium
+     * items its line shows, spelled as the compendium does. The resting player claims each once; another player cannot.
+     */
+    @Test
+    void aRestReportLinksTheItemsItsLinesNameForTheRestingPlayerToClaim() throws Exception {
+        compendiumDir = catalogs;
+        campaign.getActors().add(Campaign.Actor.builder().id("forager").name("Forager").ownerId(playerId()).build());
+        ObjectNode sheet = communitySheet(COMMUNITY);
+        sheet.putArray("inventory");
+        sheet.putArray("effects");
+        if (sheet.path("className").asText().isBlank()) sheet.put("className", "Test Class");
+        if (!sheet.path("traits").isArray()) sheet.putArray("traits");
+        sheet.remove("mancer");
+        store.saveSheet(campaign.getId(), "forager", sheet.toString());
+        String cookie = cookie();
+        ObjectNode saved = (ObjectNode) MAPPER.readTree(store.loadSheet(campaign.getId(), "forager"));
+        ObjectNode request = MAPPER.createObjectNode().put("actorId", "forager");
+        ObjectNode rest = request.putObject("rest").put("kind", "long")
+                .put("report", "LONG REST\nForager took 1 downtime move\n• Kit: 1d6 = 4: Test Plain Item\n• Kit: 1d6 = 2: No Such Item");
+        rest.set("sheet", saved.deepCopy().put("shortRestsInRow", 0));
+        rest.putArray("picks");
+        ArrayNode items = rest.putObject("result").putArray("items");
+        items.addObject().put("line", 0).put("name", "test plain item");
+        items.addObject().put("line", 1).put("name", "No Such Item");
+        items.addObject().put("line", 1).put("name", "Test Plain Item");
+        items.addObject().put("line", 7).put("name", "Test Plain Item");
+        var response = featureHttp(cookie, request);
+        assertEquals(200, response.statusCode(), response.body());
+        JsonNode message = dmMessages.stream().filter(m -> m.has("itemLinks")).reduce((a, b) -> b).orElseThrow();
+        assertEquals("[{\"line\":2,\"name\":\"Test Plain Item\"}]", message.path("itemLinks").toString());
+
+        ObjectNode claim = MAPPER.createObjectNode().put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong())
+                .put("item", 0).put("actorId", "forager");
+        java.util.function.BiFunction<String, JsonNode, HttpResponse<String>> claimHttp = (who, body) -> {
+            try {
+                return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/item-links/claim"))
+                        .header("Content-Type", "application/json").header("Cookie", who)
+                        .POST(HttpRequest.BodyPublishers.ofString(body.toString())).build(), HttpResponse.BodyHandlers.ofString());
+            } catch (Exception e) { throw new AssertionError(e); }
+        };
+        var foreign = claimHttp.apply(allyCookie("ally"), claim);
+        assertEquals(409, foreign.statusCode());
+        assertEquals(TextCatalog.sharedText("itemLinks.notYours", Map.of("name", message.path("from").asText())),
+                MAPPER.readTree(foreign.body()).path("error").asText());
+        var claimed = claimHttp.apply(cookie, claim);
+        assertEquals(200, claimed.statusCode(), claimed.body());
+        assertTrue(MAPPER.readTree(store.loadSheet(campaign.getId(), "forager")).path("inventory").toString().contains("Test Plain Item"));
+        JsonNode stored = store.historyEntry(campaign.getId(), message.path("id").asLong(), message.path("ts").asLong());
+        assertEquals("Forager", stored.path("itemLinks").get(0).path("claimedBy").path("name").asText());
+        var again = claimHttp.apply(cookie, claim);
+        assertEquals(TextCatalog.sharedText("itemLinks.claimed", Map.of("item", "Test Plain Item", "name", "Forager")),
+                MAPPER.readTree(again.body()).path("error").asText());
+    }
+
+    /**
+     * A rest the sheet commits itself posts its report as a chat message: the items its lines name ({@code reportItems}) become
+     * the message's item links on a public short or long rest report only.
+     */
+    @Test
+    void aRestReportPostedAsChatLinksTheItemsItsLinesName() throws Exception {
+        compendiumDir = catalogs;
+        String cookie = cookie();
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie, inbox);
+        try {
+            String text = "LONG REST\nForager took 1 downtime move\n• Kit: 1d6 = 4: Test Plain Item";
+            ObjectNode chat = MAPPER.createObjectNode().put("type", "chat").put("text", text).put("whisper", false);
+            chat.putArray("reportItems").addObject().put("line", 0).put("name", "test plain item");
+            ws.sendText(chat.toString(), true).join();
+            JsonNode posted = inbox.next("chat");
+            assertEquals("[{\"line\":2,\"name\":\"Test Plain Item\"}]", posted.path("itemLinks").toString());
+            // Not a rest report: no links.
+            ws.sendText(chat.deepCopy().put("text", "Kit: Test Plain Item").toString(), true).join();
+            assertFalse(inbox.next("chat").has("itemLinks"));
+        } finally { ws.abort(); }
+    }
+
     private JsonNode rd2Automation(String file, String id) throws Exception {
         JsonNode catalog = TestCatalogs.read(catalogs, file);
         for (JsonNode entry : catalog.path("entries"))

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Item links visual check</title></head>
+<body>
+<main style="display:flex;flex-wrap:wrap;gap:24px;padding:24px;align-items:flex-start" id="cards"></main>
+<pre id="result">RUNNING</pre>
+<script type="module">
+// Item links on a rest report and a dice preset card: claimable for the player who sent them, plain names for everyone else.
+import '../src/styles/index.css';
+import { renderLogEntry } from '../src/chat.ts';
+import { setItemLinkClaimer } from '../src/item-links.ts';
+import { TextCatalog, useTextCatalog } from '../src/daggerheart/text-catalog.ts';
+import texts from '../../dmmap-daggerheart/texts.json';
+useTextCatalog(TextCatalog.from(texts));
+const claims = [];
+setItemLinkClaimer((message, index, name) => claims.push(name));
+const common = { ts: Date.now(), fromId: 'mira', from: 'Mira Ashvale' };
+const rest = { ...common, id: 1, text: ['SHORT REST', 'Mira Ashvale took 1 downtime move',
+  '• Potioncraft Kit - Forage for ingredients: used',
+  '• Potioncraft Kit: 1d4+2 = 4; 3 results',
+  '• Potioncraft Kit: 1d6 = 1: Heal ingredient',
+  '• Potioncraft Kit: 1d6 = 5: Bolster ingredient',
+  '• Potioncraft Kit: 1d6 = 1: Heal ingredient'].join('\n'),
+  itemLinks: [{ line: 4, name: 'Heal ingredient' }, { line: 5, name: 'Bolster ingredient', claimedBy: { actorId: 'a', name: 'Mira Ashvale' } },
+    { line: 6, name: 'Heal ingredient' }] };
+const preset = { ...common, id: 2, expression: '1d6', rolls: [4], total: 4, preset: { command: 'forage', name: 'Forage', args: [],
+  rows: [{ name: 'Find', sides: 6, values: [4], labels: ['Rope'], items: [0] }], items: [{ name: 'Rope' }],
+  report: 'You find Rope.', reportParts: ['You find ', { item: 0 }, '.'] } };
+for (const viewer of ['mira', 'tobin']) {
+  const column = document.createElement('section');
+  column.style.width = '296px';
+  column.append(Object.assign(document.createElement('h3'), { textContent: viewer === 'mira' ? 'Sender' : 'Another player' }),
+    renderLogEntry({ kind: 'chat', m: rest }, viewer), renderLogEntry({ kind: 'roll', m: preset }, viewer));
+  document.getElementById('cards').append(column);
+}
+try {
+  const assert = (ok, message) => { if (!ok) throw new Error(message); };
+  const [own, other] = document.querySelectorAll('#cards section');
+  assert(own.querySelectorAll('.item-link.claimable').length === 3, 'The sender sees three claimable links');
+  assert(own.querySelectorAll('.item-link.claimed').length === 1, 'A claimed link is marked');
+  assert(other.querySelectorAll('.item-link.claimable').length === 0, 'Nobody else may claim');
+  own.querySelector('.rest-moves .item-link.claimable').click();
+  assert(claims[0] === 'Heal ingredient', 'A click claims its item');
+  document.getElementById('result').textContent = 'PASS';
+} catch (error) {
+  document.getElementById('result').textContent = `FAIL ${error.message}`;
+}
+</script>
+</body>
+</html>

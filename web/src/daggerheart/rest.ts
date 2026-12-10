@@ -188,7 +188,10 @@ export interface RestResult { lines: string[]; dice?: RestDie[]; allies?: RestAl
   /** The core moves aimed at other characters, which the host applies (`RestAllyMove`). */
   allyMoves?: RestAllyMove[];
   /** The structured line of each die (by index), sent with the report's dice (`reportedRestDice`). */
-  diceText?: (RestDieText | null)[] }
+  diceText?: (RestDieText | null)[];
+  /** The items the report's lines name (`line`: an index into `lines`), which the host turns into the message's item links. */
+  items?: RestReportItem[] }
+export interface RestReportItem { line: number; name: string }
 
 export function resolveRest(c: CharacterSheet, kind: RestKind, picks: RestPick[], o: RestOptions = {}, roll: DiceRoll = unrolledDice,
   context: RestContext = {}): RestResult {
@@ -213,6 +216,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
     if (returned) lines.push(returned);
   }
   const rolledDice: RestDie[] = [];
+  const items: RestReportItem[] = [];
   const slots = restSlots(c, kind, o);
   if (picks.length > slots.length) throw new Error(sharedText('rest.error.tooManyMoves'));
   picks.forEach((p, i) => {
@@ -296,7 +300,10 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
     lines.push(line);
     if (v2Move.config.craft) lines.push(sharedText('rest.line.craft', { source: v2Move.source.name }));
     if (v2Move.config.forage) lines.push(sharedText('rest.line.forage', { source: v2Move.source.name }));
-    if (v2Move.config.table) rollRestTable(c, v2Move, dice, line => lines.push(line));
+    if (v2Move.config.table) rollRestTable(c, v2Move, dice, (line, item) => {
+      if (item) items.push({ line: lines.length, name: item });
+      lines.push(line);
+    });
   };
   // `rest.started` choices (extra moves, rerolls), before the moves.
   for (const choice of v2Choices.filter(choice => restEventOf(choice) === 'rest.started')) v2Run(choice, restEvent());
@@ -388,7 +395,7 @@ function resolveRestOnSheet(c: CharacterSheet, kind: RestKind, picks: RestPick[]
   syncDerived(c);
   const diceText = structureRestLines(lines, rolledDice);
   return { lines, dice: rolledDice, ...allyRuns.length && { allies: allyRuns }, ...allyMoves.length && { allyMoves },
-    ...diceText.some(Boolean) && { diceText } };
+    ...diceText.some(Boolean) && { diceText }, ...items.length && { items } };
 }
 
 const ALLY_MOVES: readonly string[] = ['tend', 'repair', 'tend-all', 'repair-all'] satisfies RestAllyMoveId[];

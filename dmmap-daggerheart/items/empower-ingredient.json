@@ -1,0 +1,7 @@
+{
+ "id": "empower-ingredient",
+ "image": "/item-icons/lorc/root-tip.svg",
+ "name": "Empower ingredient",
+ "rarity": "Common",
+ "text": "A potioncraft ingredient (Potioncraft Kit). In a potion: You gain a +2 bonus to your next damage roll."
+}

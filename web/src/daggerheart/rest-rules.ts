@@ -696,10 +696,11 @@ const isProtected = (effect: CharacterSheet['effects'][number]) => !!effect.dmMa
 /**
  * A downtime move's result table (`restConfig.table`), rolled after the move's steps: the repeat
  * roll (when declared) gives the number of results, then each result rolls the table's dice and reads `outcomes[total - 1]` clamped
- * to the list. Each report line is pushed as its roll is made (the rest records a die with the line it belongs to).
+ * to the list. Each report line is pushed as its roll is made (the rest records a die with the line it belongs to); a line
+ * whose outcome is an item (`{item}`) is pushed with that item's name, which the report links.
  */
 export function rollRestTable(c: CharacterSheet, entry: RestRule, dice: (expression: string) => { value: number; text: string },
-  push: (line: string) => void): void {
+  push: (line: string, item?: string) => void): void {
   const table = entry.config.table!;
   const index = entry.source.automation.rules.indexOf(entry.rule);
   const at = `${index < 0 ? '' : `/rules/${index}`}/steps/${entry.rule.steps.indexOf(entry.config)}/table`;
@@ -726,6 +727,7 @@ export function rollRestTable(c: CharacterSheet, entry: RestRule, dice: (express
   for (let i = 0; i < count; i++) {
     const rolled = dice(expression);
     const outcome = table.outcomes[Math.max(0, Math.min(table.outcomes.length - 1, rolled.value - 1))];
-    push(sharedText('rest.table.result', { source: source.name, dice: expression, result: rolled.text, text: outcome }));
+    const item = typeof outcome === 'string' ? undefined : outcome.item;
+    push(sharedText('rest.table.result', { source: source.name, dice: expression, result: rolled.text, text: typeof outcome === 'string' ? outcome : outcome.item }), item);
   }
 }

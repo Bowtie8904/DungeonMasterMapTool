@@ -753,7 +753,12 @@
           "type": "object", "required": ["dice", "outcomes"], "additionalProperties": false,
           "properties": {
             "dice": { "$ref": "#/$defs/dice" }, "repeat": { "$ref": "#/$defs/dice" },
-            "outcomes": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "$ref": "#/$defs/label" } }
+            "outcomes": {
+              "type": "array", "minItems": 1, "maxItems": 100,
+              "items": { "anyOf": [{ "$ref": "#/$defs/label" }, {
+                "type": "object", "required": ["item"], "additionalProperties": false, "properties": { "item": { "$ref": "#/$defs/label" } }
+              }] }
+            }
           }
         },
         "craft": { "$ref": "#/$defs/id" }, "forage": { "const": true }, "cast": { "$ref": "#/$defs/id" }

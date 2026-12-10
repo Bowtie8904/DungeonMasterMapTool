@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { automationRollsView, keptRolls, renderLogEntry, rollDetails, setPresetItemClaim } from './chat';
+import { automationRollsView, keptRolls, renderLogEntry, rollDetails } from './chat';
+import { setItemLinkClaimer } from './item-links';
 import { installFakeDom, type FakeElement } from './test-support/fake-dom';
 import type { ChatMessage, RollMessage } from './protocol';
 import { sharedText } from './daggerheart/text-catalog';
@@ -85,7 +86,7 @@ it('renders a dice preset roll with only its report sentence, whose items are cl
   installFakeDom();
   try {
     const claim = vi.fn();
-    setPresetItemClaim(claim);
+    setItemLinkClaimer(claim);
     const preset = { command: 'forage', name: 'Forage', args: ['dark swamp', '1'],
       rows: [{ name: 'Find', sides: 6, values: [6], labels: ['Rope'], items: [0] }, { name: 'Portions', sides: 4, values: [3], total: 3 }],
       items: [{ name: 'Rope' }], report: 'In the dark swamp you find 3 portions of Rope.',
@@ -98,13 +99,37 @@ it('renders a dice preset roll with only its report sentence, whose items are cl
     expect(card.querySelector('.preset-subtitle')).toBeNull();
     expect(card.querySelector('.preset-sentence')!.text()).toBe('In the dark swamp you find 3 portions of Rope.');
     expect(card.querySelector('.preset-results')).toBeNull();
-    await card.querySelector('.preset-item.claimable')!.click();
+    await card.querySelector('.item-link.claimable')!.click();
     expect(claim).toHaveBeenCalledWith(roll, 0, 'Rope');
+    // Only the player who rolled claims its items; the others see the name.
+    const other = renderLogEntry({ kind: 'roll', m: roll }, 'p2') as unknown as FakeElement;
+    expect(other.querySelector('.item-link.claimable')).toBeNull();
+    expect(other.querySelector('.item-link')!.text()).toBe('Rope');
     const claimed = renderLogEntry({ kind: 'roll', m: { ...roll, preset: { ...preset, items: [{ name: 'Rope', claimedBy: { actorId: 'hero', name: 'Hero' } }] } } },
       'p1') as unknown as FakeElement;
-    expect(claimed.querySelector('.preset-item.claimable')).toBeNull();
-    expect(claimed.querySelector('.preset-item.claimed')!.text()).toBe('Rope');
-  } finally { setPresetItemClaim(undefined); vi.unstubAllGlobals(); }
+    expect(claimed.querySelector('.item-link.claimable')).toBeNull();
+    expect(claimed.querySelector('.item-link.claimed')!.text()).toBe('Rope');
+  } finally { setItemLinkClaimer(undefined); vi.unstubAllGlobals(); }
+});
+
+it('links the items a rest report names, claimable by the resting player only', async () => {
+  installFakeDom();
+  try {
+    const claim = vi.fn();
+    setItemLinkClaimer(claim);
+    const m: ChatMessage = { id: 4, ts: 0, fromId: 'p1', from: 'Mara',
+      text: ['SHORT REST', 'Mara took 1 downtime move', '• Kit: 1d6 = 2: Rope', '• Kit: 1d6 = 3: Rope'].join('\n'),
+      itemLinks: [{ line: 2, name: 'Rope' }, { line: 3, name: 'Rope', claimedBy: { actorId: 'hero', name: 'Hero' } }] };
+    const card = renderLogEntry({ kind: 'chat', m }, 'p1') as unknown as FakeElement;
+    const lines = card.querySelectorAll('.rest-moves li');
+    expect(lines[0].text()).toBe('Kit: 1d6 = 2: Rope');
+    await lines[0].querySelector('.item-link.claimable')!.click();
+    expect(claim).toHaveBeenCalledWith(m, 0, 'Rope');
+    expect(lines[1].querySelector('.item-link.claimable')).toBeNull();
+    expect(lines[1].querySelector('.item-link.claimed')!.text()).toBe('Rope');
+    const other = renderLogEntry({ kind: 'chat', m }, 'p2') as unknown as FakeElement;
+    expect(other.querySelector('.item-link.claimable')).toBeNull();
+  } finally { setItemLinkClaimer(undefined); vi.unstubAllGlobals(); }
 });
 
 it('renders a dice preset roll without a report as its rows: labels, and one total per row of numbers', () => {

@@ -1,0 +1,7 @@
+{
+ "id": "invert-ingredient",
+ "image": "/item-icons/lorc/mushroom.svg",
+ "name": "Invert ingredient",
+ "rarity": "Common",
+ "text": "A potioncraft ingredient (Potioncraft Kit). In a potion: All ingredient effects become harmful (Mark a Stress or Hit Point instead of clearing it, receive a -1 penalty to the next Roll instead of a +1 bonus, etc.)."
+}

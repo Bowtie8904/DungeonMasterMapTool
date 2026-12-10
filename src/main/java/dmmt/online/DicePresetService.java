@@ -51,7 +51,6 @@ final class DicePresetService extends SessionService {
         app.post("/api/dice-presets", this::handleSave);
         app.delete("/api/dice-presets/{command}", this::handleDelete);
         app.get("/api/dice-presets/items", this::handleItems);
-        app.post("/api/dice-presets/claim", ctx -> sheets().withSheetOperation(ctx, this::handleClaim));
     }
 
     /** The compendium categories an item side may name, with the shared card category each becomes. */
@@ -110,58 +109,6 @@ final class DicePresetService extends SessionService {
             canonical.put(name, item.entry().path("name").asText().strip());
         }
         return canonical.isEmpty() ? preset : DicePresets.withItemNames(preset, name -> canonical.getOrDefault(name, name));
-    }
-
-    /**
-     * A player claims an item a preset roll came up with ({@code {id, ts, item, actorId}}: the roll, the item's index in its
-     * card's {@code items}, the receiving character): the item is added to the character as the DM's compendium "add" would,
-     * and the roll's card marks it claimed ({@code claimedBy}) for everyone. Each item is claimed once, by a player who sees the
-     * roll (not a DM secret roll).
-     */
-    void handleClaim(Context ctx) {
-        synchronized (lock) {
-            String playerId = players().requirePlayer(ctx);
-            if (playerId == null) return;
-            ctx.header("Cache-Control", "no-store");
-            try {
-                JsonNode request = MAPPER.readTree(ctx.body());
-                if (request == null || !request.isObject()) throw new IllegalArgumentException("Invalid claim request.");
-                ObjectNode roll = dice().findHistoryRoll(request);
-                String to = roll.path("toId").asText("");
-                if (roll.path("secret").asBoolean(false) || !to.isEmpty() && !playerId.equals(to)
-                        && !playerId.equals(roll.path("fromId").asText()))
-                    throw new IllegalArgumentException(TextCatalog.sharedText("dicePresets.item.notVisible"));
-                int index = request.path("item").asInt(-1);
-                JsonNode item = roll.path("preset").path("items").path(index);
-                if (!item.isObject()) throw new IllegalArgumentException(TextCatalog.sharedText("dicePresets.item.notVisible"));
-                String name = item.path("name").asText();
-                if (item.has("claimedBy"))
-                    throw new IllegalArgumentException(TextCatalog.sharedText("dicePresets.item.claimed",
-                            Map.of("item", name, "name", item.path("claimedBy").path("name").asText())));
-                Campaign.Actor actor = sheets().ownedActor(playerId, request.path("actorId").asText());
-                ObjectNode sheet = sheets().storedSheet(actor.getId());
-                if (sheet.isEmpty()) throw new IllegalArgumentException("Create and save the receiving character first.");
-                CatalogItem entry = findItem(name);
-                if (entry == null) throw new IllegalArgumentException(TextCatalog.sharedText("dicePresets.item.unavailable", Map.of("item", name)));
-                ObjectNode before = sheet.deepCopy();
-                CompendiumEntries.add(sheet, entry.category(), entry.entry());
-                sheets().refreshCatalogSheet(sheet, before);
-                sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong(0) + 1);
-                ObjectNode updated = roll.deepCopy();
-                ((ObjectNode) updated.path("preset").path("items").get(index)).putObject("claimedBy")
-                        .put("actorId", actor.getId()).put("name", actor.getName());
-                store.saveSheetsAndRoll(campaign().getId(), Map.of(actor.getId(), sheet), updated);
-                commits().inventoryChanged(actor, sheet);
-                dice().broadcastRollUpdate(updated);
-                LOG.info("{} claimed {} from a /{} roll for {}", players().playerName(playerId), name,
-                        roll.path("preset").path("command").asText(), actor.getName());
-                json(ctx, 200, MAPPER.createObjectNode().put("claimed", true).put("target", actor.getName()));
-            } catch (IllegalArgumentException e) {
-                json(ctx, 409, errorBody(e.getMessage()));
-            } catch (IOException e) {
-                json(ctx, 500, errorBody("Could not add the item to the character."));
-            }
-        }
     }
 
     private Path file() {

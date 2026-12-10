@@ -433,9 +433,11 @@ export type StateType = 'number' | 'boolean' | 'string' | { enum: string[] } | {
 export type TableOutcome = { min: number; max?: number; text: string; steps?: Step[] };
 /**
  * A downtime move's result table: `repeat` (optional) is rolled once for the number of results, then
- * `dice` once per result; a total `t` reads `outcomes[t - 1]`, clamped to the list.
+ * `dice` once per result; a total `t` reads `outcomes[t - 1]`, clamped to the list. An outcome `{item}` names a compendium
+ * weapon, armor, item or consumable: the report shows its name as a link its player claims into a character.
  */
-export type RestTable = { dice: Dice; outcomes: string[]; repeat?: Dice };
+export type RestTable = { dice: Dice; outcomes: RestTableOutcome[]; repeat?: Dice };
+export type RestTableOutcome = string | { item: string };
 /**
  * A companion training option. `choose` asks for a companion Experience (+1) or an attack step (damage die or range);
  * `stat` with `value` raises companion Stress slots or Evasion when trained, or (`hope`) gives the owner `value` extra Hope

@@ -22,12 +22,24 @@
         "sides": 6
        },
        "outcomes": [
-        "Heal",
-        "Soothe",
-        "Empower",
-        "Enhance",
-        "Bolster",
-        "Invert"
+        {
+         "item": "Heal ingredient"
+        },
+        {
+         "item": "Soothe ingredient"
+        },
+        {
+         "item": "Empower ingredient"
+        },
+        {
+         "item": "Enhance ingredient"
+        },
+        {
+         "item": "Bolster ingredient"
+        },
+        {
+         "item": "Invert ingredient"
+        }
        ],
        "repeat": {
         "count": 1,

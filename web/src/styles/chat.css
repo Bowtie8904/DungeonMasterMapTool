@@ -301,13 +301,13 @@ button.share-icon:disabled { opacity: .25; }
 .preset-result { display: grid; justify-items: center; gap: 3px; }
 .preset-result small { color: var(--muted); font-size: 10.5px; }
 .preset-result-faces { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; }
-.preset-face, .preset-results .preset-item { display: inline-block; padding: 5px 9px; border-radius: 7px; border: 1px solid var(--preset-label-border); background: var(--preset-label-bg); color: var(--preset-label-text); font-weight: 600; }
+.preset-face, .preset-results .item-link { display: inline-block; padding: 5px 9px; border-radius: 7px; border: 1px solid var(--preset-label-border); background: var(--preset-label-bg); color: var(--preset-label-text); font-weight: 600; }
 .preset-face.number { min-width: 34px; text-align: center; background: var(--control-bg); border-color: var(--border); color: var(--text); }
-.preset-item { font-weight: 600; color: var(--preset-item-text); }
-.preset-item.claimable { font: inherit; font-weight: 600; padding: 0 3px; border: 0; border-bottom: 1px dashed var(--preset-item-text); border-radius: 3px; background: var(--preset-item-bg); color: var(--preset-item-text); cursor: pointer; }
-.preset-item.claimable:hover, .preset-item.claimable:focus-visible { background: var(--preset-item-hover-bg); }
-.preset-results .preset-item.claimable { padding: 5px 9px; border: 1px dashed var(--preset-item-text); border-radius: 7px; }
-.preset-item.claimed { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--muted); }
+.item-link { font-weight: 600; color: var(--preset-item-text); }
+.item-link.claimable { font: inherit; font-weight: 600; padding: 0 3px; border: 0; border-bottom: 1px dashed var(--preset-item-text); border-radius: 3px; background: var(--preset-item-bg); color: var(--preset-item-text); cursor: pointer; }
+.item-link.claimable:hover, .item-link.claimable:focus-visible { background: var(--preset-item-hover-bg); }
+.preset-results .item-link.claimable { padding: 5px 9px; border: 1px dashed var(--preset-item-text); border-radius: 7px; }
+.item-link.claimed { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--muted); }
 .composer { position: relative; }
 .command-suggestions { position: absolute; left: 8px; right: 8px; bottom: calc(100% - 6px); z-index: 5; padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px var(--black-44); }
 .command-suggestion { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; padding: 5px 8px; border-radius: 5px; cursor: pointer; }

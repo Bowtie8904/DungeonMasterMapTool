@@ -2337,7 +2337,8 @@ belongs to a passive rule only. A passive rule's `restConfig` (`extraMoves`, `lo
 **Downtime actions.** An action rule with `timing: "downtime"` is a move of the rest dialog (the sheet hides it; `timing: "rest"` is
 listed nowhere). It is offered while its condition holds and its requirements, costs and uses can be met, as `<source>: <texts.button
 or label>`. Its `restConfig` may declare `rest`, `additional` and one of `table` (rolled after the steps: `repeat` once for the number
-of results, then `dice` per result, reading `outcomes[total - 1]` clamped to the list), `craft` (a consumable catalog ID the host adds to
+of results, then `dice` per result, reading `outcomes[total - 1]` clamped to the list; an outcome is a text or `{"item": "<name>"}`, a
+compendium weapon, armor, item or consumable whose name the report line shows as an [item link](ONLINE_PLAY.md#item-links)), `craft` (a consumable catalog ID the host adds to
 the inventory, `RestService.craftRecipeConsumables`, within the carry cap) and `forage` (the host rolls the foraged consumable). The
 host reads `craft` and `forage` from the rule's top-level `restConfig` (`hostDowntimeMoves`), keyed by the move ID the dialog sends,
 `act:<legacy key>|<rule ID>` (an invalid v2 source refuses the rest). The host's rest check reads a passive `restConfig.longMovesInShort`

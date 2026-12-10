@@ -1,11 +1,13 @@
 import { cardRequest } from '../api';
 import { pickActor } from '../actor-picker';
-import { LogEntry, renderLogEntry, setPresetItemClaim } from '../chat';
+import { LogEntry, renderLogEntry } from '../chat';
+import { setItemLinkClaimer, type ItemLinkMessage } from '../item-links';
+import { claimItemLink } from '../item-links-api';
 import { ChatActionReports } from '../chat-action-reports';
 import { chatEntryShown, type ChatViewer } from '../chat-filter';
 import { emoteCommand } from '../chat-command';
 import { presetCommand, presetUsage } from '../dice-presets/model';
-import { presetsApi, type DicePresetStore } from '../dice-presets/store';
+import { type DicePresetStore } from '../dice-presets/store';
 import type { CommandSuggestion } from '../dice-presets/suggestions';
 import { ChatPanel, MAX_CHAT_ENTRIES, renderChatLog } from '../chat-panel';
 import { rollButtons } from '../daggerheart/rollbuttons';
@@ -62,7 +64,7 @@ export class PlayerChat {
       onUnreadChanged: unread => host.setUnread(unread),
       commands: () => this.commands(),
     });
-    setPresetItemClaim((roll, index, name) => { void this.claimItem(roll, index, name).catch((error: Error) => host.toast(error.message)); });
+    setItemLinkClaimer((message, index, name) => { void this.claimItem(message, index, name).catch((error: Error) => host.toast(error.message)); });
     this.listenForDrops();
   }
 
@@ -89,8 +91,8 @@ export class PlayerChat {
     ];
   }
 
-  /** Claims an item of a preset roll's card into one of the player's characters (asked when they have several). */
-  private async claimItem(roll: RollMessage, index: number, name: string): Promise<void> {
+  /** Claims an item link of a preset roll or report into one of the player's characters (asked when they have several). */
+  private async claimItem(message: ItemLinkMessage, index: number, name: string): Promise<void> {
     const actors = this.host.actors.mine.filter(a => !a.disabled);
     if (!actors.length) throw new Error(`You need a character to receive ${name}.`);
     const picked = await pickActor(actors, `Claim ${name}`, 'Claim');
@@ -98,7 +100,7 @@ export class PlayerChat {
     if (!actor) return;
     const handle = await this.host.sheets.ensureSheet(actor);
     await handle.save.flush();
-    await presetsApi.claim(roll, index, actor.id);
+    await claimItemLink(message, index, actor.id);
     await handle.save.refresh();
     handle.bus.notify();
     this.host.toast(`${name} added to ${actor.name}.`);

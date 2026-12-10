@@ -17,7 +17,7 @@ import { DURATION_OPTIONS, PERIOD_OPTIONS, SHAPES, STARTER_TEXTS, TRACK_OPTIONS,
 import { EDITOR_WORDS, words } from './editor-words';
 import { placementProblem, type StepPlace } from './contexts';
 import { childPointer, splitPointer, type EntryModel, type Json } from './model';
-import { rollTarget, usesWords, type SummaryNames } from './summary';
+import { mixedKey, rollTarget, usesWords, type SummaryNames } from './summary';
 import type { ChoiceOption, FieldDescriptor, FieldTable } from './types';
 import { focusKey, row, select } from './ui';
 import { capitalize } from '../core/util/format';
@@ -504,6 +504,8 @@ function idControl(ctx: FieldContext, pointer: string, field: FieldDescriptor, d
 // ------------------------------------------------------------------------------------------------------------ lists
 
 function listControl(ctx: FieldContext, pointer: string, field: FieldDescriptor): HTMLElement {
+  const mixed = mixedKey(field);
+  if (mixed) return mixedListControl(ctx, pointer, field, mixed);
   const value = ctx.model.get(pointer);
   const fields = field.fields ?? (field.shape ? SHAPES[field.shape].fields : undefined);
   if (value !== undefined && !Array.isArray(value)) return customChip(ctx, pointer, field.name, VALUE_WORDS.custom);
@@ -530,6 +532,38 @@ function listControl(ctx: FieldContext, pointer: string, field: FieldDescriptor)
     box.append(card);
   });
   box.append(button(EDITOR_WORDS.addItem, () => ctx.model.insert(pointer, {}), { ariaLabel: `${EDITOR_WORDS.add}: ${field.name}` }));
+  return box;
+}
+
+/**
+ * A mixed list (`mixedKey`): a row each with its text and a switch named after the one field of `fields`, which makes the row an
+ * object of that field (a downtime table's `{item}` row) instead of a plain text.
+ */
+function mixedListControl(ctx: FieldContext, pointer: string, field: FieldDescriptor, key: string): HTMLElement {
+  const value = ctx.model.get(pointer);
+  if (value !== undefined && !Array.isArray(value)) return customChip(ctx, pointer, field.name, VALUE_WORDS.custom);
+  const sub = field.fields![key];
+  const box = el('div', { class: 'ee-list' });
+  (value ?? []).forEach((item, i) => {
+    const itemPointer = childPointer(pointer, i);
+    const object = isObject(item);
+    const text = object ? item[key] : item;
+    if (typeof text !== 'string' || object && Object.keys(item).length !== 1) {
+      box.append(customChip(ctx, itemPointer, `${field.name} ${i + 1}`, VALUE_WORDS.custom));
+      return;
+    }
+    const input = focusKey(el('input', { type: 'text', value: text }), `${itemPointer}#text`);
+    input.setAttribute('aria-label', `${field.name} ${i + 1}`);
+    const toggle = focusKey(el('input', { type: 'checkbox' }), `${itemPointer}#${key}`);
+    toggle.checked = object;
+    toggle.setAttribute('aria-label', `${field.name} ${i + 1}: ${sub.name}`);
+    const write = (structural: boolean) => ctx.model.set(itemPointer, toggle.checked ? { [key]: input.value } : input.value, structural);
+    input.addEventListener('input', () => write(false));
+    toggle.addEventListener('change', () => write(true));
+    box.append(el('div', { class: 'ee-inline' }, input, el('label', { class: 'ee-inline', title: sub.help }, toggle, sub.name),
+      button(EDITOR_WORDS.remove, () => ctx.model.remove(itemPointer), { class: 'link', ariaLabel: `${EDITOR_WORDS.remove}: ${field.name} ${i + 1}` })));
+  });
+  box.append(button(EDITOR_WORDS.addItem, () => ctx.model.insert(pointer, ''), { ariaLabel: `${EDITOR_WORDS.add}: ${field.name}` }));
   return box;
 }
 

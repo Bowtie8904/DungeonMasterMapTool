@@ -24,7 +24,9 @@
         "Test One",
         "Test Two",
         "Test Three",
-        "Test Four",
+        {
+         "item": "Test Plain Item"
+        },
         "Test Five",
         "Test Six"
        ],
