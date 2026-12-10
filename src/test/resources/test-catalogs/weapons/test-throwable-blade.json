@@ -1,0 +1,17 @@
+{
+ "id": "test-throwable-blade",
+ "name": "Test Throwable Blade",
+ "tier": 1,
+ "weapon": {
+  "slot": "primary",
+  "trait": "Agility",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 1,
+   "type": "physical"
+  },
+  "burden": "One-Handed",
+  "throwable": true
+ }
+}

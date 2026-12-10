@@ -605,6 +605,33 @@ export function weaponWithProfile(w: Weapon, label?: string): Weapon {
     damageType: profile.damageType ?? w.damageType, profile: profile.label } : w;
 }
 
+/** The SRD throwing rule's attack: a throw rolls Finesse at a target within Very Close range. */
+export const THROWN_TRAIT: TraitName = 'Finesse';
+export const THROWN_RANGE = 'Very Close';
+
+/**
+ * Whether the sheet offers the weapon's Throw attack: a throwable Melee weapon (`weapon.throwable`). At any other range the throw
+ * (Very Close) would reach no farther than the weapon's own attack, so it is never better.
+ */
+export function canThrow(w: Weapon): boolean {
+  return !!w.throwable && !w.generated && w.range === 'Melee';
+}
+
+/** The weapon as thrown (`weapon.throwable`): its own damage with Finesse at Very Close range; rolls carry the `thrown` tag. */
+export function thrownWeapon(w: Weapon): Weapon {
+  return { ...w, trait: THROWN_TRAIT, range: THROWN_RANGE, thrown: true };
+}
+
+/**
+ * The weapon a roll names, after its profile or throw: an active weapon, or for a thrown roll (its `thrown` tag) also the
+ * throwable weapon the throw moved to carried equipment.
+ */
+export function rollWeaponNamed(c: CharacterSheet, name: string, attack?: { profile?: string; thrown?: boolean }): Weapon | undefined {
+  const found = activeWeapons(c).find(w => w.name === name) ?? (attack?.thrown ? c.carriedWeapons.find(w => w.throwable && w.name === name) : undefined);
+  if (!found) return undefined;
+  return attack?.thrown && found.throwable ? thrownWeapon(found) : weaponWithProfile(found, attack?.profile);
+}
+
 /** Why the weapon cannot attack right now: the host's Unloaded effect (Reloading), a `weaponRestriction` (Pompous). */
 export function weaponAttackBlocker(c: CharacterSheet, w: Weapon): string | null {
   const unloaded = c.effects.find(e => e.unloadedWeapon === w.name);

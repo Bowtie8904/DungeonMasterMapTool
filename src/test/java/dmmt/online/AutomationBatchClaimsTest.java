@@ -166,6 +166,25 @@ class AutomationBatchClaimsTest {
     }
 
     @Test
+    void derivesTheThrownRollIdentityFromActiveOrCarriedThrowableWeapons() {
+        ObjectNode sheet = MAPPER.createObjectNode();
+        sheet.putArray("activeWeapons").addObject().put("name", "Knife").put("slot", "Primary").put("range", "Melee")
+                .put("damageType", "phys").put("instanceId", "w1").put("throwable", true);
+        // The throw's attack: the weapon is still equipped; a thrown attack reports Very Close range.
+        assertEquals(obj("{\"weapon\":{\"name\":\"Knife\",\"range\":\"Very Close\",\"damageType\":\"phys\",\"own\":true,\"slot\":\"primary\",\"source\":\"w1\"}}"),
+                RollIdentity.derive(sheet, obj("{\"weapon\":\"Knife\",\"source\":\"attack,trait:Finesse,action,thrown\"}"), Set.of()));
+        // Its damage, after the throw moved the weapon to carried equipment.
+        sheet.set("carriedWeapons", sheet.remove("activeWeapons"));
+        sheet.putArray("activeWeapons");
+        assertEquals(obj("{\"weapon\":{\"name\":\"Knife\",\"range\":\"Very Close\",\"damageType\":\"phys\",\"own\":true,\"slot\":\"primary\",\"source\":\"w1\"}}"),
+                RollIdentity.derive(sheet, obj("{\"weapon\":\"Knife\",\"source\":\"damage,thrown\"}"), Set.of()));
+        // An unthrown roll, or a carried weapon without the flag, is not found among carried weapons.
+        assertFalse(RollIdentity.derive(sheet, obj("{\"weapon\":\"Knife\",\"source\":\"damage\"}"), Set.of()).path("weapon").path("own").asBoolean());
+        ((ObjectNode) sheet.path("carriedWeapons").get(0)).remove("throwable");
+        assertFalse(RollIdentity.derive(sheet, obj("{\"weapon\":\"Knife\",\"source\":\"damage,thrown\"}"), Set.of()).path("weapon").path("own").asBoolean());
+    }
+
+    @Test
     void derivesTheRollIdentityFromTheRollersSheet() {
         ObjectNode sheet = MAPPER.createObjectNode();
         ArrayNode weapons = sheet.putArray("activeWeapons");

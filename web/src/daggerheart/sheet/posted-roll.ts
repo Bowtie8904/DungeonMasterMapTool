@@ -8,7 +8,7 @@ import { type RollMeta } from '../../automation/runtime';
 import { DICE_RESOURCE_NOTE, type PostedRollRef } from '../automation/surfaces';
 import { companionAvailable, companionWeapon } from '../companion';
 import type { CharacterSheet } from '../data';
-import { activeWeapons, weaponWithProfile } from '../engine';
+import { rollWeaponNamed, weaponWithProfile } from '../engine';
 import { sheetRollEvent } from '../sheet-roll-event';
 import { liveTagTeams, tagTeamResultKey, withTagTeamResult } from '../tag-team-state';
 import type { SentSheetRoll } from './sheet-bus';
@@ -105,8 +105,9 @@ export function postedRoll(c: CharacterSheet, m: RollMessage, sent?: SentSheetRo
   const tags = sent?.request.source?.split(',').filter(Boolean) ?? sent?.input.tags ?? m.source?.split(',').filter(Boolean) ?? [];
   const profile = tags.find(tag => tag.startsWith('weaponProfile:'))?.slice('weaponProfile:'.length);
   // An unavailable companion's attack is no weapon of the roll.
-  const found = sent?.input.weapon ?? (m.weapon ? [...activeWeapons(c), companionAvailable(c) ? companionWeapon(c) : undefined].find(w => w?.name === m.weapon) : undefined);
-  const weapon = found && weaponWithProfile(found, profile);
+  const companion = companionAvailable(c) ? companionWeapon(c) : undefined;
+  const weapon = sent?.input.weapon ? weaponWithProfile(sent.input.weapon, profile)
+    : !m.weapon ? undefined : rollWeaponNamed(c, m.weapon, { profile, thrown: tags.includes('thrown') }) ?? (companion?.name === m.weapon ? companion : undefined);
   const rollSource = sent?.input.rollSource ?? sent?.request.rollSource ?? m.rollSource;
   return finishedRoll(m, sheetRollEvent(c, { tags, ...weapon && { weapon }, ...rollSource && { rollSource } }));
 }

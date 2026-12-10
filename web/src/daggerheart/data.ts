@@ -47,11 +47,15 @@ export interface Weapon {
   automation?: Automation;
   /** Spell damage with a fixed dice count instead of Proficiency dice. */
   fixedDice?: boolean;
+  /** The catalog's `weapon.throwable`: the sheet offers a Throw attack (Finesse, Very Close) that unequips the weapon. */
+  throwable?: boolean;
   /** Attached items (Bloodstone, Gems...) and the pre-attachment values restored when the last one is detached. */
   attachments?: GearAttachment[];
   attachmentBase?: { feature?: Weapon['feature']; automation?: Automation; trait?: TraitName };
   /** Transient: label of the alternate statistics (Versatile) this roll uses; never saved. */
   profile?: string;
+  /** Transient: the weapon as thrown (Finesse, Very Close; rolls carry the `thrown` tag); never saved. */
+  thrown?: boolean;
   /** Transient: attack-linked replacement damage die size (Devastating); never saved. */
   dieOverride?: number;
   /** Transient: extra damage dice of a feature weapon the sheet builds for a `requestDamage` (`generated: "feature"`); never saved. */

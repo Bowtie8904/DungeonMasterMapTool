@@ -23,12 +23,16 @@ final class RollIdentity {
     private static final ObjectMapper MAPPER = JsonMappers.MAPPER;
     private static final Pattern CARD_TAG = Pattern.compile("^(?:featureAction:)?card:(?:Copycat/)?([^/:]+)");
 
+    /** The range of a thrown weapon's attack (the browser's `THROWN_RANGE`). */
+    static final String THROWN_RANGE = "Very Close";
+
     private RollIdentity() { }
 
     /**
      * {@code {weapon?: {name, range, damageType, own, slot?, source?}, spellCard?: {id, domain}}} for a roll message of the
      * sheet's character. The weapon is the effect replacement weapon or an active weapon named by the roll's {@code weapon}
-     * (after a {@code weaponProfile:} alternate; a generated companion or feature weapon there is not own), else the
+     * (after a {@code weaponProfile:} alternate; a generated companion or feature weapon there is not own; a {@code thrown}
+     * roll also finds its throwable weapon among carried weapons and reports Very Close range), else the
      * companion's attack; any other named weapon (a feature or spell weapon the browser generates) has no range and the
      * damage type of its tags, and is not own. {@code slot} and {@code source} (the weapon row's instance ID) are set only for
      * an own weapon on a roll without {@code spelldamage}, as `RollMeta.weapon` is. A Copycat borrowed card counts only while
@@ -61,9 +65,16 @@ final class RollIdentity {
         else sheet.path("activeWeapons").forEach(own::add);
         JsonNode found = null;
         for (JsonNode candidate : own) if (name.equals(candidate.path("name").asText())) { found = candidate; break; }
+        // A thrown attack (`thrown` tag) moves its throwable weapon to carried equipment: its damage roll still names it.
+        boolean thrown = weapon == null && tags.contains("thrown");
+        if (found == null && thrown) for (JsonNode candidate : sheet.path("carriedWeapons"))
+            if (name.equals(candidate.path("name").asText()) && candidate.path("throwable").asBoolean(false)) { found = candidate; break; }
+        if (thrown && found != null && !found.path("throwable").asBoolean(false)) thrown = false;
         ObjectNode identity = out.putObject("weapon").put("name", name);
         if (found != null) {
-            putFoundWeapon(identity, sheet, found, tags, profile, disabledActors, fear);
+            putFoundWeapon(identity, sheet, found, tags, thrown ? null : profile, disabledActors, fear);
+            // The SRD throwing rule: a thrown weapon attacks within Very Close range.
+            if (thrown) identity.put("range", THROWN_RANGE);
         } else {
             JsonNode companion = sheet.path("companion");
             boolean pet = companion.isObject() && name.equals(companion.path("name").asText() + ": " + companion.path("attack").asText());

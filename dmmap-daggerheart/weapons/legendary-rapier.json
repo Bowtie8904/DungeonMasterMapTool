@@ -12,7 +12,8 @@
    "bonus": 9,
    "type": "physical"
   },
-  "burden": "One-Handed"
+  "burden": "One-Handed",
+  "throwable": true
  },
  "feature": {
   "name": "Quick",

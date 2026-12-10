@@ -10,6 +10,7 @@
   "test-stockpiled-weapon",
   "test-restricted-weapon",
   "test-reloading-weapon",
-  "test-claimed-buff-weapon"
+  "test-claimed-buff-weapon",
+  "test-throwable-blade"
  ]
 }

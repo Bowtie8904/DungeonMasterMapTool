@@ -100,7 +100,7 @@ export interface ChatRollAction {
 }
 
 /** The attack a weapon damage roll belongs to: the weapon profile, a changed damage die and the rule that made the attack. */
-export interface DamageAttack { profile?: string; damageDie?: number; weaponRule?: { source: string; rule: string; effect?: string } }
+export interface DamageAttack { profile?: string; thrown?: boolean; damageDie?: number; weaponRule?: { source: string; rule: string; effect?: string } }
 
 /** Lets other parts of the page (chat cards, the compendium, shortcuts) reach an open sheet and have it refresh. */
 export class SheetBus {

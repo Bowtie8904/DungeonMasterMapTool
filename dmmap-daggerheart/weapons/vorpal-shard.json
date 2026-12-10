@@ -12,7 +12,8 @@
    "bonus": 0,
    "type": "magic"
   },
-  "burden": "One-Handed"
+  "burden": "One-Handed",
+  "throwable": true
  },
  "feature": {
   "name": "Targeted",

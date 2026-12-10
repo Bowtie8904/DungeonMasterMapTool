@@ -12,6 +12,7 @@
    "bonus": 10,
    "type": "magic"
   },
-  "burden": "One-Handed"
+  "burden": "One-Handed",
+  "throwable": true
  }
 }

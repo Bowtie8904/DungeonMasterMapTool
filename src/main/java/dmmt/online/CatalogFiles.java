@@ -642,6 +642,11 @@ final class CatalogFiles {
                 text(weapon, "weapon.", "trait"); text(weapon, "weapon.", "range");
                 text(weapon, "weapon.", "burden"); text(weapon.path("damage"), "weapon.damage.", "dice");
                 integer(weapon.path("damage"), "weapon.damage.", "bonus", -1000, 1000);
+                if (weapon.has("throwable") && !weapon.path("throwable").isBoolean())
+                    throw new Rejected(400, "weapon.throwable must be true or false.");
+                // A throw (Finesse, Very Close) is only better than a Melee attack: any other range gains nothing from it.
+                if (weapon.path("throwable").asBoolean(false) && !"Melee".equals(weapon.path("range").asText()))
+                    throw new Rejected(400, "weapon.throwable fits only Melee weapons: a throw attacks within Very Close range, no farther than this weapon already reaches.");
             }
             case "domain-cards" -> {
                 text(entry, "", "domain"); oneOf(entry, "", "cardType", "Ability", "Spell", "Grimoire");

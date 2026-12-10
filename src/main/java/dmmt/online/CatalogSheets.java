@@ -226,6 +226,7 @@ final class CatalogSheets {
                 values.put("damage", weapon.path("damage").path("dice").asText()
                         + (bonus == 0 ? "" : bonus > 0 ? "+" + bonus : String.valueOf(bonus)));
                 values.put("hands", weapon.path("burden").asText().toLowerCase(Locale.ROOT).contains("two") ? 2 : 1);
+                if (weapon.path("throwable").asBoolean(false)) values.put("throwable", true);
                 copy(entry, values, "tier", "feature");
             }
             case "items", "consumables" -> {

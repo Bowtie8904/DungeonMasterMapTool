@@ -13,7 +13,8 @@
    "bonus": 0,
    "type": "physical"
   },
-  "burden": "One-Handed"
+  "burden": "One-Handed",
+  "throwable": true
  },
  "feature": {
   "name": "Hidden Light",

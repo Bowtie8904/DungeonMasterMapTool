@@ -72,16 +72,17 @@ function newRef(): string {
 }
 
 /** Attack-linked damage changes carried by source tags (Versatile profile, Devastating d20). */
-export function attackDamageContext(m: Pick<RollMessage, 'source'>): { profile?: string; damageDie?: number; weaponRule?: { source: string; rule: string; effect?: string } } | undefined {
+export function attackDamageContext(m: Pick<RollMessage, 'source'>): { profile?: string; thrown?: boolean; damageDie?: number; weaponRule?: { source: string; rule: string; effect?: string } } | undefined {
   const tags = m.source?.split(',') ?? [];
   const profile = tags.find(tag => tag.startsWith('weaponProfile:'))?.slice('weaponProfile:'.length);
+  const thrown = tags.includes('thrown');
   const die = Number(tags.find(tag => /^damageDie:\d+$/.test(tag))?.split(':')[1] ?? 0);
   const parsed = parseWeaponRuleTag(tags);
   const effectTag = tags.find(tag => tag.startsWith('v2weaponEffect:'));
   let effect: string | undefined;
   try { effect = effectTag ? decodeURIComponent(effectTag.slice('v2weaponEffect:'.length)) : undefined; } catch { effect = undefined; }
   const weaponRule = parsed && { ...parsed, ...effect && { effect } };
-  return profile || die || weaponRule ? { ...(profile ? { profile } : {}), ...(die ? { damageDie: die } : {}), ...weaponRule && { weaponRule } } : undefined;
+  return profile || thrown || die || weaponRule ? { ...(profile ? { profile } : {}), ...(thrown ? { thrown } : {}), ...(die ? { damageDie: die } : {}), ...weaponRule && { weaponRule } } : undefined;
 }
 
 /** The roll tag naming the damage rule (`requestRoll.weapon`) a requested attack carries as its weapon, by source instance key. */

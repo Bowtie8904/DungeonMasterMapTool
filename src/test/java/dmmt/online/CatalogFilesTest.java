@@ -274,6 +274,23 @@ class CatalogFilesTest {
     }
 
     @Test
+    void acceptsThrowableOnlyOnMeleeWeapons() throws Exception {
+        ObjectNode file = (ObjectNode) MAPPER.readTree("""
+                {"format":"dmmap-daggerheart","version":2,"category":"weapons","entries":[{"id":"knife","name":"Knife","tier":1,
+                 "weapon":{"slot":"primary","trait":"Finesse","range":"Melee","damage":{"dice":"d8","bonus":0,"type":"physical"},
+                 "burden":"One-Handed","throwable":true}}]}
+                """);
+        assertDoesNotThrow(() -> CatalogFiles.validate(file.deepCopy(), "weapons"));
+        ObjectNode spear = file.deepCopy();
+        ((ObjectNode) spear.path("entries").get(0).path("weapon")).put("range", "Very Close");
+        var rejected = assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(spear, "weapons"));
+        assertTrue(rejected.getMessage().contains("weapon.throwable"), rejected.getMessage());
+        ObjectNode text = file.deepCopy();
+        ((ObjectNode) text.path("entries").get(0).path("weapon")).put("throwable", "yes");
+        assertThrows(CatalogFiles.Rejected.class, () -> CatalogFiles.validate(text, "weapons"));
+    }
+
+    @Test
     void refreshesRulesAndNamesWithoutResettingStateOrOverwritingManualEquipmentChanges() throws Exception {
         ObjectNode before = file("""
                 [{"id":"mask","name":"Mask","text":"Old rules","automation":{"uses":{"max":1,"per":"longRest"}}}]

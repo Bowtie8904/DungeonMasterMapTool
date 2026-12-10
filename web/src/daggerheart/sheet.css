@@ -238,6 +238,7 @@
 .dh .gear-roll > .gear-roll-damage { padding-right: 11px; }
 .dh .gear-rolls button { height: 28px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dh .gear-rolls button.weapon-attack { min-width: 84px; border-radius: 6px 0 0 6px; background: var(--primary-bg); border-color: var(--primary-border); font-weight: 600; }
+.dh .gear-rolls button.weapon-throw { border-radius: 6px; }
 .dh .gear-rolls button.weapon-damage { min-width: 74px; border-radius: 0 6px 6px 0; border-left-width: 0; background: var(--tag-phys-bg); }
 .dh .gear-rolls button.weapon-damage.magic { background: var(--magic-bg); }
 .dh .gear-rolls button.weapon-damage small { font-size: 10px; opacity: .75; text-transform: uppercase; letter-spacing: .05em; }

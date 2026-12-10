@@ -398,6 +398,8 @@ export const BASICS_FIELDS: Readonly<Record<string, readonly BasicsField[]>> = {
     { path: ['weapon', 'damage', 'bonus'], label: 'Damage bonus', kind: 'number' },
     { path: ['weapon', 'damage', 'type'], label: 'Damage type', kind: 'select', options: [['physical', 'Physical'], ['magic', 'Magic']] },
     { path: ['weapon', 'burden'], label: 'Burden', kind: 'select', options: pairs('One-Handed', 'Two-Handed') },
+    { path: ['weapon', 'throwable'], label: 'Throwable', kind: 'toggle',
+      help: 'Melee weapons only. The sheet offers a Throw attack: Finesse, Very Close range; the weapon is unequipped after the throw.' },
     { path: ['starter'], label: 'Offered at character creation', kind: 'toggle' },
     { path: ['pairedItem'], label: 'Linked item', kind: 'link', link: 'items',
       help: 'Characters who own that item also get this weapon to equip, one for each.' },

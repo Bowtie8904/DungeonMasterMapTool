@@ -9,7 +9,7 @@ import { noticeDialog } from '../../../dialogs';
 import { Armor, TRAIT_ORDER, UNARMED_TRAITS, Weapon, handsUsed, ignoresWeaponBurden, isSourceWeapon, isUnarmedWeapon } from '../../data';
 import { activeWeapons, damageExpression, derivedStats, traitTotal } from '../../engine';
 import { rollSourceFor } from '../../roll-source';
-import { weaponAttackBlocker, weaponProfiles, weaponWithProfile } from '../../engine';
+import { canThrow, thrownWeapon, weaponAttackBlocker, weaponProfiles, weaponWithProfile } from '../../engine';
 import { detachItem } from '../../attachments';
 import { companionAvailable } from '../../companion';
 import { rich } from '../../rich';
@@ -85,10 +85,26 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
       el('div', { class: 'gear-roll-attack' }, attackRoll),
       el('div', { class: 'gear-roll-damage' }, damageButton(weapon)));
   };
+  // The SRD throwing rule (`weapon.throwable`): a Throw attack with Finesse within Very Close range after the weapon's own
+  // attacks. Its damage is the weapon's usual Damage button (the chat card's after the throw); sending the attack unequips it.
+  const throwRow = () => {
+    const thrown = thrownWeapon(w);
+    const mod = traitTotal(c, thrown.trait);
+    const button = el('button', { class: 'weapon-attack weapon-throw', type: 'button' }, sharedText('sheet.equip.throw', { modifier: signed(mod) }));
+    setDisabledReason(button, weaponAttackBlocker(c, thrown));
+    button.addEventListener('click', () => ctx.rolls.duality(sharedText('sheet.equip.throwRoll', { weapon: w.name, trait: thrown.trait }), thrown.trait,
+      ['attack', `trait:${thrown.trait}`], thrown, undefined, undefined, undefined, () => unequipWeapon(ctx, w)));
+    return el('div', { class: 'gear-roll gear-roll-throw' },
+      el('div', { class: 'gear-roll-info' }, el('span', { class: 'gear-roll-label' }, sharedText('sheet.equip.thrownLabel')),
+        el('span', { class: 'gear-stats' }, el('span', {}, thrown.trait), el('span', {}, thrown.range))),
+      el('div', { class: 'gear-roll-attack' }, button),
+      el('div', { class: 'gear-roll-damage' }));
+  };
   const alternates = weaponProfiles(w);
   const rolls = el('div', { class: 'gear-rolls' },
     rollRow(w, alternates.length ? sharedText('sheet.equip.profileDefault') : undefined),
-    ...alternates.map(profile => rollRow(weaponWithProfile(w, profile.label), profile.label)));
+    ...alternates.map(profile => rollRow(weaponWithProfile(w, profile.label), profile.label)),
+    ...(canThrow(w) ? [throwRow()] : []));
   const state = unloaded && reload
     ? [el('div', { class: 'gear-state' }, el('b', {}, unloaded.name), el('div', { class: 'inventory-controls' }, reload))]
     : [];
@@ -105,8 +121,24 @@ export function weaponSlot(ctx: SheetCtx, w: Weapon, quick = false): HTMLElement
   const node = share(ctx, el('div', { class: 'slot equipped' }, head,
     ...state, rolls, ...(body ? [body] : []),
   ), { category: 'weapon', item: w });
-  if (!w.generated) appendUnequip(head, w.name, () => { c.activeWeapons.splice(c.activeWeapons.indexOf(w), 1); c.carriedWeapons.push(w); ctx.render(); });
+  if (!w.generated) appendUnequip(head, w.name, () => unequipWeapon(ctx, w));
   return node;
+}
+
+/**
+ * Moves an equipped weapon to carried equipment (its Unequip icon, a throw once the attack is sent). The row is matched by
+ * object, else by instance ID (the sheet may have been reloaded while the roll dialog was open); a weapon no longer equipped is
+ * left alone.
+ */
+function unequipWeapon(ctx: SheetCtx, w: Weapon): void {
+  const { c } = ctx;
+  const same = c.activeWeapons.indexOf(w);
+  const index = same >= 0 ? same : w.instanceId ? c.activeWeapons.findIndex(x => x.instanceId === w.instanceId) : -1;
+  if (index < 0) return;
+  w = c.activeWeapons[index];
+  c.activeWeapons.splice(index, 1);
+  c.carriedWeapons.push(w);
+  ctx.render();
 }
 
 /** The lower part of an equipped card: extra controls, the feature with its actions on the title line, and attachments. */

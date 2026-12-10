@@ -102,13 +102,20 @@ visible diagnostic (see [old version-1 automation](#old-version-1-automation)).
 | File | Notable entry fields |
 |---|---|
 | armor | `tier`, `armor {score, major, severe}`, `feature`, `automation`, `starter` |
-| weapons | `weapon {slot, trait, range, damage {dice, bonus, type}, burden}`, `feature`, `automation`, `starter` |
+| weapons | `weapon {slot, trait, range, damage {dice, bonus, type}, burden, throwable?}`, `feature`, `automation`, `starter` |
 | domain-cards | `cardType`, `domain`, `level`, `recall`, `text`, `automation`; grimoires also `spells[] {name, text, automation}` |
 | classes | `kind` class/subclass, `domains`, `features[]`; classes: `startingHp`, `startingEvasion`, `backgroundFields`, `guide` ([class guide](#class-guide-guide)); subclasses: `parent`, `stage`, `spellcastTrait` |
 | ancestries, communities, transformations | `features[]` |
 | consumables, items | `rarity`, `text`, `automation`; items also `startingKit`, `pairedWeapon`; consumables also `startingPotion` |
 
 `starter: true` (weapons, armor) marks the basic gear the Character Mancer offers. `startingKit: true` (items) marks the starting kit and `startingPotion` (consumables) the starting potions (see [rules that come from data](#rules-that-come-from-data-not-names)).
+
+`weapon.throwable: true` marks a weapon that can feasibly be thrown (the SRD's throwing rule): its equipped card and Quick
+Access entry add a Throw attack with Finesse within Very Close range after its normal attacks. The weapon's damage is used as
+usual; sending the attack unequips the weapon (it moves to carried equipment), and the chat Damage button of the throw still
+finds it there. Only Melee weapons may set it (the host rejects it on any other range): at Very Close or farther the throw
+reaches no farther than the weapon's own attack, so it would never be better. Weapons whose own feature already throws them
+(Stockpiled, Returning, Ricochet) do not need the flag.
 
 Items can declare `pairedWeapon: "<weapon entry id>"`; the weapon declares the reciprocal
 `pairedItem: "<item entry id>"`. Each owned item quantity unit has one weapon in active/carried

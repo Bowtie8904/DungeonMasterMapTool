@@ -42,6 +42,13 @@ class CompendiumEntriesTest {
         assertEquals("d8-1", saved.path("damage").asText());
         assertEquals(2, saved.path("hands").asInt());
         assertFalse(saved.has("id"));
+        assertFalse(saved.has("throwable"));
+        JsonNode knife = MAPPER.readTree("""
+                {"id":"k","name":"Knife","weapon":{"slot":"primary","trait":"Finesse","range":"Melee",
+                "damage":{"dice":"d8","bonus":0,"type":"physical"},"burden":"One-Handed","throwable":true}}
+                """);
+        CompendiumEntries.add(sheet, "weapons", knife);
+        assertTrue(sheet.path("carriedWeapons").get(1).path("throwable").asBoolean());
     }
 
     @Test

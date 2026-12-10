@@ -10,7 +10,7 @@ import type { NestedRuns, RollRequest as V2RollRequest } from '../../automation/
 import type { Step as V2Step } from '../../automation/schema';
 import { sheetSources } from '../automation/dispatch';
 import type { TraitName, Weapon } from '../data';
-import { activeWeapons, evalValue, rollBonus, traitContributions, traitTotal, weaponWithProfile } from '../engine';
+import { activeWeapons, evalValue, rollBonus, rollWeaponNamed, traitContributions, traitTotal } from '../engine';
 import { rollSourceFor } from '../roll-source';
 import { sourceInstances } from '../automation-state';
 import { companionAvailable, companionWeapon } from '../companion';
@@ -95,16 +95,16 @@ export class SheetRolls {
 
   /** Opens the roll dialog of a duality action roll (a trait, an attack, a spellcast). */
   duality(label: string, trait: TraitName | null, targets: string[], weapon?: Weapon, rollSource?: RollSource, difficulty?: number,
-    fixed?: { contributions: readonly RollContribution[]; lockAction: boolean; traitChoice?: true }): void {
+    fixed?: { contributions: readonly RollContribution[]; lockAction: boolean; traitChoice?: true }, after?: () => void): void {
     const { c, root } = this.sheet;
-    const allTargets = [...targets, 'action', ...(weapon?.profile ? [`weaponProfile:${weapon.profile}`] : [])];
+    const allTargets = [...targets, 'action', ...(weapon?.profile ? [`weaponProfile:${weapon.profile}`] : []), ...(weapon?.thrown ? ['thrown'] : [])];
     const source = rollSource ?? (targets.includes('companion') ? rollSourceFor(c, 'companion') : weapon ? rollSourceFor(c, `weapon:${weapon.name}`) : undefined);
     const v2 = this.v2Roll({ ...(weapon ? { weapon } : {}), ...(source ? { rollSource: source } : {}) });
     const bonus = rollBonus(c, allTargets, weapon, false, v2.rollInput(allTargets));
     const send = this.send(allTargets.join(','), weapon?.name, source, undefined, { tags: allTargets, ...(weapon && { weapon }), ...(source && { rollSource: source }) });
     openRollDialog({ host: root, character: c, label, trait: trait ? traitContributions(c, trait) : [], bonus,
       onRoll: request => send(request.difficulty !== undefined || difficulty === undefined ? request : { ...request, difficulty }),
-      onSent: () => { this.renderAfterRoll(); }, targets: allTargets, actionWeapon: weapon, v2,
+      onSent: () => { after?.(); this.renderAfterRoll(); }, targets: allTargets, actionWeapon: weapon, v2,
       ...fixed && { fixedContributions: fixed.contributions, lockRequestedReaction: fixed.lockAction, ...fixed.traitChoice && { traitChoice: true } } });
   }
 
@@ -117,7 +117,7 @@ export class SheetRolls {
   weaponDamage(w: Weapon, critical = false, targets = ['damage'], after?: () => void, rollSource?: RollSource, attackFear?: number, proficiencyBonus = 0, linkedBonus = 0, action?: WeaponDamageAction, outcome?: 'hope' | 'fear' | 'critical', linkedSource?: RollSource, hooks?: DamageDialogHooks): void {
     const { c, opts, root } = this.sheet;
     const title = `${w.name}${w.profile ? ` (${w.profile})` : ''}`;
-    const tags = ['damage', ...(w.damageType === 'magic' ? ['magicdamage'] : []), ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(w.profile ? [`weaponProfile:${w.profile}`] : []), ...(w.dieOverride ? [`damageDie:${w.dieOverride}`] : [])];
+    const tags = ['damage', ...(w.damageType === 'magic' ? ['magicdamage'] : []), ...(targets.includes('spelldamage') ? ['spelldamage'] : []), ...(w.profile ? [`weaponProfile:${w.profile}`] : []), ...(w.thrown ? ['thrown'] : []), ...(w.dieOverride ? [`damageDie:${w.dieOverride}`] : [])];
     const source = rollSource ?? rollSourceFor(c, `weapon:${w.name}`);
     const v2 = this.v2Roll({ weapon: w, ...(source ? { rollSource: source } : {}), ...(attackFear !== undefined && { attackFear }),
       ...(outcome && { attackOutcome: outcome }) }, () => tags, hooks?.nested);
@@ -439,8 +439,8 @@ export class SheetRolls {
   private busDamage(...[name, critical, attackFear, proficiencyBonus, linkedBonus, action, outcome, attack, linkedSource]: Parameters<NonNullable<SheetBus['damage']>>): boolean {
     const { c, opts, v2 } = this.sheet;
     const companion = companionWeapon(c);
-    const equipped = companion?.name === name ? companion : activeWeapons(c).find((x) => x.name === name);
-    const profiled = equipped && attack?.profile ? weaponWithProfile(equipped, attack.profile) : equipped;
+    // A thrown attack's weapon has left the active slots: it is found among carried weapons and rolls as thrown.
+    const profiled = companion?.name === name ? companion : rollWeaponNamed(c, name, attack);
     const w = profiled && attack?.damageDie ? { ...profiled, damage: profiled.damage.replace(/(\d*)d\d+/i, `$1d${attack.damageDie}`), dieOverride: attack.damageDie } : profiled;
     if (w?.generated === 'companion' && !companionAvailable(c)) { opts.onLog?.(sharedText('companion.unavailable')); return false; }
     if (w) this.weaponDamage(w, critical, ['damage'], undefined, undefined, attackFear, proficiencyBonus, linkedBonus, action, outcome, linkedSource);
