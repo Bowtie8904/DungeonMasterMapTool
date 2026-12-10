@@ -69,6 +69,51 @@ class OnlineServerCardSharingTest extends OnlineServerTestBase {
         return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
     }
 
+    private HttpResponse<String> dmOfferHttp(String token, JsonNode body) throws Exception {
+        var builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/dm/compendium/offer"))
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body.toString()));
+        if (token != null) builder.header("Authorization", "Bearer " + token);
+        return http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    /** The DM offers 1 to 99 units of a compendium item in chat; players grab them or move them to the party until none are left. */
+    @Test
+    void dmCompendiumOffersAreGrabbedIntoSheetsAndThePartyUpToTheOfferedQuantity() throws Exception {
+        String token = dmCompendiumData();
+        server.publish(state("m1", 0), "m1/l1");
+        String cookie = cookie();
+        ObjectNode request = MAPPER.createObjectNode().put("category", "items").put("entryId", "torch").put("quantity", 3);
+        assertEquals(403, dmOfferHttp(null, request).statusCode());
+        assertEquals(400, dmOfferHttp(token, request.deepCopy().put("quantity", 0)).statusCode());
+        assertEquals(400, dmOfferHttp(token, request.deepCopy().put("quantity", 100)).statusCode());
+        assertEquals(400, dmOfferHttp(token, request.deepCopy().put("quantity", "3")).statusCode());
+        assertEquals(400, dmOfferHttp(token, request.deepCopy().put("category", "domain-cards").put("entryId", "spell")).statusCode());
+        var offer = dmOfferHttp(token, request);
+        assertEquals(200, offer.statusCode(), offer.body());
+        JsonNode card = MAPPER.readTree(offer.body());
+        assertTrue(card.path("fromDm").asBoolean());
+        assertEquals("item", card.path("category").asText());
+        assertEquals("Host torch", card.path("item").path("name").asText());
+        assertEquals("gear", card.path("item").path("type").asText());
+        assertFalse(card.path("item").has("qty"));
+        assertEquals(3, card.path("offerQuantity").asInt());
+        String id = card.path("cardId").asText();
+
+        var grabbed = cardHttp(cookie, "/" + id + "/grab", MAPPER.createObjectNode().put("actorId", "target").put("quantity", 2));
+        assertEquals(200, grabbed.statusCode(), grabbed.body());
+        JsonNode torch = MAPPER.readTree(store.loadSheet(campaign.getId(), "target")).path("inventory").get(0);
+        assertEquals("Host torch", torch.path("name").asText());
+        assertEquals(2, torch.path("qty").asInt());
+        assertTrue(torch.has("automation"));
+        assertEquals(1, MAPPER.readTree(cardHttp(cookie, "/" + id, null).body()).path("available").asInt());
+        var moved = cardHttp(cookie, "/" + id + "/to-party", MAPPER.createObjectNode().put("all", true));
+        assertEquals(200, moved.statusCode(), moved.body());
+        assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), PartyInventory.ID)).path("inventory").get(0).path("qty").asInt());
+        assertEquals(0, MAPPER.readTree(cardHttp(cookie, "/" + id, null).body()).path("available").asInt());
+        assertEquals(409, cardHttp(cookie, "/" + id + "/grab", MAPPER.createObjectNode().put("actorId", "target").put("quantity", 1)).statusCode());
+        assertEquals(2, MAPPER.readTree(store.loadSheet(campaign.getId(), "target")).path("inventory").get(0).path("qty").asInt());
+    }
+
     @Test
     void sharedCardsTransferLiveStockAtomicallyAndRejectStaleSaves() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("source").name("Mara").ownerId(playerId()).build());

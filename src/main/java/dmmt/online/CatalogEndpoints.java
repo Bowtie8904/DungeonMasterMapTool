@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
@@ -41,6 +42,7 @@ final class CatalogEndpoints extends SessionService {
         app.put("/api/dm/catalog/{category}/entries/{id}", ctx -> handleCatalogEntry(ctx, "overwrite"));
         app.post("/api/dm/compendium/add", ctx -> sheets().withSheetOperation(ctx, request -> handleDmCompendiumAction(request, false)));
         app.post("/api/dm/compendium/link", ctx -> sheets().withSheetOperation(ctx, request -> handleDmCompendiumAction(request, true)));
+        app.post("/api/dm/compendium/offer", ctx -> sheets().withSheetOperation(ctx, this::handleDmCompendiumOffer));
     }
 
     HostCatalog.Diagnostics catalogDiagnostics() {
@@ -202,6 +204,44 @@ final class CatalogEndpoints extends SessionService {
                 json(ctx, 400, errorBody(e.getMessage()));
             } catch (IOException e) {
                 json(ctx, 500, errorBody("Could not read the compendium or save the character sheet/chat link."));
+            }
+        }
+    }
+
+    /** The most units of one compendium entry a DM transfer offer hands out. */
+    static final int MAX_OFFER = 99;
+
+    /**
+     * Posts a DM transfer offer of a compendium entry ({@code {category, entryId, quantity}}, armor, a weapon, gear or a
+     * consumable, 1 to {@link #MAX_OFFER} units) to the public chat. It has no source sheet: players grab units into their
+     * characters (or move them to the party) until the offered quantity is used up or the DM cancels it.
+     */
+    void handleDmCompendiumOffer(Context ctx) {
+        synchronized (lock) {
+            if (!players().requireDmCompendium(ctx)) return;
+            if (ctx.bodyAsBytes().length > config.maxMessageBytes()) {
+                json(ctx, 413, errorBody("Compendium request is too large."));
+                return;
+            }
+            try {
+                JsonNode request = MAPPER.readTree(ctx.body());
+                if (request == null || !request.isObject())
+                    throw new IllegalArgumentException("Invalid compendium request.");
+                JsonNode quantity = request.path("quantity");
+                if (!quantity.isIntegralNumber() || !quantity.canConvertToInt() || quantity.asInt() < 1 || quantity.asInt() > MAX_OFFER)
+                    throw new IllegalArgumentException(TextCatalog.sharedText("compendium.offer.error.quantity", Map.of("max", MAX_OFFER)));
+                String category = request.path("category").asText();
+                JsonNode entry = CompendiumEntries.entry(compendiumDocument(category), request.path("entryId").asText());
+                CompendiumEntries.OfferRow row = CompendiumEntries.offerRow(category, entry);
+                ObjectNode card = cards().publishSharedCard("dm", "DM", "", "Gamemaster", row.category(), row.item(),
+                        quantity.asInt(), "", false, true);
+                json(ctx, 200, card);
+            } catch (JsonProcessingException e) {
+                json(ctx, 400, errorBody("Invalid compendium request or data."));
+            } catch (IllegalArgumentException e) {
+                json(ctx, 400, errorBody(e.getMessage()));
+            } catch (IOException e) {
+                json(ctx, 500, errorBody("Could not read the compendium or post the transfer offer."));
             }
         }
     }

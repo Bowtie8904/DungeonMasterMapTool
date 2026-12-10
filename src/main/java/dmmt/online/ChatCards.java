@@ -43,6 +43,27 @@ final class ChatCards {
         target.put("gold", (int)total);
     }
 
+    /**
+     * Adds {@code quantity} units of an entry without a source sheet, as for DM offers: gold as coins, other entries with
+     * the receiving inventory's caps (see {@link #transfer(ObjectNode, ObjectNode, String, JsonNode, int, boolean)}).
+     */
+    static void credit(ObjectNode target, String category, JsonNode item, int quantity, boolean partyTarget) {
+        if (GOLD.equals(category)) {
+            creditGold(target, quantity);
+            return;
+        }
+        if (!transferable(category) || quantity <= 0)
+            throw new IllegalArgumentException(TextCatalog.sharedText("share.blocked.noMore"));
+        ObjectNode source = JsonNodeFactory.instance.objectNode();
+        ObjectNode key = identity(item);
+        switch (category) {
+            case "weapon" -> { for (int i = 0; i < quantity; i++) source.withArray("carriedWeapons").add(key.deepCopy()); }
+            case "armor" -> { for (int i = 0; i < quantity; i++) source.withArray("carriedArmor").add(key.deepCopy()); }
+            default -> source.withArray("inventory").add(key.deepCopy().put("qty", quantity));
+        }
+        transfer(source, target, category, item, quantity, partyTarget);
+    }
+
     private static String tierBadge(JsonNode entry) {
         return TextCatalog.sharedText("share.badge.counted", Map.of("label", TextCatalog.sharedText("share.field.tier"), "value", entry.path("tier").asInt(1)));
     }

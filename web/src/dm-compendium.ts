@@ -42,6 +42,9 @@ export function startDmCompendium(root: HTMLElement): void {
       await request('/api/dm/compendium/link', { category, entryId: entry.id });
       status.textContent = `${entry.name} linked in chat.`;
     },
+    offer: async (category, entry, quantity) => {
+      await request('/api/dm/compendium/offer', { category, entryId: entry.id, quantity });
+    },
     customize: (category, entry) => {
       void openVariantDialog(request, category, entry.id, async name => {
         await panel.reload();

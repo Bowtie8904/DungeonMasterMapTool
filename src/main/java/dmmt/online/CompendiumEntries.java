@@ -1,6 +1,7 @@
 package dmmt.online;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.List;
@@ -65,6 +66,18 @@ final class CompendiumEntries {
             default -> throw new IllegalArgumentException("Only armor, weapons, items and consumables can be added to the party inventory.");
         }
         return item;
+    }
+
+    /** A DM transfer offer's entry: the shared card category and one unit's sheet row (as the party inventory holds it). */
+    record OfferRow(String category, ObjectNode item) { }
+
+    /** The row a DM offer of armor, a weapon, gear or a consumable hands out; other categories are refused. */
+    static OfferRow offerRow(String category, JsonNode entry) {
+        if (!List.of("armor", "weapons", "items", "consumables").contains(category))
+            throw new IllegalArgumentException("Only armor, weapons, items and consumables can be offered for transfer.");
+        ObjectNode row = addToParty(JsonNodeFactory.instance.objectNode(), category, entry);
+        String shared = "armor".equals(category) ? "armor" : "weapons".equals(category) ? "weapon" : "item";
+        return new OfferRow(shared, ChatCards.identity(row));
     }
 
     private static ObjectNode row(ObjectNode sheet, JsonNode entry) {

@@ -3,6 +3,7 @@ import { sharedText } from './daggerheart/text-catalog';
 import { iconButton } from './icons';
 import { itemName } from './item-artwork';
 import { pickActor, type ActorChoice } from './actor-picker';
+import { pickQuantity } from './shared-cards';
 import { groupFeatures } from './daggerheart/feature-groups';
 import {
   ADDABLE, CompendiumEntry, CompendiumFile, CompendiumIndexItem, fetchCompendiumCategory, fetchCompendiumIndex, invalidateCompendium,
@@ -51,11 +52,16 @@ export interface CompendiumHost {
   link: (category: string, entry: CompendiumEntry) => Promise<void>;
   /** Host-only: opens the flat "customize a copy" editor. Omitted for players. */
   customize?: (category: string, entry: CompendiumEntry) => void;
+  /** DM-only: posts a transfer offer of `quantity` units of the entry to the chat for players to grab. Omitted for players. */
+  offer?: (category: string, entry: CompendiumEntry, quantity: number) => Promise<void>;
 }
 
 const CUSTOMIZABLE = ['armor', 'weapons', 'consumables', 'items'];
 /** The categories the party inventory can receive (the DM compendium's party choice). */
 const PARTY_CATEGORIES = ['armor', 'weapons', 'consumables', 'items'];
+/** The categories the DM can offer for transfer in chat, and the most units of one offer (the host's limit too). */
+const OFFERABLE = ['armor', 'weapons', 'consumables', 'items'];
+const MAX_OFFER = 99;
 
 interface Column {
   label: string;
@@ -345,6 +351,14 @@ export class CompendiumPanel {
     });
     link.addEventListener('click', ev => ev.stopPropagation());
     actions.append(link);
+    if (this.host.offer && OFFERABLE.includes(this.category)) {
+      const offer = iconButton('transfer', sharedText('compendium.offer.button', { item: e.name }), () => {
+        void this.offerEntry(e, offer).catch((error: Error) => this.host.toast(error.message));
+      });
+      offer.classList.add('cmp-offer-icon');
+      offer.addEventListener('click', ev => ev.stopPropagation());
+      actions.append(offer);
+    }
     if (this.host.customize && CUSTOMIZABLE.includes(this.category)) {
       const customize = iconButton('copy', `Create a customized copy of ${e.name}`, () => this.host.customize!(this.category, e));
       customize.addEventListener('click', ev => ev.stopPropagation());
@@ -393,6 +407,17 @@ export class CompendiumPanel {
     if (!actor) return;
     const where = await whileBusy(control, async () => this.host.add(actor.id, category, e));
     this.host.toast(where ? `${e.name} added to ${where}.` : 'This entry cannot be added to a sheet.');
+  }
+
+  /** Asks how many units to offer (1 to {@link MAX_OFFER}) and posts the DM's transfer offer to the chat. */
+  private async offerEntry(e: CompendiumEntry, control: HTMLButtonElement): Promise<void> {
+    const category = this.category;
+    const quantity = await pickQuantity({ max: MAX_OFFER, start: 1, title: sharedText('compendium.offer.title', { item: e.name }),
+      label: sharedText('compendium.offer.quantity', { max: MAX_OFFER }), confirm: sharedText('compendium.offer.confirm'),
+      stepperLabel: sharedText('compendium.offer.stepper') });
+    if (quantity === null) return;
+    await whileBusy(control, async () => this.host.offer!(category, e, quantity));
+    this.host.toast(sharedText('compendium.offer.done', { quantity, item: e.name }));
   }
 
   private detail(e: CompendiumEntry): HTMLElement {

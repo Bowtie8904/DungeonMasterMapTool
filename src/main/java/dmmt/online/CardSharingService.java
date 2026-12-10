@@ -305,8 +305,10 @@ final class CardSharingService extends SessionService {
         return quantity;
     }
 
+    /** Grabs units of a DM offer (gold, or a compendium entry) into the player's character; the budget is the card's. */
     private void grabDmOffer(String playerId, JsonNode card, JsonNode request, JsonNode requested) throws IOException {
-        if (!ChatCards.GOLD.equals(card.path("category").asText()))
+        String category = card.path("category").asText();
+        if (!ChatCards.transferable(category))
             throw new IllegalArgumentException("This is not an available transfer offer.");
         Campaign.Actor targetActor = sheets().ownedActor(playerId, request.path("actorId").asText());
         ObjectNode target = sheets().storedSheet(targetActor.getId());
@@ -316,7 +318,9 @@ final class CardSharingService extends SessionService {
         if (remaining <= 0)
             throw new IllegalArgumentException("There is no more to grab.");
         int quantity = grabQuantity(request, requested, remaining);
-        ChatCards.creditGold(target, quantity);
+        ObjectNode beforeTarget = target.deepCopy();
+        ChatCards.credit(target, category, card.path("item"), quantity, false);
+        if (!ChatCards.GOLD.equals(category)) sheets().refreshCatalogSheet(target, beforeTarget);
         target.put("inventoryRevision", target.path("inventoryRevision").asLong(0) + 1);
         ObjectNode updated = claimedDmCard(card, quantity, targetActor.getId(), targetActor.getName());
         store.saveSheetsAndRoll(campaign().getId(), Map.of(targetActor.getId(), target), updated);
@@ -430,7 +434,7 @@ final class CardSharingService extends SessionService {
 
     /**
      * Moves units of a transfer offer into the party inventory ({@code {quantity}} or {@code {all: true}}): from a player's
-     * sheet offer (claimed on that sheet, as a grab) or a DM gold offer (claimed on the card). Posts the party inventory chat
+     * sheet offer (claimed on that sheet, as a grab) or a DM offer (claimed on the card). Posts the party inventory chat
      * message as the player, or as the Gamemaster for the DM. A card of the party itself is refused.
      */
     void handleToParty(Context ctx) {
@@ -526,15 +530,16 @@ final class CardSharingService extends SessionService {
         }
     }
 
-    /** A DM gold offer's units into the party's gold; returns the quantity. */
+    /** A DM offer's units (gold, or a compendium entry) into the party inventory; returns the quantity. */
     private int dmOfferToParty(JsonNode card, JsonNode request, JsonNode requested, ObjectNode party) {
-        if (!ChatCards.GOLD.equals(card.path("category").asText()))
+        String category = card.path("category").asText();
+        if (!ChatCards.transferable(category))
             throw new IllegalArgumentException("This is not an available transfer offer.");
         int remaining = dmRemaining(card);
         if (remaining <= 0)
             throw new IllegalArgumentException("There is no more to grab.");
         int quantity = grabQuantity(request, requested, remaining);
-        ChatCards.creditGold(party, quantity);
+        ChatCards.credit(party, category, card.path("item"), quantity, true);
         return quantity;
     }
 
