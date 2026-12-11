@@ -48,3 +48,45 @@ java -cp "target/classes;target/lib/*" dmmt.spike.RapierReplay ../../web/node_mo
 The replay feeds recorded calls; it does not yet contain a Java version of the wasm-bindgen glue or of `TraySim`'s
 logic (throw schedule, snapshots/rewind, settle/nudge, freezing, fresh world when empty). The trace shows which part of
 the glue is needed: 106 distinct exports/imports.
+
+# Prototype: the dice tray in the JVM (`dmmt.app.dice.physics`)
+
+`TraySim` is a line-by-line port of `web/src/dice3d/sim-engine.ts` (with `sim-world.ts`, `sim-state.ts`,
+`sim-impacts.ts`) on the same Rapier `.wasm`, run by Chicory. `RapierWorld` stands in for Rapier's TS `World` and
+`RapierModule` for the wasm-bindgen glue (JS object heap emulation, the 29 imports). The pom copies the `.wasm` from
+`web/node_modules` into the jar (`/dice/rapier_wasm3d_bg.wasm`), so the DM app always runs the browsers' exact binary.
+Not wired into `DmDice` yet: the DM view still plays the streamed frames.
+
+## Parity
+
+`TraySimParityTest` replays the scenarios in `src/test/resources/dice/tray-reference.json` (written by
+`record/reference.ts` from the browsers' own sim) and compares a hash of every frame (positions and rotations as
+float32 bits, opacity, glow, impacts) and every result:
+
+- late throw with a snapshot rewind (10 dice), crowded table (27 dice from four seats, one throw removed mid-roll,
+  a hidden throw), 10 coins and six d4s (nudges, world restarts), a busy session of 25 random overlapping throws
+  (some late) -- all bit-identical, 3,535 frames, 42 results.
+- Negative control: disabling nudges in the Java port only fails 3 of 4 scenarios.
+
+Regenerate the fixture after any change to the browser sim, `geometry.ts` or the Rapier version:
+
+```
+web/node_modules/.bin/esbuild tools/rapier-jvm-spike/record/reference.ts --bundle --platform=node --format=cjs --outfile=tools/rapier-jvm-spike/target/reference.cjs
+node tools/rapier-jvm-spike/target/reference.cjs src/test/resources/dice/tray-reference.json
+```
+
+## Speed (2026-12-11, warm, same per-tick loop; `record/bench.ts` for V8)
+
+| scenario | V8 per busy tick | JVM per busy tick |
+|---|---|---|
+| late throw (10 dice) | 0.08 ms | 3.5 ms |
+| crowded table (27 dice) | 0.15 ms | 6.7 ms |
+| coins and d4s | 0.03 ms | 1.2 ms |
+| busy session | 0.19 ms | 6.0 ms |
+
+- The tick budget at 120 Hz is 8.3 ms: the JVM keeps up, but uses most of a core during a crowded roll, and a late
+  throw's catch-up (re-simulating up to 2 s) takes up to ~0.4 s.
+- Profile: ~70 % of the time is Chicory's interpreter running four huge Rapier functions (28k-159k instructions) that
+  exceed the JVM's 64 KB method limit and cannot be compiled. Untried fix: split them with Binaryen (`wasm-opt`
+  outlining) into a JVM-only copy of the module, and prove it with the parity test.
+- Cold start: 5-8 s (parse + compile); with the compile cache (`-Ddmmt.dice.cacheDir=<dir>`, 1.4 MB) 1.2 s.

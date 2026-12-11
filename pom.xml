@@ -23,6 +23,7 @@
         <twelvemonkeys.version>3.12.0</twelvemonkeys.version>
         <jlayer.version>1.0.1.4</jlayer.version>
         <javalin.version>6.7.0</javalin.version>
+        <chicory.version>1.7.5</chicory.version>
         <!-- -Dskip.web skips building the browser client (faster Java-only builds; web/dist must then exist already). -->
         <skip.web>false</skip.web>
         <!-- Number of test JVMs (see maven-surefire-plugin below). -->
@@ -90,6 +91,17 @@
             <artifactId>jts-core</artifactId>
             <version>${jts.version}</version>
         </dependency>
+        <!-- The dice tray's physics in the DM app: the browsers' Rapier WebAssembly run in the JVM (dmmt.app.dice.physics). -->
+        <dependency>
+            <groupId>com.dylibso.chicory</groupId>
+            <artifactId>runtime</artifactId>
+            <version>${chicory.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.dylibso.chicory</groupId>
+            <artifactId>compiler</artifactId>
+            <version>${chicory.version}</version>
+        </dependency>
         <dependency>
             <groupId>org.kordamp.ikonli</groupId>
             <artifactId>ikonli-javafx</artifactId>
@@ -148,6 +160,14 @@
                     <include>texts.json</include>
                 </includes>
                 <targetPath>daggerheart</targetPath>
+            </resource>
+            <!-- The dice physics module: the same file the browsers load (web/node_modules, installed by web-install). -->
+            <resource>
+                <directory>web/node_modules/@dimforge/rapier3d-deterministic-compat/dist</directory>
+                <includes>
+                    <include>rapier_wasm3d_bg.wasm</include>
+                </includes>
+                <targetPath>dice</targetPath>
             </resource>
         </resources>
         <testResources>
