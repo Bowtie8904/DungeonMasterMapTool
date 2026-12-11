@@ -66,8 +66,8 @@ Each command may carry `reqId` (a string of up to 64 characters, or an integer).
 | `dmGold` | `amount` (integer 1 to 999,999,999), `toId?` | `dmOfferGold` | the text `dmChat.command.goldUsage` |
 | `dmDelete` | `id`, `ts` (integers) | `dmDeleteMessage` (delete for everyone) | "Invalid chat message reference."; "Chat message no longer exists or is not visible to the DM." |
 | `dmDamageTargets` | `actorId?` (the roll's character) | `Host.dmDamageTargets`: sends `dmDamageTargets` with the adversaries on the DM's open map (`AdversaryDamage.targets`) | "Invalid actorId."; "The DM app did not answer. Try again." |
-| `dmApplyDamage` | `id`, `ts` (the roll), `hits: [{tokenId, hp, label}]` (1 to 50; `hp` 0 to 99, `label` up to 80 characters) | `Host.dmMarkAdversaryHp`, then records the hits on the card and sends `dmDamage` to every DM chat page | "Invalid chat message reference."; "Choose at least one adversary."; "Invalid damage target."; "That adversary is no longer on the open map." |
-| `dmUndoDamage` | `id`, `ts`, `entry` (from `dmDamage`) | `Host.dmRestoreAdversaryHp` with the HP and defeat from before, then sends `dmDamage` without the entry | "That damage was already undone."; "That adversary is no longer on the open map." |
+| `dmApplyDamage` | `id`, `ts` (the roll), `hits: [{tokenId, hp, baseHp?, stress?, label}]` (1 to 50; `hp`, `baseHp`, `stress` 0 to 99, `label` up to 80 characters) | `Host.dmMarkAdversaryHp`, then records the hits on the card and sends `dmDamage` to every DM chat page | "Invalid chat message reference."; "Choose at least one adversary."; "Invalid damage target."; "That adversary is no longer on the open map." |
+| `dmUndoDamage` | `id`, `ts`, `entry` (from `dmDamage`) | `Host.dmRestoreAdversaryHp` with the HP, Stress and defeat from before, then sends `dmDamage` without the entry | "That damage was already undone."; "That adversary is no longer on the open map." |
 
 - `toId`: absent, `null` or `""` means Everyone. Otherwise it must be a campaign player with an open player connection (DM sheet windows do not count). Errors: "Whisper recipient not found. Choose another recipient." and "Whisper recipient is offline. Choose another recipient.". This covers chat, emotes, rolls and gold.
 - Player fields (`fromId`, `actorId`, `from`, ...) are ignored. Every message comes from `fromId:"dm"`.
@@ -99,7 +99,7 @@ nothing of it.
   hosting stops (`kicked`).
 - The window sends `dmDamageTargets` with the roll's `actorId`. `AdversaryDamage.targets` lists every adversary token of the
   DM's open map: `tokenId`, `name`, `color` (`{key, name, hex}`, the token's [marker color](USER_GUIDE.md)), `markedHp`,
-  `maxHp`, `dead`, `hidden` (not visible to players), `thresholds` (the statblock text, "None" for Minions) and `features`
+  `maxHp`, `markedStress`, `maxStress`, `dead`, `hidden` (not visible to players), `thresholds` (the statblock text, "None" for Minions) and `features`
   (`{name, classification, description}`). When the roller's token is on that map they are sorted nearest first and carry
   `distance` (tiles between the token edges, the larger axis, at least 1) and `range` (`OnlineMeasurement.daggerheartRange`).
 - The form (`applyDamageForm`) has the damage (stepper) and Physical | Magic filled in from the roll (`magicdamage`
@@ -114,9 +114,18 @@ nothing of it.
 - HP from the thresholds (`damageResult`): Minor 1, Major 2, Severe 3, Massive Damage 4 at twice Severe (always on),
   capped at the HP left. A Minion (no thresholds) is defeated by any damage; for a "Minion (X)" feature the dialog says how
   many more minions the damage defeats.
+- A selected row has two steppers on its right. **HP** starts at the thresholds' HP and holds the DM's own number for
+  features such as "marks an additional HP" (outlined in the accent colour once changed); changing the damage, its type or
+  the row's resistance puts the thresholds' HP back. **Stress** starts at 0 and keeps its value when the damage changes; it
+  counts up to one past the adversary's free Stress (more would change nothing). Stress past the free Stress marks exactly 1 HP instead (SRD: "When a character
+  must mark 1 or more Stress but can't, they mark 1 HP instead"), shown as "1 Stress free, +1 HP instead"; that HP counts
+  toward defeat (`targetMarks`). Under the steppers the row names the severity ("Severe · 3 HP") and "defeated"; the meta
+  line shows HP and Stress after the hit. The hit sends `hp` (the DM's HP), `baseHp` (the thresholds' HP) and `stress`;
+  the host's `AdversaryDamage.mark` applies the same Stress rule.
 - Apply (or Enter) sends `dmApplyDamage`; a refusal stays in the window with its error. The host marks the HP through the DM editor as one undo step ("Apply damage", `TokenEditing.setAdversaryHp`)
   and marks an adversary defeated once its last HP is marked; the statblock window and the map update and players see the
-  defeated cross. The card then shows one chip per target ("Red Skeleton Warrior: 3 HP") with **Undo**, and the button becomes
+  defeated cross. The card then shows one chip per target ("Red Skeleton Warrior: 4 HP (3 +1), 1 Stress, 1 HP from Stress", `appliedText`; the applied
+  entry carries `hp` with the HP from Stress, `adjust`, `stress` and `stressHp`) with **Undo**, which also gives the Stress back,, and the button becomes
   a plain **Apply again**. The chips arrive on every DM chat page as `dmDamage`. The applied list lives in the session (`ChatService.adversaryDamage`), is sent in `dmHistory` as
   `dmDamage`, never reaches players or the stored history, and is dropped with the message or a cleared chat.
 

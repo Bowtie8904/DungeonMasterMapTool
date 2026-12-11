@@ -49,14 +49,15 @@ class ServerMessageContractTest {
         ArrayNode damageTargets = NODES.arrayNode();
         ObjectNode target = damageTargets.addObject().put("tokenId", "t2").put("name", "Skeleton Warrior");
         target.putObject("color").put("key", "red").put("name", "Red").put("hex", "#e6194b");
-        target.put("markedHp", 2).put("maxHp", 6).put("dead", false).put("hidden", false).put("thresholds", "7/13");
+        target.put("markedHp", 2).put("maxHp", 6).put("markedStress", 0).put("maxStress", 3).put("dead", false).put("hidden", false)
+                .put("thresholds", "7/13");
         target.putArray("features").addObject().put("name", "Only Bones").put("classification", "Passive")
                 .put("description", "The Warrior is resistant to physical damage.");
         target.put("distance", 1.0).put("range", "Melee");
         ArrayNode applied = NODES.arrayNode();
         ObjectNode hit = applied.addObject().put("entry", "e1").put("tokenId", "t2").put("name", "Skeleton Warrior");
         hit.putObject("color").put("key", "red").put("name", "Red").put("hex", "#e6194b");
-        hit.put("hp", 2).put("defeated", false).put("label", "Major · 2 HP");
+        hit.put("hp", 3).put("adjust", 1).put("stress", 1).put("stressHp", false).put("defeated", false).put("label", "Major · 2 HP");
         return List.of(
                 new ServerMessage.CatalogChanged(),
                 new ServerMessage.SheetChanged("hero", "\"version\""),

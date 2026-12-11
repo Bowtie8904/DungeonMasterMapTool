@@ -50,6 +50,7 @@ class DmChatServerTest {
     /** The fake open map of the Apply damage tests: one Skeleton (token t1, 3 HP) and the targets requests it got. */
     private final int[] skeletonHp = {0};
     private final boolean[] skeletonDead = {false};
+    private final int[] skeletonStress = {0};
     private final List<String> damageTargetRequests = new CopyOnWriteArrayList<>();
 
     @BeforeEach
@@ -97,15 +98,19 @@ class DmChatServerTest {
                     public CompletableFuture<List<AdversaryDamage.HpResult>> dmMarkAdversaryHp(List<AdversaryDamage.HpChange> changes) {
                         if (changes.stream().anyMatch(change -> !"t1".equals(change.tokenId())))
                             return CompletableFuture.failedFuture(new IllegalArgumentException("That adversary is no longer on the open map."));
-                        var result = AdversaryDamage.mark("t1", "Skeleton", "red", skeletonHp[0], 3, skeletonDead[0], changes.getFirst().hp());
+                        var change = changes.getFirst();
+                        var result = AdversaryDamage.mark("t1", "Skeleton", "red", skeletonHp[0], 3, skeletonStress[0], 2,
+                                skeletonDead[0], change.hp(), change.stress());
                         skeletonHp[0] = result.afterHp();
+                        skeletonStress[0] = result.afterStress();
                         skeletonDead[0] = result.afterDead();
                         return CompletableFuture.completedFuture(List.of(result));
                     }
 
                     @Override
-                    public CompletableFuture<Void> dmRestoreAdversaryHp(String tokenId, int markedHp, boolean dead) {
+                    public CompletableFuture<Void> dmRestoreAdversaryHp(String tokenId, int markedHp, int markedStress, boolean dead) {
                         skeletonHp[0] = markedHp;
+                        skeletonStress[0] = markedStress;
                         skeletonDead[0] = dead;
                         return CompletableFuture.completedFuture(null);
                     }
@@ -637,16 +642,22 @@ class DmChatServerTest {
 
             // Marking the last HP defeats the Skeleton; every DM chat page gets the card's applied list.
             ObjectNode apply = cmd("dmApplyDamage").put("id", id).put("ts", ts);
-            apply.putArray("hits").addObject().put("tokenId", "t1").put("hp", 3).put("label", "Severe · 3 HP, defeated");
+            // 2 HP chosen over the thresholds' 1, and 3 Stress where 2 are free: the third marks 1 HP instead.
+            apply.putArray("hits").addObject().put("tokenId", "t1").put("hp", 2).put("baseHp", 1).put("stress", 3)
+                    .put("label", "Minor · 1 HP");
             assertTrue(command(dmWs, dm, apply).path("ok").asBoolean());
             JsonNode applied = dm.find("dmDamage", m -> true);
             assertEquals(id, applied.path("id").asLong());
             JsonNode hit = applied.path("applied").get(0);
             assertEquals(3, hit.path("hp").asInt());
+            assertEquals(1, hit.path("adjust").asInt());
+            assertEquals(2, hit.path("stress").asInt());
+            assertTrue(hit.path("stressHp").asBoolean());
             assertTrue(hit.path("defeated").asBoolean());
             assertEquals("Red", hit.path("color").path("name").asText());
-            assertEquals("Severe · 3 HP, defeated", hit.path("label").asText());
+            assertEquals("Minor · 1 HP", hit.path("label").asText());
             assertEquals(3, skeletonHp[0]);
+            assertEquals(2, skeletonStress[0]);
             assertTrue(skeletonDead[0]);
 
             // A reconnecting page sees it in the history, players never do.
@@ -667,6 +678,9 @@ class DmChatServerTest {
             ObjectNode bad = cmd("dmApplyDamage").put("id", id).put("ts", ts);
             bad.putArray("hits").addObject().put("tokenId", "t1").put("hp", -1);
             assertEquals("Invalid damage target.", command(dmWs, dm, bad).path("error").asText());
+            ObjectNode badStress = cmd("dmApplyDamage").put("id", id).put("ts", ts);
+            badStress.putArray("hits").addObject().put("tokenId", "t1").put("hp", 1).put("stress", "2");
+            assertEquals("Invalid damage target.", command(dmWs, dm, badStress).path("error").asText());
             ObjectNode gone = cmd("dmApplyDamage").put("id", id).put("ts", ts);
             gone.putArray("hits").addObject().put("tokenId", "t9").put("hp", 1);
             assertEquals("That adversary is no longer on the open map.", command(dmWs, dm, gone).path("error").asText());
@@ -677,6 +691,7 @@ class DmChatServerTest {
             assertTrue(command(dmWs, dm, cmd("dmUndoDamage").put("id", id).put("ts", ts).put("entry", hit.path("entry").asText()))
                     .path("ok").asBoolean());
             assertEquals(0, skeletonHp[0]);
+            assertEquals(0, skeletonStress[0]);
             assertFalse(skeletonDead[0]);
             assertEquals(0, dm.find("dmDamage", m -> true).path("applied").size());
             assertEquals("That damage was already undone.", command(dmWs, dm,

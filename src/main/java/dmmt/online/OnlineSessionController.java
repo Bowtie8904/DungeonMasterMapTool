@@ -157,11 +157,12 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
          * Sets an adversary token's marked HP and defeat on the open map (Apply damage and its Undo on the DM chat page), as
          * one undo step of the DM editor; runs on the JavaFX thread.
          */
-        default void setAdversaryHp(String tokenId, int markedHp, boolean dead) {
+        default void setAdversaryHp(String tokenId, int markedHp, int markedStress, boolean dead) {
             project().getTokens().stream().filter(t -> tokenId.equals(t.getId())).findFirst().ifPresent(token -> {
                 var state = token.getAdversaryState() == null
                         ? new dmmt.model.DaggerheartAdversary.CombatState(0, 0, 0, false) : token.getAdversaryState();
                 state.setMarkedHp(markedHp);
+                state.setMarkedStress(markedStress);
                 state.setDead(dead);
                 token.setAdversaryState(state);
             });
@@ -1111,12 +1112,14 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                 var result = AdversaryDamage.mark(token.getId(),
                         Objects.requireNonNullElse(definition.getName(), definition.getAdversary().getName()),
                         token.getMarkerColor(), state == null ? 0 : state.getMarkedHp(), definition.getAdversary().getMaxHp(),
-                        state != null && state.isDead(), change.hp());
+                        state == null ? 0 : state.getMarkedStress(), definition.getAdversary().getMaxStress(),
+                        state != null && state.isDead(), change.hp(), change.stress());
                 results.add(result);
             }
             for (var result : results) {
-                if (result.afterHp() != result.beforeHp() || result.afterDead() != result.beforeDead())
-                    app.setAdversaryHp(result.tokenId(), result.afterHp(), result.afterDead());
+                if (result.afterHp() != result.beforeHp() || result.afterStress() != result.beforeStress()
+                        || result.afterDead() != result.beforeDead())
+                    app.setAdversaryHp(result.tokenId(), result.afterHp(), result.afterStress(), result.afterDead());
             }
             publishNow();
             return results;
@@ -1124,12 +1127,12 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     }
 
     @Override
-    public CompletableFuture<Void> dmRestoreAdversaryHp(String tokenId, int markedHp, boolean dead) {
+    public CompletableFuture<Void> dmRestoreAdversaryHp(String tokenId, int markedHp, int markedStress, boolean dead) {
         return onFxThread(() -> {
             DmProject project = app.project();
             if (project == null || project.getTokens().stream().noneMatch(t -> tokenId.equals(t.getId())))
                 throw new IllegalArgumentException("That adversary is no longer on the open map.");
-            app.setAdversaryHp(tokenId, markedHp, dead);
+            app.setAdversaryHp(tokenId, markedHp, markedStress, dead);
             publishNow();
             return null;
         });

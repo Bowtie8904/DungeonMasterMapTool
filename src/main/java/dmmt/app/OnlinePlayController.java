@@ -552,8 +552,8 @@ final class OnlinePlayController {
             app.renderDm();
             app.playerWindow.renderPlayer();
         }
-        @Override public void setAdversaryHp(String tokenId, int markedHp, boolean dead) {
-            app.tokenEditing.setAdversaryHp(tokenId, markedHp, dead);
+        @Override public void setAdversaryHp(String tokenId, int markedHp, int markedStress, boolean dead) {
+            app.tokenEditing.setAdversaryHp(tokenId, markedHp, markedStress, dead);
             app.renderDm();
             app.playerWindow.renderPlayer();
         }

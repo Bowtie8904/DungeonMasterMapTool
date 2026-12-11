@@ -15,12 +15,12 @@ const frame = () => new Promise(resolve => setTimeout(resolve, 80));
 const count = Number(new URLSearchParams(location.search).get('targets') ?? 3);
 const target = i => ({ tokenId: `t${i}`, name: ['Skeleton Warrior', 'Bone Golem', 'Rotted Zombie'][i % 3], markedHp: i % 4, maxHp: 6,
   color: { key: 'c', name: ['Red', 'Blue', 'Yellow', 'Green'][i % 4], hex: ['#e6194b', '#4f7bff', '#ffe119', '#3cb44b'][i % 4] },
-  dead: false, hidden: i === 1, thresholds: '7/13', features: [], distance: i + 1, range: 'Close' });
+  markedStress: i % 3, maxStress: 3, dead: false, hidden: i === 1, thresholds: '7/13', features: [], distance: i + 1, range: 'Close' });
 let socket;
 const fake = url => (socket = { url, readyState: 0, sent: [], send(data) { this.sent.push(JSON.parse(data)); }, close() {},
   onopen: null, onmessage: null, onclose: null });
 try {
-  const page = new DmDamagePage('grant', { id: 1, ts: 1, actorId: 'hero', roller: 'Kael', title: 'Longsword damage', damage: 14, type: 'physical' },
+  const page = new DmDamagePage('grant', { id: 1, ts: 1, actorId: 'hero', roller: 'Kael', title: 'Longsword damage', damage: 14, type: 'physical', selected: ['t0', 't2'] },
     fake, () => ({ done() {} }));
   document.getElementById('app').replaceChildren(page.element);
   page.start();

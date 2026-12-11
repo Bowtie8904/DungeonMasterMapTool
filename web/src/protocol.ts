@@ -721,4 +721,11 @@ export function normalizeState(raw: Partial<GameState>): GameState {
 export interface MarkerColor { key: string; name: string; hex: string }
 
 /** One adversary the DM applied a player's damage roll to (DM chat page only, host `AdversaryDamage.Applied`). */
-export interface DmAppliedDamage { entry: string; tokenId: string; name: string; color?: MarkerColor; hp: number; defeated: boolean; label: string }
+export interface DmAppliedDamage {
+  entry: string; tokenId: string; name: string; color?: MarkerColor;
+  /** HP marked, the HP from Stress included; `adjust`: the DM's HP less the thresholds' HP. */
+  hp: number; adjust?: number;
+  /** Stress marked; `stressHp`: Stress past the free Stress marked 1 HP instead. */
+  stress?: number; stressHp?: boolean;
+  defeated: boolean; label: string;
+}

@@ -561,20 +561,28 @@ final class ChatService extends SessionService {
         List<AdversaryDamage.HpChange> changes = new ArrayList<>();
         java.util.Map<String, String> labels = new java.util.HashMap<>();
         for (JsonNode hit : hits) {
-            JsonNode hp = hit.get("hp");
-            if (!hit.path("tokenId").isTextual() || hp == null || !hp.isIntegralNumber() || hp.asInt() < 0 || hp.asInt() > 99
+            if (!hit.path("tokenId").isTextual() || !count(hit, "hp", true) || !count(hit, "stress", false)
+                    || !count(hit, "baseHp", false)
                     || hit.has("label") && !hit.get("label").isTextual() || hit.path("label").asText("").length() > 80)
                 return "Invalid damage target.";
             String tokenId = hit.path("tokenId").asText();
             if (labels.containsKey(tokenId)) return "Invalid damage target.";
             labels.put(tokenId, hit.path("label").asText(""));
-            changes.add(new AdversaryDamage.HpChange(tokenId, hp.asInt()));
+            int hp = hit.path("hp").asInt();
+            changes.add(new AdversaryDamage.HpChange(tokenId, hp, hit.path("stress").asInt(0), hit.path("baseHp").asInt(hp)));
         }
         List<AdversaryDamage.HpResult> results = await(host.dmMarkAdversaryHp(changes));
         synchronized (lock) {
-            sendDamage(ref, adversaryDamage.record(ref, results, labels));
+            sendDamage(ref, adversaryDamage.record(ref, results, changes, labels));
         }
         return null;
+    }
+
+    /** Whether {@code field} is a whole number from 0 to 99 ({@code required}: present). */
+    private static boolean count(JsonNode hit, String field, boolean required) {
+        JsonNode value = hit.get(field);
+        if (value == null || value.isNull()) return !required;
+        return value.isIntegralNumber() && value.asInt() >= 0 && value.asInt() <= 99;
     }
 
     /** {@code dmUndoDamage}: puts one applied target's HP and defeat back ({@code entry}) and drops it from the card. */
@@ -586,7 +594,7 @@ final class ChatService extends SessionService {
             applied = adversaryDamage.find(ref, entry);
         }
         if (applied == null) return "That damage was already undone.";
-        await(host.dmRestoreAdversaryHp(applied.tokenId(), applied.beforeHp(), applied.beforeDead()));
+        await(host.dmRestoreAdversaryHp(applied.tokenId(), applied.beforeHp(), applied.beforeStress(), applied.beforeDead()));
         synchronized (lock) {
             sendDamage(ref, adversaryDamage.remove(ref, entry));
         }

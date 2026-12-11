@@ -17,6 +17,8 @@ export interface DamageTarget {
   color?: MarkerColor;
   markedHp: number;
   maxHp: number;
+  markedStress?: number;
+  maxStress?: number;
   dead: boolean;
   hidden: boolean;
   /** The statblock's "Major/Severe" text; "None" (or blank) for a Minion. */
@@ -102,17 +104,35 @@ export function modifiedDamage(damage: number, modifier: DamageModifier): number
 
 /** What `damage` does to a target: the HP it marks (capped at the HP left), whether that defeats it, and a short label. */
 export function damageResult(damage: number, modifier: DamageModifier, target: Pick<DamageTarget, 'thresholds' | 'markedHp' | 'maxHp' | 'features'>):
-  { effective: number; hp: number; defeated: boolean; label: string } {
+  { effective: number; hp: number; defeated: boolean; label: string; severity: string } {
   const effective = modifiedDamage(damage, modifier);
   const left = Math.max(0, target.maxHp - target.markedHp);
-  if (effective <= 0) return { effective, hp: 0, defeated: false, label: 'No damage' };
+  if (effective <= 0) return { effective, hp: 0, defeated: false, label: 'No damage', severity: 'No damage' };
   const thresholds = parseThresholds(target.thresholds);
-  if (!thresholds) return { effective, hp: left, defeated: left > 0, label: 'Defeated' };
+  if (!thresholds) return { effective, hp: left, defeated: left > 0, label: 'Defeated', severity: 'Minion' };
   // Massive Damage (twice the Severe threshold marks 4 HP) always applies.
   const severity = severityOf(effective, thresholds[0], thresholds[1], true);
   const hp = Math.min(severity, left);
   const defeated = hp > 0 && target.markedHp + hp >= target.maxHp;
-  return { effective, hp, defeated, label: `${severityLabel(severity)} · ${severity} HP${defeated ? ', defeated' : ''}` };
+  const text = `${severityLabel(severity)} · ${severity} HP`;
+  return { effective, hp, defeated, label: `${text}${defeated ? ', defeated' : ''}`, severity: text };
+}
+
+/**
+ * What the DM's numbers mark on a target: `hp` HP (kept between 0 and the HP left) and `stress` Stress. Stress past the
+ * free Stress marks exactly 1 HP instead (SRD: "When a character must mark 1 or more Stress but can't, they mark 1 HP
+ * instead"); the last HP defeats it. `hpTotal` counts that HP too.
+ */
+export function targetMarks(target: Pick<DamageTarget, 'markedHp' | 'maxHp' | 'markedStress' | 'maxStress'>, hp: number, stress: number):
+  { hp: number; stress: number; stressHp: boolean; hpTotal: number; defeated: boolean; freeStress: number } {
+  const left = Math.max(0, target.maxHp - target.markedHp);
+  const freeStress = Math.max(0, (target.maxStress ?? 0) - (target.markedStress ?? 0));
+  const chosen = Math.max(0, Math.min(left, hp));
+  const asked = Math.max(0, stress);
+  const stressHp = asked > freeStress;
+  const hpTotal = Math.min(left, chosen + (stressHp ? 1 : 0));
+  return { hp: chosen, stress: Math.min(asked, freeStress), stressHp, hpTotal, freeStress,
+    defeated: hpTotal > 0 && target.markedHp + hpTotal >= target.maxHp };
 }
 
 /** A round swatch of a marker color (dark outline so light colors read on the panel). */
@@ -128,12 +148,24 @@ export function markerDot(color: MarkerColor | undefined, cls = 'marker-dot'): H
 export function appliedDamageChips(applied: DmAppliedDamage[] | undefined, undo: (entry: string) => void): HTMLElement | null {
   if (!applied?.length) return null;
   return el('div', { class: 'dm-damage-applied' }, ...applied.map(item => {
-    const undoButton = el('button', { type: 'button', class: 'dm-damage-undo', title: `Undo: give ${item.name} back ${item.hp} HP` }, 'Undo');
+    const undoButton = el('button', { type: 'button', class: 'dm-damage-undo',
+      title: `Undo: give ${item.name} back ${item.hp} HP${item.stress ? ` and ${item.stress} Stress` : ''}` }, 'Undo');
     undoButton.addEventListener('click', () => undo(item.entry));
     return el('span', { class: 'dm-damage-chip' }, markerDot(item.color),
-      el('span', { class: 'dm-damage-text' }, `${item.color ? `${item.color.name} ` : ''}${item.name}: ${item.hp ? `${item.hp} HP` : 'no damage'}${item.defeated ? ', defeated' : ''}`),
+      el('span', { class: 'dm-damage-text' }, `${item.color ? `${item.color.name} ` : ''}${item.name}: ${appliedText(item)}`),
       undoButton);
   }));
+}
+
+/** "4 HP (3 +1), 1 Stress, 1 HP from Stress, defeated": what one applied target marked. */
+export function appliedText(item: Pick<DmAppliedDamage, 'hp' | 'adjust' | 'stress' | 'stressHp' | 'defeated'>): string {
+  const adjust = item.adjust ?? 0;
+  const base = item.hp - adjust - (item.stressHp ? 1 : 0);
+  const parts = [item.hp || item.stress || item.stressHp
+    ? `${item.hp} HP${adjust ? ` (${base} ${adjust > 0 ? '+' : '−'}${Math.abs(adjust)})` : ''}` : 'no damage'];
+  if (item.stress) parts.push(`${item.stress} Stress`);
+  if (item.stressHp) parts.push('1 HP from Stress');
+  return parts.join(', ') + (item.defeated ? ', defeated' : '');
 }
 
 /** The Apply damage button of a roll card; plain "Apply again" once the roll was applied to someone. */
@@ -144,7 +176,8 @@ export function applyDamageButton(applied: boolean, open: () => void): HTMLEleme
   return el('div', { class: 'roll-actions' }, button);
 }
 
-export interface ApplyDamageHit { tokenId: string; hp: number; label: string }
+/** One target to mark: `hp` the DM's HP (`baseHp` what the thresholds gave), `stress` the Stress to mark. */
+export interface ApplyDamageHit { tokenId: string; hp: number; baseHp: number; stress: number; label: string }
 
 export interface ApplyDamageOptions {
   roller: string;
@@ -199,10 +232,18 @@ export function applyDamageForm(options: ApplyDamageOptions): HTMLElement {
   const defeated = options.targets.targets.filter(target => !live.includes(target));
   const modifierOf = (target: DamageTarget): DamageModifier => chosen.get(target.tokenId) ?? statblockDefense(target, type)?.modifier ?? 'normal';
   for (const target of live) if (options.selected?.includes(target.tokenId)) chosen.set(target.tokenId, null);
+  /** The DM's own HP per target; gone when the damage, its type or the target's resistance changes. */
+  const hpOverride = new Map<string, number>();
+  /** The Stress per target; kept when the damage changes. */
+  const stressOf = new Map<string, number>();
+  const marksOf = (target: DamageTarget) => {
+    const result = damageResult(damage, modifierOf(target), target);
+    return { result, ...targetMarks(target, hpOverride.get(target.tokenId) ?? result.hp, stressOf.get(target.tokenId) ?? 0) };
+  };
 
   const amount = stepper({ value: damage, min: 0, max: 999, label: 'Damage', live: true, class: 'apply-damage-amount',
-    onChange: value => { damage = value; render(); } });
-  const typeChoice = damageTypeChoice('Damage type', type, value => { type = value; render(); });
+    onChange: value => { damage = value; hpOverride.clear(); render(); } });
+  const typeChoice = damageTypeChoice('Damage type', type, value => { type = value; hpOverride.clear(); render(); });
   const list = el('div', { class: 'apply-damage-targets' });
   list.setAttribute('role', 'group');
   list.setAttribute('aria-label', 'Adversaries on this map');
@@ -217,27 +258,48 @@ export function applyDamageForm(options: ApplyDamageOptions): HTMLElement {
     const on = chosen.has(target.tokenId);
     const modifier = modifierOf(target);
     const defense = statblockDefense(target, type);
-    const result = damageResult(damage, modifier, target);
+    const marks = marksOf(target);
+    const result = marks.result;
     const thresholds = parseThresholds(target.thresholds);
     const minion = minionSize(target);
-    const after = target.markedHp + (on ? result.hp : 0);
+    const after = target.markedHp + (on ? marks.hpTotal : 0);
+    const maxStress = target.maxStress ?? 0;
     const meta = el('span', { class: 'apply-damage-meta' },
       ...target.color ? [el('span', { class: 'apply-damage-color' }, target.color.name)] : [],
       ...target.range ? [el('span', {}, target.range)] : [],
       el('span', {}, `HP ${after}/${target.maxHp}`),
+      ...maxStress ? [el('span', {}, `Stress ${(target.markedStress ?? 0) + (on ? marks.stress : 0)}/${maxStress}`)] : [],
       el('span', { class: 'apply-damage-thresholds' }, thresholds ? `${thresholds[0]} / ${thresholds[1]}` : minion ? `Minion (${minion})` : 'No thresholds'));
     const modifiers = el('div', { class: 'apply-damage-modifiers' },
       ...MODIFIERS.map(([id, label]) => {
         const button = el('button', { type: 'button', class: modifier === id ? 'active' : '' }, label);
         button.setAttribute('aria-pressed', String(modifier === id));
-        button.addEventListener('click', event => { event.stopPropagation(); chosen.set(target.tokenId, id); render(); });
+        button.addEventListener('click', event => { event.stopPropagation(); chosen.set(target.tokenId, id); hpOverride.delete(target.tokenId); render(); });
         return button;
       }),
       ...defense && !chosen.get(target.tokenId) ? [el('span', { class: 'apply-damage-source', title: defense.text }, `from ${defense.feature}`)] : []);
+    const amountLine = (key: 'hp' | 'stress', value: number, max: number, unit: string, changed: boolean, set: (value: number) => void) => {
+      const control = stepper({ value, min: 0, max, label: `${unit} ${target.name} marks`, class: `apply-damage-mark ${key}${changed ? ' changed' : ''}`,
+        onChange: next => { set(next); render(); } });
+      control.element.dataset.focus = `${target.tokenId}:${key}`;
+      return el('span', { class: 'apply-damage-amount-line' }, control.element, el('span', { class: `apply-damage-unit ${key}` }, unit));
+    };
+    const steppers = on ? el('div', { class: 'apply-damage-steppers' },
+      amountLine('hp', marks.hp, Math.max(0, target.maxHp - target.markedHp), 'HP', hpOverride.has(target.tokenId) && marks.hp !== result.hp,
+        value => hpOverride.set(target.tokenId, value)),
+      // One past the free Stress: that step marks the 1 HP instead; more Stress than that changes nothing.
+      ...maxStress ? [amountLine('stress', stressOf.get(target.tokenId) ?? 0, marks.freeStress + 1, 'Stress', (stressOf.get(target.tokenId) ?? 0) > 0,
+        value => stressOf.set(target.tokenId, value))] : []) : null;
+    // A click or key in a stepper changes its number, never the row's selection.
+    steppers?.addEventListener('click', event => event.stopPropagation());
+    steppers?.addEventListener('keydown', event => event.stopPropagation());
     const outcome = el('div', { class: 'apply-damage-result' },
-      on ? el('strong', { class: result.hp ? `hp${result.defeated ? ' defeated' : ''}` : 'none' }, result.label)
-        : el('small', {}, 'Click to select'),
-      ...on && result.effective !== damage ? [el('small', {}, `${damage} → ${result.effective}`)] : []);
+      ...on ? [steppers!,
+        el('small', { class: 'apply-damage-severity' }, result.severity, ...marks.defeated ? [el('b', { class: 'defeated' }, ', defeated')] : []),
+        ...marks.stressHp ? [el('small', { class: 'apply-damage-overflow' }, `${marks.freeStress ? `${marks.freeStress} Stress free` : 'No Stress free'}, +1 HP instead`)] : [],
+        ...result.effective !== damage ? [el('small', {}, `${damage} → ${result.effective}`)] : []]
+        : [el('small', {}, 'Click to select')]);
+    modifiers.dataset.focus = `${target.tokenId}:modifier`;
     modifiers.setAttribute('role', 'group');
     modifiers.setAttribute('aria-label', `How ${target.name} takes the damage`);
     const item = el('div', { class: `apply-damage-target${on ? ' on' : ''}`, tabIndex: 0 },
@@ -266,9 +328,18 @@ export function applyDamageForm(options: ApplyDamageOptions): HTMLElement {
   };
 
   const render = () => {
+    // Rows are rebuilt: keep the focus on the same control (a stepper button, a resistance button).
+    const active = document.activeElement as HTMLElement | null;
+    const holder = active && list.contains(active) ? active.closest('[data-focus]') as HTMLElement | null : null;
+    const focusKey = holder?.dataset.focus;
+    const focusIndex = holder ? Array.from(holder.querySelectorAll('button, input')).indexOf(active!) : -1;
     list.replaceChildren(...live.map(row),
       ...live.length ? [] : [el('p', { class: 'hint' }, 'No adversary on your map can take damage.')],
       ...defeated.length ? [el('p', { class: 'hint apply-damage-defeated' }, `Defeated: ${defeated.map(t => `${t.color ? `${t.color.name} ` : ''}${t.name}`).join(', ')}`)] : []);
+    if (focusKey) {
+      const again = Array.from(list.querySelectorAll('[data-focus]')).find(node => (node as HTMLElement).dataset.focus === focusKey);
+      (again?.querySelectorAll('button, input')[focusIndex] as HTMLElement | undefined)?.focus();
+    }
     const picked = live.filter(target => chosen.has(target.tokenId));
     const minions = picked.filter(target => !parseThresholds(target.thresholds) && minionSize(target));
     if (minions.length) {
@@ -278,7 +349,10 @@ export function applyDamageForm(options: ApplyDamageOptions): HTMLElement {
       minionHint.classList.toggle('warn', minions.length - 1 > extra);
       minionHint.hidden = false;
     } else minionHint.hidden = true;
-    summary.replaceChildren(...picked.length ? picked.flatMap(target => [markerDot(target.color), ` ${damageResult(damage, modifierOf(target), target).hp} HP `])
+    summary.replaceChildren(...picked.length ? picked.flatMap(target => {
+      const marks = marksOf(target);
+      return [markerDot(target.color), ` ${marks.hpTotal} HP${marks.stress ? `, ${marks.stress} Stress` : ''} `];
+    })
       : ['Pick the adversary by its color.']);
     confirm.disabled = !picked.length;
     confirm.textContent = picked.length > 1 ? `Apply to ${picked.length} adversaries` : 'Apply damage';
@@ -304,8 +378,8 @@ export function applyDamageForm(options: ApplyDamageOptions): HTMLElement {
   cancel.addEventListener('click', () => options.close());
   confirm.addEventListener('click', () => {
     const hits = live.filter(target => chosen.has(target.tokenId)).map(target => {
-      const result = damageResult(damage, modifierOf(target), target);
-      return { tokenId: target.tokenId, hp: result.hp, label: result.label };
+      const marks = marksOf(target);
+      return { tokenId: target.tokenId, hp: marks.hp, baseHp: marks.result.hp, stress: stressOf.get(target.tokenId) ?? 0, label: marks.result.severity };
     });
     if (!hits.length) return;
     confirm.disabled = true;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { damageResult, isPlayerDamageRoll, minionSize, modifiedDamage, parseThresholds, rollDamageType, statblockDefense, type DamageTarget } from './dm-apply-damage';
+import { appliedText, damageResult, isPlayerDamageRoll, targetMarks, minionSize, modifiedDamage, parseThresholds, rollDamageType, statblockDefense, type DamageTarget } from './dm-apply-damage';
 import type { RollMessage } from './protocol';
 
 const passive = (name: string, description: string) => ({ name, classification: 'Passive', description });
@@ -45,6 +45,20 @@ describe('Apply damage', () => {
     expect(statblockDefense(target({ features: [passive('Stonestrider', 'While within stone, they are immune to all damage.')] }), 'physical')).toBeNull();
     expect(statblockDefense(target({ features: [{ name: 'Shroud', classification: 'Action', description: 'The target has resistance to all damage.' }] }), 'physical')).toBeNull();
     expect(statblockDefense(target({ features: [passive('Made of Straw', 'The Scarecrow takes double damage from fire.')] }), 'physical')).toBeNull();
+  });
+
+  it('marks the DM HP and Stress, and Stress past the free Stress as exactly 1 HP', () => {
+    const skeleton = { markedHp: 2, maxHp: 6, markedStress: 1, maxStress: 3 };
+    expect(targetMarks(skeleton, 3, 2)).toMatchObject({ hp: 3, stress: 2, stressHp: false, hpTotal: 3, defeated: false });
+    expect(targetMarks(skeleton, 3, 5)).toMatchObject({ hp: 3, stress: 2, stressHp: true, hpTotal: 4, defeated: true, freeStress: 2 });
+    expect(targetMarks(skeleton, 9, 0)).toMatchObject({ hp: 4, hpTotal: 4, defeated: true });
+    expect(targetMarks({ markedHp: 0, maxHp: 6, markedStress: 3, maxStress: 3 }, 0, 1)).toMatchObject({ stress: 0, stressHp: true, hpTotal: 1, freeStress: 0 });
+    expect(targetMarks({ markedHp: 0, maxHp: 6 }, 0, 1), 'no Stress track').toMatchObject({ stressHp: true, hpTotal: 1 });
+    expect(appliedText({ hp: 4, adjust: 1, stress: 1, stressHp: false, defeated: true })).toBe('4 HP (3 +1), 1 Stress, defeated');
+    expect(appliedText({ hp: 5, adjust: 1, stress: 2, stressHp: true, defeated: false })).toBe('5 HP (3 +1), 2 Stress, 1 HP from Stress');
+    expect(appliedText({ hp: 2, adjust: -1, defeated: false })).toBe('2 HP (3 −1)');
+    expect(appliedText({ hp: 0, stress: 1, defeated: false })).toBe('0 HP, 1 Stress');
+    expect(appliedText({ hp: 0, defeated: false })).toBe('no damage');
   });
 
   it('works out HP from the thresholds after the modifier, Massive Damage included', () => {

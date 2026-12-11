@@ -560,12 +560,13 @@ final class TokenEditing {
         if (window != null && window.isShowing()) window.refresh();
     }
 
-    /** Sets an adversary's marked HP and defeat as one undo step (Apply damage from the DM chat, and its Undo). */
-    void setAdversaryHp(String id, int markedHp, boolean dead) {
+    /** Sets an adversary's marked HP, Stress and defeat as one undo step (Apply damage from the DM chat, and its Undo). */
+    void setAdversaryHp(String id, int markedHp, int markedStress, boolean dead) {
         changeToken(id, "Apply damage", t -> {
             var combat = t.getAdversaryState() == null
                     ? new DaggerheartAdversary.CombatState(0, 0, 0, false) : t.getAdversaryState();
             combat.setMarkedHp(markedHp);
+            combat.setMarkedStress(markedStress);
             combat.setDead(dead);
             t.setAdversaryState(combat);
         });

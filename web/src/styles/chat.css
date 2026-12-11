@@ -321,6 +321,21 @@ button.share-icon:disabled { opacity: .25; }
 .apply-damage-result strong.none { color: var(--damage-severity-negated-text); }
 .apply-damage-result strong.defeated { color: var(--error); }
 .apply-damage-target:not(.on) .apply-damage-result { opacity: .6; }
+.apply-damage-result { gap: 3px; }
+.apply-damage-steppers { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; cursor: default; }
+.apply-damage-amount-line { display: inline-flex; align-items: center; gap: 6px; }
+.stepper.apply-damage-mark { padding: 1px; }
+.stepper.apply-damage-mark .stepper-button[type="button"] { width: 20px; height: 20px; }
+.stepper.apply-damage-mark .stepper-button[type="button"] svg { width: 12px; height: 12px; }
+.stepper.apply-damage-mark input.stepper-value[type="number"] { width: 3ch; min-width: 26px; font-size: 12.5px; }
+.stepper.apply-damage-mark.changed { border-color: var(--accent); }
+.stepper.apply-damage-mark.changed input.stepper-value[type="number"] { color: var(--accent); }
+.stepper.apply-damage-mark.stress.changed { border-color: var(--fear-text); }
+.stepper.apply-damage-mark.stress.changed input.stepper-value[type="number"] { color: var(--fear-text); }
+.apply-damage-unit { min-width: 38px; text-align: left; font-size: 11.5px; font-weight: 650; color: var(--damage-severity-text); }
+.apply-damage-unit.stress { color: var(--fear-text); }
+.apply-damage-severity .defeated { color: var(--error); }
+.apply-damage-overflow { color: var(--fear-text); }
 @media (max-width: 480px) {
   .apply-damage-target { grid-template-columns: 16px minmax(0, 1fr); }
   .apply-damage-result { grid-column: 2; align-items: flex-start; text-align: left; }

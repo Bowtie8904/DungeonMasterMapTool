@@ -102,13 +102,16 @@ public final class OnlineSessionServer {
             return CompletableFuture.failedFuture(new IllegalStateException("Applying damage is unavailable on this host."));
         }
 
-        /** Marks HP on adversaries of the DM's open map (Apply damage); an adversary whose last HP is marked is defeated. */
+        /**
+         * Marks HP and Stress on adversaries of the DM's open map (Apply damage, {@link AdversaryDamage#mark}); an adversary
+         * whose last HP is marked is defeated.
+         */
         default CompletableFuture<List<AdversaryDamage.HpResult>> dmMarkAdversaryHp(List<AdversaryDamage.HpChange> changes) {
             return CompletableFuture.failedFuture(new IllegalStateException("Applying damage is unavailable on this host."));
         }
 
-        /** Puts an adversary's marked HP and defeat back (Undo of Apply damage). */
-        default CompletableFuture<Void> dmRestoreAdversaryHp(String tokenId, int markedHp, boolean dead) {
+        /** Puts an adversary's marked HP, Stress and defeat back (Undo of Apply damage). */
+        default CompletableFuture<Void> dmRestoreAdversaryHp(String tokenId, int markedHp, int markedStress, boolean dead) {
             return CompletableFuture.failedFuture(new IllegalStateException("Applying damage is unavailable on this host."));
         }
 

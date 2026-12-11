@@ -21,7 +21,7 @@ class FakeSocket implements SocketLike {
 
 const request: ApplyDamageRequest = { id: 1, ts: 1000, actorId: 'hero', roller: 'Kael', title: 'Longsword damage', damage: 14, type: 'physical' };
 const targets = [
-  { tokenId: 't1', name: 'Skeleton Warrior', color: { key: 'red', name: 'Red', hex: '#e6194b' }, markedHp: 2, maxHp: 6, dead: false,
+  { tokenId: 't1', name: 'Skeleton Warrior', color: { key: 'red', name: 'Red', hex: '#e6194b' }, markedHp: 2, maxHp: 6, markedStress: 2, maxStress: 3, dead: false,
     hidden: false, thresholds: '7/13', features: [], distance: 1, range: 'Melee' },
   { tokenId: 't2', name: 'Bone Golem', color: { key: 'green', name: 'Green', hex: '#3cb44b' }, markedHp: 0, maxHp: 8, dead: false,
     hidden: true, thresholds: '10/20', features: [{ name: 'Only Bones', classification: 'Passive', description: 'The Golem is resistant to physical damage.' }] },
@@ -95,6 +95,48 @@ describe('Apply damage window', () => {
     await settle();
     expect(done).toBe(1);
     expect(socket.closed).toBe(true);
+  });
+
+  it('lets the DM set the HP and the Stress per adversary; Stress past the free Stress marks 1 HP', async () => {
+    start({ ...request, selected: ['t1'] });
+    socket.open();
+    const ask = socket.sent.at(-1)!;
+    socket.receive({ type: 'dmDamageTargets', reqId: ask.reqId, fromToken: true, targets });
+    socket.receive({ type: 'dmResult', reqId: ask.reqId, command: 'dmDamageTargets', ok: true });
+    await settle();
+    const row = () => body.querySelectorAll('.apply-damage-target')[0];
+    const stepperOf = (key: string) => row().querySelector(`.apply-damage-mark.${key}`)!;
+    const value = (key: string) => (stepperOf(key).querySelector('input') as unknown as { value: string }).value;
+    const press = async (key: string, index: number) => { await stepperOf(key).querySelectorAll('button')[index].click(); await settle(); };
+    expect(value('hp')).toBe('3');
+    expect(value('stress')).toBe('0');
+    expect(row().querySelector('.apply-damage-severity')!.text()).toBe(`${sharedText('damage.severity.severe')} · 3 HP`);
+    await press('hp', 1);
+    expect(value('hp')).toBe('4');
+    expect(row().classList.contains('on'), 'a stepper click keeps the row selected').toBe(true);
+    expect(row().querySelector('.apply-damage-severity')!.text()).toContain(', defeated');
+    await press('hp', 0);
+    await press('stress', 1);
+    await press('stress', 1);
+    expect(row().querySelector('.apply-damage-overflow')!.text()).toBe('1 Stress free, +1 HP instead');
+    expect(row().querySelector('.apply-damage-meta')!.text()).toContain('Stress 3/3');
+    expect(stepperOf('stress').querySelectorAll('button')[1].disabled, 'one past the free Stress is the last step').toBe(true);
+    await body.querySelector('.apply-damage-actions button.primary')!.click();
+    expect(socket.sent.at(-1)).toMatchObject({ type: 'dmApplyDamage', hits: [{ tokenId: 't1', hp: 3, baseHp: 3, stress: 2 }] });
+  });
+
+  it('reaches the Stress overflow on an adversary with no Stress marked yet', async () => {
+    start({ ...request, selected: ['t1'] });
+    socket.open();
+    const ask = socket.sent.at(-1)!;
+    socket.receive({ type: 'dmDamageTargets', reqId: ask.reqId, targets: [{ ...targets[0], markedStress: 0, maxStress: 3 }] });
+    socket.receive({ type: 'dmResult', reqId: ask.reqId, command: 'dmDamageTargets', ok: true });
+    await settle();
+    const stress = () => body.querySelector('.apply-damage-mark.stress')!;
+    for (let i = 0; i < 4; i++) { await stress().querySelectorAll('button')[1].click(); await settle(); }
+    expect((stress().querySelector('input') as unknown as { value: string }).value).toBe('4');
+    expect(body.querySelector('.apply-damage-overflow')!.text()).toBe('3 Stress free, +1 HP instead');
+    expect(stress().querySelectorAll('button')[1].disabled).toBe(true);
   });
 
   it('preselects the adversaries selected on the DM map that can take damage', async () => {

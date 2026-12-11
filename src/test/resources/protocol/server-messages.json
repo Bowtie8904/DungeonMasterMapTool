@@ -296,6 +296,8 @@
     },
     "markedHp" : 2,
     "maxHp" : 6,
+    "markedStress" : 0,
+    "maxStress" : 3,
     "dead" : false,
     "hidden" : false,
     "thresholds" : "7/13",
@@ -321,7 +323,10 @@
       "name" : "Red",
       "hex" : "#e6194b"
     },
-    "hp" : 2,
+    "hp" : 3,
+    "adjust" : 1,
+    "stress" : 1,
+    "stressHp" : false,
     "defeated" : false,
     "label" : "Major · 2 HP"
   } ]

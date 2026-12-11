@@ -22,7 +22,7 @@ class AdversaryDamageTest {
     }
 
     private static DmProject.TokenInstance adversary(DmProject project, String id, String name, double x, double y, String color) {
-        var adversary = DaggerheartAdversary.builder().name(name).maxHp(6).damageThresholds("7/13")
+        var adversary = DaggerheartAdversary.builder().name(name).maxHp(6).maxStress(3).damageThresholds("7/13")
                 .features(new ArrayList<>(List.of(DaggerheartAdversary.Feature.builder().name("Only Bones").classification("Passive")
                         .description("The Warrior is resistant to physical damage.").build())))
                 .build();
@@ -54,6 +54,8 @@ class AdversaryDamageTest {
         assertEquals("Melee", near.path("range").asText());
         assertEquals(2, near.path("markedHp").asInt());
         assertEquals(6, near.path("maxHp").asInt());
+        assertEquals(0, near.path("markedStress").asInt());
+        assertEquals(3, near.path("maxStress").asInt());
         assertEquals("7/13", near.path("thresholds").asText());
         assertTrue(near.path("hidden").asBoolean());
         assertEquals("Passive", near.path("features").get(0).path("classification").asText());
@@ -94,21 +96,40 @@ class AdversaryDamageTest {
     }
 
     @Test
+    void stressPastTheFreeStressMarksExactlyOneHpInstead() {
+        var some = AdversaryDamage.mark("t", "Skeleton", "red", 0, 6, 1, 3, false, 2, 2);
+        assertEquals(3, some.afterStress());
+        assertEquals(2, some.afterHp());
+        assertFalse(some.stressHp());
+        var past = AdversaryDamage.mark("t", "Skeleton", "red", 0, 6, 1, 3, false, 2, 5);
+        assertEquals(3, past.afterStress(), "only the free Stress is marked");
+        assertEquals(3, past.afterHp(), "2 HP and 1 HP for the Stress that could not be marked, however much it was");
+        assertTrue(past.stressHp());
+        var full = AdversaryDamage.mark("t", "Skeleton", "red", 5, 6, 3, 3, false, 0, 1);
+        assertEquals(6, full.afterHp());
+        assertTrue(full.afterDead(), "the HP from Stress can defeat");
+        var stressOnly = AdversaryDamage.mark("t", "Skeleton", "red", 0, 6, 0, 3, false, 0, 1);
+        assertEquals(0, stressOnly.afterHp());
+        assertFalse(stressOnly.afterDead());
+    }
+
+    @Test
     void theLogKeepsAppliedTargetsPerCardUntilUndoneDeletedOrCleared() {
         AdversaryDamage log = new AdversaryDamage();
         var ref = new AdversaryDamage.Ref(7, 1000);
         var applied = log.record(ref, List.of(AdversaryDamage.mark("t", "Skeleton", "red", 4, 6, false, 2)),
-                Map.of("t", "Major · 2 HP, defeated"));
+                List.of(new AdversaryDamage.HpChange("t", 2, 0, 1)), Map.of("t", "Major · 2 HP, defeated"));
         assertEquals(1, applied.size());
         assertEquals(2, applied.getFirst().hp());
         assertTrue(applied.getFirst().defeated());
+        assertEquals(1, applied.getFirst().adjust(), "2 HP where the thresholds gave 1");
         JsonNode summary = log.summary(ref);
         assertEquals("Major · 2 HP, defeated", summary.get(0).path("label").asText());
         assertEquals("Red", summary.get(0).path("color").path("name").asText());
         assertEquals(4, log.find(ref, applied.getFirst().entry()).beforeHp());
         assertEquals(List.of(), log.remove(ref, applied.getFirst().entry()));
         assertNull(log.summary(ref));
-        log.record(ref, List.of(AdversaryDamage.mark("t", "Skeleton", "red", 0, 6, false, 1)), Map.of());
+        log.record(ref, List.of(AdversaryDamage.mark("t", "Skeleton", "red", 0, 6, false, 1)), List.of(), Map.of());
         log.delete(ref);
         assertNull(log.summary(ref));
     }
