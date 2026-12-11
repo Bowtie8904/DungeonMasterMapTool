@@ -274,6 +274,9 @@ public final class Tuning {
             "Show the players' physical dice rolling over the DM view (secret dice with their numbers and a gold ring).");
     public static final Setting<Boolean> ONLINE_DICE_PLAYER_SCREEN = bool(ONLINE, "online.dice.showOnPlayerScreen", true, false,
             "Show the physical dice rolling over the player screen (secret dice show ?).");
+    public static final Setting<Boolean> ONLINE_DICE_SIMULATE = bool(ONLINE, "online.dice.simulateInDmApp", true, false,
+            "Simulate the physical dice in the DM app (uses CPU while dice roll; DM rolls are thrown without players). "
+            + "Off: a player's browser streams its dice to the DM app, and DM rolls are thrown only while a player is connected.");
     public static final Setting<Double> ONLINE_DICE_VOLUME = decimal(ONLINE, "online.dice.volume", 0.6, 0, 1, false,
             "Volume of the dice sounds on the DM's computer, independent of the music and sound effects (0 = silent).");
     public static final Setting<Boolean> ONLINE_AUTO_PULL_PLAYERS = bool(ONLINE, "online.autoPullPlayers", false, false,

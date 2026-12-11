@@ -1272,6 +1272,7 @@ public final class AppSettings {
     private static final Map<String, String> DICE_LABELS = Map.of(
             "online.dice.showOnDmView", "Show dice on the DM view",
             "online.dice.showOnPlayerScreen", "Show dice on the player screen",
+            "online.dice.simulateInDmApp", "Simulate dice in the DM app",
             "online.dice.volume", "Dice volume");
 
     private static String label(String key, int skip) {

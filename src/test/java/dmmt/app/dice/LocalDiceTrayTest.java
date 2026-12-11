@@ -208,6 +208,40 @@ class LocalDiceTrayTest {
     }
 
     @Test
+    void theDmChoosesBetweenTheOwnSimulationAndAPlayersStreamLive() throws Exception {
+        java.util.concurrent.atomic.AtomicBoolean simulate = new java.util.concurrent.atomic.AtomicBoolean(false);
+        dmmt.model.Tuning.apply(key -> key.equals("online.dice.volume") ? "0"
+                : key.equals("online.dice.simulateInDmApp") ? String.valueOf(simulate.get()) : null);
+        try {
+            LocalDiceTray tray = new LocalDiceTray(System::currentTimeMillis, (tick, dice, impacts) -> { });
+            DmDice dice = new DmDice(System::currentTimeMillis, tray);
+            dice.prepare();
+            dice.frame();
+            assertEquals(LocalDiceTray.State.OFF, tray.state(), "streaming chosen: no physics runs in the DM app");
+            assertTrue(dice.wantsStream());
+            assertFalse(dice.trayReady(), "DM rolls wait for a player's browser");
+
+            simulate.set(true);
+            dmmt.model.Tuning.apply(key -> key.equals("online.dice.volume") ? "0"
+                    : key.equals("online.dice.simulateInDmApp") ? String.valueOf(simulate.get()) : null);
+            dice.frame();
+            long deadline = System.currentTimeMillis() + 60_000;
+            while (!tray.ready() && System.currentTimeMillis() < deadline) Thread.sleep(20);
+            assertTrue(tray.ready(), "turned on mid-session, the physics loads");
+            assertFalse(dice.wantsStream());
+
+            simulate.set(false);
+            dmmt.model.Tuning.apply(key -> key.equals("online.dice.volume") ? "0"
+                    : key.equals("online.dice.simulateInDmApp") ? String.valueOf(simulate.get()) : null);
+            dice.frame();
+            assertEquals(LocalDiceTray.State.OFF, tray.state(), "turned off, the tray stops at once");
+            assertTrue(dice.wantsStream(), "a player's stream takes over");
+        } finally {
+            dmmt.model.Tuning.reset();
+        }
+    }
+
+    @Test
     void theDmAppStopsAskingForAStreamOnceItsOwnPhysicsRuns() {
         LocalDiceTray tray = new LocalDiceTray(() -> 0, (tick, dice, impacts) -> { });
         DmDice dice = new DmDice(() -> 0, tray);

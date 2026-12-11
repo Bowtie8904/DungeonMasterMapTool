@@ -168,14 +168,15 @@ the dice of different players knock into each other.
   ported to Java (`dmmt.app.dice.physics.TraySim`, a line-by-line port of `sim-engine.ts`) on Rapier's WebAssembly run in
   the JVM by Chicory, fed every throw the host hands the DM app (`OnlineSessionServer.Host#diceTray`). It loads in the
   background when hosting starts (about 4 s, about 1.5 s with the compiled code cached in the temp folder) and runs while
-  the DM view or the player screen shows dice; a tray started mid-roll re-simulates the throws of the last 40 s, so it
+  the DM view or the player screen shows dice and **Simulate dice in the DM app** is on (`online.dice.simulateInDmApp`,
+  default on; off, the DM app uses no CPU for the dice and always takes a player's stream, see below); a tray started mid-roll re-simulates the throws of the last 40 s, so it
   catches up with the browsers. On a background thread it steps up to host time, one tick at a time while dice are in
   it, and the DM app plays the ticks 400 ms behind host time. The JVM runs our own build of Rapier
   (`src/main/resources/dice/rapier_wasm3d_bg.wasm`, made by `tools/rapier-jvm-spike/rapier-build/build.sh`): the same
   source as the browsers' npm package with the solver split into smaller functions, which the JVM can compile;
   `TraySimParityTest` checks that it computes every frame of recorded browser scenarios bit for bit (regenerate the
   fixture with `tools/rapier-jvm-spike/record/reference.ts` when the browser sim changes).
-  Until that physics is ready, or if it fails to load, one player page streams its tray instead: while the DM app wants
+  With that setting off, until that physics is ready, or if it fails to load, one player page streams its tray instead: while the DM app wants
   a stream (`DmDice.wantsStream`) and the table has physical dice on, the
   host picks one map page that reported `diceReady` and sends it `diceStream` (on), preferring a visible page (a ready page
   sends `diceReady` again with `visible` whenever it is hidden or shown, because the browser throttles a minimized or

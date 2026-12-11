@@ -267,10 +267,26 @@ gold ring, so the DM knows the players see `?`.
 **Default:** `true`. **Applies:** Live. **Label:** Show dice on the player screen.
 
 Shows the same dice over the player screen (the DM's projection window); secret dice show `?`. With both dice settings
-off, the DM app does not simulate the dice (and no player's browser streams them while its physics loads), so DM rolls
-are only thrown physically while a player's browser simulates the dice.
+off, the DM app neither simulates the dice nor has a player's browser stream them, so DM rolls are only thrown
+physically while a player's browser simulates the dice.
 
 **Keywords:** online, dice, physical dice, 3D dice, roll, player screen, player window.
+
+### `online.dice.simulateInDmApp`
+
+**Default:** `true`. **Applies:** Live. **Label:** Simulate dice in the DM app.
+
+Where the dice on the DM view and the player screen come from.
+
+- **On:** the DM app runs the players' dice physics itself. It uses CPU while dice roll (about a quarter of one core for
+  a full table of dice) and loads in a few seconds when hosting starts. DM rolls are thrown even with no player
+  connected, and no player's browser has to send its dice to the DM.
+- **Off:** a player's browser streams its dice to the DM app (no physics runs on the DM's computer). DM rolls are thrown
+  only while a player's browser simulates the dice; with no player connected they are rolled at once.
+
+Switching it during a session takes effect at once: turned on, the DM app catches up with dice already rolling.
+
+**Keywords:** online, dice, physical dice, 3D dice, roll, simulate, physics, CPU, performance, stream.
 
 ### `online.dice.volume`
 

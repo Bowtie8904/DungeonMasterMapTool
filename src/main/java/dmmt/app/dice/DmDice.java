@@ -13,12 +13,12 @@ import java.util.function.LongSupplier;
 /**
  * The physical dice in the DM app: the players' 3D dice drawn flat on the DM view and the player screen, with their
  * sounds (see docs/ONLINE_PLAY.md, "Physical dice"). The Online Play host forwards every throw to {@link #accept}; while
- * hosting ({@link #prepare}) the DM app simulates them itself ({@link LocalDiceTray}, the browsers' physics in the JVM).
- * Until that physics has loaded, or if it fails, one player's browser streams the motion of its tray instead
- * ({@code diceFrames}).
+ * hosting ({@link #prepare}) the DM app simulates them itself ({@link LocalDiceTray}, the browsers' physics in the JVM),
+ * unless the DM turned that off ({@link Tuning#ONLINE_DICE_SIMULATE}). Then, and until the physics has loaded or if it
+ * fails, one player's browser streams the motion of its tray instead ({@code diceFrames}).
  *
- * <p>Settings: {@link Tuning#ONLINE_DICE_DM_VIEW}, {@link Tuning#ONLINE_DICE_PLAYER_SCREEN} and
- * {@link Tuning#ONLINE_DICE_VOLUME}. The host should have a player stream only while {@link #wantsStream()}; the listener
+ * <p>Settings: {@link Tuning#ONLINE_DICE_DM_VIEW}, {@link Tuning#ONLINE_DICE_PLAYER_SCREEN},
+ * {@link Tuning#ONLINE_DICE_SIMULATE} and {@link Tuning#ONLINE_DICE_VOLUME}. The host should have a player stream only while {@link #wantsStream()}; the listener
  * set with {@link #onWantsStreamChanged} hears when that changes.
  *
  * <p>{@link #accept} may be called on any thread. Everything else runs on the JavaFX application thread: the frame loop
@@ -64,17 +64,26 @@ public final class DmDice {
     }
 
     /**
-     * Hosting started: the DM app simulates the dice itself from now on (the physics loads in the background, so it is
-     * ready when the first throws come). Any thread.
+     * Hosting started: the DM app simulates the dice itself from now on, unless the DM chose a player's stream
+     * ({@link Tuning#ONLINE_DICE_SIMULATE}); the physics loads in the background, so it is ready when the first throws
+     * come. Any thread.
      */
     public void prepare() {
         hosting = true;
-        if (wantsFrames()) local.setRunning(true);
+        local.setRunning(simulates());
     }
 
     /** True while either view shows the dice. */
     public boolean wantsFrames() {
         return Tuning.ONLINE_DICE_DM_VIEW.get() || Tuning.ONLINE_DICE_PLAYER_SCREEN.get();
+    }
+
+    /**
+     * True while the DM app's own tray should run: hosting, a view shows dice, and the DM chose to simulate in the DM app
+     * (off: a player's browser streams the dice instead, at no CPU cost here).
+     */
+    private boolean simulates() {
+        return hosting && wantsFrames() && Tuning.ONLINE_DICE_SIMULATE.get();
     }
 
     /**
@@ -119,9 +128,10 @@ public final class DmDice {
         if (lastWanted == null || lastWanted != wanted) {
             lastWanted = wanted;
             if (!wanted) feed.clear();
-            // A tray started later re-simulates the throws of the last seconds, so turning a view on mid-roll shows them.
-            local.setRunning(wanted && hosting);
         }
+        // Checked every frame, so the settings apply live. A tray started later re-simulates the throws of the last
+        // seconds, so turning a view or the simulation on mid-roll shows them; turned off, a player's stream takes over.
+        local.setRunning(simulates());
         boolean stream = wantsStream();
         if (lastStream == null || lastStream != stream) {
             lastStream = stream;
