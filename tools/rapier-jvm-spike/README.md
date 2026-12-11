@@ -86,7 +86,12 @@ node tools/rapier-jvm-spike/target/reference.cjs src/test/resources/dice/tray-re
 
 - The tick budget at 120 Hz is 8.3 ms: the JVM keeps up, but uses most of a core during a crowded roll, and a late
   throw's catch-up (re-simulating up to 2 s) takes up to ~0.4 s.
-- Profile: ~70 % of the time is Chicory's interpreter running four huge Rapier functions (28k-159k instructions) that
-  exceed the JVM's 64 KB method limit and cannot be compiled. Untried fix: split them with Binaryen (`wasm-opt`
-  outlining) into a JVM-only copy of the module, and prove it with the parity test.
+- Profile: ~70 % of the time is Chicory's interpreter running four huge Rapier functions that exceed the JVM's 64 KB
+  method limit and cannot be compiled (Chicory compiles up to ~24k wasm instructions per function). From the call
+  graph (`wasm-opt --print-call-graph`): function 2683 (159k instructions) and 357 (37k) run on every physics step;
+  305 (28k) only in `serializeAll` (a snapshot every 12 ticks) and 1435 (48k) only in `deserializeAll` (rewinds).
+- Binaryen 123 cannot fix this: it has no outlining/function-splitting pass, and `-Oz` shrinks these functions by
+  under 1 % (2683: 159,333 -> 158,485). Remaining routes: build Rapier ourselves with less inlining and ship that one
+  build to the browsers and the JVM alike (needs the Rust toolchain and the same `enhanced-determinism` build), a
+  custom wasm function splitter, or a native runtime (Wasmtime via JNI) instead of Chicory.
 - Cold start: 5-8 s (parse + compile); with the compile cache (`-Ddmmt.dice.cacheDir=<dir>`, 1.4 MB) 1.2 s.
