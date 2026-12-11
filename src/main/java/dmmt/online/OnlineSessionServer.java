@@ -33,6 +33,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import dmmt.log.Log;
+import dmmt.log.Timings;
 
 /**
  * The Online Play host: HTTP login, asset and sheet endpoints plus the WebSocket game channel.
@@ -332,6 +333,8 @@ public final class OnlineSessionServer {
         String path = ctx.path();
         // The client log writes its own lines and drops a flood with 429s that must not reach the log either.
         if (!path.startsWith("/api/") || path.equals("/api/client-log")) return;
+        Long begun = ctx.attribute(REQUEST_START);
+        if (begun != null) Timings.record("http " + ctx.method() + " " + routeOf(ctx), begun);
         int status = ctx.statusCode();
         boolean read = "GET".equals(ctx.method().name());
         if (read && status < 400) return;
@@ -343,6 +346,15 @@ public final class OnlineSessionServer {
         else if (status >= 400) LOG.info("{} {} by {} -> {} ({} ms)", ctx.method(), Log.clean(path), who, status, millis);
         else if (isGameAction(path)) LOG.info("{} {} by {} -> {} ({} ms)", ctx.method(), Log.clean(path), who, status, millis);
         else LOG.debug("{} {} by {} -> {} ({} ms)", ctx.method(), Log.clean(path), who, status, millis);
+    }
+
+    /** The route a request matched ({@code /api/sheet/{id}}), so timings group by endpoint; else its path. */
+    private static String routeOf(Context ctx) {
+        try {
+            return ctx.endpointHandlerPath();
+        } catch (RuntimeException e) {
+            return Log.clean(ctx.path(), 40);
+        }
     }
 
     /** API changes that are moments of play (logged at INFO); automation batches and logins log their own lines. */
@@ -439,6 +451,7 @@ public final class OnlineSessionServer {
                 session.maps.playerMapKeys.clear();
                 session.maps.defaultMapKey = null;
                 session.maps.dmMapKey = null;
+                session.maps.refreshView();
                 host.measurementsChanged();
             }
             LOG.info("Online session stopped");
@@ -531,7 +544,7 @@ public final class OnlineSessionServer {
 
     /** Key of the map the given player currently sees, or null before anything is published. */
     public String mapKeyOf(String playerId) {
-        return session.maps.mapKeyOf(playerId);
+        return session.maps.publishedMapKeyOf(playerId);
     }
 
     /**

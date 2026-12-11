@@ -1,5 +1,6 @@
 package dmmt.service;
 
+import dmmt.log.Timings;
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -101,9 +102,11 @@ public final class AtomicFiles {
     }
 
     private static void move(Mover mover, Pause pause, Path source, Path target, CopyOption... options) throws IOException {
+        long begun = Timings.start();
         for (int attempt = 0; ; attempt++) {
             try {
                 mover.move(source, target, options);
+                if (attempt > 0) Timings.record("file move retried (held by another process)", begun);
                 return;
             } catch (FileSystemException e) {
                 if (!heldByAnotherProcess(e) || attempt >= RETRY_DELAYS_MILLIS.length) throw e;

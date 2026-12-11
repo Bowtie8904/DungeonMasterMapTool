@@ -1,3 +1,4 @@
+import { recordTiming } from '../../client-timings';
 import { isObject, sameJson } from '../../core/util/json';
 import { sharedText } from '../text-catalog';
 import { randomId } from '../../random-id';
@@ -291,18 +292,25 @@ export function hostCommit(options: HostCommitOptions): SheetCommit {
     const failed = (message: string) => request.rollSent && !request.partial
       ? sharedText('v2sheet.costsNotApplied', { problem: message }) : sharedText('commit.failed', { problem: message, nothing });
     let batch: AutomationBatch;
+    const started = performance.now();
     try {
       batch = buildRequestBatch(request, options.actors());
       // Saving pending sheet edits is host-bound too; it runs here, inside the commit, never before a roll is sent.
       await options.prepare?.();
+      recordTiming('commit: save pending edits', performance.now() - started);
     } catch (error) {
       await options.notify(failed((error as Error).message), request.label);
       return false;
     }
     for (;;) {
       try {
+        const sending = performance.now();
         const response = await commitBatch(batch, options.transport);
+        const answered = performance.now();
+        recordTiming('commit: host batch', answered - sending);
         await options.refresh?.(response?.sheetState);
+        recordTiming('commit: show result', performance.now() - answered);
+        recordTiming('commit: total', performance.now() - started);
         return true;
       } catch (error) {
         const message = (error as Error).message;

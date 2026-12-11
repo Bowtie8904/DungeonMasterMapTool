@@ -1,6 +1,7 @@
 package dmmt.online;
 
 import dmmt.log.Log;
+import dmmt.log.Timings;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -37,7 +38,8 @@ import java.util.zip.Inflater;
  * <p>Locking: {@link #channels}, {@link #playerMapKeys}, {@link #defaultMapKey}, {@link #dmMapKey} and {@link #seqHigh} are
  * guarded by the shared lock; {@link #paused} and {@link #audioJson} are volatile, written under the lock. Map commands that
  * the application validates ({@link OnlineSessionServer.Host#moveToken} and the like) are dispatched without the lock and
- * take it again for their reply.
+ * take it again for their reply. The DM app reads the published keys, player maps and measurements from {@link #view}, a
+ * copy refreshed under the lock after every change, so its JavaFX thread does not wait on the lock while it draws.
  */
 final class MapPublisher extends SessionService {
     private static final List<String> DIFF_CATEGORIES = List.of("images", "walls", "doors", "lights", "lighting",
@@ -136,11 +138,44 @@ final class MapPublisher extends SessionService {
         }
     }
 
-    /** True when players can currently see the given map, so DM measurements on it are shared. */
-    boolean isPublished(String mapKey) {
+    /**
+     * What the DM app reads while it draws and while it answers map commands: the published map keys, the player
+     * assignments and the DM's measurements, copied under the shared lock after each change ({@link #refreshView}) and read
+     * without it, so a long request holding the lock never stalls the DM's JavaFX thread.
+     */
+    private record View(Set<String> published, Map<String, String> playerMapKeys, String defaultMapKey,
+                        List<OnlineMeasurement> dmMeasurements) {
+        static final View EMPTY = new View(Set.of(), Map.of(), null, List.of());
+    }
+
+    // Volatile: replaced under the shared lock (refreshView), read anywhere.
+    private volatile View view = View.EMPTY;
+
+    /** Copies the state the DM app reads ({@link View}); called under the shared lock after a change to it. */
+    void refreshView() {
         synchronized (lock) {
-            return mapKey != null && channels.containsKey(mapKey);
+            Map<String, String> assigned = new HashMap<>();
+            playerMapKeys.forEach((player, key) -> {
+                if (player != null && key != null) assigned.put(player, key);
+            });
+            MapChannel dm = dmMapKey == null ? null : channels.get(dmMapKey);
+            view = new View(Set.copyOf(channels.keySet()), Map.copyOf(assigned), defaultMapKey,
+                    dm == null ? List.of() : List.copyOf(dm.measurements.values()));
         }
+    }
+
+    /** True when players can currently see the given map, so DM measurements on it are shared. Does not take the lock. */
+    boolean isPublished(String mapKey) {
+        return mapKey != null && view.published().contains(mapKey);
+    }
+
+    /** {@link #mapKeyOf} for the DM app: from the last {@link #refreshView} copy, without the lock. */
+    String publishedMapKeyOf(String playerId) {
+        View current = view;
+        String assigned = playerId == null ? null : current.playerMapKeys().get(playerId);
+        if (assigned != null && current.published().contains(assigned)) return assigned;
+        String fallback = current.defaultMapKey();
+        return fallback != null && current.published().contains(fallback) ? fallback : null;
     }
 
     /** Key of the map the given player currently sees, or null before anything is published. */
@@ -169,7 +204,9 @@ final class MapPublisher extends SessionService {
      */
     void publishMaps(Map<String, ObjectNode> states, Map<String, String> assignments,
                                          String defaultKey, String dmKey) {
+        long waiting = Timings.start();
         synchronized (lock) {
+            Timings.record("fx lock wait (publish)", waiting);
             if (!states.containsKey(defaultKey)) throw new IllegalArgumentException("The default map must be published.");
             Map<OnlineClient, String> before = new HashMap<>();
             for (OnlineClient client : channels().clients.values()) before.put(client, channelKey(client));
@@ -204,6 +241,7 @@ final class MapPublisher extends SessionService {
                 channels().sendTo(client.ctx, snapshotJson(client));
                 channels().sendTo(client.ctx, measurementsJson(channelOf(client)));
             }
+            refreshView();
             if (measurementsChanged) host.measurementsChanged();
         }
     }
@@ -322,12 +360,9 @@ final class MapPublisher extends SessionService {
         return messageJson(new ServerMessage.Snapshot(channel.seq, state));
     }
 
-    /** Measurements on the DM's open map; empty while no players are on it. */
+    /** Measurements on the DM's open map; empty while no players are on it. Does not take the lock. */
     List<OnlineMeasurement> measurements() {
-        synchronized (lock) {
-            MapChannel channel = channels.get(dmMapKey);
-            return channel == null ? List.of() : List.copyOf(channel.measurements.values());
-        }
+        return view.dmMeasurements();
     }
 
     /** DM edits bypass player ownership, but still target only the DM's open map. */
@@ -338,6 +373,7 @@ final class MapPublisher extends SessionService {
             if (delete) channel.measurements.remove(value.id());
             else channel.measurements.put(value.id(), value);
             publishMeasurements(channel);
+            refreshView();
             host.measurementsChanged();
         }
     }
@@ -350,6 +386,7 @@ final class MapPublisher extends SessionService {
             if (!channel.measurements.containsKey(value.id()) && channel.measurements.size() >= 500) return false;
             channel.measurements.put(value.id(), value);
             publishMeasurements(channel);
+            refreshView();
             host.measurementsChanged();
             return true;
         }
@@ -393,6 +430,7 @@ final class MapPublisher extends SessionService {
                             before == null ? campaign().player(client.playerId).getColor() : before.color()));
                 } else throw new IllegalArgumentException("Unknown measurement action");
                 publishMeasurements(channel);
+                refreshView();
                 host.measurementsChanged();
             } catch (IllegalArgumentException ex) {
                 channels().sendTo(client.ctx, reject(cmdId, ex.getMessage(), null));
@@ -408,6 +446,10 @@ final class MapPublisher extends SessionService {
     }
 
     /** The map commands by {@code kind}; another kind is refused as unknown. */
+    /** When the socket thread received the command it is handling, and its kind, for its round-trip timing. */
+    private final ThreadLocal<Long> commandStart = ThreadLocal.withInitial(System::nanoTime);
+    private final ThreadLocal<String> commandKind = ThreadLocal.withInitial(() -> "?");
+
     private final Map<String, MapCommand> commands = Map.of(
             "mapPing", this::mapPing,
             "setTokenCondition", this::setTokenCondition,
@@ -418,6 +460,8 @@ final class MapPublisher extends SessionService {
             "moveToken", this::moveToken);
 
     void onCommand(OnlineClient client, JsonNode msg) {
+        commandStart.set(Timings.start());
+        commandKind.set(Log.clean(msg.path("kind").asText(), 30));
         String cmdId = msg.path("cmdId").asText("");
         MapCommand command = commands.get(msg.path("kind").asText());
         if (command == null) {
@@ -433,7 +477,10 @@ final class MapPublisher extends SessionService {
      */
     private void answerHostCommand(OnlineClient client, String cmdId, CompletableFuture<OnlineSessionServer.MoveResult> pending,
                                    String failure) {
+        long begun = commandStart.get();
+        String kind = commandKind.get();
         pending.orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
+            Timings.record("command round trip " + kind, begun);
             if (error != null || result == null || !result.ok()) {
                 channels().sendTo(client.ctx, reject(cmdId, error != null || result == null ? failure : result.reason(), null));
             } else {
@@ -534,7 +581,9 @@ final class MapPublisher extends SessionService {
             channels().sendTo(client.ctx, reject(cmdId, "Map changed", null));
             return;
         }
+        long begun = commandStart.get();
         host.moveToken(client.playerId, tokenId, x, y, moveMapKey).orTimeout(5, TimeUnit.SECONDS).whenComplete((result, error) -> {
+            Timings.record("command round trip moveToken", begun);
             if (error != null || result == null) {
                 channels().sendTo(client.ctx, reject(cmdId, "failed", tokenId, moveMapKey));
             } else if (result.ok()) {

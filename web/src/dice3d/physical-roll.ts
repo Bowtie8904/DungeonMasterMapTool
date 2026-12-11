@@ -7,6 +7,7 @@
  * Every caller gets the faces asynchronously and must not show a result before they arrive. Code that runs more than once
  * for one action (previews, re-staging, retries) must reuse the faces of the first run instead of asking again.
  */
+import { recordTiming } from '../client-timings';
 import { randomId } from '../random-id';
 import type { DieRole } from './types';
 
@@ -91,8 +92,8 @@ declare global {
 let still: () => Promise<void> = () => Promise.resolve();
 
 /**
- * Resolves once no dice roll on this page's tray (at once without one). Work that would stall the dice for a moment, such as
- * redrawing a character sheet after a host change, waits for it.
+ * Resolves once none of this player's dice roll on this page's tray (at once without one; other players' dice do not count).
+ * Work that would stall the dice for a moment, such as redrawing a character sheet after a host change, waits for it.
  */
 export function whenDiceStill(): Promise<void> {
   return still();
@@ -112,8 +113,10 @@ export function afterDiceStill(run: () => void): () => void {
   return () => {
     if (waiting) return;
     waiting = true;
+    const since = performance.now();
     void whenDiceStill().catch(() => undefined).then(() => {
       waiting = false;
+      recordTiming('sheet redraw waited for dice', performance.now() - since);
       run();
     });
   };

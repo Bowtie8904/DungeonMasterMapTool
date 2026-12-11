@@ -1,6 +1,7 @@
 package dmmt.online;
 
 import dmmt.log.Log;
+import dmmt.log.Timings;
 import com.fasterxml.jackson.databind.JsonNode;
 import dmmt.online.protocol.ServerMessage;
 import io.javalin.Javalin;
@@ -35,6 +36,7 @@ final class GameSocket extends SessionService {
                 sheets().sheetOperation.set(new SheetStore.SheetOperation());
                 OnlineClient acting = channels().clients.get(ctx.sessionId());
                 ActingPerson.set(acting == null ? null : acting.logLabel());
+                long begun = Timings.start();
                 try {
                     onMessage(ctx, ctx.message());
                 } catch (Exception e) {
@@ -43,12 +45,28 @@ final class GameSocket extends SessionService {
                             : client.logLabel(), e);
                     channels().sendTo(ctx, channels().error("Request failed"));
                 } finally {
+                    Timings.record("ws " + messageType(ctx.message()), begun);
                     ActingPerson.clear();
                     sheets().sheetOperation.remove();
                 }
             });
             ws.onClose(ctx -> players().onDisconnect(ctx.sessionId(), ctx.status(), ctx.reason()));
         });
+    }
+
+    /** The {@code type} of a socket message for its timing (a command adds its {@code kind}), without parsing it. */
+    static String messageType(String text) {
+        String type = field(text, "type");
+        return "command".equals(type) ? type + " " + field(text, "kind") : type;
+    }
+
+    private static String field(String text, String name) {
+        String key = "\"" + name + "\":\"";
+        int start = text.indexOf(key);
+        if (start < 0) return "?";
+        start += key.length();
+        int end = text.indexOf('"', start);
+        return end < 0 || end - start > 30 ? "?" : text.substring(start, end);
     }
 
     void onConnect(WsConnectContext ctx) {

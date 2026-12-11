@@ -1,5 +1,7 @@
 import './styles/index.css';
 import { installActionLog, installClientLog } from './client-log';
+import { installClientTimings } from './client-timings';
+import { hostFetch } from './api';
 import { loadAccountSettings } from './account-settings';
 import { startSession } from './core/session';
 import { applyUiScale, installUiScale } from './ui-scale';
@@ -17,6 +19,9 @@ const pageName = params.get('dm-compendium') === '1' ? 'DM compendium' : params.
   : params.get('dm-damage') === '1' ? 'DM apply damage'
   : popout ? `${popout} pop-out` : sheetMatch ? (params.get('dm-sheet') === '1' ? 'DM sheet' : 'sheet') : 'map';
 installClientLog(pageName);
+installClientTimings(pageName, body => void hostFetch('/api/client-timings', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: true,
+}).catch(() => undefined));
 // Before the first layout; applied again once the account's settings (the player's UI size) are in local storage.
 installUiScale();
 installActionLog(pageName);

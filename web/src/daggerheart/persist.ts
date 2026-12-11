@@ -1,5 +1,6 @@
 // Loads and saves a character sheet on the host (one JSON file per actor).
 
+import { recordTiming } from '../client-timings';
 import { transformationKeepsOneAncestryFeature } from './ancestry-swap';
 import { featureOrigin } from './feature-origin';
 import { isObject } from '../core/util/json';
@@ -327,6 +328,22 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
   let currentVersion = sheetVersion(actorId);
   let requestedVersion: string | undefined;
   let savedListener: ((previous: CharacterSheet) => void) | undefined;
+  // Since when a host change waits to be shown, and why (client timings): a refresh is put off while the sheet saves, runs
+  // an action or has unsaved local changes.
+  let waitingSince: number | undefined;
+  let waitingReason = '';
+  const waitFor = (reason: string) => {
+    if (waitingSince !== undefined) return;
+    waitingSince = performance.now();
+    waitingReason = reason;
+    recordTiming(`sheet refresh put off (${reason})`, 0);
+  };
+  const shown = () => {
+    if (waitingSince === undefined) return;
+    recordTiming(`sheet refresh waited (${waitingReason})`, performance.now() - waitingSince);
+    waitingSince = undefined;
+  };
+  const busyReason = () => saving ? 'saving' : actionPending ? 'action' : dirty() ? 'local changes' : undefined;
   const syncState = () => {
     const problem = syncAutomationState(c);
     if (problem === reportedStateProblems.get(c)) return;
@@ -344,6 +361,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     currentVersion = version;
     revision++;
     last = JSON.stringify(accepted);
+    shown();
     document.dispatchEvent(new CustomEvent('dmmt-inventory-refreshed', { detail: actorId }));
     document.dispatchEvent(new CustomEvent('dmmt-feature-refreshed', { detail: actorId }));
   };
@@ -355,16 +373,22 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
     replace(merged, conflict.version, host);
   };
   const accept = (state: CommittedSheetState): boolean => {
-    if (state.actorId !== actorId || !state.version || !state.sheet || saving || dirty()) return false;
+    if (state.actorId !== actorId || !state.version || !state.sheet) return false;
+    if (saving || dirty()) {
+      waitFor(saving ? 'saving' : 'local changes');
+      return false;
+    }
     if (currentVersion !== state.version) replace(state.sheet, state.version);
+    else shown();
     if (!requestedVersion || requestedVersion === state.version) refreshPending = false;
     return true;
   };
   const refreshFull = async (version?: string) => {
-    if (version && version === currentVersion) return;
+    if (version && version === currentVersion) { shown(); return; }
     requestedVersion = version;
     refreshPending = true;
-    if (saving || actionPending || dirty()) return;
+    const busy = busyReason();
+    if (busy) { waitFor(busy); return; }
     if (refreshing) { await refreshing; return; }
     // Merge notifications delivered in the same turn before requesting a full representation.
     refreshing = (async () => {
@@ -374,13 +398,14 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
         const startedAt = revision;
         const data = await getSheet(actorId);
         if (startedAt !== revision) continue;
-        if (saving || actionPending || dirty()) { refreshPending = true; break; }
+        const busyNow = busyReason();
+        if (busyNow) { refreshPending = true; waitFor(busyNow); break; }
         if (data.version && data.sheet) {
           const normalized = normalizeSheet(data.sheet, c.name);
           normalized.testingCharacter = c.testingCharacter;
           if (JSON.stringify(normalized) !== JSON.stringify(c))
             replace(data.sheet, data.version);
-          else { acceptSheetVersion(actorId, data.version, data.sheet); currentVersion = data.version; last = JSON.stringify(c); }
+          else { acceptSheetVersion(actorId, data.version, data.sheet); currentVersion = data.version; last = JSON.stringify(c); shown(); }
         } else if (data.version && !data.sheet && data.name) {
           if (c.name !== data.name || c.description.Name !== data.name)
             replace({ ...c, name: data.name, description: { ...c.description, Name: data.name } }, data.version);
@@ -464,7 +489,7 @@ export function autosave(actorId: string, c: CharacterSheet, onError: (message: 
       }, 0);
     }
     if (refreshPending) {
-      if (requestedVersion && requestedVersion === currentVersion) refreshPending = false;
+      if (requestedVersion && requestedVersion === currentVersion) { refreshPending = false; shown(); }
       else await refreshFull(requestedVersion);
     }
   };

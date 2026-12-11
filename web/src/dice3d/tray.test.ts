@@ -266,6 +266,27 @@ describe('TrayController', () => {
     expect(late).toBe(true);
   });
 
+  it('waits only for the dice of the asked roller', async () => {
+    const f = fixture();
+    f.tray.connected(true);
+    await settle();
+    f.tray.addThrow({ ...aThrow('other'), rollerId: 'p2' });
+    let mine = false;
+    void f.tray.whenStill(undefined, 'p1').then(() => { mine = true; });
+    await settle();
+    expect(mine).toBe(true);
+    f.tray.addThrow(aThrow('own'));
+    let own = false;
+    let everyone = false;
+    void f.tray.whenStill(undefined, 'p1').then(() => { own = true; });
+    void f.tray.whenStill().then(() => { everyone = true; });
+    f.sim.settleNext.push({ throwId: 'own', values: [2], settledTick: 30 });
+    f.scheduler.runFrames();
+    await settle();
+    expect(own).toBe(true);
+    expect(everyone).toBe(false);
+  });
+
   it('loads the view only while 3D dice are shown, and disposes it when they are turned off', async () => {
     const f = fixture({ show3d: false });
     f.tray.connected(true);

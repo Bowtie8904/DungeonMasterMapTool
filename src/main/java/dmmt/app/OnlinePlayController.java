@@ -313,7 +313,8 @@ final class OnlinePlayController {
             characterSheets.put(actor.getId(), window);
             window.showSheet(app.mapCenter, server, actor.getName() + " - Character sheet", url, () -> {
                 characterSheets.remove(actor.getId());
-                server.revokeDmSheet(url);
+                // Off the JavaFX thread: the revoke takes the session lock, which a player's request may hold.
+                Thread.ofVirtual().name("dm-sheet-revoke").start(() -> server.revokeDmSheet(url));
             });
         } catch (IllegalArgumentException e) {
             app.status(e.getMessage());

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.log.Log;
+import dmmt.log.Timings;
 import dmmt.service.AtomicFiles;
 import dmmt.service.JsonMappers;
 
@@ -351,6 +352,35 @@ public final class CampaignStore {
     }
 
     /** Stored sheet JSON of an actor, or {@code null} when it was never saved. */
+    /** Sheets read by {@link #readSheetUnlocked}, by file, with the stamp they were read at. Concurrent: read without the lock. */
+    private final Map<Path, CachedSheet> unlockedReads = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * The stored sheet as the last completed write left it, read without this store's lock, for the DM app's map
+     * publishing, which must not wait behind a save. Unlike {@link #loadSheet} it does not finish an interrupted sheet
+     * transfer (the next locked read does), so it can briefly show a sheet from before that transfer. Null when there is none.
+     */
+    public String readSheetUnlocked(String campaignId, String actorId) throws IOException {
+        Path file = sheetFile(campaignId, actorId);
+        HistoryIndex.Stamp stamp = HistoryIndex.Stamp.read(file);
+        if (stamp == null) {
+            unlockedReads.remove(file);
+            return null;
+        }
+        CachedSheet cached = unlockedReads.get(file);
+        if (cached != null && cached.stamp().equals(stamp)) return cached.json();
+        String json;
+        try {
+            json = Files.readString(file, StandardCharsets.UTF_8);
+        } catch (java.nio.file.NoSuchFileException e) {
+            unlockedReads.remove(file);
+            return null;
+        }
+        // Kept only when the file did not change while it was read.
+        if (stamp.equals(HistoryIndex.Stamp.read(file))) unlockedReads.put(file, new CachedSheet(stamp, json));
+        return json;
+    }
+
     public synchronized String loadSheet(String campaignId, String actorId) throws IOException {
         recoverSheetTransfer(campaignId);
         Path file = sheetFile(campaignId, actorId);
@@ -556,6 +586,15 @@ public final class CampaignStore {
     }
 
     private void writeSheetTransaction(String campaignId, ObjectNode transaction) throws IOException {
+        long begun = Timings.start();
+        try {
+            writeJournaled(campaignId, transaction);
+        } finally {
+            Timings.record("store commit (journal, sheets, chat)", begun);
+        }
+    }
+
+    private void writeJournaled(String campaignId, ObjectNode transaction) throws IOException {
         Path journal = dir(campaignId).resolve("sheet-transfer.json");
         Path temp = journal.resolveSibling("sheet-transfer.json.tmp");
         Files.writeString(temp, transaction.toString(), StandardCharsets.UTF_8);

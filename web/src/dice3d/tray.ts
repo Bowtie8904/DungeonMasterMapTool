@@ -89,6 +89,8 @@ export class TrayController {
   /** Throws that arrived while the physics loaded. */
   private queued: DiceThrow[] = [];
   private readonly throws = new Map<string, ThrowState>();
+  /** Who rolled each remembered throw (its `rollerId`), so `whenStill` can wait for one player's dice. */
+  private readonly rollers = new Map<string, string>();
   private view: DiceView | null = null;
   private viewLoading = false;
   /** Bumped when the table is turned off or the page goes, so a load that finishes later is thrown away. */
@@ -97,8 +99,8 @@ export class TrayController {
   private readySent: boolean | null = null;
   private frame: number | null = null;
   private interval: number | null = null;
-  /** `whenStill` callers waiting for the running throws to stop. */
-  private stillWaiters: Array<() => void> = [];
+  /** `whenStill` callers waiting for the running throws (of one roller, or all) to stop. */
+  private stillWaiters: Array<{ roller?: string; wake: () => void }> = [];
   private readonly loadSim: () => Promise<DiceSim>;
   private readonly loadView: (quality: DiceQuality) => Promise<DiceView>;
   private readonly scheduler: TrayScheduler;
@@ -161,6 +163,7 @@ export class TrayController {
   /** A throw for the shared tray (`diceThrow`). */
   addThrow(t: DiceThrow): void {
     if (!this.enabled || this.throws.has(t.throwId)) return;
+    this.rollers.set(t.throwId, t.rollerId);
     this.remember(t.throwId, 'running');
     if (this.sim) {
       this.sim.addThrow(t);
@@ -181,11 +184,12 @@ export class TrayController {
 
   /**
    * Resolves once no throw rolls on this page any more (at once when none does), or after `maxMs` at the latest (a throw
-   * that never stops here, e.g. skipped as too late). Heavy page work (redrawing a sheet) waits for it, so it does not
-   * stall dice that are in the air.
+   * that never stops here, e.g. skipped as too late). With `roller`, only that player's throws count: a player's sheet
+   * waits for their own dice, so a change their roll causes does not stall those dice, while other players' dice never hold
+   * it up. Heavy page work (redrawing a sheet) waits for it.
    */
-  whenStill(maxMs = STILL_MAX_WAIT_MS): Promise<void> {
-    if (!this.hasRunningThrow()) return Promise.resolve();
+  whenStill(maxMs = STILL_MAX_WAIT_MS, roller?: string): Promise<void> {
+    if (!this.hasRunningThrow(roller)) return Promise.resolve();
     return new Promise(resolve => {
       let done = false;
       const finish = () => {
@@ -195,7 +199,7 @@ export class TrayController {
         resolve();
       };
       const timer = this.scheduler.setTimeout(finish, maxMs);
-      this.stillWaiters.push(finish);
+      this.stillWaiters.push({ roller, wake: finish });
     });
   }
 
@@ -225,6 +229,7 @@ export class TrayController {
     this.simState = 'none';
     this.queued = [];
     this.throws.clear();
+    this.rollers.clear();
     this.wakeStillWaiters();
     this.view?.render({ dice: [] }, false);
     this.ensureSim();
@@ -318,21 +323,27 @@ export class TrayController {
     this.simState = 'none';
     this.queued = [];
     this.throws.clear();
+    this.rollers.clear();
     this.wakeStillWaiters();
   }
 
   /** Releases the `whenStill` callers once no throw rolls any more. */
   private wakeStillWaiters(): void {
-    if (!this.stillWaiters.length || this.hasRunningThrow()) return;
-    const waiters = this.stillWaiters;
-    this.stillWaiters = [];
-    for (const wake of waiters) wake();
+    if (!this.stillWaiters.length) return;
+    const ready = this.stillWaiters.filter(waiter => !this.hasRunningThrow(waiter.roller));
+    if (!ready.length) return;
+    this.stillWaiters = this.stillWaiters.filter(waiter => !ready.includes(waiter));
+    for (const waiter of ready) waiter.wake();
   }
 
   private remember(throwId: string, state: ThrowState): void {
     this.throws.delete(throwId);
     this.throws.set(throwId, state);
-    while (this.throws.size > REMEMBERED_THROWS) this.throws.delete(this.throws.keys().next().value!);
+    while (this.throws.size > REMEMBERED_THROWS) {
+      const oldest = this.throws.keys().next().value!;
+      this.throws.delete(oldest);
+      this.rollers.delete(oldest);
+    }
     if (state !== 'running') this.wakeStillWaiters();
   }
 
@@ -349,8 +360,10 @@ export class TrayController {
     if (this.sim.busy || this.hasRunningThrow()) this.schedule();
   }
 
-  private hasRunningThrow(): boolean {
-    for (const state of this.throws.values()) if (state === 'running') return true;
+  /** Whether a throw still rolls here; with `roller`, a throw of that player. */
+  private hasRunningThrow(roller?: string): boolean {
+    for (const [throwId, state] of this.throws)
+      if (state === 'running' && (roller === undefined || this.rollers.get(throwId) === roller)) return true;
     return false;
   }
 

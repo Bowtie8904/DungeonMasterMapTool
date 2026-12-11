@@ -1,3 +1,4 @@
+import { timed } from './client-timings';
 import { presetCommand, presetUsage, type DicePreset, type DicePresetList } from './dice-presets/model';
 import { DicePresetStore } from './dice-presets/store';
 import type { CommandSuggestion } from './dice-presets/suggestions';
@@ -257,7 +258,7 @@ export class DmChatPage {
     socket.onmessage = event => {
       let message: DmServerMessage;
       try { message = JSON.parse(String(event.data)) as DmServerMessage; } catch { return; }
-      this.handle(message);
+      timed(`message ${message.type}`, () => this.handle(message));
     };
     socket.onclose = event => {
       if (this.socket !== socket) return;

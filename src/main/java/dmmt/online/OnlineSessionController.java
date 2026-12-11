@@ -1,6 +1,7 @@
 package dmmt.online;
 
 import dmmt.log.Log;
+import dmmt.log.Timings;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -173,6 +174,8 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     private AssetRegistry assets;
     private Campaign campaign;
     private Timeline timer;
+    /** Measures how long work posted to the JavaFX thread waits, as player map commands do (see {@link #startQueueProbe}). */
+    private java.util.concurrent.ScheduledExecutorService queueProbe;
     private int weatherSeed;
     private OnlineAudioSync audioSync;
     private boolean audioStreaming = Tuning.ONLINE_AUDIO_STREAMING.get();
@@ -270,8 +273,31 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         }));
         timer.setCycleCount(Timeline.INDEFINITE);
         timer.play();
+        startQueueProbe();
         app.status("Online session started for campaign '" + campaign.getName() + "' on port " + server.port() + ".");
         app.changed();
+    }
+
+    /**
+     * Every 100 ms posts an empty task to the JavaFX thread and records how long it waited there ("fx queue delay"): the
+     * delay a player's token move or ping sees before the host starts on it. One probe is in flight at a time.
+     */
+    private void startQueueProbe() {
+        var probe = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread thread = new Thread(r, "online-fx-probe");
+            thread.setDaemon(true);
+            return thread;
+        });
+        var inFlight = new java.util.concurrent.atomic.AtomicBoolean();
+        probe.scheduleWithFixedDelay(() -> {
+            if (!inFlight.compareAndSet(false, true)) return;
+            long posted = Timings.start();
+            Platform.runLater(() -> {
+                Timings.record("fx queue delay", posted);
+                inFlight.set(false);
+            });
+        }, 100, 100, java.util.concurrent.TimeUnit.MILLISECONDS);
+        queueProbe = probe;
     }
 
     public synchronized void stop() {
@@ -286,6 +312,10 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         if (timer != null) {
             timer.stop();
             timer = null;
+        }
+        if (queueProbe != null) {
+            queueProbe.shutdownNow();
+            queueProbe = null;
         }
         if (server != null) {
             server.stop();
@@ -592,6 +622,7 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         if (current == null || primary.project() == null || campaign == null) {
             return;
         }
+        long begun = Timings.start();
         try {
             var maps = new LinkedHashMap<String, PlayerMap>();
             maps.put(primary.key(), primary);
@@ -614,9 +645,12 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
                         actorSheets));
             }
             if (!openPublished && app.project() != null) synchronizeActorConditions(app.project());
+            Timings.record("fx publish: build " + states.size() + " map state(s)", begun);
             current.publishMaps(states, app.playerMapAssignments(), primary.key(), app.mapId() + "/" + app.levelId());
         } catch (IOException | RuntimeException ex) {
             app.status("Online Play: could not publish the map state: " + ex.getMessage());
+        } finally {
+            Timings.record("fx publish: total", begun);
         }
     }
 
@@ -718,7 +752,10 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
 
     private JsonNode sheetSnapshot(String campaignId, String actorId) throws IOException {
         String key = campaignId + ":" + actorId;
-        String saved = store.loadSheet(campaignId, actorId);
+        long reading = Timings.start();
+        // Without the store's lock: the publish tick must not wait behind a player's save.
+        String saved = store.readSheetUnlocked(campaignId, actorId);
+        Timings.record("fx sheet read", reading);
         if (saved == null) {
             sheetSnapshots.remove(key);
             return null;

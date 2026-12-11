@@ -83,6 +83,7 @@ final class PlayerSessions extends SessionService {
         app.put("/api/preferences", ctx -> handlePreferences(ctx, true));
         app.post("/api/client-log", this::handleClientLog);
         app.post("/api/client-actions", this::handleClientActions);
+        app.post("/api/client-timings", this::handleClientTimings);
     }
 
     /** Buttons a page may report per minute; a page that reports more is cut off until the next minute. */
@@ -199,6 +200,61 @@ final class PlayerSessions extends SessionService {
         if ("error".equals(body.path("level").asText())) LOG.error("Client error ({}, {}): {}", source, page, message);
         else LOG.warn("Client warning ({}, {}): {}", source, page, message);
         ctx.status(204);
+    }
+
+    /** Timing reports a page may send per minute (it sends about one). */
+    static final int CLIENT_TIMINGS_PER_MINUTE = 3;
+
+    /**
+     * A page's timings of the last minute ({@code client-timings.ts}: main-thread stalls, server messages, sheet commits),
+     * logged at INFO as one block next to the host's own timings. Fire and forget for the page (204, or 429).
+     */
+    void handleClientTimings(Context ctx) {
+        String source = requesterName(ctx);
+        if (source == null) {
+            ctx.status(401);
+            return;
+        }
+        if (!withinClientLimit("timings:" + source, CLIENT_TIMINGS_PER_MINUTE)) {
+            ctx.status(429);
+            return;
+        }
+        JsonNode body;
+        try {
+            body = MAPPER.readTree(ctx.body());
+        } catch (IOException e) {
+            ctx.status(400);
+            return;
+        }
+        LOG.info("{}", clientTimingsText(source, body));
+        ctx.status(204);
+    }
+
+    /** The log block of a page's timing report: one line per operation (count, avg, max, total ms), then the slowest samples. */
+    static String clientTimingsText(String source, JsonNode body) {
+        StringBuilder out = new StringBuilder("Browser timings of ").append(source).append(" (")
+                .append(Log.clean(body.path("page").asText(""), 40)).append("), last ").append(body.path("seconds").asLong())
+                .append(" s (count, avg, max, total ms):");
+        var ops = new java.util.TreeMap<String, JsonNode>();
+        body.path("ops").fields().forEachRemaining(entry -> {
+            if (ops.size() < 60) ops.put(Log.clean(entry.getKey(), 60), entry.getValue());
+        });
+        for (var entry : ops.entrySet()) {
+            long count = Math.max(1, entry.getValue().path("count").asLong());
+            long total = entry.getValue().path("total").asLong();
+            out.append(System.lineSeparator()).append("  ").append(entry.getKey()).append(": ").append(count).append(", ")
+                    .append(String.format(Locale.ROOT, "%.1f", (double) total / count)).append(", ")
+                    .append(entry.getValue().path("max").asLong()).append(", ").append(total);
+        }
+        StringBuilder slow = new StringBuilder();
+        int listed = 0;
+        for (JsonNode sample : body.path("slow")) {
+            if (listed++ == 10) break;
+            if (!slow.isEmpty()) slow.append(", ");
+            slow.append(Log.clean(sample.path("name").asText(""), 60)).append(' ').append(sample.path("ms").asLong()).append(" ms");
+        }
+        if (!slow.isEmpty()) out.append(System.lineSeparator()).append("  slowest: ").append(slow);
+        return out.toString();
     }
 
     record LoginClaim(String token, long expiresAt) {

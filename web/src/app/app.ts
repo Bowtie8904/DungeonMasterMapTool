@@ -1,3 +1,4 @@
+import { timed } from '../client-timings';
 import { hostFetch } from '../api';
 import { OnlineAudio } from '../audio';
 import { CompendiumPanel } from '../compendium';
@@ -218,7 +219,7 @@ export class App {
     this.conn = new Connection(
       {
         onMessage: (m) => this.handle(m),
-        onMessages: (messages) => this.handleStateBatch(messages),
+        onMessages: (messages) => timed('map state batch', () => this.handleStateBatch(messages)),
         onOpen: () => {},
         onStatus: (s) => this.status(s),
       },
@@ -227,9 +228,10 @@ export class App {
     this.view.serverNow = () => this.conn.clock.serverNow(performance.now());
     this.physicalRoller = new PhysicalRoller(message => this.conn.send(message));
     setRollFaces(this.physicalRoller.roll);
-    // Sheet redraws wait for the dice here; the detached sheets ask through `dmmtDiceStill` (they share this page's thread).
-    setDiceStill(() => this.tray.whenStill());
-    window.dmmtDiceStill = () => this.tray.whenStill();
+    // Sheet redraws wait for this player's own dice here (other players' dice never hold a sheet up); the detached sheets ask
+    // through `dmmtDiceStill` (they share this page's thread).
+    setDiceStill(() => this.tray.whenStill(undefined, this.playerId));
+    window.dmmtDiceStill = () => this.tray.whenStill(undefined, this.playerId);
   }
 
   /** The dice this page rolls for itself (automation, rests, damage reduction...), thrown on the tray by the host. */
@@ -360,7 +362,7 @@ export class App {
   }
 
   private handle(msg: ServerMessage): void {
-    routeMessage(this.handlers, msg);
+    timed(`message ${msg.type}`, () => routeMessage(this.handlers, msg));
   }
 
   /** Stops the page and shows why, for a player the host removed. */

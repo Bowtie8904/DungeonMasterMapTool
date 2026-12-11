@@ -123,6 +123,33 @@ public final class SourceAutomation {
      */
     public Validation validate(String category, String name, Map<String, String> params) {
         if (version != Version.V2) throw new IllegalStateException("Not a v2 automation source (" + version + ")");
+        // The result depends only on these inputs, so equal sources share one check: a sheet read or save would otherwise
+        // re-validate every source on the sheet, under the session lock.
+        String key = category + '\u0000' + name + '\u0000' + params + '\u0000' + automation;
+        String known;
+        synchronized (VALIDATIONS) {
+            known = VALIDATIONS.get(key);
+        }
+        if (known != null) return known.isEmpty() ? new Validation(new V2(automation), null) : new Validation(null, known);
+        Validation checked = check(category, name, params);
+        synchronized (VALIDATIONS) {
+            VALIDATIONS.put(key, checked.valid() ? "" : checked.problem());
+        }
+        return checked;
+    }
+
+    /** Most validation results {@link #validate} keeps (the least recently used goes first). */
+    static final int VALIDATION_CACHE_SIZE = 4096;
+
+    // Validation key (category, name, params and the automation's JSON) to its problem, or "" when valid. Guarded by itself.
+    private static final Map<String, String> VALIDATIONS = new LinkedHashMap<>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+            return size() > VALIDATION_CACHE_SIZE;
+        }
+    };
+
+    private Validation check(String category, String name, Map<String, String> params) {
         ObjectNode catalog = JsonNodeFactory.instance.objectNode();
         catalog.put("format", "dmmap-daggerheart").put("version", 2).put("category", category);
         ObjectNode entry = catalog.putArray("entries").addObject();

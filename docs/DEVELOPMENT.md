@@ -249,6 +249,33 @@ buttons, links, tabs, check boxes and choice lists a player uses (`POST /api/cli
 reports what was typed. The person behind a socket message or API request is `ActingPerson`, so lines about the change
 it makes (a sheet write) name who made it; the DM's desktop acts as "DM".
 
+### Host timings
+
+While Online Play runs, `dmmt.log.Timings` measures the work that can make the game feel slow: the JavaFX thread's map
+publishing (`fx publish`), its sheet reads and its wait for the shared lock, the delay of work posted to the JavaFX thread
+(`fx queue delay`, sampled every 100 ms), each socket message by type, each `/api/` request by route, the round trip of
+map commands the desktop answers, store commits, chat history rewrites and file moves retried because another process
+held the file. A single sample of 100 ms or more is logged at once (`Slow: ...`); about once a minute an INFO block sums
+up each operation (count, average, maximum, total).
+
+Every browser page does the same for its own work (`web/src/client-timings.ts`): main-thread stalls (a 100 ms probe that
+measures how late it runs, skipped while the page is hidden), each server message by type, map state batches and the phases
+of a sheet commit (saving pending edits, the host batch, showing the result). About once a minute the page sends what it
+measured (`POST /api/client-timings`), and the host logs it as one INFO block, `Browser timings of <who> (<page>)`.
+
+To measure a busy table without players, `tools/loadtest/run-bots.ps1` drives simulated players against a running host:
+`setup <campaign id>` copies a campaign into a throwaway "Load test - ..." campaign in which every player's password is
+their name; after the DM hosts it, `run --url http://localhost:PORT --minutes 3` logs in
+every player but the last, moves their tokens, pings, draws, chats, rolls (all at once every 30 seconds; most are
+their character's duality rolls, whose Hope and critical results they claim as the card's button does), marks and clears
+HP, Stress and Hope with the sheet's compact patches and saves sheets, prints the round trips it saw, and puts back the
+notes, tracks, drawings and token positions it changed. `pad-history <messages>`, run while the campaign is not hosted,
+adds older chat lines until its history has that many, to measure roll-card updates (which rewrite the history file) at
+the size of a long campaign. With physical
+dice on, each bot answers its own throws with random faces about 2.5 seconds later; the bots cannot stream the tray, so
+to see the dice in the DM app, log in as the remaining player from a browser: the host streams that page's tray (whose
+dice for a bot's throw can land on other faces than the bot's card shows).
+
 ## Test data
 
 `dmmap-daggerheart/` is production data: it changes often, with fixes, and no test may need adjusting for that.

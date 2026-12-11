@@ -1,5 +1,6 @@
 package dmmt.online;
 
+import dmmt.log.Timings;
 import dmmt.service.AtomicFiles;
 import dmmt.service.JsonMappers;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -267,6 +268,15 @@ final class HistoryIndex {
     }
 
     private void rewrite(long id, long timestamp, ObjectNode replacement) throws IOException {
+        long begun = Timings.start();
+        try {
+            rewriteFile(id, timestamp, replacement);
+        } finally {
+            Timings.record("store chat history rewrite", begun);
+        }
+    }
+
+    private void rewriteFile(long id, long timestamp, ObjectNode replacement) throws IOException {
         requireReadable();
         Integer first = identities.get(new Key(id, timestamp));
         if (replacement != null && first == null) throw new IOException("Chat message no longer exists.");

@@ -176,7 +176,8 @@ export class SheetHost {
       this.app.actorRowChanged(a.id);
       this.app.scheduleEffects();
     });
-    // A host change redraws the sheet once the dice in the air stopped, so the redraw does not make them stutter.
+    // A host change redraws the sheet once the player's own dice in the air stopped, so the redraw does not make them
+    // stutter; other players' dice do not hold it up.
     const refreshed = afterDiceStill(() => {
       bus.notify(false);
       this.ensureInventoryRarities(character);

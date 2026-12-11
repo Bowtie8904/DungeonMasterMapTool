@@ -31,7 +31,7 @@ final class SheetStore extends SessionService {
     final ThreadLocal<SheetOperation> sheetOperation = new ThreadLocal<>();
 
     // Volatile: written at the end of each sheet operation, read by tests and diagnostics.
-    private volatile SheetDiagnostics lastSheetDiagnostics = new SheetDiagnostics(0, 0, 0);
+    private volatile SheetDiagnostics lastSheetDiagnostics = new SheetDiagnostics(0, 0, 0, 0);
 
     /**
      * Removals already told about, by actor and feature (a sheet is hydrated many times before its next save drops the row).
@@ -44,7 +44,8 @@ final class SheetStore extends SessionService {
         super(session);
     }
 
-    record SheetDiagnostics(int hydrations, int hydrationCacheHits, int normalizations) { }
+    /** {@code keptSheetHits}: hydrations a sheet kept from an earlier operation saved ({@link #keptSheets}). */
+    record SheetDiagnostics(int hydrations, int hydrationCacheHits, int normalizations, int keptSheetHits) { }
 
     SheetDiagnostics sheetDiagnostics() {
         return lastSheetDiagnostics;
@@ -56,9 +57,21 @@ final class SheetStore extends SessionService {
         int hydrations;
         int hydrationCacheHits;
         int normalizations;
+        int keptSheetHits;
     }
 
     private record HydratedSheet(String stored, ObjectNode sheet) { }
+
+    /** A hydrated sheet kept across requests, with the catalog snapshot it was hydrated from. */
+    private record KeptSheet(String stored, HostCatalog.Snapshot catalogs, ObjectNode sheet) { }
+
+    /**
+     * Hydrated sheets by actor, kept across sheet operations: a sheet whose stored text and catalog files did not change since
+     * is not hydrated again. Every sheet read and save hydrates the whole party (death and party effect checks), under the
+     * shared lock. Entries are never handed out, only deep copies; a concurrent map, since a sheet operation may run outside
+     * the lock.
+     */
+    private final Map<String, KeptSheet> keptSheets = new ConcurrentHashMap<>();
 
     void withSheetOperation(Context ctx, Handler handler) throws Exception {
         sheetOperation.set(new SheetOperation());
@@ -67,7 +80,7 @@ final class SheetStore extends SessionService {
         } finally {
             SheetOperation operation = sheetOperation.get();
             if (operation != null) lastSheetDiagnostics = new SheetDiagnostics(operation.hydrations,
-                    operation.hydrationCacheHits, operation.normalizations);
+                    operation.hydrationCacheHits, operation.normalizations, operation.keptSheetHits);
             sheetOperation.remove();
         }
     }
@@ -323,6 +336,15 @@ final class SheetStore extends SessionService {
             operation.hydrationCacheHits++;
             return cached.sheet().deepCopy();
         }
+        Path directory = host.compendiumDirectory();
+        boolean keep = operation != null && directory != null && Files.isDirectory(directory);
+        HostCatalog.Snapshot catalogs = keep ? catalogs() : null;
+        KeptSheet kept = keep ? keptSheets.get(actorId) : null;
+        if (kept != null && kept.stored().equals(stored) && catalogs.sameDocuments(kept.catalogs())) {
+            operation.keptSheetHits++;
+            operation.sheets.put(actorId, new HydratedSheet(stored, kept.sheet()));
+            return kept.sheet().deepCopy();
+        }
         JsonNode sheet = MAPPER.readTree(stored);
         if (!(sheet instanceof ObjectNode object))
             throw new IOException("Invalid stored sheet");
@@ -334,6 +356,7 @@ final class SheetStore extends SessionService {
         if (operation != null) {
             operation.hydrations++;
             operation.sheets.put(actorId, new HydratedSheet(stored, object));
+            if (keep) keptSheets.put(actorId, new KeptSheet(stored, catalogs, object));
             return object.deepCopy();
         }
         return object;

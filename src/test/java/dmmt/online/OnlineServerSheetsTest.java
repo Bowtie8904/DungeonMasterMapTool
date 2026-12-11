@@ -155,6 +155,36 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
     }
 
     @Test
+    void thePartyPassHydratesOnlySheetsWhoseFileOrCatalogsChanged() throws Exception {
+        server.awaitStartupWork();
+        compendiumDir = catalogs;
+        campaign.getActors().add(Campaign.Actor.builder().id("performance").name("Hero").ownerId(playerId()).build());
+        campaign.getActors().add(Campaign.Actor.builder().id("second").name("Second").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "performance", performanceSheet().toString());
+        store.saveSheet(campaign.getId(), "second", performanceSheet().toString());
+        String cookie = cookie();
+        sheetRead(cookie, "performance");
+
+        ObjectNode edited = performanceSheet();
+        edited.put("notes", "Edited in the file");
+        store.saveSheet(campaign.getId(), "performance", edited.toString());
+        assertEquals(200, sheetRead(cookie, "performance").statusCode());
+        assertEquals(1, server.sheetDiagnostics().normalizations());
+        assertEquals(1, server.sheetDiagnostics().keptSheetHits(), "The unchanged party member is not hydrated again.");
+
+        Path catalogFile;
+        try (var files = Files.walk(catalogs)) {
+            catalogFile = files.filter(file -> file.toString().endsWith(".json") && Files.isRegularFile(file)).findFirst().orElseThrow();
+        }
+        Files.writeString(catalogFile, Files.readString(catalogFile) + "\n");
+        edited.put("notes", "Edited again");
+        store.saveSheet(campaign.getId(), "performance", edited.toString());
+        assertEquals(200, sheetRead(cookie, "performance").statusCode());
+        assertEquals(1, server.sheetDiagnostics().normalizations());
+        assertEquals(0, server.sheetDiagnostics().keptSheetHits(), "A changed catalog file hydrates every sheet again.");
+    }
+
+    @Test
     void compactSheetSavesRequireCurrentVersionAndRetainAllNormalValidation() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("performance").name("Hero").ownerId(playerId()).build());
         store.saveSheet(campaign.getId(), "performance", performanceSheet().toString());

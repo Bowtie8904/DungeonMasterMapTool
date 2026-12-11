@@ -116,8 +116,8 @@ export async function startSheet(root: HTMLElement, actorId: string): Promise<vo
     const readOnly = () => disabled && !dmSheetAuthorization();
     changed = autosave(actorId, sheet, report, 700, readOnly);
     if (dmSheetAuthorization()) window.dmmtFlushSheet = () => changed!.flush();
-    // A host change redraws the sheet once the dice in the air stopped (this window shares the map page's thread, so a redraw
-    // would make them stutter).
+    // A host change redraws the sheet once the player's own dice in the air stopped (this window shares the map page's thread,
+    // so a redraw would make them stutter); other players' dice do not hold it up.
     const refreshed = afterDiceStill(() => {
       document.title = `${sheet.name} - Daggerheart`;
       bus.notify(false);

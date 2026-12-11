@@ -350,6 +350,14 @@ final class HostCatalog {
             this.documents = documents;
         }
 
+        /** True when {@code other} holds the very same catalog documents: no catalog file changed between the two snapshots. */
+        boolean sameDocuments(Snapshot other) {
+            if (other == null || other.documents.size() != documents.size()) return false;
+            for (var entry : documents.entrySet())
+                if (other.documents.get(entry.getKey()) != entry.getValue()) return false;
+            return true;
+        }
+
         void refresh(ObjectNode sheet) throws IOException {
             refresh(sheet, null);
         }

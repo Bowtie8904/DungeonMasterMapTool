@@ -12,6 +12,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -96,6 +97,23 @@ class SourceAutomationTest {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> SourceAutomation.of(invalid).v2("classes", "Broken"));
         assertTrue(error.getMessage().startsWith("The v2 automation of Broken is invalid: "), error.getMessage());
+    }
+
+    @Test
+    void anEqualSourceReusesTheCheckButKeepsItsOwnNode() {
+        JsonNode copy = V2.deepCopy();
+        SourceAutomation.Validation first = SourceAutomation.of(V2).validate("classes", "Stance");
+        SourceAutomation.Validation again = SourceAutomation.of(copy).validate("classes", "Stance");
+        assertTrue(again.valid(), again.problem());
+        assertSame(V2, first.automation().raw());
+        assertSame(copy, again.automation().raw());
+
+        JsonNode invalid = json("""
+                {"rules":[{"id":"a","trigger":{"type":"passive"},"steps":[{"type":"modify","stat":"nope","value":1}]}]}""");
+        String problem = SourceAutomation.of(invalid).validate("classes", "Broken").problem();
+        assertEquals(problem, SourceAutomation.of(invalid.deepCopy()).validate("classes", "Broken").problem());
+        // The category is part of the check: the same automation as a weapon is checked on its own.
+        assertNotNull(SourceAutomation.of(invalid).validate("weapons", "Broken").problem());
     }
 
     @Test
