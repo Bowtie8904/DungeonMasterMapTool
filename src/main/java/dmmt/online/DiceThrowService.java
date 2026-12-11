@@ -246,6 +246,21 @@ final class DiceThrowService extends SessionService {
         }
     }
 
+    /** Who the DM app's own tray reports as: it settles a DM roll, and counts for a player's throw only once the roller left. */
+    static final String DM_APP_REPORTER = "dm-app";
+
+    /** The faces the DM app's own tray read for a stopped throw (as {@link #onResult}); invalid or late ones are ignored. */
+    void onDmResult(String throwId, List<Integer> values) {
+        if (throwId == null || throwId.isEmpty() || values == null) return;
+        synchronized (lock) {
+            try {
+                book.report(throwId, DM_APP_REPORTER, values, clock.getAsLong());
+            } catch (IllegalArgumentException e) {
+                LOG.info("Ignored the DM app's dice result of throw {}: {}", Log.clean(throwId), e.getMessage());
+            }
+        }
+    }
+
     /**
      * A game connection closed: it is no longer ready. When it was its player's last page that simulates the dice, that
      * player's throws fall back to the other clients' reports.
@@ -290,14 +305,33 @@ final class DiceThrowService extends SessionService {
         return PhysicalDice.playerPlan(msg, config.maxDice());
     }
 
-    /** True when the player's rolls are thrown: the table has physical dice and a page of theirs simulates them. */
+    /**
+     * True when the player's rolls are thrown: the table has physical dice and a page of theirs simulates them. A DM's
+     * sheet view (its page in the DM app cannot simulate) is also thrown while the DM app's own tray runs.
+     */
     boolean throwsFor(OnlineClient client) {
-        return enabled() && playerReady(client.playerId);
+        return enabled() && (playerReady(client.playerId) || client.dmActorId != null && host.dmDiceReady());
     }
 
-    /** The throw plan of a DM roll, or null when it is rolled instantly (table off, no browser ready, other dice). */
+    /**
+     * Whose report settles a throw of {@code playerId}'s sheet: that player's while a page of theirs simulates, else (a DM's
+     * sheet view thrown by the DM app's tray) the first report of anyone.
+     */
+    private String settlingRoller(String playerId) {
+        return playerReady(playerId) ? playerId : null;
+    }
+
+    /**
+     * True when something reports the faces of a DM throw: a ready player page, or the DM app's own tray
+     * ({@link OnlineSessionServer.Host#dmDiceReady}). A DM throw settles with the first report of either.
+     */
+    boolean dmThrowsSimulated() {
+        return channels().clients.keySet().stream().anyMatch(readySessions::containsKey) || host.dmDiceReady();
+    }
+
+    /** The throw plan of a DM roll, or null when it is rolled instantly (table off, nothing simulates the dice, other dice). */
     PhysicalDice.Plan dmPlan(String expression) {
-        if (!enabled() || channels().clients.keySet().stream().noneMatch(readySessions::containsKey)) return null;
+        if (!enabled() || !dmThrowsSimulated()) return null;
         return PhysicalDice.dmPlan(expression, config.maxDice());
     }
 
@@ -325,7 +359,7 @@ final class DiceThrowService extends SessionService {
             designs = DiceDesigns.orDefault(player == null ? null : player.getDiceDesigns());
             seat = DiceTable.playerSeat(index);
         }
-        start(throwId, plan, client.playerId, chat().chatName(client.playerId, client.playerName), client.playerId,
+        start(throwId, plan, client.playerId, chat().chatName(client.playerId, client.playerName), settlingRoller(client.playerId),
                 designs, helperDesigns(helpers), seat, toId, false, completion);
     }
 
@@ -348,7 +382,8 @@ final class DiceThrowService extends SessionService {
     /**
      * Throws dice for any roll that is not a roll request: {@code faces} gets one face per entry of {@code sides}, in order.
      * The dice are thrown on the tray when the table has physical dice, every die is a tray die (at most
-     * {@link DiceTable#MAX_THROW_DICE}) and a page of the roller simulates (for the DM, {@code rollerPlayerId} null, any page);
+     * {@link DiceTable#MAX_THROW_DICE}) and a page of the roller simulates (for the DM, {@code rollerPlayerId} null, any page
+     * or the DM app's own tray; for a DM's sheet view, {@code dmSeat}, also the DM app's tray, whose report then counts);
      * then {@code faces} runs once the roller's dice stopped (under the lock, in its own sheet operation), with the host's
      * dice after the timeout. Otherwise the host rolls at once and {@code faces} runs before this returns.
      *
@@ -356,8 +391,8 @@ final class DiceThrowService extends SessionService {
      */
     void throwDice(String rollerPlayerId, boolean dmSeat, List<Integer> sides, List<String> roles, Consumer<List<Integer>> faces) {
         boolean thrown = enabled() && trayDice(sides)
-                && (rollerPlayerId == null ? channels().clients.keySet().stream().anyMatch(readySessions::containsKey)
-                    : playerReady(rollerPlayerId));
+                && (rollerPlayerId == null ? dmThrowsSimulated()
+                    : playerReady(rollerPlayerId) || dmSeat && host.dmDiceReady());
         if (!thrown) {
             faces.accept(hostFaces(sides));
             return;
@@ -373,7 +408,7 @@ final class DiceThrowService extends SessionService {
         String name = chat().chatName(rollerPlayerId, player == null ? rollerPlayerId : player.getName());
         DiceDesigns designs = dmSeat ? DiceDesigns.DM_DESIGNS : DiceDesigns.orDefault(player == null ? null : player.getDiceDesigns());
         DiceTable.Seat seat = dmSeat ? DiceTable.Seat.TOP : DiceTable.playerSeat(Math.max(0, rosterOrder().indexOf(rollerPlayerId)));
-        start(newThrowId(), plan, rollerPlayerId, name, rollerPlayerId, designs, Map.of(), seat, null, false, settled);
+        start(newThrowId(), plan, rollerPlayerId, name, settlingRoller(rollerPlayerId), designs, Map.of(), seat, null, false, settled);
     }
 
     /**

@@ -49,6 +49,8 @@ abstract class OnlineServerTestBase {
     final List<JsonNode> dmMessages = new java.util.concurrent.CopyOnWriteArrayList<>();
     /** What the host handed to {@code Host#diceTray}. */
     final List<JsonNode> diceTray = new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** What the host answers to {@code Host#dmDiceReady}: the DM app simulates the dice itself. */
+    volatile boolean dmDiceReady;
     volatile boolean drawingSupported;
     final List<String> mapPings = new java.util.concurrent.CopyOnWriteArrayList<>();
     final List<String> portals = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -160,6 +162,11 @@ abstract class OnlineServerTestBase {
                     @Override
                     public void diceTray(JsonNode message) {
                         diceTray.add(message.deepCopy());
+                    }
+
+                    @Override
+                    public boolean dmDiceReady() {
+                        return dmDiceReady;
                     }
                 });
         server = harness.server();

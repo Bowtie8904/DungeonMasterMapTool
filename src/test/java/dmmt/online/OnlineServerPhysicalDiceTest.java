@@ -542,6 +542,73 @@ class OnlineServerPhysicalDiceTest extends OnlineServerTestBase {
     }
 
     @Test
+    void withoutPlayersTheDmAppsOwnTrayThrowsAndSettlesDmRolls() throws Exception {
+        // Nobody is connected: a DM roll is instant until the DM app simulates the dice itself.
+        assertNull(server.dmRoll("1d20+3", null, true));
+        assertTrue(diceTray.isEmpty(), "nothing simulates the dice: no throw");
+        dmDiceReady = true;
+        assertNull(server.dmRoll("1d20+3", null, true));
+        JsonNode thrown = tray(node -> "diceThrow".equals(node.path("type").asText()));
+        assertEquals("dm", thrown.path("rollerId").asText());
+        String throwId = thrown.path("throwId").asText();
+        assertTrue(dmMessages.stream().noneMatch(node -> throwId.equals(node.path("throwId").asText())),
+                "the roll waits for the dice");
+        // Invalid faces are ignored; the DM app's faces settle the roll.
+        server.dmDiceResult(throwId, List.of(21));
+        server.dmDiceResult(throwId, List.of(17));
+        JsonNode dm = dmMessages.stream().filter(node -> throwId.equals(node.path("throwId").asText())).findFirst().orElseThrow();
+        assertEquals(20, dm.path("secretReal").path("total").asInt());
+        assertEquals(17, dm.path("secretReal").path("rolls").get(0).asInt());
+    }
+
+    @Test
+    void aDmSheetViewsRollIsThrownByTheDmAppsTrayWhileTheOwnerIsAway() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("away-sheet").name("Away").ownerId(playerId()).build());
+        String grant = URI.create(server.dmSheetUrl("away-sheet")).getFragment();
+        Inbox inbox = new Inbox();
+        WebSocket dm = http.newWebSocketBuilder()
+                .buildAsync(URI.create("ws://127.0.0.1:" + port + "/ws?dm-sheet=" + grant), inbox).join();
+        try {
+            inbox.next("hello");
+            send(dm, roll("1d12").put("actorId", "away-sheet"));
+            assertFalse(inbox.next("roll").has("throwId"), "the owner is away and the DM app does not simulate: instant");
+            dmDiceReady = true;
+            send(dm, roll("1d12").put("actorId", "away-sheet"));
+            JsonNode thrown = inbox.next("diceThrow");
+            server.dmDiceResult(thrown.path("throwId").asText(), List.of(9));
+            JsonNode rolled = inbox.next("roll", node -> thrown.path("throwId").asText().equals(node.path("throwId").asText()),
+                    "The DM app's faces settle the sheet view's roll");
+            assertEquals(9, rolled.path("total").asInt());
+        } finally { dm.abort(); }
+    }
+
+    @Test
+    void theDmAppsFacesSettleAPlayersThrowOnlyOnceTheRollerLeft() throws Exception {
+        dmDiceReady = true;
+        Inbox inbox = new Inbox();
+        WebSocket ws = connect(cookie(), inbox);
+        inbox.next("hello");
+        ready(ws);
+        settle(ws, inbox);
+        send(ws, roll("1d8"));
+        JsonNode thrown = inbox.next("diceThrow");
+        server.dmDiceResult(thrown.path("throwId").asText(), List.of(5));
+        settle(ws, inbox);
+        assertFalse(received(inbox, "roll"), "the roller's own dice decide their roll");
+        ws.abort();
+        String throwId = thrown.path("throwId").asText();
+        JsonNode rolled = null;
+        long until = System.currentTimeMillis() + 10_000;
+        while (rolled == null && System.currentTimeMillis() < until) {
+            rolled = dmMessages.stream().filter(node -> "roll".equals(node.path("type").asText())
+                    && throwId.equals(node.path("throwId").asText())).findFirst().orElse(null);
+            Thread.sleep(10);
+        }
+        if (rolled == null) fail("the roller left: the DM app's stored faces should settle the throw; DM got " + dmMessages);
+        assertEquals(5, rolled.path("total").asInt());
+    }
+
+    @Test
     void everyThrowReachesTheDmAppWithTheDiceSomePlayerDoesNotSeeHidden() throws Exception {
         Inbox inbox = new Inbox();
         WebSocket ws = connect(cookie(), inbox);

@@ -77,6 +77,23 @@ public final class DmDice {
         return Tuning.ONLINE_DICE_DM_VIEW.get() || Tuning.ONLINE_DICE_PLAYER_SCREEN.get();
     }
 
+    /**
+     * True while the DM app simulates the dice itself (hosting, a view shows dice, the physics loaded): then it reports the
+     * faces of the throws it settles ({@link #onThrowSettled}), so DM rolls are thrown even without a player. Any thread.
+     */
+    public boolean trayReady() {
+        return local.ready();
+    }
+
+    /**
+     * Hears the faces of every throw that stops in the DM app's own tray ({@code throwId}, faces in die order), on the tray
+     * thread; the host settles DM rolls with them.
+     */
+    public void onThrowSettled(java.util.function.BiConsumer<String, List<Integer>> listener) {
+        local.onSettled(listener == null ? null
+                : r -> listener.accept(r.throwId(), java.util.Arrays.stream(r.values()).boxed().toList()));
+    }
+
     /** True while a view shows the dice and the DM app cannot simulate them itself, so a player should stream them. */
     public boolean wantsStream() {
         return wantsFrames() && !local.ready();

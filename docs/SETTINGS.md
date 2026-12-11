@@ -267,7 +267,8 @@ gold ring, so the DM knows the players see `?`.
 **Default:** `true`. **Applies:** Live. **Label:** Show dice on the player screen.
 
 Shows the same dice over the player screen (the DM's projection window); secret dice show `?`. With both dice settings
-off, the DM app does not simulate the dice (and no player's browser streams them while its physics loads).
+off, the DM app does not simulate the dice (and no player's browser streams them while its physics loads), so DM rolls
+are only thrown physically while a player's browser simulates the dice.
 
 **Keywords:** online, dice, physical dice, 3D dice, roll, player screen, player window.
 

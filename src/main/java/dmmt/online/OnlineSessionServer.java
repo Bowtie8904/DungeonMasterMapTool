@@ -154,6 +154,12 @@ public final class OnlineSessionServer {
          * table is turned off.
          */
         default void diceTray(JsonNode message) { }
+
+        /**
+         * True while the DM app simulates the dice itself from {@link #diceTray} and reports the faces of the throws it
+         * settles ({@link #dmDiceResult}), so DM rolls are thrown even when no player browser simulates them. Any thread.
+         */
+        default boolean dmDiceReady() { return false; }
     }
 
     private final ServerContext session;
@@ -525,6 +531,14 @@ public final class OnlineSessionServer {
      */
     public void setDmDiceWanted(boolean wanted) {
         session.diceThrows.setDmDiceWanted(wanted);
+    }
+
+    /**
+     * The faces the DM app's own tray read when a throw stopped ({@link Host#dmDiceReady}), like a browser's
+     * {@code diceResult}: it settles a DM roll; a player's throw keeps waiting for the player's own report. Any thread.
+     */
+    public void dmDiceResult(String throwId, List<Integer> values) {
+        session.diceThrows.onDmResult(throwId, values);
     }
 
     /** Sequence of the DM's open map (or the default map when the DM's map has no players). */

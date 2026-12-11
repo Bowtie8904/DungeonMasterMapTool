@@ -330,6 +330,11 @@ final class OnlinePlayController {
             var server = app.onlineController == null ? null : app.onlineController.server();
             if (server != null) server.setDmDiceWanted(wanted);
         });
+        // The DM app's own tray reports the faces it reads, so DM rolls are thrown without a player (DiceThrowService).
+        app.dice.onThrowSettled((throwId, faces) -> {
+            var server = app.onlineController == null ? null : app.onlineController.server();
+            if (server != null) server.dmDiceResult(throwId, faces);
+        });
         // With the setting empty, the working catalog folder beside the settings file is brought up to the shipped
         // catalogs once per run (entries the DM saved or edited are kept and reported, never replaced).
         app.onlineController.setCompendiumDirectory(() -> ShippedCatalogs.compendiumFolder(app.preferences.getFile(),
@@ -507,6 +512,7 @@ final class OnlinePlayController {
             app.dice.prepare();
             return app.dice.wantsStream();
         }
+        @Override public boolean dmDiceReady() { return app.dice.trayReady(); }
         @Override public Path projectFile() { return app.state.getProjectFile(); }
         @Override public String mapId() {
             return app.state.getMultiLevelManifest() != null ? app.state.getMultiLevelManifest().getId() : app.state.getProject().getId();

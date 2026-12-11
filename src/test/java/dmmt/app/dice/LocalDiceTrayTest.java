@@ -81,6 +81,8 @@ class LocalDiceTrayTest {
     void simulatesEveryTickLikeTheBrowsersSim() {
         Recorder rec = new Recorder();
         LocalDiceTray tray = new LocalDiceTray(() -> 0, rec);
+        List<String> settled = new ArrayList<>();
+        tray.onSettled(r -> settled.add(r.throwId() + "=" + Arrays.toString(r.values())));
         // The first two throws arrive before their start; the third (start 1030) arrives at tick 1060, late.
         List<JsonNode> messages = throwMessages();
         tray.accept(messages.get(0));
@@ -96,6 +98,14 @@ class LocalDiceTrayTest {
         assertEquals(1001L, rec.order.get(0));
         for (int i = 1; i < rec.order.size(); i++) assertEquals(rec.order.get(i - 1) + 1, rec.order.get(i));
         assertEquals("", rec.frames.lastEntry().getValue(), "the last frame has no dice: the tray emptied");
+        // The faces it reports for the host are the ones the browsers settled on.
+        List<String> expected = new ArrayList<>();
+        for (JsonNode r : scenario.get("results")) {
+            int[] values = new int[r.get("values").size()];
+            for (int i = 0; i < values.length; i++) values[i] = r.get("values").get(i).asInt();
+            expected.add(r.get("throwId").asText() + "=" + Arrays.toString(values));
+        }
+        assertEquals(expected, settled);
 
         // The same throws fed straight to the sim give the same dice at every tick after the late throw was fitted in.
         try (TraySim direct = new TraySim()) {

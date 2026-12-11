@@ -59,6 +59,7 @@ public final class LocalDiceTray {
     private long generation;
     private long generations;
     private volatile State state = State.OFF;
+    private volatile java.util.function.Consumer<TraySim.Result> settled = r -> { };
 
     public LocalDiceTray(LongSupplier clockMs, FrameSink sink) {
         this(clockMs, sink, TraySim::new);
@@ -68,6 +69,14 @@ public final class LocalDiceTray {
         this.clockMs = clockMs;
         this.sink = sink;
         this.simFactory = simFactory;
+    }
+
+    /**
+     * Hears the faces of every throw that stops in this tray (on the tray thread), as a browser reports them
+     * ({@code diceResult}); a throw re-simulated after a restart may be heard again.
+     */
+    public void onSettled(java.util.function.Consumer<TraySim.Result> listener) {
+        settled = listener == null ? r -> { } : listener;
     }
 
     public State state() {
@@ -189,6 +198,7 @@ public final class LocalDiceTray {
                 return false;
             }
             LOG.info(() -> "Dice physics loaded in " + (System.nanoTime() - t0) / 1_000_000 + " ms");
+            loaded.onSettled(r -> settled.accept(r));
             synchronized (lock) {
                 sim = loaded;
                 if (!current()) return false;
@@ -215,6 +225,7 @@ public final class LocalDiceTray {
                     cleared = true;
                     sim.close();
                     sim = simFactory.get();
+                    sim.onSettled(r -> settled.accept(r));
                 }
                 for (TraySim.Throw t : pending) sim.addThrow(t);
                 pending.clear();

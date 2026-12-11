@@ -57,6 +57,9 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
         /** Whether the DM view or the player screen shows the dice, so a player page streams their motion. */
         default boolean dmDiceWanted() { return false; }
 
+        /** Whether the DM app simulates the dice itself and reports the faces it reads (see OnlineSessionServer.Host#dmDiceReady); any thread. */
+        default boolean dmDiceReady() { return false; }
+
         Path projectFile();
 
         /** Stable id of the open map (manifest id for multilevel maps, otherwise the project id). */
@@ -1227,6 +1230,11 @@ public final class OnlineSessionController implements OnlineSessionServer.Host {
     @Override
     public void diceTray(JsonNode message) {
         app.diceTray(message);
+    }
+
+    @Override
+    public boolean dmDiceReady() {
+        return app.dmDiceReady();
     }
 
     @Override

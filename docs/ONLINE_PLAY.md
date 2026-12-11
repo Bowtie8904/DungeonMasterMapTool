@@ -192,6 +192,14 @@ the dice of different players knock into each other.
   (Rapier's deterministic build) on fixed steps of host time, fitting in a throw that arrived late by rewinding. The
   roller's browser reports the faces and the host posts the roll with exactly those faces. If the roller leaves, another
   player's report counts; if no report arrives within 15 seconds, the host rolls the dice itself.
+- **Who reports, and when a roll is thrown at all:** a player's roll is thrown while a page of that player simulates the
+  dice, and their own report decides it. A DM roll has no roller page: it is thrown while any player page simulates or
+  the DM app's own tray runs (`Host#dmDiceReady`: hosting, the DM view or the player screen shows dice, the physics
+  loaded), and the first report decides it; the DM app reports the faces its tray reads (`OnlineSessionServer.dmDiceResult`,
+  reporter `dm-app`), so DM rolls are physical with no player connected. A DM's sheet view of a player's character is
+  thrown while that player's page simulates (their report decides) or, with the player away, while the DM app's tray
+  runs (the first report decides). For a player's throw the DM app's report counts only once the roller left. Otherwise
+  the roll is instant.
 - **Code:** host `DiceThrowService`, `PhysicalDice` and `dmmt.online.dice` (`ThrowBook`, `DiceTable`); browser
   `web/src/dice3d/` (`sim*.ts` physics, `view/` three.js drawing and the design editor, `tray.ts` wiring, `frame-stream.ts`
   the stream to the DM app, `geometry.ts` dice shapes and numbering, `constants.ts` shared with `DiceTable`); DM app
