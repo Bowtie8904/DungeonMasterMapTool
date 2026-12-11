@@ -227,13 +227,16 @@ export function sourceRow(view: SourceView, label: string, run: (view: ActionVie
   return row;
 }
 
-/** Roll-dialog option row text after the bold name: " - text (+value) +1d6 (cost)". */
+/**
+ * Roll-dialog option row text after the bold name: " - text (+value) +1d6 (cost)"; the text is left out when it only repeats
+ * the name (a DM effect's option is named and labelled by the effect).
+ */
 export function optionRowText(view: RollRuleView): string {
   // An option text of its own (not the rule's label repeated, which is what a rule without its own wording sets)
   // may already name the value and dice; then they are not repeated after it.
   const own = view.rule.texts?.option;
   const custom = own !== undefined && own !== '{label}' && own !== literalText(view.rule.label ?? '');
-  return ` - ${view.text}${view.value && !(custom && !view.amount?.bonusSuffix && view.text.includes(signed(view.value)))
+  return `${view.text === view.name ? '' : ` - ${view.text}`}${view.value && !(custom && !view.amount?.bonusSuffix && view.text.includes(signed(view.value)))
     ? ` (${signed(view.value)}${view.amount?.bonusSuffix ?? ''})` : ''}${view.dice.filter(dice =>
     !(custom && view.text.includes(dice.replace(/^[+-]1?/, '')))).map(dice => ` ${dice}`).join('')}`
     + `${view.costText ? ` (${view.costText}${view.amount?.costSuffix ?? ''})` : ''}`;

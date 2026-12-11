@@ -180,14 +180,15 @@ final class ControlsPanel {
             }
         });
         customEffectsButton = Icons.toggle(MaterialDesignA.AUTO_FIX,
-                "Custom effects: give buffs and debuffs to player characters");
+                "Effects: give buffs and debuffs to player characters");
         customEffectsButton.getStyleClass().add("rail-toggle");
         customEffectsButton.setOnAction(event -> {
             customEffectsButton.setSelected(false);
             if (app.onlineController != null && app.onlineController.running()) {
-                DmEffectsDialog.show(app.primaryStage, app.onlineController.campaign(), app.onlineController.server());
+                DmEffectsDialog.show(app.primaryStage, app.onlineController.campaign(), app.onlineController.server(),
+                        app.onlineController.store());
             } else {
-                app.status("Start hosting a campaign before applying custom effects.");
+                app.status("Start hosting a campaign before applying effects.");
             }
         });
     }

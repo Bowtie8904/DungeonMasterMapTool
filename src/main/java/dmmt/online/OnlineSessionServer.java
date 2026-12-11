@@ -790,6 +790,15 @@ public final class OnlineSessionServer {
         LOG.info("DM effect {} removed from {}", effectId, session.players.actorName(actorId));
     }
 
+    /**
+     * Replaces the DM effects of each character with the given instances in one transaction (other effects stay): the
+     * Effects window removes an effect from several characters, and undoes an apply or removal, with it.
+     */
+    public void setDmEffects(Map<String, ArrayNode> effectsByActor) throws IOException {
+        session.scenes.setDmEffects(effectsByActor);
+        LOG.info("DM effects set for {}", effectsByActor.keySet().stream().map(session.players::actorName).toList());
+    }
+
     /** Posts a DM transfer offer of coins that players can grab into their own characters. */
     public String dmOfferGold(int amount, String toPlayerId) {
         return dmAction("Offered " + amount + " gold" + (toPlayerId == null ? " to everyone" : " to " + session.players.playerName(toPlayerId)), session.cards.dmOfferGold(amount, toPlayerId));

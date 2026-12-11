@@ -184,6 +184,33 @@ final class SceneService extends SessionService {
         }
     }
 
+    /**
+     * Replaces the DM-managed effects of each character with the given instances (other effects keep their place), in one
+     * transaction: the Effects window's "Remove from all" and Undo. Every instance must be DM-managed and have an id.
+     */
+    void setDmEffects(Map<String, ArrayNode> effectsByActor) throws IOException {
+        synchronized (lock) {
+            if (!server().isRunning()) throw new IllegalStateException("Start an online session first.");
+            Map<String, ObjectNode> changed = new LinkedHashMap<>();
+            for (var entry : effectsByActor.entrySet()) {
+                Campaign.Actor actor = campaign().actor(entry.getKey());
+                if (actor == null || !sheets().hasPlayerSheet(actor)) throw new IllegalArgumentException("Character has no saved sheet.");
+                for (JsonNode effect : entry.getValue())
+                    if (!effect.path("dmManaged").asBoolean() || !effect.path("id").isTextual())
+                        throw new IllegalArgumentException("Only DM effects can be set here.");
+                ObjectNode sheet = sheets().storedSheet(entry.getKey());
+                ArrayNode effects = sheet.withArray("effects");
+                for (int i = effects.size() - 1; i >= 0; i--)
+                    if (effects.get(i).path("dmManaged").asBoolean()) effects.remove(i);
+                for (JsonNode effect : entry.getValue()) effects.add(effect.deepCopy());
+                changed.put(entry.getKey(), sheet);
+            }
+            if (changed.isEmpty()) return;
+            commits().commitFeatureSheets(changed);
+            for (var entry : changed.entrySet()) commits().sendFeatureState(campaign().actor(entry.getKey()), entry.getValue());
+        }
+    }
+
     private String resetPeriod(boolean session) {
         Campaign c = campaign();
         if (c == null) return "No online session is running.";

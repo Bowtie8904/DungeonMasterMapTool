@@ -68,10 +68,13 @@ public final class DmCustomEffects {
      *   <li>{@code roll}: an automatic before-roll {@code rollModifier} rule {@code modifiers-<n>} (n counts stat and roll
      *       presets together);</li>
      *   <li>{@code action}: an action rule {@code action-part-<i>} (i is the preset's position in the definition);</li>
-     *   <li>{@code option}: an optional before-roll rule {@code option-part-<i>};</li>
+     *   <li>{@code option}: an optional before-roll rule {@code option-part-<i>} (with the DM's description as its
+     *       {@code description}, the roll dialog's line under the option);</li>
      *   <li>{@code mitigation}: an automatic {@code damage.before} rule {@code mitigation-part-<i>};</li>
-     *   <li>{@code narrative}: a line appended to the effect text.</li>
+     *   <li>{@code narrative}: a line appended to the effect text (none when the DM wrote a description).</li>
      * </ul>
+     * A description ({@code text}) is the DM's own wording of the rules: the effect's text is the description alone, without
+     * narrative lines (the sheet still shows the modifier badges).
      * Rules are ordered: use state, modifiers, actions, options, mitigation, use-on-roll. A use limit becomes the number state
      * {@value #USES_STATE} and {@code while: state.dmUses > 0}; each option (one per roll, all options share one selection
      * group) and action spends a use, or, with a roll-based expiry, an automatic after-roll rule spends it on matching rolls.
@@ -100,7 +103,8 @@ public final class DmCustomEffects {
 
         ObjectNode effect = MAPPER.createObjectNode();
         effect.put("key", name).put("name", name).put("kind", kind).put("stacking", "stack").put("text", text);
-        Presets presets = new Presets(effect, name, id, limited, perUse);
+        boolean described = !text.isEmpty();
+        Presets presets = new Presets(effect, name, id, limited, perUse, described);
         int index = 0;
         for (JsonNode part : parts) {
             presets.add(part, index);
@@ -150,6 +154,7 @@ public final class DmCustomEffects {
         private final String id;
         private final boolean limited;
         private final boolean perUse;
+        private final boolean described;
         final ArrayNode modifierRules = MAPPER.createArrayNode();
         final ArrayNode actionRules = MAPPER.createArrayNode();
         final ArrayNode optionRules = MAPPER.createArrayNode();
@@ -158,12 +163,13 @@ public final class DmCustomEffects {
         /** Whether two damage roll modifiers differ only in their damage tag. */
         boolean damageTagPair = false;
 
-        Presets(ObjectNode effect, String name, String id, boolean limited, boolean perUse) {
+        Presets(ObjectNode effect, String name, String id, boolean limited, boolean perUse, boolean described) {
             this.effect = effect;
             this.name = name;
             this.id = id;
             this.limited = limited;
             this.perUse = perUse;
+            this.described = described;
         }
 
         /** Adds the preset at position {@code index} of the definition; an invalid preset throws. */
@@ -218,6 +224,8 @@ public final class DmCustomEffects {
             int[] cost = cost(part);
             String optionId = "part-" + index;
             ObjectNode rule = optionRules.addObject().put("id", "option-" + optionId).put("label", name);
+            // The roll dialog shows a rule's description under the option: the DM's description of the effect.
+            if (described) rule.put("description", effect.path("text").asText());
             ObjectNode trigger = rule.putObject("trigger").put("type", "roll").put("phase", "before")
                     .put("on", rollTarget(target)).put("activation", "optional").put("audience", "self").put("scope", "any");
             if (part.path("defaultOn").asBoolean()) trigger.put("defaultOn", true);
@@ -257,6 +265,7 @@ public final class DmCustomEffects {
             String note = part.path("text").asText("").trim();
             if (note.isEmpty() || note.length() > 1000)
                 throw new IllegalArgumentException("Enter a narrative effect description.");
+            if (described) return;
             String current = effect.path("text").asText();
             effect.put("text", current.isEmpty() ? note : current + "\n" + note);
         }

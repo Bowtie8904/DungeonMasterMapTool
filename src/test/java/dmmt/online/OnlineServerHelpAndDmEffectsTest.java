@@ -399,4 +399,27 @@ class OnlineServerHelpAndDmEffectsTest extends OnlineServerTestBase {
         assertNull(server.endScene());
         assertTrue(server.dmEffects("warded").isEmpty());
     }
+
+    @Test
+    void settingDmEffectsReplacesOnlyTheDmEffectsAndCanRestoreAnEarlierList() throws Exception {
+        campaign.getActors().add(Campaign.Actor.builder().id("warded").name("Warded").ownerId(playerId()).build());
+        ObjectNode sheet = sageArcanaSheet("Test Plain Card");
+        sheet.withArray("effects").addObject().put("id", "own").put("name", "Own effect").put("kind", "buff");
+        store.saveSheet(campaign.getId(), "warded", sheet.toString());
+        ObjectNode definition = MAPPER.createObjectNode().put("name", "Ward").put("kind", "buff").put("until", "scene");
+        definition.putArray("parts").addObject().put("type", "stat").put("target", "evasion").put("value", 1);
+        ArrayNode before = server.dmEffects("warded");
+        server.applyDmEffect(List.of("warded"), definition, true);
+        assertEquals(1, server.dmEffects("warded").size());
+
+        server.setDmEffects(java.util.Map.of("warded", before));
+        assertTrue(server.dmEffects("warded").isEmpty());
+        JsonNode effects = MAPPER.readTree(store.loadSheet(campaign.getId(), "warded")).path("effects");
+        assertEquals(1, effects.size());
+        assertEquals("own", effects.get(0).path("id").asText());
+
+        ArrayNode notDm = MAPPER.createArrayNode();
+        notDm.addObject().put("id", "x").put("name", "Sneaky");
+        assertThrows(IllegalArgumentException.class, () -> server.setDmEffects(java.util.Map.of("warded", notDm)));
+    }
 }

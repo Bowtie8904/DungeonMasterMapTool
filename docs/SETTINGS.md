@@ -453,7 +453,7 @@ Controls outside the DM controls tabs:
 | `online.measure` | The hosting-only **Measure** icon below Chat. |
 | `online.compendium` | The hosting-only compendium (book) icon below Measure, together with Compendium **Customize copy**. |
 | `online.files` | The hosting-only **Handouts** icon below the compendium (the image share browser). |
-| `online.customEffects` | The **Custom effects** tool below Handouts (shown while hosting). The effect editor supports only some presets; see the README. |
+| `online.customEffects` | The **Effects** tool below Handouts (shown while hosting): apply the campaign's buff and debuff presets and remove running effects; see [Effects](ONLINE_PLAY.md#effects). |
 | `online.countdowns` | The hosting-only countdown list in the DM overlay. The browser display and saved campaign data are unaffected. |
 | `online.countdowns.add` | Only the countdown list's Add button. |
 | `online.endScene`, `online.newSession` | The small **End scene** and **New session** buttons left of the hosting-only Fear counter. |

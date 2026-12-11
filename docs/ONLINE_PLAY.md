@@ -8,7 +8,7 @@ Online Play lets the DM host a browser session for players. It is separate from 
 
 ![Online Play tab while hosting](images/online-play-panel.png)
 
-While a session is hosted, the DM view adds the online tools to the icon rail (chat, measuring, compendium, handouts and custom effects), the Fear tracker, countdowns and the connected players list:
+While a session is hosted, the DM view adds the online tools to the icon rail (chat, measuring, compendium, handouts and [effects](#effects)), the Fear tracker, countdowns and the connected players list:
 
 ![DM view while hosting](images/dm-view-online.png)
 
@@ -255,6 +255,39 @@ editor is a dialog laid out like Settings: title and close button on top, Cancel
 - **Host API:** `GET /api/dice-presets` (the list), `POST /api/dice-presets` (`{preset, previous?}`: create, or replace the
   preset with the command `previous`), `DELETE /api/dice-presets/{command}`, `GET /api/dice-presets/items` (the names an
   item side may use). Players use their cookie, the DM page the DM chat token. Texts: `dicePresets.*` in `texts.json`.
+
+## Effects
+
+The DM gives buffs and debuffs to player characters in the **Effects** window (`online.customEffects` on the icon rail
+while hosting, `DmEffectsDialog`). It has two tabs:
+
+- **Apply**, in three steps: choose an effect from the campaign's presets (search, All/Buffs/Debuffs), choose who gets it
+  by clicking character tiles (portrait, character and player name; dots show the DM effects a character already has;
+  **Whole party** selects every enabled player character), then **Apply to N**. A character who already has an effect of
+  that name gets it refreshed (the tile says so): the old instance is replaced. **One-off** builds an effect for this time
+  only, without saving it.
+- **Active** lists the DM effects running now, grouped by effect (who has it, uses left) or by character; the ✕ on a chip
+  removes it from one character, **Remove from all** from everyone who has it.
+
+Every apply or removal shows a short message with **Undo**, which puts back each touched character's DM effects as they
+were (`OnlineSessionServer.setDmEffects`, one transaction).
+
+**Presets** are made on the window's editor page (**New preset**, or the pencil on a preset): a name, Buff or Debuff, the
+rules as sentences (change a stat; change rolls; a bonus the player can choose, optionally costing Hope or Stress, with
+advantage or ticked by default under "More options"; change damage taken; a button on their sheet; a note), how long it
+lasts (until removed, end of scene, any rest, short rest, long rest, end of session), an optional use limit and what spends
+a use, and an optional description. A description is the DM's own wording of what the effect does: its text replaces the
+list of rules and notes (the sheet still shows the modifier badges, such as `evasion +1`, and any sheet buttons). The Effects window
+lists a described preset or running effect by its description too. A preview shows what players will see. **Save and choose who** saves and returns to step
+2 with the preset chosen; Duplicate and Delete are in the footer. Editing a preset doesn't change effects already applied.
+
+- **The file:** `effect-presets.json` in the campaign's folder (`dmmap-campaigns/<id>/`), one per campaign, so it can be
+  copied to another campaign or edited by hand (the folder button beside **New preset** shows it). The window reads it each
+  time it opens, and again before saving, so hand edits are kept. An entry with an error is listed with its problem (it
+  can't be applied; clicking it opens the editor) and is written back unchanged; a file that is not valid JSON blocks
+  saves until it is fixed. Format: `{"version": 1, "presets": [{id, name, kind, until, text, uses?, consumeOn?, parts}]}`,
+  where everything but `id` is the effect definition `DmCustomEffects.create` builds the effect from
+  ([DM custom effects](AUTOMATION_V2_SCHEMA.md#dm-custom-effects)); `EffectPresets` reads and writes it.
 
 ## Item links
 

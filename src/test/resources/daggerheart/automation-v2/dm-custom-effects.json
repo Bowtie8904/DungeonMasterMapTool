@@ -72,7 +72,7 @@
         "name": "Blessing",
         "kind": "buff",
         "stacking": "stack",
-        "text": "Holy light.\nGlows.",
+        "text": "Holy light.",
         "automation": {
           "rules": [
             {
@@ -187,6 +187,7 @@
             {
               "id": "option-part-3",
               "label": "Blessing",
+              "description": "Holy light.",
               "trigger": {
                 "type": "roll",
                 "phase": "before",

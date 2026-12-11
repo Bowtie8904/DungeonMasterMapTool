@@ -1009,13 +1009,15 @@ The report lines are the generic ones ("gained 1 Fear", "cleared 1 Fear", "ended
 
 ### DM custom effects
 
-The DM effects dialog (`DmEffectsDialog`) builds an effect from typed presets; the host (`DmCustomEffects.create`) stores it on
+The DM's Effects window (`DmEffectsDialog`, [Effects](ONLINE_PLAY.md#effects)) builds an effect from typed rules (a preset of
+the campaign's `effect-presets.json` stores exactly this definition); the host (`DmCustomEffects.create`) stores it on
 each selected character as a typed instance on existing primitives (shared fixture `dm-custom-effects.json`: each dialog
 `definition` and the instance built from it):
 
-| Dialog preset | Instance |
+| Definition (Effects window rule) | Instance |
 |---|---|
-| name, kind, duration, text | `key` and `name` (the name), `kind`, `until`, `text`, `id`; `stacking: "stack"` (the DM's **Replace** option replaces by name) |
+| name, kind, duration, text | `key` and `name` (the name), `kind`, `until`, `text`, `id`; `stacking: "stack"` (applying from the Effects window replaces an instance of the same name) |
+| description (`text`) | the effect's `text` is the description alone (narrative rules add no lines; the modifier badges still show); without one, `text` is the narrative lines |
 | protection | `dmManaged: true` on the instance (host-stamped, never authored; an effect a source applies cannot carry it) |
 | stat and roll modifiers | effect rules `modifiers-<i>`: passive `modify`, `hpSlots`/`stressSlots` a source-lifetime `grant` of `hp`/`stress` (folded into the track capacity by the browser and `DmCustomEffects.reconcileCapacity`), roll modifiers automatic before-roll `rollModifier` rules (`magicdamage`/`spelldamage` select the roll by that exact tag, `source:<tag>`); a penalty die is a subtracted `rollModifier` die ([Subtracted dice](#subtracted-dice)) |
 | roll options | optional before-roll rules `option-<id>` (`rollModifier`, `dualityDice` advantage/disadvantage, `spend` costs, `defaultOn`, the effect's `selectionGroup`) that commit after the send like any option |
