@@ -380,7 +380,7 @@ final class RapierModule {
                 return 0;
             }
             case "__wbindgen_generic_0000000000000001" -> {
-                return addHeapObject(a[0]); // F64 -> externref
+                return addHeapObject(a[0]); // a double handed to JS as an object reference
             }
             case "__wbindgen_object_clone_ref" -> {
                 return addHeapObject(getObject((int) a[0]));
