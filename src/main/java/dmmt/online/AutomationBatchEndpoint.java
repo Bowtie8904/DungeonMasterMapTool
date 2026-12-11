@@ -1,6 +1,7 @@
 package dmmt.online;
 
 import dmmt.log.Log;
+import dmmt.log.Timings;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -206,7 +207,9 @@ final class AutomationBatchEndpoint extends SessionService {
      * roll card and the batch's messages wait for it.
      */
     private void automationBatch(Context ctx, Random thrown) {
+        long waited = Timings.start();
         synchronized (lock) {
+            Timings.record("batch: lock wait", waited);
             String playerId = players().requirePlayer(ctx);
             if (playerId == null) return;
             if (ctx.bodyAsBytes().length > AutomationBatch.MAX_BATCH_BYTES) {
@@ -240,7 +243,9 @@ final class AutomationBatchEndpoint extends SessionService {
                 FeatureClaims.ClaimContext claim = request.has("claim") ? claims().claimContext(request, sourceActor) : null;
                 BatchRun run = new BatchRun(playerId, request, c, actorId, sourceActor, claim);
                 if (thrown == null) {
+                    long dry = Timings.start();
                     List<Integer> sides = batchDice(run);
+                    Timings.record("batch: dry run", dry);
                     if (!sides.isEmpty()) {
                         diceThrows().throwForRequest(ctx, playerId, sides, null, faces -> automationBatch(ctx, faces));
                         return;
@@ -346,22 +351,32 @@ final class AutomationBatchEndpoint extends SessionService {
 
     /** Applies a batch whose request was accepted, saves it in one store transaction and announces it. */
     private void applyBatch(Context ctx, BatchRun run, String appliedKey) throws IOException {
+        long t = Timings.start();
         loadBatchSheets(run);
+        Timings.record("batch: load sheets", t);
+        t = Timings.start();
         runOperations(run);
+        Timings.record("batch: operations", t);
         finishBatch(ctx, run, appliedKey);
     }
 
     /** Finishes a batch whose operations ran: its rest rerolls, claim and help, then saves and announces it. */
     private void finishBatch(Context ctx, BatchRun run, String appliedKey) throws IOException {
+        long t = Timings.start();
         rerollRestDice(run);
         checkClaim(run);
         List<ObjectNode> helpMessages = giveBatchHelp(run);
         List<String> deathReports = finishBatchSheets(run);
+        Timings.record("batch: finish sheets", t);
+        t = Timings.start();
         List<ObjectNode> messages = batchMessages(run, deathReports);
         // The Help an Ally announcement follows the batch's messages (a help rule posts no report of its own).
         messages.addAll(helpMessages);
         List<ObjectNode> reposted = repostedRolls(run);
+        Timings.record("batch: messages", t);
+        t = Timings.start();
         saveBatch(run, messages, reposted);
+        Timings.record("batch: save", t);
         publishBatch(ctx, run, appliedKey, messages, reposted);
     }
 
@@ -685,16 +700,22 @@ final class AutomationBatchEndpoint extends SessionService {
             if ("roll".equals(claim.message().path("type").asText())) dice().broadcastRollUpdate(claim.message());
             else chat().broadcastChatUpdate(claim.message());
         }
+        long t = Timings.start();
         batch.stockChanged().forEach(commits()::stockChanged);
         for (var entry : run.changedSheets.entrySet()) {
             Campaign.Actor actor = run.c.actor(entry.getKey());
             if (actor != null) commits().sendFeatureState(actor, entry.getValue());
         }
+        Timings.record("batch: announce sheets", t);
         if (appliedKey != null) appliedAutomationBatches.add(appliedKey);
+        t = Timings.start();
         for (ObjectNode message : messages) chat().deliver(message, null, false);
         // A whispered roll's copy goes to the same recipients.
         for (ObjectNode roll : reposted) chat().deliver(roll, roll.path("toId").asText(""), false);
+        Timings.record("batch: deliver messages", t);
+        t = Timings.start();
         sheetApi().actionResponse(ctx, run.playerId, run.sourceActor);
+        Timings.record("batch: sheet response", t);
     }
 
     /** Answers a refused batch; a conflict includes the affected character's latest sheet and version. */

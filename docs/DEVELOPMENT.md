@@ -254,7 +254,7 @@ it makes (a sheet write) name who made it; the DM's desktop acts as "DM".
 While Online Play runs, `dmmt.log.Timings` measures the work that can make the game feel slow: the JavaFX thread's map
 publishing (`fx publish`), its sheet reads and its wait for the shared lock, the delay of work posted to the JavaFX thread
 (`fx queue delay`, sampled every 100 ms), each socket message by type, each `/api/` request by route, the round trip of
-map commands the desktop answers, store commits, chat history rewrites and file moves retried because another process
+map commands the desktop answers, the phases of an automation batch (`batch: ...`), store commits, chat history rewrites and file moves retried because another process
 held the file. A single sample of 100 ms or more is logged at once (`Slow: ...`); about once a minute an INFO block sums
 up each operation (count, average, maximum, total).
 
