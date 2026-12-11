@@ -281,9 +281,10 @@ button.share-icon:disabled { opacity: .25; }
 .dm-chat .message-header .message-delete:hover:not(:disabled), .dm-chat .message-header .message-delete:focus-visible { opacity: 1; background: var(--white-10); color: var(--message-delete-text); }
 .roll-secret-note { margin: 8px 0 0; color: var(--roll-secret-note-text); font-size: 11.5px; font-style: italic; }
 .dm-damage-applied { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 12px 10px; }
-.dm-damage-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; font-size: 10.5px; font-weight: 650; padding: 2px 3px 2px 7px; border-radius: 5px; background: var(--white-08); border: 1px solid var(--white-14); }
-.dm-damage-text { min-width: 0; overflow-wrap: anywhere; }
-.entry button.dm-damage-undo:not(.share-icon) { min-height: 0; padding: 0 6px; line-height: 16px; font-size: 10.5px; }
+.dm-damage-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; font-size: 10.5px; font-weight: 650; padding: 2px 3px 2px 7px; border-radius: 5px; background: var(--white-08); border: 1px solid var(--white-14); }
+.dm-damage-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+/* The Undo button never shrinks or breaks, however long the line beside it wraps. */
+.entry button.dm-damage-undo:not(.share-icon) { flex: none; align-self: center; width: auto; min-height: 0; padding: 0 6px; line-height: 16px; font-size: 10.5px; white-space: nowrap; overflow-wrap: normal; }
 .marker-dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--black); box-shadow: 0 0 0 1px var(--white-14); }
 .marker-dot.large { width: 16px; height: 16px; border-width: 2px; }
 .marker-dot.none { background: transparent; border-style: dashed; border-color: var(--muted); }
