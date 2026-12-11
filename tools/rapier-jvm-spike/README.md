@@ -53,8 +53,8 @@ the glue is needed: 106 distinct exports/imports.
 
 `TraySim` is a line-by-line port of `web/src/dice3d/sim-engine.ts` (with `sim-world.ts`, `sim-state.ts`,
 `sim-impacts.ts`) on the same Rapier `.wasm`, run by Chicory. `RapierWorld` stands in for Rapier's TS `World` and
-`RapierModule` for the wasm-bindgen glue (JS object heap emulation, the 29 imports). The pom copies the `.wasm` from
-`web/node_modules` into the jar (`/dice/rapier_wasm3d_bg.wasm`), so the DM app always runs the browsers' exact binary.
+`RapierModule` for the wasm-bindgen glue (JS object heap emulation, the 29 imports). The module is `src/main/resources/dice/rapier_wasm3d_bg.wasm`
+(at first the npm file; now our own build, see the last section).
 Not wired into `DmDice` yet: the DM view still plays the streamed frames.
 
 ## Parity
@@ -95,3 +95,38 @@ node tools/rapier-jvm-spike/target/reference.cjs src/test/resources/dice/tray-re
   build to the browsers and the JVM alike (needs the Rust toolchain and the same `enhanced-determinism` build), a
   custom wasm function splitter, or a native runtime (Wasmtime via JNI) instead of Chicory.
 - Cold start: 5-8 s (parse + compile); with the compile cache (`-Ddmmt.dice.cacheDir=<dir>`, 1.4 MB) 1.2 s.
+
+# Our own Rapier build for the JVM (2026-12-11)
+
+`src/main/resources/dice/rapier_wasm3d_bg.wasm` is now our own build of Rapier js-v0.21.0 (deterministic, 3D), made
+by `rapier-build/build.sh`, instead of the npm file:
+
+- `rapier-build/split-solver-stages.patch` wraps the solver's stage blocks (`staged_island_solver::worker::run_worker`,
+  42k instructions, and `StagedIslandSolver::init_and_solve`, 25k) in `split(|| ...)`, a `#[inline(never)]` generic, so
+  each block becomes its own function (made with `rapier-build/split-blocks.cjs`). Code layout only.
+- `wasm-opt` off (its -O4 inlining built the 158k-instruction function); `wasm-bindgen` pinned to npm's 0.2.129 and
+  `strip = true` kept, so the glue ABI stays the one `RapierModule` implements.
+- Result: the largest function is 20k instructions; Chicory compiles all of them.
+
+Variants tried on the way (largest functions): no wasm-opt 47k/34k; `-inline-threshold=50` 34k/26k; threshold 0
+42k/25k -- inlining was not the cause of the last two, the solver functions themselves were.
+
+**Parity:** the patched build in the JVM matches the npm build in V8 on every frame and result of the four parity
+scenarios (so do the unpatched local builds). The browsers keep the npm package for now.
+
+**Speed** (warm, per busy tick; Chicory with `ByteArrayMemory`):
+
+| scenario | V8 (npm) | JVM, npm wasm | JVM, our build |
+|---|---|---|---|
+| late throw (10 dice) | 0.08 ms | 3.5 ms | 1.1-1.3 ms |
+| crowded table (27 dice) | 0.15 ms | 6.7 ms | 2.3-2.9 ms |
+| coins and d4s | 0.03 ms | 1.2 ms | 0.4-0.6 ms |
+| busy session | 0.19 ms | 6.0 ms | 2.1-3.1 ms |
+
+Late-throw catch-up (worst call) dropped from ~0.4 s to ~0.18 s; cold start ~4 s (1.2 s with the compile cache).
+At 120 Hz a crowded roll now takes about a quarter of one core.
+
+**Reproducibility:** `build.sh` remaps source paths (`--remap-path-prefix`), so the binary carries no local paths
+or user names. Builds from different clone folders still differ in function *order* only (Cargo's crate metadata hash
+includes the checkout path, which changes symbol names and so the link order); the code is the same, and both builds
+tested pass `TraySimParityTest`. That test is the gate for any rebuild.

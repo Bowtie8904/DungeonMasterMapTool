@@ -23,9 +23,11 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * The dice tray's physics engine: the same Rapier WebAssembly module the players' browsers run
- * ({@code @dimforge/rapier3d-deterministic-compat}, copied from {@code web/node_modules} at build time), executed in
- * the JVM by Chicory. Running the identical binary is what makes the results bit-identical to the browsers'.
+ * The dice tray's physics engine: Rapier 0.21 (deterministic build) compiled to WebAssembly and executed in the JVM
+ * by Chicory. {@code /dice/rapier_wasm3d_bg.wasm} is our own build of the browsers' {@code
+ * @dimforge/rapier3d-deterministic-compat} 0.21.0 with the solver's stage blocks split into separate functions, so
+ * Chicory can compile every function (see {@code tools/rapier-jvm-spike/rapier-build/}). Splitting changes code layout
+ * only; {@code TraySimParityTest} checks that it computes exactly what the browsers' npm build computes.
  *
  * <p>This class stands in for the wasm-bindgen JS glue ({@code rapier_wasm3d.js}): it emulates the JS object heap the
  * module keeps handles into (closures, typed arrays, the {@code performance} object) and answers the module's imports.
@@ -76,7 +78,9 @@ final class RapierModule {
         heapLength = 1028;
         heapNext = heapLength;
         WasmModule module = module();
-        instance = Instance.builder(module).withImportValues(imports(module)).withMachineFactory(compiler(module)).build();
+        // ByteArrayMemory is 10-20 % faster than the default ByteBuffer memory for Rapier's many small float loads.
+        instance = Instance.builder(module).withImportValues(imports(module)).withMachineFactory(compiler(module))
+            .withMemoryFactory(com.dylibso.chicory.runtime.ByteArrayMemory::new).build();
         memory = instance.memory();
     }
 
@@ -85,6 +89,10 @@ final class RapierModule {
         WasmModule m = parsed;
         if (m == null) {
             synchronized (RapierModule.class) {
+                String override = System.getProperty("dmmt.dice.wasm"); // spike: try another Rapier build
+                if (parsed == null && override != null) {
+                    parsed = Parser.parse(java.nio.file.Path.of(override));
+                }
                 if (parsed == null) {
                     try (InputStream in = RapierModule.class.getResourceAsStream(RESOURCE)) {
                         if (in == null) throw new IllegalStateException("Missing " + RESOURCE + " (built from web/node_modules).");

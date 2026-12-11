@@ -1,0 +1,309 @@
+diff --git a/src/dynamics/solver/staged_island_solver/init.rs b/src/dynamics/solver/staged_island_solver/init.rs
+index 710c186..cb22a12 100644
+--- a/src/dynamics/solver/staged_island_solver/init.rs
++++ b/src/dynamics/solver/staged_island_solver/init.rs
+@@ -72,6 +72,7 @@ impl StagedIslandSolver {
+             .max()
+             .unwrap_or(0);
+         self.groups.clear();
++        super::split(|| {
+         if multi_group {
+             for group in &islands.solve_groups {
+                 let num_substeps = base_params.num_solver_iterations + group.extra_iters as usize;
+@@ -110,6 +111,7 @@ impl StagedIslandSolver {
+                 dt: base_params.dt / num_substeps as Real,
+             });
+         }
++        });
+         let num_solver_iterations = base_params.num_solver_iterations + max_extra;
+ 
+         // `params` keeps the FIRST group's substep dt (multibody precompute uses it; multibody
+@@ -126,6 +128,7 @@ impl StagedIslandSolver {
+         // Soft-body constraints: assembled every step from the awake soft bodies' elements (the warm
+         // start impulses persist on the elements themselves). Their particles take the solver
+         // slots after the island's rigid bodies, group-major.
++        super::split(|| {
+         {
+             let groups = &self.groups;
+             let group_of_slot = |slot: u32| -> usize {
+@@ -147,6 +150,7 @@ impl StagedIslandSolver {
+                 soft_bodies,
+             );
+         }
++        });
+         for (g, sg) in self
+             .groups
+             .iter_mut()
+@@ -162,6 +166,7 @@ impl StagedIslandSolver {
+             bodies,
+             multibodies,
+         );
++        super::split(|| {
+         if num_soft_slots > 0 {
+             let groups = &self.groups;
+             let vs = &mut self.velocity_solver;
+@@ -173,6 +178,7 @@ impl StagedIslandSolver {
+                 |gi| groups[gi].dt,
+             );
+         }
++        });
+ 
+         // FEM soft bodies: their systems are updated once the particle slots exist (the
+         // sparsity pattern and the element tables persist across steps).
+@@ -192,6 +198,7 @@ impl StagedIslandSolver {
+         // (color, contact count) — colors touch pairwise-disjoint bodies, buckets slice straight
+         // into SIMD chunks — and multibody manifolds apart; nothing to categorize/sort per step.
+         const NUM_COLORS: usize = 129; // 128 parallel colors + the overflow color.
++        super::split(|| {
+         {
+             let set = &mut self.contact_constraints;
+             // NOTE: the twist constraint/builder buffers are NOT cleared: they are
+@@ -203,7 +210,9 @@ impl StagedIslandSolver {
+             set.simd_velocity_coulomb_constraints.clear();
+             set.simd_velocity_coulomb_constraints_builder.clear();
+         }
++        });
+         // Soft-body contact and attachment constraints (group-major, after the constraint layout above).
++        super::split(|| {
+         if num_soft_slots > 0 {
+             let groups = &self.groups;
+             let group_of_slot = |slot: u32| -> usize {
+@@ -255,6 +264,7 @@ impl StagedIslandSolver {
+             #[cfg(feature = "fem")]
+             self.soft_fem.plan_responses(&mut self.soft_constraints);
+         }
++        });
+ 
+         // Avoid spawning more workers than there is work: soft constraints count like element
+         // constraints (their chunks are the contact stages' claims), and each FEM body is a
+@@ -275,6 +285,7 @@ impl StagedIslandSolver {
+         // Joints: colored like contacts and laid out color by color (scalar
+         // constraints only). Colors too small to parallelize plus the generic
+         // (multibody) joints are solved by worker 0 in exclusive stages.
++        super::split(|| {
+         self.init_joints(
+             islands.active_set_epoch,
+             joint_assembly_epoch,
+@@ -286,6 +297,7 @@ impl StagedIslandSolver {
+             joint_indices,
+             contact_color_masks,
+         );
++        });
+         // Refill the per-step group layouts from the (freshly built or reused)
+         // per-group joint layout slices.
+         debug_assert_eq!(self.groups.len(), self.staged_group_joint_layout.len());
+@@ -329,6 +341,7 @@ impl StagedIslandSolver {
+                 *next_chunk += refs.len().div_ceil(SIMD_WIDTH);
+             };
+ 
++        super::split(|| {
+         if self.groups.len() == 1 {
+             // Single group (the common case): the historical zero-copy layout,
+             // slicing the persistent buckets directly.
+@@ -513,6 +526,7 @@ impl StagedIslandSolver {
+             debug_assert_eq!(self.grouped_chunk_refs.capacity(), grouped_cap);
+             debug_assert_eq!(self.overflow_chunk_refs.capacity(), overflow_cap);
+         }
++        });
+ 
+         // Every SIMD chunk (parallel colors AND the serial overflow tail) needs lane-disjoint
+         // solver bodies: the wide gather/scatter is last-writer-wins, so an aliased slot drops an
+diff --git a/src/dynamics/solver/staged_island_solver/mod.rs b/src/dynamics/solver/staged_island_solver/mod.rs
+index 193e5d4..e77adac 100644
+--- a/src/dynamics/solver/staged_island_solver/mod.rs
++++ b/src/dynamics/solver/staged_island_solver/mod.rs
+@@ -346,3 +346,11 @@ impl StagedIslandSolver {
+         }
+     }
+ }
++
++/// Runs `f` as a function of its own (never inlined into the caller). The JVM dice tray (Chicory) can only compile
++/// wasm functions up to a size limit; splitting the solver's stage blocks keeps every function under it. Changes code
++/// layout only, never the arithmetic.
++#[inline(never)]
++pub(super) fn split<R>(f: impl FnOnce() -> R) -> R {
++    f()
++}
+diff --git a/src/dynamics/solver/staged_island_solver/worker.rs b/src/dynamics/solver/staged_island_solver/worker.rs
+index f38c2e5..ca97c26 100644
+--- a/src/dynamics/solver/staged_island_solver/worker.rs
++++ b/src/dynamics/solver/staged_island_solver/worker.rs
+@@ -43,6 +43,7 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+      * claimed body slots; each writes solver-body slot i for island body i).
+      * Multibodies were initialized in the serial pre-phase.
+      */
++    super::split(|| {
+     {
+         let all_fill_slots = 0..ctx.island_bodies.len();
+         let stage_work = all_fill_slots.end;
+@@ -102,10 +103,12 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+         sync.complete(stage, done, stage_work);
+         stage = sync.sync(stage, stage_work);
+     }
++    });
+ 
+     /*
+      * Stage: generate SIMD contact constraints (parallel over claimed chunk slots).
+      */
++    super::split(|| {
+     {
+         let bodies = unsafe { &*ctx.bodies };
+         let mut done = 0;
+@@ -188,6 +191,7 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+         sync.complete(stage, done, num_chunks);
+         stage = sync.sync(stage, num_chunks);
+     }
++    });
+ 
+     /*
+      * Group ring: each substep solve-group runs its whole substep loop in turn on its own
+@@ -274,6 +278,7 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+              * Stage: apply velocity increments (parallel over claimed body slots).
+              * Worker 0 also applies the generic (multibody) increments.
+              */
++            super::split(|| {
+             {
+                 // +1: worker 0's generic increments.
+                 let stage_work = num_group_bodies + 1;
+@@ -325,6 +330,7 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+                 }
+                 stage = sync.sync(stage, stage_work);
+             }
++            });
+ 
+             /*
+              * Stage: the FEM soft bodies' implicit elastic step (parallel over the group's FEM
+@@ -358,6 +364,7 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+              * scalar joint builders — each writes only its own constraint slot/rows).
+              * Worker 0 also updates the generic joint and generic contact constraints.
+              */
++            super::split(|| {
+             {
+                 let multibodies = unsafe { &*ctx.multibodies };
+                 // NOTE: when warm-starting is enabled (the common case), the contact
+@@ -500,11 +507,13 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+                 }
+                 stage = sync.sync(stage, stage_work);
+             }
++            });
+ 
+             /*
+              * Stages: warmstart, color by color (parallel within a color: constraints of a
+              * same color write disjoint solver bodies).
+              */
++            super::split(|| {
+             if params.warmstart_coefficient != 0.0 {
+                 let multibodies = unsafe { &*ctx.multibodies };
+                 for (_, color) in &ctx.color_ranges[group.colors.clone()] {
+@@ -607,12 +616,14 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+                 }
+                 stage = sync.sync(stage, 1);
+             }
++            });
+ 
+             /*
+              * Stages: solve with bias. The group's count includes the extra iterations its bodies
+              * request (`RigidBody::additional_pgs_iterations`, 3 by default for soft bodies), so
+              * the substep's constraints converge against each other at the same positions.
+              */
++            super::split(|| {
+             for pgs_iter in 0..group.num_pgs_iterations {
+                 // Joint warm-starting is fused into the first biased pass: each claimed joint
+                 // applies its warm impulse right before being solved. Soft-body constraints do
+@@ -635,12 +646,14 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+                     )
+                 };
+             }
++            });
+ 
+             /*
+              * Stage: integrate positions (parallel over claimed body slots).
+              * Worker 0 also integrates the multibodies (sole accessor of `bodies` and
+              * `multibodies` during this stage).
+              */
++            super::split(|| {
+             {
+                 // Per-substep speed cap. `max_ang` ties to the *full-step* inv_dt
+                 // so per-step rotation stays under `MAX_ROTATION` regardless of substep count;
+@@ -706,10 +719,12 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+                 }
+                 stage = sync.sync(stage, num_group_bodies + 1);
+             }
++            });
+ 
+             /*
+              * Stages: solve without bias.
+              */
++            super::split(|| {
+             for stab_iter in 0..params.num_internal_stabilization_iterations {
+                 stage = unsafe {
+                     solve_pass(
+@@ -726,6 +741,7 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+                     )
+                 };
+             }
++            });
+         }
+ 
+         /*
+@@ -733,6 +749,7 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+          * all substeps, gated on the point having applied an impulse: inside the substep rhs
+          * the speculative `dist * inv_dt` slack would truncate the bounce.
+          */
++        super::split(|| {
+         if has_bouncy {
+             for (_, color) in &ctx.color_ranges[group.colors.clone()] {
+                 let mut done = 0;
+@@ -811,6 +828,7 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+             }
+             stage = sync.sync(stage, 1);
+         }
++        });
+     }
+ 
+     /*
+@@ -818,6 +836,7 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+      * manifolds, padding lanes skipped). Worker 0 also writes back the joint and generic
+      * contact impulses (disjoint from the chunk manifolds).
+      */
++    super::split(|| {
+     {
+         let mut done = 0;
+         while let Some(claimed) = sync.claim(
+@@ -879,12 +898,14 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+         }
+         stage = sync.sync(stage, num_chunks + 1);
+     }
++    });
+ 
+     /*
+      * Stage: write the soft-body impulses back to the soft bodies (parallel over constraints) and
+      * the solved particles back to their bodies (parallel over awake bodies; the virtual claim
+      * range covers the constraints then the bodies); worker 0 also writes back the per-body state.
+      */
++    super::split(|| {
+     if has_soft {
+         let soft = unsafe { &*ctx.soft_constraints };
+         let num_constraints = soft.num_element_constraints();
+@@ -919,6 +940,7 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+         }
+         stage = sync.sync(stage, stage_work);
+     }
++    });
+ 
+     /*
+      * Stage: write the FEM soft bodies' per-cell state back (the warm-started polar rotation,
+@@ -947,6 +969,7 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+      * claimed island bodies; each writes its own rigid-body). The multibody
+      * writeback runs on worker 0 afterwards, exclusively.
+      */
++    super::split(|| {
+     {
+         let base_params = ctx.base_params;
+         let mut done = 0;
+@@ -1038,4 +1061,5 @@ pub(super) unsafe fn run_worker(ctx: &SharedCtx, worker_id: usize) {
+         // the caller's scope join is the final synchronization point.
+         let _ = stage;
+     }
++    });
+ }
