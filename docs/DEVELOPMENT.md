@@ -29,6 +29,13 @@ Every Maven build compiles the browser client: `generate-resources` runs `npm ru
 `-Dskip.web` to skip the browser build when `web/dist` is already current. The desktop condition icons come from
 `web/public/condition-icons`, the browser client's copy.
 
+`npm run build` first runs `web/scripts/generate-shapes.mjs`, which compiles the automation schema
+(`automation-v2.schema.json`) into ready-made Ajv checks in `web/generated/` (git-ignored). The page loads these instead of
+compiling the schema itself, which took most of a second per character sheet in the DM app's WebView.
+`web/vite.config.ts` runs the same generator, so `npm test` and the dev server work on a fresh checkout. Both skip it while
+the schema, Ajv and the script are unchanged. `shapes.test.ts` checks that the generated checks match Ajv compiling the
+schema at runtime.
+
 ```powershell
 # run from the source tree
 mvn javafx:run

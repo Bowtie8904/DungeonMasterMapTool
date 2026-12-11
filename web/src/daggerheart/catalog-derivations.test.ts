@@ -104,13 +104,12 @@ describe('catalog loading', () => {
     cards.entries[index].automation = bad as unknown as Automation;
     const files: Record<string, unknown> = Object.fromEntries(CATEGORIES.map(category => [category, served(category)]));
     files['domain-cards'] = cards;
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     serve(files);
     expect(await fetchCompendiumCategory('domain-cards')).toEqual(cards);
+    // Validated on request, not on download (a sheet validates only the sources it uses, in dispatch).
     expect(compendiumProblems('domain-cards')).toEqual([expect.objectContaining({ path: `/entries/${index}/automation`,
-      entryId: plain.id, name: plain.name })]);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining(
-      `entry "${plain.id}" (${plain.name}) /entries/${index}/automation/rules/0/steps/0/value/expr`));
+      entryId: plain.id, name: plain.name,
+      message: expect.stringContaining(`entry "${plain.id}" (${plain.name}) /entries/${index}/automation/rules/0/steps/0/value/expr`) })]);
     // The Mancer and import data load; only that card differs from the served files.
     const rules = await loadRulesData();
     expect(rules).toEqual({ ...v2Data, cards: cards.entries });

@@ -65,8 +65,11 @@ An automation object with its own `rules` property is an automation block. `load
 (the retired version-1 format, including `{}`) fails with diagnostic code `v1-source`; a block that also carries version-1
 fields fails the closed shape check.
 
-The browser loads every served compendium category through `loadCompendiumFile` (`web/src/daggerheart/catalog-loader.ts`),
-which never throws for invalid automation:
+The browser uses a downloaded compendium category as served and does not validate it on download: validating every source of
+every category cost most of a second on each character sheet in the DM app's WebView. Each source is validated where it is
+used: the sheet's dispatch validates a source before running it and reports an invalid one on that source.
+`compendiumProblems(category)` validates a whole category on request with `loadCompendiumFile`
+(`web/src/daggerheart/catalog-loader.ts`), which never throws for invalid automation:
 
 - A `version: 2` envelope is validated in full; when that fails, its own (non-source) problems are reported and every source is
   validated on its own, so one invalid source never fails another. Any other envelope has been checked by the host; its blocks
@@ -74,7 +77,7 @@ which never throws for invalid automation:
 - Each source is routed `v2` (validated, runs in the runtime), `invalid` (a block that fails validation: it stays in the file,
   and the sheet's dispatch reports it on that source and refuses to run it) or `v1` (no `rules`: kept verbatim, runs nowhere).
 - Every `invalid` or `v1` source is a `problem` attributed to the served file (category, entry ID and name, JSON Pointer); the
-  compendium logs them once per download (`compendiumProblems`). A `v1` source's problem has code `v1-source`.
+  compendium keeps them per download once requested (`compendiumProblems`). A `v1` source's problem has code `v1-source`.
 - Nothing is converted, here or anywhere else. A sheet row or stored effect whose automation has no `rules` shows
   `UNSUPPORTED_AUTOMATION` (`catalog.ts`) on the sheet; its data is kept as it is.
 

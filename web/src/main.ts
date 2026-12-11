@@ -1,17 +1,11 @@
 import './styles/index.css';
-import { App } from './app/app';
-import { showLogin } from './login';
-import { startSheet } from './sheet';
-import { startToolPopout } from './compendium-popout';
-import { startDmCompendium } from './dm-compendium';
-import { startDmChat } from './dm-chat';
-import { startDmParty } from './dm-party';
-import { startDmPresets } from './dm-presets';
-import { startDmDamage } from './dm-damage';
-import { startSession } from './core/session';
 import { installActionLog, installClientLog } from './client-log';
 import { loadAccountSettings } from './account-settings';
+import { startSession } from './core/session';
 import { applyUiScale, installUiScale } from './ui-scale';
+
+// Each page loads only its own code (a dynamic import per page), so a small DM window such as Dice presets does not
+// download and compile the whole map app first.
 
 const root = document.getElementById('app')!;
 const sheetMatch = /^\/sheet\/([^/]+)\/?$/.exec(location.pathname);
@@ -29,7 +23,7 @@ installActionLog(pageName);
 
 /** Starts the map page once the player's account settings are in local storage (a new session URL starts empty). */
 function startMain(): void {
-  void loadAccountSettings().then(() => {
+  void Promise.all([import('./app/app'), import('./login'), loadAccountSettings()]).then(([{ App }, { showLogin }]) => {
     applyUiScale();
     const app = new App(root, () => void showLogin(root, startMain));
     app.start();
@@ -37,24 +31,24 @@ function startMain(): void {
 }
 
 if (params.get('dm-compendium') === '1') {
-  startDmCompendium(root);
+  void import('./dm-compendium').then(page => page.startDmCompendium(root));
 } else if (params.get('dm-chat') === '1') {
-  startDmChat(root);
+  void import('./dm-chat').then(page => page.startDmChat(root));
 } else if (params.get('dm-party') === '1') {
-  startDmParty(root);
+  void import('./dm-party').then(page => page.startDmParty(root));
 } else if (params.get('dm-presets') === '1') {
-  startDmPresets(root);
+  void import('./dm-presets').then(page => page.startDmPresets(root));
 } else if (params.get('dm-damage') === '1') {
-  startDmDamage(root);
+  void import('./dm-damage').then(page => page.startDmDamage(root));
 } else if (popout === 'note' || popout === 'compendium') {
-  startToolPopout(root, popout, params.get('path') ?? '');
+  void import('./compendium-popout').then(page => page.startToolPopout(root, popout, params.get('path') ?? ''));
 } else if (sheetMatch) {
-  if (params.get('dm-sheet') === '1') {
+  const dmSheet = params.get('dm-sheet') === '1';
+  if (dmSheet) {
     startSession({ dmSheetToken: location.hash.slice(1) });
     history.replaceState(null, '', location.pathname + location.search);
   }
-  const accountSettings = params.get('dm-sheet') === '1' ? Promise.resolve() : loadAccountSettings();
-  void accountSettings.then(() => {
+  void Promise.all([import('./sheet'), dmSheet ? undefined : loadAccountSettings()]).then(([{ startSheet }]) => {
     applyUiScale();
     startSheet(root, decodeURIComponent(sheetMatch[1]));
   });

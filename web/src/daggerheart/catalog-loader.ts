@@ -1,7 +1,8 @@
-// Live browser catalog loader. Every compendium category the sheet, the Mancer and the compendium read goes through
-// `loadCompendiumFile`: a source with `rules` is validated and runs in the automation runtime (dispatch.ts, the surfaces and the
-// commit path). Automation without `rules` runs nowhere: it stays verbatim in the served file (no data is dropped), is
-// reported in `problems` with the `v1-source` diagnostic, and the sheet reports it on the row that copies it.
+// Browser catalog validation of a whole category (`compendiumProblems`, the entry editor's test sandbox, variant fields).
+// Downloaded categories are not validated on download (compendium.ts): each source is validated where it runs (dispatch.ts).
+// A source with `rules` that validates runs in the automation runtime (dispatch.ts, the surfaces and the commit path).
+// Automation without `rules` runs nowhere: it stays verbatim in the served file (no data is dropped), is reported in
+// `problems` with the `v1-source` diagnostic, and the sheet reports it on the row that copies it.
 // Contract: docs/AUTOMATION_V2_SCHEMA.md "Catalog loading".
 
 import { isObject } from '../core/util/json';

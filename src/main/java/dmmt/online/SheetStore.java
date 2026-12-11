@@ -72,6 +72,25 @@ final class SheetStore extends SessionService {
         }
     }
 
+    interface SheetWork {
+        void run() throws IOException;
+    }
+
+    /** Runs {@code work} as one sheet operation outside a request (its diagnostics are not recorded). */
+    void withSheetOperation(SheetWork work) throws IOException {
+        sheetOperation.set(new SheetOperation());
+        try {
+            work.run();
+        } finally {
+            sheetOperation.remove();
+        }
+    }
+
+    /** Reads the catalogs into the host's cache (its own lock, not the session's): what the first read after a start pays. */
+    void readCatalogs() throws IOException {
+        hostCatalog.snapshot(host.compendiumDirectory());
+    }
+
     HostCatalog.Snapshot catalogs() throws IOException {
         SheetOperation operation = sheetOperation.get();
         if (operation == null) return hostCatalog.snapshot(host.compendiumDirectory());

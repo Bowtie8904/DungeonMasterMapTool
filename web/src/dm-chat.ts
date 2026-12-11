@@ -57,6 +57,9 @@ export interface DmChatHostBridge {
   openApplyDamage?(request: string): void;
 }
 
+/** Dispatched on `window` once `window.dmChat` exists; the DM app waits for it when the page is not ready yet. */
+export const DM_CHAT_READY_EVENT = 'dmchatready';
+
 /** `window.dmChat`: what the host calls (docs/DM_CHAT.md, "Bridge for the DM app"). */
 export interface DmChatApi {
   setSecretRoll(secret: boolean): void;
@@ -494,6 +497,8 @@ export function startDmChat(root: HTMLElement): DmChatPage {
     () => (window as unknown as { dmChatHost?: DmChatHostBridge }).dmChatHost);
   root.replaceChildren(page.element);
   (window as unknown as { dmChat: DmChatApi }).dmChat = page.api;
+  // This code is loaded on demand, often after the window's load event: tell the DM app the bridge is there.
+  window.dispatchEvent(new Event(DM_CHAT_READY_EVENT));
   window.addEventListener('pagehide', () => page.stop(), { once: true });
   // The chat cards read the shared texts, loaded once before the chat connects.
   // A failed load is retried with the connection's backoff; the chat connects once it succeeds.

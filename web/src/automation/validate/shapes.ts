@@ -1,19 +1,27 @@
-// The structural JSON Schema checks (Ajv, compiled from the shared automation-v2.schema.json) and type-declaration checks.
+// The structural JSON Schema checks and the type-declaration checks.
+//
+// The schema checks are Ajv's checks for the shared automation-v2.schema.json, generated at build time
+// (web/scripts/generate-shapes.mjs -> web/generated/automation-shapes.js) rather than compiled in the page: compiling took
+// most of a second in the DM app's WebView on every character sheet.
 
-import Ajv2020, { type ErrorObject } from 'ajv/dist/2020.js';
-import sharedSchema from '../../../../src/main/resources/daggerheart/automation-v2.schema.json';
+import type { ErrorObject } from 'ajv';
+import * as generated from '../../../generated/automation-shapes.js';
 import { pointer } from '../../core/util/json';
 import { reject, type Diagnostic } from '../diagnostics';
 import type { Catalog, DefinitionKind, Effect, Rule, Signature, Template, TemplateLibrary, ValueType } from '../schema';
 
-export const ajv = new Ajv2020({ strict: true, strictRequired: false, allErrors: true, allowUnionTypes: true });
-export const catalogShape = ajv.compile<Catalog>(sharedSchema);
-export const signatureShape = ajv.compile<Signature>({ $ref: `${sharedSchema.$id}#/$defs/signature` });
-export const libraryShape = ajv.compile<TemplateLibrary>({ $ref: `${sharedSchema.$id}#/$defs/templateLibrary` });
-export const templateShape = ajv.compile<Template>({ $ref: `${sharedSchema.$id}#/$defs/template` });
+/** A schema check: call it, then read `errors` after a failure. */
+export type Shape<T> = ((value: unknown) => value is T) & { readonly errors?: ErrorObject[] | null };
+
+const shape = <T>(check: generated.GeneratedShape) => check as Shape<T>;
+
+export const catalogShape = shape<Catalog>(generated.catalogShape);
+export const signatureShape = shape<Signature>(generated.signatureShape);
+export const libraryShape = shape<TemplateLibrary>(generated.libraryShape);
+export const templateShape = shape<Template>(generated.templateShape);
 export const definitionShapes = {
-  effect: ajv.compile<Effect>({ $ref: `${sharedSchema.$id}#/$defs/effect` }),
-  rule: ajv.compile<Rule>({ $ref: `${sharedSchema.$id}#/$defs/rule` }),
+  effect: shape<Effect>(generated.effectShape),
+  rule: shape<Rule>(generated.ruleShape),
 };
 
 export function shapeDiagnostics(errors: readonly ErrorObject[], prefix = ''): Diagnostic[] {

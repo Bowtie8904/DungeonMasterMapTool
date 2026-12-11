@@ -1,4 +1,10 @@
 import { defineConfig } from 'vitest/config';
+// @ts-expect-error -- a plain Node script without type declarations.
+import { generateShapes } from './scripts/generate-shapes.mjs';
+
+// The automation schema checks are generated code (web/generated, not committed): tests and the dev server need them too,
+// not only `npm run build`. A no-op while they are up to date.
+generateShapes();
 
 export default defineConfig({
   base: '/',

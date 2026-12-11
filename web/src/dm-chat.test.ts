@@ -534,8 +534,16 @@ describe('DM chat page', () => {
     vi.stubGlobal('history', { replaceState });
     const created: FakeSocket[] = [];
     vi.stubGlobal('WebSocket', class extends FakeSocket { constructor(url: string) { super(url); created.push(this); } });
+    const dispatched: string[] = [];
+    (window as unknown as { dispatchEvent: (event: Event) => boolean }).dispatchEvent = event => {
+      // The DM app waits for this event when the page's code arrives after the load event.
+      expect((window as unknown as { dmChat?: unknown }).dmChat).toBeDefined();
+      dispatched.push(event.type);
+      return true;
+    };
     const root = new FakeElement('div');
     startDmChat(root as unknown as HTMLElement);
+    expect(dispatched).toEqual(['dmchatready']);
     expect(replaceState).toHaveBeenCalledWith(null, '', '/?dm-chat=1');
     // The page connects once the shared texts are loaded (installed by the test setup here).
     await settle();

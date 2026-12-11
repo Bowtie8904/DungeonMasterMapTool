@@ -4,6 +4,7 @@ import { Armor, CharacterSheet, DomainCard, InventoryItem, Spell, Weapon, type T
 import type { Automation } from '../automation/schema';
 import { dmSheetAuthorization, hostFetch } from '../api';
 import { loadCompendiumFile, type CatalogProblem } from './catalog-loader';
+import { isObject } from '../core/util/json';
 
 export interface CompendiumFeature {
   name: string;
@@ -103,25 +104,26 @@ const catalogs = new WeakMap<CompendiumFetch, Map<string, CatalogCache>>();
 const CATEGORY_URL = '/api/compendium/';
 
 /**
- * Every category file goes through the catalog loader once per download: sources with `rules` are validated and run in the
- * runtime. Automation without `rules` runs nowhere, on the host or here, and is reported with the `v1-source` diagnostic. A
- * source that is invalid or has no rules never fails the rest of the category: the sheet reports it on that source (dispatch),
- * and its attributed diagnostics (category, entry and JSON Pointer) are logged once per download and kept in
- * `compendiumProblems`.
+ * A downloaded category file is used as served; its automation is not validated on download. Validating every source of every
+ * category took most of a second in the DM app's WebView on each character sheet, which uses only a few of them. Each source
+ * is validated where it is used: the sheet's dispatch validates a source before it runs it and reports an invalid one (or one
+ * without `rules`) on that source. `compendiumProblems` validates a whole category on request (`loadCompendiumFile`).
  */
-const problems = new Map<string, CatalogProblem[]>();
+const downloaded = new Map<string, { body: unknown; problems?: CatalogProblem[] }>();
 function loadedCategory(category: string, body: unknown): CompendiumFile {
-  const loaded = loadCompendiumFile(body, category);
-  if (loaded.problems.length) {
-    problems.set(category, loaded.problems);
-    console.warn(`Compendium category "${category}": ${loaded.problems.length} automation source(s) cannot run:\n`
-      + loaded.problems.map(item => item.message).join('\n'));
-  } else problems.delete(category);
-  return loaded.file;
+  downloaded.set(category, { body });
+  return (isObject(body) ? body : { entries: [] }) as unknown as CompendiumFile;
 }
 
-/** Invalid automation of the last download of each category (see `loadedCategory`). */
-export function compendiumProblems(category: string): readonly CatalogProblem[] { return problems.get(category) ?? []; }
+/**
+ * The invalid and unsupported automation of the last download of a category, with attributed diagnostics (category, entry and
+ * JSON Pointer); validated on the first call after each download.
+ */
+export function compendiumProblems(category: string): readonly CatalogProblem[] {
+  const file = downloaded.get(category);
+  if (!file) return [];
+  return file.problems ??= loadCompendiumFile(file.body, category).problems;
+}
 
 /** Reconnects and catalog edits invalidate parsed data, including requests still in flight. */
 export function invalidateCompendium(): void { catalogGeneration++; }

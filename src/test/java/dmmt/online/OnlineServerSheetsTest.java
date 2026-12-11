@@ -129,6 +129,32 @@ class OnlineServerSheetsTest extends OnlineServerTestBase {
     }
 
     @Test
+    void sheetReadsSkipThePartyPassWhileNoSheetCatalogOrActorChanged() throws Exception {
+        // Hosting settles the party in the background as it starts; this test changes the party afterwards.
+        server.awaitStartupWork();
+        campaign.getActors().add(Campaign.Actor.builder().id("performance").name("Hero").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "performance", performanceSheet().toString());
+        String cookie = cookie();
+        assertEquals(200, sheetRead(cookie, "performance").statusCode());
+        assertEquals(1, server.sheetDiagnostics().normalizations(), "The first read settles the party.");
+        assertEquals(200, sheetRead(cookie, "performance").statusCode());
+        assertEquals(0, server.sheetDiagnostics().normalizations(), "Nothing changed: the read skips the party pass.");
+
+        ObjectNode edited = performanceSheet();
+        edited.put("notes", "Edited in the file");
+        store.saveSheet(campaign.getId(), "performance", edited.toString());
+        assertEquals("Edited in the file", MAPPER.readTree(sheetRead(cookie, "performance").body()).path("sheet").path("notes").asText());
+        assertEquals(1, server.sheetDiagnostics().normalizations(), "A changed sheet file settles the party again.");
+        sheetRead(cookie, "performance");
+        assertEquals(0, server.sheetDiagnostics().normalizations());
+
+        campaign.getActors().add(Campaign.Actor.builder().id("second").name("Second").ownerId(playerId()).build());
+        store.saveSheet(campaign.getId(), "second", performanceSheet().toString());
+        sheetRead(cookie, "performance");
+        assertEquals(1, server.sheetDiagnostics().normalizations(), "A new party member settles the party again.");
+    }
+
+    @Test
     void compactSheetSavesRequireCurrentVersionAndRetainAllNormalValidation() throws Exception {
         campaign.getActors().add(Campaign.Actor.builder().id("performance").name("Hero").ownerId(playerId()).build());
         store.saveSheet(campaign.getId(), "performance", performanceSheet().toString());

@@ -164,6 +164,14 @@ public final class OnlineSessionServer {
     private final Object lifecycle = new Object();
     // Written under this and the lifecycle lock (start, stop).
     private ScheduledExecutorService pinger;
+    /** The catalog read and party pass started with hosting (see {@link #awaitStartupWork()}). */
+    private volatile java.util.concurrent.Future<?> startupWork;
+
+    /** Waits for the work hosting started in the background, so a test sees a settled session (or one that failed to start). */
+    void awaitStartupWork() throws Exception {
+        java.util.concurrent.Future<?> work = startupWork;
+        if (work != null) work.get(30, TimeUnit.SECONDS);
+    }
 
     SheetStore.SheetDiagnostics sheetDiagnostics() {
         return session.sheets.sheetDiagnostics();
@@ -284,6 +292,17 @@ public final class OnlineSessionServer {
             Thread thread = new Thread(r, "online-ping");
             thread.setDaemon(true);
             return thread;
+        });
+        // The first catalog read of a session (every catalog file, assembled and validated) and the first party pass take
+        // seconds while cold; done now, the first sheet opened does not wait for them.
+        startupWork = pinger.submit(() -> {
+            try {
+                session.sheets.readCatalogs();
+            } catch (IOException | RuntimeException e) {
+                // The first request that needs the catalogs reads them and reports the problem.
+                LOG.debug("Could not read the catalogs when hosting started", e);
+            }
+            session.sheetApi.settlePartyAtStart();
         });
         pinger.scheduleWithFixedDelay(session.players::pingClients, 1, PlayerSessions.PING_INTERVAL_SECONDS,
                 TimeUnit.SECONDS);

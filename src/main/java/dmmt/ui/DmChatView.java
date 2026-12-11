@@ -276,11 +276,11 @@ public final class DmChatView extends StackPane {
     private void connectPage() {
         try {
             ((JSObject) web.getEngine().executeScript("window")).setMember("dmChatHost", bridge);
-            // WebKit can report SUCCEEDED while the deferred module script has not run yet (readyState "interactive"):
-            // then window.dmChat appears before the window's load event.
+            // The page's code loads on demand, so window.dmChat can appear well after SUCCEEDED and the load event: the
+            // page then dispatches "dmchatready" (DM_CHAT_READY_EVENT in dm-chat.ts).
             web.getEngine().executeScript("""
                     if (window.dmChat) window.dmChatHost.pageReady();
-                    else window.addEventListener('load', () => window.dmChatHost && window.dmChatHost.pageReady(), { once: true });
+                    else window.addEventListener('dmchatready', () => window.dmChatHost && window.dmChatHost.pageReady(), { once: true });
                     """);
         } catch (RuntimeException e) {
             // The page went away (unloaded or navigated); the next load connects again.

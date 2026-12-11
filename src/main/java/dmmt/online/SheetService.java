@@ -26,8 +26,70 @@ final class SheetService extends SessionService {
     // Thread-safe; limits concurrent Demiplane imports.
     private final Semaphore demiplaneDownloads = new Semaphore(2);
 
+    /**
+     * The {@link #partyFingerprint()} at which a sheet read's party pass last changed nothing (guarded by the lock); null
+     * before the first read and after a pass that changed sheets.
+     */
+    private String settledParty;
+
     SheetService(ServerContext session) {
         super(session);
+    }
+
+    /**
+     * Everything a sheet read's party pass ({@link SheetCommits#normalizeDeathChanges}) reads: the campaign's actors (who is
+     * disabled, who owns them), every stored sheet and the catalog revisions. The pass loaded and refreshed every party sheet
+     * on each read (about 0.3 s with a full party, holding the lock); while these are unchanged since a pass that changed
+     * nothing, it would change nothing again. Every host write of a sheet, a direct file edit and a catalog edit change it.
+     */
+    private String partyFingerprint() throws IOException {
+        Campaign c = campaign();
+        StringBuilder inputs = new StringBuilder(c.getId());
+        for (Campaign.Actor actor : c.getActors()) {
+            String owner = actor.getOwnerId();
+            String stored = store.loadSheet(c.getId(), actor.getId());
+            inputs.append('\n').append(actor.getId()).append(' ').append(actor.isDisabled()).append(' ').append(owner)
+                    .append(' ').append(owner != null && c.player(owner) != null).append(' ')
+                    .append(stored == null ? "-" : CampaignStore.sha256(stored.getBytes(StandardCharsets.UTF_8)));
+        }
+        HostCatalog.Snapshot catalogs = sheets().catalogs();
+        for (String category : catalogs.categories()) inputs.append('\n').append(category).append(' ').append(catalogs.revision(category));
+        return CampaignStore.sha256(inputs.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * The party pass of a sheet read, under the lock: settles the party ({@link SheetCommits#normalizeDeathChanges}) and saves
+     * and sends what it changed, unless nothing it reads changed since a pass that changed nothing.
+     */
+    private void settleParty() throws IOException {
+        Campaign c = campaign();
+        if (c == null) return;
+        String fingerprint = partyFingerprint();
+        if (fingerprint.equals(settledParty)) return;
+        Map<String, ObjectNode> grants = new LinkedHashMap<>();
+        commits().normalizeDeathChanges(grants);
+        if (!grants.isEmpty()) {
+            commits().persistFeatureSheets(grants, null, false);
+            for (var entry : grants.entrySet()) commits().sendFeatureState(c.actor(entry.getKey()), entry.getValue());
+        }
+        // A pass that changed sheets changed the fingerprint too: the next read checks again.
+        settledParty = grants.isEmpty() ? fingerprint : null;
+    }
+
+    /**
+     * Runs a sheet read's party pass when hosting starts (the catalogs were read just before, without the lock), so the first
+     * sheet the DM or a player opens does not wait for it: the first pass of a session refreshes every party sheet from
+     * freshly read catalogs, about a second while the lock is held.
+     */
+    void settlePartyAtStart() {
+        synchronized (lock) {
+            try {
+                sheets().withSheetOperation(this::settleParty);
+            } catch (IOException | RuntimeException e) {
+                // The first sheet read settles the party instead, and reports a problem to its reader.
+                LOG.debug("Could not settle the party when hosting started", e);
+            }
+        }
     }
 
     @Override
@@ -51,12 +113,7 @@ final class SheetService extends SessionService {
             }
             ctx.header("Cache-Control", "no-store");
             try {
-                Map<String, ObjectNode> grants = new LinkedHashMap<>();
-                commits().normalizeDeathChanges(grants);
-                if (!grants.isEmpty()) {
-                    commits().persistFeatureSheets(grants, null, false);
-                    for (var entry : grants.entrySet()) commits().sendFeatureState(c.actor(entry.getKey()), entry.getValue());
-                }
+                settleParty();
                 json(ctx, 200, sheetState(actor));
             } catch (SheetReferences.MissingReference e) {
                 json(ctx, 500, errorBody(e.getMessage()));
