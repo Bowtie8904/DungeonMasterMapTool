@@ -111,9 +111,26 @@ final class RapierModule {
     private static volatile java.nio.file.Path cacheDir = Optional.ofNullable(System.getProperty("dmmt.dice.cacheDir"))
         .map(java.nio.file.Path::of).orElse(null);
 
-    /** Caches the compiled physics classes in {@code dir} (cuts the first tray's start from seconds to well under one). */
+    /**
+     * Caches the compiled physics classes under {@code dir} (cuts the first tray's start from seconds to about one).
+     * Entries are keyed by the module's digest; the folder is per Chicory version, so an upgrade never loads classes
+     * another compiler made. Without a known Chicory version nothing is cached.
+     */
     static void cacheIn(java.nio.file.Path dir) {
-        cacheDir = dir;
+        String version = chicoryVersion();
+        cacheDir = dir == null || version == null ? null : dir.resolve("chicory-" + version);
+    }
+
+    /** The Chicory compiler's version from its jar name ({@code compiler-1.7.5.jar}), or null. */
+    private static String chicoryVersion() {
+        try {
+            var source = MachineFactoryCompiler.class.getProtectionDomain().getCodeSource();
+            String name = source == null ? "" : java.nio.file.Path.of(source.getLocation().toURI()).getFileName().toString();
+            var m = java.util.regex.Pattern.compile("compiler-([0-9][0-9A-Za-z.\\-]*)\\.jar").matcher(name);
+            return m.matches() ? m.group(1) : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static Function<Instance, com.dylibso.chicory.runtime.Machine> compiler(WasmModule module) {

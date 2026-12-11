@@ -164,15 +164,27 @@ the dice of different players knock into each other.
   throttles its timers there, so the dice step in bursts that would play many impacts at once. The sound source is behind `DiceSoundSource` (`web/src/dice3d/sound/`), so
   recorded sound files can replace the generated sounds.
 - **The DM view and the player screen** show the dice too, drawn flat from above over the whole table, with their sounds
-  at the DM's own dice volume. The DM's desktop app cannot run the physics (its embedded browser has no WebGL, WebAssembly
-  or Web Audio), so one player page streams its tray: while the DM app shows dice and the table has physical dice on, the
+  at the DM's own dice volume. The DM app simulates the dice itself (`dmmt.app.dice.LocalDiceTray`): the browsers' physics
+  ported to Java (`dmmt.app.dice.physics.TraySim`, a line-by-line port of `sim-engine.ts`) on Rapier's WebAssembly run in
+  the JVM by Chicory, fed every throw the host hands the DM app (`OnlineSessionServer.Host#diceTray`). It loads in the
+  background when hosting starts (about 4 s, about 1.5 s with the compiled code cached in the temp folder) and runs while
+  the DM view or the player screen shows dice; a tray started mid-roll re-simulates the throws of the last 40 s, so it
+  catches up with the browsers. On a background thread it steps up to host time, one tick at a time while dice are in
+  it, and the DM app plays the ticks 400 ms behind host time. The JVM runs our own build of Rapier
+  (`src/main/resources/dice/rapier_wasm3d_bg.wasm`, made by `tools/rapier-jvm-spike/rapier-build/build.sh`): the same
+  source as the browsers' npm package with the solver split into smaller functions, which the JVM can compile;
+  `TraySimParityTest` checks that it computes every frame of recorded browser scenarios bit for bit (regenerate the
+  fixture with `tools/rapier-jvm-spike/record/reference.ts` when the browser sim changes).
+  Until that physics is ready, or if it fails to load, one player page streams its tray instead: while the DM app wants
+  a stream (`DmDice.wantsStream`) and the table has physical dice on, the
   host picks one map page that reported `diceReady` and sends it `diceStream` (on), preferring a visible page (a ready page
   sends `diceReady` again with `visible` whenever it is hidden or shown, because the browser throttles a minimized or
   background page's timers); that page sends the dice's positions,
   rotations and fading every 4th tick, with the impacts since, in `diceFrames` batches of about 100 ms (a hidden page
   sends what its 250 ms timer stepped), and one empty frame once its tray is empty. The host accepts frames only from that
-  page, checks them and hands them with every throw to the DM app (`OnlineSessionServer.Host#diceTray`); when the page
-  leaves, stops being ready or is hidden while another ready page is visible, that page takes over. The DM app plays them 400 ms behind host time. The DM view
+  page, checks them and hands them to the DM app; when the page leaves, stops being ready or is hidden while another ready
+  page is visible, that page takes over. Once the DM app's own physics runs, it ignores streamed frames and the stream
+  stops. The DM view
   shows the numbers of secret and whispered dice with a dashed gold ring; the player screen shows them as `?`. Detached
   character sheets have no tray and never stream.
 - **How the dice stay the same everywhere:** the host gives each throw a start time slightly ahead (enough for the slowest
@@ -182,7 +194,10 @@ the dice of different players knock into each other.
   player's report counts; if no report arrives within 15 seconds, the host rolls the dice itself.
 - **Code:** host `DiceThrowService`, `PhysicalDice` and `dmmt.online.dice` (`ThrowBook`, `DiceTable`); browser
   `web/src/dice3d/` (`sim*.ts` physics, `view/` three.js drawing and the design editor, `tray.ts` wiring, `frame-stream.ts`
-  the stream to the DM app, `geometry.ts` dice shapes and numbering, `constants.ts` shared with `DiceTable`).
+  the stream to the DM app, `geometry.ts` dice shapes and numbering, `constants.ts` shared with `DiceTable`); DM app
+  `dmmt.app.dice` (`DmDice`, `LocalDiceTray`, `DiceFeed` playback) and `dmmt.app.dice.physics` (`TraySim` and its
+  constants mirror `sim-engine.ts`, `sim-world.ts`, `sim-state.ts`, `sim-impacts.ts` and `constants.ts`: change them
+  together; `RapierWorld` and `RapierModule` stand in for Rapier's TypeScript layer and its wasm-bindgen glue).
 
 ## Dice presets
 

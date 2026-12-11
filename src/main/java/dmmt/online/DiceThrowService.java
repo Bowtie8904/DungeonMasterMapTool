@@ -30,7 +30,8 @@ import java.util.function.LongSupplier;
  * ({@code diceResult}). {@link DiceService} decides per roll whether it is thrown ({@link PhysicalDice}) and resolves it
  * with the faces {@link ThrowBook} settles on.
  *
- * <p>The DM app cannot simulate the dice: while it wants them ({@link #setDmDiceWanted}) and the table has physical dice, one
+ * <p>The DM app simulates the dice itself from the relayed throws; only while it cannot (its physics still loading, or
+ * failed) does it want a stream ({@link #setDmDiceWanted}): then, while the table has physical dice, one
  * ready page (the streamer) sends the motion of its tray ({@code diceFrames}); the host relays those and every throw to
  * {@link OnlineSessionServer.Host#diceTray}.
  *

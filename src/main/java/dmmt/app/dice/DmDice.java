@@ -11,13 +11,15 @@ import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
- * The physical dice in the DM app: the players' 3D dice replayed as flat drawings on the DM view and the player screen,
- * with their sounds. One player's browser streams the motion of its dice tray; the Online Play host forwards it with
- * the throws to {@link #accept} (see docs/ONLINE_PLAY.md, "Physical dice").
+ * The physical dice in the DM app: the players' 3D dice drawn flat on the DM view and the player screen, with their
+ * sounds (see docs/ONLINE_PLAY.md, "Physical dice"). The Online Play host forwards every throw to {@link #accept}; while
+ * hosting ({@link #prepare}) the DM app simulates them itself ({@link LocalDiceTray}, the browsers' physics in the JVM).
+ * Until that physics has loaded, or if it fails, one player's browser streams the motion of its tray instead
+ * ({@code diceFrames}).
  *
  * <p>Settings: {@link Tuning#ONLINE_DICE_DM_VIEW}, {@link Tuning#ONLINE_DICE_PLAYER_SCREEN} and
- * {@link Tuning#ONLINE_DICE_VOLUME}. The host should stream only while {@link #wantsFrames()}; the listener set with
- * {@link #onWantsFramesChanged} hears when that changes.
+ * {@link Tuning#ONLINE_DICE_VOLUME}. The host should have a player stream only while {@link #wantsStream()}; the listener
+ * set with {@link #onWantsStreamChanged} hears when that changes.
  *
  * <p>{@link #accept} may be called on any thread. Everything else runs on the JavaFX application thread: the frame loop
  * calls {@link #frame} once per rendered frame, then the views call {@link #draw} with their dice layer.
@@ -26,37 +28,67 @@ public final class DmDice {
     private static final String DRAWN = "dmmt.dice.drawn";
 
     private final DiceFeed feed = new DiceFeed();
+    private final LocalDiceTray local;
     private final LongSupplier clockMs;
     private DiceSounds sounds;
-    private Consumer<Boolean> wantsFramesListener = wanted -> { };
+    private Consumer<Boolean> wantsStreamListener = wanted -> { };
     private Boolean lastWanted;
+    private Boolean lastStream;
+    private volatile boolean hosting;
     private List<DiceFeed.ShownDie> current = List.of();
 
     public DmDice() {
         this(System::currentTimeMillis);
+        // The compiled physics is cached in the temp folder: the next start loads it in about a second.
+        dmmt.app.dice.physics.TraySim.cacheCompiledCodeIn(
+                java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "dmmt-dice-physics"));
     }
 
     DmDice(LongSupplier clockMs) {
+        this(clockMs, null);
+    }
+
+    /** {@code local} null: the real physics; tests pass their own tray. */
+    DmDice(LongSupplier clockMs, LocalDiceTray local) {
         this.clockMs = clockMs;
+        this.local = local != null ? local : new LocalDiceTray(clockMs, feed::acceptLocalFrame);
     }
 
     /** Takes a message the host forwards: {@code diceThrow}, {@code diceFrames} or {@code diceTable}. Any thread. */
     public void accept(JsonNode message) {
+        if (message == null) return;
+        // Streamed frames are only a stand-in while the DM app's own physics is not running.
+        if ("diceFrames".equals(message.path("type").asText()) && local.ready()) return;
         feed.accept(message);
+        local.accept(message);
     }
 
-    /** True while either view shows the dice, so the host should have a player stream them. */
+    /**
+     * Hosting started: the DM app simulates the dice itself from now on (the physics loads in the background, so it is
+     * ready when the first throws come). Any thread.
+     */
+    public void prepare() {
+        hosting = true;
+        if (wantsFrames()) local.setRunning(true);
+    }
+
+    /** True while either view shows the dice. */
     public boolean wantsFrames() {
         return Tuning.ONLINE_DICE_DM_VIEW.get() || Tuning.ONLINE_DICE_PLAYER_SCREEN.get();
     }
 
+    /** True while a view shows the dice and the DM app cannot simulate them itself, so a player should stream them. */
+    public boolean wantsStream() {
+        return wantsFrames() && !local.ready();
+    }
+
     /**
-     * Calls {@code listener} on the JavaFX application thread with {@link #wantsFrames()} now and whenever it changes
-     * (the settings are checked once per frame).
+     * Calls {@code listener} on the JavaFX application thread with {@link #wantsStream()} now and whenever it changes
+     * (checked once per frame).
      */
-    public void onWantsFramesChanged(Consumer<Boolean> listener) {
-        wantsFramesListener = listener == null ? wanted -> { } : listener;
-        lastWanted = null;
+    public void onWantsStreamChanged(Consumer<Boolean> listener) {
+        wantsStreamListener = listener == null ? wanted -> { } : listener;
+        lastStream = null;
     }
 
     /** True while dice are shown or about to be (the frame loop keeps the animation rate). */
@@ -70,7 +102,13 @@ public final class DmDice {
         if (lastWanted == null || lastWanted != wanted) {
             lastWanted = wanted;
             if (!wanted) feed.clear();
-            wantsFramesListener.accept(wanted);
+            // A tray started later re-simulates the throws of the last seconds, so turning a view on mid-roll shows them.
+            local.setRunning(wanted && hosting);
+        }
+        boolean stream = wantsStream();
+        if (lastStream == null || lastStream != stream) {
+            lastStream = stream;
+            wantsStreamListener.accept(stream);
         }
         double renderTick = tickNow();
         List<DiceFeed.Impact> impacts = feed.takeImpacts(renderTick);

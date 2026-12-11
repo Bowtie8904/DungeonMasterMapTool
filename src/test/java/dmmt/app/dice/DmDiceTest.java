@@ -47,11 +47,11 @@ class DmDiceTest {
     }
 
     @Test
-    void replaysDelayedBehindHostTimeAndReportsWhetherFramesAreWanted() {
+    void replaysDelayedBehindHostTimeAndReportsWhetherAStreamIsWanted() {
         AtomicLong clock = new AtomicLong(AT_TICK_1000 - 100);
         DmDice dice = dice(clock);
         List<Boolean> wanted = new ArrayList<>();
-        dice.onWantsFramesChanged(wanted::add);
+        dice.onWantsStreamChanged(wanted::add);
         dice.frame();
         assertTrue(dice.current().isEmpty(), "the frame lies ahead of the render tick");
         assertTrue(dice.active(), "a throw just arrived");

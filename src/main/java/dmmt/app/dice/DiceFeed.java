@@ -1,6 +1,7 @@
 package dmmt.app.dice;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import dmmt.app.dice.physics.TraySim;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -12,8 +13,9 @@ import java.util.NavigableMap;
 import java.util.TreeMap;
 
 /**
- * The dice the DM app replays: the throws the host announced ({@code diceThrow}) and the motion one player's tray streams
- * ({@code diceFrames}, forwarded by the host). {@link #accept} is called on host threads; {@link #frameAt} and
+ * The dice the DM app replays: the throws the host announced ({@code diceThrow}) and their motion, one frame per tick from
+ * the DM app's own physics ({@link #acceptLocalFrame}, {@link LocalDiceTray}) or, while that is not running, the frames
+ * one player's tray streams ({@code diceFrames}, forwarded by the host). {@link #accept} is called on host threads; {@link #frameAt} and
  * {@link #takeImpacts} on the JavaFX thread; every method is synchronized.
  *
  * <p>Playback (the contract in docs/ONLINE_PLAY.md, "Physical dice"): the dice are drawn {@link #DELAY_TICKS} behind host
@@ -178,6 +180,25 @@ public final class DiceFeed {
             }
             frames.put(tick, new Frame(tick, dice, List.copyOf(impacts)));
         }
+        while (frames.size() > MAX_FRAMES) frames.pollFirstEntry();
+    }
+
+    /**
+     * Takes one tick the DM app simulated itself ({@link LocalDiceTray}): the dice at {@code tick} and the impacts heard
+     * since the tick before, kept like a streamed frame.
+     */
+    public synchronized void acceptLocalFrame(long tick, List<TraySim.FrameDie> dice, List<TraySim.Impact> impacts) {
+        Map<String, FrameDie> shown = new LinkedHashMap<>();
+        for (TraySim.FrameDie d : dice) {
+            int glow = d.glow() == null ? 0 : d.glow().crit() ? GLOW_CRIT : "purple".equals(d.glow().color()) ? GLOW_PURPLE : GLOW_GOLD;
+            if (glow != 0) glowSince.merge(d.key(), tick, Math::min);
+            shown.put(d.key(), new FrameDie(d.position().clone(), d.rotation().clone(), Math.clamp(d.opacity(), 0, 1), glow));
+        }
+        List<Impact> heard = new ArrayList<>();
+        for (TraySim.Impact i : impacts) {
+            heard.add(new Impact(tick, i.kind(), Math.clamp(i.strength(), 0, 1), i.sides(), i.finish(), Math.clamp(i.x(), -1, 1)));
+        }
+        frames.put(tick, new Frame(tick, shown, List.copyOf(heard)));
         while (frames.size() > MAX_FRAMES) frames.pollFirstEntry();
     }
 

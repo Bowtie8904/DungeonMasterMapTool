@@ -1,6 +1,7 @@
 /**
- * The motion of the tray for the DM app (`diceFrames`): the DM's desktop app cannot run the physics, so the one page the
- * host picked (`diceStream`) samples its world and sends it; the host forwards it to the DM view and the player screen.
+ * The motion of the tray for the DM app (`diceFrames`): the DM app simulates the dice itself, but until its physics has
+ * loaded (or if it fails) the one page the host picked (`diceStream`) samples its world and sends it; the host forwards it
+ * to the DM view and the player screen.
  *
  * - A frame every `STREAM_EVERY_TICKS` ticks, on ticks divisible by it: every die (key, position, rotation, opacity, and
  *   the duality glow of a stopped Hope or Fear die, `STREAM_GLOW`) and the impacts heard since the previous frame.

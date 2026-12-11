@@ -272,9 +272,8 @@ HP, Stress and Hope with the sheet's compact patches and saves sheets, prints th
 notes, tracks, drawings and token positions it changed. `pad-history <messages>`, run while the campaign is not hosted,
 adds older chat lines until its history has that many, to measure roll-card updates (which rewrite the history file) at
 the size of a long campaign. With physical
-dice on, each bot answers its own throws with random faces about 2.5 seconds later; the bots cannot stream the tray, so
-to see the dice in the DM app, log in as the remaining player from a browser: the host streams that page's tray (whose
-dice for a bot's throw can land on other faces than the bot's card shows).
+dice on, each bot answers its own throws with random faces about 2.5 seconds later; the DM app simulates and shows the
+bots' dice itself (they can land on other faces than the bot's card shows, since the bots do not simulate).
 
 ## Test data
 

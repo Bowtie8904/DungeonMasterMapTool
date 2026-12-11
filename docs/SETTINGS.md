@@ -256,8 +256,8 @@ Maximum number of dice in a single player roll.
 
 **Default:** `true`. **Applies:** Live. **Label:** Show dice on the DM view.
 
-With Physical dice on, the DM view shows every roll's dice tumbling over the map, replayed from one player's browser
-(the table fitted to the view like on the players' screens). Secret and whispered dice show their numbers with a dashed
+With Physical dice on, the DM view shows every roll's dice tumbling over the map, simulated by the DM app itself with
+the players' physics (the table fitted to the view like on the players' screens). Secret and whispered dice show their numbers with a dashed
 gold ring, so the DM knows the players see `?`.
 
 **Keywords:** online, dice, physical dice, 3D dice, roll, DM view, secret roll.
@@ -267,7 +267,7 @@ gold ring, so the DM knows the players see `?`.
 **Default:** `true`. **Applies:** Live. **Label:** Show dice on the player screen.
 
 Shows the same dice over the player screen (the DM's projection window); secret dice show `?`. With both dice settings
-off, no player's browser streams its dice to the host.
+off, the DM app does not simulate the dice (and no player's browser streams them while its physics loads).
 
 **Keywords:** online, dice, physical dice, 3D dice, roll, player screen, player window.
 

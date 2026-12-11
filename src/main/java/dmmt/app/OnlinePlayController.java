@@ -325,8 +325,8 @@ final class OnlinePlayController {
         Path campaigns = AppSettings.resolveConfiguredFolder(app.preferences.getFile(), Tuning.ONLINE_CAMPAIGNS_DIR.get(),
                 "dmmap-campaigns");
         app.onlineController = new OnlineSessionController(campaigns, new SessionHost());
-        // A player page streams the dice motion only while the DM view or the player screen shows the dice.
-        app.dice.onWantsFramesChanged(wanted -> {
+        // A player page streams the dice motion only while a view shows the dice and the DM app cannot simulate them itself.
+        app.dice.onWantsStreamChanged(wanted -> {
             var server = app.onlineController == null ? null : app.onlineController.server();
             if (server != null) server.setDmDiceWanted(wanted);
         });
@@ -502,7 +502,11 @@ final class OnlinePlayController {
     private final class SessionHost implements OnlineSessionController.App {
         @Override public DmProject project() { return app.state.getProject(); }
         @Override public void diceTray(JsonNode message) { app.dice.accept(message); }
-        @Override public boolean dmDiceWanted() { return app.dice.wantsFrames(); }
+        @Override public boolean dmDiceWanted() {
+            // Asked when hosting starts: the DM app's own dice physics loads now, a player streams until it is ready.
+            app.dice.prepare();
+            return app.dice.wantsStream();
+        }
         @Override public Path projectFile() { return app.state.getProjectFile(); }
         @Override public String mapId() {
             return app.state.getMultiLevelManifest() != null ? app.state.getMultiLevelManifest().getId() : app.state.getProject().getId();

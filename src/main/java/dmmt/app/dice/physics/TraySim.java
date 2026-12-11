@@ -137,6 +137,11 @@ public final class TraySim implements AutoCloseable {
     private long rewindFrom = NONE;
     private final Impacts impacts;
 
+    /** Caches the compiled physics under {@code dir} between app starts; call before the first tray. */
+    public static void cacheCompiledCodeIn(java.nio.file.Path dir) {
+        RapierModule.cacheIn(dir);
+    }
+
     /** A new, empty tray. Loads and compiles the physics module on first use (seconds; do it off the UI thread). */
     public TraySim() {
         rapier = new RapierModule();
@@ -160,6 +165,16 @@ public final class TraySim implements AutoCloseable {
     /** The next tick to simulate. */
     public long tick() {
         return tick;
+    }
+
+    /** True while dice are in the world (rolling, or stopped and fading). */
+    public boolean hasDice() {
+        return !active.isEmpty();
+    }
+
+    /** The start tick of the next known throw still to enter, or {@link Long#MAX_VALUE} when none is waiting. */
+    public long nextStartTick() {
+        return nextStart();
     }
 
     public void addThrow(Throw t) {
