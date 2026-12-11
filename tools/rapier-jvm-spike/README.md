@@ -130,3 +130,26 @@ At 120 Hz a crowded roll now takes about a quarter of one core.
 or user names. Builds from different clone folders still differ in function *order* only (Cargo's crate metadata hash
 includes the checkout path, which changes symbol names and so the link order); the code is the same, and both builds
 tested pass `TraySimParityTest`. That test is the gate for any rebuild.
+
+# Native engine on Windows: Wasmtime (2026-12-11)
+
+On Windows x64 the DM app runs the same Rapier module as native code with Wasmtime 51.0.0 (the official C API release,
+checksum-pinned in `pom.xml`, downloaded by the Maven profile `wasmtime-windows-x64` and bundled in the jar), called
+through Java's foreign function API (`dmmt.app.dice.physics.WasmtimeEngine`). Chicory stays as the engine everywhere
+else and whenever Wasmtime cannot load (`ChicoryEngine`; both behind `WasmEngine`). `-Ddmmt.dice.engine=chicory|wasmtime`
+forces one; `-Ddmmt.dice.wasmtime=<path>` uses another `wasmtime.dll`.
+
+**Parity:** `TraySimParityTest` runs every scenario on both engines; Wasmtime matches the browsers bit for bit too.
+
+**Speed** (warm, per busy tick):
+
+| scenario | V8 | Chicory | Wasmtime |
+|---|---|---|---|
+| late throw (10 dice) | 0.08 ms | 1.0-1.3 ms | 0.23 ms |
+| crowded table (27 dice) | 0.15 ms | 2.0-2.9 ms | 0.40 ms |
+| coins and d4s | 0.03 ms | 0.4-0.6 ms | 0.07 ms |
+| busy session | 0.19 ms | 1.9-3.1 ms | 0.37 ms |
+
+A full table now costs about 5 % of one core. Start: the DLL is extracted to `%TEMP%\dmmt-dice-physics\wasmtime-51.0.0`,
+Cranelift compiles the module in 1.2-3.4 s (not cached; Wasmtime could serialize it, but loading serialized code from a
+user-writable folder needs care). The DLL adds 21 MB to the jar.

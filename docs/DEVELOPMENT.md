@@ -26,7 +26,9 @@ You can repeat the resource check with `powershell -NoProfile -ExecutionPolicy B
 
 Every Maven build compiles the browser client: `generate-resources` runs `npm run build` in `web` (and `npm ci` first when
 `web/node_modules` is missing) and copies `web/dist` to `target/classes/web`. The built bundle is not committed. Add
-`-Dskip.web` to skip the browser build when `web/dist` is already current. The desktop condition icons come from
+`-Dskip.web` to skip the browser build when `web/dist` is already current. On Windows x64 the first build downloads the
+native dice physics (Wasmtime, about 27 MB, checksum-pinned in `pom.xml`, profile `wasmtime-windows-x64`) and caches it
+in the Maven repository; later builds work offline. The desktop condition icons come from
 `web/public/condition-icons`, the browser client's copy.
 
 `npm run build` first runs `web/scripts/generate-shapes.mjs`, which compiles the automation schema

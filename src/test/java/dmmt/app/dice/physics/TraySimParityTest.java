@@ -35,18 +35,29 @@ class TraySimParityTest {
             fixture = JSON.readTree(in);
         }
         List<DynamicTest> tests = new ArrayList<>();
-        for (JsonNode scenario : fixture.get("scenarios")) {
-            tests.add(DynamicTest.dynamicTest(scenario.get("name").asText(), () -> runScenario(scenario)));
+        // Every scenario on both engines: Chicory runs everywhere; Wasmtime where its native library is available
+        // (the Windows build), skipped elsewhere.
+        for (String engine : List.of("chicory", "wasmtime")) {
+            for (JsonNode scenario : fixture.get("scenarios")) {
+                tests.add(DynamicTest.dynamicTest(engine + ": " + scenario.get("name").asText(), () -> {
+                    if (engine.equals("wasmtime")) {
+                        org.junit.jupiter.api.Assumptions.assumeTrue(RapierModule.wasmtimeAvailable(),
+                                "Wasmtime is not available on this platform");
+                    }
+                    runScenario(scenario, engine);
+                }));
+            }
         }
         return tests.stream();
     }
 
-    private static void runScenario(JsonNode s) throws Exception {
+    private static void runScenario(JsonNode s, String engine) throws Exception {
         long from = s.get("from").asLong(), to = s.get("to").asLong(), chunk = s.get("chunk").asLong();
         List<String> results = new ArrayList<>();
         long[] loopTick = {from};
         List<String> hashes = new ArrayList<>();
-        try (TraySim sim = new TraySim()) {
+        try (TraySim sim = new TraySim(engine)) {
+            assertEquals(engine, sim.engine());
             sim.onSettled(r -> results.add(r.throwId() + "=" + Arrays.toString(r.values()) + "@" + r.settledTick() + "/" + loopTick[0]));
             for (long tick = from; tick < to; ) {
                 long target = Math.min(to, tick + chunk);

@@ -102,6 +102,12 @@ try {
             throw "Packaged JAR is missing required UI resource: $required"
         }
     }
+    # The native dice physics (Wasmtime, downloaded by the Maven profile wasmtime-windows-x64); without it the DM app
+    # falls back to the much slower pure-Java engine.
+    $dll = $archive.GetEntry('dice/native/windows-x64/wasmtime.dll')
+    if ($null -eq $dll -or $dll.Length -lt 1000000) {
+        throw 'Packaged JAR is missing the native dice physics: dice/native/windows-x64/wasmtime.dll'
+    }
     $reader = [System.IO.StreamReader]::new($archive.GetEntry('web/index.html').Open())
     try {
         $html = $reader.ReadToEnd()

@@ -1,30 +1,22 @@
 package dmmt.app.dice.physics;
 
-import com.dylibso.chicory.compiler.MachineFactoryCompiler;
-import com.dylibso.chicory.runtime.ExportFunction;
-import com.dylibso.chicory.runtime.HostFunction;
-import com.dylibso.chicory.runtime.ImportFunction;
-import com.dylibso.chicory.runtime.ImportValues;
-import com.dylibso.chicory.runtime.Instance;
-import com.dylibso.chicory.runtime.Memory;
 import com.dylibso.chicory.wasm.Parser;
 import com.dylibso.chicory.wasm.WasmModule;
-import com.dylibso.chicory.wasm.types.FunctionImport;
+import com.dylibso.chicory.wasm.types.Export;
+import com.dylibso.chicory.wasm.types.ExternalType;
 import com.dylibso.chicory.wasm.types.FunctionType;
 import com.dylibso.chicory.wasm.types.ValType;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.function.Function;
+import java.util.logging.Logger;
 
 /**
- * The dice tray's physics engine: Rapier 0.21 (deterministic build) compiled to WebAssembly and executed in the JVM
- * by Chicory. {@code /dice/rapier_wasm3d_bg.wasm} is our own build of the browsers' {@code
+ * The dice tray's physics engine: Rapier 0.21 (deterministic build) compiled to WebAssembly, run as native code by
+ * Wasmtime where it is available ({@link WasmtimeEngine}: the Windows build bundles it) and in pure Java by Chicory
+ * everywhere else ({@link ChicoryEngine}); {@code -Ddmmt.dice.engine=chicory|wasmtime} forces one. {@code /dice/rapier_wasm3d_bg.wasm} is our own build of the browsers' {@code
  * @dimforge/rapier3d-deterministic-compat} 0.21.0 with the solver's stage blocks split into separate functions, so
  * Chicory can compile every function (see {@code tools/rapier-jvm-spike/rapier-build/}). Splitting changes code layout
  * only; {@code TraySimParityTest} checks that it computes exactly what the browsers' npm build computes.
@@ -56,12 +48,12 @@ final class RapierModule {
     /** A wasm-bindgen class instance created by an import (only its pointer matters here). */
     record Wrapped(String type, int ptr) { }
 
+    private static final Logger LOG = Logger.getLogger(RapierModule.class.getName());
     private static volatile WasmModule parsed;
-    private static volatile Function<Instance, com.dylibso.chicory.runtime.Machine> compiled;
+    private static volatile byte[] bytes;
+    private static volatile String lastEngine;
 
-    private final Instance instance;
-    private final Memory memory;
-    private final Map<String, ExportFunction> exports = new HashMap<>();
+    private final WasmEngine engine;
     private final Map<String, FunctionType> exportTypes = new HashMap<>();
     /** The JS heap of the glue: 1024 stack slots for borrowed objects, then undefined, null, true, false, then objects. */
     private Object[] heap = new Object[2048];
@@ -70,6 +62,11 @@ final class RapierModule {
     private int stackPointer = 1024;
 
     RapierModule() {
+        this(System.getProperty("dmmt.dice.engine", "auto"));
+    }
+
+    /** {@code choice}: {@code auto} (Wasmtime where available, else Chicory), {@code chicory} or {@code wasmtime}. */
+    RapierModule(String choice) {
         for (int i = 0; i < 1024; i++) heap[i] = UNDEFINED;
         heap[1024] = UNDEFINED;
         heap[1025] = NULL;
@@ -78,25 +75,43 @@ final class RapierModule {
         heapLength = 1028;
         heapNext = heapLength;
         WasmModule module = module();
-        // ByteArrayMemory is 10-20 % faster than the default ByteBuffer memory for Rapier's many small float loads.
-        instance = Instance.builder(module).withImportValues(imports(module)).withMachineFactory(compiler(module))
-            .withMemoryFactory(com.dylibso.chicory.runtime.ByteArrayMemory::new).build();
-        memory = instance.memory();
+        WasmEngine.Imports imports = this::onImportRaw;
+        boolean wasmtime = !choice.equals("chicory") && (choice.equals("wasmtime") || WasmtimeEngine.available(module, bytes));
+        engine = wasmtime ? new WasmtimeEngine(module, bytes, imports) : new ChicoryEngine(module, imports);
+        if (!engine.name().equals(lastEngine)) {
+            lastEngine = engine.name();
+            LOG.info(() -> "Dice physics engine: " + engine.name());
+        }
     }
 
-    /** Parses the module once per JVM (the parse and the bytecode compile are the slow part of starting). */
+    /** True when the native engine can run here (loads it on first call). */
+    static boolean wasmtimeAvailable() {
+        WasmModule m = module();
+        return WasmtimeEngine.available(m, bytes);
+    }
+
+    /** The engine running this module ({@code chicory} or {@code wasmtime}). */
+    String engineName() {
+        return engine.name();
+    }
+
+    /** Frees the module instance (native memory with Wasmtime). */
+    void close() {
+        engine.close();
+    }
+
+    /** Parses the module once per JVM; {@code -Ddmmt.dice.wasm} loads another Rapier build (for experiments). */
     static WasmModule module() {
         WasmModule m = parsed;
         if (m == null) {
             synchronized (RapierModule.class) {
-                String override = System.getProperty("dmmt.dice.wasm"); // spike: try another Rapier build
-                if (parsed == null && override != null) {
-                    parsed = Parser.parse(java.nio.file.Path.of(override));
-                }
                 if (parsed == null) {
-                    try (InputStream in = RapierModule.class.getResourceAsStream(RESOURCE)) {
-                        if (in == null) throw new IllegalStateException("Missing " + RESOURCE + " (built from web/node_modules).");
-                        parsed = Parser.parse(in);
+                    String override = System.getProperty("dmmt.dice.wasm");
+                    try (InputStream in = override != null ? java.nio.file.Files.newInputStream(java.nio.file.Path.of(override))
+                            : RapierModule.class.getResourceAsStream(RESOURCE)) {
+                        if (in == null) throw new IllegalStateException("Missing " + RESOURCE);
+                        bytes = in.readAllBytes();
+                        parsed = Parser.parse(bytes);
                     } catch (IOException e) {
                         throw new IllegalStateException("Cannot read " + RESOURCE, e);
                     }
@@ -107,86 +122,29 @@ final class RapierModule {
         return m;
     }
 
-    /** Where compiled module classes are cached between app starts (null: compile every start). */
-    private static volatile java.nio.file.Path cacheDir = Optional.ofNullable(System.getProperty("dmmt.dice.cacheDir"))
-        .map(java.nio.file.Path::of).orElse(null);
-
-    /**
-     * Caches the compiled physics classes under {@code dir} (cuts the first tray's start from seconds to about one).
-     * Entries are keyed by the module's digest; the folder is per Chicory version, so an upgrade never loads classes
-     * another compiler made. Without a known Chicory version nothing is cached.
-     */
-    static void cacheIn(java.nio.file.Path dir) {
-        String version = chicoryVersion();
-        cacheDir = dir == null || version == null ? null : dir.resolve("chicory-" + version);
-    }
-
-    /** The Chicory compiler's version from its jar name ({@code compiler-1.7.5.jar}), or null. */
-    private static String chicoryVersion() {
-        try {
-            var source = MachineFactoryCompiler.class.getProtectionDomain().getCodeSource();
-            String name = source == null ? "" : java.nio.file.Path.of(source.getLocation().toURI()).getFileName().toString();
-            var m = java.util.regex.Pattern.compile("compiler-([0-9][0-9A-Za-z.\\-]*)\\.jar").matcher(name);
-            return m.matches() ? m.group(1) : null;
-        } catch (Exception e) {
-            return null;
+    /** The type of the exported function {@code name}. */
+    static FunctionType exportType(WasmModule module, String name) {
+        var exports = module.exportSection();
+        for (int i = 0; i < exports.exportCount(); i++) {
+            Export e = exports.getExport(i);
+            if (!e.name().equals(name) || e.exportType() != ExternalType.FUNCTION) continue;
+            int imported = module.importSection().count(ExternalType.FUNCTION);
+            int index = e.index();
+            if (index < imported) throw new IllegalStateException(name + " re-exports an import");
+            return module.functionSection().getFunctionType(index - imported, module.typeSection());
         }
-    }
-
-    private static Function<Instance, com.dylibso.chicory.runtime.Machine> compiler(WasmModule module) {
-        Function<Instance, com.dylibso.chicory.runtime.Machine> c = compiled;
-        if (c == null) {
-            synchronized (RapierModule.class) {
-                if (compiled == null) {
-                    var builder = MachineFactoryCompiler.builder(module)
-                        .withInterpreterFallback(com.dylibso.chicory.compiler.InterpreterFallback.SILENT);
-                    if (cacheDir != null) builder.withCache(new DirCache(cacheDir));
-                    compiled = builder.compile();
-                }
-                c = compiled;
-            }
-        }
-        return c;
-    }
-
-    /** Chicory's compile cache as files in one directory (keys hashed to file names). */
-    private record DirCache(java.nio.file.Path dir) implements com.dylibso.chicory.compiler.Cache {
-        @Override
-        public byte[] get(String key) throws IOException {
-            java.nio.file.Path file = file(key);
-            return java.nio.file.Files.exists(file) ? java.nio.file.Files.readAllBytes(file) : null;
-        }
-
-        @Override
-        public void putIfAbsent(String key, byte[] data) throws IOException {
-            java.nio.file.Path file = file(key);
-            if (java.nio.file.Files.exists(file)) return;
-            java.nio.file.Files.createDirectories(dir);
-            java.nio.file.Path tmp = java.nio.file.Files.createTempFile(dir, "part", ".tmp");
-            java.nio.file.Files.write(tmp, data);
-            java.nio.file.Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        }
-
-        private java.nio.file.Path file(String key) {
-            try {
-                byte[] h = java.security.MessageDigest.getInstance("SHA-256").digest(key.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                return dir.resolve(java.util.HexFormat.of().formatHex(h) + ".bin");
-            } catch (java.security.NoSuchAlgorithmException e) {
-                throw new IllegalStateException(e);
-            }
-        }
+        throw new IllegalStateException("Rapier has no export " + name);
     }
 
     // ---- calls into the module ----
 
     /** Calls an export, converting each argument to the export's parameter type as the JS-to-wasm boundary does. */
     long[] call(String name, Object... args) {
-        ExportFunction fn = exports.computeIfAbsent(name, instance::export);
-        FunctionType type = exportTypes.computeIfAbsent(name, instance::exportType);
-        List<ValType> params = type.params();
+        FunctionType type = exportTypes.computeIfAbsent(name, n -> exportType(module(), n));
+        var params = type.params();
         long[] raw = new long[params.size()];
         for (int i = 0; i < raw.length; i++) raw[i] = toWasm(params.get(i), i < args.length ? args[i] : null);
-        return fn.apply(raw);
+        return engine.call(name, raw);
     }
 
     int callI32(String name, Object... args) {
@@ -271,26 +229,17 @@ final class RapierModule {
         return NULL;
     }
 
-    Memory memory() {
-        return memory;
+    WasmEngine.WasmMemory memory() {
+        return engine.memory();
     }
 
     // ---- imports ----
 
-    private ImportValues imports(WasmModule module) {
-        List<ImportFunction> fns = new ArrayList<>();
-        var section = module.importSection();
-        for (int i = 0; i < section.importCount(); i++) {
-            if (!(section.getImport(i) instanceof FunctionImport fi)) continue;
-            FunctionType type = module.typeSection().getType(fi.typeIndex());
-            String name = fi.name();
-            fns.add(new HostFunction(fi.module(), name, type, (inst, args) -> {
-                Object ret = onImport(name, numbers(type, args));
-                if (type.returns().isEmpty()) return null;
-                return new long[] {toWasm(type.returns().get(0), ret)};
-            }));
-        }
-        return ImportValues.builder().withFunctions(fns).build();
+    /** An import call from the engine: raw wasm values in, raw results out. */
+    private long[] onImportRaw(String name, FunctionType type, long[] args) {
+        Object ret = onImport(name, numbers(type, args));
+        if (type.returns().isEmpty()) return null;
+        return new long[] {toWasm(type.returns().get(0), ret)};
     }
 
     /** Import arguments as the JS numbers the glue receives (i32 signed, f32 widened, f64 as is). */
@@ -324,11 +273,11 @@ final class RapierModule {
                 Object obj = getObject((int) a[1]);
                 int ptr = (int) a[0];
                 boolean some = obj instanceof Double;
-                memory.writeF64(ptr + 8, some ? (Double) obj : 0);
-                memory.writeI32(ptr, some ? 1 : 0);
+                memory().writeF64(ptr + 8, some ? (Double) obj : 0);
+                memory().writeI32(ptr, some ? 1 : 0);
                 return null;
             }
-            case "__wbg___wbindgen_throw" -> throw new IllegalStateException("Rapier: " + memory.readString((int) a[0], (int) a[1]));
+            case "__wbg___wbindgen_throw" -> throw new IllegalStateException("Rapier: " + memory().readString((int) a[0], (int) a[1]));
             case "__wbg_call" -> {
                 return callJs(a);
             }
@@ -339,7 +288,7 @@ final class RapierModule {
                 throw new IllegalStateException("length of " + o);
             }
             case "__wbg_new_from_slice" -> {
-                return addHeapObject(memory.readBytes((int) a[0], (int) a[1]));
+                return addHeapObject(memory().readBytes((int) a[0], (int) a[1]));
             }
             case "__wbg_new_with_length" -> {
                 return addHeapObject(new float[(int) a[0]]);
@@ -351,7 +300,7 @@ final class RapierModule {
                 return addHeapObject(PERFORMANCE);
             }
             case "__wbg_prototypesetcall" -> {
-                memory.write((int) a[0], (byte[]) getObject((int) a[2]), 0, (int) a[1]);
+                memory().write((int) a[0], (byte[]) getObject((int) a[2]), 0, (int) a[1]);
                 return null;
             }
             case "__wbg_rawcontactforceevent_new" -> {
@@ -366,7 +315,7 @@ final class RapierModule {
             case "__wbg_set" -> {
                 float[] target = (float[]) getObject((int) a[0]);
                 int ptr = (int) a[1];
-                for (int i = 0; i < (int) a[2]; i++) target[i] = memory.readFloat(ptr + 4 * i);
+                for (int i = 0; i < (int) a[2]; i++) target[i] = memory().readFloat(ptr + 4 * i);
                 return null;
             }
             case "__wbg_set_index" -> {

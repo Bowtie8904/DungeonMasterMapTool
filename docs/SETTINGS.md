@@ -278,8 +278,9 @@ physically while a player's browser simulates the dice.
 
 Where the dice on the DM view and the player screen come from.
 
-- **On:** the DM app runs the players' dice physics itself. It uses CPU while dice roll (about a quarter of one core for
-  a full table of dice) and loads in a few seconds when hosting starts. DM rolls are thrown even with no player
+- **On:** the DM app runs the players' dice physics itself. It uses CPU while dice roll: on Windows, where it runs as
+  native code, about 5 % of one core for a full table of dice; elsewhere (pure Java) about a quarter of one core. It
+  loads in a few seconds when hosting starts. DM rolls are thrown even with no player
   connected, and no player's browser has to send its dice to the DM.
 - **Off:** a player's browser streams its dice to the DM app (no physics runs on the DM's computer). DM rolls are thrown
   only while a player's browser simulates the dice; with no player connected they are rolled at once.

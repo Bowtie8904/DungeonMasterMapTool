@@ -24,6 +24,9 @@
         <jlayer.version>1.0.1.4</jlayer.version>
         <javalin.version>6.7.0</javalin.version>
         <chicory.version>1.7.5</chicory.version>
+        <!-- Native dice physics on Windows x64 (profile wasmtime-windows-x64); keep WasmtimeEngine.VERSION in step. -->
+        <wasmtime.version>51.0.0</wasmtime.version>
+        <wasmtime.sha256>223aa083396c4501783e0013237620bc62afb37e0c695f7deea727123d649e2c</wasmtime.sha256>
         <!-- -Dskip.web skips building the browser client (faster Java-only builds; web/dist must then exist already). -->
         <skip.web>false</skip.web>
         <!-- Number of test JVMs (see maven-surefire-plugin below). -->
@@ -309,6 +312,73 @@
                                     <arguments>
                                         <argument>ci</argument>
                                     </arguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <!-- Windows x64: bundle Wasmtime (the official C API release, checksum-pinned) so the DM app runs the dice physics as
+             native code (dmmt.app.dice.physics.WasmtimeEngine). The zip is downloaded once and cached in the Maven
+             repository. Elsewhere the physics runs in pure Java (ChicoryEngine). -->
+        <profile>
+            <id>wasmtime-windows-x64</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                    <arch>amd64</arch>
+                </os>
+            </activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.googlecode.maven-download-plugin</groupId>
+                        <artifactId>download-maven-plugin</artifactId>
+                        <version>1.13.0</version>
+                        <executions>
+                            <execution>
+                                <id>wasmtime</id>
+                                <phase>generate-resources</phase>
+                                <goals>
+                                    <goal>wget</goal>
+                                </goals>
+                                <configuration>
+                                    <url>https://github.com/bytecodealliance/wasmtime/releases/download/v${wasmtime.version}/wasmtime-v${wasmtime.version}-x86_64-windows-c-api.zip</url>
+                                    <sha256>${wasmtime.sha256}</sha256>
+                                    <unpack>true</unpack>
+                                    <outputDirectory>${project.build.directory}/wasmtime</outputDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>wasmtime-dll</id>
+                                <phase>process-resources</phase>
+                                <goals>
+                                    <goal>copy-resources</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${project.build.outputDirectory}/dice/native/windows-x64</outputDirectory>
+                                    <resources>
+                                        <resource>
+                                            <directory>${project.build.directory}/wasmtime/wasmtime-v${wasmtime.version}-x86_64-windows-c-api/lib</directory>
+                                            <includes>
+                                                <include>wasmtime.dll</include>
+                                            </includes>
+                                        </resource>
+                                        <!-- Apache-2.0 WITH LLVM-exception: the license ships with the library. -->
+                                        <resource>
+                                            <directory>${project.build.directory}/wasmtime/wasmtime-v${wasmtime.version}-x86_64-windows-c-api</directory>
+                                            <includes>
+                                                <include>LICENSE</include>
+                                            </includes>
+                                        </resource>
+                                    </resources>
                                 </configuration>
                             </execution>
                         </executions>

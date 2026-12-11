@@ -139,12 +139,21 @@ public final class TraySim implements AutoCloseable {
 
     /** Caches the compiled physics under {@code dir} between app starts; call before the first tray. */
     public static void cacheCompiledCodeIn(java.nio.file.Path dir) {
-        RapierModule.cacheIn(dir);
+        ChicoryEngine.cacheIn(dir);
     }
 
     /** A new, empty tray. Loads and compiles the physics module on first use (seconds; do it off the UI thread). */
     public TraySim() {
-        rapier = new RapierModule();
+        this(new RapierModule());
+    }
+
+    /** A tray on the engine {@code engine} ({@code auto}, {@code chicory} or {@code wasmtime}); for tests. */
+    TraySim(String engine) {
+        this(new RapierModule(engine));
+    }
+
+    private TraySim(RapierModule module) {
+        rapier = module;
         world = createWorld();
         impacts = new Impacts();
     }
@@ -247,6 +256,12 @@ public final class TraySim implements AutoCloseable {
         snapshots = new ArrayList<>();
         rewindFrom = NONE;
         onSettled = r -> { };
+        rapier.close();
+    }
+
+    /** The engine running the physics: {@code wasmtime} (native) or {@code chicory} (pure Java). */
+    public String engine() {
+        return rapier.engineName();
     }
 
     // ---- sim-world.ts ----

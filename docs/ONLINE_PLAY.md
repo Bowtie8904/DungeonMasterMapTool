@@ -165,16 +165,22 @@ the dice of different players knock into each other.
   recorded sound files can replace the generated sounds.
 - **The DM view and the player screen** show the dice too, drawn flat from above over the whole table, with their sounds
   at the DM's own dice volume. The DM app simulates the dice itself (`dmmt.app.dice.LocalDiceTray`): the browsers' physics
-  ported to Java (`dmmt.app.dice.physics.TraySim`, a line-by-line port of `sim-engine.ts`) on Rapier's WebAssembly run in
-  the JVM by Chicory, fed every throw the host hands the DM app (`OnlineSessionServer.Host#diceTray`). It loads in the
-  background when hosting starts (about 4 s, about 1.5 s with the compiled code cached in the temp folder) and runs while
+  ported to Java (`dmmt.app.dice.physics.TraySim`, a line-by-line port of `sim-engine.ts`) on Rapier's WebAssembly, fed
+  every throw the host hands the DM app (`OnlineSessionServer.Host#diceTray`). The WebAssembly runs as native code with Wasmtime on Windows x64
+  (`WasmtimeEngine`: the official Wasmtime C API release, pinned by version and checksum in `pom.xml` and bundled in the
+  jar by the Maven profile `wasmtime-windows-x64`, called through Java's foreign function API; about 0.1-0.4 ms per tick
+  while dice roll, within about 2x of the browsers), and in pure Java with Chicory everywhere else or if Wasmtime cannot
+  load (`ChicoryEngine`; about 5x slower). `-Ddmmt.dice.engine=chicory|wasmtime` forces one. It loads in the
+  background when hosting starts (Wasmtime compiles the module in about 3.5 s; Chicory takes about 4 s, about 1.5 s with
+  its compiled code cached in the temp folder) and runs while
   the DM view or the player screen shows dice and **Simulate dice in the DM app** is on (`online.dice.simulateInDmApp`,
   default on; off, the DM app uses no CPU for the dice and always takes a player's stream, see below); a tray started mid-roll re-simulates the throws of the last 40 s, so it
   catches up with the browsers. On a background thread it steps up to host time, one tick at a time while dice are in
   it, and the DM app plays the ticks 400 ms behind host time. The JVM runs our own build of Rapier
   (`src/main/resources/dice/rapier_wasm3d_bg.wasm`, made by `tools/rapier-jvm-spike/rapier-build/build.sh`): the same
   source as the browsers' npm package with the solver split into smaller functions, which the JVM can compile;
-  `TraySimParityTest` checks that it computes every frame of recorded browser scenarios bit for bit (regenerate the
+  `TraySimParityTest` checks that both engines compute every frame of recorded browser scenarios bit for bit (Wasmtime
+  where it is available) (regenerate the
   fixture with `tools/rapier-jvm-spike/record/reference.ts` when the browser sim changes).
   With that setting off, until that physics is ready, or if it fails to load, one player page streams its tray instead: while the DM app wants
   a stream (`DmDice.wantsStream`) and the table has physical dice on, the
