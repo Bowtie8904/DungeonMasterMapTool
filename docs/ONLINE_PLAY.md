@@ -94,8 +94,8 @@ The DM asks for a reaction roll from the DM chat with `/reaction <trait> <diffic
 
 - Chat shows a **Reaction Roll** prompt with a roll button for each of the player's characters. The same buttons are on the Reaction Roll panel at the top of the map, above any Group Action and Tag Team Roll. Every player sees the panel.
 - The panel lists each character that made the reaction roll from the prompt or the panel, with its trait and total, and Success or Failure once judged: against the hidden Difficulty (a critical always succeeds), or by the DM. Each character's first roll counts; a character that rolled loses its button while the reaction roll is open.
-- The DM's panel on the map also shows the hidden Difficulty. Its ✓ and ✗ buttons set a result, **Use Difficulty** goes back to the host's judgement, and **End reaction roll** closes it. After the end, the chat prompt's buttons still open a reaction roll, but it is no longer recorded.
-- Reaction rolls end at the end of the scene and on New Session.
+- The DM's panel on the map also shows the hidden Difficulty. Its ✓ and ✗ buttons set a result, **Use Difficulty** goes back to the host's judgement, and **End reaction roll** closes it.
+- Reaction rolls end at the end of the scene and on New Session. When a reaction roll ends, also when a new prompt replaces it, its chat prompt is deleted from every chat. The rolls made for it stay in chat.
 
 ## Group Action Rolls
 
@@ -106,7 +106,7 @@ The DM starts a group action from the DM chat with `/group <trait> <difficulty>`
 - **Lead** makes the character the leader. A character that supported cannot lead, and a leader cannot support. The leader's player then gets **Roll lead**, for example **Roll lead (Agility, +1)**, and **Step down**. Roll lead opens the action roll of the requested trait. The bonus is +1 for each support roll that succeeded and -1 for each one that failed, and the roll breakdown lists each judged supporter with their +1 or -1.
 - The lead roll is a normal action roll with a **Group action** badge (support rolls get a **Group support** badge). It gives Hope or Fear and counts for countdowns as usual, and allies can Help an Ally on it. It ends the group action. A support roll made after the lead roll does not count.
 - The panel shows the leader and each support roll (its trait and total) with its Success or Failure (or **Waiting for the GM**), and the current bonus. The DM's panel on the map also shows the hidden Difficulty. Its ✓ and ✗ buttons set a result, **Use Difficulty** goes back to the host's judgement, and **End group action** ends it without a lead roll.
-- Group actions end at the end of the scene and on New Session.
+- Group actions end at the end of the scene and on New Session. When a group action ends, by its lead roll or otherwise, its chat prompt is deleted from every chat. The rolls made for it stay in chat.
 
 ## Physical dice
 

@@ -137,6 +137,7 @@ class OnlineServerGroupActionTest extends OnlineServerTestBase {
             assertNotNull(group(), "Only the leader's roll leads");
             roll(ws, inbox, "lead", "trait:Agility,action,groupLead:" + id);
             assertNull(group());
+            assertEquals(List.of(), prompts(), "The lead roll deletes the prompt");
             assertTrue(MAPPER.readTree(java.nio.file.Files.readString(temp.resolve("campaigns").resolve(campaign.getId()).resolve("campaign.json")))
                     .path("groupActions").isEmpty(), "The end is saved with the campaign");
         } finally {
@@ -166,12 +167,21 @@ class OnlineServerGroupActionTest extends OnlineServerTestBase {
         assertNull(server.dmGroupActionMark(id, "ally", true));
         assertEquals(1, GroupActionRules.modifier(group()));
 
+        assertEquals(List.of(id), prompts());
         assertNull(server.dmGroupActionEnd(id));
         assertNull(group());
+        assertEquals(List.of(), prompts(), "The DM's end deletes the prompt");
         assertEquals(TextCatalog.sharedText("groupAction.error.gone"), server.dmGroupActionEnd(id));
 
         start("Strength", 12);
         assertEquals(null, server.newSession());
         assertNull(group(), "A new session ends the group action");
+        assertEquals(List.of(), prompts(), "A new session deletes the prompt");
+    }
+
+    /** The group action ids of the prompts in the chat history. */
+    private List<String> prompts() throws Exception {
+        return store.historyTail(campaign.getId(), 100).stream().filter(entry -> entry.has("groupActionPrompt"))
+                .map(entry -> entry.path("groupActionPrompt").path("id").asText()).toList();
     }
 }

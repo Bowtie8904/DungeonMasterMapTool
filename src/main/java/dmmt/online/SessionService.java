@@ -69,6 +69,28 @@ abstract class SessionService {
         return session.chat;
     }
 
+    /**
+     * Deletes the prompt chat message an ended map panel (reaction roll, group action) names as {@code prompt: {id, ts}} from every
+     * chat; a failure is logged (the panel still ends). Panels saved before they named their prompt keep it.
+     */
+    final void deletePrompt(JsonNode panel) {
+        JsonNode prompt = panel.path("prompt");
+        if (!prompt.has("id") || !prompt.has("ts")) return;
+        String error = chat().dmDeleteMessage(prompt.path("id").asLong(), prompt.path("ts").asLong());
+        if (error != null) LOG.warn("Could not delete the prompt of {}: {}", panel.path("id").asText(), error);
+    }
+
+    /** Records {@code message} as the prompt of {@code panel} (see {@link #deletePrompt}). */
+    static void linkPrompt(ObjectNode panel, ObjectNode message) {
+        panel.putObject("prompt").put("id", message.path("id").asLong()).put("ts", message.path("ts").asLong());
+    }
+
+    /** The panels of {@code before} that {@code after} no longer has (by id). */
+    static java.util.List<ObjectNode> ended(java.util.List<ObjectNode> before, java.util.List<ObjectNode> after) {
+        return before.stream()
+                .filter(old -> after.stream().noneMatch(p -> p.path("id").asText().equals(old.path("id").asText()))).toList();
+    }
+
     final DiceService dice() {
         return session.dice;
     }

@@ -20,7 +20,8 @@ import java.util.regex.Pattern;
  * new prompt replaces it), saved with its chat message in one store transaction, published without its Difficulty as the map state
  * key {@code reactionRolls} and reported in full to the DM's window ({@code Host.reactionRollsChanged}).
  *
- * <p>A reaction roll: {@code {id, createdTs, trait, judged, difficulty?, rolls: [{actorId, name, roll, success?, marked?}]}}. The
+ * <p>A reaction roll: {@code {id, createdTs, trait, judged, difficulty?, prompt?: {id, ts}, rolls: [{actorId, name, roll, success?, marked?}]}}
+ * ({@code prompt}: its chat message, deleted from every chat when the reaction roll ends). The
  * rolls need no host round trip before the dice: a reaction Duality roll tagged {@code reactionPrompt:<id>} of a character that
  * has not rolled for it yet is recorded and judged against the hidden Difficulty (a critical always succeeds). Locking: every
  * operation holds the shared lock.
@@ -78,6 +79,8 @@ final class ReactionRollService extends SessionService {
             ObjectNode reaction = newReaction(canonical, difficulty);
             ObjectNode message = chat().chatMessage("dm", "DM", null, TextCatalog.sharedText("chat.reactionPrompt", Map.of("trait", canonical)));
             message.putObject("reactionPrompt").put("id", reaction.path("id").asText()).put("trait", canonical);
+            // The prompt message goes with its reaction roll: once it ends (End, a new prompt, the scene's end) it is deleted.
+            linkPrompt(reaction, message);
             return save(List.of(message), List.of(reaction), "Could not start the reaction roll");
         }
     }
@@ -178,11 +181,13 @@ final class ReactionRollService extends SessionService {
             LOG.warn(failure, e);
             return TextCatalog.sharedText("reactionRoll.error.save");
         }
+        List<ObjectNode> ended = ended(c.getReactionRolls(), reactions);
         c.setReactionRolls(new ArrayList<>(reactions));
         ArrayNode published = GroupActionRules.publicCopies(reactions);
         maps().patchAllMaps(snapshot -> snapshot.set("reactionRolls", published.deepCopy()));
         host.reactionRollsChanged(MAPPER.valueToTree(reactions));
         for (ObjectNode message : messages) chat().deliver(message, null, false);
+        for (ObjectNode reaction : ended) deletePrompt(reaction);
         return null;
     }
 }

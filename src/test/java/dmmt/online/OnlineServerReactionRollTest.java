@@ -130,12 +130,21 @@ class OnlineServerReactionRollTest extends OnlineServerTestBase {
         String next = reaction().path("id").asText();
         assertNotEquals(id, next, "A new prompt replaces the open reaction roll");
         assertEquals("Strength", reaction().path("trait").asText());
+        assertEquals(List.of(next), prompts(), "The replaced reaction roll's prompt is deleted");
         assertEquals(TextCatalog.sharedText("reactionRoll.error.gone"), server.dmReactionEnd(id));
         assertNull(server.dmReactionEnd(next));
         assertNull(reaction());
+        assertEquals(List.of(), prompts(), "The ended reaction roll's prompt is deleted");
 
         start("Strength", 12);
         assertNull(server.newSession());
         assertNull(reaction(), "A new session ends the reaction roll");
+        assertEquals(List.of(), prompts(), "A new session deletes the prompt");
+    }
+
+    /** The reaction roll ids of the prompts in the chat history. */
+    private List<String> prompts() throws Exception {
+        return store.historyTail(campaign.getId(), 100).stream().filter(entry -> entry.has("reactionPrompt"))
+                .map(entry -> entry.path("reactionPrompt").path("id").asText()).toList();
     }
 }

@@ -565,11 +565,13 @@ class DmChatServerTest {
             // With a hidden Difficulty, and /reaction end.
             assertTrue(command(dmWs, dm, cmd("dmReaction").put("trait", "strength").put("difficulty", 12)).path("ok").asBoolean());
             JsonNode judged = alice.next("chat");
+            assertEquals(prompt.path("id").asLong(), alice.next("chatDeleted").path("id").asLong(), "The replaced prompt is deleted");
             assertFalse(judged.path("reactionPrompt").has("difficulty"), judged.toString());
             assertTrue(judged.path("reactionPrompt").path("id").isTextual());
             assertEquals(TextCatalog.sharedText("dmChat.command.reactionUsage"),
                     command(dmWs, dm, cmd("dmReaction").put("trait", "strength").put("difficulty", "high")).path("error").asText());
             assertTrue(command(dmWs, dm, cmd("dmReaction").put("action", "end")).path("ok").asBoolean());
+            assertEquals(judged.path("id").asLong(), alice.next("chatDeleted").path("id").asLong(), "The ended prompt is deleted");
             assertEquals(TextCatalog.sharedText("dmChat.command.reactionNone"), command(dmWs, dm, cmd("dmReaction").put("action", "end")).path("error").asText());
 
             // Group Action Roll prompt: the Difficulty stays on the host; /group end ends it.
@@ -582,6 +584,7 @@ class DmChatServerTest {
             assertEquals(TextCatalog.sharedText("dmChat.command.groupUsage"),
                     command(dmWs, dm, cmd("dmGroup")).path("error").asText());
             assertTrue(command(dmWs, dm, cmd("dmGroup").put("action", "end")).path("ok").asBoolean());
+            assertEquals(group.path("id").asLong(), alice.next("chatDeleted").path("id").asLong(), "The ended group prompt is deleted");
             assertEquals(TextCatalog.sharedText("dmChat.command.groupNone"), command(dmWs, dm, cmd("dmGroup").put("action", "end")).path("error").asText());
             assertEquals(TextCatalog.sharedText("dmChat.command.groupUsage"),
                     command(dmWs, dm, cmd("dmGroup").put("difficulty", "high")).path("error").asText());
@@ -600,7 +603,7 @@ class DmChatServerTest {
             assertTrue(command(dmWs, dm, cmd("dmDelete").put("id", said.path("id").asLong()).put("ts", said.path("ts").asLong())).path("ok").asBoolean());
             JsonNode deleted = alice.next("chatDeleted");
             assertEquals(said.path("id").asLong(), deleted.path("id").asLong());
-            assertEquals(deleted, dm.find("chatDeleted", m -> true));
+            assertEquals(deleted, dm.find("chatDeleted", m -> m.path("id").asLong() == said.path("id").asLong()));
             assertTrue(command(dmWs, dm, cmd("dmDelete").put("id", said.path("id").asLong()).put("ts", said.path("ts").asLong()))
                     .path("error").asText().contains("no longer exists"));
             assertEquals("Invalid chat message reference.", command(dmWs, dm, cmd("dmDelete").put("id", "x")).path("error").asText());

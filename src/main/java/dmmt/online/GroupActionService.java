@@ -94,6 +94,8 @@ final class GroupActionService extends SessionService {
             ObjectNode group = GroupActionRules.newGroup(canonical, difficulty);
             ObjectNode message = chat().chatMessage("dm", "DM", null, TextCatalog.sharedText("chat.groupActionPrompt", Map.of("trait", canonical)));
             message.putObject("groupActionPrompt").put("id", group.path("id").asText()).put("trait", canonical);
+            // The prompt message goes with its group action: once it ends (lead roll, End, the scene's end) it is deleted.
+            linkPrompt(group, message);
             return save(List.of(message), withGroup(group), "Could not start the group action");
         }
     }
@@ -249,11 +251,13 @@ final class GroupActionService extends SessionService {
             LOG.warn(failure, e);
             return TextCatalog.sharedText("groupAction.error.save");
         }
+        List<ObjectNode> ended = ended(c.getGroupActions(), groups);
         c.setGroupActions(new ArrayList<>(groups));
         ArrayNode published = GroupActionRules.publicCopies(groups);
         maps().patchAllMaps(snapshot -> snapshot.set("groupActions", published.deepCopy()));
         host.groupActionsChanged(MAPPER.valueToTree(groups));
         for (ObjectNode message : messages) chat().deliver(message, null, false);
+        for (ObjectNode group : ended) deletePrompt(group);
         return null;
     }
 }
