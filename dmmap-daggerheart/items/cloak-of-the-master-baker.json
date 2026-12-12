@@ -1,0 +1,55 @@
+{
+ "id": "cloak-of-the-master-baker",
+ "image": "/item-icons/lucasms/cloak.svg",
+ "name": "Cloak of the Master Baker",
+ "rarity": "Uncommon",
+ "text": "A warm, brown cloak that always smells faintly of fresh cookies.\n\nOnce per long rest, the wearer can spend 1 Hope to create a Perfect Cookie. Eating this cookie clears 1d6 Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-bake",
+    "label": "Bake a Perfect Cookie",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "gainItem",
+      "item": "Perfect Cookie"
+     }
+    ],
+    "texts": {
+     "button": "Bake a cookie",
+     "chatButton": "Bake a Perfect Cookie",
+     "roll": "Bake a Perfect Cookie",
+     "reportTitle": "{source} - Bake a Perfect Cookie"
+    }
+   }
+  ]
+ }
+}

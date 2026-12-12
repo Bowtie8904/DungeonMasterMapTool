@@ -1,0 +1,99 @@
+{
+ "id": "candy-cane-shiv",
+ "image": "/item-icons/lorc/broad-dagger.svg",
+ "name": "Candy Cane Shiv",
+ "tier": 2,
+ "weapon": {
+  "slot": "secondary",
+  "trait": "Finesse",
+  "range": "Melee",
+  "damage": {
+   "dice": "1d8",
+   "bonus": 2,
+   "type": "physical"
+  },
+  "burden": "One-Handed",
+  "throwable": true
+ },
+ "feature": {
+  "name": "Brittle Blade",
+  "text": "When you make an attack roll with this weapon and roll with Fear, the blade shatters inside the enemy’s wound. The attack deals an additional 1d6 damage, but the weapon is destroyed immediately after."
+ },
+ "automation": {
+  "rules": [
+   {
+    "id": "trigger-brittle",
+    "label": "Brittle Blade: the blade shatters",
+    "trigger": {
+     "type": "roll",
+     "phase": "after",
+     "on": "attack",
+     "activation": "automatic",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "condition": {
+     "expr": "(event.roll.kind != \"damage\") && (!event.roll.critical && event.roll.outcome == \"fear\") && (!event.roll.successKnown || event.roll.success)"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Brittle Blade: shattered",
+       "name": "Brittle Blade: shattered",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Your next Candy Cane Shiv damage roll deals an additional 1d6 damage, then the shiv is destroyed. Remove this effect if the attack missed."
+      }
+     }
+    ],
+    "texts": {
+     "chatButton": "Brittle Blade: the blade shatters",
+     "reportTitle": "Candy Cane Shiv - Brittle Blade"
+    }
+   },
+   {
+    "id": "option-brittle",
+    "label": "Brittle Blade",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "damage",
+     "activation": "required",
+     "audience": "self",
+     "scope": "sourceWeapon"
+    },
+    "condition": {
+     "expr": "hasEffect(\"Brittle Blade: shattered\")"
+    },
+    "steps": [
+     {
+      "type": "rollModifier",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      }
+     },
+     {
+      "type": "removeEffect",
+      "key": "Brittle Blade: shattered"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "name": "Brittle Blade",
+     "option": "+1d6 damage; the shiv is destroyed",
+     "applied": "{source} - Brittle Blade: the shiv shatters"
+    },
+    "presentation": {
+     "mergeRollModifier": true,
+     "optionId": "brittle"
+    }
+   }
+  ]
+ }
+}

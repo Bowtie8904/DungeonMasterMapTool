@@ -39,7 +39,7 @@ export const STEP_VALIDATORS: StepValidators = {
   require: checkRequire, let: checkLet, branch: checkBranch, forEach: checkForEach, call: checkCall, handler: checkHandler,
   // Resources, counters, state and inventory
   setState: checkSetState, spend: checkSpendOrChange, change: checkSpendOrChange, changeFear: checkChangeFear, use: checkUse,
-  consumeItem: checkConsumeItem, refreshUses: NO_CHECKS, restoreUse: NO_CHECKS,
+  consumeItem: checkConsumeItem, gainItem: NO_CHECKS, refreshUses: NO_CHECKS, restoreUse: NO_CHECKS,
   // Dice
   roll: checkRoll, damageDice: checkDamageDice, chatRoll: checkChatRoll, damageRoll: checkDamageRoll, table: checkTable,
   editDice: checkEditDice, repostRoll: checkRepostRoll, rerollRestDie: NO_CHECKS,

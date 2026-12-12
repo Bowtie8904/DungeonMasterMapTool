@@ -63,10 +63,10 @@ final class AutomationBatch {
                   List<String> reports, ObjectNode postedRoll, List<Message> messages, List<List<String>> postedReports,
                   List<InviterGain> inviterGains, List<ObjectNode> reposted, List<NewCountdown> countdowns, List<HostRoll> hostRolls,
                   List<Borrowing> borrowings, List<Help> helps, List<AncestryChange> ancestries, List<RestReroll> restRerolls,
-                  List<LineCorrection> lineCorrections) {
+                  List<LineCorrection> lineCorrections, List<GainedItem> gainedItems) {
         Result(int fear, boolean fearChanged, Set<String> changedActors, Set<String> stockChanged, List<String> reports) {
             this(fear, fearChanged, changedActors, stockChanged, reports, null, null, List.of(List.of()), List.of(), List.of(),
-                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
+                    List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of());
         }
     }
 
@@ -84,6 +84,12 @@ final class AutomationBatch {
      * which holds the served ancestry catalog, replaces the heritage rows in the batch's transaction ({@code AncestryReplacement}).
      */
     record AncestryChange(String source, String ancestry, String feature) { }
+
+    /**
+     * One unit of the consumable or item catalog entry named {@code item} for the acting character's inventory
+     * ({@code gainItem}); the caller, which holds the served catalogs, adds it within the carry cap in the batch's transaction.
+     */
+    record GainedItem(String source, String item) { }
 
     /**
      * The help a batch gives (the {@code helpAlly} operation of a help rule): the rule's source, the ally, the rule's own
@@ -343,6 +349,10 @@ final class AutomationBatch {
         for (Object[] used : c.emptied) {
             if (((ObjectNode) used[0]).path("inventory") instanceof ArrayNode rows)
                 for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i) == used[1] && rows.get(i).path("qty").asInt() == 0) rows.remove(i);
+            // A consumed weapon (one unit, no saved quantity) leaves its weapon list.
+            for (String field : List.of("activeWeapons", "carriedWeapons"))
+                if (((ObjectNode) used[0]).path(field) instanceof ArrayNode rows)
+                    for (int i = rows.size() - 1; i >= 0; i--) if (rows.get(i) == used[1]) rows.remove(i);
         }
         for (String id : c.changed) {
             ObjectNode sheet = sheets.get(id);
@@ -353,7 +363,7 @@ final class AutomationBatch {
         return new Result(c.fear, c.fear != fear, c.changed, c.stockChanged, c.reports, posted == null ? null : posted.roll(), messages,
                 postedReports.stream().map(List::copyOf).toList(), c.inviterGains, List.copyOf(c.reposted), List.copyOf(c.countdowns),
                 List.copyOf(c.hostRolls), List.copyOf(c.borrowings), List.copyOf(c.helps), List.copyOf(c.ancestries),
-                List.copyOf(c.restRerolls), List.copyOf(c.lineCorrections));
+                List.copyOf(c.restRerolls), List.copyOf(c.lineCorrections), List.copyOf(c.gainedItems));
     }
 
     /** Appends a batch's checked {@code usedOptions} to its roll in chat ({@link UsedRollOptions}). */

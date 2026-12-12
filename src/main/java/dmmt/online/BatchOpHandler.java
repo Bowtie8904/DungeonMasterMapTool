@@ -32,6 +32,7 @@ interface BatchOpHandler {
             entry("grant", BatchSheetOps::grant),
             entry("moveCard", BatchSheetOps::moveCard),
             entry("replaceAncestry", BatchSheetOps::replaceAncestry),
+            entry("gainItem", BatchSheetOps::gainItem),
             entry("refreshUses", BatchSheetOps::refreshUses),
             entry("restoreUse", BatchSheetOps::restoreUse),
             entry("rerollRestDie", BatchCallerOps::rerollRestDie),

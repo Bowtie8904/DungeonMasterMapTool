@@ -224,6 +224,9 @@ final class RestService extends SessionService {
         AutomationBatch.Result result = AutomationBatch.apply(batch, actorId, sheets, campaign().getFear(), null,
                 CharacterSheetRules.disabledActors(campaign()), (card, spell) -> false,
                 key -> batches().batchSourceRules(next, key, sources.path(key).path("name").asText("")));
+        // A rest move adds items through its restConfig (craft, forage, brew), not gainItem.
+        if (!result.gainedItems().isEmpty())
+            throw new AutomationBatch.Rejection(400, "A rest move cannot add an item with gainItem.", actorId);
         for (var entry : sheets.entrySet())
             if (!entry.getKey().equals(actorId) && result.changedActors().contains(entry.getKey())) changed.put(entry.getKey(), entry.getValue());
         // The batch already ran a v2 armor's armor.cleared rules for each cleared ally (their lines are its reports).

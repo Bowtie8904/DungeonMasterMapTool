@@ -1,0 +1,54 @@
+{
+ "id": "test-baking-cloak",
+ "name": "Test Baking Cloak",
+ "rarity": "Uncommon",
+ "text": "Test: once per long rest, spend 1 Hope to gain a Test Healing Draught.",
+ "automation": {
+  "rules": [
+   {
+    "id": "limits",
+    "trigger": {
+     "type": "passive"
+    },
+    "steps": [
+     {
+      "type": "counter",
+      "id": "source",
+      "max": 1,
+      "per": "longRest"
+     }
+    ]
+   },
+   {
+    "id": "action-bake",
+    "label": "Bake",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "use",
+      "counter": "source"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 1
+     },
+     {
+      "type": "gainItem",
+      "item": "Test Healing Draught"
+     }
+    ],
+    "texts": {
+     "button": "Bake",
+     "chatButton": "Bake",
+     "roll": "Bake",
+     "reportTitle": "{source} - Bake"
+    }
+   }
+  ]
+ }
+}

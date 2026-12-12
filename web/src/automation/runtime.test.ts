@@ -426,6 +426,19 @@ describe('v2 runtime: source state', () => {
     expect(failed(await runRule(context(), feature, 'act'))).toMatchObject({ code: 'context' });
   });
 
+  it('emits a gained item for the host in an action rule only', async () => {
+    const item = source({ rules: [action([{ type: 'gainItem', item: 'Test Draught' }])] }, { category: 'items' });
+    const result = completed(await runRule(context(), item, 'act'));
+    expect(result.operations).toEqual([{ type: 'gainItem', source: 'item-1', item: 'Test Draught' }]);
+    const afterRoll = source({ rules: [{ id: 'act', trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional' },
+      label: 'Act', steps: [{ type: 'gainItem', item: 'Test Draught' }] }] }, { category: 'items', raw: true });
+    const event = { roll: { kind: 'action', tags: [], weapon: false, magic: false, weaponName: '', weaponRange: '', ownWeapon: false,
+      damageSource: '', spellCard: '', spellDomain: '', total: 10, hasDuality: true, hope: 6, fear: 4, critical: false, outcome: 'hope',
+      successKnown: false, success: false, difficulty: 0, dice: [] } };
+    expect(failed(await runRule(context(), afterRoll, 'act', event as never)))
+      .toMatchObject({ code: 'context', message: 'gainItem requires an action rule' });
+  });
+
   it('creates, updates and removes source entities and replaces mode effects', async () => {
     const src = source({ rules: [action([
       { type: 'createEntity', kind: 'minion', name: 'Imp', stats: { hp: 3 }, as: 'first' },

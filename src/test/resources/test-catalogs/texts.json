@@ -871,6 +871,7 @@
   "report.chatRoll": "report.chatRoll {label} {result}",
   "report.clear": "report.clear {amount} {resource}",
   "report.countdown": "report.countdown {name} {amount}",
+  "report.gainItem": "report.gainItem {item}",
   "report.damageRoll": "report.damageRoll {result}",
   "report.damageRollTyped": "report.damageRollTyped {damageType} {result}",
   "report.editDice": "report.editDice {result}",

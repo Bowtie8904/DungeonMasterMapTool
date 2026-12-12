@@ -1,0 +1,118 @@
+{
+ "id": "fizz-bang-grenade",
+ "image": "/item-icons/delapouite/powder-bag.svg",
+ "name": "Fizz-Bang Grenade",
+ "rarity": "Uncommon",
+ "text": "A small pouch filled with unstable, crackling powder. Do not shake. Do not eat. Throw.\n\nMake a Finesse Attack Roll to throw the pouch into a group of enemies within Close range. On a success, a cloud of sour lemon mist explodes: all enemies within Very Close range of the impact mark 1d6 Stress and are temporarily Blind (disadvantage on attacks).",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-throw",
+    "label": "Throw (Finesse)",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "requestRoll",
+      "action": "throw",
+      "trait": "Finesse",
+      "attack": true,
+      "as": "actionRoll",
+      "record": {
+       "lemonMist": 1
+      }
+     },
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "Fizz-Bang Grenade: lemon mist",
+       "name": "Fizz-Bang Grenade: lemon mist",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "The lemon mist is ready to explode: roll the Stress from the throw's result in chat. Remove this effect if the throw missed.",
+       "automation": {
+        "rules": [
+         {
+          "id": "trigger-stress",
+          "label": "Lemon mist: roll 1d6 Stress",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "attack",
+           "activation": "optional",
+           "audience": "self",
+           "scope": "any"
+          },
+          "condition": {
+           "expr": "(rollRecord(event.roll, \"lemonMist\") >= 1) && (!event.roll.successKnown || event.roll.critical || event.roll.success)"
+          },
+          "steps": [
+           {
+            "type": "requestChatRoll",
+            "label": "Lemon mist: Stress",
+            "count": 1,
+            "sides": 6,
+            "consequence": "All enemies within Very Close range of the impact mark {result} Stress and are temporarily Blind (disadvantage on attacks)."
+           },
+           {
+            "type": "removeEffect",
+            "self": true
+           }
+          ],
+          "texts": {
+           "chatButton": "Lemon mist: roll 1d6 Stress",
+           "reportTitle": "Fizz-Bang Grenade - Lemon mist",
+           "roll": "Lemon mist: Stress"
+          }
+         },
+         {
+          "id": "trigger-missed",
+          "label": "Lemon mist: missed",
+          "trigger": {
+           "type": "roll",
+           "phase": "after",
+           "on": "attack",
+           "activation": "automatic",
+           "audience": "self",
+           "scope": "any"
+          },
+          "condition": {
+           "expr": "(rollRecord(event.roll, \"lemonMist\") >= 1) && (event.roll.successKnown && !event.roll.critical && !event.roll.success)"
+          },
+          "steps": [
+           {
+            "type": "removeEffect",
+            "self": true
+           }
+          ],
+          "presentation": {
+           "noReport": true
+          },
+          "texts": {
+           "chatButton": "Lemon mist: missed"
+          }
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Throw (Finesse)",
+     "chatButton": "Throw (Finesse)",
+     "roll": "Throw (Finesse)",
+     "reportTitle": "{source} - Throw (Finesse)"
+    },
+    "presentation": {
+     "noReport": true
+    }
+   }
+  ]
+ }
+}

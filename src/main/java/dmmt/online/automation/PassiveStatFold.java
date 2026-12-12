@@ -969,7 +969,7 @@ public final class PassiveStatFold {
             JsonNode catalogId = row == null ? null : row.path("catalog").get("id");
             String id = catalogId != null && catalogId.isTextual() && !catalogId.textValue().isEmpty() ? catalogId.textValue() : instance.name();
             Source source = new Source(instance.key(), instance.kind(), id, instance.name(), category,
-                    checked.automation(), category.equals("items") || category.equals("consumables"), effectParams(instance.effect()),
+                    checked.automation(), category.equals("items") || category.equals("consumables") || category.equals("weapons"), effectParams(instance.effect()),
                     instance.prefix(), active.getOrDefault(instance.automation(), -1), applier(instance.kind(), instance.effect()));
             out.ordered.add(source);
             out.byAutomation.putIfAbsent(instance.automation(), source);
@@ -1455,7 +1455,7 @@ public final class PassiveStatFold {
 
         private String contextProblem(JsonNode step) {
             String type = step.get("type").textValue();
-            if (type.equals("consumeItem") && !source.inventory()) return "consumeItem requires an inventory source, not a feature or effect";
+            if (type.equals("consumeItem") && !source.inventory()) return "consumeItem requires an inventory or weapon source, not a feature or effect";
             if (!PASSIVE_STEPS.contains(type)) return type + " cannot run in a passive rule";
             if (type.equals("grant") && !"source".equals(step.path("lifetime").asText(null)))
                 return "Source-lifetime grants require a passive rule; permanent grants require an event or action";

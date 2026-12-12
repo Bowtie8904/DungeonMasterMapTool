@@ -75,6 +75,8 @@ final class Contexts {
     static final String BORROW_CONTEXT = "borrowCard must be directly in an action rule";
     /** The core-owned ancestry replacement runs from an action rule (a sheet action or a downtime move). */
     static final String REPLACE_ANCESTRY_CONTEXT = "replaceAncestry requires an action rule";
+    /** The host adds a gained item to the inventory from its catalog when an action rule's run commits. */
+    static final String GAIN_ITEM_CONTEXT = "gainItem requires an action rule";
     /** A use refresh runs from an action rule or a rest choice (run by the rest dialog). */
     static final String REFRESH_USES_CONTEXT = "refreshUses requires an action rule or a rest choice";
     /** A use restore runs from an action rule or an after-roll rule. */
@@ -191,7 +193,7 @@ final class Contexts {
     static void allowed(JsonNode step, JsonNode trigger, String path, Boolean inventory) {
         String type = type(step);
         if ("consumeItem".equals(type) && Boolean.FALSE.equals(inventory))
-            throw reject(path, "context", "consumeItem requires an inventory source, not a feature or effect");
+            throw reject(path, "context", "consumeItem requires an inventory or weapon source, not a feature or effect");
         if (trigger == null) return;
         String triggerType = type(trigger);
         String phase = text(trigger, "phase");
@@ -214,6 +216,7 @@ final class Contexts {
         if ("summonEntities".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", SUMMON_CONTEXT);
         if ("borrowCard".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", BORROW_CONTEXT);
         if ("replaceAncestry".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", REPLACE_ANCESTRY_CONTEXT);
+        if ("gainItem".equals(type) && !"action".equals(triggerType)) throw reject(path, "context", GAIN_ITEM_CONTEXT);
         if ("refreshUses".equals(type) && !"action".equals(triggerType) && !restRule(trigger)) throw reject(path, "context", REFRESH_USES_CONTEXT);
         if ("restoreUse".equals(type) && !"action".equals(triggerType) && !("roll".equals(triggerType) && "after".equals(phase)))
             throw reject(path, "context", RESTORE_USE_CONTEXT);

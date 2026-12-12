@@ -389,14 +389,22 @@ final class BatchResourceOps {
         ObjectNode row = findRow(sheet, key);
         if (row == null || !key.equals(row.path("instanceId").asText()))
             reject(400, "The item source is no longer on the character sheet.", c.actorId);
-        int actual = boundedInt(row.path("qty"), "saved item quantity", 0, 1000000, c.actorId);
+        // A weapon row is one unit without a saved quantity; consuming it removes the weapon.
+        boolean weapon = isWeaponRow(sheet, row);
+        int actual = weapon ? 1 : boundedInt(row.path("qty"), "saved item quantity", 0, 1000000, c.actorId);
         if (actual != before) reject(409, "The item quantity changed. Reopen the action and try again.", c.actorId);
         if (after != before - amount) reject(400, "Item consumption result is invalid.", c.actorId);
-        row.put("qty", after);
+        if (!weapon) row.put("qty", after);
         if (after == 0) c.emptied.add(new Object[] {sheet, row});
         sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong(0) + 1);
         c.changed.add(ownerActor(c.sheets, sheet));
         c.stockChanged.add(ownerActor(c.sheets, sheet));
+    }
+
+    private static boolean isWeaponRow(ObjectNode sheet, JsonNode row) {
+        for (String field : List.of("activeWeapons", "carriedWeapons"))
+            for (JsonNode weapon : sheet.path(field)) if (weapon == row) return true;
+        return false;
     }
 
     static void setState(JsonNode op, String type, BatchOpContext c) {

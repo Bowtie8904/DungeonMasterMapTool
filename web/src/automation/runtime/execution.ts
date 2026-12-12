@@ -7,7 +7,7 @@ import { MAX_STATE_ITEMS, MAX_STATE_SOURCES, MAX_STATE_STRING, type EntityState,
 import { enginePlural } from '../text-source';
 import { ABSENT, ActorRef, adapt, effectTags, EntityRef, isRecord, evaluateValue, EvaluationError, record, ResourceHandle, RollRef, Optional, type ActorSnapshot, type EvalEnv, type RuntimeValue } from '../evaluate';
 import type { Automation, NumberValue, Step, Template, Track, Trigger, Value, ValueType } from '../schema';
-import { isClaimSourceTarget, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, TRANSFORM_CONTEXT } from '../validate';
+import { isClaimSourceTarget, restRule, MAX_EXPANDED_STEPS, BORROW_CONTEXT, MAX_WORKFLOW_DEPTH, SUMMON_CONTEXT, TRANSFORM_CONTEXT, GAIN_ITEM_CONTEXT } from '../validate';
 import { BEFORE_ROLL_DICE, CLAIM_STEPS, PASSIVE_CONTROL_STEPS, PASSIVE_ONLY_STEPS } from '../step-sets';
 import { type RuntimeSource, type WorkflowState, CANCELLED, type Answer, type NestedRuns, type Interactions, type RuntimeContext, characterAncestry, type Operation, type RunSegment, RuntimeFailure, Cancelled, declarationsOf, type Frame, mapRecord, lazyRecord, freezeState, storable } from './context';
 import { isSourcePoolKey, type PoolDefinition, resolvePool, poolDefinitionByKey, poolUnavailable, groupMembers } from './pools';
@@ -19,7 +19,7 @@ export const PASSIVE_STEPS: ReadonlySet<string> = new Set([...PASSIVE_ONLY_STEPS
 
 /** Runtime mirror of the validator's step-context rules, for defense against unvalidated input. */
 export function contextProblem(step: Step, trigger: Trigger | undefined, inventory: boolean): string | undefined {
-  if (step.type === 'consumeItem' && !inventory) return 'consumeItem requires an inventory source, not a feature or effect';
+  if (step.type === 'consumeItem' && !inventory) return 'consumeItem requires an inventory or weapon source, not a feature or effect';
   if (!trigger) return undefined;
   // The claimant runs a claim rule of another character's source; it changes only the claimant's tracks and effects.
   if (trigger.type === 'claim') {
@@ -50,6 +50,7 @@ export function contextProblem(step: Step, trigger: Trigger | undefined, invento
   if (step.type === 'summonEntities' && trigger.type !== 'action') return SUMMON_CONTEXT;
   if (step.type === 'borrowCard' && trigger.type !== 'action') return BORROW_CONTEXT;
   if (step.type === 'helpAlly' && trigger.type !== 'action') return 'helpAlly requires an action rule';
+  if (step.type === 'gainItem' && trigger.type !== 'action') return GAIN_ITEM_CONTEXT;
   if (step.type === 'transform' && trigger.type !== 'action') return TRANSFORM_CONTEXT;
   if (step.type === 'outgoingDamage' && roll !== 'before') return 'outgoingDamage requires a before-roll trigger';
   if (step.type === 'experienceCost' && roll !== 'before') return 'Experience cost replacement requires a before-roll trigger';

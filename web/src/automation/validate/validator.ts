@@ -8,7 +8,7 @@ import { ExpressionError, expressionType, isAssignable, parseExpression, typeNam
 import { AFTER_ROLL_DICE, BEFORE_ROLL_DICE, CLAIM_STEPS } from '../step-sets';
 import { walkStepPaths, walkSteps } from '../step-tree';
 import { REST_EVENTS, type Automation, type Catalog, type CatalogIds, type CatalogSource, type Category, type DefinitionKind, type Dice, type Effect, type ResourceRef, type Rule, type Signature, type Step, type Template, type Trigger, type ValidationOptions, type Value, type ValueType } from '../schema';
-import { optionTableAtTopLevel, PASSIVE_ONLY, DAMAGE_AFTER_CONTEXT, ARMOR_CLEARED_CONTEXT, ARMOR_CLEARED_STEPS, HELP_ALLY_CONTEXT, TRANSFORM_CONTEXT, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL, BORROW_CONTEXT, REPLACE_ANCESTRY_CONTEXT, REFRESH_USES_CONTEXT, RESTORE_USE_CONTEXT, EXPIRY_CONTEXT, isLiteralTrackChange, isExpiryConsequence, PASSIVE_STEPS, isClaimSourceExpression, isClaimSourceTarget, REROLL_REST_DIE_CONTEXT, restRule, isRollRewardRule, isInsteadRewardRule, INSTEAD_REWARD_CONTEXT, userInvoked, chatButtonRule, CHAT_BUTTON_CONTEXT, sheetButtonRule, SHEET_BUTTON_CONTEXT, MENU_BUTTON_CONTEXT } from './contexts';
+import { optionTableAtTopLevel, PASSIVE_ONLY, DAMAGE_AFTER_CONTEXT, ARMOR_CLEARED_CONTEXT, ARMOR_CLEARED_STEPS, HELP_ALLY_CONTEXT, TRANSFORM_CONTEXT, SUMMON_CONTEXT, SUMMON_REQUESTED_ROLL, BORROW_CONTEXT, REPLACE_ANCESTRY_CONTEXT, GAIN_ITEM_CONTEXT, REFRESH_USES_CONTEXT, RESTORE_USE_CONTEXT, EXPIRY_CONTEXT, isLiteralTrackChange, isExpiryConsequence, PASSIVE_STEPS, isClaimSourceExpression, isClaimSourceTarget, REROLL_REST_DIE_CONTEXT, restRule, isRollRewardRule, isInsteadRewardRule, INSTEAD_REWARD_CONTEXT, userInvoked, chatButtonRule, CHAT_BUTTON_CONTEXT, sheetButtonRule, SHEET_BUTTON_CONTEXT, MENU_BUTTON_CONTEXT } from './contexts';
 import { type Declarations, declarations, type Context, scopeFor } from './scope';
 import { definitionShapes, shapeDiagnostics, checkType, isOptional } from './shapes';
 import { templateSize, measureSteps } from './size';
@@ -75,7 +75,7 @@ export class Validator implements Checker {
   }
 
   automation(automation: Automation, path: string,
-    inventory = this.category === 'items' || this.category === 'consumables',
+    inventory = this.category === 'items' || this.category === 'consumables' || this.category === 'weapons',
     parameters: Record<string, ValueType> = {}, singleRulePath?: string): Declarations {
     const declared = declareSource(this, automation, path, singleRulePath);
     this.texts(automation.texts, `${path}/texts`);
@@ -384,7 +384,7 @@ export class Validator implements Checker {
 
   private allowed(step: Step, trigger: Trigger | undefined, path: string, inventory?: boolean): void {
     if (step.type === 'consumeItem' && inventory === false)
-      reject(path, 'context', 'consumeItem requires an inventory source, not a feature or effect');
+      reject(path, 'context', 'consumeItem requires an inventory or weapon source, not a feature or effect');
     if (!trigger) return;
     if (trigger.type === 'claim') {
       // The claimant runs the rule, so it may change only the claimant's own tracks and effects.
@@ -418,6 +418,7 @@ export class Validator implements Checker {
     if (step.type === 'summonEntities' && trigger.type !== 'action') reject(path, 'context', SUMMON_CONTEXT);
     if (step.type === 'borrowCard' && trigger.type !== 'action') reject(path, 'context', BORROW_CONTEXT);
     if (step.type === 'replaceAncestry' && trigger.type !== 'action') reject(path, 'context', REPLACE_ANCESTRY_CONTEXT);
+    if (step.type === 'gainItem' && trigger.type !== 'action') reject(path, 'context', GAIN_ITEM_CONTEXT);
     if (step.type === 'refreshUses' && trigger.type !== 'action' && !restRule(trigger)) reject(path, 'context', REFRESH_USES_CONTEXT);
     if (step.type === 'restoreUse' && trigger.type !== 'action' && !(trigger.type === 'roll' && trigger.phase === 'after'))
       reject(path, 'context', RESTORE_USE_CONTEXT);

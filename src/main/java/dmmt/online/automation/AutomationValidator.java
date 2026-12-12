@@ -205,12 +205,12 @@ final class AutomationValidator implements Checker {
 
     /** Validates one explicit v2 automation source at {@code path}, as {@code source()} does inside a catalog. */
     void validateSource(JsonNode automation, String path) {
-        automation(automation, path, "items".equals(category) || "consumables".equals(category), Map.of(), null);
+        automation(automation, path, "items".equals(category) || "consumables".equals(category) || "weapons".equals(category), Map.of(), null);
     }
 
     private void source(JsonNode source, String path) {
         if (Js.truthy(source.get("automation"))) automation(source.get("automation"), path + "/automation",
-                "items".equals(category) || "consumables".equals(category), params, null);
+                "items".equals(category) || "consumables".equals(category) || "weapons".equals(category), params, null);
         for (String key : List.of("features", "spells")) {
             List<JsonNode> children = list(source, key);
             for (int i = 0; i < children.size(); i++) source(children.get(i), path + "/" + key + "/" + i);

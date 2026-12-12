@@ -426,6 +426,73 @@ class OnlineServerAutomationBatchTest extends OnlineServerTestBase {
         return roll;
     }
 
+    /**
+     * gainItem: the host adds the catalog entry the stored action rule names from its own catalog, stacking within the carry cap;
+     * an item the rule does not name is refused, and a full stack refuses the whole batch.
+     */
+    @Test
+    void gainItemAddsTheRuleItemFromTheHostCatalogWithinTheCap() throws Exception {
+        Campaign.Actor actor = Campaign.Actor.builder().id("baker").name("Baker").ownerId(playerId()).build();
+        campaign.getActors().add(actor);
+        ObjectNode sheet = communitySheet(COMMUNITY);
+        sheet.put("className", "Test Class").putArray("traits");
+        JsonNode cloak = TestCatalogs.entry("items", "test-baking-cloak");
+        sheet.putArray("inventory").addObject().put("instanceId", "cloak-1").put("name", cloak.path("name").asText())
+                .put("type", "gear").put("qty", 1).set("automation", cloak.path("automation").deepCopy());
+        store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
+        String cookie = cookie();
+        java.util.function.BiFunction<JsonNode, String, ObjectNode> bake = (current, item) -> {
+            ObjectNode request = g3dBatch(actor.getId(), "cloak-1", "Test Baking Cloak", "item", "action-bake", current);
+            request.withArray("operations").addObject().put("type", "gainItem").put("source", "cloak-1").put("item", item);
+            return request;
+        };
+
+        // An item the rule does not name is refused and changes nothing.
+        assertEquals(403, automationBatchHttp(cookie, bake.apply(sheet, "Test Other Draught")).statusCode());
+        assertEquals(1, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("inventory").size());
+
+        var added = automationBatchHttp(cookie, bake.apply(sheet, "Test Healing Draught"));
+        assertEquals(200, added.statusCode(), added.body());
+        JsonNode stored = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
+        JsonNode draught = stored.path("inventory").get(1);
+        assertEquals("Test Healing Draught", draught.path("name").asText());
+        assertEquals("consumable", draught.path("type").asText());
+        assertEquals(1, draught.path("qty").asInt());
+        assertTrue(draught.path("instanceId").isTextual());
+        assertTrue(draught.path("automation").isObject());
+
+        // A full stack (5 consumables) refuses the batch.
+        ObjectNode full = (ObjectNode) stored.deepCopy();
+        ((ObjectNode) full.path("inventory").get(1)).put("qty", 5);
+        store.saveSheet(campaign.getId(), actor.getId(), full.toString());
+        assertEquals(400, automationBatchHttp(cookie, bake.apply(full, "Test Healing Draught")).statusCode());
+        assertEquals(5, MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId())).path("inventory").get(1).path("qty").asInt());
+    }
+
+    /** consumeItem of a weapon source: the weapon is one unit, and using it up removes it from its weapon list. */
+    @Test
+    void consumeItemOfAWeaponRemovesTheWeapon() throws Exception {
+        Campaign.Actor actor = Campaign.Actor.builder().id("shiv-owner").name("Shiv").ownerId(playerId()).build();
+        campaign.getActors().add(actor);
+        ObjectNode sheet = communitySheet(COMMUNITY);
+        compendiumDir = Files.createDirectories(temp.resolve("no-catalog"));
+        sheet.putArray("activeWeapons").addObject().put("instanceId", "shiv-1").put("name", "Test Shiv").put("slot", "Secondary")
+                .set("automation", MAPPER.readTree("""
+                        {"rules":[{"id":"action-break","label":"Break","trigger":{"type":"action"},
+                          "steps":[{"type":"consumeItem","amount":1}],"texts":{"button":"Break","reportTitle":"{source} - Break"}}]}"""));
+        sheet.putArray("carriedWeapons").addObject().put("instanceId", "spare-1").put("name", "Test Spare");
+        store.saveSheet(campaign.getId(), actor.getId(), sheet.toString());
+        String cookie = cookie();
+        ObjectNode request = g3dBatch(actor.getId(), "shiv-1", "Test Shiv", "weapon", "action-break", sheet);
+        request.withArray("operations").addObject().put("type", "consumeItem").put("source", "shiv-1").put("amount", 1)
+                .put("before", 1).put("after", 0);
+        var used = automationBatchHttp(cookie, request);
+        assertEquals(200, used.statusCode(), used.body());
+        JsonNode stored = MAPPER.readTree(store.loadSheet(campaign.getId(), actor.getId()));
+        assertEquals(0, stored.path("activeWeapons").size());
+        assertEquals("Test Spare", stored.path("carriedWeapons").get(0).path("name").asText());
+    }
+
     private ObjectNode g3dBatch(String actor, String key, String name, String kind, String rule, JsonNode sheet) {
         ObjectNode request = MAPPER.createObjectNode().put("version", 1).put("actorId", actor).put("rule", rule);
         request.putObject("source").put("key", key).put("name", name);

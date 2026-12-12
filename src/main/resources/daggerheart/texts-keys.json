@@ -851,6 +851,7 @@
     "report.chatRoll": {"kind": "template", "placeholders": ["label", "result"]},
     "report.clear": {"kind": "template", "placeholders": ["amount", "resource"]},
     "report.countdown": {"kind": "template", "placeholders": ["name", "amount"]},
+    "report.gainItem": {"kind": "template", "placeholders": ["item"]},
     "report.damageRoll": {"kind": "template", "placeholders": ["result"]},
     "report.damageRollTyped": {"kind": "template", "placeholders": ["damageType", "result"]},
     "report.editDice": {"kind": "template", "placeholders": ["result"]},

@@ -457,6 +457,27 @@ final class AutomationBatchEndpoint extends SessionService {
         for (AutomationBatch.Borrowing borrowing : batch.borrowings()) applyBorrowing(run.sourceActor, acting, borrowing);
         // The ancestry the batch replaces, from the host's own ancestry catalog, in the same transaction.
         for (AutomationBatch.AncestryChange change : batch.ancestries()) applyAncestryChange(run.actorId, acting, change);
+        // The items the batch gains, from the host's own consumable and item catalogs, in the same transaction.
+        for (AutomationBatch.GainedItem gained : batch.gainedItems()) applyGainedItem(run.actorId, acting, gained);
+    }
+
+    private void applyGainedItem(String actorId, ObjectNode sheet, AutomationBatch.GainedItem gained) throws IOException {
+        for (String category : List.of("consumables", "items")) {
+            JsonNode document = host.compendiumDirectory() == null ? null : sheets().catalogs().document(category);
+            if (document == null) continue;
+            for (JsonNode entry : document.path("entries")) {
+                if (!gained.item().equals(entry.path("name").asText())) continue;
+                try {
+                    CompendiumEntries.add(sheet, category, entry);
+                } catch (IllegalArgumentException e) {
+                    throw new AutomationBatch.Rejection(400, e.getMessage(), actorId);
+                }
+                sheet.put("inventoryRevision", sheet.path("inventoryRevision").asLong(0) + 1);
+                SheetStore.assignMissingInstanceIds(sheet);
+                return;
+            }
+        }
+        throw new AutomationBatch.Rejection(409, "The item " + gained.item() + " is not in the host's catalog.", actorId);
     }
 
     /**

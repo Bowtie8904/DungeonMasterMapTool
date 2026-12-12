@@ -55,6 +55,8 @@ export const SUMMON_REQUESTED_ROLL = 'summonEntities cannot run in a rule that r
 export const BORROW_CONTEXT = 'borrowCard must be directly in an action rule';
 /** The core-owned ancestry replacement runs from an action rule (a sheet action or a downtime move). */
 export const REPLACE_ANCESTRY_CONTEXT = 'replaceAncestry requires an action rule';
+/** The host adds a gained item to the inventory from its catalog when an action rule's run commits. */
+export const GAIN_ITEM_CONTEXT = 'gainItem requires an action rule';
 /** A use refresh runs from an action rule or a rest choice (run by the rest dialog). */
 export const REFRESH_USES_CONTEXT = 'refreshUses requires an action rule or a rest choice';
 /** A use restore runs from an action rule or an after-roll rule. */

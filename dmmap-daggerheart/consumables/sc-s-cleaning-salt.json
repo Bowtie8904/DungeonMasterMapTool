@@ -1,0 +1,111 @@
+{
+ "id": "sc-s-cleaning-salt",
+ "image": "/item-icons/lorc/salt-shaker.svg",
+ "name": "S.C.'s Cleaning Salt",
+ "rarity": "Uncommon",
+ "text": "You gain advantage on your next attack or Spellcast Roll against a rancid creature.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-use",
+    "label": "Use",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "applyEffect",
+      "effect": {
+       "key": "S.C.'s Cleaning Salt",
+       "name": "S.C.'s Cleaning Salt",
+       "kind": "buff",
+       "duration": "manual",
+       "stacking": "replaceKey",
+       "text": "Advantage on your next attack or Spellcast Roll against a rancid creature.",
+       "automation": {
+        "rules": [
+         {
+          "id": "prepared-0",
+          "label": "prepared",
+          "trigger": {
+           "type": "roll",
+           "phase": "before",
+           "on": "duality",
+           "activation": "optional",
+           "defaultOn": false
+          },
+          "condition": {
+           "expr": "contains(event.roll.tags, \"attack\") || contains(event.roll.tags, \"spellcast\")"
+          },
+          "texts": {
+           "optionNote": "ready - used up when ticked",
+           "name": "S.C.'s Cleaning Salt",
+           "option": "Advantage: the target is a rancid creature",
+           "applied": "S.C.'s Cleaning Salt - rancid target"
+          },
+          "presentation": {
+           "optionId": "prepared-0"
+          },
+          "steps": [
+           {
+            "type": "dualityDice",
+            "operation": "advantage"
+           },
+           {
+            "type": "removeEffect",
+            "key": "S.C.'s Cleaning Salt"
+           }
+          ]
+         }
+        ]
+       }
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Use",
+     "chatButton": "Use",
+     "roll": "Use",
+     "reportTitle": "{source} - Use"
+    }
+   },
+   {
+    "id": "option-salt",
+    "label": "Use",
+    "trigger": {
+     "type": "roll",
+     "phase": "before",
+     "on": "duality",
+     "activation": "optional",
+     "audience": "self",
+     "scope": "any"
+    },
+    "condition": {
+     "expr": "contains(event.roll.tags, \"attack\") || contains(event.roll.tags, \"spellcast\")"
+    },
+    "steps": [
+     {
+      "type": "dualityDice",
+      "operation": "advantage"
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "option": "Advantage: the target is a rancid creature",
+     "applied": "{source} - rancid target",
+     "name": "S.C.'s Cleaning Salt"
+    },
+    "presentation": {
+     "optionId": "salt"
+    }
+   }
+  ]
+ }
+}

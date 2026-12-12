@@ -105,9 +105,10 @@ describe('presets', () => {
     // Both paths run: presets offered and built, and presets refused where they would not validate.
     expect(built).toBeGreaterThan(0);
     expect(refused).toBeGreaterThan(0);
-    // "Potion or consumable" uses up the item: only an item's or consumable's own behaviours; everything else fits everywhere.
+    // "Potion or consumable" uses up the item: only an item's, consumable's or weapon's own behaviours (a weapon is one unit);
+    // everything else fits everywhere.
     for (const [label, list] of Object.entries(offered)) {
-      const inventory = /^(items|consumables)\//.test(label) && !label.includes('/effect/');
+      const inventory = /^(items|consumables|weapons)\//.test(label) && !label.includes('/effect/');
       expect(list, label).toEqual(inventory ? [...PRESETS] : PRESETS.filter(preset => preset !== 'consumable'));
     }
   });

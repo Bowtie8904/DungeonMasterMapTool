@@ -23,7 +23,7 @@ final class ResourceSteps {
     static Map<String, StepCheck> checks() {
         return Map.of("setState", ResourceSteps::setState, "spend", ResourceSteps::spendOrChange,
                 "change", ResourceSteps::spendOrChange, "changeFear", ResourceSteps::changeFear, "use", ResourceSteps::use,
-                "consumeItem", ResourceSteps::consumeItem, "refreshUses", StepChecks.NO_CHECKS, "restoreUse", StepChecks.NO_CHECKS);
+                "consumeItem", ResourceSteps::consumeItem, "gainItem", StepChecks.NO_CHECKS, "refreshUses", StepChecks.NO_CHECKS, "restoreUse", StepChecks.NO_CHECKS);
     }
 
     private static ValueType setState(Checker v, JsonNode step, String at, Context context, StepPlace place) {

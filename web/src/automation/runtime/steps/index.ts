@@ -14,7 +14,7 @@ import { createEntityStep, removeEntityStep, summonEntitiesStep, updateEntitySte
 import { emitDeclaration, restConfigStep, unsupportedStep } from './pipeline';
 import { reportStep, startCountdownStep } from './report';
 import { requestChatRollStep, requestDamageStep, requestRollStep } from './requests';
-import { changeFearStep, changeStep, consumeItemStep, refreshUsesStep, restoreUseStep, setStateStep, spendStep, useStep } from './resources';
+import { changeFearStep, changeStep, consumeItemStep, gainItemStep, refreshUsesStep, restoreUseStep, setStateStep, spendStep, useStep } from './resources';
 
 /** Runs one step of type `T` in `frame`; its result is what the step binds with `as` (undefined: nothing). */
 export type StepHandler<T extends Step['type'] = Step['type']> = (ex: Execution, frame: Frame, step: Extract<Step, { type: T }>,
@@ -29,7 +29,7 @@ export const STEP_HANDLERS: StepHandlers = {
   require: requireStep, let: letStep, branch: branchStep, forEach: forEachStep, call: callStep, handler: handlerStep,
   // Resources, counters, state and inventory
   setState: setStateStep, spend: spendStep, change: changeStep, changeFear: changeFearStep, use: useStep,
-  consumeItem: consumeItemStep, refreshUses: refreshUsesStep, restoreUse: restoreUseStep,
+  consumeItem: consumeItemStep, gainItem: gainItemStep, refreshUses: refreshUsesStep, restoreUse: restoreUseStep,
   // Dice
   roll: rollStep, damageDice: damageDiceStep, chatRoll: chatRollStep, damageRoll: damageRollStep, table: tableStep,
   editDice: editDiceStep, repostRoll: repostRollStep, rerollRestDie: rerollRestDieStep,

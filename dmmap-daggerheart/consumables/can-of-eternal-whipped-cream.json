@@ -1,0 +1,34 @@
+{
+ "id": "can-of-eternal-whipped-cream",
+ "image": "/item-icons/lorc/bottle-vapors.svg",
+ "name": "Can of “Eternal Whipped Cream”",
+ "rarity": "Uncommon",
+ "text": "A spray cream can without a label.\n\nYou can cover the ground in a Close area with slippery, thick whipped cream. Anyone running through it must make an Agility Roll (13) or fall Prone.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-spray",
+    "label": "Spray",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "report",
+      "text": "A Close area is covered in slippery whipped cream: anyone running through it must make an Agility Roll (13) or fall Prone."
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Spray",
+     "chatButton": "Spray",
+     "roll": "Spray",
+     "reportTitle": "{source} - Spray"
+    }
+   }
+  ]
+ }
+}

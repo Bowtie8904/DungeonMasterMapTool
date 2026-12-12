@@ -124,6 +124,21 @@ final class BatchSheetOps {
         c.changed.add(c.actorId);
     }
 
+    static void gainItem(JsonNode op, String type, BatchOpContext c) {
+        // Checked here against the run's own rule; the caller adds the catalog entry to the inventory (CompendiumEntries).
+        if (c.claim != null) reject(400, "A claim cannot add an item.", c.actorId);
+        closed(op, Set.of("type", "source", "item"), Set.of("type", "source", "item"));
+        String key = sourceKey(op, c.sourceMetadata, c.actorId);
+        if (!key.equals(c.run.source())) reject(400, "A gained item must come from the source of its rule.", c.actorId);
+        String item = text(op.path("item"), "gained item", 1, 200);
+        // Only the item the stored action rule names: a client cannot add any other catalog entry.
+        if (!declaresStep(c.runRules(), c.run.rule(), "gainItem", "item", item))
+            reject(403, "This rule cannot add that item.", c.actorId);
+        c.gainedItems.add(new GainedItem(key, item));
+        c.changed.add(c.actorId);
+        c.stockChanged.add(c.actorId);
+    }
+
     static void replaceAncestry(JsonNode op, String type, BatchOpContext c) {
         // Checked here against the saved sheet; the caller replaces the rows from its ancestry catalog.
         if (c.claim != null) reject(400, "A claim cannot replace the ancestry.", c.actorId);

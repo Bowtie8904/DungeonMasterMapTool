@@ -1066,6 +1066,8 @@ function operationLine(ctx: RuntimeContext, op: Operation, effectNames: Map<stri
     case 'report': return typeof op.text === 'string' ? op.text : undefined;
     // A GM countdown the host starts, and a permanent slot grant.
     case 'startCountdown': return sharedText('report.countdown', { name: String(op.name), amount: number(op.start) ?? 0 });
+    // An item the host adds to the inventory.
+    case 'gainItem': return sharedText('report.gainItem', { item: String(op.item) });
     // A card moved to the vault, or swapped with a vault card.
     case 'moveCard':
       return op.operation === 'swap' ? sharedText('report.card.swap', { card: String(op.card), take: String(op.take) })

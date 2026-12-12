@@ -390,7 +390,7 @@
     "step": {
       "type": "object", "required": ["type"],
       "properties": {
-        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "tokenAppearance", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "restoreUse", "helpAlly", "helpDie", "helpExperiences", "helpEvasion", "tagTeamBonus", "tagTeamWay"] }
+        "type": { "enum": ["resource", "bindPool", "counter", "counterMax", "entityPool", "summonEntities", "form", "formWaiver", "transform", "companion", "companionTraining", "companionIntercept", "unarmoredBase", "creation", "ignoreWeaponBurden", "state", "setState", "modify", "grant", "spend", "change", "changeFear", "use", "consumeItem", "gainItem", "roll", "chatRoll", "table", "requestRoll", "requestAmount", "requestChatRoll", "requestDamage", "require", "rollTrait", "experienceCost", "experienceRefund", "rollDifficulty", "rollModifier", "outgoingDamage", "rollReward", "rollOutcome", "dualityDice", "editDice", "repostRoll", "damageRoll", "damageRules", "adjustDamage", "damageGate", "damageDice", "weaponProfile", "generatedWeapon", "weaponRestriction", "reloading", "attach", "restConfig", "deathMove", "tokenLight", "tokenMovement", "tokenAppearance", "choose", "selectTargets", "selectEntities", "selectDice", "let", "branch", "forEach", "call", "handler", "applyEffect", "removeEffect", "createEntity", "updateEntity", "removeEntity", "setMode", "clearMode", "report", "startCountdown", "borrowCard", "moveCard", "replaceAncestry", "refreshUses", "rerollRestDie", "restoreUse", "helpAlly", "helpDie", "helpExperiences", "helpEvasion", "tagTeamBonus", "tagTeamWay"] }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "state" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/stateStep" } },
@@ -447,6 +447,7 @@
         { "if": { "properties": { "type": { "const": "modify" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/modifyStep" } },
         { "if": { "properties": { "type": { "const": "grant" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/grantStep" } },
         { "if": { "properties": { "type": { "const": "startCountdown" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/startCountdownStep" } },
+        { "if": { "properties": { "type": { "const": "gainItem" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/gainItemStep" } },
         { "if": { "properties": { "type": { "const": "borrowCard" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/borrowCardStep" } },
         { "if": { "properties": { "type": { "const": "moveCard" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/moveCardStep" } },
         { "if": { "properties": { "type": { "const": "replaceAncestry" } }, "required": ["type"] }, "then": { "$ref": "#/$defs/replaceAncestryStep" } },
@@ -1128,6 +1129,10 @@
       "type": "object", "required": ["type", "name", "start"], "additionalProperties": false,
       "properties": { "type": { "const": "startCountdown" }, "name": { "type": "string", "minLength": 1, "maxLength": 100, "pattern": "\\S" },
         "start": { "anyOf": [{ "type": "integer", "minimum": 1, "maximum": 100 }, { "$ref": "#/$defs/expression" }] }, "values": { "$ref": "#/$defs/arguments" } }
+    },
+    "gainItemStep": {
+      "type": "object", "required": ["type", "item"], "additionalProperties": false,
+      "properties": { "type": { "const": "gainItem" }, "item": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" } }
     },
     "borrowCardStep": {
       "type": "object", "required": ["type", "prompt", "maxLevel", "as"], "additionalProperties": false,

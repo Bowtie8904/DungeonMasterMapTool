@@ -1,0 +1,46 @@
+{
+ "id": "gummy-bear-heart",
+ "image": "/item-icons/delapouite/heart-necklace.svg",
+ "name": "Gummy Bear Heart",
+ "rarity": "Uncommon",
+ "text": "A pulsating red gummy bear on a chain. It feels warm and gelatinous against the skin.\n\nElastic Skin: When you take damage, you can spend 2 Hope and use up the gummy bear to briefly turn your body rubbery. Reduce the HP you mark by 2.",
+ "automation": {
+  "rules": [
+   {
+    "id": "mitigation-elastic-skin",
+    "label": "Elastic Skin",
+    "trigger": {
+     "type": "event",
+     "event": "damage.before",
+     "activation": "optional"
+    },
+    "steps": [
+     {
+      "type": "damageGate",
+      "gate": "markingHp"
+     },
+     {
+      "type": "spend",
+      "resource": {
+       "track": "hope"
+      },
+      "amount": 2
+     },
+     {
+      "type": "adjustDamage",
+      "operation": "markedHp",
+      "amount": -2
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "option": "Spend 2 Hope and use up the gummy bear to reduce the HP you mark by 2",
+     "name": "Elastic Skin"
+    }
+   }
+  ]
+ }
+}

@@ -143,7 +143,7 @@ export function sheetSources(c: CharacterSheet, options: DispatchOptions = {}): 
     const feature = (row as { feature?: { name?: unknown } } | undefined)?.feature?.name;
     sources.push({ key: instance.key, kind: instance.kind, id, name: instance.name, category,
       ...(instance.kind === 'armor' || instance.kind === 'weapon') && typeof feature === 'string' && feature && { label: feature },
-      automation: instance.automation as Automation, inventory: category === 'items' || category === 'consumables', legacyKey: instance.legacyKey,
+      automation: instance.automation as Automation, inventory: category === 'items' || category === 'consumables' || category === 'weapons', legacyKey: instance.legacyKey,
       ...effectParams(instance.effect), ...instance.prefix && { poolScope: instance.prefix },
       // An effect instance's applier, whose pool its `bindPool {actor: "source"}` bindings mirror.
       ...instance.kind === 'effect' && typeof instance.effect?.sourceActorId === 'string' && instance.effect.sourceActorId
@@ -422,6 +422,9 @@ function contextFor(c: CharacterSheet, self: ActorSnapshot, options: Parameters<
   const actor = self.id;
   const quantities: Record<string, number> = {};
   for (const item of c.inventory) if (typeof item.instanceId === 'string') quantities[item.instanceId] = item.qty;
+  // A weapon is one unit: a weapon's consumeItem removes it from the sheet.
+  for (const weapon of [...c.activeWeapons, ...c.carriedWeapons])
+    if (typeof weapon.instanceId === 'string') quantities[weapon.instanceId] = 1;
   const state: WorkflowState = {
     actors: { ...options.actors, [actor]: options.selfUses?.length ? { ...self, spentUses: options.selfUses } : self },
     fear: options.fear ?? { value: 0, max: 12 },

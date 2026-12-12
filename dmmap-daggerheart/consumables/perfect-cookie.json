@@ -1,0 +1,48 @@
+{
+ "id": "perfect-cookie",
+ "image": "/item-icons/lorc/wrapped-sweet.svg",
+ "name": "Perfect Cookie",
+ "rarity": "Uncommon",
+ "text": "A perfectly shaped gingerbread cookie.\n\nEating this cookie clears 1d6 Stress.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-eat",
+    "label": "Eat",
+    "trigger": {
+     "type": "action"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 6
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "stress"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Eat",
+     "chatButton": "Eat",
+     "roll": "Eat",
+     "reportTitle": "{source} - Eat"
+    }
+   }
+  ]
+ }
+}

@@ -871,6 +871,7 @@
   "report.chatRoll": "{label}: {result}",
   "report.clear": "cleared {amount} {resource}",
   "report.countdown": "started the countdown {name} ({amount})",
+  "report.gainItem": "gained {item}",
   "report.damageRoll": "rolled damage = {result}",
   "report.damageRollTyped": "rolled {damageType} damage = {result}",
   "report.editDice": "changed the dice; new total {result}",

@@ -233,6 +233,12 @@ export async function consumeItemStep(ex: Execution, frame: Frame, step: Extract
   return undefined;
 }
 
+/** One unit of a catalog consumable or item for the acting character's inventory; the host adds it from its own catalog. */
+export async function gainItemStep(ex: Execution, frame: Frame, step: Extract<Step, { type: 'gainItem' }>, _path: string): Promise<undefined> {
+  ex.emit({ type: 'gainItem', source: frame.source.key, item: step.item });
+  return undefined;
+}
+
 /**
  * Clears every spent use of the periods `through` names on every other source of the acting character
  * (counters and their mirrors in the sheet's `usage` map); the host applies the same reset to the saved sheet

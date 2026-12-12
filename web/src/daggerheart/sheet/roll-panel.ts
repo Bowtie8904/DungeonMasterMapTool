@@ -349,7 +349,9 @@ export function buildRollPanel(c: CharacterSheet, opts: AutomationSheetOptions, 
       }
       for (const [key, total] of items) {
         const item = c.inventory.find(entry => entry.instanceId === key);
-        if (total.amount > (item?.qty ?? 0)) return sharedText('blocked.notEnoughItems', { item: total.name });
+        // A weapon is one unit (its consumeItem removes it).
+        const weapon = [...c.activeWeapons, ...c.carriedWeapons].some(entry => entry.instanceId === key);
+        if (total.amount > (item?.qty ?? (weapon ? 1 : 0))) return sharedText('blocked.notEnoughItems', { item: total.name });
       }
     }
     return undefined;

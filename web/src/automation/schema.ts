@@ -858,6 +858,11 @@ export type Step =
    */
   | { type: 'startCountdown'; name: string; start: NumberValue; values?: Record<string, Value> }
   /**
+   * Adds one unit of the consumable or item catalog entry named `item` to the acting character's inventory, stacking onto
+   * a row of the same entry within its carry cap. Only in an action rule; applied by the host batch from its own catalog.
+   */
+  | { type: 'gainItem'; item: string }
+  /**
    * Asks the player to choose a domain card of another active character's loadout whose printed level
    * is at most `maxLevel` (a whole number from 1 to 12) and binds it as `{name, level, from}` to `as` (`from` is the lending
    * character's name). The host then gives the acting character's source a copy of the catalog card, ending the one it held before.

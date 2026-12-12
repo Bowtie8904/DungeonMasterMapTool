@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.online.AutomationBatch.AncestryChange;
 import dmmt.online.AutomationBatch.Borrowing;
 import dmmt.online.AutomationBatch.Claim;
+import dmmt.online.AutomationBatch.GainedItem;
 import dmmt.online.AutomationBatch.Help;
 import dmmt.online.AutomationBatch.HostRoll;
 import dmmt.online.AutomationBatch.InviterGain;
@@ -77,6 +78,7 @@ final class BatchOpContext {
     final List<Borrowing> borrowings = new ArrayList<>();
     final List<Help> helps = new ArrayList<>();
     final List<AncestryChange> ancestries = new ArrayList<>();
+    final List<GainedItem> gainedItems = new ArrayList<>();
     final List<RestReroll> restRerolls = new ArrayList<>();
 
     BatchOpContext(JsonNode request, String actorId, Map<String, ObjectNode> sheets, int fear, PostedRoll posted,

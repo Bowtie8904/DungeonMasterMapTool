@@ -1,0 +1,85 @@
+{
+ "id": "red-lemonade",
+ "image": "/item-icons/delapouite/wine-bottle.svg",
+ "name": "Red Lemonade",
+ "rarity": "Uncommon",
+ "text": "A thick red liquid in a bottle that looks like melted candy cane.\n\nClear 1d4 HP or clear a minor condition.",
+ "automation": {
+  "rules": [
+   {
+    "id": "action-hp",
+    "label": "Drink: clear 1d4 HP",
+    "trigger": {
+     "type": "action"
+    },
+    "presentation": {
+     "menu": "drink"
+    },
+    "steps": [
+     {
+      "type": "roll",
+      "dice": {
+       "count": 1,
+       "sides": 4
+      },
+      "as": "stepRoll0"
+     },
+     {
+      "type": "change",
+      "operation": "clear",
+      "resource": {
+       "track": "hp"
+      },
+      "amount": {
+       "expr": "max(0, results.stepRoll0.total)"
+      }
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Clear 1d4 HP",
+     "chatButton": "Drink: clear 1d4 HP",
+     "roll": "Drink: clear 1d4 HP",
+     "reportTitle": "{source} - Drink: clear 1d4 HP"
+    }
+   },
+   {
+    "id": "action-condition",
+    "label": "Drink: clear a minor condition",
+    "trigger": {
+     "type": "action"
+    },
+    "presentation": {
+     "menu": "drink"
+    },
+    "steps": [
+     {
+      "type": "report",
+      "text": "Clear a minor condition."
+     },
+     {
+      "type": "consumeItem",
+      "amount": 1
+     }
+    ],
+    "texts": {
+     "button": "Clear a minor condition",
+     "chatButton": "Drink: clear a minor condition",
+     "roll": "Drink: clear a minor condition",
+     "reportTitle": "{source} - Drink: clear a minor condition"
+    }
+   }
+  ],
+  "presentation": {
+   "actionMenus": [
+    {
+     "id": "drink",
+     "label": "Drink"
+    }
+   ]
+  }
+ }
+}
