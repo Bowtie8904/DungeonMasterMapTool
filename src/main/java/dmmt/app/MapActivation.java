@@ -144,6 +144,7 @@ final class MapActivation {
         }
         app.onlineMaps.updateOnlineMapControls();
         if (app.onlineController != null && app.onlineController.running()) app.onlineController.publishNow();
+        app.encounter.update();
         app.mapSession.updateWindowTitle();
         app.mapSession.scheduleAdjacentPrefetch();
         app.remoteHosting.mapSwitched();

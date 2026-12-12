@@ -30,7 +30,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 import dmmt.model.AdversaryMarkerColors;
@@ -45,7 +44,6 @@ import dmmt.render.TokenArt;
 import dmmt.render.TokenGeometry;
 import dmmt.service.DaggerheartAdversaryClipboard;
 import dmmt.service.TokenLibraryService;
-import dmmt.ui.AdversaryRollWindow;
 import dmmt.ui.AdversaryStatblockWindow;
 import dmmt.ui.OnlineConditionDialog;
 import dmmt.ui.TokenEditor;
@@ -75,6 +73,7 @@ final class TokenEditing {
     private final LightEditing lightEditing;
     private final TextEditing textEditing;
     private final Host host;
+    private final StatblockActions statblockActions;
     DmProject.TokenInstance tokenDragBefore;
     boolean draggingToken;
     boolean resizingToken;
@@ -132,6 +131,8 @@ final class TokenEditing {
     }
 
     TokenEditing(EditingContext context, LightEditing lightEditing, TextEditing textEditing, Host host) {
+        this.statblockActions = new StatblockActions(host::onlineController, host::owner, host::adversaryRollsSecret,
+                context.reporter()::status);
         this.state = context.state();
         this.history = context.history();
         this.renderer = context.renderer();
@@ -193,44 +194,17 @@ final class TokenEditing {
                     return current == null ? null : state.getProject().getTokenDefinitions().get(current.getDefinitionId());
                 },
                 (label, mutation) -> changeToken(id, label, mutation),
-                (label, expression, attack, experiences, damage) -> {
-                    if (host.onlineController() == null || !host.onlineController().running()) {
-                        reporter.status("Start an online session to roll into the chat.");
-                        return;
-                    }
-                    Optional<String> roll = attack
-                            ? AdversaryRollWindow.show(host.owner(), label, expression, experiences)
-                            : Optional.of(expression);
-                    roll.ifPresent(value -> {
-                        // Public roll, secret when the chat's secret-roll toggle (ui.chat.secretRoll) is on.
-                        String error = value == null || value.isBlank() ? "Enter dice to roll."
-                                : host.onlineController().rollDice(value, null, host.adversaryRollsSecret(),
-                                damage == null ? null : adversaryDamage(id, label, damage));
-                        if (error != null) reporter.status(error);
-                    });
-                },
+                (label, expression, attack, experiences, damage) -> statblockActions.roll(label, expression, attack,
+                        experiences, damage == null ? null : adversaryDamage(id, label, damage)),
                 (label, trait) -> {
-                    if (host.onlineController() == null || !host.onlineController().running()) {
-                        reporter.status("Start an online session to send player reaction prompts.");
-                    } else {
-                        DmProject.TokenInstance current = findToken(id);
-                        DmProject.TokenDefinition currentDefinition = current == null ? null
-                                : state.getProject().getTokenDefinitions().get(current.getDefinitionId());
-                        Integer difficulty = currentDefinition == null || currentDefinition.getAdversary() == null
-                                || currentDefinition.getAdversary().getDifficulty() < 1 ? null
-                                : currentDefinition.getAdversary().getDifficulty();
-                        String error = host.onlineController().sendReactionPrompt(trait, difficulty);
-                        if (error != null) reporter.status(error);
-                    }
+                    DmProject.TokenInstance current = findToken(id);
+                    DmProject.TokenDefinition currentDefinition = current == null ? null
+                            : state.getProject().getTokenDefinitions().get(current.getDefinitionId());
+                    statblockActions.reaction(trait, currentDefinition == null || currentDefinition.getAdversary() == null
+                            ? null : currentDefinition.getAdversary().getDifficulty());
                 },
-                (adversaryName, name, classification, text) -> {
-                    if (host.onlineController() == null || !host.onlineController().running()) {
-                        reporter.status("Start an online session to link features in the chat.");
-                        return;
-                    }
-                    String error = host.onlineController().shareAdversaryFeature(adversaryName, name, classification, text);
-                    reporter.status(error != null ? error : name + " linked in chat.");
-                });
+                statblockActions::linkFeature,
+                statblockActions::countdown);
         adversaryWindows.put(id, window);
     }
 

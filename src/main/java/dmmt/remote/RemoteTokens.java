@@ -38,13 +38,22 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
                              @JsonProperty(required = true) double centerX,
                              @JsonProperty(required = true) double centerY,
                              RemoteAssetStore.AssetDescriptor source, RemoteAssetStore.AssetDescriptor crop,
-                             dmmt.model.DaggerheartAdversary adversary)
+                             dmmt.model.DaggerheartAdversary adversary,
+                             dmmt.model.DaggerheartEnvironment environment)
     {
         public Definition(String id, String name, String color, double sizeTiles, TokenShape shape,
                           boolean border, double zoom, double centerX, double centerY,
                           RemoteAssetStore.AssetDescriptor source, RemoteAssetStore.AssetDescriptor crop)
         {
-            this(id, name, color, sizeTiles, shape, border, zoom, centerX, centerY, source, crop, null);
+            this(id, name, color, sizeTiles, shape, border, zoom, centerX, centerY, source, crop, null, null);
+        }
+
+        public Definition(String id, String name, String color, double sizeTiles, TokenShape shape,
+                          boolean border, double zoom, double centerX, double centerY,
+                          RemoteAssetStore.AssetDescriptor source, RemoteAssetStore.AssetDescriptor crop,
+                          dmmt.model.DaggerheartAdversary adversary)
+        {
+            this(id, name, color, sizeTiles, shape, border, zoom, centerX, centerY, source, crop, adversary, null);
         }
 
         public Definition
@@ -65,6 +74,12 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
                 adversary = new dmmt.service.DaggerheartAdversaryClipboard().parse(json(
                         Map.of("format", dmmt.service.DaggerheartAdversaryClipboard.FORMAT,
                                 "version", 1, "system", "daggerheart", "adversary", adversary)).toString()).adversary();
+            if (adversary != null && environment != null)
+                throw new IllegalArgumentException("A token is either an adversary or an environment.");
+            if (environment != null)
+                environment = new dmmt.service.DaggerheartEnvironmentClipboard().parse(json(
+                        Map.of("format", dmmt.service.DaggerheartEnvironmentClipboard.FORMAT,
+                                "version", 1, "system", "daggerheart", "environment", environment)).toString()).environment();
         }
 
         public TokenDefinition materialize(String sourceImage, String image)
@@ -73,6 +88,8 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
                     .shape(shape).border(border).zoom(zoom).centerX(centerX).centerY(centerY)
                     .sourceImage(sourceImage).image(image)
                     .adversary(adversary == null ? null : MAPPER.convertValue(adversary, dmmt.model.DaggerheartAdversary.class))
+                    .environment(environment == null ? null
+                            : MAPPER.convertValue(environment, dmmt.model.DaggerheartEnvironment.class))
                     .build();
         }
     }
@@ -86,29 +103,44 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
         }
     }
 
-    /** {@code folders} is the Images tree and {@code adversaryFolders} the Adversaries tree. */
+    /**
+     * {@code folders} is the Images tree, {@code adversaryFolders} the Adversaries tree and {@code environmentFolders}
+     * the Environments tree (absent from hosts that predate environments).
+     */
     public record State(@JsonProperty(required = true) long revision, List<String> folders,
-                        List<String> adversaryFolders, List<Entry> entries)
+                        List<String> adversaryFolders, List<String> environmentFolders, List<Entry> entries)
     {
-        /** A snapshot with an empty Adversaries tree. */
+        /** A snapshot with empty Adversaries and Environments trees. */
         public State(long revision, List<String> folders, List<Entry> entries)
         {
-            this(revision, folders, List.of(), entries);
+            this(revision, folders, List.of(), List.of(), entries);
+        }
+
+        /** A snapshot with an empty Environments tree. */
+        public State(long revision, List<String> folders, List<String> adversaryFolders, List<Entry> entries)
+        {
+            this(revision, folders, adversaryFolders, List.of(), entries);
         }
 
         public State
         {
+            if (environmentFolders == null)
+                environmentFolders = List.of();
             if (folders == null || adversaryFolders == null || entries == null)
                 throw new IllegalArgumentException("Invalid token library snapshot.");
             folders = List.copyOf(folders);
             adversaryFolders = List.copyOf(adversaryFolders);
+            environmentFolders = List.copyOf(environmentFolders);
             entries = List.copyOf(entries);
-            if (revision < 0 || folders.size() + adversaryFolders.size() > MAX_FOLDERS || entries.size() > MAX_ENTRIES
+            if (revision < 0 || folders.size() + adversaryFolders.size() + environmentFolders.size() > MAX_FOLDERS
+                    || entries.size() > MAX_ENTRIES
                     || entries.stream().map(e -> e.token.id).distinct().count() != entries.size())
                 throw new IllegalArgumentException("Invalid token library snapshot.");
             Set<String> images = tree(folders);
             Set<String> adversaries = tree(adversaryFolders);
-            if (entries.stream().anyMatch(e -> !(e.token.adversary == null ? images : adversaries).contains(e.folder)))
+            Set<String> environments = tree(environmentFolders);
+            if (entries.stream().anyMatch(e -> !(e.token.environment != null ? environments
+                    : e.token.adversary != null ? adversaries : images).contains(e.folder)))
                 throw new IllegalArgumentException("Token refers to a missing folder.");
         }
 
@@ -373,7 +405,7 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
                     entries.add(new Entry(entry.getFolder(), publish(entry.getToken())));
             requireActive();
             return MAPPER.<JsonNode>valueToTree(new State(revision, library.getFolders(),
-                    library.getAdversaryFolders(), entries));
+                    library.getAdversaryFolders(), library.getEnvironmentFolders(), entries));
         }).handleAsync(RemoteTokens::completed, owner);
     }
 
@@ -501,6 +533,7 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
                         var library = new TokenLibraryService.Library();
                         library.setFolders(new ArrayList<>(state.folders));
                         library.setAdversaryFolders(new ArrayList<>(state.adversaryFolders));
+                        library.setEnvironmentFolders(new ArrayList<>(state.environmentFolders));
                         Map<String, Image> crops = new LinkedHashMap<>();
                         Set<Path> validated = new HashSet<>();
                         for (Entry entry : state.entries)
@@ -543,7 +576,7 @@ public final class RemoteTokens implements RemoteOperations.Endpoint, AutoClosea
     {
         return new Definition(token.getId(), token.getName(), token.getColor(), token.getSizeTiles(),
                 token.getShape(), token.isBorder(), token.getZoom(), token.getCenterX(), token.getCenterY(), source, crop,
-                token.getAdversary());
+                token.getAdversary(), token.getEnvironment());
     }
 
     private static void text(String value, String label, int limit, boolean empty)

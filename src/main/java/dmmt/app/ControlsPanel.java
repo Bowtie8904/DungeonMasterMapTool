@@ -435,6 +435,7 @@ final class ControlsPanel {
     void applySectionVisibility() {
         app.dmControlVisibility.apply(app.preferences.hiddenControls());
         app.onlinePlay.updateCountdownOverlay();
+        app.encounter.update();
         updateSelectionControls();
         Set<String> hidden = app.preferences.hiddenSections();
         if (app.library.tokenBrowserToggle != null) {
@@ -442,6 +443,12 @@ final class ControlsPanel {
             app.library.tokenBrowserToggle.setVisible(visible);
             app.library.tokenBrowserToggle.setManaged(visible);
             if (!visible) app.library.mapBrowserToggle.setSelected(true);
+        }
+        if (app.library.encounterBrowserToggle != null) {
+            boolean visible = !hidden.contains("encounter") && !app.preferences.hiddenControls().contains("encounter.browser");
+            app.library.encounterBrowserToggle.setVisible(visible);
+            app.library.encounterBrowserToggle.setManaged(visible);
+            if (!visible && app.library.encounterBrowserToggle.isSelected()) app.library.mapBrowserToggle.setSelected(true);
         }
         if (app.sidebarTabs.sessionToggle != null) {
             boolean active = app.remoteSession.remoteSessionActive();
@@ -510,8 +517,9 @@ final class ControlsPanel {
     }
 
     /**
-     * Floats the party strip at the left edge of the map, below the DM overlays, and moves the level switcher and the
-     * connected-players overlay right so the strip (or the open panel) never covers them.
+     * Floats the party strip at the left edge of the map, below the DM overlays, and moves the level switcher right so
+     * the strip (or the open panel) never covers it. The strip and the panel end above the connected-players overlay,
+     * which sits at the same left edge below them.
      */
     void placePartyDock(PartyDock dock) {
         if (app.mapCenter == null) return;
@@ -520,7 +528,7 @@ final class ControlsPanel {
         app.mapCenter.getChildren().add(dock);
         Runnable fit = () -> {
             double bottom = app.connectedPlayersOverlay != null && app.connectedPlayersOverlay.isVisible()
-                    && dock.openProperty().get() ? app.connectedPlayersOverlay.getHeight() + 24 + 8 : 0;
+                    ? app.connectedPlayersOverlay.getHeight() + 24 + 8 : 0;
             dock.setMaxHeight(Math.max(120, app.mapCenter.getHeight() - 20 - bottom));
         };
         app.mapCenter.heightProperty().addListener((obs, was, now) -> fit.run());
@@ -528,11 +536,9 @@ final class ControlsPanel {
         if (app.connectedPlayersOverlay != null) {
             app.connectedPlayersOverlay.heightProperty().addListener((obs, was, now) -> fit.run());
             app.connectedPlayersOverlay.visibleProperty().addListener((obs, was, now) -> fit.run());
-            app.connectedPlayersOverlay.translateXProperty().bind(Bindings.when(dock.visibleProperty())
-                    .then(dock.stripWidthProperty().add(4)).otherwise(0));
         }
-        if (app.multiLevel.levelSwitcher != null) {
-            app.multiLevel.levelSwitcher.translateXProperty().bind(Bindings.when(dock.visibleProperty())
+        if (app.mapTopLeft != null) {
+            app.mapTopLeft.translateXProperty().bind(Bindings.when(dock.visibleProperty())
                     .then(dock.widthProperty().add(8)).otherwise(0));
         }
         fit.run();

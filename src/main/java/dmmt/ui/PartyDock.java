@@ -9,7 +9,6 @@ import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
-import javafx.beans.property.ReadOnlyDoubleProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
@@ -448,10 +447,6 @@ public final class PartyDock extends StackPane {
     /** Width of the closed strip, so map overlays on the left can make room for it. */
     public double stripWidth() {
         return strip.getWidth();
-    }
-
-    public ReadOnlyDoubleProperty stripWidthProperty() {
-        return strip.widthProperty();
     }
 
     private void openOn(ToggleButton page) {

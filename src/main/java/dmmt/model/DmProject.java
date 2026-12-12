@@ -65,6 +65,30 @@ public class DmProject {
     @Builder.Default
     private List<TokenInstance> tokens = new ArrayList<>();
 
+    /**
+     * The map's Daggerheart environment (DM only), shared by every level of a multilevel map; {@code null} when it has
+     * none. Like a placed adversary, the map keeps its own copy of the statblock, so it works in any campaign and on
+     * any computer.
+     */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private MapEnvironment environment;
+
+    /** A map's environment: the Encounter library entry it came from, a copy of its statblock and the tokens on it. */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public static class MapEnvironment {
+        public static final int MAX_TOKENS = 999;
+
+        /** Id of the Encounter library entry; library edits refresh the copy while the entry exists. */
+        private String libraryId;
+        private String name;
+        private DaggerheartEnvironment statblock;
+        private int tokens;
+    }
+
     @Data
     @Builder
     @NoArgsConstructor
@@ -73,6 +97,9 @@ public class DmProject {
         private String id;
         private String name;
         private DaggerheartAdversary adversary;
+        /** Set on Encounter library environments only; they are never placed on a map. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private DaggerheartEnvironment environment;
         @Builder.Default
         private String color = "#5599CC";
         @Builder.Default

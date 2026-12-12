@@ -10,8 +10,8 @@ import javafx.scene.input.Dragboard;
 import javafx.scene.input.TransferMode;
 
 /**
- * Drag and drop onto the DM map: campaign actors and library tokens become tokens where they are dropped, image files
- * become image layers. Runs on the JavaFX application thread.
+ * Drag and drop onto the DM map: campaign actors and library tokens become tokens where they are dropped, a library
+ * environment becomes the map's environment, image files become image layers. Runs on the JavaFX application thread.
  */
 final class MapDropTarget {
     private final DungeonMasterMapToolApplication app;
@@ -31,6 +31,18 @@ final class MapDropTarget {
         event.consume();
     }
 
+    /**
+     * The dragged library entry. The Tokens and Encounter tabs each hold their own copy of the library, refreshed by their
+     * own edits, so an entry imported in one tab may be missing from the other: the Encounter tab is asked first.
+     */
+    private DmProject.TokenDefinition resolve(String id) {
+        for (TokenBrowser browser : new TokenBrowser[]{app.encounterBrowser, app.tokenBrowser}) {
+            DmProject.TokenDefinition definition = browser == null ? null : browser.resolveDefinition(id);
+            if (definition != null) return definition;
+        }
+        return null;
+    }
+
     /** Places a dropped campaign actor or library token, or adds dropped image files as image layers. */
     void onDragDropped(DragEvent event) {
         Dragboard board = event.getDragboard();
@@ -45,8 +57,12 @@ final class MapDropTarget {
                 success = true;
             }
         } else if (board.hasContent(TokenBrowser.TOKEN)) {
-            DmProject.TokenDefinition definition = app.tokenBrowser.resolveDefinition((String) board.getContent(TokenBrowser.TOKEN));
-            if (definition != null) {
+            DmProject.TokenDefinition definition = resolve((String) board.getContent(TokenBrowser.TOKEN));
+            if (definition != null && definition.getEnvironment() != null) {
+                // An environment is no token: it becomes the map's environment.
+                app.encounter.dropped(definition);
+                success = true;
+            } else if (definition != null) {
                 var world = app.renderer.screenToWorld(event.getX(), event.getY(), app.mapView.dmCanvas.getWidth(),
                         app.mapView.dmCanvas.getHeight(), app.state.getProject().getViews().getDmCamera());
                 app.tokenEditing.addToken(definition, world.x(), world.y());

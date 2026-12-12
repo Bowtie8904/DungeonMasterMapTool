@@ -147,6 +147,10 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     MapLibraryService mapLibrary;
     MapBrowser mapBrowser;
     TokenBrowser tokenBrowser;
+    /** The Encounter tab: adversaries and environments. */
+    TokenBrowser encounterBrowser;
+    /** The level switcher and the map's environment, top left on the map. */
+    HBox mapTopLeft;
     ToggleButton sidebarToggle;
     final TokenLibraryService tokenLibrary = TokenLibraryService.configured();
     HBox onlinePausedBanner;
@@ -302,12 +306,23 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         StackPane.setMargin(chip, new Insets(12, 0, 0, 0));
         VBox topBanners = createTopBanners();
         multiLevel.levelSwitcher = multiLevel.createLevelSwitcher();
-        StackPane.setAlignment(multiLevel.levelSwitcher, Pos.TOP_LEFT);
-        StackPane.setMargin(multiLevel.levelSwitcher, new Insets(10));
+        multiLevel.levelSwitcher.managedProperty().bind(multiLevel.levelSwitcher.visibleProperty());
+        var environmentOverlay = encounter.createOverlay();
+        environmentOverlay.controls().forEach(dmControlVisibility::register);
+        // The statblock below the pill never reaches past the map's lower edge.
+        environmentOverlay.bindMaxPanelHeight(center.heightProperty().subtract(90));
+        mapTopLeft = new HBox(8, multiLevel.levelSwitcher, environmentOverlay);
+        mapTopLeft.setPickOnBounds(false);
+        mapTopLeft.setAlignment(Pos.TOP_LEFT);
+        mapTopLeft.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        StackPane.setAlignment(mapTopLeft, Pos.TOP_LEFT);
+        StackPane.setMargin(mapTopLeft, new Insets(10));
         onlineMaps.onlineMapControls = onlineMaps.createOnlineMapControls();
         onlineMaps.updateOnlineMapControls();
-        center.getChildren().addAll(chip, topBanners, multiLevel.levelSwitcher, controlsRegion);
+        center.getChildren().addAll(chip, topBanners, mapTopLeft, controlsRegion);
         addOnlineOverlays(center, controlsRegion);
+        // The open environment statblock reaches down past the connected players list and must stay readable above it.
+        mapTopLeft.toFront();
         center.getChildren().add(indicators.createBrushSizeLabel());
         remoteMaps.remoteTransferOverlay = new RemoteTransferOverlay();
         center.getChildren().add(remoteMaps.remoteTransferOverlay);
@@ -354,7 +369,8 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
         center.getChildren().add(fearOverlay);
         connectedPlayersOverlay = new ConnectedPlayersOverlay();
         StackPane.setAlignment(connectedPlayersOverlay, Pos.BOTTOM_LEFT);
-        StackPane.setMargin(connectedPlayersOverlay, new Insets(0, 0, 24, 25));
+        // Same left margin as the party strip above it; the strip's height leaves room for this list.
+        StackPane.setMargin(connectedPlayersOverlay, new Insets(0, 0, 24, 10));
         center.getChildren().add(connectedPlayersOverlay);
         fearOverlay.onReservedHeightChanged(() -> {
             if (flyoutRelayout != null) flyoutRelayout.run();
@@ -761,6 +777,7 @@ public class DungeonMasterMapToolApplication extends Application implements Stat
     final OnlineMapCoordinator onlineMaps = new OnlineMapCoordinator(state, this, projectService, mapSession,
             dmControlVisibility, ControllerHosts.onlineMaps(this));
     final OnlinePlayController onlinePlay = new OnlinePlayController(this);
+    final EncounterController encounter = new EncounterController(this);
     final PlayerViewportDragging playerViewport = new PlayerViewportDragging(this);
     final FogEditing fogEditing = new FogEditing(editing, brushSize, textEditing, () -> this.controls.syncControlsFromProject());
     final DmCanvasController canvas = new DmCanvasController(this);

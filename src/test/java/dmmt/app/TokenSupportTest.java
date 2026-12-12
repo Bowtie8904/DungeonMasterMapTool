@@ -71,8 +71,22 @@ class TokenSupportTest
             settings.setHiddenControls(Set.of("tokens.create"));
             f.app.controls.applySectionVisibility();
             assertFalse(visibility.registeredNodes().get("tokens.create").getFirst().isVisible());
-            assertEquals(9, api.describe().stream().filter(row -> row.get("id").toString().startsWith("tokens.")).count());
+            assertEquals(6, api.describe().stream().filter(row -> row.get("id").toString().startsWith("tokens.")).count());
+            assertEquals(7, api.describe().stream().filter(row -> row.get("id").toString().startsWith("encounter.")).count());
             assertTrue(api.keyImage("tokens.browser", null).length > 100);
+            api.execute("encounter.browser", Map.of());
+            assertSame(f.app.encounterBrowser, sidebar.getChildren().get(1));
+            var encounterTab = (javafx.scene.control.ToggleButton)f.app.library.encounterBrowserToggle;
+            var mapsTab = (javafx.scene.control.ToggleButton)f.app.library.mapBrowserToggle;
+            assertEquals(javafx.scene.control.ContentDisplay.LEFT, encounterTab.getContentDisplay(),
+                    "Only the selected tab shows its label");
+            assertEquals(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY, mapsTab.getContentDisplay());
+            assertTrue(mapsTab.getStyleClass().contains("library-icon-tab"));
+            settings.setHiddenSections(Set.of("encounter"));
+            f.app.controls.applySectionVisibility();
+            assertSame(maps, sidebar.getChildren().get(1));
+            assertFalse(encounterTab.isManaged());
+            assertEquals(javafx.scene.control.ContentDisplay.LEFT, mapsTab.getContentDisplay());
         });
     }
 
@@ -93,6 +107,8 @@ class TokenSupportTest
             assertEquals("maps", settings.get("ui.library.lastTab", null));
             ((javafx.scene.control.ToggleButton)f.app.library.tokenBrowserToggle).fire();
             assertEquals("tokens", settings.get("ui.library.lastTab", null));
+            ((javafx.scene.control.ToggleButton)f.app.library.encounterBrowserToggle).fire();
+            assertEquals("encounter", settings.get("ui.library.lastTab", null));
         });
     }
 

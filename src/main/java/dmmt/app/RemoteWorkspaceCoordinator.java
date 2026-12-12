@@ -59,8 +59,8 @@ final class RemoteWorkspaceCoordinator {
         /** The map library sidebar; null before it is built. */
         MapBrowser mapBrowser();
 
-        /** The token library sidebar; null before it is built. */
-        TokenBrowser tokenBrowser();
+        /** The token library sidebars (Tokens and Encounter tabs); empty before they are built. */
+        java.util.List<TokenBrowser> tokenBrowsers();
 
         /** The audio controls; null while audio is off. */
         AudioControls audioControls();
@@ -373,7 +373,7 @@ final class RemoteWorkspaceCoordinator {
         links.settings.tick();
         remoteMaps.updateRemoteBusyProgress();
         if (links.operations != null) links.operations.tick();
-        if (host.tokenBrowser() != null) host.tokenBrowser().tickRemote();
+        host.tokenBrowsers().forEach(TokenBrowser::tickRemote);
         if (host.audioControls() != null) host.audioControls().tickRemote();
         MapBrowser mapBrowser = host.mapBrowser();
         if (mapBrowser != null) {

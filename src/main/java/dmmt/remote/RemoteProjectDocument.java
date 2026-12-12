@@ -46,7 +46,7 @@ public final class RemoteProjectDocument {
             "views", Set.of("playerCamera", "playerFrozen", "playerZoomStep"),
             "fog", Set.of("enabled", "maskResolution", "geometry"),
             "lighting", Set.of("timeOfDayPreset", "lightTint", "brightCore", "ambientBrightness"),
-            "project", Set.of("schemaVersion", "pings", "weather", "textLayerVisible", "lastTextSettings"));
+            "project", Set.of("schemaVersion", "pings", "weather", "textLayerVisible", "lastTextSettings", "environment"));
 
     private final String projectId;
     private final Map<String, JsonNode> parts;
@@ -109,6 +109,7 @@ public final class RemoteProjectDocument {
         parts.put("project:weather", JSON.valueToTree(project.getWeather()));
         parts.put("project:textLayerVisible", JSON.valueToTree(project.isTextLayerVisible()));
         parts.put("project:lastTextSettings", JSON.valueToTree(project.getLastTextSettings()));
+        parts.put("project:environment", JSON.valueToTree(project.getEnvironment()));
         addEntities(parts, "imageLayers", project.getImageLayers(), DmProject.ImageLayer::getId);
         addEntities(parts, "interactables", project.getInteractables(), DmProject.Interactable::getId);
         addEntities(parts, "overlays", project.getOverlays(), DmProject.OverlayShape::getId);

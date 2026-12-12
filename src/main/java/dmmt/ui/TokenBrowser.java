@@ -9,6 +9,7 @@ import dmmt.remote.RemoteOperations;
 import dmmt.remote.RemoteTokens;
 import dmmt.service.TokenLibraryService;
 import dmmt.service.DaggerheartAdversaryClipboard;
+import dmmt.service.DaggerheartEnvironmentClipboard;
 import javafx.scene.Node;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.control.*;
@@ -22,7 +23,9 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignC;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignI;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignR;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignT;
 
 import java.io.IOException;
 import java.util.*;
@@ -47,14 +50,46 @@ public final class TokenBrowser extends VBox
         }
     }
 
+    /** The Tokens tab shows image tokens; the Encounter tab shows adversaries and environments. */
+    public enum Mode { TOKENS, ENCOUNTER }
+
+    /** What the Encounter tab's statblock entries do outside the library. */
+    public interface Hooks
+    {
+        /** Opens the statblock of a library adversary or environment. */
+        default void openStatblock(TokenDefinition token)
+        {
+        }
+
+        /** Makes {@code environment} the environment of the shown map. */
+        default void activateEnvironment(TokenDefinition environment)
+        {
+        }
+
+        /** The library id of the shown map's environment, or null. */
+        default String activeEnvironmentId()
+        {
+            return null;
+        }
+
+        /** The library changed (saved, deleted, reloaded); open statblocks refresh. */
+        default void libraryChanged()
+        {
+        }
+    }
+
     private final TokenLibraryService service;
     private final Consumer<TokenDefinition> changed;
+    private final Mode mode;
+    private final Hooks hooks;
     private final TreeView<Item> tree = new TreeView<>();
     private final TextField search = new TextField();
     private TokenLibraryService.Library library = new TokenLibraryService.Library();
     private final Map<String, Node> controls = new LinkedHashMap<>();
-    private final Set<String> expandedImages = new HashSet<>(Set.of(""));
-    private final Set<String> expandedAdversaries = new HashSet<>(Set.of(""));
+    private final Map<TokenLibraryService.Section, Set<String>> expandedFolders = new EnumMap<>(Map.of(
+            TokenLibraryService.Section.IMAGES, new HashSet<>(Set.of("")),
+            TokenLibraryService.Section.ADVERSARIES, new HashSet<>(Set.of("")),
+            TokenLibraryService.Section.ENVIRONMENTS, new HashSet<>(Set.of(""))));
     private final Label remoteStatus = new Label();
     private RemoteOperations.Connection remote;
     private long remoteEpoch;
@@ -62,82 +97,104 @@ public final class TokenBrowser extends VBox
     private long nextRemotePoll;
     private boolean remoteQuery;
     private boolean remoteMutation;
-    private boolean adversaries;
-    private final ToggleButton imagesSection = new ToggleButton("Images");
+    private TokenLibraryService.Section section;
     private final ToggleButton adversariesSection = new ToggleButton("Adversaries");
+    private final ToggleButton environmentsSection = new ToggleButton("Environments");
     private final Label hint = new Label();
 
     private record EditContext(RemoteOperations.Connection connection, long epoch, long revision) {}
 
+    /** The Tokens tab. */
     public TokenBrowser(TokenLibraryService service, Consumer<TokenDefinition> changed)
+    {
+        this(service, changed, Mode.TOKENS, new Hooks() { });
+    }
+
+    public TokenBrowser(TokenLibraryService service, Consumer<TokenDefinition> changed, Mode mode, Hooks hooks)
     {
         this.service = service;
         this.changed = changed;
+        this.mode = mode;
+        this.hooks = hooks;
+        section = mode == Mode.TOKENS ? TokenLibraryService.Section.IMAGES : TokenLibraryService.Section.ADVERSARIES;
         getStyleClass().add("sidebar");
         setPrefWidth(270);
         setMinWidth(200);
-        Label title = new Label("Token Library");
+        Label title = new Label(mode == Mode.TOKENS ? "Token Library" : "Encounter Library");
         title.getStyleClass().add("sidebar-title");
-        Button create = Icons.button(MaterialDesignA.ACCOUNT_PLUS_OUTLINE, "Create a token", () -> create(false, false));
-        Button image = Icons.button(MaterialDesignF.FILE_IMAGE_PLUS_OUTLINE, "Import a token image", () -> create(true, false));
-        Button paste = Icons.button(MaterialDesignC.CONTENT_PASTE, "Create token from clipboard", () -> create(false, true));
-        Button folder = Icons.button(MaterialDesignF.FOLDER_PLUS_OUTLINE, "New token folder", this::newFolder);
-        Button reload = Icons.button(MaterialDesignR.REFRESH, "Reload tokens", this::refresh);
-        Button importAdversary = Icons.button(MaterialDesignC.CONTENT_PASTE, "Import adversary from clipboard", this::importAdversary);
-        importAdversary.setText("Import clipboard");
-        controls.put("tokens.create", create);
-        controls.put("tokens.import", image);
-        controls.put("tokens.paste", paste);
-        controls.put("tokens.folder", folder);
-        controls.put("tokens.refresh", reload);
-        controls.put("tokens.images", imagesSection);
-        controls.put("tokens.adversaries", adversariesSection);
-        controls.put("tokens.adversaries.import", importAdversary);
-        ToggleGroup sections = new ToggleGroup();
-        imagesSection.setToggleGroup(sections);
-        adversariesSection.setToggleGroup(sections);
-        imagesSection.setSelected(true);
-        imagesSection.setGraphic(Icons.icon(MaterialDesignI.IMAGE_FRAME, 14));
-        adversariesSection.setGraphic(Icons.icon(MaterialDesignS.SWORD_CROSS, 14));
-        for (ToggleButton section : List.of(imagesSection, adversariesSection))
+        String prefix = mode == Mode.TOKENS ? "tokens." : "encounter.";
+        Button folder = Icons.button(MaterialDesignF.FOLDER_PLUS_OUTLINE,
+                mode == Mode.TOKENS ? "New token folder" : "New folder", this::newFolder);
+        Button reload = Icons.button(MaterialDesignR.REFRESH,
+                mode == Mode.TOKENS ? "Reload tokens" : "Reload the encounter library", this::refresh);
+        controls.put(prefix + "folder", folder);
+        controls.put(prefix + "refresh", reload);
+        HBox actions;
+        if (mode == Mode.TOKENS)
         {
-            section.setMinWidth(0);
-            section.setPrefWidth(100);
-            section.setMaxWidth(Double.MAX_VALUE);
-            HBox.setHgrow(section, Priority.ALWAYS);
+            Button create = Icons.button(MaterialDesignA.ACCOUNT_PLUS_OUTLINE, "Create a token", () -> create(false, false));
+            Button image = Icons.button(MaterialDesignF.FILE_IMAGE_PLUS_OUTLINE, "Import a token image", () -> create(true, false));
+            Button paste = Icons.button(MaterialDesignC.CONTENT_PASTE, "Create token from clipboard", () -> create(false, true));
+            controls.put("tokens.create", create);
+            controls.put("tokens.import", image);
+            controls.put("tokens.paste", paste);
+            HBox imageActions = new HBox(create, image, paste);
+            imageActions.getStyleClass().add("toolbar-row");
+            actions = new HBox(imageActions, folder, reload);
+            search.setPromptText("Search tokens and folders");
+            getChildren().add(title);
         }
-        HBox imageActions = new HBox(create, image, paste);
-        imageActions.getStyleClass().add("toolbar-row");
-        HBox adversaryActions = new HBox(importAdversary);
-        adversaryActions.getStyleClass().add("toolbar-row");
-        adversaryActions.setVisible(false);
-        adversaryActions.setManaged(false);
-        imagesSection.setOnAction(e -> showSection(false, imageActions, adversaryActions));
-        adversariesSection.setOnAction(e -> showSection(true, imageActions, adversaryActions));
-        HBox sectionActions = new HBox(imagesSection, adversariesSection);
-        sectionActions.getStyleClass().add("token-section-switch");
-        HBox actions = new HBox(imageActions, adversaryActions, folder, reload);
+        else
+        {
+            Button importAdversary = Icons.button(MaterialDesignC.CONTENT_PASTE, "Import adversary from clipboard", this::importAdversary);
+            importAdversary.setText("Import clipboard");
+            Button importEnvironment = Icons.button(MaterialDesignC.CONTENT_PASTE, "Import environment from clipboard",
+                    this::importEnvironment);
+            importEnvironment.setText("Import clipboard");
+            controls.put("encounter.adversaries", adversariesSection);
+            controls.put("encounter.environments", environmentsSection);
+            controls.put("encounter.adversaries.import", importAdversary);
+            controls.put("encounter.environments.import", importEnvironment);
+            ToggleGroup sections = new ToggleGroup();
+            adversariesSection.setToggleGroup(sections);
+            environmentsSection.setToggleGroup(sections);
+            adversariesSection.setSelected(true);
+            adversariesSection.setGraphic(Icons.icon(MaterialDesignS.SWORD_CROSS, 14));
+            environmentsSection.setGraphic(Icons.icon(MaterialDesignT.TERRAIN, 14));
+            for (ToggleButton toggle : List.of(adversariesSection, environmentsSection))
+            {
+                toggle.setMinWidth(0);
+                toggle.setPrefWidth(100);
+                toggle.setMaxWidth(Double.MAX_VALUE);
+                HBox.setHgrow(toggle, Priority.ALWAYS);
+            }
+            HBox adversaryActions = new HBox(importAdversary);
+            adversaryActions.getStyleClass().add("toolbar-row");
+            HBox environmentActions = new HBox(importEnvironment);
+            environmentActions.getStyleClass().add("toolbar-row");
+            adversariesSection.setOnAction(e -> showSection(TokenLibraryService.Section.ADVERSARIES, adversaryActions, environmentActions));
+            environmentsSection.setOnAction(e -> showSection(TokenLibraryService.Section.ENVIRONMENTS, adversaryActions, environmentActions));
+            HBox sectionActions = new HBox(adversariesSection, environmentsSection);
+            sectionActions.getStyleClass().add("token-section-switch");
+            actions = new HBox(adversaryActions, environmentActions, folder, reload);
+            getChildren().addAll(title, sectionActions);
+            showSection(TokenLibraryService.Section.ADVERSARIES, adversaryActions, environmentActions);
+        }
         actions.getStyleClass().add("toolbar-row");
-        search.setPromptText("Search tokens and folders");
-        search.setId("token-search");
+        search.setId(mode == Mode.TOKENS ? "token-search" : "encounter-search");
         search.textProperty().addListener((obs, was, value) -> rebuild());
         tree.setCellFactory(view -> new TokenCell());
         VBox.setVgrow(tree, Priority.ALWAYS);
         tree.setOnKeyPressed(e -> {
             Item selected = selected();
             if (e.getCode() == KeyCode.ENTER && selected != null && selected.token != null)
-                edit(selected.token);
+                open(selected.token);
             else if (e.getCode() == KeyCode.F2 && selected != null)
                 rename(selected);
             else if (e.getCode() == KeyCode.DELETE && selected != null)
                 delete(selected);
             else if (e.isControlDown() && e.getCode() == KeyCode.V)
-            {
-                if (adversaries)
-                    importAdversary();
-                else
-                    create(false, true);
-            }
+                importClipboard();
             else
                 return;
             e.consume();
@@ -149,41 +206,88 @@ public final class TokenBrowser extends VBox
                 e.consume();
             }
         });
-        hint.setText("Drag tokens onto the map or into folders. Right-click to edit. Ctrl+V imports a clipboard image.");
+        if (mode == Mode.TOKENS)
+            hint.setText("Drag tokens onto the map or into folders. Right-click to edit. Ctrl+V imports a clipboard image.");
         hint.getStyleClass().add("muted");
         hint.setWrapText(true);
         remoteStatus.getStyleClass().add("muted");
         remoteStatus.setWrapText(true);
         remoteStatus.setVisible(false);
         remoteStatus.setManaged(false);
-        getChildren().addAll(title, sectionActions, actions, search, tree, hint, remoteStatus);
+        getChildren().addAll(actions, search, tree, hint, remoteStatus);
         refresh();
     }
 
-    private void showSection(boolean value, HBox imageActions, HBox adversaryActions)
+    private void showSection(TokenLibraryService.Section value, HBox adversaryActions, HBox environmentActions)
     {
-        adversaries = value;
-        imagesSection.setSelected(!value);
-        adversariesSection.setSelected(value);
-        imageActions.setVisible(!value);
-        imageActions.setManaged(!value);
-        adversaryActions.setVisible(value);
-        adversaryActions.setManaged(value);
-        hint.setText(value
-                ? "Import adversaries with Ctrl+V. Drag onto any map for a fresh encounter. Placed adversaries are independent copies."
-                : "Drag tokens onto the map or into folders. Right-click to edit. Ctrl+V imports a clipboard image.");
+        section = value;
+        boolean environments = value == TokenLibraryService.Section.ENVIRONMENTS;
+        adversariesSection.setSelected(!environments);
+        environmentsSection.setSelected(environments);
+        adversaryActions.setVisible(!environments);
+        adversaryActions.setManaged(!environments);
+        environmentActions.setVisible(environments);
+        environmentActions.setManaged(environments);
+        search.setPromptText(environments ? "Search environments and folders" : "Search adversaries and folders");
+        hint.setText(environments
+                ? "Import environments with Ctrl+V. Double-click opens the statblock. Drag onto the map to make it the map's environment."
+                : "Import adversaries with Ctrl+V. Double-click opens the statblock. Drag onto any map for a fresh encounter; placed adversaries are independent copies.");
         rebuild();
+    }
+
+    /** Ctrl+V: a clipboard image in the Tokens tab, a companion export in the Encounter tab's shown section. */
+    private void importClipboard()
+    {
+        if (mode == Mode.TOKENS)
+            create(false, true);
+        else if (section == TokenLibraryService.Section.ENVIRONMENTS)
+            importEnvironment();
+        else
+            importAdversary();
+    }
+
+    /** Double-click and Enter: statblocks open their statblock, image tokens their editor. */
+    private void open(TokenDefinition token)
+    {
+        if (token.getAdversary() != null || token.getEnvironment() != null)
+            hooks.openStatblock(TokenLibraryService.copy(token));
+        else
+            edit(token);
+    }
+
+    /** Re-renders the rows, for example after the shown map's environment changed. */
+    public void refreshRows()
+    {
+        tree.refresh();
+    }
+
+    /** Copies of every library entry shown by this browser's host library (all sections). */
+    public List<TokenDefinition> entries()
+    {
+        return library.getEntries().stream().filter(e -> !e.isDeleted())
+                      .map(e -> TokenLibraryService.copy(e.getToken())).toList();
+    }
+
+    /** The library adversary called {@code name} (ignoring case), or null. */
+    public TokenDefinition findAdversary(String name)
+    {
+        if (name == null)
+            return null;
+        return library.getEntries().stream()
+                      .filter(e -> !e.isDeleted() && e.getToken().getAdversary() != null)
+                      .filter(e -> name.trim().equalsIgnoreCase(TokenLibraryService.adversaryName(e.getToken())))
+                      .map(e -> TokenLibraryService.copy(e.getToken())).findFirst().orElse(null);
     }
 
     private TokenLibraryService.Section section()
     {
-        return adversaries ? TokenLibraryService.Section.ADVERSARIES : TokenLibraryService.Section.IMAGES;
+        return section;
     }
 
-    /** Expanded folders of the shown tab; each tab remembers its own. */
+    /** Expanded folders of the shown section; each section remembers its own. */
     private Set<String> expanded()
     {
-        return adversaries ? expandedAdversaries : expandedImages;
+        return expandedFolders.get(section);
     }
 
     public Map<String, Node> controls()
@@ -256,6 +360,7 @@ public final class TokenBrowser extends VBox
         attempt(() -> {
             library = service.load();
             rebuild();
+            hooks.libraryChanged();
         });
     }
 
@@ -306,6 +411,7 @@ public final class TokenBrowser extends VBox
         remoteRevision = prepared.state().revision();
         remoteStatus.setText("Host token library");
         rebuild();
+        hooks.libraryChanged();
     }
 
     private EditContext editContext() throws IOException
@@ -468,10 +574,7 @@ public final class TokenBrowser extends VBox
     {
         attempt(() -> {
             EditContext context = editContext();
-            // A selection in the Adversaries tree is no folder of the Images tree the new token lands in.
-            String folder = adversaries ? "" : selectedFolder();
-            if (adversaries)
-                imagesSection.fire();
+            String folder = selectedFolder();
             if (context.connection != null)
             {
                 var original = TokenDefinition.builder().id(UUID.randomUUID().toString()).name("New token").build();
@@ -518,10 +621,10 @@ public final class TokenBrowser extends VBox
     {
         attempt(() -> {
             EditContext context = editContext();
-            // A selection in the Images tree is no folder of the Adversaries tree the import lands in.
-            String folder = adversaries ? selectedFolder() : "";
-            var imported =new DaggerheartAdversaryClipboard().parse(Clipboard.getSystemClipboard().getString());
-            if (!adversaries)
+            // A selection in the Environments tree is no folder of the Adversaries tree the import lands in.
+            String folder = section == TokenLibraryService.Section.ADVERSARIES ? selectedFolder() : "";
+            var imported = new DaggerheartAdversaryClipboard().parse(Clipboard.getSystemClipboard().getString());
+            if (section != TokenLibraryService.Section.ADVERSARIES)
                 adversariesSection.fire();
             TokenDefinition token = imported.tokenDefinition();
             if (imported.imageUrl() == null || imported.imageUrl().isBlank())
@@ -551,6 +654,45 @@ public final class TokenBrowser extends VBox
     }
 
     private record DownloadedArtwork(String reference, javafx.scene.image.Image image) { }
+
+    /**
+     * Imports a companion environment export into the selected Environments folder. Its artwork, when the export has one,
+     * is downloaded from this computer; the entry is saved directly, the image can be changed later with "Edit image...".
+     */
+    private void importEnvironment()
+    {
+        attempt(() -> {
+            EditContext context = editContext();
+            // A selection in the Adversaries tree is no folder of the Environments tree the import lands in.
+            String folder = section == TokenLibraryService.Section.ENVIRONMENTS ? selectedFolder() : "";
+            var imported = new DaggerheartEnvironmentClipboard().parse(Clipboard.getSystemClipboard().getString());
+            if (section != TokenLibraryService.Section.ENVIRONMENTS)
+                environmentsSection.fire();
+            TokenDefinition token = imported.tokenDefinition();
+            if (imported.imageUrl() == null || imported.imageUrl().isBlank())
+            {
+                save(token, folder, context);
+                return;
+            }
+            BusyWork.run(window(), "Importing environment", "Downloading the artwork for " + token.getName() + "...",
+                    progress -> {
+                        String reference = DaggerheartAdversaryClipboard.downloadLocalImage(imported.imageUrl());
+                        return new DownloadedArtwork(reference, TokenArt.decode(reference));
+                    },
+                    artwork -> attempt(() -> {
+                        requireContext(context);
+                        TokenArt.applySource(token, artwork.image(), artwork.reference());
+                        save(token, folder, context);
+                    }),
+                    error -> attempt(() -> {
+                        requireContext(context);
+                        LOG.warn("Could not import environment artwork", error);
+                        Dialogs.error(window(), "Could not import environment artwork",
+                                message(error) + "\nThe environment is imported without an image; add one with \"Edit image...\".");
+                        save(token, folder, context);
+                    }));
+        });
+    }
 
     private void editImportedAdversary(TokenDefinition token, String folder, EditContext context)
     {
@@ -711,12 +853,26 @@ public final class TokenBrowser extends VBox
         ContextMenu menu = new ContextMenu();
         if (item.token != null)
         {
-            menu.getItems().add(action("Edit image, color and size...", () -> edit(item.token)));
+            if (item.token.getEnvironment() != null)
+            {
+                menu.getItems().addAll(action("Open statblock", () -> open(item.token)),
+                        action("Make active on this map", () -> hooks.activateEnvironment(TokenLibraryService.copy(item.token))),
+                        new SeparatorMenuItem(), action("Edit image...", () -> edit(item.token)));
+            }
+            else if (item.token.getAdversary() != null)
+            {
+                menu.getItems().addAll(action("Open statblock", () -> open(item.token)), new SeparatorMenuItem(),
+                        action("Edit image, color and size...", () -> edit(item.token)));
+            }
+            else
+                menu.getItems().add(action("Edit image, color and size...", () -> edit(item.token)));
             menu.getItems().add(action("Duplicate", () -> save(TokenLibraryService.duplicate(item.token), item.folder)));
         }
         else
         {
-            if (adversaries)
+            if (section == TokenLibraryService.Section.ENVIRONMENTS)
+                menu.getItems().add(action("Import environment from clipboard...", this::importEnvironment));
+            else if (section == TokenLibraryService.Section.ADVERSARIES)
                 menu.getItems().add(action("Import adversary from clipboard...", this::importAdversary));
             else
                 menu.getItems().add(action("New token here...", () -> create(false, false)));
@@ -742,7 +898,7 @@ public final class TokenBrowser extends VBox
         {
             setOnMouseClicked(e -> {
                 if (e.getButton() == MouseButton.PRIMARY && e.getClickCount() == 2 && getItem() != null && getItem().token != null)
-                    edit(getItem().token);
+                    open(getItem().token);
             });
             setOnContextMenuRequested(e -> {
                 if (getItem() == null)
@@ -833,6 +989,23 @@ public final class TokenBrowser extends VBox
             setTooltip(new Tooltip(item.name()));
             if (item.token == null)
                 setGraphic(Icons.icon(MaterialDesignF.FOLDER_OUTLINE));
+            else if (item.token.getEnvironment() != null)
+            {
+                setText(null);
+                Label name = new Label(item.name());
+                name.setMinWidth(0);
+                HBox row = new HBox(6, environmentThumb(item.token), name);
+                row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                if (item.token.getId().equals(hooks.activeEnvironmentId()))
+                {
+                    var marker = Icons.icon(MaterialDesignM.MAP_MARKER, 13);
+                    marker.getStyleClass().add("environment-active-marker");
+                    Tooltip.install(marker, new Tooltip("The shown map's environment"));
+                    row.getChildren().add(marker);
+                    setAccessibleText(item.name() + ", the shown map's environment");
+                }
+                setGraphic(row);
+            }
             else
             {
                 Canvas thumb = new Canvas(36, 36);
@@ -840,6 +1013,43 @@ public final class TokenBrowser extends VBox
                 setGraphic(thumb);
             }
         }
+    }
+
+    /** A 36 px rounded square of the environment's artwork, or the terrain icon without one. */
+    private static Node environmentThumb(TokenDefinition token)
+    {
+        javafx.scene.layout.StackPane frame = new javafx.scene.layout.StackPane();
+        frame.getStyleClass().add("environment-thumb");
+        frame.setMinSize(34, 34);
+        frame.setPrefSize(34, 34);
+        frame.setMaxSize(34, 34);
+        javafx.scene.image.Image image = null;
+        try
+        {
+            image = token.getImage() == null ? null : TokenArt.decode(token.getImage());
+        }
+        catch (RuntimeException error)
+        {
+            LOG.debug("Environment thumbnail unreadable", error);
+        }
+        if (image != null)
+        {
+            javafx.scene.image.ImageView view = new javafx.scene.image.ImageView(image);
+            view.setFitWidth(34);
+            view.setFitHeight(34);
+            view.setSmooth(true);
+            javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle(34, 34);
+            clip.setArcWidth(10);
+            clip.setArcHeight(10);
+            view.setClip(clip);
+            frame.getChildren().add(view);
+        }
+        else
+            frame.getChildren().add(Icons.icon(MaterialDesignT.TERRAIN, 18));
+        javafx.scene.layout.StackPane cell = new javafx.scene.layout.StackPane(frame);
+        cell.setMinSize(36, 36);
+        cell.setPrefSize(36, 36);
+        return cell;
     }
 
     @FunctionalInterface

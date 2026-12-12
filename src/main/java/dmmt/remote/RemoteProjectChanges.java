@@ -121,6 +121,7 @@ public final class RemoteProjectChanges {
             case "weather" -> update(target.getWeather(), source.getWeather());
             case "textLayerVisible" -> target.setTextLayerVisible(source.isTextLayerVisible());
             case "lastTextSettings" -> target.setLastTextSettings(copy(source.getLastTextSettings(), DmProject.TextSettings.class));
+            case "environment" -> target.setEnvironment(copy(source.getEnvironment(), DmProject.MapEnvironment.class));
             default -> throw new IllegalArgumentException("Unknown project target.");
         }
     }

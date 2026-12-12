@@ -291,8 +291,16 @@ public class MultiLevelService {
                         .borderColor(text.getBorderColor())
                         .autoSize(text.isAutoSize())
                         .build())
+                .environment(copyEnvironment(project.getEnvironment()))
                 .build();
     }
+
+    /** A deep copy of a map environment; null stays null. */
+    public static DmProject.MapEnvironment copyEnvironment(DmProject.MapEnvironment environment) {
+        return environment == null ? null : ENVIRONMENT_COPIES.convertValue(environment, DmProject.MapEnvironment.class);
+    }
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper ENVIRONMENT_COPIES = JsonMappers.create();
 
     /** Makes a level match the settings shared by all levels. */
     public void applyShared(MultiLevelManifest.SharedSettings shared, DmProject project) {
@@ -320,6 +328,7 @@ public class MultiLevelService {
             project.getViews().getDmCamera().setZoom(shared.getDmZoom());
         }
         project.setTextLayerVisible(shared.isTextLayerVisible());
+        project.setEnvironment(copyEnvironment(shared.getEnvironment()));
         if (shared.getLastTextSettings() != null) {
             DmProject.TextSettings text = shared.getLastTextSettings();
             project.setLastTextSettings(DmProject.TextSettings.builder()

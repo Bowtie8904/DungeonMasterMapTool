@@ -97,7 +97,10 @@ final class RemoteHostServices {
         var tokens = new RemoteTokens(
                 () -> app.tokenLibrary, store, cache.resolve("tokens"), workerExecutor, Platform::runLater,
                 app.tokenEditing::tokenDefinitionChanged);
-        if (app.tokenBrowser != null) tokens.setLibraryChanged(app.tokenBrowser::refresh);
+        tokens.setLibraryChanged(() -> {
+            if (app.tokenBrowser != null) app.tokenBrowser.refresh();
+            if (app.encounterBrowser != null) app.encounterBrowser.refresh();
+        });
         saveHost.operations().register("tokens", tokens);
         var audio = new RemoteAudio(
                 () -> Tuning.AUDIO_ENABLED.get() ? app.audioControls : null,

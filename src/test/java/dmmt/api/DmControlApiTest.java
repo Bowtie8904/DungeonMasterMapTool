@@ -290,7 +290,7 @@ class DmControlApiTest {
                 registry.setAccessible(true);
                 DmControlApi api = new DmControlApi((ControlVisibility) registry.get(app));
                 Set<String> expected = AppSettings.SIDEBAR_CONTROLS.stream()
-                        .filter(control -> !Set.of("tokens", "session", "online").contains(control.sectionId())).map(AppSettings.SidebarControl::id)
+                        .filter(control -> !Set.of("tokens", "encounter", "session", "online").contains(control.sectionId())).map(AppSettings.SidebarControl::id)
                         .filter(id -> !id.equals("lighting.hint")).collect(Collectors.toSet());
                 expected.addAll(Set.of("online.measure.distance", "online.measure.radius", "online.measure.cone",
                         "online.measure.rect", "online.measure.color"));

@@ -1800,6 +1800,9 @@
 .adversary-roll:hover { -fx-background-color: #d49a3b44; }
 .adversary-roll.reaction { -fx-text-fill: #9fc0f7; -fx-background-color: #4a78d422; -fx-border-color: #4a78d466; }
 .adversary-roll.reaction:hover { -fx-background-color: #4a78d444; }
+.adversary-roll.countdown { -fx-text-fill: #9fe0b0; -fx-background-color: #4fae6a22; -fx-border-color: #4fae6a66; -fx-graphic-text-gap: 3; }
+.adversary-roll.countdown:hover { -fx-background-color: #4fae6a44; }
+.adversary-countdown-icon { -fx-icon-color: #9fe0b0; -fx-icon-size: 12px; }
 .adversary-adv-btn { -fx-padding: 6 10; }
 .adversary-adv-btn:selected.adv { -fx-text-fill: #9fe0b0; -fx-border-color: #4fae6a; -fx-background-color: #4fae6a33; }
 .adversary-adv-btn:selected.norm { -fx-text-fill: #9fc0f7; -fx-border-color: #4a78d4; -fx-background-color: #4a78d433; }
@@ -2483,4 +2486,84 @@
 .effects-window .text-area .content {
     -fx-background-color: #121418;
     -fx-background-radius: 6;
+}
+
+/* ---------- Daggerheart environments ---------- */
+
+.environment-thumb {
+    -fx-background-color: #252930;
+    -fx-background-radius: 7;
+    -fx-border-color: #4b5260;
+    -fx-border-radius: 7;
+    -fx-border-width: 1.5;
+}
+.environment-thumb .ikonli-font-icon {
+    -fx-icon-color: #9da9b9;
+}
+.environment-active-marker {
+    -fx-icon-color: -dm-accent;
+}
+/* The pill shares the level switcher's frame; this keeps both the same height. */
+.environment-switcher {
+    -fx-min-height: 40;
+    -fx-padding: 4 6 4 4;
+}
+/* The pill's face (icon, name, Difficulty) is the toggle that opens the statblock. */
+.environment-pill-toggle {
+    -fx-background-color: transparent;
+    -fx-background-radius: 6;
+    -fx-border-color: transparent;
+    -fx-border-radius: 6;
+    -fx-padding: 4 8 4 6;
+    -fx-cursor: hand;
+}
+.environment-pill-toggle:hover {
+    -fx-background-color: -dm-surface-3;
+}
+.environment-pill-toggle:selected {
+    -fx-background-color: #3c3327;
+    -fx-border-color: #715633;
+}
+.environment-pill-toggle:selected .environment-name {
+    -fx-text-fill: -dm-accent;
+}
+
+.environment-name {
+    -fx-font-weight: bold;
+}
+.environment-name:empty {
+    -fx-text-fill: -dm-muted;
+    -fx-font-weight: normal;
+}
+.environment-panel {
+    -fx-background-color: rgba(26, 28, 33, 0.96);
+    -fx-background-radius: 12;
+    -fx-border-color: #30343c;
+    -fx-border-radius: 12;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 18, 0, 0, 5);
+}
+.environment-panel-header {
+    -fx-padding: 4 6 4 12;
+    -fx-border-color: transparent transparent #2a313b transparent;
+}
+.environment-panel-content {
+    -fx-padding: 12;
+}
+.environment-panel-content .adversary-heading {
+    -fx-font-size: 18px;
+}
+.environment-panel-scroll,
+.environment-panel-scroll > .viewport,
+.environment-panel-scroll > .corner {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+.environment-picker {
+    -fx-background-color: #262a31;
+    -fx-background-radius: 8;
+    -fx-border-color: #3a3f48;
+    -fx-border-radius: 8;
+    -fx-padding: 6;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.6), 16, 0, 0, 4);
 }

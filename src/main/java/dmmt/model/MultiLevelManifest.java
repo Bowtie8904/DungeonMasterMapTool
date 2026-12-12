@@ -98,5 +98,8 @@ public class MultiLevelManifest {
         @Builder.Default
         private boolean textLayerVisible = true;
         private DmProject.TextSettings lastTextSettings;
+        /** The map's environment, the same on every level; {@code null} when the map has none. */
+        @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+        private DmProject.MapEnvironment environment;
     }
 }

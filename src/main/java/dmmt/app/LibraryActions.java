@@ -34,6 +34,7 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignE;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignF;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignL;
 import org.kordamp.ikonli.materialdesign2.MaterialDesignM;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignS;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -69,6 +70,7 @@ final class LibraryActions {
     private final DungeonMasterMapToolApplication app;
     VBox librarySidebar;
     ToggleButton tokenBrowserToggle;
+    ToggleButton encounterBrowserToggle;
     ToggleButton mapBrowserToggle;
 
     LibraryActions(DungeonMasterMapToolApplication app) {
@@ -79,10 +81,14 @@ final class LibraryActions {
         app.mapBrowser = new MapBrowser(app.mapLibrary, createBrowserHost(), new RecentMaps(app.preferences));
         app.mapBrowser.addAction(app.autoSave.createAutoSaveMenu());
         app.tokenBrowser = new TokenBrowser(app.tokenLibrary, app.tokenEditing::tokenDefinitionChanged);
+        app.encounterBrowser = new TokenBrowser(app.tokenLibrary, app.tokenEditing::tokenDefinitionChanged,
+                TokenBrowser.Mode.ENCOUNTER, app.encounter.browserHooks());
         mapBrowserToggle = new ToggleButton("Maps");
         mapBrowserToggle.setGraphic(Icons.icon(MaterialDesignM.MAP_OUTLINE));
         tokenBrowserToggle = new ToggleButton("Tokens");
         tokenBrowserToggle.setGraphic(Icons.icon(MaterialDesignA.ACCOUNT_CIRCLE_OUTLINE));
+        encounterBrowserToggle = new ToggleButton("Encounter");
+        encounterBrowserToggle.setGraphic(Icons.icon(MaterialDesignS.SWORD_CROSS));
         app.sidebarTabs.sessionToggle = new ToggleButton("DM Link");
         app.sidebarTabs.sessionToggle.setGraphic(Icons.icon(MaterialDesignL.LAN_CONNECT));
         app.sidebarTabs.sessionToggle.getProperties().put("remote.lifecycle", true);
@@ -93,27 +99,39 @@ final class LibraryActions {
         ToggleGroup libraryTabs = new ToggleGroup();
         mapBrowserToggle.setToggleGroup(libraryTabs);
         tokenBrowserToggle.setToggleGroup(libraryTabs);
+        encounterBrowserToggle.setToggleGroup(libraryTabs);
         app.sidebarTabs.sessionToggle.setToggleGroup(libraryTabs);
         app.sidebarTabs.onlineToggle.setToggleGroup(libraryTabs);
         mapBrowserToggle.setSelected(true);
-        HBox tabs = new HBox(mapBrowserToggle, tokenBrowserToggle, app.sidebarTabs.sessionToggle, app.sidebarTabs.onlineToggle);
-        for (ToggleButton tab : List.of(mapBrowserToggle, tokenBrowserToggle)) {
-            tab.setMaxWidth(Double.MAX_VALUE);
-            tab.setMinWidth(Region.USE_PREF_SIZE);
-            HBox.setHgrow(tab, Priority.ALWAYS);
-        }
+        List<ToggleButton> allTabs = List.of(mapBrowserToggle, tokenBrowserToggle, encounterBrowserToggle,
+                app.sidebarTabs.sessionToggle, app.sidebarTabs.onlineToggle);
+        HBox tabs = new HBox();
+        tabs.getChildren().addAll(allTabs);
+        mapBrowserToggle.setTooltip(new Tooltip("Maps: the map library"));
+        tokenBrowserToggle.setTooltip(new Tooltip("Tokens: image tokens"));
+        encounterBrowserToggle.setTooltip(new Tooltip("Encounter: adversaries and environments"));
         app.sidebarTabs.sessionToggle.setTooltip(new Tooltip("DM Link: let another DM control this app over the LAN"));
         app.sidebarTabs.onlineToggle.setTooltip(new Tooltip("Online Play: campaigns, players and the browser session"));
-        for (ToggleButton tab : List.of(app.sidebarTabs.sessionToggle, app.sidebarTabs.onlineToggle)) {
-            tab.setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
-            tab.getStyleClass().add("library-icon-tab");
-            tab.setMinWidth(Region.USE_PREF_SIZE);
-        }
+        for (ToggleButton tab : allTabs) tab.setMinWidth(Region.USE_PREF_SIZE);
+        // Five tabs do not fit with labels: only the selected tab shows its label and takes the free width.
+        Runnable labelSelected = () -> {
+            for (ToggleButton tab : allTabs) {
+                boolean selected = tab.isSelected();
+                tab.setContentDisplay(selected ? ContentDisplay.LEFT : ContentDisplay.GRAPHIC_ONLY);
+                tab.getStyleClass().remove("library-icon-tab");
+                if (!selected) tab.getStyleClass().add("library-icon-tab");
+                tab.setMaxWidth(selected ? Double.MAX_VALUE : Region.USE_PREF_SIZE);
+                HBox.setHgrow(tab, selected ? Priority.ALWAYS : Priority.NEVER);
+            }
+        };
+        labelSelected.run();
+        libraryTabs.selectedToggleProperty().addListener((obs, was, selected) -> labelSelected.run());
         tabs.getStyleClass().add("library-tabs");
         librarySidebar = new VBox(tabs, app.mapBrowser);
         librarySidebar.setPrefWidth(290);
         VBox.setVgrow(app.mapBrowser, Priority.ALWAYS);
         VBox.setVgrow(app.tokenBrowser, Priority.ALWAYS);
+        VBox.setVgrow(app.encounterBrowser, Priority.ALWAYS);
         VBox.setVgrow(app.sessionScroll, Priority.ALWAYS);
         VBox.setVgrow(app.onlineScroll, Priority.ALWAYS);
         libraryTabs.selectedToggleProperty().addListener((obs, was, selected) -> {
@@ -121,16 +139,19 @@ final class LibraryActions {
                 libraryTabs.selectToggle(mapBrowserToggle);
                 return;
             }
-            if (selected == mapBrowserToggle || selected == tokenBrowserToggle) {
-                app.prefs.set(AppPreferences.LIBRARY_LAST_TAB, selected == tokenBrowserToggle ? "tokens" : "maps");
+            if (selected == mapBrowserToggle || selected == tokenBrowserToggle || selected == encounterBrowserToggle) {
+                app.prefs.set(AppPreferences.LIBRARY_LAST_TAB, selected == tokenBrowserToggle ? "tokens"
+                        : selected == encounterBrowserToggle ? "encounter" : "maps");
             }
             if (selected == app.sidebarTabs.onlineToggle) app.onlinePanel.show();
             librarySidebar.getChildren().set(1, selected == tokenBrowserToggle ? app.tokenBrowser
+                    : selected == encounterBrowserToggle ? app.encounterBrowser
                     : selected == app.sidebarTabs.sessionToggle ? app.sessionScroll
                     : selected == app.sidebarTabs.onlineToggle ? app.onlineScroll : app.mapBrowser);
         });
-        libraryTabs.selectToggle("tokens".equalsIgnoreCase(app.prefs.get(AppPreferences.LIBRARY_LAST_TAB))
-                ? tokenBrowserToggle : mapBrowserToggle);
+        String lastTab = app.prefs.get(AppPreferences.LIBRARY_LAST_TAB);
+        libraryTabs.selectToggle("tokens".equalsIgnoreCase(lastTab) ? tokenBrowserToggle
+                : "encounter".equalsIgnoreCase(lastTab) ? encounterBrowserToggle : mapBrowserToggle);
         registerSidebarControls();
         app.leftColumn = new VBox(librarySidebar);
         app.leftColumn.getStyleClass().add("left-column");
@@ -166,6 +187,7 @@ final class LibraryActions {
      */
     private void registerSidebarControls() {
         app.dmControlVisibility.register("tokens.browser", tokenBrowserToggle);
+        app.dmControlVisibility.register("encounter.browser", encounterBrowserToggle);
         app.dmControlVisibility.register("session.browser", app.sidebarTabs.sessionToggle);
         app.dmControlVisibility.register("online.browser", app.sidebarTabs.onlineToggle);
         app.dmControlVisibility.register("online.chat", app.chatSection.railButton());
@@ -180,6 +202,7 @@ final class LibraryActions {
         app.dmControlVisibility.register("online.party.showDisabled", app.onlinePanel.partyDock().showDisabledToggle());
         if (app.fearOverlay != null) app.fearOverlay.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
         app.tokenBrowser.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
+        app.encounterBrowser.controls().forEach((id, node) -> app.dmControlVisibility.register(id, node));
         PartyDock partyDock = app.onlinePanel.partyDock();
         partyDock.pinnedProperty().set(app.prefs.get(AppPreferences.PARTY_PINNED));
         partyDock.showDisabledProperty().set(app.prefs.get(AppPreferences.PARTY_SHOW_DISABLED));

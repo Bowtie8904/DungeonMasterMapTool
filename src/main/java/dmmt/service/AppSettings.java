@@ -61,6 +61,7 @@ public final class AppSettings {
     public static final List<SidebarSection> SIDEBAR_SECTIONS = List.of(
             new SidebarSection("tools", "Tools", "Select tool, fog brushes, rectangles and room fill."),
             new SidebarSection("tokens", "Tokens", "Token library tab and creation controls in the left sidebar."),
+            new SidebarSection("encounter", "Encounter", "Adversary and environment library tab in the left sidebar."),
             new SidebarSection("session", "DM Link", "LAN remote-control tab (DM to DM) in the left sidebar (always shown while a link is active)."),
             new SidebarSection("online", "Online Play", "Tab for hosting browser-based online play for players (not DM control)."),
             new SidebarSection("fog", "Fog of war", "Fog sharpness, softness and fade animation."),
@@ -98,9 +99,13 @@ public final class AppSettings {
                 "files.import|Add handout images", "files.paste|Handout from clipboard", "files.folder|New handout folder",
                 "files.refresh|Reload handouts");
         addControls(controls, "tokens", "browser|Token browser tab", "create|Create token", "import|Import token image",
-                "paste|Token from clipboard", "folder|New token folder", "refresh|Reload token library",
-                "images|Image tokens", "adversaries|Adversary tokens",
-                "adversaries.import|Import adversary from clipboard");
+                "paste|Token from clipboard", "folder|New token folder", "refresh|Reload token library");
+        addControls(controls, "encounter", "browser|Encounter tab", "adversaries|Adversaries",
+                "environments|Environments", "adversaries.import|Import adversary from clipboard",
+                "environments.import|Import environment from clipboard", "folder|New encounter folder",
+                "refresh|Reload encounter library", "mapEnvironment|Map environment pill",
+                "mapEnvironment.statblock|Show the map environment's statblock",
+                "mapEnvironment.change|Change the map's environment");
         addControls(controls, "tools", "select|Select", "ping|Ping", "laser|Laser pointer", "undo|Undo", "redo|Redo");
         addControls(controls, "fog", "enabled|Fog on/off", "revealBrush|Reveal brush", "hideBrush|Hide brush",
                 "revealRect|Reveal rectangle", "hideRect|Hide rectangle", "revealAll|Reveal all", "hideAll|Hide all",

@@ -26,6 +26,9 @@ class RemoteProjectDocumentTest {
         project.getImageLayers().add(DmProject.ImageLayer.builder().id("a-second").width(100).height(100).build());
         project.getOverlays().add(DmProject.OverlayShape.builder().id("player-drawing").type("rect")
                 .ownerId("alice").ownerCampaignId("campaign").width(40).height(50).build());
+        project.setEnvironment(DmProject.MapEnvironment.builder().libraryId("env").name("Test Grotto").tokens(2)
+                .statblock(dmmt.model.DaggerheartEnvironment.builder().name("Test Grotto").tier(1).difficulty(11).build())
+                .build());
         var document = RemoteProjectDocument.capture(project);
         assertFalse(document.parts().containsKey("views:dmCamera"));
         var wire = RemoteWire.message(RemoteWire.Type.STATE, document);
@@ -39,6 +42,7 @@ class RemoteProjectDocumentTest {
         assertEquals(project.getWalls(), restored.getWalls());
         assertEquals(project.getInteractables(), restored.getInteractables());
         assertEquals(project.getOverlays(), restored.getOverlays());
+        assertEquals(project.getEnvironment(), restored.getEnvironment(), "The map's environment reaches DM Link");
         assertEquals(List.of("z-first", "a-second"), restored.getImageLayers().stream().map(DmProject.ImageLayer::getId).toList());
         assertEquals(project.getFog().getMask().copyBits(), restored.getFog().getMask().copyBits());
     }

@@ -54,7 +54,8 @@ final class PlayerViewportDragging {
             right = EditorMath.clamp(bounds.getMinX(), 0, right);
         }
         for (Node overlay : new Node[]{app.indicators.toolChip, app.imageLayers.imageUnlockBanner, app.onlinePausedBanner,
-                app.multiLevel.levelSwitcher}) {
+                app.multiLevel.levelSwitcher,
+                app.encounter.overlay != null && app.encounter.overlay.isVisible() ? app.encounter.overlay.pill() : null}) {
             if (overlay != null && overlay.isVisible()) {
                 var bounds = app.mapView.dmCanvas.sceneToLocal(overlay.localToScene(overlay.getBoundsInLocal()));
                 if (bounds.getMinX() < right && bounds.getMaxX() > 0) {

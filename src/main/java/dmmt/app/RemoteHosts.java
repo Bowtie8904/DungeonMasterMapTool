@@ -79,8 +79,9 @@ final class RemoteHosts {
     static ReplicaLinks.Host links(DungeonMasterMapToolApplication app) {
         return new ReplicaLinks.Host() {
             @Override
-            public TokenBrowser tokenBrowser() {
-                return app.tokenBrowser;
+            public java.util.List<TokenBrowser> tokenBrowsers() {
+                return java.util.stream.Stream.of(app.tokenBrowser, app.encounterBrowser)
+                        .filter(java.util.Objects::nonNull).toList();
             }
 
             @Override
@@ -203,8 +204,9 @@ final class RemoteHosts {
             }
 
             @Override
-            public TokenBrowser tokenBrowser() {
-                return app.tokenBrowser;
+            public java.util.List<TokenBrowser> tokenBrowsers() {
+                return java.util.stream.Stream.of(app.tokenBrowser, app.encounterBrowser)
+                        .filter(java.util.Objects::nonNull).toList();
             }
 
             @Override

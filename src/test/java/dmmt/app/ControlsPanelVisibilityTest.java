@@ -45,7 +45,7 @@ class ControlsPanelVisibilityTest {
                 app.controls.createControlsPanel(new Stage());
                 ControlVisibility visibility = app.dmControlVisibility;
                 Set<String> expected = AppSettings.SIDEBAR_CONTROLS.stream()
-                        .filter(control -> !Set.of("tokens", "session", "online").contains(control.sectionId()))
+                        .filter(control -> !Set.of("tokens", "encounter", "session", "online").contains(control.sectionId()))
                         .map(AppSettings.SidebarControl::id).collect(Collectors.toCollection(HashSet::new));
                 expected.addAll(Set.of("online.measure.distance", "online.measure.radius", "online.measure.cone",
                         "online.measure.rect", "online.measure.hint", "online.measure.color"));

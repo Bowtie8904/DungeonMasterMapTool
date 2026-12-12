@@ -94,21 +94,22 @@ public final class DaggerheartAdversaryClipboard {
         }
     }
 
+    /** Downloads companion artwork (adversary or environment) served from this computer and stores it as a token PNG. */
     public static String downloadLocalImage(String imageUrl) throws IOException, InterruptedException {
         URI uri = parseLocalImageUri(imageUrl);
         HttpRequest request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(5)).GET().build();
         HttpResponse<InputStream> response = IMAGE_CLIENT.send(request, HttpResponse.BodyHandlers.ofInputStream());
         try (InputStream body = response.body()) {
             if (response.statusCode() != 200) {
-                throw new IOException("The adversary image server returned HTTP " + response.statusCode() + ".");
+                throw new IOException("The artwork server returned HTTP " + response.statusCode() + ".");
             }
             byte[] image = body.readNBytes(MAX_IMAGE_BYTES + 1);
             if (image.length > MAX_IMAGE_BYTES) {
-                throw new IOException("The adversary image is larger than 50 MiB.");
+                throw new IOException("The artwork is larger than 50 MiB.");
             }
             BufferedImage decoded = ImageIO.read(new ByteArrayInputStream(image));
             if (decoded == null) {
-                throw new IOException("The adversary artwork is not a supported image or is corrupt.");
+                throw new IOException("The artwork is not a supported image or is corrupt.");
             }
             BufferedImage normalized = new BufferedImage(decoded.getWidth(), decoded.getHeight(), BufferedImage.TYPE_INT_ARGB);
             var graphics = normalized.createGraphics();
@@ -119,7 +120,7 @@ public final class DaggerheartAdversaryClipboard {
             }
             ByteArrayOutputStream png = new ByteArrayOutputStream();
             if (!ImageIO.write(normalized, "png", png)) {
-                throw new IOException("The adversary artwork could not be converted to PNG.");
+                throw new IOException("The artwork could not be converted to PNG.");
             }
             return TokenAssets.store(png.toByteArray());
         }
@@ -133,11 +134,11 @@ public final class DaggerheartAdversaryClipboard {
             if (scheme == null || !(scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"))
                     || host == null || uri.getUserInfo() != null || uri.getFragment() != null
                     || !(host.equalsIgnoreCase("localhost") || host.equals("127.0.0.1") || host.equals("::1"))) {
-                throw new IllegalArgumentException("Adversary artwork must be served from this computer.");
+                throw new IllegalArgumentException("Artwork must be served from this computer.");
             }
             return uri;
         } catch (IllegalArgumentException exception) {
-            throw new IllegalArgumentException("The adversary image URL is invalid or is not local.", exception);
+            throw new IllegalArgumentException("The artwork URL is invalid or is not local.", exception);
         }
     }
 

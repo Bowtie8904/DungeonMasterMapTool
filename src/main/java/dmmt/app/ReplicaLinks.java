@@ -33,8 +33,8 @@ final class ReplicaLinks {
 
     /** The parts of the editor that switch to the host while the links are open. */
     interface Host {
-        /** The token library sidebar; null before it is built. */
-        TokenBrowser tokenBrowser();
+        /** The token library sidebars (Tokens and Encounter tabs); empty before they are built. */
+        java.util.List<TokenBrowser> tokenBrowsers();
 
         /** The map library sidebar; null before it is built. */
         MapBrowser mapBrowser();
@@ -90,7 +90,7 @@ final class ReplicaLinks {
         operations.setProgressSource(() -> remoteSession.remoteConnectionController != null
                 && remoteSession.remoteConnectionController.active()
                 ? remoteSession.remoteConnectionController.transferProgress() : List.of());
-        if (host.tokenBrowser() != null) host.tokenBrowser().beginRemote(operations);
+        host.tokenBrowsers().forEach(browser -> browser.beginRemote(operations));
         host.beginRemoteAudio(operations);
         MapBrowser mapBrowser = host.mapBrowser();
         if (mapBrowser != null) {

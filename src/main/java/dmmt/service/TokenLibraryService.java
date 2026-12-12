@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import dmmt.log.Log;
 import dmmt.model.DaggerheartAdversary;
+import dmmt.model.DaggerheartEnvironment;
 import dmmt.model.DmProject.TokenDefinition;
 import dmmt.model.DmProject;
 import lombok.Data;
@@ -29,14 +30,14 @@ public final class TokenLibraryService
     private static final Log LOG = Log.of(TokenLibraryService.class);
     private static final ObjectMapper COPY_MAPPER = JsonMappers.create();
 
-    /** The browser tabs. Each has its own folder tree; an entry belongs to the tab of its token's kind. */
+    /** The browser sections. Each has its own folder tree; an entry belongs to the section of its token's kind. */
     public enum Section
     {
-        IMAGES, ADVERSARIES;
+        IMAGES, ADVERSARIES, ENVIRONMENTS;
 
         public static Section of(TokenDefinition token)
         {
-            return token.getAdversary() == null ? IMAGES : ADVERSARIES;
+            return token.getEnvironment() != null ? ENVIRONMENTS : token.getAdversary() != null ? ADVERSARIES : IMAGES;
         }
     }
 
@@ -61,11 +62,18 @@ public final class TokenLibraryService
         private List<String> folders = new ArrayList<>();
         /** Folder tree of the Adversaries tab; absent in libraries saved before the tabs had separate trees. */
         private List<String> adversaryFolders = new ArrayList<>();
+        /** Folder tree of the Environments section. */
+        private List<String> environmentFolders = new ArrayList<>();
         private List<Entry> entries = new ArrayList<>();
 
         public List<String> folders(Section section)
         {
-            return section == Section.ADVERSARIES ? adversaryFolders : folders;
+            return switch (section)
+            {
+                case ADVERSARIES -> adversaryFolders;
+                case ENVIRONMENTS -> environmentFolders;
+                case IMAGES -> folders;
+            };
         }
     }
 
@@ -101,8 +109,9 @@ public final class TokenLibraryService
         }
         for (Entry entry : library.entries)
             TokenAssets.read(entry.token, file.getParent());
-        LOG.debug("Loaded token library {} ({} token(s), {} image folder(s), {} adversary folder(s))", file,
-                library.entries.size(), library.folders.size(), library.adversaryFolders.size());
+        LOG.debug("Loaded token library {} ({} token(s), {} image, {} adversary and {} environment folder(s))", file,
+                library.entries.size(), library.folders.size(), library.adversaryFolders.size(),
+                library.environmentFolders.size());
         return library;
     }
 
@@ -282,9 +291,13 @@ public final class TokenLibraryService
 
     public void resolve(DmProject project) throws IOException
     {
-        if (project.getTokens().isEmpty())
+        if (project.getTokens().isEmpty() && project.getEnvironment() == null)
             return;
         Library library = load();
+        if (project.getEnvironment() != null)
+            library.entries.stream().filter(e -> !e.deleted && e.token.getEnvironment() != null
+                            && e.token.getId().equals(project.getEnvironment().getLibraryId()))
+                    .findFirst().ifPresent(e -> refreshEnvironment(project.getEnvironment(), e.token));
         for (Entry entry : library.entries)
         {
             if (project.getTokenDefinitions().containsKey(entry.token.getId()))
@@ -293,6 +306,30 @@ public final class TokenLibraryService
             }
 
         }
+    }
+
+    /** A map environment taken from the library entry {@code token}, without tokens. */
+    public static DmProject.MapEnvironment environmentOf(TokenDefinition token)
+    {
+        DmProject.MapEnvironment environment = new DmProject.MapEnvironment();
+        environment.setLibraryId(token.getId());
+        refreshEnvironment(environment, token);
+        return environment;
+    }
+
+    /**
+     * Brings a map's copy of an environment up to date with its library entry (name and statblock); its tokens stay.
+     * Returns whether anything changed.
+     */
+    public static boolean refreshEnvironment(DmProject.MapEnvironment environment, TokenDefinition token)
+    {
+        String name = adversaryName(token);
+        DaggerheartEnvironment statblock = COPY_MAPPER.convertValue(token.getEnvironment(), DaggerheartEnvironment.class);
+        if (java.util.Objects.equals(name, environment.getName()) && statblock.equals(environment.getStatblock()))
+            return false;
+        environment.setName(name);
+        environment.setStatblock(statblock);
+        return true;
     }
 
     public byte[] embedLatest(Path mapFile) throws IOException
@@ -338,6 +375,8 @@ public final class TokenLibraryService
                               .zoom(token.getZoom()).centerX(token.getCenterX()).centerY(token.getCenterY())
                               .adversary(token.getAdversary() == null ? null
                                       : COPY_MAPPER.convertValue(token.getAdversary(), DaggerheartAdversary.class))
+                              .environment(token.getEnvironment() == null ? null
+                                      : COPY_MAPPER.convertValue(token.getEnvironment(), DaggerheartEnvironment.class))
                               .build();
     }
 
@@ -372,11 +411,15 @@ public final class TokenLibraryService
             throw new IOException("Choose a token shape.");
     }
 
-    /** The token name is leading: an imported adversary statblock takes the name of its token. */
+    /** The token name is leading: an imported adversary or environment statblock takes the name of its entry. */
     public static void syncAdversaryName(TokenDefinition token)
     {
-        if (token.getAdversary() != null && token.getName() != null && !token.getName().isBlank())
+        if (token.getName() == null || token.getName().isBlank())
+            return;
+        if (token.getAdversary() != null)
             token.getAdversary().setName(token.getName().trim());
+        if (token.getEnvironment() != null)
+            token.getEnvironment().setName(token.getName().trim());
     }
 
     /** The name an adversary token goes by in its statblock and the chat: the token name, else the statblock's. */

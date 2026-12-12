@@ -47,30 +47,39 @@ class TokenBrowserTest
         Fx.start();
     }
 
+    private static TokenBrowser encounter(TokenLibraryService service, java.util.function.Consumer<TokenDefinition> changed)
+    {
+        return new TokenBrowser(service, changed, TokenBrowser.Mode.ENCOUNTER, new TokenBrowser.Hooks() { });
+    }
+
     @Test
     void sectionSelectorUsesFullWidthAndHighlightsTheActiveChoice() throws Exception
     {
         Fx.run(() -> {
-            var browser = new TokenBrowser(new TokenLibraryService(temp), ignored -> {});
+            var tokens = new TokenBrowser(new TokenLibraryService(temp), ignored -> {});
+            new Scene(tokens);
+            assertNull(tokens.lookup(".token-section-switch"), "The Tokens tab only shows images");
+            assertTrue(tokens.controls().keySet().stream().allMatch(id -> id.startsWith("tokens.")));
+            var browser = encounter(new TokenLibraryService(temp), ignored -> {});
             var scene = new Scene(browser);
             scene.getStylesheets().add(Icons.STYLESHEET);
-            var images = (ToggleButton)browser.controls().get("tokens.images");
-            var adversaries = (ToggleButton)browser.controls().get("tokens.adversaries");
-            var selector = (javafx.scene.layout.HBox)images.getParent();
+            var adversaries = (ToggleButton)browser.controls().get("encounter.adversaries");
+            var environments = (ToggleButton)browser.controls().get("encounter.environments");
+            var selector = (javafx.scene.layout.HBox)adversaries.getParent();
             assertTrue(selector.getStyleClass().contains("token-section-switch"));
-            assertNotNull(images.getGraphic());
             assertNotNull(adversaries.getGraphic());
-            assertTrue(images.isSelected());
-            assertFalse(adversaries.isSelected());
+            assertNotNull(environments.getGraphic());
+            assertTrue(adversaries.isSelected());
+            assertFalse(environments.isSelected());
             for (double width : new double[] {200, 270})
             {
                 browser.resize(width, 600);
                 browser.applyCss();
                 browser.layout();
-                assertEquals(images.getWidth(), adversaries.getWidth(), 1.01);
+                assertEquals(adversaries.getWidth(), environments.getWidth(), 1.01);
                 assertEquals(browser.getWidth() - browser.getInsets().getLeft() - browser.getInsets().getRight(),
                         selector.getWidth(), .01);
-                for (var button : java.util.List.of(images, adversaries))
+                for (var button : java.util.List.of(adversaries, environments))
                 {
                     var text = (javafx.scene.text.Text)button.lookup(".text");
                     assertTrue(button.getWidth() >= text.getLayoutBounds().getWidth()
@@ -79,26 +88,26 @@ class TokenBrowserTest
                             button.getText() + " must fit at sidebar width " + width);
                 }
             }
-            assertEquals(Color.web("#e8a33d"), images.getTextFill());
-            assertEquals(Color.web("#8d94a1"), adversaries.getTextFill());
-            adversaries.fire();
-            browser.applyCss();
-            assertFalse(images.isSelected());
-            assertTrue(adversaries.isSelected());
-            assertEquals(Color.web("#8d94a1"), images.getTextFill());
             assertEquals(Color.web("#e8a33d"), adversaries.getTextFill());
-            adversaries.fire();
-            assertTrue(adversaries.isSelected(), "The active section cannot be deselected");
+            assertEquals(Color.web("#8d94a1"), environments.getTextFill());
+            environments.fire();
+            browser.applyCss();
+            assertFalse(adversaries.isSelected());
+            assertTrue(environments.isSelected());
+            assertEquals(Color.web("#8d94a1"), adversaries.getTextFill());
+            assertEquals(Color.web("#e8a33d"), environments.getTextFill());
+            environments.fire();
+            assertTrue(environments.isSelected(), "The active section cannot be deselected");
             var visibility = new ControlVisibility();
             browser.controls().forEach(visibility::register);
             var api = new DmControlApi(visibility);
-            visibility.apply(Set.of("tokens.images"));
+            visibility.apply(Set.of("encounter.adversaries"));
             browser.layout();
-            assertFalse(images.isManaged());
+            assertFalse(adversaries.isManaged());
             assertEquals(selector.getWidth() - selector.getInsets().getLeft() - selector.getInsets().getRight(),
-                    adversaries.getWidth(), .01);
-            api.execute("tokens.images", Map.of());
-            assertTrue(images.isSelected(), "The hidden control remains available through the API");
+                    environments.getWidth(), .01);
+            api.execute("encounter.adversaries", Map.of());
+            assertTrue(adversaries.isSelected(), "The hidden control remains available through the API");
         });
     }
 
@@ -159,16 +168,19 @@ class TokenBrowserTest
                 service.createFolder(TokenLibraryService.Section.ADVERSARIES, "Monsters", "Caves");
                 service.put(TokenDefinition.builder().id("image").name("Cave image").build(), "Monsters/Caves");
                 AtomicReference<TokenDefinition> changed = new AtomicReference<>();
-                var browser = new TokenBrowser(service, changed::set);
+                var images = new TokenBrowser(service, ignored -> {});
+                new Scene(images);
+                var imageTree = (TreeView<?>)images.getChildren().stream().filter(TreeView.class::isInstance)
+                        .findFirst().orElseThrow();
+                assertEquals(2, imageTree.getRoot().getChildren().size());
+                var browser = encounter(service, changed::set);
                 new Scene(browser);
                 var tree = (TreeView<?>)browser.getChildren().stream().filter(TreeView.class::isInstance)
                         .findFirst().orElseThrow();
-                var search = (TextField)browser.lookup("#token-search");
+                var search = (TextField)browser.lookup("#encounter-search");
                 var visibility = new ControlVisibility();
                 browser.controls().forEach(visibility::register);
                 var api = new DmControlApi(visibility);
-                assertEquals(2, tree.getRoot().getChildren().size());
-                api.execute("tokens.adversaries", Map.of());
                 assertEquals(1, tree.getRoot().getChildren().size(), "Images folders are not Adversaries folders");
                 tree.getRoot().getChildren().getFirst().setExpanded(true);
                 tree.getSelectionModel().select(2);
@@ -199,8 +211,8 @@ class TokenBrowserTest
                     ButtonType save = pane.getButtonTypes().stream().filter(b -> b != ButtonType.CANCEL).findFirst().orElseThrow();
                     ((Button)pane.lookupButton(save)).fire();
                 });
-                visibility.apply(Set.of("tokens.adversaries.import"));
-                api.execute("tokens.adversaries.import", Map.of());
+                visibility.apply(Set.of("encounter.adversaries.import"));
+                api.execute("encounter.adversaries.import", Map.of());
                 var imported = changed.get();
                 assertNotNull(imported);
                 assertEquals("Cave Burrower", imported.getName());
@@ -216,17 +228,94 @@ class TokenBrowserTest
                 browser.refresh();
                 search.setText("monsters burrower");
                 assertEquals(1, tree.getRoot().getChildren().getFirst().getChildren().getFirst().getChildren().size());
-                api.execute("tokens.images", Map.of());
-                assertTrue(tree.getRoot().getChildren().isEmpty(), "Adversaries never leak into Images");
+                api.execute("encounter.environments", Map.of());
+                assertTrue(tree.getRoot().getChildren().isEmpty(), "Adversaries never appear as environments");
+                api.execute("encounter.adversaries", Map.of());
+                images.refresh();
+                var imageSearch = (TextField)images.lookup("#token-search");
+                imageSearch.setText("monsters burrower");
+                assertTrue(imageTree.getRoot().getChildren().isEmpty(), "Adversaries never leak into Images");
+                imageSearch.setText("cave image");
+                assertEquals(1, imageTree.getRoot().getChildren().getFirst().getChildren().getFirst().getChildren().size());
                 search.setText("cave image");
-                assertEquals(1, tree.getRoot().getChildren().getFirst().getChildren().getFirst().getChildren().size());
-                api.execute("tokens.adversaries", Map.of());
                 assertTrue(tree.getRoot().getChildren().isEmpty(), "Ordinary images never appear as adversaries");
                 var reloaded = new TokenLibraryService(temp).load().getEntries().stream()
                         .filter(e -> e.getToken().getId().equals(imported.getId())).findFirst().orElseThrow();
                 assertEquals("Monsters/Caves", reloaded.getFolder());
                 assertEquals(imported.getAdversary(), reloaded.getToken().getAdversary());
                 assertEquals(imported.getSizeTiles(), reloaded.getToken().getSizeTiles());
+            }
+            finally
+            {
+                clipboard.setContent(previous);
+            }
+        });
+    }
+
+    @Test
+    void environmentClipboardImportSavesWithoutAnEditorAndOpensStatblocksInsteadOfTheEditor() throws Exception
+    {
+        Fx.run(() -> {
+            var clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+            var previous = new javafx.scene.input.ClipboardContent();
+            for (var format : clipboard.getContentTypes())
+            {
+                var data = clipboard.getContent(format);
+                if (data != null) previous.put(format, data);
+            }
+            try
+            {
+                var service = new TokenLibraryService(temp);
+                service.createFolder(TokenLibraryService.Section.ENVIRONMENTS, "", "Tier 2");
+                service.put(TokenDefinition.builder().id("foe").name("Test Foe")
+                        .adversary(dmmt.model.DaggerheartAdversary.builder().name("Test Foe").tier(1).build()).build(), "");
+                AtomicReference<TokenDefinition> opened = new AtomicReference<>();
+                AtomicReference<TokenDefinition> changed = new AtomicReference<>();
+                var browser = new TokenBrowser(service, changed::set, TokenBrowser.Mode.ENCOUNTER, new TokenBrowser.Hooks()
+                {
+                    @Override public void openStatblock(TokenDefinition token) { opened.set(token); }
+                    @Override public String activeEnvironmentId() { return null; }
+                });
+                new Scene(browser);
+                var tree = (TreeView<?>)browser.getChildren().stream().filter(TreeView.class::isInstance)
+                        .findFirst().orElseThrow();
+                ((ToggleButton)browser.controls().get("encounter.environments")).fire();
+                assertEquals(1, tree.getRoot().getChildren().size(), "Only the Environments tree is shown");
+                tree.getSelectionModel().select(1);
+                var content = new javafx.scene.input.ClipboardContent();
+                content.putString("""
+                        {"format":"daggerheart-companion/environment","version":1,"system":"daggerheart",
+                         "environment":{"name":"Test Hall","tier":2,"category":"Exploration","difficulty":12,
+                          "features":[{"name":"Test Gust","classification":"Action","description":"Countdown (3)."}]},
+                         "token":{"name":"Test Hall","imageUrl":null},"state":{"tokens":5}}
+                        """);
+                clipboard.setContent(content);
+                ((Button)browser.controls().get("encounter.environments.import")).fire();
+                var imported = changed.get();
+                assertNotNull(imported, "Environments are saved without opening the token editor");
+                assertEquals("Test Hall", imported.getName());
+                assertEquals(12, imported.getEnvironment().getDifficulty());
+                assertEquals(dmmt.model.DmProject.TokenShape.SQUARE, imported.getShape());
+                var entry = service.load().getEntries().stream()
+                        .filter(e -> imported.getId().equals(e.getToken().getId())).findFirst().orElseThrow();
+                assertEquals("Tier 2", entry.getFolder());
+                assertEquals(TokenLibraryService.Section.ENVIRONMENTS, entry.section());
+                tree.getRoot().getChildren().getFirst().setExpanded(true);
+                tree.getSelectionModel().select(2);
+                javafx.event.Event.fireEvent(tree, new javafx.scene.input.KeyEvent(
+                        javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.ENTER,
+                        false, false, false, false));
+                assertEquals(imported.getId(), opened.get().getId(), "Enter opens the statblock, not the editor");
+                ((ToggleButton)browser.controls().get("encounter.adversaries")).fire();
+                assertEquals(1, tree.getRoot().getChildren().size(),
+                        "Only the adversary shows; the environment and its folder stay in Environments");
+                tree.getSelectionModel().select(1);
+                javafx.event.Event.fireEvent(tree, new javafx.scene.input.KeyEvent(
+                        javafx.scene.input.KeyEvent.KEY_PRESSED, "", "", javafx.scene.input.KeyCode.ENTER,
+                        false, false, false, false));
+                assertEquals("foe", opened.get().getId(), "Adversaries open their statblock too");
+                assertEquals("foe", browser.findAdversary("test foe").getId());
+                assertNull(browser.findAdversary("Test Hall"));
             }
             finally
             {
@@ -279,9 +368,9 @@ class TokenBrowserTest
                          "token":{"imageUrl":"http://127.0.0.1:%d/adversary.png"}}
                         """.formatted(server.getAddress().getPort()));
                 clipboard.setContent(content);
-                browser.set(new TokenBrowser(service, accepted::set));
+                browser.set(encounter(service, accepted::set));
                 new Scene(browser.get());
-                ((Button)browser.get().controls().get("tokens.adversaries.import")).fire();
+                ((Button)browser.get().controls().get("encounter.adversaries.import")).fire();
             });
             awaitFx(() -> {
                 if (javafx.stage.Window.getWindows().stream().noneMatch(w ->
@@ -310,7 +399,7 @@ class TokenBrowserTest
                          "adversary":{"name":"Cancelled","tier":1,"difficulty":14,"maxHp":8,"maxStress":3}}
                         """);
                 javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
-                ((ToggleButton)browser.get().controls().get("tokens.adversaries")).fire();
+                ((ToggleButton)browser.get().controls().get("encounter.adversaries")).fire();
                 Platform.runLater(() -> ((Button)openTokenDialog().lookupButton(ButtonType.CANCEL)).fire());
                 var tree = browser.get().getChildren().stream().filter(TreeView.class::isInstance).findFirst().orElseThrow();
                 javafx.event.Event.fireEvent(tree, new javafx.scene.input.KeyEvent(
