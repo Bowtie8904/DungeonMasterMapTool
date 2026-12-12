@@ -18,7 +18,7 @@ import dmmt.render.OverlayTextures;
 import dmmt.render.PerformanceMode;
 import dmmt.render.WeatherType;
 import dmmt.service.JsonMappers;
-import dmmt.service.PortalEnclosure;
+import dmmt.model.PortalEnclosure;
 
 import java.net.URI;
 import java.nio.file.Path;

@@ -69,7 +69,7 @@ diagram follows the order in the list below. `ArchitectureTest` enforces these r
 - `dmmt.model`, `dmmt.service`, `dmmt.lighting`, `dmmt.log`, `dmmt.online.automation` and `dmmt.online.text` do not use JavaFX.
 
 - `src/main/java/dmmt` contains the JavaFX desktop application. Packages separate models, services, rendering, lighting, audio, local API, Online Play and DM Link. From the bottom up (`ArchitectureTest` checks the direction):
-  - `dmmt.log`; `dmmt.model`: the map data, `Tuning` (every configurable value with its settings key and default, which the data's defaults read), `MapTags` (the normal form of map tags), `TokenConditionIcons` (the bundled condition icons), `PolygonRaster`;
+  - `dmmt.log`; `dmmt.model`: the map data, `Tuning` (every configurable value with its settings key and default, which the data's defaults read), `MapTags` (the normal form of map tags), `TokenConditionIcons` (the bundled condition icons), `PolygonRaster`, `RoomFillService` and `PortalEnclosure` (room flood fill on the fog grid, and which sides of a door or window are enclosed);
   - `dmmt.fx`: JavaFX building blocks shared by `render`, `api` and `ui`: `Icons` (icons, icon buttons, tooltips, cursors), the control texts `ControlTooltips` and `ControlNames`, and `RemoteImages` (bounded image decoding);
   - `dmmt.handout`: the handout board's data, `HandoutSnapshot` and the `RecentHandouts` store;
   - `dmmt.service`, `dmmt.lighting`, `dmmt.render`: one package cycle, frozen in the ArchUnit store (`AppSettings` writes and applies the texture defaults of `render.OverlayTextures`; `IndoorLighting` reads `render.PerformanceMode`). `render.TokenResources` is the HUD values a token shows, which Online Play's `ActorTokenResources` implements;

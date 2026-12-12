@@ -5,7 +5,7 @@ import dmmt.model.FogMask;
 import dmmt.model.PortalSight;
 import dmmt.model.Tuning;
 import dmmt.service.FogService;
-import dmmt.service.PortalEnclosure;
+import dmmt.model.PortalEnclosure;
 import lombok.Getter;
 
 import java.util.Arrays;

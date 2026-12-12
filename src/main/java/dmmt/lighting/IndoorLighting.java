@@ -4,7 +4,7 @@ import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.model.Tuning;
 import dmmt.render.PerformanceMode;
-import dmmt.service.RoomFillService;
+import dmmt.model.RoomFillService;
 
 import java.util.ArrayList;
 import java.util.BitSet;

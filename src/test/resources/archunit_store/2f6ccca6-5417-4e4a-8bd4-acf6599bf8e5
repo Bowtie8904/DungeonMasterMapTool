@@ -34,18 +34,15 @@ Cycle detected: Slice lighting -> \
                 Slice lighting\
   1. Dependencies of Slice lighting\
     - Field <dmmt.lighting.LightingEngine.fogService> has type <dmmt.service.FogService> in (LightingEngine.java:0)\
-    - Constructor <dmmt.lighting.LightingEngine.<init>()> calls constructor <dmmt.service.FogService.<init>()> in (LightingEngine.java:25)\
-    - Method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> calls method <dmmt.service.RoomFillService.geometrySignature(dmmt.model.FogMask, java.util.List, java.util.List)> in (IndoorLighting.java:68)\
-    - Method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> calls method <dmmt.service.RoomFillService.buildBarrier(dmmt.model.FogMask, java.util.List, java.util.List)> in (IndoorLighting.java:83)\
-    - Method <dmmt.lighting.IndoorLighting.update(dmmt.model.DmProject)> calls method <dmmt.service.RoomFillService.enclosedCells(dmmt.model.FogMask, java.util.BitSet)> in (IndoorLighting.java:84)\
-    - Method <dmmt.lighting.LightingEngine.update(dmmt.model.DmProject, boolean)> calls method <dmmt.service.FogService.ensureMask(dmmt.model.DmProject)> in (LightingEngine.java:87)\
+    - Constructor <dmmt.lighting.LightingEngine.<init>()> calls constructor <dmmt.service.FogService.<init>()> in (LightingEngine.java:28)\
+    - Method <dmmt.lighting.LightingEngine.update(dmmt.model.DmProject, boolean)> calls method <dmmt.service.FogService.ensureMask(dmmt.model.DmProject)> in (LightingEngine.java:100)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
-    - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:56)\
-    - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:84)\
-    - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:824)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1043)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1288)\
+    - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:57)\
+    - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:86)\
+    - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:831)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1050)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1317)\
   3. Dependencies of Slice render\
     - Constructor <dmmt.render.BrightCorePass$BrightCoreKey.<init>(long, long, long, long, long, long, long, long, long, long, boolean, dmmt.lighting.TimeOfDayPreset, java.util.List)> has parameter of type <dmmt.lighting.TimeOfDayPreset> in (BrightCorePass.java:0)\
     - Constructor <dmmt.render.CanvasMapRenderer.<init>(dmmt.lighting.LightingEngine)> has parameter of type <dmmt.lighting.LightingEngine> in (CanvasMapRenderer.java:0)\
@@ -93,8 +90,8 @@ Cycle detected: Slice render -> \
     - Method <dmmt.render.ImagePyramidStore.prepareProject(dmmt.model.DmProject, java.nio.file.Path, dmmt.render.ImagePyramidStore$Viewport, dmmt.render.ImagePyramidStore$Viewport, boolean, java.util.function.BooleanSupplier)> gets field <dmmt.service.WorkScheduler$Kind.IMAGE> in (ImagePyramidStore.java:593)\
   2. Dependencies of Slice service\
     - Class <dmmt.service.RoomLabelService$1> implements interface <dmmt.render.TextLayout$Metrics> in (RoomLabelService.java:0)\
-    - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:56)\
-    - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:84)\
-    - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:824)\
-    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1043)\
-    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1288)
+    - Method <dmmt.service.RoomLabelService.addImportedRoomLabels(dmmt.model.DmProject)> calls method <dmmt.render.TextLayout.fitBox(dmmt.model.DmProject$TextBox, double, int, double, dmmt.render.TextLayout$Metrics)> in (RoomLabelService.java:57)\
+    - Method <dmmt.service.Dd2vttImportService.addBaseLayer(dmmt.model.DmProject, java.nio.file.Path, java.lang.String)> calls method <dmmt.render.ImagePyramidBuilder.requireDimensions(java.nio.file.Path)> in (Dd2vttImportService.java:86)\
+    - Method <dmmt.service.AppSettings.applyTextureSettings()> calls method <dmmt.render.OverlayTextures.applySettings(java.util.function.Function)> in (AppSettings.java:831)\
+    - Method <dmmt.service.AppSettings.sections()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1050)\
+    - Method <dmmt.service.AppSettings.textureEntries()> calls method <dmmt.render.OverlayTextures.settingsDefaults()> in (AppSettings.java:1317)

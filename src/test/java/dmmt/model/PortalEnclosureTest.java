@@ -1,7 +1,6 @@
-package dmmt.service;
+package dmmt.model;
 
 import dmmt.lighting.VisibilityService;
-import dmmt.model.DmProject;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;

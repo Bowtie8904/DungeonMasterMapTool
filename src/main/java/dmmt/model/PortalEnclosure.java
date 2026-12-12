@@ -1,7 +1,4 @@
-package dmmt.service;
-
-import dmmt.model.DmProject;
-import dmmt.model.FogMask;
+package dmmt.model;
 
 import java.util.BitSet;
 import java.util.List;

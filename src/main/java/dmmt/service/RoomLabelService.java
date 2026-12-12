@@ -3,6 +3,7 @@ package dmmt.service;
 import dmmt.log.Log;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
+import dmmt.model.RoomFillService;
 import dmmt.model.Tuning;
 import dmmt.render.TextLayout;
 

@@ -6,7 +6,7 @@ import dmmt.model.DmProject;
 import dmmt.online.Campaign;
 import dmmt.online.OnlineSessionController;
 import dmmt.ui.OnlinePlayPanel;
-import dmmt.service.RoomFillService;
+import dmmt.model.RoomFillService;
 import java.io.IOException;
 import java.util.BitSet;
 import java.util.Collection;

@@ -11,7 +11,7 @@ import dmmt.service.AppSettings;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dmmt.service.MapRotationService;
 import dmmt.service.ProjectService;
-import dmmt.service.RoomFillService;
+import dmmt.model.RoomFillService;
 import dmmt.ui.ControlVisibility;
 import dmmt.ui.PlayerViewTransition;
 import javafx.application.Platform;

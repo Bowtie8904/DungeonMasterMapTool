@@ -7,7 +7,7 @@ import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.render.CanvasMapRenderer;
-import dmmt.service.RoomFillService;
+import dmmt.model.RoomFillService;
 import javafx.beans.property.DoubleProperty;
 import javafx.scene.Scene;
 import javafx.scene.canvas.GraphicsContext;

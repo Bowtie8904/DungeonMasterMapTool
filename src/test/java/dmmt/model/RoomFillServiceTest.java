@@ -1,7 +1,5 @@
-package dmmt.service;
+package dmmt.model;
 
-import dmmt.model.DmProject;
-import dmmt.model.FogMask;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;

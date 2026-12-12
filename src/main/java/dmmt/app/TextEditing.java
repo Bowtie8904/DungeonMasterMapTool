@@ -8,7 +8,7 @@ import dmmt.model.DmProject;
 import dmmt.model.FogMask;
 import dmmt.model.Tuning;
 import dmmt.render.CanvasMapRenderer;
-import dmmt.service.RoomFillService;
+import dmmt.model.RoomFillService;
 import dmmt.render.TextBoxGeometry;
 import dmmt.ui.TextBoxEditor;
 import javafx.scene.Cursor;

@@ -2,6 +2,7 @@ package dmmt.service;
 
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
+import dmmt.model.RoomFillService;
 
 import java.util.HashMap;
 import java.util.IdentityHashMap;
