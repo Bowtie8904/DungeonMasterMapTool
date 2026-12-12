@@ -78,7 +78,7 @@ public final class HistoryFeedback {
         for (var portal : project.getInteractables()) {
             put(snapshot, "portal:" + portal.getId(), wallsVisible,
                     new Target(Kind.SEGMENT, portal.getX1(), portal.getY1(), portal.getX2(), portal.getY2()),
-                    portal.getType(), portal.getState(), portal.isBlocksSightWhenClosed(),
+                    portal.getType(), portal.getState(), portal.isBlocksSightWhenClosed(), portal.getSightTiles(),
                     portal.getX1(), portal.getY1(), portal.getX2(), portal.getY2());
         }
         for (var wall : project.getWalls()) {

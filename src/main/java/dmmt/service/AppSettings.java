@@ -1164,6 +1164,9 @@ public final class AppSettings {
                 if (key.equals("fog.actorSightTiles")) {
                     return new Placement(null, 1);
                 }
+                if (key.startsWith("fog.portalSight.")) {
+                    return new Placement("Sight past open doors and windows", 2);
+                }
                 if (key.matches("fog\\.(revealSeconds|hideSeconds|lightFadeSeconds|fadeMaxStepSeconds|fadeEasing)")) {
                     return new Placement("Fog fade", 1);
                 }
@@ -1286,6 +1289,12 @@ public final class AppSettings {
         }
         if (key.equals("fog.actorSightTiles")) {
             return "Actor token fog sight range";
+        }
+        if (key.equals("fog.portalSight.windowTiles")) {
+            return "Window (tiles)";
+        }
+        if (key.equals("fog.portalSight.doorTiles")) {
+            return "Door (tiles)";
         }
         String dice = DICE_LABELS.get(key);
         if (dice != null) {

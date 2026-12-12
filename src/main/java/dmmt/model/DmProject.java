@@ -356,6 +356,11 @@ public class DmProject {
         private boolean locked;
         @Builder.Default
         private boolean blocksSightWhenClosed = true;
+        /**
+         * How far tokens see through this portal while it is open, in grid tiles from the token; null uses the door or window
+         * default from the settings, {@link PortalSight#UNLIMITED_TILES} or more is unlimited.
+         */
+        private Double sightTiles;
     }
 
     @Data

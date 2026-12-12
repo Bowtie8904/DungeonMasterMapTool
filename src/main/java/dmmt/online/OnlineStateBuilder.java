@@ -8,6 +8,7 @@ import dmmt.lighting.IndoorLighting;
 import dmmt.lighting.TimeOfDayPreset;
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
+import dmmt.model.PortalSight;
 import dmmt.model.TokenConditionIcons;
 import dmmt.model.Tuning;
 import dmmt.render.CanvasMapRenderer;
@@ -17,6 +18,7 @@ import dmmt.render.OverlayTextures;
 import dmmt.render.PerformanceMode;
 import dmmt.render.WeatherType;
 import dmmt.service.JsonMappers;
+import dmmt.service.PortalEnclosure;
 
 import java.net.URI;
 import java.nio.file.Path;
@@ -178,13 +180,19 @@ public final class OnlineStateBuilder {
             walls.add(wall.getX1()).add(wall.getY1()).add(wall.getX2()).add(wall.getY2());
         }
         ArrayNode doors = state.putArray("doors");
-        for (DmProject.Interactable door : project.getInteractables()) {
+        int[] enclosedSides = PortalEnclosure.sides(project);
+        for (int index = 0; index < project.getInteractables().size(); index++) {
+            DmProject.Interactable door = project.getInteractables().get(index);
             ObjectNode node = doors.addObject();
             node.put("id", String.valueOf(door.getId()));
             node.put("x1", door.getX1()).put("y1", door.getY1()).put("x2", door.getX2()).put("y2", door.getY2());
             node.put("open", isOpen(door));
             node.put("kind", door.getType());
             node.put("locked", door.isLocked());
+            // Sight is limited only into enclosed rooms: sightSides holds the PortalEnclosure side bits.
+            if (PortalSight.limits(door) && enclosedSides[index] != 0) {
+                node.put("sightTiles", PortalSight.tiles(door)).put("sightSides", enclosedSides[index]);
+            }
         }
         ArrayNode lights = state.putArray("lights");
         for (DmProject.LightSource light : project.effectiveLights()) {

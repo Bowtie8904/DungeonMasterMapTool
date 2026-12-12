@@ -2,14 +2,17 @@ package dmmt.lighting;
 
 import dmmt.model.DmProject;
 import dmmt.model.FogMask;
+import dmmt.model.PortalSight;
 import dmmt.model.Tuning;
 import dmmt.service.FogService;
+import dmmt.service.PortalEnclosure;
 import lombok.Getter;
 
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -32,6 +35,7 @@ public class LightingEngine {
     private DmProject currentProject;
     private long geometrySignature = Long.MIN_VALUE;
     private double[] blockingSegments = new double[0];
+    private double[] sightLimiters = new double[0];
     private double lastMaskCellSize = Double.NaN;
 
     @Getter
@@ -187,6 +191,7 @@ public class LightingEngine {
         lastPersistentKey.clear();
         geometrySignature = Long.MIN_VALUE;
         blockingSegments = new double[0];
+        sightLimiters = new double[0];
         lastMaskCellSize = Double.NaN;
         liveReveal = new BitSet();
         liveRevealKey = "";
@@ -222,7 +227,7 @@ public class LightingEngine {
             return cached;
         }
         CachedVisibility fresh = new CachedVisibility(key,
-                visibilityService.compute(token.getX(), token.getY(), range, blockingSegments));
+                visibilityService.compute(token.getX(), token.getY(), range, blockingSegments, sightLimiters));
         actorSightCache.put(token.getId(), fresh);
         return fresh;
     }
@@ -288,8 +293,33 @@ public class LightingEngine {
             }
         }
         blockingSegments = Arrays.copyOf(segments, i);
+        sightLimiters = sightLimiters(project);
         cache.clear();
         actorSightCache.clear();
+    }
+
+    /**
+     * Open doors and windows that limit how far tokens see through them into an enclosed room, as
+     * {@code [x1, y1, x2, y2, limit, sides, ...]} (see {@link VisibilityService#compute(double, double, double, double[], double[])}).
+     */
+    private static double[] sightLimiters(DmProject project) {
+        double pixelsPerCell = project.getMap().getGrid().getPixelsPerCell();
+        List<DmProject.Interactable> portals = project.getInteractables();
+        int[] sides = PortalEnclosure.sides(project);
+        double[] limiters = new double[portals.size() * VisibilityService.LIMITER_STRIDE];
+        int i = 0;
+        for (int p = 0; p < portals.size(); p++) {
+            DmProject.Interactable interactable = portals.get(p);
+            if (!blocksSight(interactable) && PortalSight.limits(interactable) && sides[p] != 0) {
+                limiters[i++] = interactable.getX1();
+                limiters[i++] = interactable.getY1();
+                limiters[i++] = interactable.getX2();
+                limiters[i++] = interactable.getY2();
+                limiters[i++] = PortalSight.tiles(interactable) * pixelsPerCell;
+                limiters[i++] = sides[p];
+            }
+        }
+        return Arrays.copyOf(limiters, i);
     }
 
     private static boolean blocksSight(DmProject.Interactable interactable) {
@@ -310,8 +340,9 @@ public class LightingEngine {
             hash = 31 * hash + Double.hashCode(interactable.getX2());
             hash = 31 * hash + Double.hashCode(interactable.getY2());
             hash = 31 * hash + (blocksSight(interactable) ? 1 : 0);
+            hash = 31 * hash + Double.hashCode(PortalSight.tiles(interactable));
         }
-        return hash;
+        return 31 * hash + Double.hashCode(project.getMap().getGrid().getPixelsPerCell());
     }
 
     private record CachedVisibility(String key, VisibilityService.Polygon polygon) {

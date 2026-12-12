@@ -6,7 +6,11 @@ import {
   computeVisibleCells,
   cellsInPolygons,
   mergeExplored,
+  LIMIT_LEFT,
+  LIMIT_RIGHT,
   pointInPolygon,
+  SHADOW_RAYS,
+  sightLimiters,
 } from './vision';
 
 describe('scanline cell fill', () => {
@@ -64,6 +68,35 @@ describe('visibility', () => {
     const open = computeVisibility(300, 500, 2000, blockingSegments(room, [{ ...door, open: true }]));
     expect(pointInPolygon(800, 500, closed)).toBe(false);
     expect(pointInPolygon(800, 500, open)).toBe(true);
+  });
+
+  it('an open portal limits sight into its enclosed side to its distance from the token', () => {
+    // A wall at x=600 with a window from y=400..600; the room x>600 is the right side of the window line.
+    // 100 px per tile, 4 tiles of sight from the token.
+    const walls = [...room, 600, 0, 600, 400, 600, 600, 600, 1000];
+    const window = { x1: 600, y1: 400, x2: 600, y2: 600, open: true, sightTiles: 4, sightSides: LIMIT_RIGHT };
+    const segments = blockingSegments(walls, [window]);
+    const limiters = sightLimiters([window], 100);
+    const outside = computeVisibility(300, 500, 2000, segments, SHADOW_RAYS, limiters);
+    expect(pointInPolygon(100, 500, outside)).toBe(true); // not through the window: unlimited
+    expect(pointInPolygon(650, 500, outside)).toBe(true); // 3.5 tiles from the token
+    expect(pointInPolygon(750, 500, outside)).toBe(false); // 4.5 tiles from the token
+    // Looking out of the room is not limited; with both sides enclosed it is.
+    const inside = computeVisibility(900, 500, 2000, segments, SHADOW_RAYS, limiters);
+    expect(pointInPolygon(350, 500, inside)).toBe(true);
+    const bothSides = sightLimiters([{ ...window, sightSides: LIMIT_LEFT | LIMIT_RIGHT }], 100);
+    const insideBoth = computeVisibility(900, 500, 2000, segments, SHADOW_RAYS, bothSides);
+    expect(pointInPolygon(550, 500, insideBoth)).toBe(true);
+    expect(pointInPolygon(450, 500, insideBoth)).toBe(false);
+    expect(sightLimiters([{ ...window, sightSides: undefined }], 100)).toEqual([]);
+    // A token farther away than the distance sees up to the window but nothing past it.
+    const far = computeVisibility(100, 500, 2000, segments, SHADOW_RAYS, limiters);
+    expect(pointInPolygon(550, 500, far)).toBe(true);
+    expect(pointInPolygon(620, 500, far)).toBe(false);
+    const unlimited = computeVisibility(300, 500, 2000, segments, SHADOW_RAYS, sightLimiters([{ ...window, sightTiles: undefined }], 100));
+    expect(pointInPolygon(850, 500, unlimited)).toBe(true);
+    // A closed window blocks sight and limits nothing.
+    expect(sightLimiters([{ ...window, open: false }], 100)).toEqual([]);
   });
 
   it('range limits the polygon and zero range yields nothing', () => {

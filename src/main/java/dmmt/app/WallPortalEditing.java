@@ -5,12 +5,16 @@ import dmmt.app.editor.EditorState;
 import dmmt.app.editor.EditorMath;
 import dmmt.app.editor.EditorTool;
 import dmmt.model.DmProject;
+import dmmt.model.PortalSight;
 import dmmt.model.Tuning;
 import dmmt.render.CanvasMapRenderer;
+import dmmt.ui.Dialogs;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
+import org.kordamp.ikonli.materialdesign2.MaterialDesignE;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleButton;
@@ -18,6 +22,7 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.paint.Color;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import javafx.scene.shape.StrokeLineCap;
@@ -457,10 +462,90 @@ final class WallPortalEditing {
             item.setOnAction(e -> changeInteractableType(portal, type));
             menu.getItems().add(item);
         }
+        menu.getItems().addAll(new SeparatorMenuItem(), sightMenu(portal));
         MenuItem delete = new MenuItem("Delete");
         delete.setOnAction(e -> deleteInteractable(portal));
         menu.getItems().addAll(new SeparatorMenuItem(), delete);
         contextMenu.show(menu, screenX, screenY);
+    }
+
+    private static final double[] SIGHT_PRESETS = {0, 1, 2, 3, 5, 10};
+
+    /** How far tokens see past the portal while it is open: the settings default, a preset, unlimited or a custom distance. */
+    private Menu sightMenu(DmProject.Interactable portal) {
+        boolean window = "window".equalsIgnoreCase(portal.getType());
+        Menu menu = new Menu(window ? "Vision past window" : "Vision past door");
+        ToggleGroup group = new ToggleGroup();
+        Double own = portal.getSightTiles();
+        double fallback = window ? Tuning.FOG_WINDOW_SIGHT_TILES.get() : Tuning.FOG_DOOR_SIGHT_TILES.get();
+        menu.getItems().add(sightItem(portal, group, "Default (" + sightLabel(fallback) + ")", null, own == null));
+        menu.getItems().add(new SeparatorMenuItem());
+        boolean matched = own == null;
+        for (double tiles : SIGHT_PRESETS) {
+            boolean selected = own != null && own == tiles;
+            matched |= selected;
+            menu.getItems().add(sightItem(portal, group, sightLabel(tiles), tiles, selected));
+        }
+        boolean unlimited = own != null && own >= PortalSight.UNLIMITED_TILES;
+        matched |= unlimited;
+        menu.getItems().add(sightItem(portal, group, "Unlimited", PortalSight.UNLIMITED_TILES, unlimited));
+        RadioMenuItem custom = new RadioMenuItem(matched ? "Custom…" : "Custom (" + sightLabel(own) + ")…");
+        custom.setToggleGroup(group);
+        custom.setSelected(!matched);
+        custom.setOnAction(e -> askCustomSight(portal, window));
+        menu.getItems().add(custom);
+        return menu;
+    }
+
+    private RadioMenuItem sightItem(DmProject.Interactable portal, ToggleGroup group, String label, Double tiles, boolean selected) {
+        RadioMenuItem item = new RadioMenuItem(label);
+        item.setToggleGroup(group);
+        item.setSelected(selected);
+        item.setOnAction(e -> setSightTiles(portal, tiles));
+        return item;
+    }
+
+    private void askCustomSight(DmProject.Interactable portal, boolean window) {
+        Double own = portal.getSightTiles();
+        String initial = own == null || own >= PortalSight.UNLIMITED_TILES ? "" : sightNumber(own);
+        Dialogs.askText(view.dmCanvas.getScene().getWindow(), window ? "Vision past window" : "Vision past door",
+                        "How many tiles from the token can it see through the " + (window ? "window" : "door") + " while it is open?",
+                        MaterialDesignE.EYE_OUTLINE, "Set", initial, text -> {
+                            Double tiles = parseSightTiles(text);
+                            return tiles == null ? "Enter a number of tiles from 0 to " + sightNumber(PortalSight.UNLIMITED_TILES) + "." : null;
+                        })
+                .map(WallPortalEditing::parseSightTiles)
+                .ifPresent(tiles -> setSightTiles(portal, tiles));
+    }
+
+    /** The typed number of tiles, or null when it is not a number from 0 to the unlimited distance. */
+    static Double parseSightTiles(String text) {
+        try {
+            double tiles = Double.parseDouble(text.trim().replace(',', '.'));
+            return Double.isFinite(tiles) && tiles >= 0 && tiles <= PortalSight.UNLIMITED_TILES ? tiles : null;
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    void setSightTiles(DmProject.Interactable portal, Double tiles) {
+        Double before = portal.getSightTiles();
+        if (Objects.equals(before, tiles)) {
+            return;
+        }
+        history.executeWithFog("Set " + portal.getType() + " vision", () -> portal.setSightTiles(tiles),
+                () -> portal.setSightTiles(before));
+    }
+
+    private static String sightLabel(double tiles) {
+        if (tiles >= PortalSight.UNLIMITED_TILES) {
+            return "unlimited";
+        }
+        return sightNumber(tiles) + (tiles == 1 ? " tile" : " tiles");
+    }
+
+    private static String sightNumber(double tiles) {
+        return tiles == Math.rint(tiles) ? String.valueOf((long) tiles) : String.valueOf(tiles);
     }
 
     /** Door/window whose icon badge (drawn at the middle of the door line) is under the given world point. */

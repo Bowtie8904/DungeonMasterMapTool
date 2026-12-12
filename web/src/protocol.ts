@@ -21,6 +21,13 @@ export interface Door {
   open: boolean;
   kind?: string;
   locked?: boolean;
+  /** How far tokens see through this portal while it is open, in grid tiles from the token; absent is unlimited. */
+  sightTiles?: number;
+  /**
+   * Sides of the portal inside an enclosed room, where {@link sightTiles} applies: bit 1 is the side the normal
+   * (y1 - y2, x2 - x1) points to, bit 2 the other side.
+   */
+  sightSides?: number;
 }
 
 export interface Light {

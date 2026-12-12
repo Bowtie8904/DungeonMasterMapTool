@@ -26,61 +26,113 @@ function distanceToSegmentSq(px: number, py: number, x1: number, y1: number, x2:
   return sx * sx + sy * sy;
 }
 
-function filterSegments(lx: number, ly: number, range: number, segments: ArrayLike<number>): number[] {
+function filterSegments(lx: number, ly: number, range: number, segments: ArrayLike<number>, stride = 4): number[] {
   const out: number[] = [];
   const rangeSq = range * range;
-  for (let i = 0; i + 3 < segments.length; i += 4) {
+  for (let i = 0; i + stride <= segments.length; i += stride) {
     if (distanceToSegmentSq(lx, ly, segments[i], segments[i + 1], segments[i + 2], segments[i + 3]) <= rangeSq) {
-      out.push(segments[i], segments[i + 1], segments[i + 2], segments[i + 3]);
+      for (let k = 0; k < stride; k++) out.push(segments[i + k]);
     }
   }
   return out;
 }
 
+/** Distance along the ray to the segment, or -1 when the ray misses it. */
+function crossing(ox: number, oy: number, dx: number, dy: number, x1: number, y1: number, x2: number, y2: number): number {
+  const ex = x2 - x1;
+  const ey = y2 - y1;
+  const denom = dx * ey - dy * ex;
+  if (Math.abs(denom) < 1e-12) {
+    return -1;
+  }
+  const wx = x1 - ox;
+  const wy = y1 - oy;
+  const t = (wx * ey - wy * ex) / denom;
+  const u = (wx * dy - wy * dx) / denom;
+  return t >= 0 && u >= 0 && u <= 1 ? t : -1;
+}
+
 function castRay(ox: number, oy: number, dx: number, dy: number, maxDistance: number, segments: number[]): number {
   let best = maxDistance;
   for (let i = 0; i < segments.length; i += 4) {
-    const x1 = segments[i];
-    const y1 = segments[i + 1];
-    const ex = segments[i + 2] - x1;
-    const ey = segments[i + 3] - y1;
-    const denom = dx * ey - dy * ex;
-    if (Math.abs(denom) < 1e-12) {
-      continue;
-    }
-    const wx = x1 - ox;
-    const wy = y1 - oy;
-    const t = (wx * ey - wy * ex) / denom;
-    const u = (wx * dy - wy * dx) / denom;
-    if (t >= 0 && t < best && u >= 0 && u <= 1) {
+    const t = crossing(ox, oy, dx, dy, segments[i], segments[i + 1], segments[i + 2], segments[i + 3]);
+    if (t >= 0 && t < best) {
       best = t;
     }
   }
   return best;
 }
 
-/** Visibility polygon of a point against flat segments [x1,y1,x2,y2,...]. */
+/** Numbers per sight limiter: x1, y1, x2, y2, limit, sides. */
+const LIMITER_STRIDE = 6;
+/** Sight entering the side the normal (y1 - y2, x2 - x1) of a limiter points to is limited. */
+export const LIMIT_LEFT = 1;
+/** Sight entering the other side of a limiter is limited. */
+export const LIMIT_RIGHT = 2;
+
+/**
+ * Shortens a ray of length {@code best} that crosses a limiter into a limited side: past it, the ray reaches at most
+ * the limiter's distance from the origin, and not past the limiter at all when the origin is farther away than that.
+ */
+function limitRay(ox: number, oy: number, dx: number, dy: number, best: number, limiters: number[]): number {
+  for (let i = 0; i + LIMITER_STRIDE <= limiters.length; i += LIMITER_STRIDE) {
+    const x1 = limiters[i];
+    const y1 = limiters[i + 1];
+    const x2 = limiters[i + 2];
+    const y2 = limiters[i + 3];
+    const entered = dx * (y1 - y2) + dy * (x2 - x1) > 0 ? LIMIT_LEFT : LIMIT_RIGHT;
+    if ((limiters[i + 5] & entered) === 0) continue;
+    const t = crossing(ox, oy, dx, dy, x1, y1, x2, y2);
+    if (t >= 0 && t < best) {
+      best = Math.min(best, Math.max(t, limiters[i + 4]));
+    }
+  }
+  return best;
+}
+
+/** Extra rays spread across each sight-limiting portal, so the cut-off arc behind a narrow window keeps its shape. */
+const LIMITER_SAMPLES = 8;
+
+function pushEndpointAngles(lightX: number, lightY: number, segments: number[], stride: number, angles: number[]): void {
+  for (let s = 0; s + stride <= segments.length; s += stride) {
+    for (let p = 0; p < 2; p++) {
+      const angle = Math.atan2(segments[s + p * 2 + 1] - lightY, segments[s + p * 2] - lightX);
+      angles.push(angle - ANGLE_EPSILON, angle, angle + ANGLE_EPSILON);
+    }
+  }
+}
+
+/**
+ * Visibility polygon of a point against flat segments [x1,y1,x2,y2,...]. A ray that crosses one of the
+ * {@code limiters} [x1,y1,x2,y2,limit,sides,...] into one of its {@code sides} ({@link LIMIT_LEFT}, {@link LIMIT_RIGHT})
+ * reaches at most {@code limit} from the point, and stops at the limiter when it lies farther away; open doors and
+ * windows into enclosed rooms limit sight this way.
+ */
 export function computeVisibility(
   lightX: number,
   lightY: number,
   range: number,
   segments: ArrayLike<number>,
   rays: number = SHADOW_RAYS,
+  limiters: ArrayLike<number> = [],
 ): Polygon {
   if (!(range > 0)) {
     return { xs: [], ys: [] };
   }
   const nearby = filterSegments(lightX, lightY, range, segments);
+  const nearbyLimiters = filterSegments(lightX, lightY, range, limiters, LIMITER_STRIDE);
   const angles: number[] = [];
   for (let i = 0; i < rays; i++) {
     angles.push(-Math.PI + (2 * Math.PI * i) / rays);
   }
-  for (let s = 0; s < nearby.length / 4; s++) {
-    for (let p = 0; p < 2; p++) {
-      const px = nearby[s * 4 + p * 2];
-      const py = nearby[s * 4 + p * 2 + 1];
-      const angle = Math.atan2(py - lightY, px - lightX);
-      angles.push(angle - ANGLE_EPSILON, angle, angle + ANGLE_EPSILON);
+  pushEndpointAngles(lightX, lightY, nearby, 4, angles);
+  pushEndpointAngles(lightX, lightY, nearbyLimiters, LIMITER_STRIDE, angles);
+  for (let s = 0; s + LIMITER_STRIDE <= nearbyLimiters.length; s += LIMITER_STRIDE) {
+    for (let k = 1; k <= LIMITER_SAMPLES; k++) {
+      const f = k / (LIMITER_SAMPLES + 1);
+      const px = nearbyLimiters[s] + f * (nearbyLimiters[s + 2] - nearbyLimiters[s]);
+      const py = nearbyLimiters[s + 1] + f * (nearbyLimiters[s + 3] - nearbyLimiters[s + 1]);
+      angles.push(Math.atan2(py - lightY, px - lightX));
     }
   }
   const sorted = Float64Array.from(angles).sort();
@@ -89,7 +141,7 @@ export function computeVisibility(
   for (const a of sorted) {
     const dx = Math.cos(a);
     const dy = Math.sin(a);
-    const t = castRay(lightX, lightY, dx, dy, range, nearby);
+    const t = limitRay(lightX, lightY, dx, dy, castRay(lightX, lightY, dx, dy, range, nearby), nearbyLimiters);
     xs.push(lightX + dx * t);
     ys.push(lightY + dy * t);
   }
@@ -116,6 +168,24 @@ export function blockingSegments(walls: ArrayLike<number>, doors: Array<{ x1: nu
   for (const d of doors) {
     if (!d.open) {
       out.push(d.x1, d.y1, d.x2, d.y2);
+    }
+  }
+  return out;
+}
+
+/**
+ * Open doors and windows that limit sight through them into an enclosed room, as flat [x1,y1,x2,y2,limit,sides,...]
+ * with the limit in pixels.
+ */
+export function sightLimiters(
+  doors: Array<{ x1: number; y1: number; x2: number; y2: number; open: boolean; sightTiles?: number; sightSides?: number }>,
+  pixelsPerCell: number,
+): number[] {
+  const out: number[] = [];
+  for (const d of doors) {
+    const sides = (d.sightSides ?? 0) & (LIMIT_LEFT | LIMIT_RIGHT);
+    if (d.open && sides !== 0 && typeof d.sightTiles === 'number' && Number.isFinite(d.sightTiles)) {
+      out.push(d.x1, d.y1, d.x2, d.y2, Math.max(0, d.sightTiles) * pixelsPerCell, sides);
     }
   }
   return out;

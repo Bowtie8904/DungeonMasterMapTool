@@ -763,9 +763,19 @@ class MapBuildingToolsTest {
                 f.press(100, 70, MouseButton.SECONDARY, false);
                 ContextMenu menu = (ContextMenu) f.app.editing.contextMenu().active;
                 assertNotNull(menu);
-                assertEquals(java.util.List.of("Locked", "Door", "Window", "Delete"),
+                assertEquals(java.util.List.of("Locked", "Door", "Window", "Vision past window", "Delete"),
                         menu.getItems().stream().filter(item -> !(item instanceof javafx.scene.control.SeparatorMenuItem))
                                 .map(javafx.scene.control.MenuItem::getText).toList());
+                javafx.scene.control.Menu sight = (javafx.scene.control.Menu) menu.getItems().stream()
+                        .filter(item -> "Vision past window".equals(item.getText())).findFirst().orElseThrow();
+                assertEquals(java.util.List.of("Default (3 tiles)", "0 tiles", "1 tile", "2 tiles", "3 tiles", "5 tiles",
+                                "10 tiles", "Unlimited", "Custom…"),
+                        sight.getItems().stream().filter(item -> !(item instanceof javafx.scene.control.SeparatorMenuItem))
+                                .map(javafx.scene.control.MenuItem::getText).toList());
+                sight.getItems().stream().filter(item -> "5 tiles".equals(item.getText())).findFirst().orElseThrow().fire();
+                assertEquals(5.0, portal.getSightTiles());
+                f.api.execute("tools.undo", Map.of());
+                assertNull(portal.getSightTiles());
                 menu.getItems().stream().filter(item -> "Door".equals(item.getText())).findFirst().orElseThrow().fire();
                 assertEquals("door", portal.getType());
                 assertEquals("open", portal.getState());

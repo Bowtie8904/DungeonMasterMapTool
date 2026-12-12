@@ -702,6 +702,26 @@ lighting**; it applies to all maps and to connected online players using a curre
 
 *Keywords:* actor, token, vision, sight, fog, range, radius, line of sight
 
+### `fog.portalSight.windowTiles`
+**Default:** `3` · **Range:** 0 to 100 tiles · **Applies:** live
+
+How far tokens see through an open window into an enclosed room, measured from the token. A ray of sight that passes
+through the window into a room stops this many tiles from the token, so players only see into a house when they stand
+close to a window; a token farther away than this sees up to the window but nothing behind it. Looking out of a room
+onto open ground is not limited; a window or door between two enclosed rooms limits both ways. Rooms are found with
+all walls, doors and windows counted as closed, like room labels. `100` is unlimited. Closed windows block sight entirely. Each window can override the value in
+its right-click menu (**Vision past window**). Lights are not limited.
+
+*Keywords:* window, vision, sight, see through, look inside, house, room, fog, limit, distance, portal
+
+### `fog.portalSight.doorTiles`
+**Default:** `100` (unlimited) · **Range:** 0 to 100 tiles · **Applies:** live
+
+How far tokens see through an open door into an enclosed room, measured from the token; works like `fog.portalSight.windowTiles`. Each
+door can override the value in its right-click menu (**Vision past door**).
+
+*Keywords:* door, doorway, vision, sight, see through, look inside, room, fog, limit, distance, portal
+
 ### `fog.cellsPerGrid.min`
 **Default:** `5` · **Range:** 1 to 100 · **Applies:** restart
 

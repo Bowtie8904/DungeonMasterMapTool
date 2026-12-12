@@ -8,6 +8,8 @@ import {
   fillPolygonCells,
   Grid,
   Polygon,
+  SHADOW_RAYS,
+  sightLimiters,
 } from '../vision';
 import { HEAVY_MOVE_INTERVAL_MS } from './timing';
 
@@ -72,6 +74,8 @@ export class MapVision {
   sights: Array<{ token: Token; sight: Polygon }> = [];
   fogVisibilityAreas: FogVisibilityArea[] = [];
   private segments: number[] = [];
+  /** Open doors and windows that limit how far tokens see past them; lights are not limited. */
+  private limiters: number[] = [];
 
   /** Forgets cached light polygons (walls, doors or lights changed). */
   clearLights(): void {
@@ -101,6 +105,7 @@ export class MapVision {
   recompute(s: GameState, view: VisionInput, lightPolygon: (l: Light) => Polygon): void {
     this.fogVisibilityAreas = [];
     this.segments = blockingSegments(s.walls, s.doors);
+    this.limiters = sightLimiters(s.doors, s.grid.pixelsPerCell);
     const mine = s.tokens.filter((t) => view.isMine(t));
     const actorSights = this.computeSights(s, mine);
     const grid = fogGridOf(s);
@@ -157,9 +162,9 @@ export class MapVision {
     const actorSights = new Map<string, Polygon>();
     this.sights = mine.map((token) => {
       const tiles = token.actorId ? Math.min(actorSightTiles, AMBIENT_SIGHT_TILES) : AMBIENT_SIGHT_TILES;
-      const sight = computeVisibility(token.x, token.y, tiles * ppc, this.segments);
+      const sight = computeVisibility(token.x, token.y, tiles * ppc, this.segments, SHADOW_RAYS, this.limiters);
       if (token.actorId) actorSights.set(token.id, tiles === actorSightTiles ? sight
-        : computeVisibility(token.x, token.y, actorSightTiles * ppc, this.segments));
+        : computeVisibility(token.x, token.y, actorSightTiles * ppc, this.segments, SHADOW_RAYS, this.limiters));
       return { token, sight };
     });
     return actorSights;

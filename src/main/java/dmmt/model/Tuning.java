@@ -440,6 +440,12 @@ public final class Tuning {
 
     public static final Setting<Integer> FOG_ACTOR_SIGHT_TILES = integer(FOG, "fog.actorSightTiles", 40, 1, 100, false,
             "Actor token fog sight range in grid tiles; larger ranges can slow wall-heavy maps.");
+    public static final Setting<Double> FOG_WINDOW_SIGHT_TILES = decimal(FOG, "fog.portalSight.windowTiles", 3, 0, 100, false,
+            "How far player tokens see through an open window into an enclosed room, in grid tiles from the token; 100 is unlimited. "
+                    + "A window's right-click menu can override it.");
+    public static final Setting<Double> FOG_DOOR_SIGHT_TILES = decimal(FOG, "fog.portalSight.doorTiles", 100, 0, 100, false,
+            "How far player tokens see through an open door into an enclosed room, in grid tiles from the token; 100 is unlimited. "
+                    + "A door's right-click menu can override it.");
     public static final Setting<Integer> FOG_CELLS_MIN = integer(FOG, "fog.cellsPerGrid.min", 5, 1, 100, true,
             "Lowest fog sharpness (fog cells per tile); also the resolution performance mode draws fog at.");
     public static final Setting<Integer> FOG_CELLS_MAX = integer(FOG, "fog.cellsPerGrid.max", 30, 1, 200, true,
