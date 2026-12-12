@@ -129,7 +129,7 @@ nothing of it.
   a plain **Apply again**. The chips arrive on every DM chat page as `dmDamage`. The applied list lives in the session (`ChatService.adversaryDamage`), is sent in `dmHistory` as
   `dmDamage`, never reaches players or the stored history, and is dropped with the message or a cleared chat.
 - Without a roll: the sword button at the bottom of the party strip (`PartyDock`, shown while hosting with adversaries on the
-  map) opens the same window with `OnlinePlayController.MANUAL_DAMAGE_REQUEST` (roller "DM", "No damage roll", 0 physical
+  map), or the D key on the map while that button is shown (`DmSceneInput`), opens the same window with `OnlinePlayController.MANUAL_DAMAGE_REQUEST` (roller "DM", "No damage roll", 0 physical
   damage, no `id`/`ts`, no `actorId`) plus the map's `selected` tokens. Its `dmApplyDamage` carries no `id`/`ts`: the host
   marks the HP (one undo step in the DM editor) but records no chips, so there is no chat Undo.
 

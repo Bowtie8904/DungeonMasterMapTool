@@ -160,7 +160,7 @@ public final class PartyDock extends StackPane {
 
         adversaryButton = Icons.button(MaterialDesignS.SWORD_CROSS, "Adversaries on this map", () -> openOn(mapTab));
         applyDamageButton = Icons.button(MaterialDesignS.SWORD,
-                "Apply damage to adversaries on this map (selected ones preselected)", actions::openApplyDamage);
+                "Apply damage (D): to adversaries on this map, selected ones preselected", actions::openApplyDamage);
         buildStrip();
         HBox header = buildHeader();
         HBox tabBar = buildTabBar();
@@ -664,7 +664,8 @@ public final class PartyDock extends StackPane {
         applyDamageButton.setVisible(!mapAdversaries.isEmpty() && controller.running() && controller.campaign() != null);
     }
 
-    Button applyDamageButton() {
+    /** The strip's Apply damage button; the D key fires it while it is shown. */
+    public Button applyDamageButton() {
         return applyDamageButton;
     }
 

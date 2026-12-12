@@ -145,6 +145,12 @@ final class DmSceneInput {
             event.consume();
             return true;
         }
+        if (code == KeyCode.D && plain && app.onlinePanel != null && app.onlinePanel.partyDock().isVisible()
+                && app.onlinePanel.partyDock().applyDamageButton().isVisible()) {
+            app.onlinePanel.partyDock().applyDamageButton().fire();
+            event.consume();
+            return true;
+        }
         if (code == KeyCode.M && plain) {
             if (app.audioControls != null && Tuning.AUDIO_ENABLED.get()) {
                 app.audioControls.toggleOverlay();

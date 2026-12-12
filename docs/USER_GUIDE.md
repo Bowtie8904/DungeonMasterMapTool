@@ -402,6 +402,7 @@ See the [settings reference](SETTINGS.md), [local control API](API.md), and [Str
 | `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
 | `M` | Open / close the audio overlay |
 | `G` | Open / close the party list (while it is shown) |
+| `D` | Apply damage to adversaries on the map, the selected ones preselected (while hosting with adversaries on the map) |
 | `Ctrl+C` / `Ctrl+V` | Copy / paste the selected tokens, lights, effects and text boxes (in the handout window: paste image) |
 | `Delete` / `Backspace` | Delete selected layer, light, text box or effect |
 | `Ctrl+click` | Add or remove an item from the selection |
