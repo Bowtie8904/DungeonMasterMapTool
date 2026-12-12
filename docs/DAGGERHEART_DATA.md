@@ -169,7 +169,7 @@ the player's moves, and `phase: true` lets them pass through walls and closed do
 Soulweave Cloak's Incorporeal effect uses it).
 
 Of the token conditions only Hidden, Restrained and Vulnerable come from automation (an effect's `onlineCondition`); other
-effects show no token icon. A Hidden token, from an effect (the Invisibility Potion, the Elusive Amulet) or set by the DM on any
+effects show no token icon. A Hidden token, from an effect (the Invisibility card, the Invisibility Potion, the Elusive Amulet) or set by the DM on any
 token, adversaries included, is left off the map of every player who does not control it; its controllers and the DM see it faded.
 
 The DM can override the effective light from a token's **Light** submenu (**Character light**

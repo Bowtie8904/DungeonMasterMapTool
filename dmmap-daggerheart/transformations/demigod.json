@@ -70,7 +70,67 @@
   },
   {
    "name": "Weight of Divinity",
-   "text": "When you fail a roll, you must mark a Stress or the GM gains a Fear."
+   "text": "When you fail a roll, you must mark a Stress or the GM gains a Fear.",
+   "automation": {
+    "rules": [
+     {
+      "id": "trigger-weight-stress",
+      "label": "Weight of Divinity: mark a Stress",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "group": "weight"
+      },
+      "presentation": {
+       "chatButton": "secondary"
+      },
+      "steps": [
+       {
+        "type": "spend",
+        "resource": {
+         "track": "stress"
+        },
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "chatButton": "Weight of Divinity: Stress",
+       "reportTitle": "Weight of Divinity"
+      }
+     },
+     {
+      "id": "trigger-weight-fear",
+      "label": "Weight of Divinity: GM gains a Fear",
+      "trigger": {
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "self",
+       "scope": "any",
+       "group": "weight"
+      },
+      "presentation": {
+       "chatButton": "secondary"
+      },
+      "steps": [
+       {
+        "type": "changeFear",
+        "operation": "gain",
+        "amount": 1
+       }
+      ],
+      "texts": {
+       "chatButton": "Weight of Divinity: Fear",
+       "reportTitle": "Weight of Divinity"
+      }
+     }
+    ]
+   }
   }
  ]
 }

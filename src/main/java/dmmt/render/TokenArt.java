@@ -203,10 +203,25 @@ public final class TokenArt
         token.setImage(storeImage(crop.snapshot(parameters, null)));
     }
 
+    /**
+     * An invisible draw at full opacity, run before the token's clip (on the canvas) and as the last clipped draw (on
+     * JavaFX's internal clip buffer). JavaFX's canvas paints a clip mask, and composites the clipped result, with the
+     * stale alpha of the last draw into those buffers, so without it a faded (hidden) token also fades the next token.
+     */
+    static void resetClipAlpha(GraphicsContext gc, double x, double y)
+    {
+        double alpha = gc.getGlobalAlpha();
+        gc.setGlobalAlpha(1);
+        gc.setFill(Color.TRANSPARENT);
+        gc.fillRect(x, y, 1, 1);
+        gc.setGlobalAlpha(alpha);
+    }
+
     public static void draw(GraphicsContext gc, TokenDefinition token, double x, double y, double diameter)
     {
         double radius = diameter / 2;
         Color color = Color.web(token.getColor());
+        resetClipAlpha(gc, x, y);
         gc.save();
         gc.beginPath();
         if (token.getShape() == TokenShape.SQUARE)
@@ -231,6 +246,7 @@ public final class TokenArt
             gc.fillOval(x - diameter * .14, y - diameter * .30, diameter * .28, diameter * .28);
             gc.fillOval(x - diameter * .31, y + diameter * .03, diameter * .62, diameter * .55);
         }
+        resetClipAlpha(gc, x, y);
         gc.restore();
         if (!token.isBorder())
             return;

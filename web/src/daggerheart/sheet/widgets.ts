@@ -54,12 +54,15 @@ export function armorBadges(a: Armor): HTMLElement {
 
 /**
  * Whether a feature's automation offers its own actions, which replace the plain Hope "Use" button: an action rule, which the
- * feature's row renders.
+ * feature's row renders, or an after-roll rule, which the roll cards offer (it pays its own cost there).
  */
 export function offersActions(automation: Automation | undefined): boolean {
   if (!isAutomation(automation)) return false;
   const rules = (automation as { rules?: unknown }).rules;
-  return Array.isArray(rules) && rules.some(rule => (rule as { trigger?: { type?: unknown } } | null)?.trigger?.type === 'action');
+  return Array.isArray(rules) && rules.some(rule => {
+    const trigger = (rule as { trigger?: { type?: unknown; phase?: unknown } } | null)?.trigger;
+    return trigger?.type === 'action' || trigger?.type === 'roll' && trigger.phase === 'after';
+  });
 }
 
 /**

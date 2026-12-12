@@ -45,6 +45,11 @@ class EffectRulesTest {
         ObjectNode option = mapper.createObjectNode().put("type", "option").put("target", "action").put("value", 0)
                 .put("dice", "1d6").put("advantage", "").put("hopeCost", 1).put("stressCost", 0);
         assertEquals("May add +1d6 on action rolls for 1 Hope", EffectRules.sentence(option));
+        ObjectNode dread = mapper.createObjectNode().put("type", "option").put("target", "action").put("value", 0)
+                .put("dice", "").put("advantage", "").put("fearDie", 20).put("hopeCost", 0).put("stressCost", 0);
+        assertEquals("May roll a d20 Fear die on action rolls", EffectRules.sentence(dread));
+        option.put("advantageDie", 8);
+        assertEquals("May add +1d6, rolling a d8 advantage die on action rolls for 1 Hope", EffectRules.sentence(option));
         ObjectNode ward = mapper.createObjectNode().put("type", "mitigation").put("target", "physical").put("mode", "halve");
         assertEquals("Physical damage they take is halved", EffectRules.sentence(ward));
         ObjectNode button = mapper.createObjectNode().put("type", "action").put("operation", "clear").put("target", "stress")

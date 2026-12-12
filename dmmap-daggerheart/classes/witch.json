@@ -45,10 +45,15 @@
    "automation": {
     "rules": [
      {
-      "id": "action-use",
+      "id": "trigger-charm",
       "label": "Witch’s Charm",
       "trigger": {
-       "type": "action"
+       "type": "roll",
+       "phase": "after",
+       "on": "action",
+       "activation": "optional",
+       "audience": "any",
+       "scope": "any"
       },
       "steps": [
        {
@@ -57,12 +62,26 @@
          "track": "hope"
         },
         "amount": 3
+       },
+       {
+        "type": "branch",
+        "condition": {
+         "expr": "event.roll.outcome != \"fear\""
+        },
+        "then": [
+         {
+          "type": "rollOutcome",
+          "outcome": "fear"
+         }
+        ]
        }
       ],
+      "description": "You or an ally within Far range failed an action roll: it becomes a success with Fear.",
+      "condition": {
+       "expr": "(event.roll.kind != \"damage\") && (event.roll.hasDuality && !event.roll.critical)"
+      },
       "texts": {
-       "button": "Witch’s Charm",
        "chatButton": "Witch’s Charm",
-       "roll": "Witch’s Charm",
        "reportTitle": "Witch - Witch’s Charm"
       }
      }

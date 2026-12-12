@@ -69,4 +69,22 @@ class DmCustomEffectsTest {
         part.put("dice", "1d6+100");
         assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(definition));
     }
+
+    @Test
+    void optionsChangeDualityAndAdvantageDiceButNotOnDamageRolls() {
+        ObjectNode definition = mapper.createObjectNode().put("name", "Dread").put("kind", "debuff");
+        ObjectNode part = definition.putArray("parts").addObject().put("type", "option").put("target", "action")
+                .put("value", 0).put("dice", "").put("defaultOn", true).put("fearDie", 20).put("disadvantageDie", 8);
+        var rule = DmCustomEffects.create(definition).path("automation").path("rules").get(0);
+        assertTrue(rule.path("trigger").path("defaultOn").asBoolean());
+        var steps = rule.path("steps");
+        assertEquals(mapper.createObjectNode().put("type", "dualityDice").put("operation", "replaceDie").put("die", "fear")
+                .put("size", 20), steps.get(1));
+        assertEquals(mapper.createObjectNode().put("type", "dualityDice").put("operation", "disadvantageDie").put("size", 8),
+                steps.get(2));
+        part.put("fearDie", 10);
+        assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(definition));
+        part.put("fearDie", 20).put("target", "damage");
+        assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(definition));
+    }
 }

@@ -78,6 +78,19 @@ describe('v2 card actions render once', () => {
       { text: sharedText('sheet.feature.use'), cost: sharedText('sheet.feature.hopeCost', { cost: 3 }) })]);
   });
 
+  it('gives a Hope feature whose cost is paid on the roll cards no plain Use button', async () => {
+    installFakeDom();
+    const c = hopeSheet();
+    c.features[0].automation = { rules: [{ id: 'trigger-steady', label: 'Steady',
+      trigger: { type: 'roll', phase: 'after', on: 'action', activation: 'optional', audience: 'any', scope: 'any' },
+      steps: [{ type: 'spend', resource: { track: 'hope' }, amount: 3 }],
+      texts: { chatButton: 'Steady', reportTitle: 'Steady' } }] } as unknown as Automation;
+    expect(syncAutomationState(c)).toBeUndefined();
+    const root = renderSheetView({ character: c, onRoll: () => true }) as unknown as FakeElement;
+    await settle();
+    expect(spendTexts(featureCard(root))).toEqual([]);
+  });
+
   it('gives a Spellcast domain card one Spellcast control: its action, without the prose button', async () => {
     installFakeDom();
     const root = renderSheetView({ character: spellSheet(), onRoll: () => true }) as unknown as FakeElement;

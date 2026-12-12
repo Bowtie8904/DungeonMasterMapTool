@@ -24,6 +24,10 @@ public final class DmCustomEffects {
     private static final Set<String> ROLLS = Set.of("action", "reaction", "attack", "spellcast", "damage",
             "magicdamage", "spelldamage", "trait:Agility", "trait:Strength", "trait:Finesse",
             "trait:Instinct", "trait:Presence", "trait:Knowledge");
+    /** The Hope or Fear die sizes a roll option may set (12 is the normal die). */
+    private static final Set<Integer> DUALITY_DICE = Set.of(12, 20);
+    /** The advantage or disadvantage die sizes a roll option may set (6 is the normal die). */
+    private static final Set<Integer> ADVANTAGE_DICE = Set.of(4, 6, 8, 10, 12, 20, 100);
     private static final Set<String> DURATIONS = Set.of("manual", "scene", "rest", "shortRest", "longRest", "session");
 
     private DmCustomEffects() { }
@@ -69,7 +73,9 @@ public final class DmCustomEffects {
      *       presets together);</li>
      *   <li>{@code action}: an action rule {@code action-part-<i>} (i is the preset's position in the definition);</li>
      *   <li>{@code option}: an optional before-roll rule {@code option-part-<i>} (with the DM's description as its
-     *       {@code description}, the roll dialog's line under the option);</li>
+     *       {@code description}, the roll dialog's line under the option); {@code hopeDie}/{@code fearDie} (12 or 20) and
+     *       {@code advantageDie}/{@code disadvantageDie} (4 to 100) become {@code dualityDice} steps when they differ from
+     *       the normal die;</li>
      *   <li>{@code mitigation}: an automatic {@code damage.before} rule {@code mitigation-part-<i>};</li>
      *   <li>{@code narrative}: a line appended to the effect text (none when the DM wrote a description).</li>
      * </ul>
@@ -219,8 +225,16 @@ public final class DmCustomEffects {
             String advantage = part.path("advantage").asText("");
             if (!Set.of("", "advantage", "disadvantage").contains(advantage))
                 throw new IllegalArgumentException("Choose a valid advantage option.");
-            if (value == 0 && dice.isEmpty() && advantage.isEmpty())
-                throw new IllegalArgumentException("A roll option needs a modifier, die or advantage.");
+            int hopeDie = dieSize(part, "hopeDie", DUALITY_DICE, 12);
+            int fearDie = dieSize(part, "fearDie", DUALITY_DICE, 12);
+            int advantageDie = dieSize(part, "advantageDie", ADVANTAGE_DICE, 6);
+            int disadvantageDie = dieSize(part, "disadvantageDie", ADVANTAGE_DICE, 6);
+            boolean changesDice = hopeDie != 12 || fearDie != 12 || advantageDie != 6 || disadvantageDie != 6;
+            if (changesDice && DAMAGE_TAGS.contains(target))
+                throw new IllegalArgumentException("Hope, Fear and advantage dice only change action, attack, reaction, "
+                        + "spellcast and trait rolls, not damage rolls.");
+            if (value == 0 && dice.isEmpty() && advantage.isEmpty() && !changesDice)
+                throw new IllegalArgumentException("A roll option needs a modifier, die, advantage or dice change.");
             int[] cost = cost(part);
             String optionId = "part-" + index;
             ObjectNode rule = optionRules.addObject().put("id", "option-" + optionId).put("label", name);
@@ -233,6 +247,11 @@ public final class DmCustomEffects {
             if (perUse) requireUse(steps);
             rollModifier(steps, value, dice);
             if (!advantage.isEmpty()) steps.addObject().put("type", "dualityDice").put("operation", advantage);
+            if (hopeDie != 12) steps.addObject().put("type", "dualityDice").put("operation", "replaceDie").put("die", "hope").put("size", hopeDie);
+            if (fearDie != 12) steps.addObject().put("type", "dualityDice").put("operation", "replaceDie").put("die", "fear").put("size", fearDie);
+            if (advantageDie != 6) steps.addObject().put("type", "dualityDice").put("operation", "advantageDie").put("size", advantageDie);
+            if (disadvantageDie != 6)
+                steps.addObject().put("type", "dualityDice").put("operation", "disadvantageDie").put("size", disadvantageDie);
             spend(steps, cost);
             if (perUse) spendUse(steps);
             ObjectNode presentation = rule.putObject("presentation").put("mergeRollModifier", true).put("optionId", optionId);
@@ -383,6 +402,15 @@ public final class DmCustomEffects {
         if (dice.startsWith("d")) return "1" + dice;
         if (dice.startsWith("-d")) return "-1" + dice.substring(1);
         return dice;
+    }
+
+    /** A die size field of an option preset ({@code fallback} when absent); a size outside {@code sizes} throws. */
+    private static int dieSize(JsonNode part, String field, Set<Integer> sizes, int fallback) {
+        if (!part.has(field)) return fallback;
+        JsonNode value = part.path(field);
+        if (!value.isInt() || !sizes.contains(value.asInt()))
+            throw new IllegalArgumentException("Choose a valid die size.");
+        return value.asInt();
     }
 
     private static int integer(JsonNode node, String field, int min, int max) {

@@ -154,6 +154,40 @@ class CanvasMapRendererTest {
     }
 
     @Test
+    void aHiddenTokenDoesNotFadeOtherTokensInTheDmView() throws Exception {
+        FutureTask<Void> task = new FutureTask<>(() -> {
+            var project = DmProject.builder().build();
+            project.getMap().getGrid().setPixelsPerCell(64);
+            var camera = DmProject.CameraState.builder().x(160).y(80).zoom(1).build();
+            project.getTokenDefinitions().put("a", DmProject.TokenDefinition.builder().id("a").name("A")
+                    .color("#3366cc").border(true).build());
+            project.getTokenDefinitions().put("b", DmProject.TokenDefinition.builder().id("b").name("B")
+                    .color("#cc3366").border(true).build());
+            var first = DmProject.TokenInstance.builder().id("1").definitionId("a")
+                    .x(80).y(80).sizeTiles(1).playerVisible(false).build();
+            var second = DmProject.TokenInstance.builder().id("2").definitionId("b")
+                    .x(240).y(80).sizeTiles(1).playerVisible(true).build();
+            project.getTokens().add(first);
+            project.getTokens().add(second);
+            var renderer = new CanvasMapRenderer(new LightingEngine());
+            for (int pass = 0; pass < 2; pass++) {
+                // Both drawing orders: JavaFX's canvas carried the faded alpha of one clipped token over to the next.
+                var canvas = new Canvas(320, 160);
+                renderer.renderTokenLayer(canvas.getGraphicsContext2D(), new CanvasMapRenderer.TokenLayerState(),
+                        project, 320, 160, camera, false);
+                var pixels = transparentSnapshot(canvas).getPixelReader();
+                int hidden = pixels.getArgb(80, 80) >>> 24, shown = pixels.getArgb(240, 80) >>> 24;
+                assertTrue(shown > 250, "the visible token is opaque, was " + shown);
+                assertEquals(140, hidden, 6, "the hidden token is drawn at 55 %");
+                java.util.Collections.reverse(project.getTokens());
+            }
+            return null;
+        });
+        Platform.runLater(task);
+        task.get(30, TimeUnit.SECONDS);
+    }
+
+    @Test
     void actorResourceBarsAreDmOnlyUprightAndInvalidateRetainedForeground() throws Exception {
         FutureTask<Void> task = new FutureTask<>(() -> {
             var project = DmProject.builder().build();

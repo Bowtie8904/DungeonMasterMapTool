@@ -83,13 +83,17 @@
         "type": "applyEffect",
         "effect": {
          "key": "Invisibility",
-         "name": "Invisibility",
+         "name": "Hidden",
          "kind": "buff",
          "duration": "manual",
          "stacking": "replaceSourceEverywhere",
          "text": "Invisible: unseen except by magical means; attacks against you have disadvantage. Each selected action roll spends one token on the caster's Invisibility card. The effect ends after the last-token action resolves.",
          "while": {
           "expr": "resources[\"invisibility\"] > 0"
+         },
+         "onlineCondition": {
+          "id": "hidden",
+          "iconId": "cond_invisible"
          },
          "automation": {
           "rules": [

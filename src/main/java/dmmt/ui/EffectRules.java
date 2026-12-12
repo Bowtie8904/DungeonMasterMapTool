@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -94,6 +95,9 @@ final class EffectRules {
             "halved (resistance)|halve", "doubled (vulnerability)|double", "ignored completely|negate",
             "reduced by|reduce", "lowered in severity by|severity");
     private static final Map<String, String> ADVANTAGE = map("nothing|", "advantage|advantage", "disadvantage|disadvantage");
+    private static final Map<String, String> DUALITY_DIE = map("d12|12", "d20|20");
+    private static final Map<String, String> ADVANTAGE_DIE = map(
+            "d4|4", "d6|6", "d8|8", "d10|10", "d12|12", "d20|20", "d100|100");
     /** Costs as {hope, stress}. */
     private static final Map<String, int[]> COSTS = new LinkedHashMap<>();
     static {
@@ -122,7 +126,11 @@ final class EffectRules {
             case "option" -> {
                 String advantage = part.path("advantage").asText("");
                 String bonus = amount(part);
-                String text = (bonus.equals("+0") ? "May take " + advantage : "May add " + bonus + (advantage.isEmpty() ? "" : " with " + advantage))
+                boolean noBonus = part.path("value").asInt(0) == 0 && part.path("dice").asText("").isEmpty();
+                List<String> dice = diceChanges(part);
+                String text = (noBonus && advantage.isEmpty() ? "May roll " + String.join(", ", dice)
+                        : (noBonus ? "May take " + advantage : "May add " + bonus + (advantage.isEmpty() ? "" : " with " + advantage))
+                                + (dice.isEmpty() ? "" : ", rolling " + String.join(", ", dice)))
                         + " on " + key(ROLLS, target, target);
                 String cost = costLabel(part.path("hopeCost").asInt(), part.path("stressCost").asInt());
                 yield text + (cost.equals("free") ? "" : " for " + cost);
@@ -171,6 +179,20 @@ final class EffectRules {
         String until = durationLabel(definition.path("until").asText("manual"));
         return (rules.isEmpty() ? "No rules" : rules) + (uses > 0 ? " · " + uses + (uses == 1 ? " use" : " uses") : "")
                 + " · " + until.substring(0, 1).toLowerCase() + until.substring(1);
+    }
+
+    /** An option's changed dice as the preview reads them: {@code a d20 Fear die}, {@code a d8 advantage die}. */
+    static List<String> diceChanges(JsonNode part) {
+        List<String> dice = new ArrayList<>();
+        int hope = part.path("hopeDie").asInt(12);
+        int fear = part.path("fearDie").asInt(12);
+        int advantage = part.path("advantageDie").asInt(6);
+        int disadvantage = part.path("disadvantageDie").asInt(6);
+        if (hope != 12) dice.add("a d" + hope + " Hope die");
+        if (fear != 12) dice.add("a d" + fear + " Fear die");
+        if (advantage != 6) dice.add("a d" + advantage + " advantage die");
+        if (disadvantage != 6) dice.add("a d" + disadvantage + " disadvantage die");
+        return dice;
     }
 
     private static String operation(JsonNode part) {
@@ -331,10 +353,15 @@ final class EffectRules {
         private final ComboBox<String> cost;
         private final CheckBox ticked;
         private final ComboBox<String> advantage;
+        private final ComboBox<String> hopeDie;
+        private final ComboBox<String> fearDie;
+        private final ComboBox<String> advantageDie;
+        private final ComboBox<String> disadvantageDie;
 
         OptionRow(JsonNode part, Runnable remove) {
             super(Kind.OPTION, remove);
-            amount = watch(amountField(part.isEmpty() ? "+1d6" : amount(part).equals("+0") ? "" : amount(part)));
+            amount = watch(amountField(part.isEmpty() ? "+1d6"
+                    : part.path("value").asInt(0) == 0 && part.path("dice").asText("").isEmpty() ? "" : amount(part)));
             roll = watch(combo(ROLLS, part.path("target").asText("action")));
             cost = watch(new ComboBox<>());
             cost.getItems().setAll(COSTS.keySet());
@@ -342,11 +369,17 @@ final class EffectRules {
             ticked = watch(new CheckBox("Ticked by default"));
             ticked.setSelected(part.path("defaultOn").asBoolean());
             advantage = watch(combo(ADVANTAGE, part.path("advantage").asText("")));
+            hopeDie = watch(combo(DUALITY_DIE, part.path("hopeDie").asText("12")));
+            fearDie = watch(combo(DUALITY_DIE, part.path("fearDie").asText("12")));
+            advantageDie = watch(combo(ADVANTAGE_DIE, part.path("advantageDie").asText("6")));
+            disadvantageDie = watch(combo(ADVANTAGE_DIE, part.path("disadvantageDie").asText("6")));
             add(label("Player may add"), amount, label("to"), roll, label("for"), cost);
-            HBox more = new HBox(14, ticked, new HBox(6, label("Also gives"), advantage));
+            FlowPane more = new FlowPane(14, 6, ticked, labelled("Also gives", advantage), labelled("Hope die", hopeDie),
+                    labelled("Fear die", fearDie), labelled("Advantage die", advantageDie),
+                    labelled("Disadvantage die", disadvantageDie));
             more.setAlignment(Pos.CENTER_LEFT);
-            ((HBox) more.getChildren().get(1)).setAlignment(Pos.CENTER_LEFT);
-            boolean open = ticked.isSelected() || !advantage.getValue().equals("nothing");
+            more.prefWrapLengthProperty().bind(sentence.widthProperty().subtract(20));
+            boolean open = ticked.isSelected() || !advantage.getValue().equals("nothing") || !diceChanges(part).isEmpty();
             Hyperlink moreLink = new Hyperlink("More options");
             moreLink.setGraphic(Icons.icon(MaterialDesignC.CHEVRON_DOWN, 14, "muted-icon"));
             moreLink.setContentDisplay(javafx.scene.control.ContentDisplay.RIGHT);
@@ -362,8 +395,28 @@ final class EffectRules {
             int[] price = COSTS.get(cost.getValue());
             ObjectNode part = MAPPER.createObjectNode().put("type", "option").put("target", ROLLS.get(roll.getValue()));
             readAmount(amount.getText(), part, true);
-            return part.put("advantage", ADVANTAGE.get(advantage.getValue())).put("defaultOn", ticked.isSelected())
+            part.put("advantage", ADVANTAGE.get(advantage.getValue())).put("defaultOn", ticked.isSelected())
                     .put("hopeCost", price[0]).put("stressCost", price[1]);
+            // Only changed dice are stored; the normal sizes (d12, d6) leave the field out.
+            putDie(part, "hopeDie", DUALITY_DIE.get(hopeDie.getValue()), 12);
+            putDie(part, "fearDie", DUALITY_DIE.get(fearDie.getValue()), 12);
+            putDie(part, "advantageDie", ADVANTAGE_DIE.get(advantageDie.getValue()), 6);
+            putDie(part, "disadvantageDie", ADVANTAGE_DIE.get(disadvantageDie.getValue()), 6);
+            if (!diceChanges(part).isEmpty() && Set.of("damage", "magicdamage", "spelldamage").contains(part.path("target").asText()))
+                throw new IllegalArgumentException("Hope, Fear and advantage dice only change action, attack, reaction, "
+                        + "spellcast and trait rolls, not damage rolls.");
+            return part;
+        }
+
+        private static void putDie(ObjectNode part, String field, String size, int normal) {
+            int value = Integer.parseInt(size);
+            if (value != normal) part.put(field, value);
+        }
+
+        private static HBox labelled(String text, Node control) {
+            HBox box = new HBox(6, label(text), control);
+            box.setAlignment(Pos.CENTER_LEFT);
+            return box;
         }
     }
 
