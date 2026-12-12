@@ -171,6 +171,13 @@ final class OnlinePlayController {
     }
 
     /**
+     * Apply damage from the party strip's button: no roll card to record on (no {@code id}/{@code ts}), so 0 damage the DM
+     * sets in the window.
+     */
+    static final String MANUAL_DAMAGE_REQUEST =
+            "{\"roller\":\"DM\",\"title\":\"No damage roll\",\"damage\":0,\"type\":\"physical\"}";
+
+    /**
      * Opens the Apply damage page for one player damage roll ({@code request} from the DM chat page) in a dialog-sized map
      * window; the page closes it through {@code window.dmDamageHost.done()} after applying or cancelling.
      */
@@ -722,6 +729,9 @@ final class OnlinePlayController {
         }
         @Override public void openPartyInventory(Campaign campaign) {
             OnlinePlayController.this.openPartyInventory(campaign);
+        }
+        @Override public void openApplyDamage() {
+            OnlinePlayController.this.openApplyDamage(MANUAL_DAMAGE_REQUEST);
         }
         @Override public List<OnlinePlayPanel.MapAdversary> mapAdversaries() {
             if (app.state.getProject() == null) return List.of();

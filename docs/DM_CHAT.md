@@ -128,6 +128,10 @@ nothing of it.
   entry carries `hp` with the HP from Stress, `adjust`, `stress` and `stressHp`) with **Undo**, which also gives the Stress back,, and the button becomes
   a plain **Apply again**. The chips arrive on every DM chat page as `dmDamage`. The applied list lives in the session (`ChatService.adversaryDamage`), is sent in `dmHistory` as
   `dmDamage`, never reaches players or the stored history, and is dropped with the message or a cleared chat.
+- Without a roll: the sword button at the bottom of the party strip (`PartyDock`, shown while hosting with adversaries on the
+  map) opens the same window with `OnlinePlayController.MANUAL_DAMAGE_REQUEST` (roller "DM", "No damage roll", 0 physical
+  damage, no `id`/`ts`, no `actorId`) plus the map's `selected` tokens. Its `dmApplyDamage` carries no `id`/`ts`: the host
+  marks the HP (one undo step in the DM editor) but records no chips, so there is no chat Undo.
 
 ## Unread state and reconnects
 
@@ -157,7 +161,7 @@ Page to host: the page looks up `window.dmChatHost` on every call, so the host c
 | `hidePreview(boolean immediate)` | The row lost the pointer (`mouseleave`) or focus (`immediate` false: the host hides after its short delay, so the pointer can move onto the preview), or Escape or a click on the row (`immediate` true). |
 | `showBreakdown(string request)` | A roll was clicked (or the open one changed or scrolled). `request` is JSON: `{title, total, formula?, rows, left, top, right, bottom}`; each row is `{label, lines, value, negative?, note?, total?, source?}` (`source` as in `showPreview`, shown when the row is hovered). The host shows it at once and keeps it open until `hideBreakdown`. |
 | `hideBreakdown()` | The breakdown closed: a second click on the roll, Escape, a click elsewhere in the page, or another roll's breakdown opened. |
-| `openApplyDamage(string request)` | **Apply damage** was clicked on a player damage roll. `request` is JSON `{id, ts, actorId?, roller, title, damage, type}` (`ApplyDamageRequest`). The host opens the Apply damage window ([below](#apply-damage)). Without the bridge (a browser) the page opens the same page with `window.open`. |
+| `openApplyDamage(string request)` | **Apply damage** was clicked on a player damage roll. `request` is JSON `{id?, ts?, actorId?, roller, title, damage, type}` (no `id`/`ts` without a roll card) (`ApplyDamageRequest`). The host opens the Apply damage window ([below](#apply-damage)). Without the bridge (a browser) the page opens the same page with `window.open`. |
 
 Host to page: `window.dmChat` (exists once the page script ran):
 

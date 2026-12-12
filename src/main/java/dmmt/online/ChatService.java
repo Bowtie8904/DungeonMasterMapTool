@@ -555,7 +555,8 @@ final class ChatService extends SessionService {
      * DM's open map and records them on the roll's card, which every DM chat page then shows ({@code dmDamage}).
      */
     private String dmApplyDamage(JsonNode msg) {
-        AdversaryDamage.Ref ref = damageRef(msg);
+        // Without id and ts (the party strip's Apply damage, no roll) the HP is marked but no card records it.
+        AdversaryDamage.Ref ref = msg.has("id") || msg.has("ts") ? damageRef(msg) : null;
         JsonNode hits = msg.get("hits");
         if (hits == null || !hits.isArray() || hits.isEmpty() || hits.size() > 50) return "Choose at least one adversary.";
         List<AdversaryDamage.HpChange> changes = new ArrayList<>();
@@ -572,6 +573,7 @@ final class ChatService extends SessionService {
             changes.add(new AdversaryDamage.HpChange(tokenId, hp, hit.path("stress").asInt(0), hit.path("baseHp").asInt(hp)));
         }
         List<AdversaryDamage.HpResult> results = await(host.dmMarkAdversaryHp(changes));
+        if (ref == null) return null;
         synchronized (lock) {
             sendDamage(ref, adversaryDamage.record(ref, results, changes, labels));
         }

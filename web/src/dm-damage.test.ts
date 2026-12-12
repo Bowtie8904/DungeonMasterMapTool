@@ -54,6 +54,10 @@ describe('Apply damage window', () => {
       { id: 1, ts: 1000, roller: 'Kael', title: 'Longsword damage', damage: 14, type: 'physical' });
     expect(parseApplyDamageRequest(JSON.stringify({ ...request, selected: ['t2', 7] }))?.selected).toEqual(['t2']);
     expect(parseApplyDamageRequest('{"id":1}')).toBeNull();
+    // The party strip's Apply damage: no roll card.
+    expect(parseApplyDamageRequest('{"roller":"DM","title":"No damage roll","damage":0,"type":"physical","selected":["t1"]}'))
+      .toEqual({ roller: 'DM', title: 'No damage roll', damage: 0, type: 'physical', selected: ['t1'] });
+    expect(parseApplyDamageRequest('{"id":1,"damage":0}')).toBeNull();
     expect(parseApplyDamageRequest(null)).toBeNull();
   });
 

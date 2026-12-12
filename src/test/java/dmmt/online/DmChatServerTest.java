@@ -699,6 +699,14 @@ class DmChatServerTest {
             assertEquals(0, dm.find("dmDamage", m -> true).path("applied").size());
             assertEquals("That damage was already undone.", command(dmWs, dm,
                     cmd("dmUndoDamage").put("id", id).put("ts", ts).put("entry", hit.path("entry").asText())).path("error").asText());
+
+            // Without a roll (the party strip's button): the HP is marked, no card records it.
+            dm.all.clear();
+            ObjectNode noRoll = cmd("dmApplyDamage");
+            noRoll.putArray("hits").addObject().put("tokenId", "t1").put("hp", 2).put("label", "Major · 2 HP");
+            assertTrue(command(dmWs, dm, noRoll).path("ok").asBoolean());
+            assertEquals(2, skeletonHp[0]);
+            assertTrue(dm.all.stream().noneMatch(m -> "dmDamage".equals(m.path("type").asText())));
         } finally {
             dmWs.abort();
         }

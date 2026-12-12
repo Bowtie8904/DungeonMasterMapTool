@@ -195,7 +195,8 @@ export interface ApplyDamageOptions {
 
 /** What the DM chat page asks the DM app to open (`dmChatHost.openApplyDamage`, the Apply damage window's `roll` query). */
 export interface ApplyDamageRequest {
-  id: number; ts: number; actorId?: string; roller: string; title: string; damage: number; type: DamageTypeId;
+  /** The roll card's message; absent for the party strip's Apply damage (no roll, nothing recorded on a card). */
+  id?: number; ts?: number; actorId?: string; roller: string; title: string; damage: number; type: DamageTypeId;
   /** The tokens selected on the DM map when the button was clicked (added by the DM app); preselected when they can take damage. */
   selected?: string[];
 }
@@ -210,8 +211,9 @@ export function applyDamageRequest(m: RollMessage): ApplyDamageRequest {
 export function parseApplyDamageRequest(text: string | null): ApplyDamageRequest | null {
   try {
     const value = JSON.parse(text ?? '') as Partial<ApplyDamageRequest>;
-    if (!Number.isFinite(value.id) || !Number.isFinite(value.ts) || !Number.isFinite(value.damage)) return null;
-    return { id: value.id!, ts: value.ts!, ...typeof value.actorId === 'string' && { actorId: value.actorId },
+    const card = value.id !== undefined || value.ts !== undefined;
+    if (card && (!Number.isFinite(value.id) || !Number.isFinite(value.ts)) || !Number.isFinite(value.damage)) return null;
+    return { ...card && { id: value.id!, ts: value.ts! }, ...typeof value.actorId === 'string' && { actorId: value.actorId },
       roller: String(value.roller ?? ''), title: String(value.title ?? 'Damage'), damage: value.damage!,
       type: value.type === 'magic' ? 'magic' : 'physical',
       ...Array.isArray(value.selected) && { selected: value.selected.filter((id): id is string => typeof id === 'string') } };

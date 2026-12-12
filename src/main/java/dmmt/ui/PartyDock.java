@@ -102,6 +102,8 @@ public final class PartyDock extends StackPane {
     private final Region adversarySeparator = separator();
     private final Label adversaryBadge = new Label();
     private final Button adversaryButton;
+    /** Opens Apply damage without a damage roll (the selected adversaries preselected); shown while hosting with adversaries. */
+    private final Button applyDamageButton;
     final VBox strip = new VBox(6);
 
     // open: the panel
@@ -157,6 +159,8 @@ public final class PartyDock extends StackPane {
         setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
 
         adversaryButton = Icons.button(MaterialDesignS.SWORD_CROSS, "Adversaries on this map", () -> openOn(mapTab));
+        applyDamageButton = Icons.button(MaterialDesignS.SWORD,
+                "Apply damage to adversaries on this map (selected ones preselected)", actions::openApplyDamage);
         buildStrip();
         HBox header = buildHeader();
         HBox tabBar = buildTabBar();
@@ -223,7 +227,13 @@ public final class PartyDock extends StackPane {
         adversarySeparator.visibleProperty().bind(adversaryButton.visibleProperty());
         adversaryButton.setVisible(false);
 
-        strip.getChildren().addAll(openToggle, portraitsSeparator, portraitScroll, adversarySeparator, adversaryButton);
+        applyDamageButton.getStyleClass().add("rail-toggle");
+        applyDamageButton.setFocusTraversable(false);
+        bindManaged(applyDamageButton);
+        applyDamageButton.setVisible(false);
+
+        strip.getChildren().addAll(openToggle, portraitsSeparator, portraitScroll, adversarySeparator, adversaryButton,
+                applyDamageButton);
         strip.getStyleClass().add("party-strip");
         strip.setAlignment(Pos.TOP_CENTER);
         strip.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
@@ -557,6 +567,7 @@ public final class PartyDock extends StackPane {
     public void setPresence(boolean hosting, Set<String> online) {
         Set<String> copy = Set.copyOf(online);
         updatePartyInventory();
+        updateApplyDamageButton();
         if (this.hosting == hosting && onlinePlayers.equals(copy)) return;
         this.hosting = hosting;
         onlinePlayers = copy;
@@ -646,6 +657,15 @@ public final class PartyDock extends StackPane {
         boolean any = !mapAdversaries.isEmpty();
         adversaryButton.setVisible(any);
         adversaryPage.showRows(any);
+        updateApplyDamageButton();
+    }
+
+    private void updateApplyDamageButton() {
+        applyDamageButton.setVisible(!mapAdversaries.isEmpty() && controller.running() && controller.campaign() != null);
+    }
+
+    Button applyDamageButton() {
+        return applyDamageButton;
     }
 
     // ---------------------------------------------------------------- tree

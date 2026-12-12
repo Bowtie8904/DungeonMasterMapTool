@@ -55,6 +55,9 @@ public final class OnlinePlayPanel extends VBox {
         /** Opens the hosted campaign's party inventory window. */
         default void openPartyInventory(Campaign campaign) { }
 
+        /** Opens Apply damage without a damage roll, the adversaries selected on the map preselected. */
+        default void openApplyDamage() { }
+
         default void locateOrPlaceActor(Campaign campaign, Campaign.Actor actor) {
             placeActor(campaign, actor);
         }

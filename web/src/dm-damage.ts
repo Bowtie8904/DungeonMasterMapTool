@@ -71,7 +71,7 @@ export class DmDamagePage {
       return;
     }
     const form = applyDamageForm({ ...request, targets: this.targets,
-      apply: hits => this.send({ type: 'dmApplyDamage', id: request.id, ts: request.ts, hits }),
+      apply: hits => this.send({ type: 'dmApplyDamage', ...request.id !== undefined && { id: request.id, ts: request.ts }, hits }),
       close: () => this.close() });
     this.element.replaceChildren(form);
     // Focus the form, not a row: Escape and Enter work at once, and no row looks highlighted before the DM picks one.
