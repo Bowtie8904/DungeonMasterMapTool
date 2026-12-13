@@ -46,6 +46,28 @@ class DmCustomEffectsTest {
     }
 
     @Test
+    void aTokenIconLinksTheEffectToACustomTokenCondition() {
+        ObjectNode definition = mapper.createObjectNode().put("name", "Ward").put("kind", "buff").put("iconId", "cond_blessed");
+        definition.putArray("parts").addObject().put("type", "mitigation").put("target", "magic").put("mode", "halve");
+        ObjectNode effect = DmCustomEffects.create(definition);
+        assertEquals(effect.path("id").asText(), effect.path("onlineCondition").path("id").asText());
+        assertEquals("cond_blessed", effect.path("onlineCondition").path("iconId").asText());
+        // The sheet's effects become the token's conditions: the icon shows on the token, with the effect's name.
+        var conditions = OnlineTokenConditions.actorConditions(mapper.createObjectNode().set("effects", mapper.createArrayNode().add(effect)));
+        assertEquals(1, conditions.size());
+        assertEquals("custom", conditions.get(0).getType());
+        assertEquals("Ward", conditions.get(0).getName());
+        assertEquals("cond_blessed", conditions.get(0).getIconId());
+
+        definition.remove("iconId");
+        assertTrue(DmCustomEffects.create(definition).path("onlineCondition").isMissingNode());
+        definition.put("iconId", "cond_invisible");
+        assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(definition));
+        definition.put("iconId", "cond_blessed").put("name", "x".repeat(81));
+        assertThrows(IllegalArgumentException.class, () -> DmCustomEffects.create(definition));
+    }
+
+    @Test
     void createsDamageMitigationWithTheSelectedType() {
         ObjectNode definition = mapper.createObjectNode().put("name", "Ward").put("kind", "buff");
         definition.putArray("parts").addObject().put("type", "mitigation").put("target", "magic").put("mode", "halve");

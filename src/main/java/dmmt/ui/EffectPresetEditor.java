@@ -32,7 +32,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The preset editor page of the Effects window: name and Buff/Debuff, the rules as plain sentences ({@link EffectRules}),
+ * The preset editor page of the Effects window: name and Buff/Debuff, an optional token icon, the rules as plain sentences ({@link EffectRules}),
  * how long the effect lasts and an optional use limit, a note for the player, and a live "Players will see" preview.
  */
 final class EffectPresetEditor extends BorderPane {
@@ -60,6 +60,7 @@ final class EffectPresetEditor extends BorderPane {
     private final Label title = new Label();
     private final TextField name = new TextField();
     private final List<ToggleButton> kind;
+    private final ConditionIconPicker icon = new ConditionIconPicker(true);
     private final VBox rules = new VBox(6);
     private final List<EffectRules.Row> rows = new ArrayList<>();
     private final List<ToggleButton> duration;
@@ -141,6 +142,7 @@ final class EffectPresetEditor extends BorderPane {
         VBox form = new VBox(18,
                 heading,
                 field("Name", nameRow),
+                field("Icon on the token (optional)", new VBox(4, icon, iconHint())),
                 field("What does it do?", new VBox(6, rules, addHint, adders)),
                 field("How long does it last?", durationBox),
                 field("Description (optional)", new VBox(4, note, descriptionHint())));
@@ -192,6 +194,13 @@ final class EffectPresetEditor extends BorderPane {
         for (ToggleButton toggle : duration) toggle.selectedProperty().addListener((o, a, b) -> refreshPreview());
     }
 
+    private static Label iconHint() {
+        Label hint = new Label("Shown on the character's token while the effect lasts, like a custom condition.");
+        hint.setWrapText(true);
+        hint.getStyleClass().add("effects-player");
+        return hint;
+    }
+
     private static Label descriptionHint() {
         Label hint = new Label("Write what the effect does in your own words. It replaces the list of rules in the text players read.");
         hint.setWrapText(true);
@@ -212,6 +221,7 @@ final class EffectPresetEditor extends BorderPane {
         JsonNode d = definition == null ? MAPPER.createObjectNode() : definition;
         name.setText(d.path("name").asText(""));
         kind.get("debuff".equals(d.path("kind").asText()) ? 1 : 0).setSelected(true);
+        icon.select(d.path("iconId").asText(null));
         String until = d.path("until").asText("scene");
         String untilLabel = EffectRules.durationLabel(until);
         duration.stream().filter(t -> t.getText().equals(untilLabel)).findFirst().orElse(duration.get(1)).setSelected(true);
@@ -270,6 +280,7 @@ final class EffectPresetEditor extends BorderPane {
         ObjectNode definition = MAPPER.createObjectNode();
         definition.put("name", name.getText().strip()).put("kind", kind.get(1).isSelected() ? "debuff" : "buff")
                 .put("until", EffectRules.DURATIONS.get(selected(duration).getText())).put("text", note.getText().strip());
+        if (icon.selected() != null) definition.put("iconId", icon.selected());
         if (limited.isSelected()) definition.put("uses", uses.value()).put("consumeOn", EffectRules.USES_ON.get(usesOn.getValue()));
         ArrayNode parts = definition.putArray("parts");
         for (EffectRules.Row row : rows) parts.add(row.part());

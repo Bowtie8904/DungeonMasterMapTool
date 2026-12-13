@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import dmmt.model.TokenConditionIcons;
 import dmmt.online.automation.RuleTexts;
 import dmmt.online.automation.SourceAutomation;
 import dmmt.service.JsonMappers;
@@ -84,7 +85,9 @@ public final class DmCustomEffects {
      * Rules are ordered: use state, modifiers, actions, options, mitigation, use-on-roll. A use limit becomes the number state
      * {@value #USES_STATE} and {@code while: state.dmUses > 0}; each option (one per roll, all options share one selection
      * group) and action spends a use, or, with a roll-based expiry, an automatic after-roll rule spends it on matching rolls.
-     * {@code dmManaged} marks the instance as DM-protected.
+     * {@code dmManaged} marks the instance as DM-protected. An {@code iconId} (one of the custom token condition icons) links the
+     * effect to a custom token condition ({@code onlineCondition}, id = the instance id), so the icon shows on the character's
+     * tokens until the effect ends.
      */
     static ObjectNode create(JsonNode definition, String id) {
         String name = definition.path("name").asText("").trim();
@@ -97,6 +100,11 @@ public final class DmCustomEffects {
         JsonNode parts = definition.path("parts");
         if (!parts.isArray() || parts.isEmpty() || parts.size() > 40)
             throw new IllegalArgumentException("Add between 1 and 40 effect presets.");
+        String iconId = definition.path("iconId").asText("").trim();
+        if (!iconId.isEmpty() && !TokenConditionIcons.isCustom(iconId))
+            throw new IllegalArgumentException("Choose an available token icon.");
+        if (!iconId.isEmpty() && OnlineTokenConditions.validationProblem("custom", name) != null)
+            throw new IllegalArgumentException("An effect with a token icon needs a name of at most 80 characters.");
         int uses = definition.has("uses") ? integer(definition, "uses", 0, 100) : 0;
         String consumeOn = definition.path("consumeOn").asText("selected");
         if (!"selected".equals(consumeOn) && !ROLLS.contains(consumeOn))
@@ -133,6 +141,8 @@ public final class DmCustomEffects {
         if (!rules.isEmpty()) effect.putObject("automation").set("rules", rules);
         if (limited) effect.putObject("while").put("expr", "state." + USES_STATE + " > 0");
         effect.put("id", id).put("until", until).put("dmManaged", true);
+        // Like a custom token condition: the linked condition shows the icon on the character's tokens while the effect lasts.
+        if (!iconId.isEmpty()) effect.putObject("onlineCondition").put("id", id).put("iconId", iconId);
         RuleTexts.fillEffect(effect);
         return effect;
     }

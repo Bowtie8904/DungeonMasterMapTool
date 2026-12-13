@@ -167,7 +167,8 @@ export class TokenConditions {
       const existing = handle.character.effects.find(effect => effect.onlineCondition
           && effect.onlineCondition.id === condition.id);
       if (existing) {
-        if (existing.kind !== kind) {
+        // A DM effect with a token icon keeps the kind the DM chose.
+        if (!existing.dmManaged && existing.kind !== kind) {
           existing.kind = kind;
           changed = true;
         }

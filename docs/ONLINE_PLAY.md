@@ -272,7 +272,9 @@ while hosting, `DmEffectsDialog`). It has two tabs:
 Every apply or removal shows a short message with **Undo**, which puts back each touched character's DM effects as they
 were (`OnlineSessionServer.setDmEffects`, one transaction).
 
-**Presets** are made on the window's editor page (**New preset**, or the pencil on a preset): a name, Buff or Debuff, the
+**Presets** are made on the window's editor page (**New preset**, or the pencil on a preset): a name, Buff or Debuff, an
+optional token icon (the custom condition icons; while the effect lasts it shows on the character's tokens like a custom
+condition, through the effect's `onlineCondition` link, and removing that condition from a token ends the effect), the
 rules as sentences (change a stat; change rolls; a bonus the player can choose, optionally costing Hope or Stress, with
 advantage or ticked by default under "More options"; change damage taken; a button on their sheet; a note), how long it
 lasts (until removed, end of scene, any rest, short rest, long rest, end of session), an optional use limit and what spends
@@ -285,7 +287,7 @@ lists a described preset or running effect by its description too. A preview sho
   copied to another campaign or edited by hand (the folder button beside **New preset** shows it). The window reads it each
   time it opens, and again before saving, so hand edits are kept. An entry with an error is listed with its problem (it
   can't be applied; clicking it opens the editor) and is written back unchanged; a file that is not valid JSON blocks
-  saves until it is fixed. Format: `{"version": 1, "presets": [{id, name, kind, until, text, uses?, consumeOn?, parts}]}`,
+  saves until it is fixed. Format: `{"version": 1, "presets": [{id, name, kind, iconId?, until, text, uses?, consumeOn?, parts}]}`,
   where everything but `id` is the effect definition `DmCustomEffects.create` builds the effect from
   ([DM custom effects](AUTOMATION_V2_SCHEMA.md#dm-custom-effects)); `EffectPresets` reads and writes it.
 
