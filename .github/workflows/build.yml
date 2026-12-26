@@ -11,6 +11,8 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    # A normal run takes about 10 minutes; a hung test must not hold the runner for the 6-hour default.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 

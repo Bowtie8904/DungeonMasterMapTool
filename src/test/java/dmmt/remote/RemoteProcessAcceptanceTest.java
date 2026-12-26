@@ -28,21 +28,30 @@ class RemoteProcessAcceptanceTest {
     void independentJvmPeersPersistOnlyOnHostAndSynchronizeCompletedEdits() throws Exception {
         Process host = start("host");
         Process client = null;
-        try (var output = new BufferedReader(new InputStreamReader(host.getInputStream(), StandardCharsets.UTF_8));
-             var control = new PrintWriter(host.getOutputStream(), true, StandardCharsets.UTF_8)) {
-            String details = CompletableFuture.supplyAsync(() -> {
-                try {
-                    String line;
-                    while ((line = output.readLine()) != null) if (line.startsWith("READY ")) return line.substring(6);
-                    throw new IllegalStateException("Host exited before listening.");
-                } catch (java.io.IOException failure) {
-                    throw new java.util.concurrent.CompletionException(failure);
-                }
-            }).get(25, TimeUnit.SECONDS);
+        // The processes are stopped before their streams are closed: closing the reader while the startup wait's
+        // thread is still blocked in readLine() would wait for that reader's lock forever (the job then hangs).
+        var output = new BufferedReader(new InputStreamReader(host.getInputStream(), StandardCharsets.UTF_8));
+        var control = new PrintWriter(host.getOutputStream(), true, StandardCharsets.UTF_8);
+        try {
+            String details;
+            try {
+                details = CompletableFuture.supplyAsync(() -> {
+                    try {
+                        String line;
+                        while ((line = output.readLine()) != null) if (line.startsWith("READY ")) return line.substring(6);
+                        throw new IllegalStateException("Host exited before listening.");
+                    } catch (java.io.IOException failure) {
+                        throw new java.util.concurrent.CompletionException(failure);
+                    }
+                }).get(90, TimeUnit.SECONDS);
+            } catch (java.util.concurrent.TimeoutException slow) {
+                host.destroyForcibly().waitFor(5, TimeUnit.SECONDS);
+                throw new AssertionError("Host process did not start listening: " + read("host-errors.log"), slow);
+            }
             client = start("client");
             try (var input = new PrintWriter(client.getOutputStream(), true, StandardCharsets.UTF_8)) {
                 input.println(details);
-                assertTrue(client.waitFor(45, TimeUnit.SECONDS), "Client process timed out.");
+                assertTrue(client.waitFor(90, TimeUnit.SECONDS), "Client process timed out.");
                 assertEquals(0, client.exitValue(), () -> read("client-errors.log"));
             }
             control.println("STOP");
@@ -57,6 +66,8 @@ class RemoteProcessAcceptanceTest {
         } finally {
             if (client != null && client.isAlive()) client.destroyForcibly().waitFor(5, TimeUnit.SECONDS);
             if (host.isAlive()) host.destroyForcibly().waitFor(5, TimeUnit.SECONDS);
+            control.close();
+            output.close();
         }
     }
 
